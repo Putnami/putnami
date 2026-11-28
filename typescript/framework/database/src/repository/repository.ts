@@ -1,15 +1,16 @@
-import type { InferConfig } from '@putnami/runtime';
-import { abortableQuery, throwIfAborted } from '../abort';
+import { type InferConfig, tryContext } from '@putnami/runtime';
+import { type AbortContext, abortableQuery, abortableRun, throwIfAborted, throwIfAbortedIn } from '../abort';
 import { effectiveConfig } from '../datasource-config';
 import { classifyOutcome, RepositoryError, type RepositoryErrorCode } from '../errors';
 import { assertSafeIdentifier, type EntityHelper, entityHelper, quoteIdentifier } from '../metadata';
 import { type QueryMetrics, recordQuery, recordQueryError, recordSlowQuery, type SqlOperation } from '../observability';
 import type { PostgresConfig } from '../postgres/config';
+import { asDriverRows, CapturedQuery, isDriverResult, runNowOf } from '../postgres/sql-query';
 import { resolveDatasourceName } from '../primary-datasource';
 import type { SqlClient, SqlQuery, SqlRow } from '../sql-client';
 import type { TableDefinition } from '../table';
 import type { InferTable } from '../table/table-inference';
-import { useTxConnection } from '../transaction';
+import { poolClientNow, useTxConnection } from '../transaction';
 import { Outcome } from '../transaction-outcome';
 import { compiledFind } from './find-statement';
 import type { QueryFilters } from './query-builder';
@@ -21,6 +22,9 @@ const DEFAULT_FIND_LIMIT = 1000;
 
 /** The row count of a find's result. */
 const countOf = (entities: readonly unknown[]): number => entities.length;
+
+/** The first entity of a find's result. */
+const firstOf = <E>(entities: readonly E[]): E | undefined => entities[0];
 
 /** The row count of a save: the one row it wrote. */
 const one = (): number => 1;
@@ -247,6 +251,7 @@ export class Repository<T extends TableDefinition> {
     try {
       const sql = await this.conn();
       const query = this.saveQuery(sql, record);
+      asDriverRows(query);
       let saved: Entity<T>;
       try {
         const rows = await abortableQuery(query);
@@ -255,7 +260,9 @@ export class Repository<T extends TableDefinition> {
           throw new RepositoryError('Insert/Update failed: no row returned', 'SAVE_FAILED');
         }
 
-        saved = this.helper.toEntity<Entity<T>>(rows[0]);
+        saved = isDriverResult(rows)
+          ? (this.helper.driverEntities<Entity<T>>(rows, 1)[0] as Entity<T>)
+          : this.helper.toEntity<Entity<T>>(rows[0]);
       } catch (error) {
         throw RepositoryError.fromDatabaseError('Failed to save entity', error);
       }
@@ -361,11 +368,13 @@ export class Repository<T extends TableDefinition> {
         const sql = await this.conn();
         const { fragment: where } = buildWhereFromColumnNames(sql, keys);
 
-        const deleted = await abortableQuery(sql`
+        const query = sql`
           DELETE FROM ${sql(this.helper.tableName)}
           WHERE ${where}
           RETURNING *
-        `);
+        `;
+        asDriverRows(query);
+        const deleted = await abortableQuery(query);
 
         if (deleted.length === 0) {
           return { success: false };
@@ -373,7 +382,9 @@ export class Repository<T extends TableDefinition> {
 
         return {
           success: true,
-          item: this.helper.toEntity<Entity<T>>(deleted[0]),
+          item: isDriverResult(deleted)
+            ? (this.helper.driverEntities<Entity<T>>(deleted, 1)[0] as Entity<T>)
+            : this.helper.toEntity<Entity<T>>(deleted[0]),
         };
       },
       (result) => (result.success ? 1 : 0),
@@ -461,14 +472,22 @@ export class Repository<T extends TableDefinition> {
             });
 
             try {
-              const saved = await abortableQuery(sql`
+              const query = sql`
                 INSERT INTO ${sql(this.helper.tableName)} ${sql(rows, ...insertColumns)}
                 ON CONFLICT (${conflictTarget}) DO UPDATE
                 SET ${setClause}
                 RETURNING *
-              `);
-              for (const row of saved) {
-                results.push(this.helper.toEntity<Entity<T>>(row));
+              `;
+              asDriverRows(query);
+              const saved = await abortableQuery(query);
+              if (isDriverResult(saved)) {
+                for (const entity of this.helper.driverEntities<Entity<T>>(saved)) {
+                  results.push(entity);
+                }
+              } else {
+                for (const row of saved) {
+                  results.push(this.helper.toEntity<Entity<T>>(row));
+                }
               }
             } catch (error) {
               throw RepositoryError.fromDatabaseError('Failed to save entities', error);
@@ -511,10 +530,15 @@ export class Repository<T extends TableDefinition> {
   /**
    * Find a single entity matching filters
    */
-  async findOne(filters: Partial<Entity<T>>): Promise<Entity<T> | undefined> {
-    // A fresh object: `find` is overridable, and an override may change its options.
-    const results = await this.find(filters, { limit: 1 });
-    return results[0];
+  findOne(filters: Partial<Entity<T>>): Promise<Entity<T> | undefined> {
+    // Not an async function: the first entity is read in one continuation of
+    // the find, with no frame of its own; any failure still rejects.
+    try {
+      // A fresh object: `find` is overridable, and an override may change its options.
+      return Promise.resolve(this.find(filters, { limit: 1 })).then(firstOf);
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   /**
@@ -544,15 +568,34 @@ export class Repository<T extends TableDefinition> {
     );
   }
 
-  async find(
+  /**
+   * Finds the entities matching `filters`. A find outside a transaction leases
+   * its connection in the turn it is called, while the other operations of
+   * the Repository wait a turn for theirs: operations that are not awaited one
+   * after another have no order, as before.
+   */
+  find(
     filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>,
     options: { limit?: number; offset?: number; orderBy?: string } = {},
   ): Promise<Entity<T>[]> {
     // What observe('find', …) does, in this frame: a read is the common call.
-    throwIfAborted();
-    const start = performance.now();
-    const table = this.helper.tableName;
-    const datasource = this.datasourceName();
+    // Not an async function: a compiled find on the pool's client goes from
+    // the driver's result to its entities with no frame of its own; any
+    // failure still rejects.
+    let context: AbortContext | undefined;
+    let start: number;
+    let table: string;
+    let datasource: string | undefined;
+    try {
+      // Read once: the abort check, the transaction and the statement's cancellation all read it.
+      context = tryContext<AbortContext>();
+      throwIfAbortedIn(context);
+      start = performance.now();
+      table = this.helper.tableName;
+      datasource = this.datasourceName();
+    } catch (error) {
+      return Promise.reject(error);
+    }
 
     try {
       // Clamp the requested limit to a hard ceiling so request-controlled
@@ -561,11 +604,44 @@ export class Repository<T extends TableDefinition> {
       const requested = Math.max(0, Math.floor(Number(options.limit ?? DEFAULT_FIND_LIMIT))) || DEFAULT_FIND_LIMIT;
       const limit = Math.min(requested, maxRowLimit);
       const offset = Math.max(0, Math.floor(Number(options.offset ?? 0)));
+      return (
+        this.findNow(filters, limit, offset, options.orderBy, start, table, datasource, context) ??
+        this.findOnConnection(filters, limit, offset, options.orderBy, start, table, datasource)
+      );
+    } catch (error) {
+      const duration = performance.now() - start;
+      recordQueryError('find', table, duration, error, datasource);
+      return Promise.reject(error);
+    }
+  }
+
+  /**
+   * A find on the connection `conn('read')` resolves: inside a transaction,
+   * its connection; the statement compiled or composed. A query of the
+   * package's clients hands out the driver's rows, read into entities once.
+   */
+  private async findOnConnection(
+    filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
+    limit: number,
+    offset: number,
+    orderBy: string | undefined,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+  ): Promise<Entity<T>[]> {
+    try {
       const sql = await this.conn('read');
-      const rows = await abortableQuery(this.findQuery(sql, filters, limit, offset, options.orderBy));
-      const entities = new Array<Entity<T>>(rows.length);
-      for (let i = 0; i < rows.length; i++) {
-        entities[i] = this.helper.toEntity<Entity<T>>(rows[i] as SqlRow);
+      const query = this.findQuery(sql, filters, limit, offset, orderBy);
+      asDriverRows(query);
+      const rows = await abortableQuery(query);
+      let entities: Entity<T>[];
+      if (isDriverResult(rows)) {
+        entities = this.helper.driverEntities<Entity<T>>(rows);
+      } else {
+        entities = new Array<Entity<T>>(rows.length);
+        for (let i = 0; i < rows.length; i++) {
+          entities[i] = this.helper.toEntity<Entity<T>>(rows[i] as SqlRow);
+        }
       }
       this.recordSuccess('find', start, table, datasource, entities, countOf);
       return entities;
@@ -574,6 +650,67 @@ export class Repository<T extends TableDefinition> {
       recordQueryError('find', table, duration, error, datasource);
       throw error;
     }
+  }
+
+  /**
+   * A compiled find sent in this turn, outside a transaction, on a member of
+   * the pool the datasource's client leases at once and whose session holds
+   * its path: the compiled template goes to the driver as it is, with no
+   * captured query to replay, and each driver row is read into its entity
+   * once, with no client copy before it (see EntityHelper.driverEntities).
+   * The cancellation is abortableQuery's. `undefined` when the find takes
+   * {@link findOnConnection}: a subclass that overrides {@link conn}, in a
+   * transaction, a datasource not open yet, a filter that is not compiled or
+   * compares a query of the client, no member free or shareable now, a member
+   * whose path must be set. It throws what the statement throws when built.
+   * It leases its member in the turn of the call: operations that are not
+   * awaited one after another have no order.
+   */
+  private findNow(
+    filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
+    limit: number,
+    offset: number,
+    orderBy: string | undefined,
+    start: number,
+    table: string,
+    datasource: string | undefined,
+    context: AbortContext | undefined,
+  ): Promise<Entity<T>[]> | undefined {
+    if (this.conn !== Repository.prototype.conn) {
+      return undefined;
+    }
+    const sql = poolClientNow(datasource, context);
+    const run = sql === undefined ? undefined : runNowOf(sql);
+    if (run === undefined) {
+      return undefined;
+    }
+    const values: unknown[] = [];
+    const strings = compiledFind(this.helper, filters, orderBy, offset > 0, values);
+    if (strings === undefined) {
+      return undefined;
+    }
+    for (let i = 0; i < values.length; i++) {
+      // A query of the client compared as a value is replayed as a fragment
+      // on the connection: the client's path builds it.
+      if (values[i] instanceof CapturedQuery) return undefined;
+    }
+    values.push(limit);
+    if (offset > 0) values.push(offset);
+    return abortableRun(
+      run,
+      strings,
+      values,
+      (result) => {
+        const entities = this.helper.driverEntities<Entity<T>>(result);
+        this.recordSuccess('find', start, table, datasource, entities, countOf);
+        return entities;
+      },
+      (error) => {
+        const duration = performance.now() - start;
+        recordQueryError('find', table, duration, error, datasource);
+      },
+      context,
+    );
   }
 
   /**

@@ -1,0 +1,807 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { setCollector, TelemetryCollector } from '@putnami/application';
+import { drainMetrics } from '@putnami/application/testing';
+import { DateIso, Int, Optional, resetConfigLoader, runInContext, tryContext } from '@putnami/runtime';
+import type { SQL } from 'bun';
+import { QueryAbortError } from '../src/abort';
+import { closeAllDatabases, database } from '../src/factory';
+import { Column, entityHelper, Key, Repository, Table } from '../src/index';
+import { setDatabaseBindingOverride } from '../src/postgres/binding';
+import { createDriverPool, type LeasedMember, leaseMember, leaseMemberNow } from '../src/postgres/driver-pool';
+import { __setPhysicalPoolFactoryForTests, driverOptions } from '../src/postgres/physical-pool';
+import { asDriverRows, clientRows, isDriverResult } from '../src/postgres/sql-query';
+import { compiledFind } from '../src/repository/find-statement';
+import type { SqlClient } from '../src/sql-client';
+import { __setTransactionConnectionFactory, poolClientNow, withTransaction } from '../src/transaction';
+
+/**
+ * A find on the pool's client sends its compiled template in the turn it is
+ * called, straight to a member whose session holds the datasource's path, and
+ * reads each driver row into its entity once: the entities the client's rows
+ * make, the cancellation of abortableQuery, the metrics of every find. Any
+ * other find takes the client's own path, as before.
+ */
+
+const HOOKS = Symbol.for('putnami.request.abortHooks');
+const CREATED = new Date('2026-01-02T03:04:05.000Z');
+
+/** A driver query as `Bun.SQL` makes one: a Promise subclass that runs on its first then() or execute(). */
+class FakeQuery extends Promise<unknown> {
+  static override get [Symbol.species]() {
+    return Promise;
+  }
+  executed = false;
+  answered = false;
+  cancels = 0;
+  readonly settle: (value: unknown) => void;
+  readonly fail: (reason: unknown) => void;
+
+  constructor(
+    readonly strings: TemplateStringsArray | undefined,
+    readonly text: string,
+    readonly params: readonly unknown[],
+  ) {
+    let settle!: (value: unknown) => void;
+    let fail!: (reason: unknown) => void;
+    super((resolve, reject) => {
+      settle = resolve;
+      fail = reject;
+    });
+    this.settle = settle;
+    this.fail = fail;
+  }
+
+  // biome-ignore lint/suspicious/noThenProperty: a driver query is a promise
+  override then<A = unknown, B = never>(
+    onfulfilled?: ((value: unknown) => A | PromiseLike<A>) | null,
+    onrejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
+  ): Promise<A | B> {
+    this.execute();
+    return super.then(onfulfilled, onrejected);
+  }
+
+  execute(): this {
+    if (executeFails !== undefined) throw executeFails;
+    this.executed = true;
+    return this;
+  }
+  values(): this {
+    return this;
+  }
+  raw(): this {
+    return this;
+  }
+  simple(): this {
+    return this;
+  }
+  cancel(): void {
+    this.cancels++;
+  }
+}
+
+/** A driver result: rows, with the count and command the driver sets. */
+function result(rows: unknown[]): unknown[] {
+  return Object.assign(rows, { count: rows.length, command: 'SELECT' });
+}
+
+/** Statements the members settle themselves: the pool's ping and the path sets. */
+const SETTLED_AT_ONCE = new Set(['SELECT 1', 'RESET search_path']);
+
+let sent: FakeQuery[] = [];
+/** What the next statement a member is given throws when it is built, or when it is executed. */
+let buildFails: Error | undefined;
+let executeFails: Error | undefined;
+let pool: SQL | undefined;
+let previousOverride: string | undefined;
+
+function fakeMember(): SQL {
+  const record = (query: FakeQuery): FakeQuery => {
+    if (buildFails !== undefined && !SETTLED_AT_ONCE.has(query.text)) throw buildFails;
+    sent.push(query);
+    if (SETTLED_AT_ONCE.has(query.text)) query.settle(result([]));
+    return query;
+  };
+  const member = (first: unknown, ...values: unknown[]) => {
+    if (Array.isArray(first) && Array.isArray((first as { raw?: unknown }).raw)) {
+      const strings = first as unknown as TemplateStringsArray;
+      return record(new FakeQuery(strings, strings.join('?'), values));
+    }
+    return { fragment: [first, ...values] };
+  };
+  return Object.assign(member, {
+    unsafe: (text: string, parameters?: unknown[]) => record(new FakeQuery(undefined, text, parameters ?? [])),
+    close: async () => {},
+    end: async () => {},
+  }) as unknown as SQL;
+}
+
+const Items = Table(
+  'now_items',
+  {
+    id: Key(String),
+    ownerId: Column(String),
+    isDone: Column(Boolean),
+    label: Column(Optional(String)),
+    createdAt: Column(DateIso, { columnName: 'created_at' }),
+  },
+  { db: 'read-now' },
+);
+
+/** A driver row of Items, its columns as PostgreSQL names them. */
+function itemRow(id: string): Record<string, unknown> {
+  return { id, owner_id: 'o1', is_done: false, label: null, created_at: CREATED };
+}
+
+const ITEM = { ownerId: 'o1', isDone: false, label: null, createdAt: CREATED.toISOString() };
+
+/** The statements a test sent, past the ping and the path sets. */
+function statements(): FakeQuery[] {
+  return sent.filter((query) => !SETTLED_AT_ONCE.has(query.text));
+}
+
+/** Opens the datasource and gives its member the datasource's path: a find then runs on it at once. */
+async function primed(): Promise<void> {
+  const client = await database('read-now');
+  await client`SELECT 1`;
+}
+
+function memberIsFree(): boolean {
+  const lease = leaseMember(pool as SQL);
+  if (lease === undefined || lease instanceof Promise) {
+    lease?.then((member) => member.release());
+    return false;
+  }
+  lease.release();
+  return true;
+}
+
+beforeEach(() => {
+  sent = [];
+  buildFails = undefined;
+  executeFails = undefined;
+  pool = undefined;
+  previousOverride = setDatabaseBindingOverride(undefined);
+  process.env.CONFIG_DATA = JSON.stringify({
+    database: {
+      'read-now': { host: '127.0.0.1', port: 5432, database: 'app', user: 'app', password: 'app', poolSize: 1 },
+    },
+  });
+  resetConfigLoader();
+  __setPhysicalPoolFactoryForTests((options) => {
+    pool = createDriverPool(driverOptions(options), fakeMember);
+    return pool;
+  });
+});
+
+afterEach(async () => {
+  setCollector(undefined);
+  __setTransactionConnectionFactory(undefined);
+  await closeAllDatabases();
+  __setPhysicalPoolFactoryForTests(undefined);
+  setDatabaseBindingOverride(previousOverride);
+  delete process.env.CONFIG_DATA;
+  resetConfigLoader();
+});
+
+describe('a compiled find on the pool client', () => {
+  it('sends its compiled template in the turn it is called, straight to the member, and reads the driver row once', async () => {
+    await primed();
+    const found = new Repository(Items).get({ id: 'i1' });
+
+    const [query] = statements();
+    expect(query?.strings).toBe(compiledFind(entityHelper(Items), { id: 'x' }, undefined, false, []) as never);
+    expect(query?.params).toEqual(['i1', 1]);
+    expect(query?.executed).toBe(true);
+
+    query?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('reads what the client path reads, an ORDER BY and an OFFSET too', async () => {
+    await primed();
+    const rows = [itemRow('i1'), { ...itemRow('i2'), is_done: true, label: 'two' }];
+    const direct = new Repository(Items).find({ ownerId: 'o1' }, { orderBy: 'createdAt desc', limit: 5, offset: 2 });
+    const [query] = statements();
+    expect(query?.params).toEqual(['o1', 5, 2]);
+    query?.settle(result(rows.map((row) => ({ ...row }))));
+
+    // In transactional mode, a read takes the client's own path: it waits a turn for its connection.
+    const before = sent.length;
+    const viaClient = runInContext({}, () => {
+      withTransaction();
+      return new Repository(Items).find({ ownerId: 'o1' }, { orderBy: 'createdAt desc', limit: 5, offset: 2 });
+    }) as Promise<unknown>;
+    expect(sent.length).toBe(before);
+    await Bun.sleep(0);
+    const [, other] = statements();
+    expect(other?.strings).toBe(query?.strings as never);
+    other?.settle(result(rows.map((row) => ({ ...row }))));
+
+    expect<unknown>(await direct).toEqual(await viaClient);
+    expect<unknown>(await direct).toEqual([
+      { id: 'i1', ...ITEM },
+      { id: 'i2', ...ITEM, isDone: true, label: 'two' },
+    ]);
+  });
+
+  it('gives the member back and rejects with the driver error normalized when the statement fails', async () => {
+    await primed();
+    const found = new Repository(Items).get({ id: 'i1' });
+    statements()[0]?.fail(Object.assign(new Error('duplicate key'), { errno: '23505' }));
+
+    const error = await found.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect((error as { code?: unknown }).code).toBe('23505');
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('records the metrics of a find, and of a failed one', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+
+    const found = new Repository(Items).get({ id: 'i1' });
+    statements()[0]?.settle(result([itemRow('i1')]));
+    await found;
+    const failed = new Repository(Items).get({ id: 'i2' });
+    statements()[1]?.fail(new Error('connection lost'));
+    await failed.catch(() => undefined);
+
+    const bucket = drainMetrics(collector);
+    expect(bucket.counters['sql.find.now_items']).toBe(1);
+    expect(bucket.histograms['sql.find.now_items.duration']?.count).toBe(1);
+    expect(bucket.counters['sql.find.now_items.error']).toBe(1);
+    expect(bucket.counters['sql.query.error']).toBe(1);
+    expect(bucket.histograms['sql.query.duration']?.count).toBe(2);
+  });
+
+  it('refuses an unknown property before anything is sent, with the error of the client path', async () => {
+    await primed();
+    const error = await new Repository(Items).find({ bogus: 1 } as never).catch((reason: unknown) => reason);
+    expect((error as Error).message).toContain('Unknown property "bogus"');
+    expect(statements()).toEqual([]);
+  });
+});
+
+describe('a compiled find that fails before the driver answers', () => {
+  it('rejects with what building the statement throws, and gives the member back', async () => {
+    await primed();
+    buildFails = new Error('cannot build the statement');
+    const error = await new Repository(Items).get({ id: 'i1' }).catch((reason: unknown) => reason);
+    expect(error).toBe(buildFails);
+    expect(statements()).toEqual([]);
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('rejects with what executing the statement throws, and gives the member back', async () => {
+    await primed();
+    executeFails = new Error('cannot execute the statement');
+    const error = await new Repository(Items).get({ id: 'i1' }).catch((reason: unknown) => reason);
+    expect(error).toBe(executeFails);
+    expect(memberIsFree()).toBe(true);
+  });
+});
+
+describe('a compiled find whose member cannot be given back', () => {
+  /**
+   * A pool of one member on a clock the test moves, whose member factory fails
+   * on demand: giving back a member past its lifetime opens its replacement
+   * for the operation that waits, and that throws.
+   */
+  async function expired(): Promise<{ later: () => void; failOpen: () => void; unhandled: unknown[] }> {
+    let clock = 0;
+    let opening = true;
+    __setPhysicalPoolFactoryForTests((options) => {
+      pool = createDriverPool(
+        driverOptions(options),
+        () => {
+          if (!opening) throw new Error('cannot open a member');
+          return fakeMember();
+        },
+        () => clock,
+      );
+      return pool;
+    });
+    await primed();
+    const unhandled: unknown[] = [];
+    process.on('unhandledRejection', (reason) => unhandled.push(reason));
+    return {
+      later: () => {
+        clock += 100 * 60 * 1000;
+      },
+      failOpen: () => {
+        opening = false;
+      },
+      unhandled,
+    };
+  }
+
+  afterEach(() => {
+    process.removeAllListeners('unhandledRejection');
+  });
+
+  it('settles its caller with what the release threw, and leaves no rejection unhandled', async () => {
+    const { later, failOpen, unhandled } = await expired();
+    const found = new Repository(Items).get({ id: 'i1' });
+    const [query] = statements();
+    // An operation waits for the one member, which retires once the find gives it back.
+    const waiting = leaseMember(pool as SQL, undefined) as Promise<LeasedMember>;
+    waiting.catch(() => undefined);
+    later();
+    failOpen();
+
+    query?.settle(result([itemRow('i1')]));
+    const error = await Promise.race([
+      found.then(
+        () => 'resolved',
+        (reason: unknown) => reason,
+      ),
+      Bun.sleep(100).then(() => 'unsettled'),
+    ]);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('cannot open a member');
+    await Bun.sleep(10);
+    expect(unhandled).toEqual([]);
+  });
+
+  it('settles its caller with what the release threw when the statement failed too', async () => {
+    const { later, failOpen, unhandled } = await expired();
+    const found = new Repository(Items).get({ id: 'i1' });
+    const [query] = statements();
+    const waiting = leaseMember(pool as SQL, undefined) as Promise<LeasedMember>;
+    waiting.catch(() => undefined);
+    later();
+    failOpen();
+
+    query?.fail(new Error('connection lost'));
+    const error = await Promise.race([
+      found.then(
+        () => 'resolved',
+        (reason: unknown) => reason,
+      ),
+      Bun.sleep(100).then(() => 'unsettled'),
+    ]);
+    expect((error as Error).message).toBe('cannot open a member');
+    await Bun.sleep(10);
+    expect(unhandled).toEqual([]);
+  });
+});
+
+describe('the cancellation of a compiled find on the pool client', () => {
+  /** Request abort hooks as the HTTP request context holds them. */
+  function hooks() {
+    const listeners = new Set<() => void>();
+    let aborted = false;
+    return {
+      listeners,
+      abort: () => {
+        aborted = true;
+        for (const listener of [...listeners]) listener();
+      },
+      context: {
+        [HOOKS]: {
+          aborted: () => aborted,
+          onAbort: (listener: () => void) => listeners.add(listener),
+          offAbort: (listener: () => void) => listeners.delete(listener),
+        },
+      },
+    };
+  }
+
+  it('sends nothing once the request was aborted', async () => {
+    await primed();
+    const request = hooks();
+    request.abort();
+    const found = runInContext(request.context, () => new Repository(Items).get({ id: 'i1' })) as Promise<unknown>;
+    expect(await found.catch((reason: unknown) => reason)).toBeInstanceOf(QueryAbortError);
+    expect(statements()).toEqual([]);
+  });
+
+  it('unwinds at the abort even when the driver never answers, and cancels the statement', async () => {
+    await primed();
+    const request = hooks();
+    const found = runInContext(request.context, () => new Repository(Items).get({ id: 'i1' })) as Promise<unknown>;
+    const [query] = statements();
+    expect(request.listeners.size).toBe(1);
+
+    request.abort();
+    expect(await found.catch((reason: unknown) => reason)).toBeInstanceOf(QueryAbortError);
+    expect(query?.cancels).toBe(1);
+
+    // A result that comes after the abort is dropped, and the member given back.
+    query?.settle(result([itemRow('i1')]));
+    await Bun.sleep(0);
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('listens to the request once per statement, until the statement settles', async () => {
+    await primed();
+    const request = hooks();
+    const found = runInContext(request.context, () => new Repository(Items).get({ id: 'i1' })) as Promise<unknown>;
+    expect(request.listeners.size).toBe(1);
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+    expect(request.listeners.size).toBe(0);
+  });
+
+  it('follows a context signal of its own', async () => {
+    await primed();
+    const controller = new AbortController();
+    const found = runInContext({ signal: controller.signal }, () =>
+      new Repository(Items).get({ id: 'i1' }),
+    ) as Promise<unknown>;
+    const [query] = statements();
+    controller.abort();
+    expect(await found.catch((reason: unknown) => reason)).toBeInstanceOf(QueryAbortError);
+    expect(query?.cancels).toBe(1);
+  });
+});
+
+describe('a find that takes the client path', () => {
+  it('waits behind a queued operation instead of joining the member before it', async () => {
+    await primed();
+    // The one member is shared under the datasource's path, and an operation
+    // that needs it alone waits: the find may not join the member before it.
+    const sharing = leaseMember(pool as SQL, '') as LeasedMember;
+    const alone = leaseMember(pool as SQL) as Promise<LeasedMember>;
+    const found = new Repository(Items).get({ id: 'i1' });
+    expect(statements()).toEqual([]);
+
+    sharing.release();
+    const member = await alone;
+    await Bun.sleep(0);
+    expect(statements()).toEqual([]);
+
+    member.release();
+    await Bun.sleep(0);
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('waits for a member when none is free or shareable now', async () => {
+    await primed();
+    const held = leaseMember(pool as SQL) as LeasedMember;
+    const found = new Repository(Items).get({ id: 'i1' });
+    expect(statements()).toEqual([]);
+
+    held.release();
+    await Bun.sleep(0);
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('sets the path first on a member whose session holds another one', async () => {
+    await primed();
+    const member = leaseMember(pool as SQL) as LeasedMember;
+    member.session.searchPath = 'elsewhere';
+    member.release();
+
+    const found = new Repository(Items).get({ id: 'i1' });
+    await Bun.sleep(0);
+    const texts = sent.map((query) => query.text);
+    expect(texts.slice(-2)).toEqual(['RESET search_path', 'SELECT * FROM "now_items" WHERE "id" = ? LIMIT ?']);
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('replays a query of the client compared as a value as a fragment, on the connection', async () => {
+    await primed();
+    const client = await database('read-now');
+    const owner = client`SELECT 'o1'`;
+    const found = new Repository(Items).find({ ownerId: owner as never });
+    expect(statements()).toEqual([]);
+    await Bun.sleep(0);
+    // The fake member builds the nested query as it builds any template; the
+    // client hands it to the outer statement, unsent.
+    const [nested, query] = statements();
+    expect(nested?.text).toBe("SELECT 'o1'");
+    expect(nested?.executed).toBe(false);
+    expect(query?.text).toBe('SELECT * FROM "now_items" WHERE "owner_id" = ? LIMIT ?');
+    expect(query?.params[0]).toBe(nested);
+    query?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual([{ id: 'i1', ...ITEM }]);
+  });
+
+  it('opens a datasource that is not open yet', async () => {
+    const found = new Repository(Items).get({ id: 'i1' });
+    expect(statements()).toEqual([]);
+    for (let turn = 0; turn < 10 && statements().length === 0; turn++) await Bun.sleep(0);
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('runs on the connection of a subclass that overrides conn()', async () => {
+    await primed();
+    const answered: unknown[] = [];
+    const own = Object.assign(
+      (strings: TemplateStringsArray, ...params: unknown[]) => {
+        answered.push([strings.join('?'), params]);
+        return Promise.resolve(result([{ id: 'i9', ownerId: 'o9' }]));
+      },
+      { unsafe: () => Promise.resolve(result([])) },
+    ) as unknown as SqlClient;
+    class Routed extends Repository<typeof Items> {
+      override conn(): Promise<SqlClient> {
+        return Promise.resolve(own);
+      }
+    }
+    expect<unknown>(await new Routed(Items).get({ id: 'i9' })).toEqual({ id: 'i9', ownerId: 'o9' });
+    expect(answered).toEqual([['SELECT * FROM "now_items" WHERE "id" = ? LIMIT ?', ['i9', 1]]]);
+    expect(statements()).toEqual([]);
+  });
+
+  it('keeps an overriding find: findOne reads its first entity, and rejects what it throws', async () => {
+    class Overriding extends Repository<typeof Items> {
+      override find(): never {
+        throw new Error('overridden');
+      }
+    }
+    expect(
+      await new Overriding(Items).findOne({ id: 'i1' }).catch((reason: unknown) => (reason as Error).message),
+    ).toBe('overridden');
+    class Listing extends Repository<typeof Items> {
+      override find() {
+        return Promise.resolve([{ id: 'first' }, { id: 'second' }] as never);
+      }
+    }
+    expect(await new Listing(Items).get({ id: 'i1' })).toEqual({ id: 'first' } as never);
+  });
+});
+
+describe('the rows of the other Repository statements', () => {
+  /** Settles the next statement the members receive with `rows`, once it is sent; its text. */
+  async function answer(rows: Record<string, unknown>[]): Promise<string> {
+    for (let turn = 0; turn < 10; turn++) {
+      // A fragment the client builds on the member is never executed: the statement is.
+      const pending = statements().find((query) => query.executed && !query.answered);
+      if (pending) {
+        pending.answered = true;
+        pending.settle(result(rows));
+        return pending.text;
+      }
+      await Bun.sleep(0);
+    }
+    throw new Error('no statement was sent');
+  }
+
+  it('reads the driver rows of a save, a delete, a saveMany and a composed find once, into the entities of the client path', async () => {
+    await primed();
+    const items = new Repository(Items);
+    const row = itemRow('i1');
+    const expected = entityHelper(Items).toEntity((clientRows(result([{ ...row }])) as never[])[0] as never);
+    expect(expected).toEqual({ id: 'i1', ...ITEM } as never);
+
+    const saved = items.save({ id: 'i1', ownerId: 'o1', isDone: false });
+    expect(await answer([{ ...row }])).toContain('INSERT INTO "now_items"');
+    expect<unknown>(await saved).toEqual(expected);
+
+    const many = items.saveMany([{ id: 'i1', ownerId: 'o1' }]);
+    await answer([{ ...row }, { ...itemRow('i2') }]);
+    expect<unknown>(await many).toEqual([expected, { id: 'i2', ...ITEM }]);
+
+    const composed = items.find({ ownerId: { in: ['o1'] } } as never);
+    await answer([{ ...row }]);
+    expect<unknown>(await composed).toEqual([expected]);
+
+    const deleted = items.delete({ id: 'i1' });
+    expect(await answer([{ ...row }])).toContain('DELETE FROM');
+    expect<unknown>(await deleted).toEqual({ success: true, item: expected });
+  });
+
+  it('runs a column transform of a save once, on the first row it returns', async () => {
+    await primed();
+    const calls: unknown[] = [];
+    const Transformed = Table(
+      'now_transformed',
+      {
+        id: Key(String),
+        label: Column(String, {
+          fromDatabase: (value) => {
+            calls.push(value);
+            return `<${String(value)}>`;
+          },
+        }),
+      },
+      { db: 'read-now' },
+    );
+    const saved = new Repository(Transformed).save({ id: 't1', label: 'a' });
+    await answer([
+      { id: 't1', label: 'a' },
+      { id: 't2', label: 'b' },
+    ]);
+    expect<unknown>(await saved).toEqual({ id: 't1', label: '<a>' });
+    expect(calls).toEqual(['a']);
+  });
+});
+
+describe('asDriverRows', () => {
+  it('has a query of the clients settle with the driver rows, marked as such, and leaves any other query alone', async () => {
+    await primed();
+    const client = await database('read-now');
+    const query = client`SELECT 1 AS one`;
+    asDriverRows(query);
+    const settled = Promise.resolve(query);
+    const driverResult = result([{ created_at: CREATED, scores: new Int32Array([1]) }]);
+    await Bun.sleep(0);
+    statements().at(-1)?.settle(driverResult);
+    const answered = await settled;
+    expect(answered).toBe(driverResult as never);
+    expect(isDriverResult(answered)).toBe(true);
+
+    // Any other query settles with the client's rows, as always.
+    const plain = client`SELECT 2 AS two`;
+    const other = Promise.resolve(plain);
+    await Bun.sleep(0);
+    statements()
+      .at(-1)
+      ?.settle(result([{ created_at: CREATED }]));
+    const rows = await other;
+    expect(isDriverResult(rows)).toBe(false);
+    expect([...(rows as unknown[])]).toEqual([{ createdAt: CREATED }]);
+    asDriverRows(Promise.resolve([]));
+    expect(isDriverResult([])).toBe(false);
+    expect(isDriverResult(undefined)).toBe(false);
+  });
+});
+
+describe('poolClientNow', () => {
+  it('answers the open client of a datasource outside a transaction, and nothing otherwise', async () => {
+    expect(poolClientNow('read-now', undefined)).toBeUndefined();
+    const client = await database('read-now');
+    expect(poolClientNow('read-now', undefined)).toBe(client);
+    await runInContext({}, () => {
+      expect(poolClientNow('read-now', tryContext())).toBe(client);
+      withTransaction();
+      expect(poolClientNow('read-now', tryContext())).toBeUndefined();
+    });
+    const source = Promise.resolve(client as SqlClient);
+    __setTransactionConnectionFactory(() => source);
+    expect(poolClientNow('read-now', undefined)).toBeUndefined();
+  });
+
+  it('answers nothing for a datasource whose configuration does not resolve', () => {
+    process.env.CONFIG_DATA = JSON.stringify({ database: { broken: { host: '127.0.0.1', port: 'not-a-port' } } });
+    resetConfigLoader();
+    expect(poolClientNow('broken', undefined)).toBeUndefined();
+  });
+});
+
+describe('leaseMemberNow', () => {
+  it('grants what leaseMember grants at once, and nothing, with nothing queued, where it would wait', async () => {
+    const own = createDriverPool({ max: 1 }, fakeMember);
+    const first = leaseMemberNow(own, 'app');
+    expect(first).toBeDefined();
+    expect(leaseMemberNow(own, 'app')).toBeUndefined();
+    const waiting = leaseMember(own, 'app');
+    expect(waiting).toBeInstanceOf(Promise);
+
+    first?.release();
+    const second = await waiting;
+    // A member shared under a path is shared at once, unless an operation waits.
+    second?.release();
+    (second as LeasedMember).session.searchPath = 'app';
+    const shared = leaseMemberNow(own, 'app');
+    const joined = leaseMemberNow(own, 'app');
+    expect(joined?.sql).toBe(shared?.sql as SQL);
+    joined?.release();
+    shared?.release();
+
+    await own.end();
+    expect(leaseMemberNow(own, 'app')).toBeUndefined();
+    expect(leaseMemberNow((() => undefined) as unknown as SQL, 'app')).toBeUndefined();
+  });
+});
+
+describe('the entities of a driver result', () => {
+  const Mixed = Table('now_mixed', {
+    id: Key(Int),
+    ownerId: Column(String),
+    createdAt: Column(DateIso, { columnName: 'created_at' }),
+    amount: Column(Number, { columnType: 'NUMERIC' }),
+    scores: Column(Optional(String), { columnType: 'INT4[]' }),
+    raw: Column(Optional(String), { columnType: 'BYTEA' }),
+    tags: Column(Optional(String), { columnName: 'tagList', fromDatabase: (value) => `tags:${String(value)}` }),
+  });
+
+  /** What the client path makes of a driver result: its rows, then each entity; or what it throws. */
+  function viaClient(source: unknown): unknown {
+    try {
+      const rows = clientRows(source) as Record<string, never>[];
+      const entities = new Array(rows.length);
+      for (let i = 0; i < rows.length; i++) entities[i] = entityHelper(Mixed).toEntity(rows[i] as never);
+      return { entities };
+    } catch (error) {
+      return { thrown: (error as Error).constructor };
+    }
+  }
+
+  /** What driverEntities makes of a driver result, or what it throws. */
+  function direct(source: unknown): unknown {
+    try {
+      return { entities: entityHelper(Mixed).driverEntities(source) };
+    } catch (error) {
+      return { thrown: (error as Error).constructor };
+    }
+  }
+
+  const cases: [string, () => unknown][] = [
+    [
+      'snake_case columns, typed arrays, NUMERIC text, bytes, a transform',
+      () =>
+        result([
+          {
+            id: 1,
+            owner_id: 'o1',
+            created_at: CREATED,
+            amount: '12.50',
+            scores: new Int32Array([1, 2]),
+            raw: new Uint8Array([7]),
+            tag_list: 'a,b',
+          },
+          {
+            id: 2,
+            owner_id: null,
+            created_at: null,
+            amount: null,
+            scores: [new Float64Array([0.5])],
+            raw: null,
+            tag_list: null,
+          },
+        ]),
+    ],
+    ['camelCase columns, kept as the driver named them', () => result([{ id: 3, ownerId: 'o3', createdAt: CREATED }])],
+    [
+      'two columns of one camelCase name: the last one wins',
+      () => result([{ id: 4, owner_id: 'first', ownerId: 'second', created_at: CREATED }]),
+    ],
+    ['a column read under its property when none has its column name', () => result([{ id: 5, tags: 'x' }])],
+    ['a later row that lacks a column', () => result([itemRowOf(6), { id: 7, owner_id: 'o7' }])],
+    ['a first row that is not a row', () => result([null, { id: 8 }])],
+    ['a later row that is not a row', () => result([itemRowOf(9), [1, 2]])],
+    ['no row', () => result([])],
+  ];
+
+  function itemRowOf(id: number): Record<string, unknown> {
+    return { id, owner_id: `o${id}`, created_at: CREATED, amount: '1', scores: null, raw: null, tag_list: null };
+  }
+
+  for (const [name, make] of cases) {
+    it(`are what the client path makes: ${name}`, () => {
+      expect(direct(make())).toEqual(viaClient(make()));
+    });
+  }
+
+  it('read a new column list once it changes, under a bound of one list per table', () => {
+    const wide = () => result([{ id: 1, owner_id: 'o1', created_at: CREATED, extra: true }]);
+    expect(direct(wide())).toEqual(viaClient(wide()));
+    const narrow = () => result([{ id: 2, owner_id: 'o2' }]);
+    expect(direct(narrow())).toEqual(viaClient(narrow()));
+    expect(direct(wide())).toEqual(viaClient(wide()));
+  });
+
+  it('call a column transform once per row it reads, a row read the client way too', () => {
+    const calls: unknown[] = [];
+    const Counted = Table('now_counted', {
+      label: Column(String, {
+        fromDatabase: (value) => {
+          calls.push(value);
+          return `got ${String(value)}`;
+        },
+      }),
+      id: Key(Int),
+    });
+    const entities = entityHelper(Counted).driverEntities(
+      result([{ label: 'a', id: 1 }, { label: 'b' }, { label: 'c', id: 3 }]),
+    );
+    expect(entities).toEqual([{ label: 'got a', id: 1 }, { label: 'got b' }, { label: 'got c', id: 3 }] as never);
+    expect(calls).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refuse what the client path refuses: a result that is not a list', () => {
+    expect(direct(null)).toEqual(viaClient(null));
+    expect(viaClient(null)).toEqual({ thrown: TypeError });
+  });
+});

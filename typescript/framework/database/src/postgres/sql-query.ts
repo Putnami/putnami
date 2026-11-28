@@ -45,10 +45,71 @@ export type QueryTemplate =
   | { readonly kind: 'unsafe'; readonly text: string; readonly parameters: readonly unknown[] | undefined }
   | { readonly kind: 'file'; readonly path: string; readonly parameters: readonly unknown[] | undefined };
 
-type Mode = 'rows' | 'values' | 'raw';
+/** `driver`: the rows of a row query as the driver made them; see {@link asDriverRows}. */
+type Mode = 'rows' | 'values' | 'raw' | 'driver';
 
 /** Runs a captured query on a connection the client chooses and settles with its result. */
 export type Dispatch = (query: CapturedQuery) => Promise<unknown>;
+
+/** What a statement sent through {@link RunNow} settles into; neither member may throw. */
+export interface RunSettle {
+  /** The driver's result, as the driver made it: rows unconverted. */
+  result(result: unknown): void;
+  /** The driver's error, normalized (see {@link normalizeError}). */
+  error(error: unknown): void;
+}
+
+/**
+ * Sends a template statement in this turn, on a connection a datasource
+ * client leases at once and whose session holds the datasource's
+ * `search_path`, and settles through `settle` once the connection was given
+ * back.
+ *
+ * It returns the driver query, which `cancel()` cancels, or undefined when
+ * the statement takes the client's own path instead and nothing was sent: no
+ * connection is free or shareable now, the connection's session needs its
+ * path set, the client is closed, or it logs its statements (debug). What
+ * leasing or building the statement throws, it throws, the connection given
+ * back.
+ */
+export type RunNow = (
+  strings: TemplateStringsArray,
+  values: readonly unknown[],
+  settle: RunSettle,
+) => { cancel(): unknown } | undefined;
+
+/**
+ * Has `query`, a row query of the package's clients, settle with its rows as
+ * the driver made them: no camelCase copy, typed arrays kept, `count` and
+ * `command` as the driver set them (see {@link isDriverResult}). The
+ * Repository reads the rows of its own statements into entities itself (see
+ * EntityHelper.driverEntities), so a row is copied once. A query of another
+ * client settles as it always does. Not part of the public API.
+ */
+export function asDriverRows(query: unknown): void {
+  if (query instanceof CapturedQuery) query.driverRows();
+}
+
+/** The results a query settled with in the `driver` mode of {@link asDriverRows}. */
+const driverResults = new WeakSet<object>();
+
+/**
+ * Whether `result` is the driver's result a query set with
+ * {@link asDriverRows} settled with: its rows are the driver's. A client
+ * whose dispatch does not run the query on a driver connection (a test
+ * double) settles with its own rows, read as the client's.
+ */
+export function isDriverResult(result: unknown): boolean {
+  return typeof result === 'object' && result !== null && driverResults.has(result);
+}
+
+/** The key a client holds its {@link RunNow} under: only the datasource client has one. */
+export const RUN_NOW: unique symbol = Symbol('putnami.database.runNow');
+
+/** The {@link RunNow} of `client`, or undefined when it has none. */
+export function runNowOf(client: SqlClient): RunNow | undefined {
+  return (client as unknown as { [RUN_NOW]?: RunNow })[RUN_NOW];
+}
 
 const NOTIFY_SQL = 'SELECT pg_notify($1, $2)';
 
@@ -248,6 +309,28 @@ function clientResult(result: unknown, camel: boolean): unknown {
   return withTally(out, source);
 }
 
+/** The rows of a row query's driver result as the client hands them out: see {@link clientResult}. */
+export function clientRows(result: unknown): unknown {
+  return clientResult(result, true);
+}
+
+/**
+ * One row of a row query's driver result as the client hands it out, given
+ * `columns`, the column names of the result's first row: what
+ * {@link clientResult} makes of it when the result is copied.
+ */
+export function clientRow(row: unknown, columns: readonly string[]): unknown {
+  if (Array.isArray(row)) return clientResult(row, true);
+  if (row === null || typeof row !== 'object') return row;
+  return convertRow(row as Record<string, unknown>, columns, columns.map(camelKey), true);
+}
+
+/** The key the client gives a column of a row query's rows: its camelCase name. */
+export const clientColumnKey: (column: string) => string = camelKey;
+
+/** A column value as the client hands it out: see {@link plainValue}. */
+export const clientValue: (value: unknown) => unknown = plainValue;
+
 /**
  * A row a row builder converts: any object but an array, a date or binary
  * data — a class instance too, as postgres.js converted it.
@@ -378,6 +461,12 @@ export class CapturedQuery implements SqlQuery {
     return this;
   }
 
+  /** @internal See {@link asDriverRows}. */
+  driverRows(): this {
+    this.#mode = 'driver';
+    return this;
+  }
+
   execute(): this {
     // The caller settles it through a later await; a rejection nobody awaits
     // is not an unhandled one.
@@ -463,7 +552,12 @@ export class CapturedQuery implements SqlQuery {
     // The driver query is a promise: continuing it directly skips the job a
     // Promise.resolve of a thenable adds.
     return (query as unknown as Promise<unknown>).then(
-      (result) => (mode === 'raw' ? result : clientResult(result, mode === 'rows')),
+      (result) => {
+        if (mode === 'raw') return result;
+        if (mode !== 'driver') return clientResult(result, mode === 'rows');
+        if (typeof result === 'object' && result !== null) driverResults.add(result);
+        return result;
+      },
       (error) => {
         throw normalizeError(error);
       },

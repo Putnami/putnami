@@ -1,4 +1,5 @@
 import { tryContext } from '@putnami/runtime';
+import type { RunNow, RunSettle } from './postgres/sql-query';
 import type { SqlQuery, SqlResult } from './sql-client';
 
 /**
@@ -28,7 +29,8 @@ interface RequestAbortHooks {
   offAbort(listener: () => void): void;
 }
 
-type AbortContext = { signal?: AbortSignal; [REQUEST_ABORT_HOOKS]?: RequestAbortHooks };
+/** What the abort helpers read of a context: its own signal, or the HTTP request's abort hooks. */
+export type AbortContext = { signal?: AbortSignal; [REQUEST_ABORT_HOOKS]?: RequestAbortHooks };
 
 /**
  * The request's abort hooks, unless the context carries a signal of its own:
@@ -55,7 +57,11 @@ export function useAbortSignal(): AbortSignal | undefined {
  * Safe to call at the start of any operation that should not begin after cancellation.
  */
 export function throwIfAborted(): void {
-  const context = tryContext<AbortContext>();
+  throwIfAbortedIn(tryContext<AbortContext>());
+}
+
+/** {@link throwIfAborted} on a context its caller already read. */
+export function throwIfAbortedIn(context: AbortContext | undefined): void {
   const hooks = requestHooksOf(context);
   if (hooks !== undefined ? hooks.aborted() : context?.signal?.aborted) {
     throw new QueryAbortError();
@@ -167,5 +173,148 @@ function signalledQuery<T extends readonly any[]>(pending: SqlQuery<T>, signal: 
     reject(error);
     pending.cancel();
   }
+  return answer;
+}
+
+/**
+ * The resolving functions of the promise {@link AbortableStatement.answer}
+ * builds, which it takes at once: one executor serves every statement, so
+ * building the promise costs no closure.
+ */
+let capturedResolve: ((value: unknown) => void) | undefined;
+let capturedReject: ((reason: unknown) => void) | undefined;
+function captureResolvers(resolve: (value: unknown) => void, reject: (reason: unknown) => void): void {
+  capturedResolve = resolve;
+  capturedReject = reject;
+}
+
+/** What the answer of a statement rejects with: `error`, or what `failed` throws when it sees it. */
+function failure(failed: (error: unknown) => void, error: unknown): unknown {
+  try {
+    failed(error);
+  } catch (thrown) {
+    return thrown;
+  }
+  return error;
+}
+
+/**
+ * One statement sent through {@link RunNow} under the cancellation of
+ * {@link abortableQuery}, in one object: its settlement, its answer and its
+ * abort listener, the one function it makes.
+ */
+class AbortableStatement<R> implements RunSettle {
+  query: { cancel(): unknown } | undefined = undefined;
+  private done = false;
+  private resolve: ((value: R) => void) | undefined = undefined;
+  private reject: ((reason: unknown) => void) | undefined = undefined;
+  /** The abort listener: rejects at once, then cancels the statement. */
+  readonly onAbort = (): void => {
+    if (this.done) return;
+    this.done = true;
+    // Rejects before the cancel can settle the statement, so the caller
+    // always sees the abort.
+    this.reject?.(failure(this.failed, new QueryAbortError()));
+    this.query?.cancel();
+  };
+
+  constructor(
+    private readonly read: (result: unknown) => R,
+    private readonly failed: (error: unknown) => void,
+    private readonly hooks: RequestAbortHooks | undefined,
+    private readonly signal: AbortSignal | undefined,
+  ) {}
+
+  /** The promise the caller reads the statement through. */
+  answer(): Promise<R> {
+    const answer = new Promise<R>(captureResolvers as never);
+    this.resolve = capturedResolve as (value: R) => void;
+    this.reject = capturedReject;
+    capturedResolve = undefined;
+    capturedReject = undefined;
+    return answer;
+  }
+
+  /** Listens to the request for the statement; a listener that cannot be added stops the statement. */
+  listen(): void {
+    try {
+      if (this.hooks !== undefined) this.hooks.onAbort(this.onAbort);
+      else this.signal?.addEventListener('abort', this.onAbort, { once: true });
+    } catch (error) {
+      // The statement runs already: the caller reads the failure through the
+      // answer, and the statement is stopped; its result, if any, is dropped.
+      this.done = true;
+      this.reject?.(failure(this.failed, error));
+      this.query?.cancel();
+    }
+  }
+
+  result(result: unknown): void {
+    if (this.settled()) return;
+    let value: R;
+    try {
+      value = this.read(result);
+    } catch (error) {
+      this.reject?.(failure(this.failed, error));
+      return;
+    }
+    this.resolve?.(value);
+  }
+
+  error(error: unknown): void {
+    if (this.settled()) return;
+    this.reject?.(failure(this.failed, error));
+  }
+
+  /** The statement settled: its listener goes, and whether the answer was settled already. */
+  private settled(): boolean {
+    if (this.hooks !== undefined) this.hooks.offAbort(this.onAbort);
+    else this.signal?.removeEventListener('abort', this.onAbort);
+    if (this.done) return true;
+    this.done = true;
+    return false;
+  }
+}
+
+/**
+ * Sends a template statement through a datasource client's {@link RunNow}
+ * under the cancellation {@link abortableQuery} gives a query, governed by
+ * `context` (the caller's {@link tryContext}), and settles with what `read`
+ * makes of the driver's result: `undefined` when the client sends nothing at
+ * once (the caller then takes the client's own path), else a promise that
+ * adds no frame between the statement's result and `read`.
+ *
+ * - An aborted request rejects without sending anything.
+ * - At the abort, it rejects at once with a `QueryAbortError` and cancels the
+ *   statement; a result that comes later is dropped.
+ * - One listener per statement, removed once the statement settled.
+ *
+ * `failed` sees every error the promise rejects with, once, before it
+ * rejects: a throw from `read`, the driver's error, the abort; what `failed`
+ * throws rejects instead. It never throws; every failure rejects.
+ */
+export function abortableRun<R>(
+  run: RunNow,
+  strings: TemplateStringsArray,
+  values: readonly unknown[],
+  read: (result: unknown) => R,
+  failed: (error: unknown) => void,
+  context: AbortContext | undefined,
+): Promise<R> | undefined {
+  let statement: AbortableStatement<R>;
+  try {
+    const hooks = requestHooksOf(context);
+    const signal = hooks === undefined ? context?.signal : undefined;
+    if (hooks !== undefined ? hooks.aborted() : signal?.aborted) {
+      return Promise.reject(failure(failed, new QueryAbortError()));
+    }
+    statement = new AbortableStatement(read, failed, hooks, signal);
+    statement.query = run(strings, values, statement);
+  } catch (error) {
+    return Promise.reject(failure(failed, error));
+  }
+  if (statement.query === undefined) return undefined;
+  const answer = statement.answer();
+  statement.listen();
   return answer;
 }

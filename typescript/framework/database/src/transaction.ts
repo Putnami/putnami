@@ -1,5 +1,6 @@
 import { tryContext, useContext, useLogger } from '@putnami/runtime';
 import { throwIfAborted } from './abort';
+import { openClient } from './datasource-registry';
 import { classifyRollbackCause } from './errors';
 import { database } from './factory';
 import { recordTransaction } from './observability';
@@ -190,6 +191,25 @@ export function useTxConnection(dbName: string | undefined, mode: 'read' | 'writ
   } catch (error) {
     return Promise.reject(error);
   }
+}
+
+/**
+ * The client {@link useTxConnection} would answer for `dbName` in `context`
+ * (the caller's `tryContext()`), read in this turn when it is the pool's: no
+ * transaction is active nor timed out, the connection source is
+ * {@link database}, and the datasource is open. `undefined` otherwise: the
+ * caller then goes through `useTxConnection`. It checks no abort; the caller
+ * does.
+ */
+export function poolClientNow(dbName: string | undefined, context: object | undefined): SqlClient | undefined {
+  if (connectionFactory !== database) {
+    return undefined;
+  }
+  const tx = (context as Record<symbol, unknown> | undefined)?.[TX_KEY] as TransactionState | undefined;
+  if (tx?.active || tx?.timedOut) {
+    return undefined;
+  }
+  return openClient(resolveDatasourceName(dbName));
 }
 
 /** The connection of an active transaction for one datasource, opened on its first write. */

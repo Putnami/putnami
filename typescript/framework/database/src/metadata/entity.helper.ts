@@ -9,6 +9,7 @@ import {
 } from '@putnami/runtime';
 import { type AcceptedInput, compileAcceptedInput } from '@putnami/utils';
 import { RepositoryError, RepositoryErrorCode } from '../errors';
+import { clientColumnKey, clientRow, clientRows, clientValue } from '../postgres/sql-query';
 import { type ColumnOptions, isKeyDefinition, type KeyOptions, type TableDefinition, type TableField } from '../table';
 import type { DatabaseValue } from '../type.type';
 import { assertSafeIdentifier } from './identifier';
@@ -37,6 +38,8 @@ function isNumericType(type: SchemaPrimitive): boolean {
 export class EntityHelper<T extends TableDefinition> {
   /** How each field of the schema is read from a row, in schema order; built on the first row. */
   private readers: readonly FieldReader[] | undefined;
+  /** Where each field is read in a driver row of the last column list read: one list per table. */
+  private driverShape: DriverShape | undefined;
   /** The check of each field compiled on its own, `undefined` for a field none compiles; built on the first validation. */
   private fieldChecks: ReadonlyMap<string, AcceptedInput | undefined> | undefined;
   /** The check of the full schema, `null` when it holds a field none compiles; built on the first full validation. */
@@ -242,6 +245,98 @@ export class EntityHelper<T extends TableDefinition> {
     return entity as E;
   }
 
+  /**
+   * @internal The entities of a row query's driver result: for each row, what
+   * {@link toEntity} makes of the row the client hands out (camelCase keys,
+   * typed arrays as plain arrays), read from the driver's row in one copy.
+   *
+   * The column each field is read from is resolved once per column list, the
+   * first row's, as the client names them: the last column whose camelCase
+   * name is the field's column, else the last one whose camelCase name is its
+   * property. Like the client, it relies on every row of a result having the
+   * first row's columns; a row that lacks one it reads, or a result whose
+   * first row is not a plain object, is converted as the client converts it.
+   * With `count`, only the entities of the first `count` rows.
+   */
+  driverEntities<E = unknown>(result: unknown, count = Number.POSITIVE_INFINITY): E[] {
+    if (!Array.isArray(result)) {
+      return this.clientEntities(result, count);
+    }
+    const first: unknown = result[0];
+    if (first === null || typeof first !== 'object' || Array.isArray(first)) {
+      return this.clientEntities(result, count);
+    }
+    const shape = this.driverShapeOf(Object.keys(first));
+    const entities = new Array<E>(Math.min(result.length, count));
+    for (let i = 0; i < entities.length; i++) {
+      const row: unknown = result[i];
+      entities[i] = (this.readDriverRow(row, shape) ?? this.toEntity(clientRow(row, shape.columns) as never)) as E;
+    }
+    return entities;
+  }
+
+  /** The entities of a driver result read as the client's rows: the path of any result {@link driverEntities} does not read itself. */
+  private clientEntities<E>(result: unknown, count: number): E[] {
+    const rows = clientRows(result) as ArrayLike<Record<string, DatabaseValue>>;
+    const entities = new Array<E>(Math.min(rows.length, count));
+    for (let i = 0; i < entities.length; i++) {
+      entities[i] = this.toEntity<E>(rows[i] as Record<string, DatabaseValue>);
+    }
+    return entities;
+  }
+
+  /** The {@link DriverShape} of `columns`, kept while the column list read stays the same. */
+  private driverShapeOf(columns: string[]): DriverShape {
+    const kept = this.driverShape;
+    if (kept !== undefined && sameColumns(kept.columns, columns)) {
+      return kept;
+    }
+    const keys = columns.map(clientColumnKey);
+    const lastColumn = (key: string): string | undefined => {
+      for (let j = keys.length - 1; j >= 0; j--) {
+        if (keys[j] === key) return columns[j];
+      }
+      return undefined;
+    };
+    const sources = (this.readers ?? this.buildReaders()).map(
+      (reader): DriverSource => ({
+        reader,
+        column: lastColumn(reader.column),
+        property: reader.column === reader.prop ? undefined : lastColumn(reader.prop),
+      }),
+    );
+    const shape: DriverShape = { columns, sources };
+    this.driverShape = shape;
+    return shape;
+  }
+
+  /**
+   * One driver row as {@link toEntity} reads the client's copy of it, or
+   * undefined when the row is not a plain object or lacks a column it reads.
+   * A field's `fromDatabase` runs once every column was found, so a row read
+   * the client's way instead never runs it twice.
+   */
+  private readDriverRow(row: unknown, shape: DriverShape): unknown {
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) return undefined;
+    const entity: Record<string, unknown> = {};
+    const sources = shape.sources;
+    let transforms = false;
+    for (let i = 0; i < sources.length; i++) {
+      const source = sources[i] as DriverSource;
+      const value = driverValue(row as Record<string, unknown>, source);
+      if (value === MISSING) return undefined;
+      if (value === undefined) continue;
+      if (source.reader.options.fromDatabase) {
+        transforms = true;
+        entity[source.reader.prop] = value;
+      } else {
+        entity[source.reader.prop] = entityValue(source.reader, value as DatabaseValue);
+      }
+    }
+    if (transforms) transformFields(entity, sources);
+    return entity;
+  }
+
   private buildReaders(): readonly FieldReader[] {
     const readers: FieldReader[] = [];
     for (const [prop, field] of Object.entries(this.tableDef.schema)) {
@@ -286,6 +381,64 @@ interface FieldReader {
   readonly options: ColumnOptions;
   readonly dateIso: boolean;
   readonly numeric: boolean;
+}
+
+/** Where {@link EntityHelper.driverEntities} reads one field in a driver row. */
+interface DriverSource {
+  readonly reader: FieldReader;
+  /** The driver column the client names as the field's column, if any. */
+  readonly column: string | undefined;
+  /** The driver column the client names as the field's property, read when the first gives nothing. */
+  readonly property: string | undefined;
+}
+
+/** The fields of an entity as read from the rows of one column list. */
+interface DriverShape {
+  /** The column list, as the driver names the columns of a row. */
+  readonly columns: readonly string[];
+  readonly sources: readonly DriverSource[];
+}
+
+/** What {@link driverValue} answers for a row that lacks a column it reads. */
+const MISSING: unique symbol = Symbol('missing column');
+
+/**
+ * The value of one field in a driver row, as the client hands it out: the
+ * field's column, else its property when the column gives nothing;
+ * {@link MISSING} when the row lacks the column it reads.
+ */
+function driverValue(record: Record<string, unknown>, source: DriverSource): unknown {
+  let value: unknown;
+  if (source.column !== undefined) {
+    value = record[source.column];
+    if (value === undefined && !Object.hasOwn(record, source.column)) return MISSING;
+    value = clientValue(value);
+  }
+  if (value === undefined && source.property !== undefined) {
+    value = record[source.property];
+    if (value === undefined && !Object.hasOwn(record, source.property)) return MISSING;
+    value = clientValue(value);
+  }
+  return value;
+}
+
+/** Runs the `fromDatabase` of each field `entity` holds, on the value read for it. */
+function transformFields(entity: Record<string, unknown>, sources: readonly DriverSource[]): void {
+  for (let i = 0; i < sources.length; i++) {
+    const reader = (sources[i] as DriverSource).reader;
+    const value = entity[reader.prop];
+    if (reader.options.fromDatabase && value !== undefined) {
+      entity[reader.prop] = entityValue(reader, value as DatabaseValue);
+    }
+  }
+}
+
+function sameColumns(kept: readonly string[], columns: readonly string[]): boolean {
+  if (kept.length !== columns.length) return false;
+  for (let j = 0; j < columns.length; j++) {
+    if (kept[j] !== columns[j]) return false;
+  }
+  return true;
 }
 
 /** The helper of each table definition: a repository built per request reuses it. */

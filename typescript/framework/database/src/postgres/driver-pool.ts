@@ -83,6 +83,7 @@ export interface LeasedMember {
 }
 
 const LEASE: unique symbol = Symbol('putnami.database.lease');
+const LEASE_NOW: unique symbol = Symbol('putnami.database.leaseNow');
 
 /**
  * leaseMember leases a member of `pool` for one operation, or returns
@@ -92,6 +93,17 @@ const LEASE: unique symbol = Symbol('putnami.database.lease');
  */
 export function leaseMember(pool: SQL, searchPath?: string): LeasedMember | Promise<LeasedMember> | undefined {
   const lease = (pool as unknown as { [LEASE]?: (searchPath?: string) => LeasedMember | Promise<LeasedMember> })[LEASE];
+  return lease?.(searchPath);
+}
+
+/**
+ * leaseMemberNow leases a member of `pool` as {@link leaseMember} does when it
+ * grants one at once; where `leaseMember` would wait, or `pool` is closed or
+ * not a pool {@link createDriverPool} built, it returns undefined and nothing
+ * waits.
+ */
+export function leaseMemberNow(pool: SQL, searchPath?: string): LeasedMember | undefined {
+  const lease = (pool as unknown as { [LEASE_NOW]?: (searchPath?: string) => LeasedMember | undefined })[LEASE_NOW];
   return lease?.(searchPath);
 }
 
@@ -211,7 +223,8 @@ class MemberSet {
    * lifetime retires instead.
    */
   private takeIdle(searchPath: string | undefined): Member | undefined {
-    const at = this.now();
+    // The clock is read only when there is an idle member to check.
+    const at = this.free.length > 0 ? this.now() : 0;
     for (let i = this.free.length - 1; i >= 0; i--) {
       const member = this.free[i] as Member;
       if (at >= member.retiresAt) {
@@ -297,18 +310,22 @@ class MemberSet {
    * transaction or another datasource's set.
    */
   lease(searchPath: string | undefined): Grant | Promise<Grant> {
-    if (this.waiters.length === 0) {
-      const idle = this.takeIdle(searchPath);
-      if (idle) return this.grant(idle, searchPath);
-      if (searchPath !== undefined) {
-        const busy = this.takeShared(searchPath);
-        if (busy) {
-          busy.shared++;
-          return { member: busy, shared: true };
-        }
+    return this.leaseNow(searchPath) ?? this.enqueue(searchPath);
+  }
+
+  /** What {@link lease} grants at once, or undefined, with nothing queued, where it would wait. */
+  leaseNow(searchPath: string | undefined): Grant | undefined {
+    if (this.waiters.length > 0) return undefined;
+    const idle = this.takeIdle(searchPath);
+    if (idle) return this.grant(idle, searchPath);
+    if (searchPath !== undefined) {
+      const busy = this.takeShared(searchPath);
+      if (busy) {
+        busy.shared++;
+        return { member: busy, shared: true };
       }
     }
-    return this.enqueue(searchPath);
+    return undefined;
   }
 
   /** Gives back what one operation held. */
@@ -433,6 +450,13 @@ export function createDriverPool(
     return granted instanceof Promise ? granted.then(leased) : leased(granted);
   };
 
+  /** A member for one operation when one is free or shareable now; undefined, with nothing queued, otherwise. */
+  const leaseNow = (searchPath?: string): LeasedMember | undefined => {
+    if (ending) return undefined;
+    const granted = set.leaseNow(searchPath);
+    return granted === undefined ? undefined : leased(granted);
+  };
+
   const helpers = (): SQL => {
     builder ??= makeMember(memberOptions);
     return builder;
@@ -475,5 +499,6 @@ export function createDriverPool(
     end,
     close: end,
     [LEASE]: leaseForOperation,
+    [LEASE_NOW]: leaseNow,
   }) as unknown as SQL;
 }

@@ -1,5 +1,5 @@
 import type { ReservedSqlClient, SqlClient, TransactionSqlClient } from '../sql-client';
-import { type LeasedMember, leaseMember, UNKNOWN_SEARCH_PATH } from './driver-pool';
+import { type LeasedMember, leaseMember, leaseMemberNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
 import {
   beginOn,
   type CapturedQuery,
@@ -8,6 +8,8 @@ import {
   normalizeError,
   type PinnedOptions,
   queryCancelledError,
+  RUN_NOW,
+  type RunNow,
   reservedClient,
 } from './sql-query';
 
@@ -236,5 +238,65 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
       }
       return ending ?? Promise.resolve();
     },
+    // A client that logs its statements sends them its own way.
+    extra: debug ? undefined : { [RUN_NOW]: runNowOn(physical, wanted, () => closed) },
   });
+}
+
+/**
+ * runNowOn sends a template statement in this turn on a member of `physical`
+ * leased at once whose session holds `wanted`, as the client's dispatch
+ * sends a query in its common case, and hands the driver's result out
+ * unconverted: the Repository reads its own statement's rows into entities
+ * itself. Any other case takes the client's own path (see {@link RunNow}).
+ */
+function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): RunNow {
+  return (strings, values, settle) => {
+    if (closed()) {
+      return undefined;
+    }
+    const leased = leaseMemberNow(physical, wanted);
+    if (leased === undefined) {
+      return undefined;
+    }
+    if (leased.session.searchPath !== wanted) {
+      // The set goes through the client's own path, which leases this member
+      // again: no idle member holds the path, and it is the most recently released.
+      leased.release();
+      return undefined;
+    }
+    let query: { execute(): unknown; cancel(): unknown };
+    try {
+      query = (leased.sql as unknown as (...args: unknown[]) => typeof query)(strings, ...values);
+      query.execute();
+    } catch (error) {
+      leased.release();
+      throw normalizeError(error);
+    }
+    // Sent in this turn, after the check above: no close can come between.
+    // As in dispatch, a release that throws settles the caller with what it
+    // threw, in place of the outcome: the caller always settles, and no
+    // rejection goes unhandled.
+    (query as unknown as Promise<unknown>).then(
+      (result) => {
+        try {
+          leased.release();
+        } catch (releaseError) {
+          settle.error(normalizeError(releaseError));
+          return;
+        }
+        settle.result(result);
+      },
+      (error: unknown) => {
+        try {
+          leased.release();
+        } catch (releaseError) {
+          settle.error(normalizeError(releaseError));
+          return;
+        }
+        settle.error(normalizeError(error));
+      },
+    );
+    return query;
+  };
 }

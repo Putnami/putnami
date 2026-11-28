@@ -1065,7 +1065,14 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
   private resolve: ((response: Response) => void) | undefined = undefined;
   private reject: ((reason: unknown) => void) | undefined = undefined;
   private context: HttpRequestContextInternal | undefined = undefined;
-  /** The abort listeners, and whether the request follows its client for them. */
+  /** Whether the request follows its client for its abort listeners: one listener on `req.signal`. */
+  private following = false;
+  /**
+   * The abort listener while the request holds one alone: the common case, a
+   * request whose queries run one at a time, needs no set.
+   */
+  private listener: (() => void) | undefined = undefined;
+  /** The abort listeners, in the order they came, once the request held two at once. */
   private listeners: Set<() => void> | undefined = undefined;
 
   constructor(
@@ -1080,18 +1087,27 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
 
   /** Calls `listener` once, when the request stops or its client leaves. */
   onAbort(listener: () => void): void {
-    let listeners = this.listeners;
-    if (listeners === undefined) {
-      listeners = new Set();
-      this.listeners = listeners;
+    if (!this.following) {
+      this.following = true;
       // One listener on the client's signal for every query of the request.
       this.req.signal.addEventListener('abort', this, { once: true });
     }
-    listeners.add(listener);
+    if (this.listeners !== undefined) {
+      this.listeners.add(listener);
+    } else if (this.listener === undefined) {
+      this.listener = listener;
+    } else {
+      this.listeners = new Set([this.listener, listener]);
+      this.listener = undefined;
+    }
   }
 
   offAbort(listener: () => void): void {
-    this.listeners?.delete(listener);
+    if (this.listener === listener) {
+      this.listener = undefined;
+    } else {
+      this.listeners?.delete(listener);
+    }
   }
 
   /** The client left. */
@@ -1100,16 +1116,17 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
   }
 
   private abortListeners(): void {
+    const one = this.listener;
+    this.listener = undefined;
     const listeners = this.listeners;
+    if (one !== undefined) {
+      callAbortListener(one);
+    }
     if (listeners === undefined || listeners.size === 0) return;
     const called = [...listeners];
     listeners.clear();
     for (const listener of called) {
-      try {
-        listener();
-      } catch (error) {
-        useLogger().error('Request abort listener failed', error);
-      }
+      callAbortListener(listener);
     }
   }
 
@@ -1197,6 +1214,15 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
   private fail(error: unknown): void {
     this.deadlines.remove(this);
     this.reject?.(error);
+  }
+}
+
+/** Calls one abort listener of a request; what it throws is logged, and the others are still called. */
+function callAbortListener(listener: () => void): void {
+  try {
+    listener();
+  } catch (error) {
+    useLogger().error('Request abort listener failed', error);
   }
 }
 

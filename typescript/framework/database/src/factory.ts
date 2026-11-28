@@ -1,5 +1,6 @@
 import type { InferConfig } from '@putnami/runtime';
 import { effectiveConfig, resolveConnectionTarget } from './datasource-config';
+import { buildKey, loading, registry, registryKey } from './datasource-registry';
 import {
   type PoolHealthStats,
   recordPoolClosed,
@@ -17,39 +18,6 @@ import { primarySearchPath } from './primary-datasource';
 import type { SqlClient } from './sql-client';
 
 export { physicalPoolCount } from './postgres/physical-pool';
-
-/**
- * One opened datasource: its logical, datasource-bound client (what
- * `database(name)` hands out) plus the release of its handle on the shared
- * physical pool.
- */
-interface LogicalEntry {
-  client: SqlClient;
-  connectionName?: string;
-  /** The client as a settled promise, made once: what database() answers for an open datasource. */
-  ready?: Promise<SqlClient>;
-}
-
-/** The registry key of an effective configuration, which effectiveConfig returns unchanged while nothing it reads moves. */
-const keyOf = new WeakMap<object, string>();
-
-/**
- * The logical registry: datasource key → opened client. Datasources are
- * logical; physical pools are per database. Two datasources whose effective
- * connections are byte-identical (several owned schemas of one database) get
- * two distinct logical clients over ONE physical pool (see
- * postgres/physical-pool.ts and doc/adr/0003); what differs between them —
- * `search_path` — is set per operation by the client, never as a startup
- * parameter of the shared pool.
- */
-const registry = new Map<string, LogicalEntry>();
-/** In-flight first opens of one datasource, so concurrent callers share one open. */
-const loading = new Map<string, Promise<SqlClient>>();
-
-function buildKey(config: InferConfig<typeof PostgresConfig>, connectionName?: string): string {
-  const prefix = connectionName ? `[${connectionName}]` : '';
-  return `${prefix}postgres://${config.user ?? ''}@${config.host}:${config.port}/${config.database}`;
-}
 
 /**
  * The startup parameters that belong to the pool's tuning, not to its
@@ -126,12 +94,7 @@ export const database = (name?: string, _config?: InferConfig<typeof PostgresCon
     return Promise.reject(error);
   }
   const { conf, binding, url, resolvedName, connectionName } = effective;
-
-  let key = keyOf.get(effective);
-  if (key === undefined) {
-    key = buildKey(conf, connectionName);
-    keyOf.set(effective, key);
-  }
+  const key = registryKey(effective);
 
   const entry = registry.get(key);
   if (entry) {
