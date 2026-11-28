@@ -20,7 +20,7 @@ import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
 import type { RouteObject, StaticHandlerContext } from 'react-router';
 import { createStaticHandler, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
-import { answerLoaderExceptions, isClientErrorException } from './loader-exceptions';
+import { answerLoaderExceptions, fromWebResponse, isClientErrorException } from './loader-exceptions';
 import { requestStaticRouter, type StaticHandlerCache } from './static-handler.cache';
 import { DocumentMetaContext } from '../client/document/document-context';
 import type { DocumentMeta } from '../client/document/document.types';
@@ -120,7 +120,9 @@ export const pageRenderer =
     }
     const loaderCode = reportLoaderErrors(reactStaticContext, reqContext, logger);
     loaders.finish(loaderCode ? { code: loaderCode } : undefined);
-    answerLoaderExceptions(reactStaticContext);
+    // In production an unexpected loader error renders, and hydrates, as the
+    // generic 500 its loader endpoint answers; in development it keeps its message.
+    await answerLoaderExceptions(reactStaticContext, { exposeErrors: shouldExposeErrorStack() });
     // The request ended while its loaders ran: the HTTP plugin answers it, so
     // nothing is rendered.
     if (requestEnded(reqContext))
@@ -583,20 +585,9 @@ function handleStaticContext(reactStaticContext: StaticHandlerContext | Response
     return reactStaticContext as HttpResponse;
   }
   if (reactStaticContext instanceof Response) {
-    // Convert native Response (e.g. redirect thrown by a loader) to HttpResponse
-    // so downstream code (caching, middleware) can use HttpResponse's API.
-    const location = reactStaticContext.headers.get('Location');
-    if (location) {
-      return HttpResponse.redirect(location, reactStaticContext.status as 301 | 302 | 307 | 308);
-    }
-    const headers: Record<string, string> = {};
-    reactStaticContext.headers.forEach((v, k) => {
-      headers[k] = v;
-    });
-    return new HttpResponse(reactStaticContext.body ?? undefined, {
-      status: reactStaticContext.status,
-      headers,
-    });
+    // A native Response (e.g. a redirect thrown by a loader) becomes an
+    // HttpResponse, so downstream code (caching, middleware) can use its API.
+    return fromWebResponse(reactStaticContext);
   }
   if (reactStaticContext.errors) {
     for (const error of Object.values(reactStaticContext.errors)) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { HttpResponse } from '@putnami/application';
 import { HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
@@ -142,6 +143,42 @@ describe('renderStaticDocument', () => {
 
       expect(JSON.parse(rendered.replaceAll('&quot;', '"'))).toEqual(loaderErrorData(exception()));
       expect(html).not.toContain('secret_x');
+    });
+  }
+
+  const thrown: [string, () => unknown, number, unknown][] = [
+    [
+      'an unexpected Error, whatever the build mode',
+      () => new Error('db secret'),
+      500,
+      { statusCode: 500, error: 'Internal Server Error', message: 'Internal Server Error' },
+    ],
+    ['a thrown HttpResponse', () => HttpResponse.json({ reason: 'gone' }, { status: 410 }), 410, { reason: 'gone' }],
+    ['a thrown web Response', () => Response.json({ reason: 'gone' }, { status: 410 }), 410, { reason: 'gone' }],
+  ];
+  for (const [shape, build, status, data] of thrown) {
+    it(`prebuilds ${shape} as its loader endpoint answers it`, async () => {
+      function ErrorData() {
+        const error = useRouteError() as { data?: unknown };
+        return React.createElement('pre', { id: 'error-data' }, JSON.stringify(error.data));
+      }
+      const routes: RouteObject[] = [
+        {
+          path: '/',
+          loader: () => {
+            throw build();
+          },
+          element: React.createElement(Page),
+          errorElement: React.createElement(ErrorData),
+        },
+      ];
+      const result = await renderStaticDocument({ routes, route: '/', pathname: '/' });
+      const rendered = /<pre id="error-data">([^<]*)<\/pre>/.exec(result.html)?.[1] ?? '';
+
+      expect(result.status).toBe(status);
+      expect(JSON.parse(rendered.replaceAll('&quot;', '"'))).toEqual(data);
+      expect(result.html).not.toContain('db secret');
+      expect(result.html).not.toContain('bodyInit');
     });
   }
 

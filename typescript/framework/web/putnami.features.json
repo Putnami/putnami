@@ -354,6 +354,7 @@
               "a-plain-object-result-is-serialized-to-json",
               "an-http-exception-a-loader-throws-answers-its-own-status",
               "a-loader-endpoint-answers-the-error-projection-of-a-full-page-load",
+              "a-failed-loader-hydrates-no-more-than-its-loader-endpoint-answers",
               "an-http-exception-becomes-a-json-response-and-an-unknown-error-rethrows",
               "an-http-response-passes-through-unchanged",
               "an-unexpected-loader-error-is-logged-and-recorded-as-the-request-error",

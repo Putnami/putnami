@@ -58,15 +58,25 @@ async function serveLoader(
     const response = await fetch(`${base}/tasks${suffix}`, {
       headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
     });
-    return { status: response.status, body: (await response.json()) as unknown };
+    const text = await response.text();
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // A text body stays text.
+    }
+    return { status: response.status, body };
   };
 }
 
 /** What the loader endpoint answers on a client navigation when the loader throws `exception`. */
-async function endpointAnswer(exception: unknown) {
-  const fetchEndpoint = await serveLoader(() => {
-    throw exception;
-  });
+async function endpointAnswer(exception: unknown, onError?: ErrorHandler) {
+  const fetchEndpoint = await serveLoader(
+    () => {
+      throw exception;
+    },
+    { onError },
+  );
   return await fetchEndpoint();
 }
 
@@ -85,6 +95,15 @@ function ErrorData() {
 
 /** The `data` the error boundary gets on a full page load when the loader throws `exception`. */
 async function ssrErrorData(exception: unknown): Promise<unknown> {
+  return (await ssrPage(exception)).rendered;
+}
+
+/**
+ * A full page load whose loader throws `exception`: its status, the `data` its
+ * error boundary renders, its loader's entry in the hydration payload, and the
+ * whole document.
+ */
+async function ssrPage(exception: unknown) {
   const ctx = context('http://localhost/tasks');
   const handler = pageRenderer(
     () => [
@@ -105,7 +124,29 @@ async function ssrErrorData(exception: unknown): Promise<unknown> {
   const html = await response.get().text();
   const rendered = /<pre id="error-data">([^<]*)<\/pre>/.exec(html)?.[1];
   if (rendered === undefined) throw new Error('the error boundary did not render');
-  return JSON.parse(rendered.replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&'));
+  const payload = /window\.__staticRouterHydrationData = (.*?);<\/script>/.exec(html)?.[1];
+  if (payload === undefined) throw new Error('the page carries no hydration payload');
+  const errors = (JSON.parse(payload) as { errors: Record<string, unknown> }).errors;
+  return {
+    status: response.status,
+    // An error that is no route error response has no `data` to render.
+    rendered: rendered
+      ? JSON.parse(rendered.replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&'))
+      : undefined,
+    entry: Object.values(errors)[0] as { status?: number; data?: unknown; [key: string]: unknown },
+    html,
+  };
+}
+
+/** Runs `run` with `NODE_ENV` set to `mode`, then restores it. */
+async function inMode<T>(mode: string, run: () => Promise<T>): Promise<T> {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = mode;
+  try {
+    return await run();
+  } finally {
+    process.env.NODE_ENV = previous;
+  }
 }
 
 const shapes: [string, () => HttpException][] = [
@@ -232,5 +273,142 @@ describe('loader error projection', () => {
 
     expect(answer.status).toBe(500);
     expect(answer.body).not.toHaveProperty('message');
+  });
+});
+
+/**
+ * A loader throw other than an `HttpException`, and what the loader endpoint
+ * answers for it, which bounds what a full page load hydrates.
+ */
+const answers: [string, () => unknown, { status: number; body: unknown }][] = [
+  [
+    'a thrown web Response with a JSON body',
+    () => Response.json({ reason: 'gone' }, { status: 410 }),
+    { status: 410, body: { reason: 'gone' } },
+  ],
+  [
+    'a thrown web Response with a text body',
+    () => new Response('Gone for good', { status: 410 }),
+    { status: 410, body: 'Gone for good' },
+  ],
+  [
+    'a thrown HttpResponse with a JSON body',
+    () => HttpResponse.json({ reason: 'gone' }, { status: 410 }),
+    { status: 410, body: { reason: 'gone' } },
+  ],
+  [
+    'a thrown HttpResponse with a text body',
+    () => new HttpResponse('Conflict on row 7', { status: 409, headers: { 'content-type': 'text/plain' } }),
+    { status: 409, body: 'Conflict on row 7' },
+  ],
+];
+
+describe('loader throws other than an HttpException', () => {
+  for (const [shape, build, expected] of answers) {
+    it(`hydrates ${shape} as its loader endpoint answers it, with no onError call`, async () => {
+      const seen: unknown[] = [];
+      const endpoint = await endpointAnswer(build(), (error) => {
+        seen.push(error);
+        return undefined;
+      });
+      const page = await inMode('production', () => ssrPage(build()));
+
+      expect(endpoint).toEqual(expected);
+      expect(seen).toEqual([]);
+      expect(page.status).toBe(endpoint.status);
+      expect(page.entry.status).toBe(endpoint.status);
+      expect(page.entry.data).toEqual(endpoint.body);
+      expect(page.rendered).toEqual(endpoint.body);
+      expect(page.html).not.toContain('bodyInit');
+      expect(page.html).not.toContain('_rawData');
+    });
+  }
+
+  specTest(
+    'an unexpected loader error hydrates no more than its loader endpoint answers in production',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'ssr-response',
+      check: 'a-failed-loader-hydrates-no-more-than-its-loader-endpoint-answers',
+    },
+    async () => {
+      const shapes: unknown[] = [new Error('db secret'), { secret: 'db secret' }, 'db secret'];
+      for (const thrown of shapes) {
+        const { endpoint, page } = await inMode('production', async () => {
+          const endpoint = await endpointAnswer(thrown);
+          await app?.stop();
+          app = undefined;
+          return { endpoint, page: await ssrPage(thrown) };
+        });
+
+        expect(endpoint).toEqual({ status: 500, body: { error: 'Internal Server Error' } });
+        expect(page.status).toBe(500);
+        // The data the client builds from the endpoint's answer, on both paths.
+        const data = { statusCode: 500, error: 'Internal Server Error', message: 'Internal Server Error' };
+        expect(page.entry).toEqual({ status: 500, statusText: 'Internal Server Error', internal: false, data });
+        expect(page.rendered).toEqual(data);
+        expect(page.html).not.toContain('db secret');
+      }
+    },
+  );
+
+  it('redirects on a full page load and on its loader endpoint in production', async () => {
+    for (const thrown of [
+      () => HttpResponse.redirect('/login'),
+      () => Response.redirect('http://localhost/login', 302),
+    ]) {
+      const { endpoint, page } = await inMode('production', async () => {
+        const fetchEndpoint = await serveLoader(() => {
+          throw thrown();
+        });
+        const endpoint = await fetchEndpoint();
+        await app?.stop();
+        app = undefined;
+        const ctx = context('http://localhost/tasks');
+        const handler = pageRenderer(
+          () => [
+            {
+              path: '/tasks',
+              loader: () => {
+                throw thrown();
+              },
+              element: React.createElement('div'),
+            } as never,
+          ],
+          () => RootHtml,
+          () => 'hydrate.js',
+          500,
+        );
+        return { endpoint, page: (await runInContext(ctx, async () => await handler(ctx))) as HttpResponse };
+      });
+
+      expect(endpoint.status).toBe(204);
+      expect(page.status).toBe(302);
+      expect(page.getHeader('Location')).toContain('/login');
+    }
+  });
+
+  it('answers the status text of the status table, never one the loader set', async () => {
+    const page = await inMode('production', () =>
+      ssrPage(new Response('gone', { status: 410, statusText: 'internal detail' })),
+    );
+
+    expect(page.entry['statusText']).toBe('Gone');
+    expect(page.html).not.toContain('internal detail');
+    const outside = await inMode('production', () =>
+      ssrPage(new Response('x', { status: 499, statusText: 'pg auth failed' })),
+    );
+    expect(outside.entry['statusText']).toBe('Error');
+    expect(outside.html).not.toContain('pg auth failed');
+  });
+
+  it('keeps the message of an unexpected loader error in development, as its loader endpoint answers it', async () => {
+    const endpoint = await inMode('development', () => endpointAnswer(new Error('db detail')));
+    const page = await inMode('development', () => ssrPage(new Error('db detail')));
+
+    expect(endpoint.status).toBe(500);
+    expect((endpoint.body as { error: string }).error).toBe('db detail');
+    expect(page.status).toBe(500);
+    expect(page.entry).toEqual({ message: 'db detail' });
   });
 });

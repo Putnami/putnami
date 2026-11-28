@@ -210,8 +210,9 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     }
   }
   // A loader `HttpException` renders the not-found or error boundary with its
-  // own status, as live SSR does, instead of a 500.
-  answerLoaderExceptions(context);
+  // own status, as live SSR does, instead of a 500, and an unexpected error
+  // renders the generic 500 whatever the build's mode: no message is prebuilt.
+  await answerLoaderExceptions(context, { exposeErrors: false });
 
   const router = createStaticRouter(staticHandler.dataRoutes, context);
   const documentMeta = ensureDocumentMeta(ctx);
