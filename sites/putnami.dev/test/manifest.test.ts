@@ -15,9 +15,11 @@ import { joinPath } from '@putnami/utils';
  */
 const MANIFEST_PATH = joinPath(import.meta.dir, '..', '.gen', 'putnami-web-manifest.json');
 
-// Ceiling for a single route's client-JS budget (gzipped bytes). Today ~121 KB
-// of islands; full-tree hydration would be ~152 KB. Bump deliberately.
-const MAX_CLIENT_JS_BYTES = 140_000;
+// Ceiling for a single route's client-JS budget (gzipped bytes). Bump
+// deliberately. React 19.3 raised it by its measured delta: the largest route
+// weighs 131,963 bytes on React 19.2.4 and 140,925 on React 19.3.1, so the
+// ceiling moved from 140,000 to 149,000, about 8 KB above today's routes.
+const MAX_CLIENT_JS_BYTES = 149_000;
 
 const EXPECTED_ISLANDS: Record<string, string> = {
   navbar: 'load',

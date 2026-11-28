@@ -390,6 +390,40 @@ putnami deps remove <package> --projects <target-project>
 
 Never run `bun add`, `npm install`, or create lockfiles other than `bun.lock`.
 
+### React follows the release users install
+
+The published `@putnami/web` and `@putnami/ui` declare a caret range on
+`react` and `react-dom`, so a fresh install of them resolves the latest React
+release. The workspace must run that same release: a bug fixed or introduced by
+a React release, patch or minor, otherwise reaches users before CI sees it.
+
+The root `package.json` catalog holds the floor the workspace requires, and the
+private members (the web samples, `typescript/doc-examples` and
+`sites/putnami.dev`) reference it through `catalog:`;
+`typescript/templates/proof` keeps the specifiers the templates ship.
+Because `bun.lock` must satisfy that floor, it cannot fall back below that
+version. It does not move forward by itself, so whoever changes `@putnami/web`
+or `@putnami/ui`, and the release owner before each release, compare the locked
+version with the one a fresh install resolves:
+
+```bash
+grep -o '"react@[0-9.]*"' bun.lock
+curl -s https://registry.npmjs.org/react/latest | grep -o '"version":"[^"]*"'
+```
+
+When the registry is on a newer version, patch or minor, raise the floor in
+one member, which rewrites the catalog entry and refreshes `bun.lock`, then run
+the impacted gate. Raise `react` and `react-dom` in one command: two commands
+run two installs, and React DOM refuses a `react` of another version in
+between.
+
+```bash
+putnami deps add react@^<version> react-dom@^<version> --projects @example/03-web
+putnami lint,test,build,validate --impacted --enforce-coverage
+```
+
+The published ranges stay as they are unless the framework needs the new version.
+
 ## Reporting Issues
 
 Open an issue on GitHub with:
