@@ -17,10 +17,21 @@ each `/` replaced by `-`, in place of the issue.
   if the provider offers `assign`. Read the task back and report its actual
   state and assignees. A conflict needs a fresh read and decision; an
   unresolved write needs reconciliation before a retry.
+- Run each step of the claim as its own plain command: the transition
+  (`./putnamiw tasks transition --input '<json>'`), the assign
+  (`./putnamiw tasks assign --input '<json>'`), the read back
+  (`./putnamiw tasks get --input '<json>'`) and `agent attach`. Write the
+  resolved CLI literally, `./putnamiw` when the workspace has it, otherwise
+  `putnami`, rather than `"$PUTNAMI_CLI"` with its selection block in front.
+  Never pipe one through `jq` nor chain two with `&&` or `;`: a host's
+  permission classifier reviews a compound command as a whole and can refuse
+  the claim. Read each envelope from the command's own output before the next
+  step.
 - An intention stays an intention unless the owner asks for a task; then
   create it with `tasks create`, with the type, priority and topic the owner
   gave. Never search, rank or claim backlog items.
-- With an issue number, run `"$PUTNAMI_CLI" agent attach --issue <number>`
+- With an issue number, run `./putnamiw agent attach --issue <number>`
+  (`putnami` without the wrapper) alone, as a plain command like the claim's,
   so the session reports to its mission. When memory is bound, read the mission and
   the affected projects' context first
   ([collaboration contracts](collaboration.md)).

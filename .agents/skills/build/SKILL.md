@@ -13,7 +13,8 @@ checkpoint at each slice, and ready for review once the final gate and dossier
 pass. It does not authorize choosing backlog work, claiming a task, merging or
 deploying. A named task is claimed only when the mandate says so.
 
-Resolve the CLI from the workspace root in every shell:
+Resolve the CLI from the workspace root in every shell; declare's claim
+writes it literally:
 
 ```bash
 PUTNAMI_CLI=putnami
