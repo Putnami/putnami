@@ -326,6 +326,68 @@ func TestAReleaseBaselineExtractsOnlySiblingsOfTheSameCommit(t *testing.T) {
 	}
 }
 
+// One project's failed baseline read drops only its own fact: a sibling of
+// the line whose read fails is left out of the extraction, every other
+// project of the line is still given its directory, and the extraction holds
+// the same projects whichever of them asks first.
+func TestASiblingsFailedBaselineReadFailsNoOtherProject(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "tree-facts-follow-the-key", "a-release-baseline-is-extracted-once-per-tag-commit")
+	root := treeFactsRepo(t)
+	ws := treeFactsWorkspace(root)
+	inputs := []string{extproto.RuntimeInputReleaseBaseline, extproto.RuntimeInputReleaseBaselineFiles}
+	// lib, which fails, is planned between the two projects that ask.
+	planned := []*jobmodel.ScheduledJob{
+		treeFactsJob(ws.ProjectByID("/app"), inputs...),
+		treeFactsJob(ws.ProjectByID("/lib"), inputs...),
+		treeFactsJob(ws.ProjectByID("/other"), inputs...),
+	}
+
+	var extracted [][]string
+	saved := writeFilesAtCommit
+	writeFilesAtCommit = func(root, commit string, paths []string, target string) error {
+		extracted = append(extracted, slices.Clone(paths))
+		return saved(root, commit, paths, target)
+	}
+	t.Cleanup(func() { writeFilesAtCommit = saved })
+
+	facts := RunTreeFacts(newRunCache(t), root)
+	facts.SetPlanned(ws, planned)
+	t.Cleanup(facts.Close)
+	pattern := LineTagPattern(ws, "")
+	// lib's read fails, and the run answers that failure every time.
+	failure := errors.New("git cannot read lib's baseline")
+	failed := &onceBaseline{}
+	failed.once.Do(func() { failed.err = failure })
+	facts.baselines[filepath.Join(root, "lib")+"\x00"+pattern] = failed
+	if _, err := facts.ReleaseBaseline(filepath.Join(root, "lib"), pattern); !errors.Is(err, failure) {
+		t.Fatalf("lib baseline error = %v, want the injected failure", err)
+	}
+
+	// app asks first, and lib lies between it and other in the line: other
+	// is then given the extraction app's request filled.
+	for _, project := range []string{"app", "other"} {
+		dir := filepath.Join(root, project)
+		baseline, err := facts.ReleaseBaseline(dir, pattern)
+		if err != nil || baseline.State != putnamigit.ReleaseBaselineTagged {
+			t.Fatalf("%s baseline = %+v, %v; want tagged", project, baseline, err)
+		}
+		got, err := facts.BaselineDirectory(dir, pattern, baseline)
+		if err != nil {
+			t.Fatalf("%s's baseline directory failed with its sibling's read: %v", project, err)
+		}
+		if _, err := os.Stat(got); err != nil {
+			t.Fatalf("%s's baseline directory %q: %v", project, got, err)
+		}
+	}
+	if len(extracted) != 1 {
+		t.Fatalf("the line was extracted %d times (%v), want once", len(extracted), extracted)
+	}
+	paths := slices.Sorted(slices.Values(extracted[0]))
+	if !slices.Equal(paths, []string{"app", "other"}) {
+		t.Fatalf("extracted %v, want app and other: lib's baseline could not be read", extracted[0])
+	}
+}
+
 // A tagged baseline of a workspace outside every work tree names no
 // directory: the extraction has no repository to read, and says so.
 func TestAReleaseBaselineOutsideAWorkTreeIsAnError(t *testing.T) {

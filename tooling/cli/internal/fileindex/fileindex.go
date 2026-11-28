@@ -293,22 +293,35 @@ func readExecutableIdentity() string {
 	if buildInfo, ok := debug.ReadBuildInfo(); ok {
 		build = buildInfo.String()
 	}
-	return identityFromFile(ReadingScheme, exe, running, build)
+	return identityFromFile(exe, running, build)
 }
 
-// identityFromFile is the identity of the executable named exe, read from the
-// file at running: "" when it cannot be stat'ed or read.
-func identityFromFile(scheme, exe, running, build string) string {
-	info, err := os.Stat(running)
+// identityFromFile is the identity, under ReadingScheme, of the executable
+// named exe, read from the file at running: "" when it cannot be stat'ed or
+// read. The stat and the head come from one open handle, so a file replaced
+// at running between the two reads cannot lend its head to the other file's
+// stat. On Linux running is /proc/self/exe, which no rename replaces;
+// elsewhere it is a path.
+func identityFromFile(exe, running, build string) string {
+	f, err := openExecutable(running)
 	if err != nil {
 		return ""
 	}
-	head, err := readHead(running)
+	defer f.Close() //nolint:errcheck // read-only handle
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	head, err := headOf(f)
 	if err != nil {
 		return ""
 	}
-	return identityOf(scheme, exe, info, head, build)
+	return identityOf(ReadingScheme, exe, info, head, build)
 }
+
+// openExecutable opens the executable identityFromFile reads; a test replaces
+// it to move another file to the path once the handle is open.
+var openExecutable = os.Open
 
 // readHead reads the first identityHead bytes of the file at path.
 func readHead(path string) ([]byte, error) {
@@ -317,6 +330,11 @@ func readHead(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close() //nolint:errcheck // read-only handle
+	return headOf(f)
+}
+
+// headOf reads the first identityHead bytes of the open file f.
+func headOf(f *os.File) ([]byte, error) {
 	head := make([]byte, identityHead)
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {

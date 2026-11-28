@@ -945,11 +945,59 @@ func TestTheRunningExecutablesBuildIDLiesInItsHead(t *testing.T) {
 func TestAnExecutableThatCannotBeReadUsesNoIndex(t *testing.T) {
 	requireStat(t)
 	dir := t.TempDir()
-	if id := identityFromFile(ReadingScheme, "/bin/putnami", dir, "(devel)"); id != "" {
+	if id := identityFromFile("/bin/putnami", dir, "(devel)"); id != "" {
 		t.Fatalf("an executable that cannot be read has the identity %q, want none", id)
 	}
-	if id := identityFromFile(ReadingScheme, "/bin/putnami", filepath.Join(dir, "missing"), "(devel)"); id != "" {
+	if id := identityFromFile("/bin/putnami", filepath.Join(dir, "missing"), "(devel)"); id != "" {
 		t.Fatalf("a missing executable has the identity %q, want none", id)
+	}
+}
+
+// The stat and the head of the executable come from one open handle: a file
+// moved to the path once it is open lends neither its stat nor its build ID
+// to the identity, which stays the identity of the file that was opened.
+func TestTheIdentityReadsTheStatAndTheHeadFromOneOpen(t *testing.T) {
+	requireStat(t)
+	dir := t.TempDir()
+	running := filepath.Join(dir, "putnami")
+	if err := os.WriteFile(running, head("a1/b1/c1/d1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	replacement := filepath.Join(dir, "replacement")
+	if err := os.WriteFile(replacement, head("a2/b2/c2/d2"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var opened os.FileInfo
+	saved := openExecutable
+	openExecutable = func(path string) (*os.File, error) {
+		f, err := saved(path)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.Rename(replacement, path); err != nil {
+			return nil, err
+		}
+		// The opened file's stat once it is no longer at the path.
+		opened, err = f.Stat()
+		return f, err
+	}
+	t.Cleanup(func() { openExecutable = saved })
+	got := identityFromFile("/bin/putnami", running, "(devel)")
+	moved, err := os.Stat(running)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := identityOf(ReadingScheme, "/bin/putnami", opened, head("a1/b1/c1/d1"), "(devel)")
+	if got == "" || got != want {
+		t.Fatalf("the identity of a file replaced once open = %q, want the opened file's %q", got, want)
+	}
+	for name, other := range map[string]string{
+		"the moved file's stat":     identityOf(ReadingScheme, "/bin/putnami", moved, head("a1/b1/c1/d1"), "(devel)"),
+		"the moved file's build ID": identityOf(ReadingScheme, "/bin/putnami", opened, head("a2/b2/c2/d2"), "(devel)"),
+	} {
+		if got == other {
+			t.Errorf("the identity holds %s", name)
+		}
 	}
 }
 

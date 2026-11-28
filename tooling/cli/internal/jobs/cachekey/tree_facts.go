@@ -965,8 +965,10 @@ func (t *TreeFacts) SetPlanned(ws *workspace.Workspace, planned []*jobmodel.Sche
 // directory of the line SetPlanned recorded whose baseline names the same
 // commit. A directory the plan did not record is extracted once on its own.
 // Each directory is placed by its baseline's prefix, the path Git names it by
-// in the work tree, so a project reached through a link is found. A directory
-// the extraction does not hold is an error, never a directory to name.
+// in the work tree, so a project reached through a link is found. A sibling
+// whose baseline read fails is not extracted and fails no other project. A
+// directory the extraction does not hold is an error, never a directory to
+// name.
 func (t *TreeFacts) BaselineDirectory(dir, pattern string, baseline putnamigit.ReleaseBaseline) (string, error) {
 	if baseline.State != putnamigit.ReleaseBaselineTagged || baseline.Object == "" {
 		return "", nil
@@ -988,9 +990,14 @@ func (t *TreeFacts) BaselineDirectory(dir, pattern string, baseline putnamigit.R
 			if other == dir {
 				continue
 			}
+			// A sibling whose baseline cannot be read is left out of the
+			// extraction, not the line: the read is answered once per run,
+			// so the sibling fails its own fact every time it asks, and the
+			// prefixes of the line's extraction are the same whichever
+			// project asks first.
 			sibling, err := t.ReleaseBaseline(other, pattern)
 			if err != nil {
-				return "", err
+				continue
 			}
 			if sibling.State == putnamigit.ReleaseBaselineTagged && sibling.Commit == baseline.Commit && sibling.Object != "" {
 				prefixes = append(prefixes, sibling.Prefix)

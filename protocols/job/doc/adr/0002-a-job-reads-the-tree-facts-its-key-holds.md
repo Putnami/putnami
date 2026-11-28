@@ -116,8 +116,12 @@ must not decide it. The context is the other way a fact reaches a job.
    repository does not use. A Windows reserved device name is refused on
    Windows only. The listings of the context do not refuse such a name: the
    key, read from Git, holds its bytes, while the context's JSON carries it
-   with each invalid byte replaced by U+FFFD, which names no file on disk
-   and can make two paths of a listing equal.
+   with each invalid byte replaced by U+FFFD, which names no file on disk,
+   can make two paths of a listing equal, and can leave a listing written in
+   the key's byte order out of order once decoded, so it is not the sorted
+   and unique listing point 1 describes. A project of the line whose own
+   baseline read fails is left out of the line's extraction: it loses its
+   own fact and no other project's.
 7. **The member is additive.** `tree` is an optional v2 member (ADR 0001). The
    SDK accessor answers from it when present and falls back to Git when it is
    absent, except for the release baseline, whose reader keeps its own Git
