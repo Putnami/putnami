@@ -2,13 +2,25 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { application, HttpPlugin, type HttpRequestContext, type HttpResponse } from '@putnami/application';
 import { resolve } from 'node:path';
 import React from 'react';
-import { Outlet, type RouteObject } from 'react-router';
+import { renderToString } from 'react-dom/server';
+import {
+  createStaticHandler,
+  createStaticRouter,
+  Outlet,
+  type RouteObject,
+  type StaticHandlerContext,
+  StaticRouterProvider,
+} from 'react-router';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { pageRenderer } from '../../src/ssr/page.renderer';
 import { ReactApplication } from '../../src/ssr/react-application';
-import { createStaticHandlerCache, type StaticHandlerCache } from '../../src/ssr/static-handler.cache';
+import {
+  createStaticHandlerCache,
+  requestStaticRouter,
+  type StaticHandlerCache,
+} from '../../src/ssr/static-handler.cache';
 import { createMockReactConfig } from '../fixtures/route.fixtures';
 
 /** A cache that counts the trees it builds a handler from. */
@@ -82,6 +94,109 @@ describe('static handler cache', () => {
       expect(await response.get().text()).toContain('<div>home</div>');
     }
     expect(builds()).toBe(1);
+  });
+});
+
+describe('request static router', () => {
+  const routes: RouteObject[] = [
+    {
+      path: '/',
+      element: React.createElement(Outlet),
+      children: [
+        { index: true, element: React.createElement('div', null, 'home'), loader: () => ({ page: 'home' }) },
+        { path: 'users/:id', element: React.createElement('div', null, 'user'), loader: () => ({ page: 'user' }) },
+      ],
+    },
+  ];
+
+  async function contextOf(handler: ReturnType<typeof createStaticHandler>, url: string) {
+    return (await handler.query(new Request(url))) as StaticHandlerContext;
+  }
+
+  it('carries the state React Router builds for the same request', async () => {
+    const handler = createStaticHandler(routes, { basename: '/app' });
+    const context = await contextOf(handler, 'http://localhost/app/users/7?tab=1');
+    const reference = createStaticRouter(handler.dataRoutes, context);
+    const router = requestStaticRouter(handler, context);
+
+    expect(router.basename).toBe(reference.basename);
+    expect(router.state).toEqual(reference.state);
+    expect(router.state.matches.map((match) => match.route)).toEqual(reference.state.matches.map((m) => m.route));
+    // Every match points at the router's own converted route, as React Router maps it.
+    for (const match of router.state.matches) expect(router.manifest[match.route.id]).toBe(match.route);
+    expect(router.routes).toEqual(reference.routes);
+    expect(router.future).toEqual(reference.future);
+    expect(router.createHref(new URL('http://localhost/app/users/8'))).toBe(
+      reference.createHref(new URL('http://localhost/app/users/8')),
+    );
+  });
+
+  it('carries the state React Router builds for a path no route matches and for a failed loader', async () => {
+    const failing: RouteObject[] = [
+      {
+        path: '/',
+        element: React.createElement(Outlet),
+        children: [
+          {
+            path: 'broken',
+            element: React.createElement('div'),
+            loader: () => {
+              throw new Error('loader failed');
+            },
+          },
+        ],
+      },
+    ];
+    const handler = createStaticHandler(failing);
+    for (const url of ['http://localhost/missing', 'http://localhost/broken']) {
+      // biome-ignore lint/performance/noAwaitInLoops: one request after the other
+      const context = await contextOf(handler, url);
+      expect(context.errors).not.toBeNull();
+      const reference = createStaticRouter(handler.dataRoutes, context);
+      expect(requestStaticRouter(handler, context).state).toEqual(reference.state);
+    }
+  });
+
+  it('renders a lazy route that resolves after another request made the router', async () => {
+    const lazyRoutes: RouteObject[] = [
+      {
+        path: '/',
+        element: React.createElement(Outlet),
+        children: [
+          { path: 'a', lazy: async () => ({ element: React.createElement('div', null, 'A-lazy') }) },
+          { path: 'b', lazy: async () => ({ element: React.createElement('div', null, 'B-lazy') }) },
+        ],
+      },
+    ];
+    const handler = createStaticHandler(lazyRoutes);
+    const render = async (url: string) => {
+      const context = await contextOf(handler, url);
+      return renderToString(
+        React.createElement(StaticRouterProvider, {
+          context,
+          router: requestStaticRouter(handler, context),
+          hydrate: false,
+        }),
+      );
+    };
+
+    expect(await render('http://localhost/a')).toContain('A-lazy');
+    expect(await render('http://localhost/b')).toContain('B-lazy');
+  });
+
+  it('converts the routes once per handler and gives each request its own state', async () => {
+    const handler = createStaticHandler(routes);
+    const home = requestStaticRouter(handler, await contextOf(handler, 'http://localhost/'));
+    const user = requestStaticRouter(handler, await contextOf(handler, 'http://localhost/users/3'));
+
+    expect(user.routes).toBe(home.routes);
+    expect(home.state.location.pathname).toBe('/');
+    expect(user.state.location.pathname).toBe('/users/3');
+    expect(home.state.loaderData).not.toEqual(user.state.loaderData);
+    expect(user.state.matches.at(-1)?.params).toEqual({ id: '3' });
+    expect(
+      requestStaticRouter(createStaticHandler(routes), await contextOf(handler, 'http://localhost/')).routes,
+    ).not.toBe(home.routes);
   });
 });
 

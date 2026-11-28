@@ -235,9 +235,18 @@ function boundedHeader(value: string | null, maximum: number): string | undefine
   return value;
 }
 
+/** The two hex digits of each byte value. */
+const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'));
+
+/**
+ * `bytes` random bytes in lowercase hex. Every span takes one or two: a table
+ * lookup per byte, not an array and a string per byte.
+ */
 function randomHex(bytes: number): string {
   const value = crypto.getRandomValues(new Uint8Array(bytes));
-  return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  let hex = '';
+  for (const byte of value) hex += HEX_BYTES[byte];
+  return hex;
 }
 
 function nanoFromMillis(value: number): string {

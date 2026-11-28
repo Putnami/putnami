@@ -19,9 +19,9 @@ import type { ClientSecurityContext } from '../shared/security.types';
 import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
 import type { RouteObject, StaticHandlerContext } from 'react-router';
-import { createStaticHandler, createStaticRouter, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
+import { createStaticHandler, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
 import { answerLoaderExceptions, isClientErrorException } from './loader-exceptions';
-import type { StaticHandlerCache } from './static-handler.cache';
+import { requestStaticRouter, type StaticHandlerCache } from './static-handler.cache';
 import { DocumentMetaContext } from '../client/document/document-context';
 import type { DocumentMeta } from '../client/document/document.types';
 import { escapeHtml } from '../client/document/tag.utils';
@@ -131,7 +131,7 @@ export const pageRenderer =
       return validationResult;
     }
 
-    const router = createStaticRouter(reactStaticHandler.dataRoutes, reactStaticContext as StaticHandlerContext);
+    const router = requestStaticRouter(reactStaticHandler, reactStaticContext as StaticHandlerContext);
 
     const context = reactStaticContext as StaticHandlerContext;
 
@@ -261,12 +261,12 @@ export const pageRenderer =
 
       return response;
     } catch (error) {
-      // On the happy path wrapInHtmlDocument releases this in its finally after
-      // streaming; if createReactStream (or anything after the lifetime is
-      // created above) throws, that finally never runs, so release it here: no
-      // timer and no request listener outlive a failed render. (A finally
-      // around the whole try would release it too early — the lifetime must
-      // outlive this return to cover async streaming.)
+      // On the happy path wrapInHtmlDocument releases this once the document
+      // is written or its response stops reading. When createReactStream, or
+      // anything after the lifetime is created above, throws, the document
+      // never exists, so release it here: no timer and no request listener
+      // outlive a failed render. (A finally around the whole try would release
+      // it too early: the lifetime must outlive this return to cover streaming.)
       lifetime?.release();
       // The request ended (its client left or it passed its timeout): the
       // HTTP plugin answers it, quietly, so its stop is not a render failure.
@@ -382,19 +382,34 @@ export async function wrapInHtmlDocument(
     logger?: any;
   },
 ) {
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const writer = writable.getWriter();
   const encoder = new TextEncoder();
   const logger = options.logger || console;
-  // A write fails once its client left, with an error of its own (Bun cancels
-  // the body while a write is in flight): report it as the request's stop.
-  const write = (chunk: Uint8Array) =>
-    writer.write(chunk).catch((error: unknown) => {
-      throw requestEnded(options.request) ? (options.request?.signal?.reason ?? error) : error;
-    });
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let tail: () => string = () => '';
+  // Set once the response stops reading: its client left, or a middleware
+  // dropped the body (a 304 from the cache).
+  let canceled = false;
+  // Stops React's render: before the shell is read, the stream itself.
+  const stopReact = (reason?: unknown) =>
+    (reader ? reader.cancel(reason) : reactStream.cancel(reason)).catch(() => undefined);
+  let settled = false;
+  const settle = (controller: ReadableStreamDefaultController<Uint8Array>, last: string) => {
+    if (settled) return;
+    settled = true;
+    options.release();
+    if (canceled) return;
+    controller.enqueue(encoder.encode(last));
+    controller.close();
+  };
+  const fail = (controller: ReadableStreamDefaultController<Uint8Array>, error: unknown) => {
+    // A client that closed its connection mid-stream ends its request: that
+    // stop is not a failure. Any other error still is.
+    if (!canceled && !isRequestStop(error, options.request)) logger.error('Streaming error:', error);
+    settle(controller, '</div><!-- SSR error --></body></html>');
+  };
 
-  // Start streaming in the background
-  (async () => {
+  // The head and the shell, once React has them.
+  const open = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
     try {
       // Serialize hydration data
       const hydrationData = {
@@ -446,25 +461,6 @@ export async function wrapInHtmlDocument(
       const headHtml = docHelper.headHtml || '';
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 
-      // Send HTML prefix, then the body chunk by chunk.
-      await write(
-        encoder.encode(
-          `<!DOCTYPE html><html ${htmlAttributes(docHelper.lang, i18n?.state)}>${headHtml}<body>${i18nScript}${hydrationScript}<div id="root">`,
-        ),
-      );
-
-      // Stream React content as it renders
-      const reader = reactStream.getReader();
-      while (true) {
-        // biome-ignore lint/performance/noAwaitInLoops: Sequential stream reading is required
-        const { done, value } = await reader.read();
-        if (done) break;
-        // Styles a later boundary inserted go before the chunk that shows it.
-        const lateStyles = docHelper.lateStylesHtml();
-        if (lateStyles) await write(encoder.encode(lateStyles));
-        await write(value);
-      }
-
       // Plugin-owned module scripts, emitted after the hydrate script so they
       // observe a router that already exists. Same nonce, same escaping.
       const extraScripts = (options.clientScripts ?? [])
@@ -473,31 +469,56 @@ export async function wrapInHtmlDocument(
             `<script type="module"${nonceAttr} src="${escapeHtml(src.startsWith('/') ? src : `/${src}`)}"></script>`,
         )
         .join('');
+      // The bootstrap script goes after the root div, outside the hydration
+      // boundary, with what a late boundary added to the head.
+      tail = () =>
+        `</div>${docHelper.lateHeadHtml()}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`;
 
-      // Send HTML suffix
-      // Inject bootstrap script after the root div so it's outside hydration boundary
-      await write(
+      if (canceled) return;
+      controller.enqueue(
         encoder.encode(
-          `</div>${docHelper.lateHeadHtml()}<script type="module"${nonceAttr} src="${hydrateSrc}"></script>${extraScripts}</body></html>`,
+          `<!DOCTYPE html><html ${htmlAttributes(docHelper.lang, i18n?.state)}>${headHtml}<body>${i18nScript}${hydrationScript}<div id="root">`,
         ),
       );
+      reader = reactStream.getReader();
     } catch (error) {
-      // A client that closed its connection mid-stream ends its request: that
-      // stop is not a failure. Any other error still is.
-      if (!isRequestStop(error, options.request)) logger.error('Streaming error:', error);
-      try {
-        await writer.write(encoder.encode('</div><!-- SSR error --></body></html>'));
-      } catch {
-        // Ignore errors if writing to the closed/errored stream fails
-      }
-    } finally {
-      options.release();
-      // A client that left has already errored the stream, so closing it fails.
-      await writer.close().catch(() => undefined);
+      fail(controller, error);
+      await stopReact(error);
     }
-  })();
+  };
 
-  return readable;
+  // One stream writes the document: the head and the shell, then each chunk
+  // React renders when the response reads the next one, then the tail. No
+  // second stream is piped, and no write is awaited per chunk.
+  return new ReadableStream<Uint8Array>({
+    start: open,
+    pull: async (controller) => {
+      if (!reader || settled) return;
+      try {
+        const { done, value } = await reader.read();
+        if (canceled) return;
+        if (done) return settle(controller, tail());
+        // Styles a later boundary inserted go before the chunk that shows it.
+        const lateStyles = docHelper.lateStylesHtml();
+        if (lateStyles) controller.enqueue(encoder.encode(lateStyles));
+        controller.enqueue(value);
+      } catch (error) {
+        fail(controller, error);
+      }
+    },
+    // The response stopped reading: React stops rendering, and the render's
+    // lifetime goes.
+    cancel: async (reason) => {
+      canceled = true;
+      if (!settled) {
+        settled = true;
+        options.release();
+      }
+      // Before the shell is read too: a page that waits for every boundary
+      // still renders, and its timer is gone with the lifetime.
+      await stopReact(reason);
+    },
+  });
 }
 
 /**

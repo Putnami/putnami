@@ -1056,6 +1056,142 @@ describe('page.renderer', () => {
       expect(html).toContain('</body></html>');
     });
 
+    it('releases the render once the React stream is done, and writes the tail', async () => {
+      const events: string[] = [];
+      const chunks = ['<main>', '</main>'];
+      const readable = await wrapInHtmlDocument(
+        {
+          allReady: Promise.resolve(),
+          getReader: () => ({
+            read: async () => {
+              const chunk = chunks.shift();
+              events.push(chunk ? 'chunk' : 'done');
+              return chunk ? { done: false, value: new TextEncoder().encode(chunk) } : { done: true, value: undefined };
+            },
+          }),
+        } as never,
+        new SsrDocumentHelper(),
+        { release: () => events.push('release'), context: createRouterContext(), hydrateScript: 'hydrate.js' },
+      );
+
+      const html = await new Response(readable).text();
+      expect(html).toContain('<div id="root"><main></main></div>');
+      expect(html.endsWith('</body></html>')).toBe(true);
+      expect(events).toEqual(['chunk', 'chunk', 'done', 'release']);
+    });
+
+    it('stops the React stream and releases the render when the response stops reading', async () => {
+      const errors: unknown[] = [];
+      let released = 0;
+      let canceledWith: unknown;
+      // React's stream: the shell, then a boundary that never resolves.
+      const react = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('<main>shell</main>'));
+        },
+        cancel(reason) {
+          canceledWith = reason;
+        },
+      });
+      const readable = await wrapInHtmlDocument(
+        Object.assign(react, { allReady: new Promise(() => {}) }) as never,
+        new SsrDocumentHelper(),
+        {
+          release: () => released++,
+          context: createRouterContext(),
+          hydrateScript: 'hydrate.js',
+          logger: { error: (...args: unknown[]) => errors.push(args) },
+        },
+      );
+
+      const reader = readable.getReader();
+      const decoder = new TextDecoder();
+      let html = '';
+      while (!html.includes('shell')) {
+        // biome-ignore lint/performance/noAwaitInLoops: the chunks arrive one after the other
+        const { value } = await reader.read();
+        html += decoder.decode(value);
+      }
+      expect(html).toContain('<div id="root"><main>shell</main>');
+      expect(released).toBe(0);
+
+      const left = new DOMException('The client left', 'AbortError');
+      await reader.cancel(left);
+
+      expect(canceledWith).toBe(left);
+      expect(released).toBe(1);
+      expect(errors).toEqual([]);
+    });
+
+    it('neither logs nor releases twice when a pending read settles after the response stopped reading', async () => {
+      for (const settle of ['reject', 'resolve'] as const) {
+        const errors: unknown[] = [];
+        let released = 0;
+        let finish: (() => void) | undefined;
+        const pending = new Promise<{ done: boolean; value?: Uint8Array }>((resolve, reject) => {
+          finish = () =>
+            settle === 'reject'
+              ? reject(new Error('read after cancel'))
+              : resolve({ done: false, value: new TextEncoder().encode('<p>late</p>') });
+        });
+        const readable = await wrapInHtmlDocument(
+          {
+            allReady: Promise.resolve(),
+            getReader: () => ({ read: () => pending, cancel: async () => undefined }),
+          } as never,
+          new SsrDocumentHelper(),
+          {
+            release: () => released++,
+            context: createRouterContext(),
+            hydrateScript: 'hydrate.js',
+            logger: { error: (...args: unknown[]) => errors.push(args) },
+          },
+        );
+
+        const reader = readable.getReader();
+        await reader.read(); // the head and the shell's opening
+        const next = reader.read(); // pulls React's next chunk, which is pending
+        await Bun.sleep(0); // the pull is reading React's stream
+        await reader.cancel(new DOMException('The client left', 'AbortError'));
+        finish?.();
+        await pending.catch(() => undefined);
+        await next.catch(() => undefined);
+        await Bun.sleep(0);
+
+        expect(errors).toEqual([]);
+        expect(released).toBe(1);
+      }
+    });
+
+    it('stops React when the response stops reading before every boundary is ready', async () => {
+      let released = 0;
+      let canceledWith: unknown;
+      // A page that waits for every boundary: its body is dropped (a 304 from
+      // the cache) while React still renders.
+      const react = new ReadableStream<Uint8Array>({
+        cancel(reason) {
+          canceledWith = reason;
+        },
+      });
+      const readable = await wrapInHtmlDocument(
+        Object.assign(react, { allReady: new Promise(() => {}) }) as never,
+        new SsrDocumentHelper(),
+        {
+          release: () => released++,
+          context: createRouterContext(),
+          hydrateScript: 'hydrate.js',
+          waitForAll: true,
+          logger: { error: () => undefined },
+        },
+      );
+
+      const dropped = new Error('not modified');
+      await readable.cancel(dropped);
+
+      expect(canceledWith).toBe(dropped);
+      expect(released).toBe(1);
+    });
+
     it('still logs a streaming error while its request is open', async () => {
       // The served stream a departed client stops is proven in
       // page.renderer.client-leaves.test.ts.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { runInContext, tryContext } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { startTelemetrySpan, type TelemetryTraceContext } from '../../src/telemetry/client-telemetry';
@@ -14,6 +14,17 @@ describe('framework telemetry spans', () => {
   afterEach(() => {
     if (collector) clearCollector(collector);
     collector = undefined;
+  });
+
+  it('gives a root span a 16-byte trace ID and an 8-byte span ID in lowercase hex', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 64; i++) {
+      const { context } = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true });
+      expect(context.traceId).toMatch(/^[0-9a-f]{32}$/);
+      expect(context.spanId).toMatch(/^[0-9a-f]{16}$/);
+      ids.add(context.traceId);
+    }
+    expect(ids.size).toBe(64);
   });
 
   specTest(

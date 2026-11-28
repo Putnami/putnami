@@ -48,7 +48,54 @@ four runs (Bun 1.4, linux/x86_64 container):
 A CPU profile of the cached rows no longer shows `createStaticHandler`,
 `flattenRoutes` or `compilePath` on the request path; what React Router keeps
 per request is `createStaticRouter`'s conversion of the data routes, about 2 %
-of the process.
+of that profile (8.3 % of the six-route profile below, which counts the whole
+router it builds).
+
+### Per-request cost after the static handler cache
+
+Three cuts, each chosen from a CPU profile of the six-route page on `main`
+after the static handler cache. Each share below is what the work cost in that
+profile, not what the cut saves:
+
+- **Static router.** React Router's static router is built once per static
+  handler; a request's router carries only its basename and state.
+  `createStaticRouter` and its route conversion took 8.3 % of the process.
+- **Span IDs.** Telemetry span and trace IDs are encoded with a byte table, not
+  an array and a padded string per byte. Generating the IDs, random bytes
+  included, took 7.4 % of the process.
+- **Document stream.** The document is written through one pull-based
+  `ReadableStream`, not piped through a `TransformStream` whose writer awaited
+  every chunk: `TransformStream` alone took 1.9 %, its writes and sink about 2 %.
+
+What each cut saves, measured alone: the static router 4.2 µs to 0.8 µs per
+request (a reviewer's measurement). An ID costs 0.89 µs to 0.12 µs here; a
+reviewer measured a 16-byte and an 8-byte ID together at 1.77 µs to 0.85 µs.
+A request makes about four IDs, so the cut saves 2 µs to 3 µs. The stream is
+not measured alone: in the six-route profile, the `TransformStream`, its
+writes and its sink came to about 6 µs per request, and the profile after the
+change shows none of them.
+
+`main` (105de5c2) against this change, `NODE_ENV=production`, pinned to one
+CPU with `taskset`, rounds alternated, medians (Bun 1.4.4, linux/x86_64
+container, 4 vCPU):
+
+| Measure                                                             | main     | change   | delta |
+| ------------------------------------------------------------------- | -------- | -------- | ----- |
+| SSR render: minimal page (bench, 8 rounds)                          | 145.6 µs | 124.8 µs | -14 % |
+| SSR render: minimal page, six routes (bench, 8 rounds)              | 162.6 µs | 134.4 µs | -17 % |
+| SSR render: 100-row table (bench, 8 rounds)                         | 383.5 µs | 336.0 µs | -12 % |
+| SSR render: 1000-row table (bench, 8 rounds)                        | 2.26 ms  | 2.07 ms  | -8 %  |
+| Six-route page, process CPU per render (10 rounds)                  | 124.7 µs | 107.2 µs | -14 % |
+| `03-web` `/tasks/new` under load, server CPU per request (6 rounds) | 302 µs   | 269 µs   | -11 % |
+
+The load rows: the sample served by `bun src/serve.ts` on one pinned CPU, 64
+keep-alive connections from a Bun client on two other CPUs, 10 s per round
+after a 4 s warm-up, CPU read from `/proc`. Rounds on this host spread by about
+20 %; five of six load pairs and every in-process pair favor the change.
+
+What is left on the six-route page: React Router 31 % of the process, most of
+it matching the request (`matchRoutesImpl`, 16 %) and rendering its
+providers; React DOM 17 %; native response and stream work 31 %.
 
 ### History
 
