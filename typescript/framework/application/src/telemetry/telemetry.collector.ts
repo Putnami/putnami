@@ -105,6 +105,9 @@ export class TelemetryCollector {
   private seriesIndex = new Map<number, Map<string, AttributedCounterAggregate | AttributedHistogramAggregate>>();
   private spans: TelemetrySpanRecord[] = [];
   private descriptions = new Map<string, MetricDescription>();
+  /** The identity of each attributed counter and histogram series, by name and attribute values. */
+  private readonly counterIdentities = new SeriesIdentities('c');
+  private readonly histogramIdentities = new SeriesIdentities('h');
 
   /** Return the unix-second for a given timestamp (default: now). */
   private tick(now?: number): number {
@@ -152,15 +155,14 @@ export class TelemetryCollector {
   /** Increment a metric series selected by a deterministic, low-cardinality attribute set. */
   incCounterWithAttributes(name: string, value: number, attributes: TelemetryAttributes, now?: number): void {
     const bucket = this.bucket(this.tick(now));
-    const normalized = normalizeAttributes(attributes);
+    const series = this.counterIdentities.of(name, attributes);
     const index = this.indexOf(bucket.ts);
-    const key = `c\0${seriesKey(name, normalized)}`;
-    const current = index.get(key) as AttributedCounterAggregate | undefined;
+    const current = index.get(series.key) as AttributedCounterAggregate | undefined;
     if (current) {
       current.value += value;
     } else {
-      const entry = { name, attributes: normalized, value };
-      index.set(key, entry);
+      const entry = { name, attributes: series.attributes, value };
+      index.set(series.key, entry);
       bucket.counterSeries ??= [];
       bucket.counterSeries.push(entry);
     }
@@ -191,15 +193,14 @@ export class TelemetryCollector {
   /** Record a histogram observation selected by deterministic attributes. */
   observeHistogramWithAttributes(name: string, value: number, attributes: TelemetryAttributes, now?: number): void {
     const bucket = this.bucket(this.tick(now));
-    const normalized = normalizeAttributes(attributes);
+    const series = this.histogramIdentities.of(name, attributes);
     const index = this.indexOf(bucket.ts);
-    const key = `h\0${seriesKey(name, normalized)}`;
-    const current = index.get(key) as AttributedHistogramAggregate | undefined;
+    const current = index.get(series.key) as AttributedHistogramAggregate | undefined;
     if (current) {
       observe(current.aggregate, value);
     } else {
-      const entry = { name, attributes: normalized, aggregate: firstObservation(value) };
-      index.set(key, entry);
+      const entry = { name, attributes: series.attributes, aggregate: firstObservation(value) };
+      index.set(series.key, entry);
       bucket.histogramSeries ??= [];
       bucket.histogramSeries.push(entry);
     }
@@ -295,6 +296,112 @@ function normalizeAttributes(attributes: TelemetryAttributes): TelemetryAttribut
 
 function seriesKey(name: string, attributes: TelemetryAttributes): string {
   return `${name}\0${JSON.stringify(attributes)}`;
+}
+
+/** The most attribute sets one {@link SeriesIdentities} remembers; past it, it forgets them all and starts over. */
+export const MAX_REMEMBERED_ATTRIBUTE_SETS = 4096;
+
+/** The attributes an attributed series keeps, sorted by key and frozen, and the key of the series in a bucket's index. */
+export interface SeriesIdentity {
+  readonly attributes: TelemetryAttributes;
+  readonly key: string;
+}
+
+/** A step of the walk through an attribute set: each next attribute, by key then by value. */
+interface AttributeStep {
+  readonly next: Map<string, Map<string | number | boolean, AttributeStep>>;
+  /** The identity of the attribute set that ends at this step. */
+  identity?: SeriesIdentity;
+}
+
+/**
+ * The identities of the attributed series of one kind, remembered by name and
+ * attribute values, so a record into a known series neither sorts nor
+ * serializes its attributes. A series takes the identity the first record of
+ * its attribute set computed, which is the one each later record would
+ * compute: attribute values are compared as `Map` keys, and only strings,
+ * booleans and numbers other than -0 are remembered, so two values that are
+ * the same key always serialize the same. Any other value takes the
+ * computation each time.
+ *
+ * Remembering is bounded: past {@link MAX_REMEMBERED_ATTRIBUTE_SETS} sets the
+ * memory is cleared and refills from the next records.
+ *
+ * @internal
+ */
+export class SeriesIdentities {
+  private readonly names = new Map<string, AttributeStep>();
+  private remembered = 0;
+
+  constructor(
+    /** Prefix of the keys, one per kind of series, so a counter and a histogram never share a key. */
+    private readonly kind: string,
+    private readonly limit = MAX_REMEMBERED_ATTRIBUTE_SETS,
+  ) {}
+
+  /** The number of attribute sets remembered. */
+  get size(): number {
+    return this.remembered;
+  }
+
+  /** The identity of the series of `name` with `attributes`. */
+  of(name: string, attributes: TelemetryAttributes): SeriesIdentity {
+    let step = this.names.get(name);
+    for (const key in attributes) {
+      if (step === undefined) break;
+      const value = attributes[key];
+      // Neither an inherited key nor -0, which a Map finds as 0, is ever remembered.
+      step =
+        !Object.hasOwn(attributes, key) || (value === 0 && Object.is(value, -0))
+          ? undefined
+          : step.next.get(key)?.get(value);
+    }
+    if (step?.identity !== undefined) return step.identity;
+
+    const normalized = normalizeAttributes(attributes);
+    const identity: SeriesIdentity = { attributes: normalized, key: `${this.kind}\0${seriesKey(name, normalized)}` };
+    this.remember(name, Object.keys(attributes), identity);
+    return identity;
+  }
+
+  /** Remembers `identity` along the values it holds, when each one can be a step. */
+  private remember(name: string, keys: readonly string[], identity: SeriesIdentity): void {
+    const values = identity.attributes;
+    if (Object.keys(values).length !== keys.length) return;
+    for (const key of keys) {
+      if (!rememberable(values[key])) return;
+    }
+    if (this.remembered >= this.limit) {
+      this.names.clear();
+      this.remembered = 0;
+    }
+    let step: AttributeStep | undefined = this.names.get(name);
+    if (step === undefined) {
+      step = { next: new Map() };
+      this.names.set(name, step);
+    }
+    for (const key of keys) {
+      let byValue: Map<string | number | boolean, AttributeStep> | undefined = step.next.get(key);
+      if (byValue === undefined) {
+        byValue = new Map();
+        step.next.set(key, byValue);
+      }
+      let next: AttributeStep | undefined = byValue.get(values[key]);
+      if (next === undefined) {
+        next = { next: new Map() };
+        byValue.set(values[key], next);
+      }
+      step = next;
+    }
+    if (step.identity === undefined) this.remembered++;
+    step.identity = identity;
+  }
+}
+
+/** Whether a value can be a step: a `Map` key that equals only values serializing the same. */
+function rememberable(value: unknown): boolean {
+  const type = typeof value;
+  return type === 'string' || type === 'boolean' || (type === 'number' && !Object.is(value, -0));
 }
 
 /** Orders attributed series by name, then attributes: the order each bucket keeps. */

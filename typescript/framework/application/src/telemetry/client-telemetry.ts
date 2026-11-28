@@ -92,9 +92,9 @@ export function startTelemetrySpan(options: TelemetrySpanOptions): ActiveTelemet
     traceId,
     spanId: randomHex(8),
     traceFlags: parent && !decides ? parent.traceFlags : rootTraceFlags(traceId),
-    ...(parent?.tracestate ? { tracestate: parent.tracestate } : {}),
-    ...(parent?.baggage ? { baggage: parent.baggage } : {}),
   };
+  if (parent?.tracestate) context.tracestate = parent.tracestate;
+  if (parent?.baggage) context.baggage = parent.baggage;
   const started = Date.now();
   let finished = false;
 
@@ -192,14 +192,14 @@ function readRemoteParent(headers: Headers): RemoteParent | undefined {
   const parent = onTrace && second.spanId !== primary.spanId ? second : primary;
   const tracestate = boundedHeader(headers.get('tracestate'), MAX_TRACESTATE_LENGTH);
   const baggage = boundedHeader(headers.get('baggage'), MAX_BAGGAGE_LENGTH);
-  return {
-    context: {
-      ...parent,
-      ...(tracestate ? { tracestate } : {}),
-      ...(baggage ? { baggage } : {}),
-    },
-    outside: !onTrace,
+  const context: TelemetryTraceContext = {
+    traceId: parent.traceId,
+    spanId: parent.spanId,
+    traceFlags: parent.traceFlags,
   };
+  if (tracestate) context.tracestate = tracestate;
+  if (baggage) context.baggage = baggage;
+  return { context, outside: !onTrace };
 }
 
 /**
@@ -235,20 +235,27 @@ function boundedHeader(value: string | null, maximum: number): string | undefine
   return value;
 }
 
-/** The two hex digits of each byte value. */
-const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'));
-
 /**
- * `bytes` random bytes in lowercase hex. Every span takes one or two: a table
- * lookup per byte, not an array and a string per byte.
+ * Random bytes for trace and span IDs, drawn from the platform CSPRNG in
+ * batches: one draw serves about 170 root spans. Each byte serves one ID only.
  */
+const RANDOM_POOL_BYTES = 4096;
+const randomPool = Buffer.alloc(RANDOM_POOL_BYTES);
+let randomOffset = RANDOM_POOL_BYTES;
+
+/** `bytes` unused bytes of the random pool, as lowercase hex. */
 function randomHex(bytes: number): string {
-  const value = crypto.getRandomValues(new Uint8Array(bytes));
-  let hex = '';
-  for (const byte of value) hex += HEX_BYTES[byte];
-  return hex;
+  if (randomOffset + bytes > RANDOM_POOL_BYTES) {
+    crypto.getRandomValues(randomPool);
+    randomOffset = 0;
+  }
+  const start = randomOffset;
+  randomOffset += bytes;
+  return randomPool.toString('hex', start, randomOffset);
 }
 
+/** Milliseconds since the epoch as nanoseconds, in decimal. */
 function nanoFromMillis(value: number): string {
-  return (BigInt(value) * 1_000_000n).toString();
+  // A positive whole number of milliseconds, as Date.now() gives, needs no BigInt.
+  return Number.isSafeInteger(value) && value > 0 ? `${value}000000` : (BigInt(value) * 1_000_000n).toString();
 }
