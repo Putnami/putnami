@@ -51,7 +51,7 @@ export function area(s: Shape): number {
 
 func build(t *testing.T, ws string, members []Member, bun string) Manifest {
 	t.Helper()
-	m, err := Build(Options{WorkspaceRoot: ws, Members: members, Transpile: BunTranspiler(bun), Runner: RunnerBun})
+	m, err := Build(Options{WorkspaceRoot: ws, Members: members, Project: "app", Transpile: BunTranspiler(bun), Runner: RunnerBun})
 	if err != nil {
 		t.Fatal(err)
 	}

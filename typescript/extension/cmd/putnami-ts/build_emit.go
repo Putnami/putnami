@@ -17,7 +17,8 @@ const emitManifestFile = "emit-manifest.json"
 
 // runBuildEmit writes the emit manifest of the project's dependency closure:
 // each TypeScript module keyed on the JavaScript Bun emits for it, every other
-// file on its bytes (internal/emit, ADR 0016). A project whose tests another
+// file on its bytes, less the files of its dependencies that no test reaches
+// (internal/emit, ADR 0016). A project whose tests another
 // runner than Bun runs keys every module on its bytes.
 func runBuildEmit(ctx *pctx.Context, emitter *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	bunBin, err := resolveBunBin()
@@ -29,6 +30,7 @@ func runBuildEmit(ctx *pctx.Context, emitter *jsonl.Emitter, _ []string) (string
 	manifest, err := emit.Build(emit.Options{
 		WorkspaceRoot: ctx.WorkspaceRoot,
 		Members:       members,
+		Project:       filepath.ToSlash(ctx.Project.Path),
 		ListFiles:     emitFiles(ctx),
 		Transpile:     emit.BunTranspiler(bunBin),
 		Runner:        emitRunner(filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path), ctx.Params.String("runner")),
@@ -51,7 +53,7 @@ func runBuildEmit(ctx *pctx.Context, emitter *jsonl.Emitter, _ []string) (string
 		return "FAILED", nil, err
 	}
 	emitter.PhaseEnd("emit", "success")
-	return "OK", map[string]any{"mode": manifest.Mode, "files": len(manifest.Files), "manifest": emitManifestFile}, nil
+	return "OK", map[string]any{"mode": manifest.Mode, "files": len(manifest.Files), "excluded": manifest.Excluded, "manifest": emitManifestFile}, nil
 }
 
 // emitRunner is the runner the project's tests run under, resolved as test-run

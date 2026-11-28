@@ -34,7 +34,7 @@ import (
 // ManifestVersion is the version of the manifest's shape and of the rule that
 // fills it. Changing either changes it, so no consumer folds a digest written
 // under another rule.
-const ManifestVersion = 1
+const ManifestVersion = 2
 
 // Modes of a manifest.
 const (
@@ -62,6 +62,9 @@ type Manifest struct {
 	// Reason says why the manifest keys every file on its bytes.
 	Reason string  `json:"reason,omitempty"`
 	Files  []Entry `json:"files"`
+	// Excluded counts the dependency files left out as unreachable. It is
+	// not encoded: the manifest's bytes are the key.
+	Excluded int `json:"-"`
 }
 
 // Entry is one file of the closure.
@@ -106,6 +109,11 @@ type Options struct {
 	WorkspaceRoot string
 	// Members is the project's dependency closure, the project included.
 	Members []Member
+	// Project is the workspace-relative path of the project whose tests
+	// fold the manifest. Its own files all stay; another member's files of
+	// an unreachable class stay only when the closure names them. Empty
+	// treats every member as the project.
+	Project string
 	// ListFiles lists the files of a member Git does not ignore, as slash
 	// paths relative to its root. Nil walks the disk (WalkFiles).
 	ListFiles func(root string) ([]string, error)
@@ -149,22 +157,40 @@ func Build(opts Options) (Manifest, error) {
 	var modules []pending
 	members := append([]Member(nil), opts.Members...)
 	sort.Slice(members, func(i, j int) bool { return members[i].Path < members[j].Path })
+	type candidate struct {
+		member Member
+		rel    string
+		abs    string
+		data   []byte
+		absent bool
+		// held is false for a dependency file of an unreachable class that
+		// the closure does not name yet.
+		held bool
+	}
+	var files []*candidate
+	roots := make([]string, 0, len(members))
 	for _, member := range members {
-		files, err := list(member.Root)
+		roots = append(roots, member.Path)
+	}
+	for _, member := range members {
+		listed, err := list(member.Root)
 		if err != nil {
 			return Manifest{}, fmt.Errorf("list the files of %s: %w", member.Path, err)
 		}
-		files = append(files, genFiles(member.Root)...)
-		files = uniqueSorted(files)
-		for _, rel := range files {
+		listed = append(listed, genFiles(member.Root)...)
+		listed = uniqueSorted(listed)
+		own := opts.Project == "" || member.Path == opts.Project
+		for _, rel := range listed {
 			if excluded(rel) || unownedGenPath(rel) {
 				continue
 			}
 			abs := filepath.Join(member.Root, filepath.FromSlash(rel))
+			file := &candidate{member: member, rel: rel, abs: abs, held: own || !unreachableClass(rel)}
 			data, err := os.ReadFile(abs)
 			if err != nil {
 				if errors.Is(err, fs.ErrNotExist) {
-					manifest.Files = append(manifest.Files, Entry{Project: member.Path, Path: rel, Kind: KindAbsent})
+					file.absent = true
+					files = append(files, file)
 					continue
 				}
 				if isDir(abs) {
@@ -172,7 +198,8 @@ func Build(opts Options) (Manifest, error) {
 				}
 				return Manifest{}, fmt.Errorf("read %s: %w", abs, err)
 			}
-			entry := Entry{Project: member.Path, Path: rel, Kind: KindBytes, SHA256: digest(data)}
+			file.data = data
+			files = append(files, file)
 			if manifest.Mode == ModeEmit {
 				if path.Base(rel) == "bunfig.toml" && preloadPattern.Match(data) {
 					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" declares a preload"
@@ -181,18 +208,62 @@ func Build(opts Options) (Manifest, error) {
 					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" can register a Bun plugin"
 				}
 			}
-			if Loader(rel) == "" && typeOnly(rel) {
-				// A declaration file is never executed: Bun resolves a module
-				// to its source, and a .d.ts holds no statement to run.
+		}
+	}
+	depth := 1
+	for _, file := range files {
+		if n := strings.Count(file.member.Path+"/"+file.rel, "/") + 1; n > depth {
+			depth = n
+		}
+	}
+	refs := newReferences(packageNames(members), roots, depth)
+	// The workspace's bunfig.toml and tsconfigs apply to every module.
+	for _, name := range workspaceConfigs(opts.WorkspaceRoot) {
+		if data, err := os.ReadFile(filepath.Join(opts.WorkspaceRoot, name)); err == nil {
+			refs.addFile(name, data)
+		}
+	}
+	for _, file := range files {
+		if file.held && file.data != nil {
+			refs.addFile(file.member.Path+"/"+file.rel, file.data)
+		}
+	}
+	// A file the closure names is held, and what it names in turn: repeat
+	// until no file joins.
+	for changed := true; changed; {
+		changed = false
+		for _, file := range files {
+			if file.held || !refs.names(file.member.Path+"/"+file.rel) {
 				continue
 			}
-			manifest.Files = append(manifest.Files, entry)
-			if loader := Loader(rel); loader != "" {
-				if id, ok := configs.governing(filepath.Dir(abs)); ok {
-					request.Configs[id] = configs.options[id]
-					request.Files = append(request.Files, File{Path: abs, Loader: loader, Config: id})
-					modules = append(modules, pending{entry: len(manifest.Files) - 1, abs: abs})
-				}
+			file.held, changed = true, true
+			if file.data != nil {
+				refs.addFile(file.member.Path+"/"+file.rel, file.data)
+			}
+		}
+	}
+	for _, file := range files {
+		member, rel, abs := file.member, file.rel, file.abs
+		if !file.held {
+			manifest.Excluded++
+			continue
+		}
+		if file.absent {
+			manifest.Files = append(manifest.Files, Entry{Project: member.Path, Path: rel, Kind: KindAbsent})
+			continue
+		}
+		entry := Entry{Project: member.Path, Path: rel, Kind: KindBytes, SHA256: digest(file.data)}
+		if Loader(rel) == "" && typeOnly(rel) {
+			// A declaration file is never executed: Bun resolves a module
+			// to its source, and a .d.ts holds no statement to run.
+			continue
+		}
+		manifest.Files = append(manifest.Files, entry)
+		if loader := Loader(rel); loader != "" {
+			if id, ok := configs.governing(filepath.Dir(abs)); ok {
+				request.Configs[id] = configs.options[id]
+				request.Files = append(request.Files, File{Path: abs, Loader: loader, Config: id})
+				modules = append(modules, pending{entry: len(manifest.Files) - 1, abs: abs})
 			}
 		}
 	}
@@ -212,6 +283,41 @@ func Build(opts Options) (Manifest, error) {
 		}
 	}
 	return manifest, nil
+}
+
+// workspaceConfigs lists the workspace root's bunfig.toml and tsconfigs.
+func workspaceConfigs(root string) []string {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && (name == "bunfig.toml" || isTsconfig(strings.ToLower(name))) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// packageNames maps the package name of each member that has a package.json
+// to the member's workspace-relative path.
+func packageNames(members []Member) map[string]string {
+	out := map[string]string{}
+	for _, member := range members {
+		data, err := os.ReadFile(filepath.Join(member.Root, "package.json"))
+		if err != nil {
+			continue
+		}
+		var pkg struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(data, &pkg) == nil && pkg.Name != "" {
+			out[pkg.Name] = member.Path
+		}
+	}
+	return out
 }
 
 // Loader is the Bun loader of a module Bun transpiles before it runs it, or ""

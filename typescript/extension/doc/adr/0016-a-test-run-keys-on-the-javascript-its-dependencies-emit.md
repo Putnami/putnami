@@ -26,10 +26,10 @@ JavaScript.
 
 1. **`build-emit` writes the emit manifest of the project's dependency
    closure, the project included.** The manifest has one entry per file that
-   Git does not ignore, plus each member's `.gen` tree minus its build stamp
-   (`.gen/version.json`). The stamp names the run's version and commit, so
-   every run writes other bytes; the scheduler rewrites it after each restore,
-   and no cache key reads it. `generate-result.json` no longer records the
+   Git does not ignore, less the dependency files decision 5 leaves out, plus
+   each member's `.gen` tree minus its build stamp (`.gen/version.json`). The
+   stamp names the run's version and commit, so every run writes other bytes;
+   the scheduler rewrites it after each restore, and no cache key reads it. `generate-result.json` no longer records the
    project's content hash, for the same reason. The `.gen` paths that
    `generate` cedes to other tasks (the excludes of its `gen` output, such as
    `build-infra`'s `.gen/requirements.json` and `.gen/infra/runtime.json`) are
@@ -87,6 +87,68 @@ JavaScript.
    fold their dependencies' keys. A declaration a dependent type-checks
    against still reruns that type-check.
 
+5. **A dependency's file that no test reaches leaves the manifest.** A
+   dependent's tests reach a dependency only by importing its modules or by
+   reading a file whose path some code spells. A closure member other than
+   the project loses the files of these classes, unless a file the manifest
+   holds names them:
+   - a test module (`*.test.*` or `*.spec.*` with a JavaScript or
+     TypeScript extension), a file under the member's
+     top-level `test/` or `tests/`, or under any `__tests__/`;
+   - `putnami.features.json`, and the top-level `features/`, `specs/` and
+     `decisions/`;
+   - Markdown (`.md`).
+
+   The project's own files all stay, and so does every `.gen` file. A file
+   is named when a string literal of a held module, JSON file (a
+   `package.json`'s exports included) or `bunfig.toml`, a target of a held
+   tsconfig's `compilerOptions.paths`, a literal of the workspace root's
+   `bunfig.toml`, or a `paths` target of its tsconfigs, designates it. A tsconfig's `include` and
+   `exclude` say what tsc checks, not what a test loads, and are not read.
+   Literals are read in three passes, all literals, quoted strings alone and
+   one-line template literals alone, so a lone backquote on an earlier line
+   hides no quoted string or one-line template literal; a part over 4,096 bytes is text, not a path.
+   - a relative literal, or a subpath of a closure member's package name,
+     that resolves to the file, to the file without its extension (an
+     import that omits it or spells `.js`), or to a directory below the
+     member's root that holds it: `import '../test/helpers'`,
+     `import t from '../doc/t.md' with {type: 'text'}`,
+     `new URL('../specs/a.json', import.meta.url)`, `'lib/test/helpers'`;
+   - a path of two segments or more that ends like the file or a directory
+     holding it, such as `'specs/a.json'` or an absolute path, and the part
+     of a relative path after its dot segments, since a read resolves it
+     from the working directory (`Bun.file('../lib/specs/a.json')`);
+   - the part after a dot segment of a path appended to a computed
+     directory, even one segment (`import.meta.dir + '/../specs'`);
+   - a single segment with a dot that is the file's name (`'README.md'`);
+   - a glob that matches it: relative globs from the literal's directory,
+     where every `*` crosses directories, as in `paths` and `exports`
+     patterns, which over-keeps a few files a one-level glob would not
+     reach; a `paths` target is a path even when it holds only dots and
+     wildcards (`"../*"`); other globs match on any tail of the path.
+
+   A named file joins the held files, and its own literals are read in turn
+   until no file joins. The rule reads only what a literal spells, never
+   the import graph. What it does not read is a computed path: a single
+   word (`'test'`, `'/features'`), a dot-only path (`'..'`), a member's root,
+   and a glob that starts with `**`, each of which only a computed join
+   completes. A test that reads a dependency's file through such a path
+   declares it in its project's `test.filePatterns`, which `test-run`'s key
+   reads, as `doc-examples` and `templates/proof` do here.
+   `ManifestVersion` moves to 2.
+
+   ```mermaid
+   flowchart TD
+     F["closure file"] --> P{"of the project,<br/>or a .gen file?"}
+     P -- yes --> H["held"]
+     P -- no --> C{"test, features, specs,<br/>decisions or Markdown?"}
+     C -- no --> H
+     C -- yes --> N{"named by a literal<br/>of a held file?"}
+     N -- yes --> H
+     N -- no --> X["left out"]
+     H -. "its literals name more files" .-> N
+   ```
+
 ## Consequences
 
 - **Measured gain.** After a type-only or comment-only edit in
@@ -106,9 +168,19 @@ JavaScript.
   dependents. Such an edit changes only the positions that a dependency's
   stack trace reports. A test whose verdict reads those positions is outside
   this rule.
+- **No-code edits.** With decision 5, a test-file edit in
+  `@putnami/web` reruns no dependent's test, where decisions 1 to 4 alone
+  reran five. Over the last 960 commits of main, the estimate of dependent
+  test runs, against the key before this ADR, moves from +26 % to −11 %.
+  `build-emit` still reruns on such an edit, because its key reads every
+  closure file; its manifest, which `test-run` folds, does not move. A
+  `putnami.features.json` stays held while a closure module names that file
+  (`@putnami/application` reads it), so its edits still rerun dependents.
 - **Cost of `build-emit`.** One Bun process per project. It hashes every
   closure file and transpiles every closure module: on `@putnami/application`,
-  1,789 files and 589 modules take 519 ms.
+  1,789 files and 589 modules take 519 ms. With decision 5, the largest
+  closure here, `putnami.dev`'s 4,198 files, takes 2.5 s without the
+  transpile, listing and literal reading included, in under 150 MB.
 - **How another extension adopts this.** An extension whose tests execute
   transformed sources adopts the cut the same way:
   - it writes a manifest of what runs;
