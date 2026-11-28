@@ -98,6 +98,15 @@ export type HttpRequestContextInternal = HttpRequestContext & {
   __firstPartyErrors?: boolean;
 
   /**
+   * The body a route answers for one `HttpException` it threw, in place of its
+   * `getResponse()`, when `onError` answers nothing: a page or layout loader
+   * endpoint of `@putnami/web` sets it to the projection a full page load shows
+   * (`projectedLoaderErrors` in `web/src/ssr/loader-exceptions.ts`): renaming it on one
+   * side alone sends the loader's `getResponse()`, details included, to the browser.
+   */
+  __httpExceptionBody?: { exception: unknown; body: unknown };
+
+  /**
    * Aborted when the HTTP plugin serving this request begins draining: a
    * graceful stop, a scale to zero, an instance replacement. A negotiated SSE
    * stream ends with no terminal on it, so its consumer reads an interruption

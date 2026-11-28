@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { NotFoundException } from '@putnami/runtime';
+import { HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
-import type { RouteObject } from 'react-router';
+import { type RouteObject, useRouteError } from 'react-router';
 import { Style } from '../../src/client/document/style';
 import { NotFoundErrorBoundary } from '../../src/ssr/error-boundaries';
 import { loaderHandler } from '../../src/ssr/handlers';
+import { loaderErrorData } from '../../src/ssr/loader-exceptions';
 import { inlineDeferredBoundaries, renderStaticDocument } from '../../src/ssr/static-render';
 import { isStaticRenderViolation } from '../../src/ssr/static';
 
@@ -115,6 +116,34 @@ describe('renderStaticDocument', () => {
       expect(result.html).not.toContain('Post');
     },
   );
+
+  for (const status of [400, 500]) {
+    it(`gives the boundary the loader error projection for a ${status} built on an Error`, async () => {
+      const exception = () => new HttpException(new Error('relation secret_x does not exist'), status);
+      function ErrorData() {
+        const error = useRouteError() as { data?: unknown };
+        return React.createElement('pre', { id: 'error-data' }, JSON.stringify(error.data));
+      }
+      const routes: RouteObject[] = [
+        {
+          path: '/',
+          loader: loaderHandler(() => {
+            throw exception();
+          }),
+          element: React.createElement(Page),
+          errorElement: React.createElement(ErrorData),
+        },
+      ];
+      const result = await renderStaticDocument({ routes, route: '/', pathname: '/' });
+      const html = result.html;
+
+      expect(result.status).toBe(status);
+      const rendered = /<pre id="error-data">([^<]*)<\/pre>/.exec(html)?.[1] ?? '';
+
+      expect(JSON.parse(rendered.replaceAll('&quot;', '"'))).toEqual(loaderErrorData(exception()));
+      expect(html).not.toContain('secret_x');
+    });
+  }
 
   specTest(
     'captures AsyncLocalStorage document-helper head contributions (Style) in the static head',

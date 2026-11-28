@@ -580,7 +580,8 @@ http({
 
 | Handler returns | Result |
 |---|---|
-| A value (object, string, `HttpResponse`) | Used as the response body with status 500 |
+| An `HttpResponse` | Answers the request as it is, with its own status |
+| Another value (object, string) | Used as the response body with status 500 |
 | `undefined` | Falls through to default error handling |
 | Throws | Logged, then falls through to default error handling |
 
@@ -595,6 +596,8 @@ httpPlugin.get('/error', () => {
   throw new HttpException('Resource not found', 404);
 });
 ```
+
+When `onError` answers nothing, the exception answers with its status and, by default, its `getResponse()` as the body. A route under `api({ client })` answers the first-party envelope `{ code, error, message, details? }` instead, and in development a browser request gets the HTML error page (see [Dev Error Pages](#dev-error-pages)). A page or layout loader endpoint of `@putnami/web` answers its loader's own exception with `{ statusCode, error, message }` instead, the data its error boundary shows; see the `@putnami/web` data loading guide.
 
 ### Dev Error Pages
 

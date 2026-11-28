@@ -283,6 +283,10 @@ export class HttpDispatcher {
     }
     if (e instanceof HttpException) {
       const status = e.getStatus();
+      const own = (context as HttpRequestContextInternal).__httpExceptionBody;
+      if (own && own.exception === e) {
+        return HttpResponse.json(own.body, { status });
+      }
       if ((context as HttpRequestContextInternal).__firstPartyErrors) {
         return HttpResponse.json(firstPartyErrorBody(e, status), { status });
       }

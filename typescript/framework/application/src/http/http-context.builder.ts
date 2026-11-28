@@ -87,6 +87,8 @@ class HttpContext {
   __drain?: AbortSignal;
   /** Set by the dispatcher on every request a route matched. */
   __firstPartyErrors?: boolean;
+  /** Set by a route that answers an `HttpException` with a body of its own. */
+  __httpExceptionBody?: { exception: unknown; body: unknown };
 
   __requestError?: unknown;
   __requestErrorLogged?: boolean;
@@ -159,6 +161,7 @@ class HttpContext {
     this.deadlineAt = undefined;
     this.__drain = undefined;
     this.__firstPartyErrors = undefined;
+    this.__httpExceptionBody = undefined;
     this._cachedQuery = undefined;
     this._logContext = undefined;
     this._logRoute = undefined;
