@@ -107,6 +107,9 @@ export class RequestDeadlines {
  * source's reason. It listens to the source as an event listener object
  * (`handleEvent`), so following the source costs no closure and no listener
  * options: the cheapest form Bun offers for a signal that ends on either cause.
+ * It never needs releasing: it follows a served request for that request's
+ * whole life. `SignalLink` (`./signal-link.ts`) is its form for work that
+ * settles before its sources end.
  */
 export class LinkedAbortController extends AbortController {
   private readonly source: AbortSignal;

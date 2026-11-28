@@ -42,19 +42,19 @@
           "path": "typescript/framework/client/src/runtime/connect-transport.ts",
           "transport": "http",
           "symbol": "fetch",
+          "fingerprint": "6a4c439f050f1a07752060b4c380f329291941178bb82f3a596c9dd2fdc4f680"
+        },
+        {
+          "path": "typescript/framework/client/src/runtime/connect-transport.ts",
+          "transport": "http",
+          "symbol": "fetch",
           "fingerprint": "96bb9d4f02deb274b2896219c430bb1001a7e576fafe47d362ae5b98e1014be0"
         },
         {
           "path": "typescript/framework/client/src/runtime/connect-transport.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "e3ae41b5957d2a611909bd96cef4b5f651f1168c8f90143a5a720440f4f23387"
-        },
-        {
-          "path": "typescript/framework/client/src/runtime/connect-transport.ts",
-          "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "f2bf2353832f73498ac7fe1ae461f5a0e27b3a8f6c7dad7d1fe442a1813656cc"
+          "fingerprint": "d0acc10600f311a543463577269e990268667ee105c3a9c2411913b7d4bcece7"
         }
       ],
       "owner": "@putnami/client",
@@ -70,13 +70,13 @@
           "path": "typescript/framework/client/src/runtime/credential.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "5047ed1e7c9a1fc6b59964b3bc6c81451a6ef31874cef3bebda940a2050546b4"
+          "fingerprint": "50ff23ef9f6d2438abfde524b13dd968b3bb1c5766fbda7ef2388cfa552a0852"
         },
         {
           "path": "typescript/framework/client/src/runtime/credential.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "dcc7bbb83c3d7689ee030071a11be55633d0ac97cbfab5e544dde1201a9bb242"
+          "fingerprint": "986ce762ec64be68c8f47baa78af9da21a11aad9e1fd352535b78d179cdcd777"
         }
       ],
       "owner": "@putnami/client",

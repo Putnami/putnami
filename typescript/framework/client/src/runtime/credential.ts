@@ -2,6 +2,7 @@ import type { ClientCredentialProfile, ClientSecurityRequirement } from '@putnam
 import { tryContext } from '@putnami/runtime';
 import { CLIENT_ID_HEADER } from '../interceptors/auth.interceptor';
 import { ClientCredentialError, ClientError } from './errors';
+import { SignalLink } from './signal-link';
 import type { ClientRequest, ClientResponse, Interceptor } from './transport.type';
 import { parseServiceUrl } from './url';
 
@@ -235,7 +236,10 @@ export class CredentialManager {
   ): Promise<Credential> {
     this.assertOpen();
     const timeout = AbortSignal.timeout(positiveDuration(maxDurationMs, DEFAULT_CREDENTIAL_TIMEOUT_MS));
-    const signal = AbortSignal.any([timeout, this.disposeController.signal]);
+    // One signal the acquisition releases once it settled, never
+    // AbortSignal.any: see SignalLink.
+    const link = new SignalLink([timeout, this.disposeController.signal]);
+    const signal = link.signal;
     // A refresh can have several waiters. One caller cancellation only cancels
     // its wait; the shared provider call remains bounded by this leader timeout.
     const leaderRequest = { ...request, signal };
@@ -253,6 +257,8 @@ export class CredentialManager {
       // The provider's own message never reaches the caller: it can carry a
       // token endpoint's response, a URL or a client id.
       throw new ClientCredentialError('credential acquisition failed');
+    } finally {
+      link.release();
     }
   }
 }
@@ -709,12 +715,19 @@ function sortedUnique(values: readonly string[]): string[] {
 async function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
   if (signal.aborted) throw signal.reason;
-  return Promise.race([
-    promise,
-    new Promise<never>((_resolve, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-    }),
-  ]);
+  let onAbort: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        onAbort = () => reject(signal.reason);
+        signal.addEventListener('abort', onAbort, { once: true });
+      }),
+    ]);
+  } finally {
+    // The wait settled: its listener leaves the signal, which may outlive it.
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
