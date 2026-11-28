@@ -198,8 +198,9 @@ The agent content of this extension reaches a workspace that lists
 - the `audit` skill, with its `prune-triage` and `prune-apply` workers,
   configured under `options["@putnami/cloud"].audit`;
 - the `putnami-routine` skill, which creates the person's Putnami routine,
-  and the `rebase` and `routine-build` skills that routine runs. Their
-  commands are `putnami agency build` and `putnami agency trigger`.
+  and the `rebase`, `routine-build` and `routine-review` skills that routine
+  runs. Their commands are `putnami agency build`, `putnami agency trigger`
+  and, to report a review, `putnami missions report`.
 
 It replaces the agent content of `@putnami/intelligence`, under the same skill
 names and paths: a workspace opts into one of the two, never both, since both

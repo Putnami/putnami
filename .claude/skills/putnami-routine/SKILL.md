@@ -8,12 +8,15 @@ allowed-tools: Bash, Read, Grep, Glob, ToolSearch
 
 A person keeps one Putnami routine per workspace. Putnami fires it for each
 routine task of theirs: the rebase of their pull request the merge queue found
-in conflict with its base, and the build of an issue they start from
-putnami.app or with `putnami agency build`. Its saved prompt,
+in conflict with its base, the build of an issue they start from
+putnami.app or with `putnami agency build`, and the review of a pull request
+head of theirs marked ready for review. Its saved prompt,
 `references/saved-prompt.md`, sends the routine to `references/dispatch.md`,
 which hands each request to `scripts/dispatch.sh`. The script names the skill
 to run only when the request's skill is on the allowlist this skill ships:
-`rebase` runs the rebase skill, and `build` runs the routine-build skill. Both live under `.agents/skills/putnami-routine/` in the
+`rebase` runs the rebase skill, `build` runs the routine-build skill, and
+`review` runs the routine-review skill. The saved prompt, the dispatch
+reference and the script live under `.agents/skills/putnami-routine/` in the
 workspace, whichever host reads this file. A new version of this skill reaches every
 routine through the repository it checks out, with no change to the routine.
 
@@ -50,7 +53,9 @@ need: the rebase skill runs git, jq and curl through `Bash`, reads files, and
 builds the project of a conflicted generated file with the workspace's CLI;
 the routine-build skill edits the repository, runs the build skill's reviewer
 as a separate agent, and signs the CLI in through the Putnami connector to
-publish its pull request. Only routine-build uses the connector: the rebase
+publish its pull request; the routine-review skill reads the repository, runs
+the review skill, and signs the CLI in through the Putnami connector to report
+its review. Only routine-build and routine-review use the connector: the rebase
 skill never does. Add no tool or connector for a skill that is not on the
 allowlist.
 
@@ -58,7 +63,7 @@ When the host has no routines tool, ask the person to create the routine on
 claude.ai, with **New task**, then **Set up manually**: the name and the
 prompt above, **API** as its trigger, a cloud environment whose setup script
 is `.agents/skills/putnami-routine/references/environment-setup.sh`, which installs the Putnami CLI that
-routine-build signs in to publish, and whose network reaches the hosts that
+routine-build signs in to publish and routine-review signs in to report, and whose network reaches the hosts that
 https://putnami.dev/docs/platform/agent-environments#allow-the-putnami-domains
 lists, then, under **Advanced settings**, the repository and the Putnami
 connector alone. That form has no allowed

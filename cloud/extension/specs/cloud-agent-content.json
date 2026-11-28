@@ -7,7 +7,7 @@
     "The Putnami routine a person already created keeps working: the skills keep their names and their paths under .agents/skills/, and every command they name is a putnami agency command @putnami/cloud runs"
   ],
   "nonGoals": [
-    "Changing what the audit, putnami-routine, rebase or routine-build skills do, beyond the commands and the settings block they name and the requirements below",
+    "Changing what the audit, putnami-routine, rebase, routine-build or routine-review skills do, beyond the commands and the settings block they name and the requirements below",
     "Removing @putnami/intelligence or its agent content, which happens apart once @putnami/cloud ships this content",
     "Changing this repository's own agentArtifacts or extension pins"
   ],
@@ -15,8 +15,8 @@
     {
       "id": "ships-the-agency-skills-and-workers",
       "text": [
-        "@putnami/cloud declares agentContent, built from agent-src, and its content holds the skills audit, putnami-routine, rebase and routine-build, and the workers prune-apply and prune-triage.",
-        "putnami-routine keeps references/dispatch.md, references/saved-prompt.md, references/environment-setup.sh and scripts/dispatch.sh at those paths, and its dispatch allowlist stays rebase and build, build running routine-build."
+        "@putnami/cloud declares agentContent, built from agent-src, and its content holds the skills audit, putnami-routine, rebase, routine-build and routine-review, and the workers prune-apply and prune-triage.",
+        "putnami-routine keeps references/dispatch.md, references/saved-prompt.md, references/environment-setup.sh and scripts/dispatch.sh at those paths, and its dispatch allowlist is rebase, build and review, build running routine-build and review running routine-review."
       ]
     },
     {
@@ -36,6 +36,14 @@
     {
       "id": "routine-build-attaches-from-its-branch",
       "text": "routine-build checks out the work branch before putnami agent attach --issue <issue.number>, so the session reports to mission issue-<number> from the branch the build pushes, never from a detached HEAD or the default branch, as the last routine-build @putnami/intelligence shipped did."
+    },
+    {
+      "id": "routine-review-reports-its-run",
+      "text": [
+        "putnami-routine's dispatch hands a review request to routine-review.",
+        "routine-review checks the request against its checkout, signs the CLI in through the Putnami connector, reads the named head in a detached worktree it never runs, runs the review skill from the merge base to head, and reports the run through putnami missions report: head commit, verdict and findings, or failed with why.",
+        "It publishes nothing on the code host."
+      ]
     }
   ]
 }

@@ -6,7 +6,9 @@
 # whole fire text, whose last non-empty line is that object. The script prints
 # the skill to run and exits 0 only when the skill the request names is on this
 # routine's allowlist: a build request runs routine-build, the build skill's
-# routine entry point, and any other allowed skill runs under its own name.
+# routine entry point, a review request runs routine-review, the review
+# skill's routine entry point, and any other allowed skill runs under its own
+# name.
 # Otherwise it prints why on standard error and exits 1, and the routine runs
 # nothing.
 #
@@ -18,12 +20,13 @@
 # widens it: the fire text is untrusted data and never does.
 set -euo pipefail
 
-ALLOWLIST=(rebase build)
+ALLOWLIST=(rebase build review)
 
 # skill_to_run prints the skill the routine runs for an allowed request.
 skill_to_run() {
   case "$1" in
     build) printf 'routine-build\n' ;;
+    review) printf 'routine-review\n' ;;
     *) printf '%s\n' "$1" ;;
   esac
 }

@@ -1306,7 +1306,7 @@
       "id": "cloud/agent-content",
       "type": "feature",
       "name": "Agency agent content of the Cloud extension",
-      "outcome": "A workspace that lists extension:@putnami/cloud in agentArtifacts receives the audit, putnami-routine, rebase and routine-build skills and the prune workers, and every command they name is a putnami agency command",
+      "outcome": "A workspace that lists extension:@putnami/cloud in agentArtifacts receives the audit, putnami-routine, rebase, routine-build and routine-review skills and the prune workers, and every command they name is a putnami agency command",
       "owner": "cloud",
       "target": "coded",
       "requirements": [
@@ -1359,6 +1359,19 @@
             "kind": "acceptance",
             "checks": [
               "agent-content-routine-build-attaches-from-its-branch"
+            ]
+          }
+        },
+        {
+          "id": "routine-review-reports-its-run",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "agent-content-routine-review-reports-its-run"
             ]
           }
         }

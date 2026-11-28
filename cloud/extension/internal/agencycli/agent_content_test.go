@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,6 +79,7 @@ func TestTheExtensionShipsTheAgencySkillsAndWorkers(t *testing.T) {
 		"skills/putnami-routine/scripts/dispatch.sh",
 		"skills/rebase/SKILL.md",
 		"skills/routine-build/SKILL.md",
+		"skills/routine-review/SKILL.md",
 		"agents/prune-apply/AGENT.md",
 		"agents/prune-triage/AGENT.md",
 	} {
@@ -85,14 +87,14 @@ func TestTheExtensionShipsTheAgencySkillsAndWorkers(t *testing.T) {
 			t.Errorf("agent-src lacks %s", path)
 		}
 	}
-	for _, skill := range []string{"audit", "putnami-routine", "rebase", "routine-build"} {
+	for _, skill := range []string{"audit", "putnami-routine", "rebase", "routine-build", "routine-review"} {
 		if !strings.Contains(files["skills/"+skill+"/SKILL.md"], "\nname: "+skill+"\n") {
 			t.Errorf("skills/%s/SKILL.md does not name itself %s", skill, skill)
 		}
 	}
 
 	dispatch := files["skills/putnami-routine/scripts/dispatch.sh"]
-	for _, line := range []string{"ALLOWLIST=(rebase build)", "build) printf 'routine-build\\n' ;;"} {
+	for _, line := range []string{"ALLOWLIST=(rebase build review)", "build) printf 'routine-build\\n' ;;", "review) printf 'routine-review\\n' ;;"} {
 		if !strings.Contains(dispatch, line) {
 			t.Errorf("dispatch.sh lacks %q", line)
 		}
@@ -198,5 +200,57 @@ func TestRoutineBuildAttachesFromItsBranch(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("skills/routine-build/SKILL.md lacks %q", want)
 		}
+	}
+}
+
+// TestRoutineReviewReportsItsRun pins the review entry of the Putnami
+// routine: the dispatch script hands a review request to routine-review, and
+// that skill reviews the named head and reports the review run through the
+// missions contract, publishing nothing on the code host.
+func TestRoutineReviewReportsItsRun(t *testing.T) {
+	spectest.Proves(t, agentContentFeature, "routine-review-reports-its-run", "agent-content-routine-review-reports-its-run")
+
+	text := strings.Join(strings.Fields(agentContentFiles(t)["skills/routine-review/SKILL.md"]), " ")
+	for _, want := range []string{
+		`{"skill":"review","workspace":"<workspace id>","repository":"owner/name","pullRequest":<number>,`,
+		`"run":"<run id>"}`,
+		"`putnami.workspace.json` names `workspace` at `options[\"@putnami/cloud\"].workspace.workspace_id`",
+		"with the connector's `approve_cli_login` on `workspace`",
+		`git -c core.hooksPath=/dev/null worktree add --detach "$REVIEW_TREE" <head.sha>`,
+		"Run no command of that worktree.",
+		"review from the merge base of `base.sha` and `head.sha` to `head.sha`",
+		"`\"$PUTNAMI_CLI\" missions capabilities` answers the binding `@putnami/cloud`, version 2, with `report` supported",
+		`{"run":"<run>","state":"failed","failure":"<why>"}`,
+		`"$PUTNAMI_CLI" missions report --input-file report.json`,
+		`{"run":"<run>","state":"succeeded","result":{"review":{"commit":"<head.sha>","verdict":"<verdict>","findings":[…]}}}`,
+		"Push nothing, open or edit no pull request, publish no review or comment on the code host",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("skills/routine-review/SKILL.md lacks %q", want)
+		}
+	}
+
+	for _, tool := range []string{"bash", "jq"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed: the dispatch script is not run", tool)
+		}
+	}
+	script := filepath.Join(extensionRoot, "agent-src", "skills", "putnami-routine", "scripts", "dispatch.sh")
+	for skill, want := range map[string]string{"review": "routine-review", "build": "routine-build", "rebase": "rebase"} {
+		request := filepath.Join(t.TempDir(), "request.txt")
+		if err := os.WriteFile(request, []byte("Run it.\n{\"skill\":\""+skill+"\"}\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("bash", script, request).Output()
+		if err != nil || strings.TrimSpace(string(out)) != want {
+			t.Errorf("dispatch of a %s request printed %q (%v), want %s", skill, out, err, want)
+		}
+	}
+	request := filepath.Join(t.TempDir(), "request.txt")
+	if err := os.WriteFile(request, []byte(`{"skill":"deploy"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("bash", script, request).Output(); err == nil {
+		t.Errorf("dispatch of a deploy request printed %q and succeeded, want a refusal", out)
 	}
 }
