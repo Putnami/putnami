@@ -203,7 +203,7 @@
     },
     {
       "id": "extension-implementation-cache-key",
-      "text": "A task key names its extension's implementation: a local prepared runtime by its digest, or, with compiled inputs, by the executable the task runs and its uncompiled inputs; an installed extension by its tree's digest without the stamped version; any other by its version. A digest omits the version, so version-only builds share entries; any other change or a toolchain pin moves the key. A digest recorded beside an artifact-store entry is trusted only inside the store, under the current schema."
+      "text": "A task key names its extension's implementation: a local prepared runtime by its digest, or, with compiled inputs, by the executable the task runs and its uncompiled inputs; an installed extension by its tree without its version and executables, and by the executable the task runs; any other by its version. Version-only builds share entries; other changes or a toolchain pin move the key. A digest recorded beside a store entry is trusted only there, under the current schema."
     },
     {
       "id": "unchanged-planning-reads-records",

@@ -3,6 +3,7 @@ package cloudcli
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	identityapi "go.putnami.dev/cloud/clients/identity-api/go"
@@ -28,6 +30,7 @@ import (
 	extensionproto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/job"
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	"go.putnami.dev/sdk/extension/runtimeinfo"
 )
 
 type eventState struct {
@@ -73,10 +76,18 @@ const (
 	runtimeFailureDiagnosticRunes = 8192
 )
 
-// cloudRuntimeVersion is a variable so @putnami/go can stamp immutable release
-// versions into packaged binaries with -X. Source-checkout runtimes keep the
-// manifest version as their default identity.
-var cloudRuntimeVersion = "0.1.0"
+// cloudSourceVersion is the version of the source manifest, which a runtime
+// prepared from a source checkout answers: it is not installed under a
+// manifest of its own.
+const cloudSourceVersion = "0.1.0"
+
+// cloudRuntimeVersion returns the version of the manifest the runtime is
+// installed under, read at run time so a packaged binary links no version of
+// its own and its bytes move only with its code (CLI ADR 0139), or
+// cloudSourceVersion outside an installed tree.
+var cloudRuntimeVersion = sync.OnceValue(func() string {
+	return cmp.Or(runtimeinfo.ExecutableVersion(cloudRuntimeIdentity), cloudSourceVersion)
+})
 
 // runtimeInfoResponse is the identity document a contract-v3 runtime returns
 // before the core schedules any Cloud task. Keep it independent from workspace
@@ -451,7 +462,7 @@ func runtimeInfo(args []string, ioctx IO) error {
 
 	data, err := json.Marshal(runtimeInfoResponse{
 		Extension:       cloudRuntimeIdentity,
-		Version:         cloudRuntimeVersion,
+		Version:         cloudRuntimeVersion(),
 		Platform:        runtime.GOOS + "/" + runtime.GOARCH,
 		CLIContract:     cloudCLIContract,
 		RuntimeProtocol: cloudRuntimeProtocol,

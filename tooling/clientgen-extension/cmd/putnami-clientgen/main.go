@@ -21,8 +21,6 @@ import (
 
 const extensionName = "@putnami/clientgen"
 
-var runtimeVersion string
-
 func commandHandlers() map[string]cli.JobFunc {
 	return map[string]cli.JobFunc{
 		"generate-go":     generateClient(pctx.GeneratedLanguageGo),
@@ -243,7 +241,7 @@ func main() {
 	if os.Getenv("PUTNAMI_DESCRIBE") != "" {
 		return
 	}
-	if handled, err := runtimeinfo.Handle(os.Args[1:], os.Stdout, extensionName, runtimeVersion); handled {
+	if handled, err := runtimeinfo.HandleFromManifest(os.Args[1:], os.Stdout, extensionName); handled {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

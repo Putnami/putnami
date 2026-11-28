@@ -23,10 +23,12 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"sync"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	collab "go.putnami.dev/protocol/collaboration"
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	"go.putnami.dev/sdk/extension/runtimeinfo"
 	"go.putnami.dev/tooling/gitlab-collaboration/internal/provider"
 )
 
@@ -37,9 +39,11 @@ const extensionName = "@putnami/gitlab-collaboration"
 // providerArg routes the executable to the collaboration provider.
 const providerArg = "provider"
 
-// runtimeVersion is stamped at link time through
-// options["@putnami/go"].version-var; an unstamped build reports it empty.
-var runtimeVersion string
+// runtimeVersion returns the version of the manifest this runtime is installed
+// under, read at run time so the executable links no version of its own and
+// its bytes move only with its code (CLI ADR 0139). A runtime outside an
+// installed tree answers "".
+var runtimeVersion = sync.OnceValue(func() string { return runtimeinfo.ExecutableVersion(extensionName) })
 
 // run is main with its process dependencies passed in. It returns the exit
 // code. The provider answer is written whole, after every credential the
@@ -49,7 +53,7 @@ func run(args []string, p *provider.Provider, stdin io.Reader, stdout, stderr io
 	case slices.Equal(args, []string{"__putnami", "runtime-info"}):
 		if err := json.NewEncoder(stdout).Encode(runtimeproto.Info{
 			Extension:       extensionName,
-			Version:         runtimeVersion,
+			Version:         runtimeVersion(),
 			Platform:        runtime.GOOS + "/" + runtime.GOARCH,
 			CLIContract:     protocolcli.CurrentContract,
 			RuntimeProtocol: runtimeproto.MaxKnownProtocolVersion,
@@ -60,7 +64,7 @@ func run(args []string, p *provider.Provider, stdin io.Reader, stdout, stderr io
 		}
 		return 0
 	case slices.Equal(args, []string{providerArg}):
-		p.Client.UserAgent = "putnami-gitlab-collaboration/" + runtimeVersion
+		p.Client.UserAgent = "putnami-gitlab-collaboration/" + runtimeVersion()
 		var answer bytes.Buffer
 		if err := collab.Serve(context.Background(), stdin, &answer, p.Handlers()); err != nil {
 			fmt.Fprintln(stderr, "putnami-gitlab-collaboration: the request could not be read")

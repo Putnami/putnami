@@ -15,7 +15,7 @@
   "options": {
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-jira-collaboration",
-      "version-var": "main.runtimeVersion"
+      "buildvcs": false
     },
     "test": {
       "filePatterns": [

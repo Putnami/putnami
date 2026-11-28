@@ -604,7 +604,7 @@ func TestRunRefusesAProjectWithoutComponentMetadata(t *testing.T) {
 func TestEntrypointServesTheControlCalls(t *testing.T) {
 	s := testStack(t)
 	var out bytes.Buffer
-	if err := s.Entrypoint([]string{"__putnami", "runtime-info"}, strings.NewReader(""), &out, "1.2.3", nil); err != nil || !strings.Contains(out.String(), "@putnami/rust") {
+	if err := s.Entrypoint([]string{"__putnami", "runtime-info"}, strings.NewReader(""), &out, nil); err != nil || !strings.Contains(out.String(), "@putnami/rust") {
 		t.Fatalf("runtime-info: %v %s", err, out.String())
 	}
 	if got := s.Selectors(); !reflect.DeepEqual(got, []string{"rust:lint", "rust:test"}) {
@@ -614,7 +614,7 @@ func TestEntrypointServesTheControlCalls(t *testing.T) {
 		t.Errorf("Jobs = %v", jobs)
 	}
 	called := false
-	if err := s.Entrypoint([]string{"lint"}, strings.NewReader(""), &out, "1.2.3", func(map[string]cli.JobFunc) { called = true }); err != nil || !called {
+	if err := s.Entrypoint([]string{"lint"}, strings.NewReader(""), &out, func(map[string]cli.JobFunc) { called = true }); err != nil || !called {
 		t.Errorf("a job argv reaches the dispatcher: %v", err)
 	}
 }

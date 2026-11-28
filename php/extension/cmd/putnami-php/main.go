@@ -13,8 +13,6 @@ import (
 	"go.putnami.dev/tooling/stacks"
 )
 
-var runtimeVersion string
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, func(jobs map[string]cli.JobFunc) {
 		cli.RunSubcommand(jobs, cli.WithSkipEmptyProject(false))
@@ -28,7 +26,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(
 	if err == nil {
 		var handled bool
 		if handled, err = php.HandleToolchainResolve(args, stdin, stdout, stack.Profile); !handled && err == nil {
-			err = stack.Entrypoint(args, stdin, stdout, runtimeVersion, func(jobs map[string]cli.JobFunc) {
+			err = stack.Entrypoint(args, stdin, stdout, func(jobs map[string]cli.JobFunc) {
 				jobs[stacks.TaskTest] = php.TestJob(stack)
 				jobs["lint-docs"] = docslinks.Job("composer.json")
 				jobs[php.InstallJobName] = php.InstallJob(stack)

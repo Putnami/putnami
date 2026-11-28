@@ -15,7 +15,7 @@
   "options": {
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-memory-store",
-      "version-var": "main.runtimeVersion"
+      "buildvcs": false
     },
     "sdd": {
       "verification": {

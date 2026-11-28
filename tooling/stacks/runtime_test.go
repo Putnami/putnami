@@ -198,10 +198,10 @@ func TestEntrypointDispatchesARuntimeCommand(t *testing.T) {
 		"broken": func([]string, io.Writer, io.Writer) error { return errors.New("no bundle") },
 	}
 	var out bytes.Buffer
-	if err := s.Entrypoint([]string{"convert", "--to", "x"}, strings.NewReader(""), &out, "1", nil); err != nil || out.String() != "converted" || !reflect.DeepEqual(got, []string{"--to", "x"}) {
+	if err := s.Entrypoint([]string{"convert", "--to", "x"}, strings.NewReader(""), &out, nil); err != nil || out.String() != "converted" || !reflect.DeepEqual(got, []string{"--to", "x"}) {
 		t.Errorf("convert: %v %q %v", err, out.String(), got)
 	}
-	if err := s.Entrypoint([]string{"broken"}, strings.NewReader(""), &out, "1", nil); err == nil || err.Error() != "broken: no bundle" {
+	if err := s.Entrypoint([]string{"broken"}, strings.NewReader(""), &out, nil); err == nil || err.Error() != "broken: no bundle" {
 		t.Errorf("a failed command is the entrypoint's error: %v", err)
 	}
 }

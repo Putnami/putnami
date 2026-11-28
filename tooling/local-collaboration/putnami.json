@@ -14,7 +14,7 @@
   "options": {
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-local-collaboration",
-      "version-var": "main.runtimeVersion"
+      "buildvcs": false
     },
     "test": {
       "filePatterns": [

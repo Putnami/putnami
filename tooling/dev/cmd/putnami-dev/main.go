@@ -50,10 +50,6 @@ import (
 // handshake against the manifest that declared the runtime.
 const extensionName = "@putnami/dev"
 
-// runtimeVersion is stamped at link time through
-// options["@putnami/go"].version-var; an unstamped build reports it empty.
-var runtimeVersion string
-
 // contextFlag is the flag putnami appends to every launch, followed by the
 // path of the job context file.
 const contextFlag = "--putnamiContext"
@@ -65,7 +61,7 @@ const versionRemedy = "this command needs an interactive launch by putnami, whic
 // run is main with its process dependencies passed in. It returns the exit
 // code.
 func run(args []string, stdout, stderr io.Writer) int {
-	handled, err := runtimeinfo.Handle(args, stdout, extensionName, runtimeVersion)
+	handled, err := runtimeinfo.HandleFromManifest(args, stdout, extensionName)
 	if err != nil {
 		fmt.Fprintf(stderr, "putnami-dev: %v\n", err)
 		return 1

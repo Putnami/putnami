@@ -53,7 +53,7 @@ func TestCompiledArchiveInstallsAgentWiring(t *testing.T) {
 	if err := json.Unmarshal(runtimeInfoOutput, &descriptor); err != nil {
 		t.Fatalf("decode compiled runtime-info: %v\n%s", err, runtimeInfoOutput)
 	}
-	if descriptor.Extension != cloudRuntimeIdentity || descriptor.Version != cloudRuntimeVersion {
+	if descriptor.Extension != cloudRuntimeIdentity || descriptor.Version != cloudRuntimeVersion() {
 		t.Fatalf("compiled runtime-info identity = %+v", descriptor)
 	}
 	if descriptor.Platform != runtime.GOOS+"/"+runtime.GOARCH {
@@ -131,7 +131,7 @@ func TestRuntimePrepareBuildsCompiledRuntime(t *testing.T) {
 	if err := json.Unmarshal(data, &descriptor); err != nil {
 		t.Fatalf("decode prepared runtime-info: %v\n%s", err, data)
 	}
-	if descriptor.Extension != cloudRuntimeIdentity || descriptor.Version != cloudRuntimeVersion {
+	if descriptor.Extension != cloudRuntimeIdentity || descriptor.Version != cloudRuntimeVersion() {
 		t.Fatalf("prepared runtime-info identity = %+v", descriptor)
 	}
 	if descriptor.Platform != runtime.GOOS+"/"+runtime.GOARCH {

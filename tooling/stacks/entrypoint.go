@@ -15,11 +15,12 @@ import (
 // Entrypoint dispatches one invocation of a stack extension's runtime: the
 // runtime handshake, the workspace probe and the input-resolve control calls,
 // then the lint, test and build jobs through runJobs, the SDK's job
-// dispatcher. version is the runtime version the build stamps. A control
+// dispatcher. The handshake answers the version of the manifest the runtime is
+// installed under, so the runtime links no version of its own. A control
 // call's stdout carries exactly one document, so the caller writes a returned
 // error to stderr.
-func (s Stack) Entrypoint(args []string, stdin io.Reader, stdout io.Writer, version string, runJobs func(map[string]cli.JobFunc)) error {
-	if handled, err := runtimeinfo.Handle(args, stdout, s.Extension, version); handled {
+func (s Stack) Entrypoint(args []string, stdin io.Reader, stdout io.Writer, runJobs func(map[string]cli.JobFunc)) error {
+	if handled, err := runtimeinfo.HandleFromManifest(args, stdout, s.Extension); handled {
 		return err
 	}
 	if len(args) > 0 {

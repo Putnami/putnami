@@ -112,8 +112,9 @@ func TestRunAnswersTheRuntimeHandshake(t *testing.T) {
 		t.Fatalf("runtime-info carries trailing data: %v", err)
 	}
 	want := runtimeproto.Info{
-		Extension:       readManifest(t).Name,
-		Version:         runtimeVersion,
+		Extension: readManifest(t).Name,
+		// A test binary is installed under no manifest: it answers no version.
+		Version:         "",
 		Platform:        runtime.GOOS + "/" + runtime.GOARCH,
 		CLIContract:     protocolcli.CurrentContract,
 		RuntimeProtocol: runtimeproto.MaxKnownProtocolVersion,

@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -50,15 +51,17 @@ const runArg = "run"
 // contextFlag carries the job context file the CLI appends to the arguments.
 const contextFlag = "--putnamiContext"
 
-// runtimeVersion is stamped at link time through
-// options["@putnami/go"].version-var; an unstamped build reports it empty.
-var runtimeVersion string
+// runtimeVersion returns the version of the manifest this runtime is installed
+// under, read at run time so the executable links no version of its own and
+// its bytes move only with its code (CLI ADR 0139). A runtime outside an
+// installed tree answers "".
+var runtimeVersion = sync.OnceValue(func() string { return runtimeinfo.ExecutableVersion(extensionName) })
 
 // knownFlags are the flags `putnami observe` takes.
 var knownFlags = []string{"base", "head", "junit", "coverage", "sbom", "base-sbom", "architecture", "archunit-classes", "moon-graph", "fetch", "evidence", "upload", "publish", "pants-graph", "bazel-graph", "decisions", "details", "open", "from-evidence", "history"}
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	handled, err := runtimeinfo.Handle(args, stdout, extensionName, runtimeVersion)
+	handled, err := runtimeinfo.HandleFromManifest(args, stdout, extensionName)
 	if err != nil {
 		fmt.Fprintf(stderr, "putnami-observe: %v\n", err)
 		return 1
@@ -344,7 +347,7 @@ func parseRun(args []string, launch *job.Context) (observe.Options, outputs, err
 		ArchUnitClasses: reports.SplitList(flags["archunit-classes"]),
 		Decisions:       reports.SplitList(flags["decisions"]),
 		Fetch:           fetch,
-		Producer:        observe.Producer{Name: extensionName, Version: runtimeVersion},
+		Producer:        observe.Producer{Name: extensionName, Version: runtimeVersion()},
 		Resolve:         func(p string) string { return absolute(dir, sdkcontext.ResolvePath(launch, p)) },
 	}
 	if flags["moon-graph"] != "" {

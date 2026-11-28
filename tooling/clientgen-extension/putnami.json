@@ -22,7 +22,7 @@
   "options": {
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-clientgen",
-      "version-var": "main.runtimeVersion",
+      "buildvcs": false,
       "executables": [
         {
           "name": "putnami-client-generate-go",

@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(asRuntime) == "1" {
 		s, err := Stack()
 		if err == nil {
-			err = s.Entrypoint(os.Args[1:], os.Stdin, os.Stdout, "test", nil)
+			err = s.Entrypoint(os.Args[1:], os.Stdin, os.Stdout, nil)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

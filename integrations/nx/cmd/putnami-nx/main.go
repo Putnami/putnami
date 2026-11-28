@@ -12,8 +12,6 @@ import (
 	"go.putnami.dev/sdk/extension/cli"
 )
 
-var runtimeVersion string
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, func(jobs map[string]cli.JobFunc) {
 		cli.RunSubcommand(jobs, cli.WithSkipEmptyProject(false))
@@ -25,7 +23,7 @@ func main() {
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer, runJobs func(map[string]cli.JobFunc)) int {
 	stack, err := nx.Stack()
 	if err == nil {
-		err = stack.Entrypoint(args, stdin, stdout, runtimeVersion, func(jobs map[string]cli.JobFunc) {
+		err = stack.Entrypoint(args, stdin, stdout, func(jobs map[string]cli.JobFunc) {
 			jobs[nx.SyncJob] = nx.RunSync
 			jobs[nx.CheckJob] = nx.RunCheck
 			runJobs(jobs)

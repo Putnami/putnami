@@ -296,38 +296,40 @@ func TestInstalledExtensionDigestRecordIsTrustedOnlyInsideTheStore(t *testing.T)
 		return digest
 	}
 	recordPath := filepath.Join(entry, "implementationdigest")
+	executables := installedExecutablePaths(job.Extension)
 
-	derived, err := installedTreeDigest(entry, true)
+	derived, err := installedRecord(entry, true, executables)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := digestNow(); got != derived {
-		t.Fatalf("store entry digest = %s, want the tree digest %s", got, derived)
-	}
+	original := digestNow()
 	recorded, err := os.ReadFile(recordPath)
-	if err != nil || string(recorded) != installedTreeDigestSchema+" "+derived {
-		t.Fatalf("record = %q, %v; want the schema-tagged tree digest", recorded, err)
+	if err != nil || string(recorded) != derived {
+		t.Fatalf("record = %q, %v; want the schema-tagged record %q", recorded, err, derived)
 	}
 	// The record, not the payload, answers a later run.
 	planted := strings.Repeat("0", 64)
-	writeTestFile(t, recordPath, installedTreeDigestSchema+" "+planted)
-	if got := digestNow(); got != planted {
-		t.Fatalf("a later run digested %s instead of reading the record %s", got, planted)
+	plantedRecord := installedRecordSchema + ` {"tree":"` + planted + `","executables":{}}`
+	writeTestFile(t, recordPath, plantedRecord)
+	if got := digestNow(); got == original {
+		t.Fatal("a later run digested the tree instead of reading the record")
 	}
 	// The record never reaches the digest of the payload it records.
-	if again, err := installedTreeDigest(entry, true); err != nil || again != derived {
+	if again, err := installedRecord(entry, true, executables); err != nil || again != derived {
 		t.Fatalf("the record moved the payload digest: %s, %v", again, err)
 	}
 	for name, record := range map[string]string{
-		"another schema": "putnami-installed-extension-tree-v0 " + planted,
-		"corrupt":        "garbage",
-		"truncated":      installedTreeDigestSchema + " " + planted[:10],
+		"another schema":        "putnami-installed-extension-tree-v1 " + planted,
+		"corrupt":               "garbage",
+		"truncated":             installedRecordSchema + ` {"tree":"` + planted[:10] + `","executables":{}}`,
+		"trailing data":         plantedRecord + " {}",
+		"undeclared executable": installedRecordSchema + ` {"tree":"` + planted + `","executables":{"compiled/other":"` + planted + `"}}`,
 	} {
 		writeTestFile(t, recordPath, record)
-		if got := digestNow(); got != derived {
-			t.Errorf("%s record: digest = %s, want the derived %s", name, got, derived)
+		if got := digestNow(); got != original {
+			t.Errorf("%s record: digest = %s, want the derived %s", name, got, original)
 		}
-		if replaced, _ := os.ReadFile(recordPath); string(replaced) != installedTreeDigestSchema+" "+derived {
+		if replaced, _ := os.ReadFile(recordPath); string(replaced) != derived {
 			t.Errorf("%s record was not replaced: %q", name, replaced)
 		}
 	}
@@ -336,14 +338,14 @@ func TestInstalledExtensionDigestRecordIsTrustedOnlyInsideTheStore(t *testing.T)
 	// the payload, so it moves the digest and is never read as an answer.
 	outside := filepath.Join(t.TempDir(), "putnami-go")
 	writeInstalledExtension(t, outside, canaryVersion, "  ")
-	writeTestFile(t, filepath.Join(outside, "implementationdigest"), installedTreeDigestSchema+" "+planted)
 	job = installedExtensionJob(outside, canaryVersion)
-	got := digestNow()
-	if got == planted {
-		t.Fatal("a record outside the store was trusted")
+	clean := digestNow()
+	if clean != original {
+		t.Fatalf("the same tree outside the store digests %s, want %s", clean, original)
 	}
-	if got != mustTreeDigest(t, outside) || got == derived {
-		t.Errorf("outside the store the file is payload: digest %s, store digest %s", got, derived)
+	writeTestFile(t, filepath.Join(outside, "implementationdigest"), plantedRecord)
+	if got := digestNow(); got == clean {
+		t.Error("outside the store a file named like the record is not payload")
 	}
 }
 
@@ -374,12 +376,15 @@ func TestAnotherStoresEntryIsDigestedWithoutItsBookkeeping(t *testing.T) {
 	}
 	payload := filepath.Join(t.TempDir(), "payload")
 	writeInstalledExtension(t, payload, canaryVersion, "  ")
-	want := mustTreeDigest(t, payload)
+	want, err := extensionImplementationDigest(ws, installedExtensionJob(payload, canaryVersion), store.NewCacheManager(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if got := digestNow(); got != want {
 		t.Fatalf("another store's entry digests %s, want its payload's %s", got, want)
 	}
-	planted := installedTreeDigestSchema + " " + strings.Repeat("0", 64)
+	planted := installedRecordSchema + ` {"tree":"` + strings.Repeat("0", 64) + `","executables":{}}`
 	for name, content := range map[string]string{
 		"lastused":                    "1759572000000000000",
 		"lastused-123":                "1759572000000000001",
@@ -422,5 +427,145 @@ func TestInstalledExtensionKeyMovesWithAToolchainPin(t *testing.T) {
 	}
 	if keyWith("go1.25.7") == keyWith("go1.25.8") {
 		t.Fatal("a toolchain pin did not move the key of an installed extension's task")
+	}
+}
+
+// writeInstalledCodegenEntry adds a codegen runtime entry to the installed
+// tree at root, holding bytes.
+func writeInstalledCodegenEntry(t *testing.T, root, bytes string) {
+	t.Helper()
+	path := filepath.Join(root, "compiled", "putnami-go-codegen")
+	writeTestFile(t, path, bytes)
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// installedEntryJob is installedExtensionJob for a runtime that declares the
+// codegen entry, for a task that runs entry ("" for the main executable).
+func installedEntryJob(extRoot, version, entry string) *jobmodel.ScheduledJob {
+	job := installedExtensionJob(extRoot, version)
+	job.Extension.Runtime.Entries = map[string]extension.RuntimeEntry{
+		"codegen": {Executable: "compiled/putnami-go-codegen"},
+	}
+	job.Extension.Runtime.CompiledInputs = []string{"cmd/**"}
+	job.JobDef.RuntimeEntry = entry
+	return job
+}
+
+// Without compiledInputs, nothing states that a task runs no other entry's
+// executable, so a task of the main executable keys on the codegen entry too.
+func TestInstalledTaskWithoutCompiledInputsKeysOnEveryExecutable(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+		"an-installed-task-keys-on-the-entry-it-runs")
+	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
+	ws := makeExecutorTestWorkspace(t)
+	root := filepath.Join(t.TempDir(), "installed")
+	writeInstalledExtension(t, root, canaryVersion, "  ")
+	writeInstalledCodegenEntry(t, root, "codegen bytes")
+	key := func() string {
+		t.Helper()
+		job := installedEntryJob(root, canaryVersion, "")
+		job.Extension.Runtime.CompiledInputs = nil
+		return installedJobKey(t, ws, job)
+	}
+	before := key()
+	writeInstalledCodegenEntry(t, root, "other codegen bytes")
+	if key() == before {
+		t.Error("without compiledInputs, a codegen change kept the key of a task of the main executable")
+	}
+}
+
+// A task of an installed extension keys on the executable it runs: a change
+// to another runtime entry leaves its key, a change to its own moves it, and a
+// change to any other file of the tree, which it can read, moves every key. A
+// task whose entry is missing from the tree keys on every executable.
+func TestInstalledTaskKeysOnTheEntryItRuns(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+		"an-installed-task-keys-on-the-entry-it-runs")
+	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
+	ws := makeExecutorTestWorkspace(t)
+	root := filepath.Join(t.TempDir(), "installed")
+	writeInstalledExtension(t, root, canaryVersion, "  ")
+	writeInstalledCodegenEntry(t, root, "codegen bytes")
+	keys := func() (string, string) {
+		t.Helper()
+		return installedJobKey(t, ws, installedEntryJob(root, canaryVersion, "")),
+			installedJobKey(t, ws, installedEntryJob(root, canaryVersion, "codegen"))
+	}
+	main, codegen := keys()
+	if main == codegen {
+		t.Fatal("a task of the main executable and a task of the codegen entry share a key")
+	}
+
+	writeInstalledCodegenEntry(t, root, "other codegen bytes")
+	mainAfter, codegenAfter := keys()
+	if mainAfter != main {
+		t.Error("a codegen-only change moved the key of a task that runs the main executable")
+	}
+	if codegenAfter == codegen {
+		t.Error("a codegen change kept the key of a task that runs the codegen entry")
+	}
+	codegen = codegenAfter
+
+	writeTestFile(t, filepath.Join(root, "compiled", "putnami-go"), "other runtime bytes")
+	mainAfter, codegenAfter = keys()
+	if mainAfter == main {
+		t.Error("a change to the main executable kept the key of a task that runs it")
+	}
+	if codegenAfter != codegen {
+		t.Error("a change to the main executable moved the key of a task that runs the codegen entry")
+	}
+
+	// A hook that runs the main executable can affect every task.
+	hooked := installedEntryJob(root, canaryVersion, "codegen")
+	hooked.Extension.Hooks = &extension.ManifestHooks{PreBuild: &extension.HookDefinition{Command: "{extensionRuntime}"}}
+	before := installedJobKey(t, ws, hooked)
+	writeTestFile(t, filepath.Join(root, "compiled", "putnami-go"), "third runtime bytes")
+	if installedJobKey(t, ws, hooked) == before {
+		t.Error("with a hook that runs main, a change to main kept the codegen task's key")
+	}
+	main, _ = keys()
+
+	writeTestFile(t, filepath.Join(root, "config", "defaults.json"), "{\"race\": true}\n")
+	mainAfter, codegenAfter = keys()
+	if mainAfter == main || codegenAfter == codegen {
+		t.Error("a change to a file a task can read beside its executable kept a key")
+	}
+
+	// The codegen entry missing: its task keys on every executable the tree
+	// holds, so a change to main moves it.
+	if err := os.Remove(filepath.Join(root, "compiled", "putnami-go-codegen")); err != nil {
+		t.Fatal(err)
+	}
+	_, missing := keys()
+	writeTestFile(t, filepath.Join(root, "compiled", "putnami-go"), "fourth runtime bytes")
+	if _, again := keys(); again == missing {
+		t.Error("a task whose entry is missing did not key on the main executable")
+	}
+}
+
+// A release that changes one runtime entry and stamps a new version keeps the
+// keys of the tasks that run the other entry, and moves the keys of the tasks
+// that run the changed one.
+func TestAReleaseThatLeavesAnInstalledEntryUnchangedKeepsItsKeys(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "extension-implementation-cache-key",
+		"a-release-that-leaves-an-installed-entry-unchanged-keeps-its-keys")
+	t.Setenv("PUTNAMI_ARTIFACT_DIR", t.TempDir())
+	ws := makeExecutorTestWorkspace(t)
+	canary := filepath.Join(t.TempDir(), "canary")
+	next := filepath.Join(t.TempDir(), "next")
+	writeInstalledExtension(t, canary, canaryVersion, "  ")
+	writeInstalledCodegenEntry(t, canary, "codegen bytes")
+	writeInstalledExtension(t, next, nextVersion, "\t")
+	writeInstalledCodegenEntry(t, next, "changed codegen bytes")
+
+	if installedJobKey(t, ws, installedEntryJob(canary, canaryVersion, "")) !=
+		installedJobKey(t, ws, installedEntryJob(next, nextVersion, "")) {
+		t.Error("a release that left the main executable unchanged moved the key of its task")
+	}
+	if installedJobKey(t, ws, installedEntryJob(canary, canaryVersion, "codegen")) ==
+		installedJobKey(t, ws, installedEntryJob(next, nextVersion, "codegen")) {
+		t.Error("a release that changed the codegen entry kept the key of its task")
 	}
 }

@@ -10,7 +10,7 @@
   "options": {
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-contributor",
-      "version-var": "main.runtimeVersion"
+      "buildvcs": false
     },
     "sdd": {
       "verification": {

@@ -54,11 +54,20 @@ func HandleFromManifest(args []string, w io.Writer, extension string) (bool, err
 	if !isHandshake(args) {
 		return false, nil
 	}
-	version := ""
-	if executable, err := os.Executable(); err == nil {
-		version = ManifestVersion(executable, extension)
+	return true, Write(w, extension, ExecutableVersion(extension))
+}
+
+// ExecutableVersion is ManifestVersion of the running executable: the version
+// of the manifest it is installed under as the runtime of extension, or "".
+// A runtime that reads its version here links none of its own, so its bytes
+// do not change with the version its packager stamps into the manifest (CLI
+// ADR 0139).
+func ExecutableVersion(extension string) string {
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
 	}
-	return true, Write(w, extension, version)
+	return ManifestVersion(executable, extension)
 }
 
 func isHandshake(args []string) bool {

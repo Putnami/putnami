@@ -143,6 +143,9 @@ type RuntimeDefinition struct {
 	// executable re-keys that entry's tasks only, and an edit that builds the
 	// same bytes re-keys none. A file a task reads at run time, from
 	// {extensionRoot} or elsewhere, is not compiled and must not be listed.
+	// Declaring it also states that a task runs its own executable and no
+	// other entry's, so an installed runtime's task keys on the executable it
+	// runs and not on the other entries' (CLI ADR 0139).
 	CompiledInputs []string `json:"compiledInputs,omitempty"`
 }
 

@@ -2,6 +2,8 @@
 
 - **Status**: accepted
 - **Date**: 2026-11-27
+- **Amended by**: [ADR 0139](0139-an-installed-task-keys-on-the-runtime-entry-it-runs-without-its-version.md),
+  which keys an installed extension's tasks on the executable they run
 - **Scope**: `protocols/extension` (`runtime.entries`,
   `runtime.compiledInputs`, `tasks.<name>.runtimeEntry`, contract 29),
   `@putnami/cli` (`internal/jobs/cachekey`: the implementation digest;
@@ -121,7 +123,8 @@ packaged archive builds the codegen entry as a declared executable with its tag
 - Each run hashes the executables it keys on once, about 34 MB for the Go
   extension, memoized for the run.
 - Published extensions keep their tree digest: their keys already follow the
-  installed bytes.
+  installed bytes. ADR 0139 replaces this: an installed task keys on the
+  executable it runs.
 
 ## Rejected alternatives
 

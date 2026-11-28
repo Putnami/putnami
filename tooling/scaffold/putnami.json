@@ -23,7 +23,8 @@
   ],
   "options": {
     "@putnami/go": {
-      "entrypoint": "./cmd"
+      "entrypoint": "./cmd",
+      "buildvcs": false
     },
     "package": {
       "archives": true

@@ -14,6 +14,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	goruntime "runtime"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -28,10 +30,20 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// installedTreeDigestSchema tags the installed-tree digest preimage and its
-// artifact-store record. Changing what the digest reads changes this tag, so a
-// record of the previous derivation is never read as the current one.
+// installedTreeDigestSchema tags the installed-tree digest preimage. Changing
+// what the digest reads changes this tag.
 const installedTreeDigestSchema = "putnami-installed-extension-tree-v1"
+
+// installedRecordSchema tags the artifact-store record of an installed tree:
+// the tree digest without the runtime's executables, and the SHA-256 of each
+// of them (CLI ADR 0139). A record of another derivation is never read as this
+// one.
+const installedRecordSchema = "putnami-installed-extension-v2"
+
+// installedEntryDigestSchema tags the implementation digest of a task of an
+// installed extension: the tree without the runtime's executables and the
+// executables the task runs.
+const installedEntryDigestSchema = "putnami-installed-extension-entry-v1"
 
 // implementationRecordLockWait bounds how long a key computation waits for the
 // artifact store's shared lock before it derives an installed digest without
@@ -53,9 +65,12 @@ const implementationRecordLockWait = 2 * time.Second
 //     runtime, or one outside the workspace, keeps its version as its
 //     identity.
 //   - An installed extension yields the content digest of its installed tree
-//     without version metadata (installedTreeDigest), so two builds that
-//     differ only in the version they stamp share their entries, and a build
-//     whose runtime, configuration or any other file differs does not.
+//     without version metadata and without its runtime's executables, and the
+//     SHA-256 of the executable the task runs (installedEntryDigest, CLI ADR
+//     0139), so two builds that differ only in the version they stamp share
+//     their entries, a build that changes another runtime entry keeps the
+//     task's entries, and a build whose executable, configuration or any other
+//     file differs does not.
 func extensionImplementationDigest(
 	ws *workspace.Workspace,
 	job *jobmodel.ScheduledJob,
@@ -69,7 +84,7 @@ func extensionImplementationDigest(
 		if ws != nil {
 			workspaceRoot = ws.Root
 		}
-		return installedExtensionDigest(workspaceRoot, job.Extension, cache)
+		return installedEntryDigest(workspaceRoot, job, cache)
 	}
 	if !isLocalDevExtensionSource(ws, job) {
 		return "", nil
@@ -91,26 +106,145 @@ func extensionImplementationDigest(
 	return ExtensionRuntimeDigest(job.Extension)
 }
 
-// installedExtensionDigest returns the installed-tree digest of ext, memoized
-// for the cache manager's run. An extension whose installed directory does not
-// exist has no tree to digest and keeps its version as its identity.
+// installedEntryDigest returns the implementation digest of job, whose
+// extension is installed: the installed tree without the runtime's
+// executables, and the SHA-256 of the executable the task runs, its
+// runtimeEntry or the main executable, with the main executable too when a
+// lifecycle hook of the extension runs it (CLI ADR 0139). When the runtime
+// declares compiledInputs, its tasks run their own executable and no other
+// (CLI ADR 0133), so another entry's executable stays out of the key; without
+// that declaration every executable stays in. Every other file of the tree,
+// which the task can read from {extensionRoot}, stays in, its version
+// metadata aside.
 //
-// A tree inside the artifact store is immutable: its digest is recorded beside
-// it, per archive digest, and later runs read that record. Every other tree,
-// such as a per-worktree install, can change between
-// runs, so each run digests it again and nothing records it. A tree laid out as
-// an entry of another store, such as one an install under another artifact
-// directory linked, is digested the same way, without the bookkeeping that
-// store writes at its root and without reading any record there.
-func installedExtensionDigest(
+// An extension without a runtime has no executable to set apart, and one whose
+// executable is missing from its tree keys on every executable it holds, so
+// either keys on its whole tree. An extension whose installed directory does
+// not exist yields "" and keeps its version as its identity.
+func installedEntryDigest(
+	workspaceRoot string,
+	job *jobmodel.ScheduledJob,
+	cache *store.CacheManager,
+) (string, error) {
+	ext := job.Extension
+	tree, err := installedExtensionDigests(workspaceRoot, ext, cache)
+	if err != nil || tree == nil {
+		return "", err
+	}
+	h := sha256.New()
+	framing.HashField(h, "schema", []byte(installedEntryDigestSchema))
+	framing.HashField(h, "tree", []byte(tree.Tree))
+	if len(tree.Executables) == 0 {
+		return hex.EncodeToString(h.Sum(nil)), nil
+	}
+	entry := ""
+	if job.JobDef != nil {
+		entry = job.JobDef.RuntimeEntry
+	}
+	names := []string{entry}
+	if entry != "" && extensionHookRunsRuntime(ext) {
+		names = append(names, "")
+	}
+	paths := make([]string, 0, len(names))
+	if len(ext.Runtime.CompiledInputs) == 0 {
+		// Only a runtime that declares compiledInputs states that its tasks
+		// run their own executable and no other (CLI ADR 0133): any other
+		// task can run another entry's executable by path, so it keys on
+		// every executable.
+		names = nil
+		paths = sortedKeys(tree.Executables)
+	}
+	for _, name := range names {
+		rel, ok := installedExecutablePath(ext, name)
+		if !ok || tree.Executables[rel] == "" {
+			// The executable the task runs is not where the manifest puts it:
+			// key on every executable the tree holds.
+			paths = sortedKeys(tree.Executables)
+			break
+		}
+		paths = append(paths, rel)
+	}
+	for _, rel := range paths {
+		framing.HashField(h, "executable", []byte(rel))
+		framing.HashField(h, "sha256", []byte(tree.Executables[rel]))
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// installedExecutablePath returns the slash path, relative to the installed
+// tree, of the executable ext's runtime runs for entry: the main executable
+// for an empty entry, the entry's executable otherwise, each with the
+// executable suffix of the platform the CLI runs on.
+func installedExecutablePath(ext *extension.ExtensionDescription, entry string) (string, bool) {
+	if ext.Runtime == nil || ext.Runtime.Executable == "" {
+		return "", false
+	}
+	declared := ext.Runtime.Executable
+	if entry != "" {
+		e, ok := ext.Runtime.Entries[entry]
+		if !ok || e.Executable == "" {
+			return "", false
+		}
+		declared = e.Executable
+	}
+	// An installed tree holds the executable under the platform's suffix, as
+	// the packagers write it (".exe" on Windows).
+	if goruntime.GOOS == "windows" && !strings.HasSuffix(strings.ToLower(declared), ".exe") {
+		declared += ".exe"
+	}
+	rel := path.Clean(strings.ReplaceAll(declared, `\`, "/"))
+	if path.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, "../") {
+		return "", false
+	}
+	return rel, true
+}
+
+// installedExecutablePaths returns the slash paths of every executable ext's
+// runtime declares: the main executable and each entry's.
+func installedExecutablePaths(ext *extension.ExtensionDescription) map[string]bool {
+	paths := map[string]bool{}
+	if ext.Runtime == nil {
+		return paths
+	}
+	if rel, ok := installedExecutablePath(ext, ""); ok {
+		paths[rel] = true
+	}
+	for name := range ext.Runtime.Entries {
+		if rel, ok := installedExecutablePath(ext, name); ok {
+			paths[rel] = true
+		}
+	}
+	return paths
+}
+
+// installedDigests is the identity of an installed tree: the digest of every
+// file but the runtime's executables, and the SHA-256 of each of those
+// executables the tree holds, by slash path.
+type installedDigests struct {
+	Tree        string            `json:"tree"`
+	Executables map[string]string `json:"executables"`
+}
+
+// installedExtensionDigests returns the installed digests of ext, memoized for
+// the cache manager's run, or nil when its installed directory does not exist.
+//
+// A tree inside the artifact store is immutable: its digests are recorded
+// beside it, per archive digest, and later runs read that record. Every other
+// tree, such as a per-worktree install, can change between runs, so each run
+// digests it again and nothing records it. A tree laid out as an entry of
+// another store, such as one an install under another artifact directory
+// linked, is digested the same way, without the bookkeeping that store writes
+// at its root and without reading any record there.
+func installedExtensionDigests(
 	workspaceRoot string,
 	ext *extension.ExtensionDescription,
 	cache *store.CacheManager,
-) (string, error) {
+) (*installedDigests, error) {
 	if ext.Path == "" {
-		return "", nil
+		return nil, nil
 	}
-	return cache.Digest("installed-extension:"+ext.Path, func() (string, error) {
+	executables := installedExecutablePaths(ext)
+	record, err := cache.Digest("installed-extension:"+ext.Path, func() (string, error) {
 		root, err := dirlink.Resolve(ext.Path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", nil
@@ -121,35 +255,93 @@ func installedExtensionDigest(
 		artifacts := artifactstore.New(store.ResolveArtifactStoreRoot(workspaceRoot))
 		entry, inStore := artifacts.Entry(root)
 		if !inStore {
-			digest, err := installedTreeDigest(root, artifactstore.HasEntryLayout(root))
+			record, err := installedRecord(root, artifactstore.HasEntryLayout(root), executables)
 			if err != nil {
 				return "", fmt.Errorf("digest installed extension %q: %w", ext.Name, err)
 			}
-			return digest, nil
+			return record, nil
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), implementationRecordLockWait)
 		defer cancel()
-		record, err := artifacts.Implementation(ctx, entry, isInstalledTreeRecord,
-			func(dir string) (string, error) {
-				digest, err := installedTreeDigest(dir, true)
-				if err != nil {
-					return "", err
-				}
-				return installedTreeDigestSchema + " " + digest, nil
-			})
+		record, err := artifacts.Implementation(ctx, entry,
+			func(record string) bool { return isInstalledRecord(record, executables) },
+			func(dir string) (string, error) { return installedRecord(dir, true, executables) })
 		if err != nil {
 			return "", fmt.Errorf("digest installed extension %q: %w", ext.Name, err)
 		}
-		return strings.TrimPrefix(record, installedTreeDigestSchema+" "), nil
+		return record, nil
 	})
+	if err != nil || record == "" {
+		return nil, err
+	}
+	digests, ok := parseInstalledRecord(record)
+	if !ok {
+		return nil, fmt.Errorf("digest installed extension %q: malformed record", ext.Name)
+	}
+	return digests, nil
 }
 
-// isInstalledTreeRecord reports whether record is an artifact-store record of
-// the current installed-tree digest schema: the schema tag, one space, and a
-// lowercase hex SHA-256, with nothing else.
-func isInstalledTreeRecord(record string) bool {
-	digest, ok := strings.CutPrefix(record, installedTreeDigestSchema+" ")
-	if !ok || len(digest) != sha256.Size*2 {
+// installedRecord digests the tree at root, setting the executables apart, and
+// returns its schema-tagged record.
+func installedRecord(root string, storeEntry bool, executables map[string]bool) (string, error) {
+	tree, hashed, err := digestInstalledTree(root, storeEntry, executables)
+	if err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(installedDigests{Tree: tree, Executables: hashed})
+	if err != nil {
+		return "", err
+	}
+	return installedRecordSchema + " " + string(data), nil
+}
+
+// parseInstalledRecord decodes a record installedRecord wrote. It reports
+// false for any other text: another schema, a digest that is not a lowercase
+// hex SHA-256, or trailing data.
+func parseInstalledRecord(record string) (*installedDigests, bool) {
+	data, ok := strings.CutPrefix(record, installedRecordSchema+" ")
+	if !ok {
+		return nil, false
+	}
+	decoder := json.NewDecoder(strings.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var digests installedDigests
+	if decoder.Decode(&digests) != nil {
+		return nil, false
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, false
+	}
+	if !isHexSHA256(digests.Tree) {
+		return nil, false
+	}
+	for _, digest := range digests.Executables {
+		if !isHexSHA256(digest) {
+			return nil, false
+		}
+	}
+	return &digests, true
+}
+
+// isInstalledRecord reports whether record is a record of the current schema
+// that sets apart exactly the executables the runtime declares: each one it
+// holds is declared, so a record derived for another declaration is derived
+// again.
+func isInstalledRecord(record string, executables map[string]bool) bool {
+	digests, ok := parseInstalledRecord(record)
+	if !ok {
+		return false
+	}
+	for rel := range digests.Executables {
+		if !executables[rel] {
+			return false
+		}
+	}
+	return true
+}
+
+func isHexSHA256(digest string) bool {
+	if len(digest) != sha256.Size*2 {
 		return false
 	}
 	for _, c := range digest {
@@ -158,6 +350,15 @@ func isInstalledTreeRecord(record string) bool {
 		}
 	}
 	return true
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // installedTreeDigest returns the lowercase hex SHA-256 of an installed
@@ -179,7 +380,17 @@ func isInstalledTreeRecord(record string) bool {
 // tree, which a store writes into every entry and which are not part of the
 // archive.
 func installedTreeDigest(root string, storeEntry bool) (string, error) {
+	digest, _, err := digestInstalledTree(root, storeEntry, nil)
+	return digest, err
+}
+
+// digestInstalledTree is installedTreeDigest without the regular files at the
+// slash paths executables names: each of those it hashes apart, as the
+// lowercase hex SHA-256 of its bytes, by path. A named executable that is not
+// a regular file stays in the tree digest.
+func digestInstalledTree(root string, storeEntry bool, executables map[string]bool) (string, map[string]string, error) {
 	versionless := versionMetadata(root)
+	hashed := map[string]string{}
 	h := sha256.New()
 	framing.HashField(h, "schema", []byte(installedTreeDigestSchema))
 	err := filepath.WalkDir(root, func(full string, d fs.DirEntry, err error) error {
@@ -210,6 +421,13 @@ func installedTreeDigest(root string, storeEntry bool) (string, error) {
 			framing.HashField(h, "symlink", []byte(rel))
 			framing.HashField(h, "target", []byte(filepath.ToSlash(target)))
 			return nil
+		case info.Mode().IsRegular() && executables[rel]:
+			digest, err := fileSHA256(full)
+			if err != nil {
+				return err
+			}
+			hashed[rel] = digest
+			return nil
 		case info.Mode().IsRegular():
 			framing.HashField(h, "file", []byte(rel))
 			executable := "-"
@@ -228,9 +446,9 @@ func installedTreeDigest(root string, storeEntry bool) (string, error) {
 		}
 	})
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil)), hashed, nil
 }
 
 // versionMetadata returns the slash paths, relative to root, of the files that

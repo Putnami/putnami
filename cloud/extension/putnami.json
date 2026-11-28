@@ -23,7 +23,7 @@
     },
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-cloud",
-      "version-var": "go.putnami.dev/cloud/extension/internal/cloudcli.cloudRuntimeVersion",
+      "buildvcs": false,
       "standalone": true
     },
     "package": {

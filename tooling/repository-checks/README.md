@@ -17,6 +17,8 @@ The checks that read this repository's files as text, on every change:
   way the cache key matches it;
 - the shipped `go.mod` and `package.json` manifests name no Putnami Cloud
   package;
+- every extension runtime the Go extension builds here links neither its
+  version nor the commit (`version-var` absent, `buildvcs: false`);
 - the product sources of the TypeScript framework packages follow the Windows
   path rules: no native path tested against `'/'`, no rename outside
   `@putnami/runtime/robustio`, no `PWD` read outside `getProjectRoot`.

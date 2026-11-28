@@ -41,7 +41,7 @@ func runSelfcheck(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, m
 func selfcheckReport(ctx *pctx.Context) map[string]any {
 	report := map[string]any{
 		"extension":       extensionName,
-		"runtimeVersion":  runtimeVersion,
+		"runtimeVersion":  runtimeVersion(),
 		"protocolVersion": 0,
 		"workspaceRoot":   "",
 		"project":         "",

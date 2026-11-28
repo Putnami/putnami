@@ -51,6 +51,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 
 	"go.putnami.dev/sdk/extension/cli"
 	"go.putnami.dev/sdk/extension/runtimeinfo"
@@ -62,12 +63,11 @@ import (
 // so a drift here is a runtime that is rejected as somebody else's.
 const extensionName = "@putnami/sdd"
 
-// runtimeVersion is stamped at link time. putnami.json declares
-// options["@putnami/go"].version-var = "main.runtimeVersion", which is what the
-// Go extension's packager passes to -ldflags -X; an unstamped build (a plain
-// `go build`, or `go test`) leaves it empty, and the handshake then reports an
-// empty version rather than lying about one.
-var runtimeVersion string
+// runtimeVersion returns the version of the manifest this runtime is installed
+// under, read at run time so the executable links no version of its own and
+// its bytes move only with its code (CLI ADR 0139). A runtime outside an
+// installed tree answers "".
+var runtimeVersion = sync.OnceValue(func() string { return runtimeinfo.ExecutableVersion(extensionName) })
 
 // commandHandlers is the dispatch table: subcommand name → job body.
 //
@@ -110,7 +110,7 @@ func runEntrypoint(
 	stdout, stderr io.Writer,
 	runSubcommands func(map[string]cli.JobFunc),
 ) (int, error) {
-	if handled, err := runtimeinfo.Handle(args, stdout, extensionName, runtimeVersion); handled {
+	if handled, err := runtimeinfo.HandleFromManifest(args, stdout, extensionName); handled {
 		return 0, err
 	}
 

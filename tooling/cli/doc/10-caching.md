@@ -204,7 +204,7 @@ one of three ways:
 | Extension | Key carries |
 |-----------|-------------|
 | Workspace-local, with a prepared runtime | The prepared-runtime digest (see [Artifact Store](#artifact-store-binaries)), or, when the runtime declares `compiledInputs`, the runtime entry digest below |
-| Installed: lock-pinned or per-worktree install | The content digest of the installed tree, without version metadata |
+| Installed: lock-pinned or per-worktree install | The content digest of the installed tree, without version metadata and without the runtime's executables, and the SHA-256 of the executable the task runs |
 | Workspace-local without a prepared runtime, or local outside the workspace | The extension version |
 
 A runtime that declares `compiledInputs` (protocol: runtime entries and
@@ -225,6 +225,19 @@ When the key carries a digest, it does not carry the version, so two builds of
 an extension that differ only in the version they stamp share their entries.
 Every framework build stamps a new version, so moving between canary builds of
 an unchanged extension keeps the cache warm.
+
+An installed extension that declares a runtime keys each task the same way:
+the installed-tree digest below, taken without the runtime's executables (the
+main executable and each `runtime.entries` executable, at their declared paths
+with the platform's executable suffix), and the SHA-256 of the executable the
+task runs, its `runtimeEntry` or the main executable, with the main executable
+too when a lifecycle hook runs it. Another entry's executable leaves a task's
+key only when the runtime declares `compiledInputs`; otherwise every task keys
+on every executable. A task whose executable is missing from the tree keys on
+every executable the tree holds. A release that only stamps a new version
+keeps every key; any other change to the tree, such as a configuration file
+or a document, re-keys every task of the extension. See
+[ADR 0139](adr/0139-an-installed-task-keys-on-the-runtime-entry-it-runs-without-its-version.md).
 
 The installed-tree digest reads every regular file (path, executable bit and
 bytes), every symbolic link (path and target), and every other file, such as a
@@ -250,9 +263,10 @@ framework docs the Go extension bundles under `framework-docs/`. A build that
 changes only documentation misses the cache for every task of the extension.
 
 A runtime binary that embeds its version or its commit moves the digest at
-every build. The Go and TypeScript extension runtimes are built without a
-version variable and with `buildvcs: false`, and read their version from the
-manifest at run time, so their bytes change only when their sources do.
+every build. Every extension runtime of the Putnami repository is built
+without a version variable and with `buildvcs: false`, and reads its version
+from the manifest at run time (`runtimeinfo.ExecutableVersion`), so its bytes
+change only when its sources do.
 
 Two key fields differ between platforms as a side effect of what they
 identify:
@@ -2428,7 +2442,9 @@ An installed extension's tasks carry the content digest of its installed tree
 instead (see [Extension Implementation](#extension-implementation)). An entry
 under `sha256/` never changes, so the first run that computes the digest
 records it in the entry's `implementationdigest` file, tagged with the digest
-schema, and later runs read that file instead of hashing the tree again. The
+schema, with the SHA-256 of each runtime executable beside it, and later runs
+read that file instead of hashing the tree again. A record that holds an
+executable the runtime does not declare is computed again. The
 record is read and written under the store's shared lock, so GC never removes
 an entry while its digest is computed or recorded; when the lock is not
 available within 2 seconds, the run computes the digest and records nothing. A

@@ -796,7 +796,9 @@
             "a-changed-entry-executable-re-keys-its-tasks",
             "an-entry-another-edit-leaves-unchanged-keeps-its-keys",
             "an-uncompiled-runtime-input-re-keys-every-task",
-            "a-task-runs-its-runtime-entry"
+            "a-task-runs-its-runtime-entry",
+            "an-installed-task-keys-on-the-entry-it-runs",
+            "a-release-that-leaves-an-installed-entry-unchanged-keeps-its-keys"
           ]
         }
       },

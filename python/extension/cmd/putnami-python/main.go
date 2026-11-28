@@ -30,8 +30,6 @@ import (
 	"go.putnami.dev/sdk/extension/runtimeinfo"
 )
 
-var runtimeVersion string
-
 func commandHandlers() map[string]cli.JobFunc {
 	return map[string]cli.JobFunc{
 		"workspace-install": jobs.WorkspaceInstall,
@@ -54,7 +52,7 @@ func runEntrypoint(
 	stdout io.Writer,
 	runSubcommands func(map[string]cli.JobFunc),
 ) error {
-	if handled, err := runtimeinfo.Handle(args, stdout, pythonExtensionName, runtimeVersion); handled {
+	if handled, err := runtimeinfo.HandleFromManifest(args, stdout, pythonExtensionName); handled {
 		return err
 	}
 

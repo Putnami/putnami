@@ -15,6 +15,11 @@ require (
 	go.putnami.dev/sdk/extension v0.0.0
 )
 
+require (
+	go.putnami.dev/protocol/workspace v0.0.0 // indirect
+	golang.org/x/sys v0.44.0 // indirect
+)
+
 replace (
 	go.putnami.dev/protocol/architecture => ../../protocols/architecture
 	go.putnami.dev/protocol/capabilities => ../../protocols/capabilities

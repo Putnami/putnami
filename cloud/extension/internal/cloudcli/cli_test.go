@@ -1505,8 +1505,8 @@ func TestExtensionManifestDeclaresV3RuntimeAndTypedCloudContributions(t *testing
 	if got := manifest["name"]; got != cloudRuntimeIdentity {
 		t.Fatalf("manifest name = %v, want %s", got, cloudRuntimeIdentity)
 	}
-	if got := manifest["version"]; got != cloudRuntimeVersion {
-		t.Fatalf("manifest version = %v, want %s", got, cloudRuntimeVersion)
+	if got := manifest["version"]; got != cloudRuntimeVersion() {
+		t.Fatalf("manifest version = %v, want %s", got, cloudRuntimeVersion())
 	}
 	// The manifest is stamped at the contract its vocabulary requires, which
 	// a git: file pattern raises above the contract the runtime implements.
@@ -1714,8 +1714,8 @@ func TestRuntimeInfoHandshake(t *testing.T) {
 	if got.Extension != cloudRuntimeIdentity {
 		t.Fatalf("runtime extension = %q, want %q", got.Extension, cloudRuntimeIdentity)
 	}
-	if got.Version != cloudRuntimeVersion {
-		t.Fatalf("runtime version = %q, want %q", got.Version, cloudRuntimeVersion)
+	if got.Version != cloudRuntimeVersion() {
+		t.Fatalf("runtime version = %q, want %q", got.Version, cloudRuntimeVersion())
 	}
 	if got.Platform != runtime.GOOS+"/"+runtime.GOARCH {
 		t.Fatalf("runtime platform = %q, want %q", got.Platform, runtime.GOOS+"/"+runtime.GOARCH)
