@@ -29,6 +29,7 @@ import { ApiConfig, type ApiConfigExtras } from './api.config';
 import { applyPrefix } from './api.utils';
 import { generateApiLoader, resolveApiModule } from './api-codegen';
 import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot';
+import { API_ROUTE_FILES, holdsRouteFile, MissingGeneratedRoutesError } from '../bundled/missing-routes';
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
 import type { DiscoveredRoute } from './discovered-route.type';
 import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
@@ -103,6 +104,7 @@ export class ApiPlugin implements Plugin {
   private readonly _streamDefs = new Map<string, StreamEndpointDefinition>();
   private readonly _globalThrows: ResponseMeta[] = [];
   private _moduleSecurity?: SecurityOptions;
+  private _missingLoader?: MissingGeneratedRoutesError;
   private readonly _clientContract?: ClientServiceContract;
 
   constructor(
@@ -743,6 +745,14 @@ export class ApiPlugin implements Plugin {
   }
 
   /**
+   * Set by warmup() when the scanned folder holds route files and no loader
+   * serves them; Application.start() fails on it (assertGeneratedRoutes).
+   */
+  get missingGeneratedRoutes(): MissingGeneratedRoutesError | undefined {
+    return this._missingLoader;
+  }
+
+  /**
    * Warmup: get HttpPlugin reference and load generated routes.
    */
   async warmup(app: Module): Promise<void> {
@@ -774,6 +784,15 @@ export class ApiPlugin implements Plugin {
     const routeLoaders =
       this.preloadedModule !== undefined || this.scansRoutes
         ? await resolveApiModule(this.preloadedModule, this.apiLoaderPath, this._scanPath, this.loaderKey(app))
+        : undefined;
+
+    // A route folder whose routes have no loader would start and answer none
+    // of them: Application.start() fails and names the command that writes
+    // the loader. warmup() only records it, since prepare() alone (the
+    // migration CLI) serves no route.
+    this._missingLoader =
+      !routeLoaders && this._scanPath && this.apiLoaderPath && holdsRouteFile(this._scanPath, API_ROUTE_FILES)
+        ? new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath)
         : undefined;
 
     if (routeLoaders) {

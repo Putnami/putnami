@@ -29,6 +29,7 @@ import {
 } from '@putnami/runtime/jobs';
 import { getProjectRoot } from '@putnami/utils';
 import { markStartupFailureLogged } from './app-bootstrap';
+import { assertGeneratedRoutes } from '../bundled/missing-routes';
 import { runBundledStartGuard } from '../bundled/start-guard';
 import { emitDesignGraph } from '../features/design-graph';
 import { createCapabilitiesProducer, invalidateCapabilityManifest } from '../capabilities/capabilities.producer';
@@ -454,6 +455,9 @@ export class Application extends Module {
       await runBundledStartGuard(this);
       await this.prepare();
       contextStarted = true;
+      // A scanned route folder with no generated loader fails here, before
+      // migrations run or any plugin starts.
+      assertGeneratedRoutes(this);
 
       logger.debug(`🔥 warmed up`, { durationMs: Date.now() - startedAt });
 

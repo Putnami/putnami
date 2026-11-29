@@ -6,6 +6,7 @@
     "./serve": "./src/serve.ts"
   },
   "scripts": {
+    "dev": "putnami-dev",
     "build": "putnami-build"
   },
   "dependencies": {

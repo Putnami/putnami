@@ -1,6 +1,9 @@
 import {
   HttpPlugin,
   loadRegisteredModule,
+  holdsRouteFile,
+  MissingGeneratedRoutesError,
+  PAGE_ROUTE_FILES,
   type Module,
   type Plugin,
   PutnamiConfig,
@@ -53,16 +56,32 @@ export class ReactPlugin implements Plugin {
    */
   private preloadedModule?: Record<string, unknown>;
 
+  /** The page folder this plugin serves, absolute; none when `scanRoots` names several. */
+  private readonly scanDir: string | undefined;
+
+  /** Set by warmup() when the page folder has pages and no generated loader. */
+  private missingLoader?: MissingGeneratedRoutesError;
+
   constructor(config: ReactPluginConfig & PutnamiReactConfigExtras) {
     const projectRoot = getProjectRoot();
     const relativeScanDir = relativePath(projectRoot, config.scanPath || joinPath(projectRoot, 'src', 'app'));
     // Use absolute path for .gen directory to avoid cwd-dependent relative path resolution
     const genScanDir = joinPath(projectRoot, '.gen', relativeScanDir);
+    this.scanDir = config.scanRoots?.length ? undefined : joinPath(projectRoot, relativeScanDir);
     this.reactApplicationPath = joinPath(genScanDir, '.react-application.gen.tsx');
     this.preloadedModule = config.preloadedModule;
   }
 
+  /**
+   * Set by warmup() when the page folder holds pages and no loader serves
+   * them; Application.start() fails on it.
+   */
+  get missingGeneratedRoutes(): MissingGeneratedRoutesError | undefined {
+    return this.missingLoader;
+  }
+
   async warmup(app: Module) {
+    this.missingLoader = undefined;
     const logger = useLogger('@putnami/web');
     const debug = app.buildOptions?.debug;
     const log = debug ? (msg: string) => logger.debug(msg) : undefined;
@@ -87,6 +106,12 @@ export class ReactPlugin implements Plugin {
 
         log?.(`ReactPlugin.warmup: importing from ${importPath}`);
         routeLoaders = await import(importPath);
+      } else if (this.scanDir && holdsRouteFile(this.scanDir, PAGE_ROUTE_FILES)) {
+        // A page folder whose pages have no generated loader would start and
+        // answer none of them: Application.start() fails and names the
+        // command that writes the loader. warmup() only records it, since
+        // prepare() alone (the migration CLI) serves no page.
+        this.missingLoader = new MissingGeneratedRoutesError('react', this.scanDir, this.reactApplicationPath);
       } else {
         log?.('ReactPlugin.warmup: No reactApplicationPath or file does not exist, skipping');
       }

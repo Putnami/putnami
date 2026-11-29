@@ -7,6 +7,7 @@ A TypeScript HTTP server with API routes, created from Putnami's
 
 ```bash
 putnami serve <%= projectName %>            # run it locally, reloading on change
+bun dev                                     # the same with Bun alone, no Putnami CLI
 putnami lint,test,build <%= projectName %>  # check it the way CI does
 ```
 
