@@ -5,17 +5,18 @@
  * Bun process. A change that adds, removes or renames a file under `src/` runs
  * the generate runner again, then restarts the child, so a new route file
  * answers without a manual restart; the previous child keeps serving while the
- * runner works, and when it fails. Any other change restarts the child at once
- * and runs the runner after, restarting once more only when it changed a
- * generated file. It runs at dev time only: a production request never
- * reaches this module.
+ * runner works, and when it fails. Any other change is Bun's: the child runs
+ * under `--watch` and restarts itself, as under `putnami serve`, while the
+ * runner runs beside it; the child restarts once more only when the runner
+ * changed a generated file. It runs at dev time only: a production request
+ * never reaches this module.
  */
 import { existsSync, type FSWatcher, readdirSync, readFileSync, realpathSync, watch } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../generate/runner';
 
 /** How long a change waits for the changes saved with it before a cycle starts. */
-export const DEV_SETTLE_MS = 10;
+export const DEV_SETTLE_MS = 2;
 /** How long a stopped child has to exit on SIGTERM before it is killed: a dev restart does not drain. */
 export const DEV_STOP_GRACE_MS = 300;
 /** How long a started child has to listen on its port before the cycle reports it as not started. */
@@ -43,9 +44,9 @@ export interface DevCycle {
   /** The generate step succeeded, when it ran, and the server listens. */
   ok: boolean;
   /**
-   * `generate`: generated, then restarted; `restart`: restarted at once and
-   * the generate step changed nothing; `restart-regenerated`: restarted at
-   * once, then again because the generate step changed a generated file.
+   * `generate`: generated, then restarted; `restart`: Bun's watch restarted
+   * the server and the generate step changed nothing; `restart-regenerated`:
+   * the generate step changed a generated file, and the server restarted.
    */
   kind: 'generate' | 'restart' | 'restart-regenerated';
   durationMs: number;
@@ -204,10 +205,10 @@ export class DevServer {
   /**
    * One cycle. A change that adds, removes or renames a file under `src/`
    * changes what the generate step scans: it generates, then restarts. A
-   * change to the content of known files restarts at once, on the generated
-   * files it has, as `putnami serve` does; once the server listens, the
-   * generate step runs, and the server restarts once more only when the step
-   * changed a generated file, such as the route inventory or a client bundle.
+   * change to the content of known files is Bun's: its watch restarts the
+   * server in place, as under `putnami serve`. The generate step runs beside
+   * it, and the server restarts once more only when the step changed a
+   * generated file, such as the route inventory or a client bundle.
    */
   private async runOnce(): Promise<DevCycle> {
     const files = listFiles(join(this.projectRoot, 'src'));
@@ -217,18 +218,16 @@ export class DevServer {
     if (structural) {
       return this.generateAndRestart();
     }
+    // Bun's own watch restarts the server on the edit, as under `putnami
+    // serve`; the generate step runs beside it.
     const started = Date.now();
-    const listening = await this.restart();
-    // A child that does not listen reported why: it exited, the port is in
-    // use, or it did not listen in time.
-    if (listening) this.log(`putnami-dev: restarted in ${Date.now() - started}ms on port ${this.options.port}`);
     const generated = await this.runGenerate();
     if (!generated.ok) {
       this.log(`putnami-dev: generate failed: ${generated.error}`);
       return { ok: false, kind: 'restart', durationMs: Date.now() - started, error: generated.error };
     }
     if (!generated.changed || this.stopped) {
-      return { ok: listening, kind: 'restart', durationMs: Date.now() - started };
+      return { ok: true, kind: 'restart', durationMs: Date.now() - started };
     }
     const again = await this.restart();
     const durationMs = Date.now() - started;
@@ -285,10 +284,17 @@ export class DevServer {
     return { ok: true, changed };
   }
 
-  /** Stops the child, starts a new one and resolves whether it listens on the port. */
+  /**
+   * Stops the child, starts a new one and resolves whether it listens on the
+   * port. A wait a new change or a stop ends resolves true: the next cycle
+   * reports, and a stop reports nothing.
+   */
   private async restart(): Promise<boolean> {
+    // Only a first start checks the port: a restart frees it by stopping its
+    // own server, and checking again would delay every edit.
+    const first = this.child === undefined;
     await this.stopChild();
-    if (await listensOn(this.options.port)) {
+    if (first && (await listensOn(this.options.port))) {
       this.log(`putnami-dev: port ${this.options.port} is in use by another process; pass --port or free it`);
       return false;
     }
@@ -297,6 +303,10 @@ export class DevServer {
     while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) return false;
       if (await listensOn(this.options.port)) return this.child === child;
+      // Under Bun's watch, a server whose modules throw keeps watching
+      // instead of exiting: a new change or a stop ends the wait, and the
+      // next cycle reports again.
+      if (this.stopped || this.pending || this.timer) return true;
       await Bun.sleep(10);
     }
     this.log(`putnami-dev: the server did not listen on port ${this.options.port} within ${DEV_LISTEN_TIMEOUT_MS}ms`);
@@ -313,7 +323,9 @@ export class DevServer {
     env['PUTNAMI_PROJECT_ROOT'] = this.projectRoot;
     // --no-orphans: whatever the served project spawns dies with it, so a
     // restart never leaves a process holding the port.
-    const child = Bun.spawn([this.bun, 'run', '--no-orphans', `--port=${this.options.port}`, this.entry], {
+    // --watch: Bun restarts the server itself on an edit of a module it
+    // loaded, in place, which is faster than a new process.
+    const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${this.options.port}`, this.entry], {
       cwd: this.projectRoot,
       env,
       stdin: 'ignore',

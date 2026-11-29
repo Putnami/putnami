@@ -29,12 +29,13 @@ It runs at dev time only. A production request never reaches it.
 1. Watches `src/`, then runs the generate step in `serve` mode, as
    `putnami serve` does.
 2. Serves the project's serve entry in a child Bun process,
-   `bun run --no-orphans --port=<port> <entry>`, with `NODE_ENV=development`
+   `bun run --no-orphans --watch --port=<port> <entry>`, with `NODE_ENV=development`
    (unless set), `PORT` and `PUTNAMI_PROJECT_ROOT`. A cycle reports the server
    started once it accepts connections on the port; a server that exits first,
-   a port another process holds, or no listener within 60 seconds is reported
-   instead.
-3. A change waits 10 ms for the changes saved with it. A change saved while a
+   a port another process holds at the first start, or no listener within 60
+   seconds is reported instead. A server whose modules throw keeps watching
+   under Bun's watch: the next change ends the wait and runs a cycle.
+3. A change waits 2 ms for the changes saved with it. A change saved while a
    cycle runs runs one more cycle afterwards. Editor scratch files (Vim swap
    and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes, `.tmp`)
    are ignored.
@@ -42,12 +43,12 @@ It runs at dev time only. A production request never reaches it.
    what the generate step scans, the step runs again while the server keeps
    serving; once it succeeds, the server restarts. When it fails, it prints
    the error and the server keeps serving the previous build.
-5. Any other change restarts the server at once, on the generated files it
-   has. Once the server listens, the generate step runs, and the server
-   restarts once more only when the step changed a file under `.gen/`, such as
-   the route inventory or a client bundle. The step is deterministic, so an
-   edit that changes no generated file costs one restart. When it fails, the
-   next change runs the step first again.
+5. Any other change is Bun's: its watch restarts the server in place, on the
+   generated files it has, as under `putnami serve`. The generate step runs
+   beside it, and the server restarts once more only when the step changed a
+   file under `.gen/`, such as the route inventory or a client bundle. The
+   step is deterministic, so an edit that changes no generated file costs one
+   restart. When it fails, the next change runs the step first again.
 6. A restart stops the server with SIGTERM and kills it after 300 ms: a dev
    restart does not wait for open streams to drain. A server that exits on its
    own starts again after the next change, and a cycle that fails for any

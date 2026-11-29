@@ -281,7 +281,7 @@ describe('DevServer', () => {
     }, 'the fixed answer');
   });
 
-  it('reports a restarted server that crashes, and generates first after it', async () => {
+  it('reports an entry that fails, and generates first once it is fixed', async () => {
     const project = makeProject();
     const port = await freePort();
     const lines: string[] = [];
@@ -292,14 +292,13 @@ describe('DevServer', () => {
       'the first answer',
     );
 
-    // The entry now fails at start: the restarted server exits before it listens.
+    // The application now throws when it loads: the generate step, which
+    // loads it, fails, and Bun's watch keeps the server waiting for a fix.
     const main = join(project, 'src', 'main.ts');
-    const crashed = nextCycle(server);
+    const broken = nextCycle(server);
     writeFileSync(main, "throw new Error('broken main');\n");
-    const cycle = await crashed;
-    expect(cycle.ok).toBe(false);
-    expect(lines.some((line) => line.startsWith('putnami-dev: the server exited'))).toBe(true);
-    expect(lines.some((line) => line.startsWith('putnami-dev: restarted in'))).toBe(false);
+    expect(await broken).toMatchObject({ ok: false, kind: 'restart' });
+    expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
 
     const fixed = nextCycle(server);
     writeFileSync(
@@ -308,6 +307,17 @@ describe('DevServer', () => {
     );
     expect(await fixed).toMatchObject({ ok: true, kind: 'generate' });
     expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+  });
+
+  it('reports a server that exits before it listens', async () => {
+    const project = makeProject();
+    writeFileSync(join(project, 'src', 'serve.ts'), 'process.exit(3);\n');
+    const lines: string[] = [];
+    server = new DevServer({ projectRoot: project, port: await freePort(), log: (line) => lines.push(line) });
+    const first = await server.start();
+    expect(first).toMatchObject({ ok: false, kind: 'generate' });
+    expect(lines).toContain('putnami-dev: the server exited (3); it starts again after the next change');
+    expect(lines.some((line) => line.includes('serving on port'))).toBe(false);
   });
 
   it('reports a port another process holds instead of a started server', async () => {
