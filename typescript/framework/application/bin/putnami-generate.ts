@@ -8,7 +8,7 @@
  * neither the Putnami CLI nor a `putnami.workspace.json`.
  *
  * Usage:
- *   bunx putnami-generate [--project <dir>] [--mode build|test|serve] [--clear] [--debug] [--jsonl] [--hooks-only]
+ *   bun run putnami-generate [--project <dir>] [--mode build|test|serve] [--clear] [--debug] [--jsonl] [--hooks-only]
  */
 
 import { resolve } from 'node:path';

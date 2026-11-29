@@ -302,7 +302,7 @@ describe('putnami-generate', () => {
     },
   );
 
-  it('does not wait for a descendant that keeps the hook output open', () => {
+  it('fails a hook whose descendant keeps its output open, without waiting for it', () => {
     const project = makeProject(root, {
       '@fake/a': {
         body: [
@@ -314,8 +314,10 @@ describe('putnami-generate', () => {
     });
     const started = Date.now();
     const result = run(['--hooks-only', '--jsonl'], project);
-    expect(result.exitCode).toBe(0);
     expect(Date.now() - started).toBeLessThan(20_000);
+    // The CLI reports a run whose pipes outlive the wait delay as exit code -1.
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('hook @fake/a: hook exited with code -1');
   }, 30_000);
 
   it('reports a usage error', () => {

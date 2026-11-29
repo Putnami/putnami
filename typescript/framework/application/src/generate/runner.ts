@@ -187,6 +187,7 @@ export function resolveProjectName(
 /** The errno text Go's os.PathError carries, which names no path. */
 const ERRNO_TEXT: Record<string, string> = {
   EACCES: 'permission denied',
+  EPERM: 'operation not permitted',
   EISDIR: 'is a directory',
   ENOTDIR: 'not a directory',
   ELOOP: 'too many levels of symbolic links',
@@ -578,6 +579,9 @@ function runProcess(
     let timedOut = false;
     let settled = false;
     let exitCode = -1;
+    // Set when the pipes outlived the wait delay: the CLI reports that run as
+    // exit code -1, whatever the process returned.
+    let pipesHeld = false;
     let pipeTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -591,7 +595,7 @@ function runProcess(
       child.stdout.destroy();
       child.stderr.destroy();
       resolvePromise({
-        exitCode: timedOut ? -1 : exitCode,
+        exitCode: timedOut || pipesHeld ? -1 : exitCode,
         stdout: Buffer.concat(stdout).toString('utf8'),
         stderr: Buffer.concat(stderr).toString('utf8'),
       });
@@ -602,11 +606,15 @@ function runProcess(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (pipeTimer) clearTimeout(pipeTimer);
       reject(error);
     });
     child.on('exit', (code) => {
       exitCode = code ?? -1;
-      pipeTimer = setTimeout(settle, PIPE_WAIT_DELAY_MS);
+      pipeTimer = setTimeout(() => {
+        pipesHeld = true;
+        settle();
+      }, PIPE_WAIT_DELAY_MS);
     });
     child.on('close', settle);
   });

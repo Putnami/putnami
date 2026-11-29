@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -208,7 +209,7 @@ func RunHooks(workspaceRoot, projectPath, projectName, hookKind, mode, bunBin st
 		if runner := locateRunner(workspaceRoot, projectPath, hooks); runner != "" {
 			return runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bunBin, debug, hooks, logs)
 		}
-		if logs != nil {
+		if logs != nil && slices.ContainsFunc(hooks, func(h discoveredHook) bool { return strings.HasPrefix(h.name, "@putnami/") }) {
 			logs("warn", runnerFallbackNotice(workspaceRoot, projectPath, hooks))
 		}
 	}

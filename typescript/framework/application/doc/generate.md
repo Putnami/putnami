@@ -61,7 +61,11 @@ writes none of them:
 - `infra/requirements.json`, `.gen/requirements.json` and
   `.gen/infra/runtime.json`: the hooks' infra fragments stay in `.gen/infra/`;
 - the bundled serve entry of a packaged workload, `.gen/src/serve.bundled.ts`
-  and the modules beside it.
+  and the modules beside it;
+- the copies of `options.generate.assets` that the CLI makes before the hooks
+  run. The `@putnami/application` hook copies the same entries, so a project
+  that depends on it gets them on both paths; a project that does not gets
+  them only from the CLI.
 
 Every other file under `.gen/`, and the committed `schema/http-routes.json`,
 is the same on both paths for a project in one place. The client bundles name
@@ -92,5 +96,5 @@ a summary of another protocol.
 
 A hook that outlives its `timeoutMs` (120 seconds by default) is killed and
 fails the run. Once a hook has exited, the command waits at most 5 seconds for
-its output to close, so a process the hook left running cannot hold the run
-open.
+its output to close: a process the hook left running with its output open fails
+the hook, as it does under the CLI, and cannot hold the run open.
