@@ -2,6 +2,13 @@
 
 Shared utilities used across the Putnami framework. No internal dependencies.
 
+## Methods
+
+| Import | Holds |
+|--------|-------|
+| `@putnami/utils` | String, object, array, URL and HTML helpers; type guards and assertions; the schema vocabulary (`String`, `Uuid`, `Optional(T)`, …) the framework re-exports. Browser-safe, the server build adds the Bun helpers |
+| `@putnami/utils/hooks` | Server only: the JSONL hook protocol, `HookContext` / `HookEvent`, the event emitters and the command runner the extension system uses |
+
 ## Structure
 
 - **Shared** — helpers safe for both browser and server

@@ -4,6 +4,19 @@ Transversal migration framework — kind-agnostic. SQL is the first kind;
 GCS / document / cache / event-topic kinds slot in later without
 modifying this package.
 
+## Methods
+
+| Export | Purpose |
+|--------|---------|
+| `Kind`, `KnownKind`, `KindSQL` | Kind identity; `KnownKind` is the closed union of shipped kinds |
+| `MigrationSource { kind, namespace, infraDatabase? }` | What plugins contribute |
+| `MigrationContributor`, `isMigrationContributor` | The plugin contract: `migrationSources()` |
+| `MigrationRunner { kind, apply, status, rollback, verify }` | What a kind package implements |
+| `MigrationRegistry` | `addSource`, `registerRunner`, `applyAll`, `statusAll`, `verifyAll`, `infraManifest` |
+| `writeBundle`, `computeBundleDigest`, `normalizeBundle` | The `migration-bundle.v1`, byte-identical to Go |
+| `canonicalMigrationId`, `sha256Hex` | Cross-language helpers |
+| `MigrationConfigError`, `UnknownKindError`, `DatasourceSchemaConflictError` | Typed failures |
+
 ## When to touch
 
 - Adding a new migration **kind**: define a new `Kind` value in your

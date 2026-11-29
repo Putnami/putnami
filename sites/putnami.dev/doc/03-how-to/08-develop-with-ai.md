@@ -13,6 +13,8 @@ The block is short on purpose. It states:
 - **Selection** — iterate with `--projects <a>,<b>`, and run the gate once with `--impacted` before declaring work complete, plus `--enforce-coverage` when the workspace's extensions declare it
 - **Discovery** — discover code through the CLI first: `putnami projects list|describe|owner|deps|why` for the project graph, `putnami context map|pack` to orient, and `putnami <verb> --impacted --dry-run` for what a change affects; file search is for literal text
 - **Service recipe** — in a workspace that loads the Go or TypeScript extension, a link to [Build a Postgres API in Go](/docs/how-to/build-a-postgres-api-in-go) or [in TypeScript](/docs/how-to/build-a-postgres-api-in-typescript), from the template to a running image
+- **Framework reference** — in the same workspaces, where each framework package's `AI.md` lives (`node_modules/@putnami/<package>/AI.md`, or the root of each Go framework module in the Go module cache), and [`/llms.txt`](/llms.txt), which links each page as Markdown and names [`/llms-full.txt`](/llms-full.txt), the TypeScript docs in one file, with its size
+- **Recipes** — when the workspace installs the build skill, `.agents/skills/build/references/recipes.md`, whose recipes name their primitives and show their code
 - **Skills** — the skills and agents an extension's agent content installs under `.agents/`, `.claude/` and `.codex/` are managed by Putnami
 - **Your rules** — read `.agents/constraints.md` when it exists
 
@@ -209,7 +211,7 @@ putnami context pack --project <project-id>
 putnami context pack --output=json
 ```
 
-`context pack` aggregates one project's facts **by reference** and prints the document: identity and dependency graph, composition roots (application main, describe entrypoint), capability/contract/infra/migration references (path + digest), representative source **ranges** (never file content), a tests section (conformance packs or a machine-readable absence reason), adjacent docs, and a config-schema reference. Omit `--project` to print every project's document. `--output=json` returns the documents as data.
+`context pack` aggregates one project's facts **by reference** and prints the document: identity and dependency graph, composition roots (application main, describe entrypoint), capability/contract/infra/migration references (path + digest), representative source **ranges** (never file content), a tests section (conformance packs or a machine-readable absence reason), adjacent docs, and a config-schema reference. After each document it lists the `AI.md` of every `@putnami` package the project depends on, with a token estimate, so an agent reads the framework reference it needs and no other. Omit `--project` to print every project's document. `--output=json` returns the documents as data, and those `AI.md` files as `references`.
 
 It writes no file. The document embeds content digests and the workspace revision, so a stored copy would churn on every commit and go stale behind the code. Every run builds it again from the working tree.
 

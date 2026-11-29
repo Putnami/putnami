@@ -154,6 +154,19 @@
         }
       },
       {
+        "id": "dependency-framework-references",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "context-pack-lists-the-ai-md-of-each-putnami-dependency"
+          ]
+        }
+      },
+      {
         "id": "project-graph-queries",
         "stage": "coded",
         "evidenceKinds": [

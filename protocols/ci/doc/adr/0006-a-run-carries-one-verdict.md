@@ -2,6 +2,8 @@
 
 - **Status**: accepted, amended by
   [ADR 0007](0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md)
+  and, for decision 7, by
+  [ADR 0009](0009-a-verdict-revision-counts-per-change.md)
 - **Scope**: `go.putnami.dev/protocol/ci` (`protocols/ci`)
 
 ## Context

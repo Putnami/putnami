@@ -3,13 +3,15 @@
  * success, tokens, iterations and time per task as one JSON result.
  *
  *   bun run typescript/dx-bench/bin/agent.ts --harness '<command>' --model <model> --label <name>
- *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--keep] [--runner cli] [--root <checkout>] [--out <file>]
+ *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--transcript none|jsonl] [--keep] [--runner cli] [--root <checkout>] [--out <file>]
  *
  *   bun run typescript/dx-bench/bin/agent.ts --self-check [--tasks <id>,<id>]
  *
  * The harness is a shell command run in each task's workspace. It gets the
  * prompt on its standard input and in $DX_BENCH_PROMPT_FILE, the model in
- * $DX_BENCH_MODEL, and reports its usage as --usage says (src/usage.ts). The
+ * $DX_BENCH_MODEL, and reports its usage as --usage says (src/usage.ts).
+ * --transcript names how the run reads what the agent did from its transcript
+ * (src/transcript.ts), which the result keeps as an aggregated activity. The
  * harness and the model are run-time parameters: nothing here names one, and
  * the result records neither, only the opaque --label the run was given.
  *
@@ -22,7 +24,7 @@
  *
  * Agent runs are on demand, never in CI.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -31,6 +33,7 @@ import { AGENT_BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp 
 import { loadCorpus, type Mode, snapshotCorpus, type Task } from '../src/corpus';
 import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
 import { openRunner } from '../src/runner';
+import { activityLines, TRANSCRIPT_READERS, type TranscriptReader } from '../src/transcript';
 import { USAGE_READERS, type UsageReader } from '../src/usage';
 
 const { values } = parseArgs({
@@ -42,6 +45,7 @@ const { values } = parseArgs({
     tasks: { type: 'string' },
     mode: { type: 'string', default: 'cli' },
     usage: { type: 'string', default: 'file' },
+    transcript: { type: 'string', default: 'none' },
     'self-check': { type: 'boolean', default: false },
     keep: { type: 'boolean', default: false },
     out: { type: 'string' },
@@ -78,12 +82,16 @@ if (!selfCheck) {
   if (!USAGE_READERS.includes(values.usage as UsageReader)) {
     throw new Error(`--usage is one of ${USAGE_READERS.join(', ')}, not ${values.usage}`);
   }
+  if (!TRANSCRIPT_READERS.includes(values.transcript as TranscriptReader)) {
+    throw new Error(`--transcript is one of ${TRANSCRIPT_READERS.join(', ')}, not ${values.transcript}`);
+  }
   agent = {
     kind: 'harness',
     command: values.harness,
     model: values.model,
     label: values.label,
     usage: values.usage as UsageReader,
+    transcript: values.transcript as TranscriptReader,
   };
 }
 const runs = selfCheck ? 1 : positiveInteger('--runs', values.runs);
@@ -92,7 +100,8 @@ const out = resolve(
   values.out ?? join(benchRoot, '.putnami', 'dx-bench', `${selfCheck ? 'self-check' : 'agent'}-${stamp}.json`),
 );
 
-const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-agent-'));
+// The real path: a harness started in a workspace sees it, so its transcript names files under it.
+const workDir = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-dx-agent-')));
 const corpusRoot = mkdtempSync(join(tmpdir(), 'putnami-dx-corpus-'));
 cleanUpOnInterrupt(() => {
   rmSync(corpusRoot, { recursive: true, force: true });
@@ -137,6 +146,9 @@ try {
       process.stdout.write(
         `${id}: ${summary.successes}/${summary.runs - summary.unmeasured} succeeded${unmeasured}, ${tokens}, ${turns}, ${wall}\n`,
       );
+      for (const line of activityLines(summary.activity)) {
+        process.stdout.write(`  ${line}\n`);
+      }
     }
     process.stdout.write(`success rate ${result.successRate}; result: ${out}\n`);
   } else {

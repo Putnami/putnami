@@ -261,6 +261,7 @@
     "protocols/ci/doc/adr/0005-a-change-plan-projects-an-impact-plan.md",
     "protocols/ci/doc/adr/0006-a-run-carries-one-verdict.md",
     "protocols/ci/doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md",
-    "protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md"
+    "protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md",
+    "protocols/ci/doc/adr/0009-a-verdict-revision-counts-per-change.md"
   ]
 }

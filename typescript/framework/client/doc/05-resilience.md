@@ -439,3 +439,24 @@ so an older `@putnami/client` fails to load it instead of running uncached.
 - **Scope:** Retry for network errors and retryable status codes; circuit breaker for per-client fail-fast protection; timeouts via `AbortSignal`; the provider-declared response cache
 - **Out of scope:** Rate limiting, bulkhead pattern, hedged requests, distributed circuit breaker state (circuit state is per-client-instance, in-memory)
 - **Extension points:** `Interceptor` interface — implement custom resilience patterns (e.g., fallback) as interceptors
+
+## Remote error messages
+
+A `ClientFrameworkError.message` is a local synthetic line
+(`<service> request failed with <code>`) unless the binding asked for the
+provider's own envelope `message`:
+
+```ts
+registerServiceClient(app, WidgetsClient, descriptor, {
+  url: 'https://widgets.internal',
+  clientId: 'orders-service',
+  carryRemoteMessage: true,
+});
+```
+
+The same flag is `clients.services.<id>.carryRemoteMessage` in config. Set it on
+a consumer that shows the failure to the human who made the request; that
+consumer then owns what it logs. The carried text is redacted of this call's own
+credential material, on a declared and an undeclared code alike. The envelope's
+`error` member is never carried. Mirrors `ServiceBinding.CarryRemoteMessage` in
+the Go runtime; see ADR 0006 of the client contract.

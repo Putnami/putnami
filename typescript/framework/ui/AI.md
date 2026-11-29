@@ -2,6 +2,23 @@
 
 React component library with Emotion, theming, dark mode, and SSR support.
 
+## Methods
+
+| Group | Components |
+|-------|-----------|
+| Provider | `ThemeProvider` (theme, dark mode, SSR styles) |
+| Layout | `Box`, `Flex`, `Grid`, `Container`, `VStack`, `HStack`, `Page` |
+| Typography | `Heading`, `Text` |
+| Data display | `Card`, `CardBody`, `Badge`, `Table` |
+| Form controls | `Button`, `Input` |
+| Navigation | `Link` (`to`, `prefetch`, as `@putnami/web`), `Tabs`, `Breadcrumb` |
+| Feedback | `Alert`, `Spinner`, `Progress`, `useToast` |
+| Overlays | `Modal`, `Drawer`, `Tooltip`, `Popover` |
+| Icons | `ClockIcon`, `ShieldIcon`, `WalletIcon`, …, `createIcon(name, nodes)`, `Icon` |
+
+Props take theme tokens: `colorScheme` (`primary`, `secondary`, `error`,
+`success`, `warning`, `info`), spacing `xs`…`xxl`, sizes `xs`…`4xl`.
+
 ## Setup
 
 ```tsx

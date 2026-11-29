@@ -26,159 +26,15 @@ putnami deps add @putnami/database
 
 ## Quick Start
 
-### 1. Configure Database
-
-Set `DATABASE_URL`, or put the URL in `conf/.env.local.yaml`:
-
-```yaml
-database:
-  default:
-    url: postgres://postgres:your_password@localhost:5432/myapp
-```
-
-The structured `host`, `port`, `database`, `user` and `password` keys work
-too; each part the URL carries replaces its key. See
+[Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) declares a table, its repository and its migration,
+and enables the SQL plugin. The connection options, Cloud SQL included, are in
 [Connections](./doc/connections.md).
-
-#### Cloud SQL on GCP
-
-The same configuration works on Cloud Run and on a dev laptop, with no
-password in config:
-
-- **Cloud Run**: deploy with `--add-cloudsql-instances=<instance>`. GCP
-  mounts a Unix socket at `/cloudsql/<instance>/.s.PGSQL.5432`. Set
-  `host` to that socket directory:
-
-  ```yaml
-  database:
-    default:
-      host: /cloudsql/my-project:europe-west1:my-instance
-      database: auth
-  ```
-
-  When `host` starts with `/`, the framework treats it as a Unix socket,
-  fetches an IAM access token from the metadata server per connection, and
-  uses it as the Postgres password.
-
-- **Dev laptop**: run [`cloud-sql-proxy`](https://cloud.google.com/sql/docs/postgres/connect-auth-proxy)
-  on a TCP port, then point at it:
-
-  ```yaml
-  database:
-    default:
-      host: localhost
-      port: 6543
-      database: auth
-  ```
-
-  The proxy authenticates outbound with your `gcloud auth application-default
-  login` credentials; no password is needed in config.
-
-When `user` is omitted, the framework resolves the active GCP IAM principal
-at startup — the metadata server's service-account email on Cloud Run /
-GCE / Cloud Build, or `gcloud config get-value account` on a dev laptop.
-The `.gserviceaccount.com` suffix is stripped automatically.
-
-### 2. Define a Table
-
-```typescript
-import { Table, Column, Key, Uuid, Email } from "@putnami/database";
-import type { InferTable } from "@putnami/database";
-
-const CreateUsersTable = {
-  name: "20250101000000-create-users-table",
-  sql: `
-    CREATE TABLE IF NOT EXISTS users (
-      id UUID PRIMARY KEY,
-      email VARCHAR(255) UNIQUE NOT NULL,
-      name VARCHAR(255) NOT NULL
-    );
-  `,
-};
-
-const UsersTable = Table("users", {
-  id:    Key(Uuid),
-  email: Column(Email),
-  name:  Column(String),
-});
-
-type User = InferTable<typeof UsersTable>;
-```
-
-### 3. Create a Repository
-
-```typescript
-import { Repository } from "@putnami/database";
-
-class UserRepository extends Repository<typeof UsersTable> {
-  constructor() {
-    super(UsersTable);
-  }
-}
-```
-
-### 4. Use the Repository
-
-```typescript
-const userRepo = new UserRepository();
-
-// Create
-const user = await userRepo.save({
-  id: "550e8400-e29b-41d4-a716-446655440000",
-  email: "john@example.com",
-  name: "John Doe",
-});
-
-// Read
-const found = await userRepo.get({ id: "550e8400-e29b-41d4-a716-446655440000" });
-
-// Update
-const updated = await userRepo.save({
-  id: "550e8400-e29b-41d4-a716-446655440000",
-  name: "John Smith",
-});
-
-// Delete
-await userRepo.delete({ id: "550e8400-e29b-41d4-a716-446655440000" });
-```
-
-### 5. Enable Automatic Migrations
-
-A table definition creates no SQL: the migration owns the table. Contribute
-it from a plugin with `sqlSourceInline`, and let the SQL plugin apply it at
-startup:
-
-```typescript
-import { application, http, api, platform, type Plugin } from "@putnami/application";
-import { sql, sqlSourceInline } from "@putnami/database";
-import type { MigrationContributor } from "@putnami/migration";
-
-const migrations: Plugin & MigrationContributor = {
-  migrationSources: () => [
-    sqlSourceInline({
-      namespace: "app",
-      datasource: { name: "default", schema: "public" },
-      definitions: [CreateUsersTable],
-    }),
-  ],
-};
-
-export const app = () =>
-  application()
-    .use(http())
-    .use(sql({ autoApply: true })) // Applies pending migrations on startup
-    .use(migrations)
-    .use(platform())
-    .use(api());
-```
-
-**That's it!** Your migrations will run automatically when the application starts.
 
 ## Documentation
 
 Comprehensive documentation is available in the [`doc/`](./doc/) directory:
 
-- **[Quick Start Guide](./doc/quick-start.md)** - Get up and running in minutes
+- **[Quick Start Patterns](./doc/quick-start.md)** - Patterns and fixes that follow [Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript)
 - **[Table Definitions](./doc/entities.md)** - Define database tables with the fluent schema API
 - **[Repository Pattern](./doc/repository.md)** - Type-safe database operations
 - **[Migrations](./doc/migrations.md)** - Schema versioning and management
@@ -187,6 +43,7 @@ Comprehensive documentation is available in the [`doc/`](./doc/) directory:
 - **[Database Connections](./doc/connections.md)** - Configure and manage connections
 - **[Observability](./doc/observability.md)** - Metrics, slow query detection, and structured logging
 - **[Session Store](./doc/session-store.md)** - Database-backed session storage
+- **[Test Database Provider](./doc/test-database.md)** - Isolated, migrated databases for tests with `provision()`
 
 ## Core Concepts
 
@@ -195,7 +52,7 @@ Comprehensive documentation is available in the [`doc/`](./doc/) directory:
 Define database tables using `Table`, `Column`, and `Key` builders with schema primitives:
 
 ```typescript
-import { Table, Column, Key, Uuid, Email, Optional } from "@putnami/database";
+import { Table, Column, Key, Uuid, Email, Optional, Repository } from "@putnami/database";
 import type { InferTable } from "@putnami/database";
 
 const UsersTable = Table("users", {
@@ -241,7 +98,7 @@ class UserRepository extends Repository<typeof UsersTable> {
 ### Migrations
 
 Define schema changes as migrations; a plugin contributes them with
-`sqlSourceInline`, as step 5 shows, and the table definition stays free of SQL:
+`sqlSourceInline`, as [Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) shows, and the table definition stays free of SQL:
 
 ```typescript
 const CreateUsersTable = {
@@ -291,59 +148,6 @@ session:
 **Learn more:** [Session Store Documentation](./doc/session-store.md)
 
 ## Examples
-
-### Complete Example
-
-```typescript
-import { Table, Column, Key, Uuid, Email, DateIso, Repository } from "@putnami/database";
-import type { InferTable } from "@putnami/database";
-
-// Define table
-const CreateUsersTable = {
-  name: "20250101000000-create-users-table",
-  sql: `
-    CREATE TABLE IF NOT EXISTS users (
-      id UUID PRIMARY KEY,
-      email VARCHAR(255) UNIQUE NOT NULL,
-      name VARCHAR(255) NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT NOW()
-    );
-  `,
-};
-
-const UsersTable = Table("users", {
-  id:        Key(Uuid),
-  email:     Column(Email),
-  name:      Column(String),
-  createdAt: Column(DateIso, { columnName: "created_at" }),
-});
-
-type User = InferTable<typeof UsersTable>;
-
-// Create repository
-class UserRepository extends Repository<typeof UsersTable> {
-  constructor() {
-    super(UsersTable);
-  }
-
-  async findByEmail(email: string): Promise<User | undefined> {
-    return this.findOne({ email });
-  }
-}
-
-// Use repository
-const userRepo = new UserRepository();
-
-// Create user
-const user = await userRepo.save({
-  id: "550e8400-e29b-41d4-a716-446655440000",
-  email: "john@example.com",
-  name: "John Doe",
-});
-
-// Find user
-const found = await userRepo.findByEmail("john@example.com");
-```
 
 ### Multiple Datasources
 

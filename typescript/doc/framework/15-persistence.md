@@ -6,24 +6,9 @@ If your data is document-shaped rather than relational, use [`@putnami/document`
 
 ## Getting started
 
-### Installation
-
-```bash
-putnami deps add @putnami/database
-```
-
-### Enable the SQL plugin
-
-```ts
-import { application, http } from '@putnami/application';
-import { sql } from '@putnami/database';
-
-export const app = () =>
-  application()
-    .use(http())
-    .use(sql({ autoApply: true }))
-    .use(usersMigrations); // see Migrations below
-```
+[Build a Postgres API in TypeScript, steps 2 to 5](/docs/how-to/build-a-postgres-api-in-typescript) is the quick start: it adds
+the package, declares a table, its repository and its migration, and enables
+the SQL plugin with `sql({ autoApply: true })`. This page is the reference.
 
 `autoApply: true` applies pending migrations at startup, before the server
 listens. Without it, `sql()` applies none.
@@ -206,8 +191,8 @@ export const usersMigrations = {
 };
 ```
 
-Register the plugin next to `sql({ autoApply: true })`, as in
-[Enable the SQL plugin](#enable-the-sql-plugin). TypeScript has no loader for
+Register the plugin next to `sql({ autoApply: true })`, as
+[Build a Postgres API in TypeScript, steps 2 to 5](/docs/how-to/build-a-postgres-api-in-typescript) shows. TypeScript has no loader for
 `.up.sql` files: declare each migration inline.
 
 ### Migration naming convention
@@ -758,7 +743,7 @@ await app.start();
 
 ## Related guides
 
-- [Add persistence](/docs/how-to/add-persistence)
+- [Build a Postgres API in TypeScript, steps 2 to 5](/docs/how-to/build-a-postgres-api-in-typescript)
 - [Telemetry](/docs/frameworks/typescript/telemetry)
 - [Add observability](/docs/how-to/add-observability)
 - [Configuration](/docs/frameworks/typescript/configuration)

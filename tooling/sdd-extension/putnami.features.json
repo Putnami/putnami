@@ -142,7 +142,8 @@
             "checks": [
               "a-dangling-sample-fails-naming-it",
               "a-duplicate-intention-fails",
-              "an-absent-index-is-adoption"
+              "an-absent-index-is-adoption",
+              "an-inline-file-outside-its-sample-fails"
             ]
           }
         },

@@ -7,11 +7,13 @@
  * - `file` (the default): the harness writes a JSON object to the path in
  *   `DX_BENCH_USAGE_FILE`:
  *   `{ "inputTokens", "outputTokens", "cacheReadTokens"?, "cacheWriteTokens"?, "iterations" }`;
- * - `result-json`: the harness prints, as the last JSON object of its
- *   standard output, a result with `num_turns` and a `usage` object of
+ * - `result-json`: the harness prints on its standard output a result with
+ *   `num_turns` and a `usage` object of
  *   `input_tokens`, `output_tokens`, `cache_read_input_tokens` and
  *   `cache_creation_input_tokens`, the shape headless coding-agent CLIs
- *   commonly print.
+ *   commonly print. In a stream of JSON lines it is the last line whose
+ *   `type` is `result`, wherever it stands, since other lines may follow it;
+ *   otherwise the last JSON object of the output.
  *
  * A harness that reports nothing leaves the run's tokens and iterations
  * unknown, never zero.
@@ -44,7 +46,19 @@ export function readUsage(reader: UsageReader, stdout: string, usageFile: string
     const value = parseObject(readFileSync(usageFile, 'utf8'));
     return value ? fromFile(value) : NO_USAGE;
   }
-  return fromResult(lastJsonObject(stdout));
+  return fromResult(lastResultLine(stdout) ?? lastJsonObject(stdout));
+}
+
+/** The last line of `text` that parses as a JSON object whose `type` is `result`. */
+export function lastResultLine(text: string): Record<string, unknown> | undefined {
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const value = parseObject(lines[i] ?? '');
+    if (value?.['type'] === 'result') {
+      return value;
+    }
+  }
+  return undefined;
 }
 
 function fromFile(value: Record<string, unknown>): Usage {

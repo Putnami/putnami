@@ -81,6 +81,32 @@
         }
       },
       {
+        "id": "generated-framework-reference",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-guidance-names-the-framework-reference-of-each-loaded-language"
+          ]
+        }
+      },
+      {
+        "id": "recipes-carry-inline-code",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-recipe-renders-its-files-inline-and-names-its-references"
+          ]
+        }
+      },
+      {
         "id": "support-maturity-separation",
         "stage": "coded",
         "evidenceKinds": [

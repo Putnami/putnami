@@ -74,7 +74,7 @@
     },
     {
       "id": "recipe-indexes-are-checked",
-      "text": "validate-workspace reads every committed <lang>/samples/recipes.json: a recipe whose sample is not a directory in the worktree fails naming the sample, two recipes for one intention fail, a malformed index fails closed, and an absent index is adoption."
+      "text": "validate-workspace reads every committed <lang>/samples/recipes.json: a recipe whose sample is not a directory in the worktree fails naming the sample, an inline file that is not a file of the recipe's sample or exceeds 60 lines fails naming it, a reference that is not an AI.md path, or names an AI.md the worktree does not hold and no workspace project publishes, fails, two recipes for one intention fail, a malformed index fails closed, and an absent index is adoption."
     },
     {
       "id": "verdict-policies-are-checked",

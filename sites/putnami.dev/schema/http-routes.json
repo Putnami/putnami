@@ -6526,6 +6526,21 @@
     },
     {
       "match": "exact",
+      "path": "/llms-full.txt",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/application",
+        "sourceKind": "typed-api",
+        "evidencePath": "src/api/llms-full.txt/get.ts"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/llms.txt",
       "methods": [
         "GET",

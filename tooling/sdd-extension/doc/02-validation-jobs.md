@@ -154,8 +154,15 @@ the verdict.
   `sample` is not a directory in this worktree fails with
   `sdd.recipe_sample_missing`, naming the sample. A second recipe for one
   intention, an unknown member, or an empty or multi-line field fails with
-  `sdd.invalid_recipe_index`. An **absent** index is adoption. A sample
-  directory exists when it holds a tracked or unignored file, and the step is
+  `sdd.invalid_recipe_index`. A recipe may list `files`, paths relative to its
+  sample that the rendered index shows inline, and `references`, the paths of
+  the `AI.md` files it rests on: a file that is not a file of the sample or is
+  longer than 60 lines fails with `sdd.recipe_file_invalid`, and a reference
+  that is not a clean `AI.md` path fails with `sdd.invalid_recipe_index`; one
+  whose `AI.md` the worktree does not hold, and whose
+  `node_modules/<package>/AI.md` no workspace project publishes, fails with
+  `sdd.recipe_reference_missing`. An
+  **absent** index is adoption. A sample directory exists when it holds a tracked or unignored file, and the step is
   cached on the input `git:**` (see [Caching](#the-steps-cached-on-the-git-candidate-cut)).
 
 - **`codeowners-sync`** — the CODEOWNERS step. It writes

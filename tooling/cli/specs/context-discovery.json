@@ -79,6 +79,14 @@
       ]
     },
     {
+      "id": "dependency-framework-references",
+      "text": [
+        "The context pack result names, for each selected project, the AI.md of each @putnami package its package.json depends on with its path and a bytes/4 token estimate, sorted by package.",
+        "The path is the AI.md of the workspace project that publishes the package, otherwise the installed node_modules/@putnami/<package>/AI.md; a package with neither is not listed.",
+        "The text output lists them after the project's document; the agent-context document is unchanged."
+      ]
+    },
+    {
       "id": "project-graph-queries",
       "text": [
         "projects owner <path> prints the projects that own a path. projects deps <project> prints direct dependencies, or dependents with --dependents, and the closure with --transitive, sorted and without the project itself. projects why <from> <to> prints the impact path from <from> to <to> with edge kinds and task scope, or says there is none.",

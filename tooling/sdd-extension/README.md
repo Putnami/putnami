@@ -389,7 +389,11 @@ uses, the hand-rolled shapes it replaces, and the version it was recorded at.
 A recipe whose `sample` is not a directory in this worktree fails with
 `sdd.recipe_sample_missing`, naming the sample; a second recipe for one
 intention, an unknown member, or a field that is empty or longer than one line
-fails with `sdd.invalid_recipe_index`. An absent index is adoption. A sample
+fails with `sdd.invalid_recipe_index`. A recipe may also list `files`, shown
+inline from its sample, and `references`, the `AI.md` paths it rests on; a
+file outside the sample or longer than 60 lines fails with
+`sdd.recipe_file_invalid`, and a reference to an `AI.md` that no workspace
+project publishes fails with `sdd.recipe_reference_missing`. An absent index is adoption. A sample
 directory exists when it holds a tracked or unignored file, and the task is
 cached on the input `git:**`, so emptying, renaming or deleting a sample
 directory moves the key. `putnami context generate` renders the indexes

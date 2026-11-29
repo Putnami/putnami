@@ -287,6 +287,30 @@ cutting the socket.
   a first-party stream. The provider refuses to emit it rather than writing
   bytes no conforming consumer accepts.
 
+### Resume grants and the strict parser
+
+- Every frame the provider emits is re-read by the published strict parser
+  before it is written, so this provider cannot emit bytes a conforming consumer
+  must refuse.
+- **Resume is declared, not assumed.** An endpoint that declares
+  `.client({ resume: true })` mints a single-use, rotating grant on every
+  admission and carries it in `ready`. The grant is bound to the operation and
+  the client identity that earned it, records the highest sequence this provider
+  put on the wire, and is bounded by a time to live, a per-stream continuation
+  budget and a per-endpoint capacity (`RESUME_BOUNDS`). Redeeming it runs the
+  endpoint's own security chain again, continues the sequence the stream left,
+  and gives the handler `ctx.resumeFrom`. A token that is unknown, spent,
+  presented by another client, or ahead of what this provider delivered buys
+  nothing. Grants live in memory only: a restarted provider refuses the
+  continuation rather than letting a consumer receive a second copy.
+- Not supported: `proto` payloads, resume on a client or bidirectional stream,
+  and a JSON `null` inside an application payload (the published wire refuses
+  `null` anywhere in a frame).
+
+`parseWebSocketServiceFrameV1`, `nextWebSocketStateV1` and
+`WebSocketConversationV1` are exported: a runtime drives the conversation rather
+than restating the phase rules.
+
 ## Provider-Owned Wires
 
 Some routes speak a wire the provider owns instead of the first-party

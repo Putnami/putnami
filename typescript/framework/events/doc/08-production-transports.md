@@ -335,3 +335,28 @@ const transport = redisStreamTransport({
 
 For integration tests, prefer real broker containers and stable groups per test
 suite so pending messages from one test do not affect another.
+
+## Multiple named transports
+
+Multiple named transports are resolved by topic channel first, then topic name
+matches, then `defaultTransport`:
+
+```ts
+topic('analytics.page_view', schema, { channel: 'analytics' });
+
+application().use(events({
+  transports: {
+    stream: redisStreamTransport({ url: process.env.REDIS_URL }),
+    analytics: googlePubSubTransport({ client: pubsub }),
+  },
+  routes: [
+    { channel: 'analytics', transport: 'analytics' },
+    { match: 'stream.*', transport: 'stream' },
+  ],
+  defaultTransport: 'stream',
+}));
+```
+
+Fanout is explicit with `transport: ['stream', 'analytics']` and is not atomic.
+
+Managed config may select `events.transport: eventserver` and supply `events.eventServer` with `contractVersion: 1`, endpoint, audience, and `putnami.events.v1`. Code must provide the provider-owned `tokenSource`; this package does not acquire Google credentials. The transport requires versioned topics, materializes stable id/dedupe identity, preserves request bytes across bounded retries, propagates W3C trace headers, and exposes typed permanent, retryable, and ambiguous errors. It never falls back or dual-publishes.
