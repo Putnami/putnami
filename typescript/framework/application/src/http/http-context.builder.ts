@@ -94,7 +94,7 @@ class HttpContext {
   /** Set by the dispatcher on every request a route matched. */
   __firstPartyErrors?: boolean;
   /** Set by a route that answers an `HttpException` with a body of its own. */
-  __httpExceptionBody?: { exception: unknown; body: unknown };
+  __httpExceptionBody?: { exception: unknown; body: unknown; status?: number };
 
   __requestError?: unknown;
   __requestErrorLogged?: boolean;

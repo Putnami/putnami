@@ -12,7 +12,7 @@ import { shouldExposeClientErrors } from '../../src/client/error/expose-errors';
  * not in that graph.
  */
 
-const ENV_MATRIX: [nodeEnv: string | undefined, service: string | undefined][] = [
+const ENV_MATRIX: [nodeEnv: string | undefined, service: string | undefined, devErrors?: string][] = [
   ['production', undefined],
   ['prod', undefined],
   ['development', undefined],
@@ -21,18 +21,29 @@ const ENV_MATRIX: [nodeEnv: string | undefined, service: string | undefined][] =
   ['development', 'my-service'],
   [undefined, 'my-service'],
   ['production', 'my-service'],
+  ['development', undefined, 'false'],
+  [undefined, undefined, 'false'],
+  ['development', undefined, 'true'],
 ];
 
-const withEnv = <T>(nodeEnv: string | undefined, service: string | undefined, fn: () => T): T => {
+const withEnv = <T>(
+  nodeEnv: string | undefined,
+  service: string | undefined,
+  fn: () => T,
+  devErrors: string | undefined = undefined,
+): T => {
   const previousNodeEnv = process.env.NODE_ENV;
   const previousService = process.env.K_SERVICE;
+  const previousDevErrors = process.env['PUTNAMI_DEV_ERRORS'];
   restoreEnv('NODE_ENV', nodeEnv);
   restoreEnv('K_SERVICE', service);
+  restoreEnv('PUTNAMI_DEV_ERRORS', devErrors);
   try {
     return fn();
   } finally {
     restoreEnv('NODE_ENV', previousNodeEnv);
     restoreEnv('K_SERVICE', previousService);
+    restoreEnv('PUTNAMI_DEV_ERRORS', previousDevErrors);
   }
 };
 
@@ -40,14 +51,17 @@ describe('shouldExposeClientErrors', () => {
   it('agrees with shouldExposeErrorStack on every environment, with no window', () => {
     // Non-vacuity: the matrix must exercise both answers, or an implementation
     // returning a constant would satisfy the comparison.
-    const answers = ENV_MATRIX.map(([nodeEnv, service]) => withEnv(nodeEnv, service, shouldExposeErrorStack));
+    const answers = ENV_MATRIX.map(([nodeEnv, service, devErrors]) =>
+      withEnv(nodeEnv, service, shouldExposeErrorStack, devErrors),
+    );
     expect(new Set(answers)).toEqual(new Set([true, false]));
 
-    for (const [nodeEnv, service] of ENV_MATRIX) {
-      expect([nodeEnv, service, withEnv(nodeEnv, service, shouldExposeClientErrors)]).toEqual([
+    for (const [nodeEnv, service, devErrors] of ENV_MATRIX) {
+      expect([nodeEnv, service, devErrors, withEnv(nodeEnv, service, shouldExposeClientErrors, devErrors)]).toEqual([
         nodeEnv,
         service,
-        withEnv(nodeEnv, service, shouldExposeErrorStack),
+        devErrors,
+        withEnv(nodeEnv, service, shouldExposeErrorStack, devErrors),
       ]);
     }
   });

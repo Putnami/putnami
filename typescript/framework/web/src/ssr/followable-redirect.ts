@@ -1,5 +1,5 @@
 import { HttpResponse, type RouteHandler, type RouteHandlerResult } from '@putnami/application';
-import { CLIENT_REDIRECT_HEADER, CLIENT_REDIRECT_STATUS_HEADER } from '../shared/client-redirect';
+import { CLIENT_REDIRECT_HEADER, CLIENT_REDIRECT_STATUS_HEADER, LOADER_THROWN_HEADER } from '../shared/client-redirect';
 
 /**
  * Answers a redirect with a response the client can follow, when the request
@@ -45,7 +45,9 @@ export function followableRedirects(handler: RouteHandler, requestHeader: string
  * @returns The followable response, or `undefined` when `value` is no redirect.
  */
 function toFollowable(value: unknown): HttpResponse | undefined {
-  if (!(value instanceof HttpResponse) || !value.redirected) {
+  // A response a loader threw that React Router follows as no redirect, such as
+  // a 300, is the route error response the client throws (see `thrownResponse`).
+  if (!(value instanceof HttpResponse) || !value.redirected || value.getHeader(LOADER_THROWN_HEADER)) {
     return undefined;
   }
   return new HttpResponse(undefined, {

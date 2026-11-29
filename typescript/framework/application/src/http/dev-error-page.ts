@@ -1,4 +1,4 @@
-import { HttpException } from '@putnami/runtime';
+import { HttpException, shouldExposeErrorStack } from '@putnami/runtime';
 import { escapeHtml } from '@putnami/utils';
 import type { HttpRequestContext } from './http-context.type';
 import { HttpResponse } from './http-response';
@@ -12,15 +12,22 @@ interface StackFrame {
 
 /**
  * Whether development error details (stack traces, source, raw messages) may be
- * exposed to clients. Read dynamically — not as a module-load constant — so the
- * documented `PUTNAMI_DEV_ERRORS=false` kill-switch actually takes effect, and
- * so a single predicate gates both the JSON and HTML error paths.
+ * exposed to clients: the one development rule of `@putnami/runtime`
+ * (`shouldExposeErrorStack`), which a server render of `@putnami/web` reads
+ * too, so a page and its loader endpoint expose the same. `NODE_ENV`
+ * `production` or `prod`, or `K_SERVICE` set, hides them, and so does
+ * `PUTNAMI_DEV_ERRORS=false` anywhere.
  *
- * Enabled when `NODE_ENV` is not exactly `production` AND `PUTNAMI_DEV_ERRORS`
- * is not set to `'false'`.
+ * The HTTP server reads it once, when it starts (see `HttpDispatcher`); this
+ * function reads the environment on each call.
  */
 export function devErrorsEnabled(): boolean {
-  return process.env.NODE_ENV !== 'production' && process.env['PUTNAMI_DEV_ERRORS'] !== 'false';
+  return shouldExposeErrorStack();
+}
+
+/** Whether the request accepts `text/html`, so a rich error overlay can answer it. */
+export function acceptsHtml(context: HttpRequestContext): boolean {
+  return (context.headers.get('Accept') ?? '').includes('text/html');
 }
 
 /**
@@ -29,9 +36,7 @@ export function devErrorsEnabled(): boolean {
  * instead of raw JSON.
  */
 export function isDevHtmlRequest(context: HttpRequestContext): boolean {
-  if (!devErrorsEnabled()) return false;
-  const accept = context.headers.get('Accept') ?? '';
-  return accept.includes('text/html');
+  return devErrorsEnabled() && acceptsHtml(context);
 }
 
 /**

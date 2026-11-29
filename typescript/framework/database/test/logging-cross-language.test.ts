@@ -29,6 +29,8 @@ const migrationCases = loadCases('migration');
 const hasBinding = !!process.env['DATABASE_TEST_BINDINGS']?.trim();
 
 const TABLE = 'logging_conformance_orders';
+/** A view whose read sleeps 10ms, as the corpus drives the slow query: a `pg_sleep`-style query. */
+const SLOW_VIEW = 'logging_conformance_slow_orders';
 
 afterEach(() => {
   resetDefaultLogger();
@@ -47,13 +49,16 @@ describe('database logging conformance (live)', () => {
       const dsName = names[0] as string;
 
       const sql = await database(dsName);
+      await sql.unsafe(`DROP VIEW IF EXISTS "${SLOW_VIEW}"`);
       await sql.unsafe(`DROP TABLE IF EXISTS "${TABLE}"`);
       await sql.unsafe(`CREATE TABLE "${TABLE}" (id TEXT PRIMARY KEY, name TEXT)`);
-      // Enough rows that reading them all crosses the 1ms slow-query threshold
-      // deterministically (a single-row read would race the threshold).
       await sql.unsafe(
-        `INSERT INTO "${TABLE}" (id, name) SELECT g::text, repeat('n', 200) FROM generate_series(1, 5000) g`,
+        `INSERT INTO "${TABLE}" (id, name) SELECT g::text, repeat('n', 200) FROM generate_series(1, 50) g`,
       );
+      // Reading the view sleeps 10ms once, so the read crosses the 1ms threshold
+      // deterministically: reading many rows does not, a fast host reads 1000 of
+      // them in under 1ms. The Go twin drives the same case with pg_sleep.
+      await sql.unsafe(`CREATE VIEW "${SLOW_VIEW}" AS SELECT o.id, o.name FROM "${TABLE}" o, pg_sleep(0.01)`);
 
       const table = Table(TABLE, { id: Key(String), name: Column(String) }, { db: dsName });
       const repo = new Repository(table);
@@ -86,7 +91,7 @@ describe('database logging conformance (live)', () => {
       memory = new MemoryLogger();
       setRootLogger(memory);
       want = findCase(databaseCases, 'db.query.slow');
-      const slowRepo = new Repository(table);
+      const slowRepo = new Repository(Table(SLOW_VIEW, { id: Key(String), name: Column(String) }, { db: dsName }));
       (slowRepo as unknown as { _slowQueryThresholdMs: number })._slowQueryThresholdMs = 1;
       await runInContext({}, async () => {
         await slowRepo.find({});
@@ -123,6 +128,7 @@ describe('database logging conformance (live)', () => {
       assertRecord(rollback, want);
       expect(JSON.stringify(rollback)).not.toContain('conformance rollback');
 
+      await sql.unsafe(`DROP VIEW IF EXISTS "${SLOW_VIEW}"`);
       await sql.unsafe(`DROP TABLE IF EXISTS "${TABLE}"`);
     } finally {
       await closeAllDatabases();

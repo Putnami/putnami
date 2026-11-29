@@ -103,8 +103,9 @@ export type HttpRequestContextInternal = HttpRequestContext & {
    * endpoint of `@putnami/web` sets it to the projection a full page load shows
    * (`projectedLoaderErrors` in `web/src/ssr/loader-exceptions.ts`): renaming it on one
    * side alone sends the loader's `getResponse()`, details included, to the browser.
+   * `status`, when set, answers in place of the exception's own status.
    */
-  __httpExceptionBody?: { exception: unknown; body: unknown };
+  __httpExceptionBody?: { exception: unknown; body: unknown; status?: number };
 
   /**
    * Aborted when the HTTP plugin serving this request begins draining: a

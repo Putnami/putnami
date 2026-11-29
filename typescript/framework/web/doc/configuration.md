@@ -239,7 +239,7 @@ react({
 ### `isDevelopment`
 
 **Type:** `boolean`
-**Default:** `process.env.NODE_ENV !== 'production'`
+**Default:** the development rule of `@putnami/runtime` (`shouldExposeErrorStack()`): `NODE_ENV` neither `production` nor `prod`, no `K_SERVICE`, and `PUTNAMI_DEV_ERRORS` not `false`
 
 Whether the app is in development mode. Affects error messages and debugging.
 

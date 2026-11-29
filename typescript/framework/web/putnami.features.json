@@ -375,6 +375,19 @@
           }
         },
         {
+          "id": "loader-throw-agreement",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-loader-throw-answers-the-same-status-and-data-on-both-paths",
+              "a-loader-redirect-keeps-its-headers",
+              "a-full-page-load-and-its-loader-endpoint-share-one-development-rule"
+            ]
+          }
+        },
+        {
           "id": "loaders-span-status",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

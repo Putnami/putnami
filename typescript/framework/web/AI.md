@@ -36,7 +36,7 @@ Given its handler directly: `loader((ctx) => ...)`.
 |------|-----|
 | `useLoaderData<T>()` / `useActionData<T>()` | The route's loader data / last action result |
 | `useNavigation()` / `useNavigate()` / `useParams()` | Navigation state, programmatic navigation, route parameters |
-| `useRouteError()` / `isRouteErrorResponse(err)` | The error in an error boundary, narrowed to a 4xx/5xx response |
+| `useRouteError()` / `isRouteErrorResponse(err)` | The error in an error boundary, narrowed to a thrown response, `data()` or a loader's `HttpException` |
 | `<Form method="post">` / `<CsrfInput />` | Progressive-enhancement form / CSRF token for no-JavaScript forms |
 | `<Link to>` / `<Outlet />` / `Slot` | Client navigation / layout children / static children inside an island |
 

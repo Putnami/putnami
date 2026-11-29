@@ -15,6 +15,7 @@
     "typescript/web-application-delivery#island-hydration",
     "typescript/web-application-delivery#layout-loader-endpoint",
     "typescript/web-application-delivery#link-navigation",
+    "typescript/web-application-delivery#loader-throw-agreement",
     "typescript/web-application-delivery#loaders-span-status",
     "typescript/web-application-delivery#navigation-scroll",
     "typescript/web-application-delivery#page-proves",

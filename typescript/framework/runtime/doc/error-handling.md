@@ -246,8 +246,11 @@ const json = error.toJSON();
 
 `toJSON()` adds a `stack` field only outside production. The decision comes from
 `shouldExposeErrorStack()`, which reports `false` when `NODE_ENV` is
-`production` or `prod`, or when `K_SERVICE` is set (Cloud Run). Use it directly
-when you render your own error surface, so the framework and your code agree:
+`production` or `prod`, when `K_SERVICE` is set (Cloud Run), or when
+`PUTNAMI_DEV_ERRORS` is `false`. It is the one development rule of the
+framework: the HTTP server of `@putnami/application` and the page renderer of
+`@putnami/web` decide with it when they are built. Use it directly when you
+render your own error surface, so the framework and your code agree:
 
 ```typescript
 import { shouldExposeErrorStack } from '@putnami/runtime';

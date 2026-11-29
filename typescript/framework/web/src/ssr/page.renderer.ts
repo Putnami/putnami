@@ -20,7 +20,7 @@ import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
 import type { RouteObject, StaticHandlerContext } from 'react-router';
 import { createStaticHandler, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
-import { answerLoaderExceptions, fromWebResponse, isClientErrorException } from './loader-exceptions';
+import { answerLoaderExceptions, followedRedirect, fromWebResponse, isClientErrorException } from './loader-exceptions';
 import { requestStaticRouter, type StaticHandlerCache } from './static-handler.cache';
 import { DocumentMetaContext } from '../client/document/document-context';
 import type { DocumentMeta } from '../client/document/document.types';
@@ -55,26 +55,29 @@ import {
 
 export { safeJsonForScript };
 
-export const pageRenderer =
-  (
-    routes: () => RouteObject[],
-    _page: () => ({ children }: { children?: ReactNode }) => ReactElement,
-    hydrateScript: () => string,
-    ssrTimeout = 3000,
-    basename?: () => string | undefined,
-    clientFetchTimeout?: number,
-    i18n?: () => I18nRuntimeOptions | undefined,
-    /** Whether a request waits for every Suspense boundary before the head. */
-    waitForAll?: (req: Request) => boolean,
-    /**
-     * The application's static handlers, rebuilt only when its route tree
-     * changes. Without it, the handler is built for every request.
-     */
-    staticHandlers?: StaticHandlerCache,
-    /** The stylesheets of the application's routes, when its client bundle has any. */
-    stylesheets?: () => RouteStylesheets | undefined,
-  ): RouteHandler =>
-  async () => {
+export const pageRenderer = (
+  routes: () => RouteObject[],
+  _page: () => ({ children }: { children?: ReactNode }) => ReactElement,
+  hydrateScript: () => string,
+  ssrTimeout = 3000,
+  basename?: () => string | undefined,
+  clientFetchTimeout?: number,
+  i18n?: () => I18nRuntimeOptions | undefined,
+  /** Whether a request waits for every Suspense boundary before the head. */
+  waitForAll?: (req: Request) => boolean,
+  /**
+   * The application's static handlers, rebuilt only when its route tree
+   * changes. Without it, the handler is built for every request.
+   */
+  staticHandlers?: StaticHandlerCache,
+  /** The stylesheets of the application's routes, when its client bundle has any. */
+  stylesheets?: () => RouteStylesheets | undefined,
+): RouteHandler => {
+  // The development rule, decided once when the renderer is built, as the HTTP
+  // dispatcher decides it when the server starts: a page and its loader
+  // endpoint expose the same.
+  const exposeErrors = shouldExposeErrorStack();
+  return async () => {
     const logger = useLogger();
     const reqContext = useContext<HttpRequestContext>();
 
@@ -125,7 +128,7 @@ export const pageRenderer =
     loaders.finish(loaderCode ? { code: loaderCode } : undefined);
     // In production an unexpected loader error renders, and hydrates, as the
     // generic 500 its loader endpoint answers; in development it keeps its message.
-    await answerLoaderExceptions(reactStaticContext, { exposeErrors: shouldExposeErrorStack() });
+    await answerLoaderExceptions(reactStaticContext, { exposeErrors });
     // The request ended while its loaders ran: the HTTP plugin answers it, so
     // nothing is rendered.
     if (requestEnded(reqContext))
@@ -256,6 +259,7 @@ export const pageRenderer =
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
         waitForAll: (waitForAll?.(req) ?? false) || contextSlots(reqContext)[SHARED_CACHE_CONTEXT_KEY] === true,
+        exposeErrors,
       });
 
       // Use React Router's computed status code (e.g. 404 from a loader-thrown Response),
@@ -282,6 +286,7 @@ export const pageRenderer =
       return handleRenderError(error);
     }
   };
+};
 
 /**
  * The abort signal of one render: it aborts at the render's timeout, and with
@@ -384,6 +389,11 @@ export async function wrapInHtmlDocument(
      * does. Otherwise the head and the shell are sent once the shell is ready.
      */
     waitForAll?: boolean;
+    /**
+     * Whether the browser may render error diagnostics: the development rule
+     * the renderer read when it was built. Read from the environment when absent.
+     */
+    exposeErrors?: boolean;
     /** The request the document answers: a stream it stops does not log. */
     request?: RequestEnd;
     // biome-ignore lint/suspicious/noExplicitAny: logger type
@@ -445,9 +455,10 @@ export async function wrapInHtmlDocument(
       // `process` to read, and an inline `process.env.NODE_ENV` check is
       // constant-folded into the published bundle. Emitted only when this
       // server exposes, so production HTML never carries it and an absent flag
-      // fails closed. Same source as the server-side boundaries, so the
+      // fails closed. The same rule as the server-side boundaries, so the
       // hydrated markup matches what was streamed.
-      const exposeErrorsScript = shouldExposeErrorStack() ? 'window.__putnamiExposeErrors=true;' : '';
+      const exposeErrorsScript =
+        (options.exposeErrors ?? shouldExposeErrorStack()) ? 'window.__putnamiExposeErrors=true;' : '';
       // Stamp the per-request nonce so a strict CSP (`script-src 'nonce-...'`)
       // permits these framework-injected scripts. base64 nonces never contain
       // a double quote, so they are safe inside the quoted attribute.
@@ -604,10 +615,9 @@ function handleStaticContext(reactStaticContext: StaticHandlerContext | Response
   }
   if (reactStaticContext.errors) {
     for (const error of Object.values(reactStaticContext.errors)) {
-      // HttpResponse.redirected is a standard Response property not in the local type
-      if (error instanceof HttpResponse && (error as unknown as Response).redirected) {
-        return error as HttpResponse;
-      }
+      // A thrown redirect, as React Router reads one (see `followedRedirect`).
+      const redirect = error instanceof HttpResponse ? followedRedirect(error) : undefined;
+      if (redirect) return redirect;
     }
   }
   return undefined;

@@ -46,7 +46,7 @@ function readRuntimeEnv(name: string): string | undefined {
  * `expose-stack.ts` says so itself: it is kept dependency-free precisely so the
  * browser never pulls that in. Importing the barrel from `src/client/**` puts
  * it in the published browser graph, which is the boundary
- * `test/entrypoints.test.ts` exists to police. The duplication is four lines
+ * `test/entrypoints.test.ts` exists to police. The duplication is a few lines
  * and `test/client/expose-errors.test.ts` pins the two implementations to the
  * same answer across the whole environment matrix, so they cannot drift.
  */
@@ -55,5 +55,10 @@ export function shouldExposeClientErrors(): boolean {
   const runtime = globalThis as { process?: { env?: unknown } };
   if (runtime.process?.env == null) return false;
   const nodeEnv = readRuntimeEnv('NODE_ENV');
-  return nodeEnv !== 'production' && nodeEnv !== 'prod' && !readRuntimeEnv('K_SERVICE');
+  return (
+    nodeEnv !== 'production' &&
+    nodeEnv !== 'prod' &&
+    !readRuntimeEnv('K_SERVICE') &&
+    readRuntimeEnv('PUTNAMI_DEV_ERRORS') !== 'false'
+  );
 }

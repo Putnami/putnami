@@ -8,7 +8,7 @@ import {
 } from '@putnami/runtime';
 import { stableWireCode } from '../api/route/error-codes';
 import { negotiateResponse } from './content-negotiation';
-import { devErrorsEnabled, isDevHtmlRequest, renderDevErrorPage } from './dev-error-page';
+import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { CompiledAnswer, RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import { buildHttpContext } from './http-context.builder';
@@ -41,6 +41,12 @@ export class HttpDispatcher {
   errorHandler?: ErrorHandler;
   /** The requests whose errors answer RFC 9457 problem details; unset, every error keeps its default envelope. */
   problemDetails?: ProblemScope;
+
+  /**
+   * Whether an error answer exposes its details: the development rule, read once
+   * when the server starts, so no request reads the environment.
+   */
+  readonly devErrors = devErrorsEnabled();
 
   constructor(private router: RouteController<HttpRequestContext>) {}
 
@@ -288,7 +294,7 @@ export class HttpDispatcher {
     }
 
     // Dev error page — rich HTML overlay for browser requests in development
-    if (isDevHtmlRequest(context)) {
+    if (this.devErrors && acceptsHtml(context)) {
       return renderDevErrorPage(e, context);
     }
     const problem = answersProblemDetails(this.problemDetails, context);
@@ -296,7 +302,7 @@ export class HttpDispatcher {
       const status = e.getStatus();
       const own = (context as HttpRequestContextInternal).__httpExceptionBody;
       if (own && own.exception === e) {
-        return HttpResponse.json(own.body, { status });
+        return HttpResponse.json(own.body, { status: own.status ?? status });
       }
       if (problem) {
         return problemResponse(
@@ -310,11 +316,10 @@ export class HttpDispatcher {
       return HttpResponse.json(e.getResponse(), { status });
     }
     useLogger().error(e);
-    const isDev = devErrorsEnabled();
     if (problem) {
-      return problemResponse(500, statusProblem(500, isDev && e instanceof Error ? e.message : undefined));
+      return problemResponse(500, statusProblem(500, this.devErrors && e instanceof Error ? e.message : undefined));
     }
-    const body = isDev
+    const body = this.devErrors
       ? {
           error: e instanceof Error ? e.message : String(e),
           stack: e instanceof Error ? e.stack : undefined,

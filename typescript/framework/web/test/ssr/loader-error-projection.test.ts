@@ -11,11 +11,13 @@ import {
 } from '@putnami/application';
 import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { useRouteError, type RouteObject } from 'react-router';
+import { restoreEnv } from '@putnami/utils';
+import { data, UNSAFE_ErrorResponseImpl, useRouteError, type RouteObject } from 'react-router';
+import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
-import { LOADER_REQUEST_HEADER } from '../../src/shared/client-redirect';
+import { CLIENT_REDIRECT_HEADER, LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } from '../../src/shared/client-redirect';
 import { loaderErrorData } from '../../src/ssr/loader-exceptions';
 import { pageRenderer } from '../../src/ssr/page.renderer';
 import { registerRouteLoader } from '../../src/ssr/route-registration.utils';
@@ -54,7 +56,7 @@ async function serveLoader(
   app = application().use(plugin);
   await app.start();
   const base = `http://localhost:${plugin.getServer()?.port}`;
-  return async (suffix = '.json') => {
+  const fetchEndpoint = async (suffix = '.json') => {
     const response = await fetch(`${base}/tasks${suffix}`, {
       headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
     });
@@ -67,6 +69,7 @@ async function serveLoader(
     }
     return { status: response.status, body };
   };
+  return Object.assign(fetchEndpoint, { base });
 }
 
 /** What the loader endpoint answers on a client navigation when the loader throws `exception`. */
@@ -410,5 +413,332 @@ describe('loader throws other than an HttpException', () => {
     expect((endpoint.body as { error: string }).error).toBe('db detail');
     expect(page.status).toBe(500);
     expect(page.entry).toEqual({ message: 'db detail' });
+  });
+});
+
+/** Runs `run` with each of `vars` set, `undefined` unsetting it, then restores them. */
+async function inEnv<T>(vars: Record<string, string | undefined>, run: () => Promise<T>): Promise<T> {
+  const previous = Object.fromEntries(Object.keys(vars).map((name) => [name, process.env[name]]));
+  for (const [name, value] of Object.entries(vars)) restoreEnv(name, value);
+  try {
+    return await run();
+  } finally {
+    for (const [name, value] of Object.entries(previous)) restoreEnv(name, value);
+  }
+}
+
+/**
+ * What the client loader of a client navigation makes of its loader endpoint's
+ * answer, page or layout: the route error response it throws, as React Router
+ * keeps it, or what it returns.
+ */
+async function clientNavigation(base: string, layout: boolean): Promise<unknown> {
+  const args = { request: new Request(`${base}/tasks`), params: {}, context: {} };
+  const loader = layout ? layoutLoaderHandler('/tasks') : pageLoaderHandler();
+  try {
+    return { returned: await loader(args) };
+  } catch (thrown) {
+    const { data: thrownData, init } = thrown as { data: unknown; init: { status: number; statusText: string } };
+    return { status: init.status, statusText: init.statusText, internal: false, data: thrownData };
+  }
+}
+
+/** Every throw shape a loader can make that the issue named, with no message to hide. */
+const throwShapes: [string, () => unknown][] = [
+  ['data() with a status', () => data({ reason: 'taken' }, { status: 409 })],
+  ['data() with a text', () => data('no such task', { status: 404 })],
+  ['data() with no status', () => data({ reason: 'broken' })],
+  ['data() of an Error', () => data(new Error('db secret'), { status: 400 })],
+  ['a router error response', () => new UNSAFE_ErrorResponseImpl(418, 'brewing', { pot: 'tea' })],
+  ['a thrown web Response below 400', () => new Response('still here', { status: 200 })],
+  ['a thrown HttpResponse below 400', () => HttpResponse.json({ ok: false }, { status: 202 })],
+  ['a thrown 300 with a location', () => new Response(null, { status: 300, headers: { Location: '/elsewhere' } })],
+  ['a thrown HttpResponse 300 with a location', () => HttpResponse.redirect('/elsewhere', 300)],
+  ['a thrown web Response above 400', () => Response.json({ reason: 'gone' }, { status: 410 })],
+  ['an HttpException below 400', () => new HttpException('Moved to db secret', 302)],
+  ['an HttpException above 400', () => new NotFoundException({ message: 'no task', table: 'secret_tasks' })],
+  ['an unexpected error', () => new Error('db secret')],
+];
+
+describe('every loader throw answers the same on both paths', () => {
+  specTest(
+    'every loader throw answers the same status and data on a full page load and on a client navigation',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'loader-throw-agreement',
+      check: 'every-loader-throw-answers-the-same-status-and-data-on-both-paths',
+    },
+    async () => {
+      for (const [shape, build] of throwShapes) {
+        const { endpoint, page, layout } = await inMode('production', async () => {
+          const fetchEndpoint = await serveLoader(() => {
+            throw build();
+          });
+          const endpoint = await fetchEndpoint();
+          const navigation = await clientNavigation(fetchEndpoint.base, false);
+          const layout = await clientNavigation(fetchEndpoint.base, true);
+          await app?.stop();
+          app = undefined;
+          return { endpoint: { ...endpoint, navigation }, page: await ssrPage(build()), layout };
+        });
+
+        expect([shape, endpoint.status] as unknown[]).toEqual([shape, page.status]);
+        expect([shape, endpoint.navigation] as unknown[]).toEqual([shape, page.entry]);
+        expect([shape, layout] as unknown[]).toEqual([shape, page.entry]);
+        expect([shape, page.html.includes('secret')] as unknown[]).toEqual([shape, false]);
+        expect([shape, JSON.stringify(endpoint.body).includes('secret')] as unknown[]).toEqual([shape, false]);
+      }
+    },
+  );
+
+  it('answers a thrown response the same on both paths in development too', async () => {
+    const responses = new Set([
+      'data() with a status',
+      'data() with a text',
+      'data() with no status',
+      'a router error response',
+      'a thrown web Response below 400',
+      'a thrown HttpResponse below 400',
+      'a thrown 300 with a location',
+      'a thrown HttpResponse 300 with a location',
+      'a thrown web Response above 400',
+      'an HttpException above 400',
+    ]);
+    for (const [shape, build] of throwShapes.filter(([shape]) => responses.has(shape))) {
+      const { endpoint, page } = await inMode('development', async () => {
+        const fetchEndpoint = await serveLoader(() => {
+          throw build();
+        });
+        const navigation = await clientNavigation(fetchEndpoint.base, false);
+        await app?.stop();
+        app = undefined;
+        return { endpoint: navigation, page: await ssrPage(build()) };
+      });
+
+      expect([shape, endpoint] as unknown[]).toEqual([shape, page.entry]);
+    }
+  });
+
+  it('marks a thrown response on the endpoint, and no redirect', async () => {
+    const fetchEndpoint = await serveLoader(() => {
+      throw data({ reason: 'taken' }, { status: 409 });
+    });
+    const response = await fetch(`${fetchEndpoint.base}/tasks.json`, {
+      headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
+    });
+    expect(response.status).toBe(409);
+    expect(response.headers.get(LOADER_THROWN_HEADER)).toBe('1');
+    expect(await response.json()).toEqual({ reason: 'taken' });
+  });
+
+  it('answers a thrown 300 with no onError call, even when onError answers', async () => {
+    const seen: unknown[] = [];
+    const answer = await endpointAnswer(HttpResponse.redirect('/elsewhere', 300), (error) => {
+      seen.push(error);
+      return HttpResponse.json({ handled: true }, { status: 500 });
+    });
+
+    expect(answer.status).toBe(300);
+    expect(seen).toEqual([]);
+  });
+
+  it('passes an HttpException below 400 to onError, as an error, and answers a 500', async () => {
+    const seen: unknown[] = [];
+    const exception = new HttpException('Moved', 302);
+    const answer = await inMode('production', () =>
+      endpointAnswer(exception, (error) => {
+        seen.push(error);
+        return undefined;
+      }),
+    );
+
+    expect(answer).toEqual({ status: 500, body: { error: 'Internal Server Error' } });
+    expect(seen).toEqual([exception]);
+  });
+});
+
+describe('a loader redirect keeps its headers', () => {
+  const redirect = () =>
+    new Response(null, {
+      status: 302,
+      headers: [
+        ['Location', '/login'],
+        ['Set-Cookie', 'session=; Path=/; Max-Age=0'],
+        ['Set-Cookie', 'flash=signed-out; Path=/'],
+        ['X-Trace', 'trace-7'],
+      ],
+    });
+
+  it('follows a thrown HttpResponse whose location header is lowercase, on both paths', async () => {
+    const lowercase = () =>
+      new HttpResponse(undefined, {
+        status: 302,
+        headers: [
+          ['location', '/login'],
+          ['set-cookie', 'session=; Path=/; Max-Age=0'],
+        ],
+      });
+    const fetchEndpoint = await serveLoader(() => {
+      throw lowercase();
+    });
+    const response = await fetch(`${fetchEndpoint.base}/tasks.json`, {
+      headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get(CLIENT_REDIRECT_HEADER)).toBe('/login');
+    expect(response.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0']);
+
+    const ctx = context('http://localhost/tasks');
+    const handler = pageRenderer(
+      () => [
+        {
+          path: '/tasks',
+          loader: () => {
+            throw lowercase();
+          },
+          element: React.createElement('div'),
+        } as never,
+      ],
+      () => RootHtml,
+      () => 'hydrate.js',
+      500,
+    );
+    const sent = ((await runInContext(ctx, async () => await handler(ctx))) as HttpResponse).get();
+    expect(sent.status).toBe(302);
+    expect(sent.headers.get('Location')).toBe('/login');
+    expect(sent.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0']);
+  });
+
+  specTest(
+    'a thrown redirect keeps every header it carries, Set-Cookie included, on both paths',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'loader-throw-agreement',
+      check: 'a-loader-redirect-keeps-its-headers',
+    },
+    async () => {
+      const fetchEndpoint = await serveLoader(() => {
+        throw redirect();
+      });
+      for (const suffix of ['.json', '-layout.json']) {
+        const response = await fetch(`${fetchEndpoint.base}/tasks${suffix}`, {
+          headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
+        });
+        expect(response.status).toBe(204);
+        expect(response.headers.get(CLIENT_REDIRECT_HEADER)).toBe('/login');
+        expect(response.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0', 'flash=signed-out; Path=/']);
+        expect(response.headers.get('X-Trace')).toBe('trace-7');
+      }
+
+      const ctx = context('http://localhost/tasks');
+      const handler = pageRenderer(
+        () => [
+          {
+            path: '/tasks',
+            loader: () => {
+              throw redirect();
+            },
+            element: React.createElement('div'),
+          } as never,
+        ],
+        () => RootHtml,
+        () => 'hydrate.js',
+        500,
+      );
+      const page = (await runInContext(ctx, async () => await handler(ctx))) as HttpResponse;
+      const sent = page.get();
+      expect(sent.status).toBe(302);
+      expect(sent.headers.get('Location')).toBe('/login');
+      expect(sent.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0', 'flash=signed-out; Path=/']);
+      expect(sent.headers.get('X-Trace')).toBe('trace-7');
+    },
+  );
+});
+
+describe('one development rule for both paths', () => {
+  const hidden: [string, Record<string, string | undefined>][] = [
+    ['NODE_ENV=production', { NODE_ENV: 'production', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined }],
+    ['NODE_ENV=prod', { NODE_ENV: 'prod', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined }],
+    ['K_SERVICE and no NODE_ENV', { NODE_ENV: undefined, K_SERVICE: 'tasks', PUTNAMI_DEV_ERRORS: undefined }],
+    ['PUTNAMI_DEV_ERRORS=false', { NODE_ENV: 'development', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: 'false' }],
+  ];
+  const generic = { statusCode: 500, error: 'Internal Server Error', message: 'Internal Server Error' };
+
+  specTest(
+    'a full page load and its loader endpoint hide or expose an unexpected error under one rule',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'loader-throw-agreement',
+      check: 'a-full-page-load-and-its-loader-endpoint-share-one-development-rule',
+    },
+    async () => {
+      for (const [environment, vars] of hidden) {
+        const { endpoint, page } = await inEnv(vars, async () => {
+          const endpoint = await endpointAnswer(new Error('db detail'));
+          await app?.stop();
+          app = undefined;
+          return { endpoint, page: await ssrPage(new Error('db detail')) };
+        });
+
+        expect([environment, endpoint] as unknown[]).toEqual([
+          environment,
+          { status: 500, body: { error: 'Internal Server Error' } },
+        ]);
+        expect([environment, page.status, page.entry] as unknown[]).toEqual([
+          environment,
+          500,
+          { status: 500, statusText: 'Internal Server Error', internal: false, data: generic },
+        ]);
+        expect([environment, page.html.includes('db detail')] as unknown[]).toEqual([environment, false]);
+        expect([environment, page.html.includes('__putnamiExposeErrors')] as unknown[]).toEqual([environment, false]);
+      }
+
+      const exposed = { NODE_ENV: 'development', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined };
+      const { endpoint, page } = await inEnv(exposed, async () => {
+        const endpoint = await endpointAnswer(new Error('db detail'));
+        await app?.stop();
+        app = undefined;
+        return { endpoint, page: await ssrPage(new Error('db detail')) };
+      });
+      expect(endpoint.status).toBe(500);
+      expect((endpoint.body as { error: string }).error).toBe('db detail');
+      expect(page.status).toBe(500);
+      expect(page.entry).toEqual({ message: 'db detail' });
+      expect(page.html).toContain('__putnamiExposeErrors');
+    },
+  );
+
+  it('reads the rule once, when the server and the renderer are built', async () => {
+    const exposed = { NODE_ENV: 'development', K_SERVICE: undefined, PUTNAMI_DEV_ERRORS: undefined };
+    const { fetchEndpoint, renderer } = await inEnv(exposed, async () => ({
+      fetchEndpoint: await serveLoader(() => {
+        throw new Error('db detail');
+      }),
+      renderer: pageRenderer(
+        () => [
+          {
+            path: '/tasks',
+            loader: () => {
+              throw new Error('db detail');
+            },
+            element: React.createElement('div'),
+            errorElement: React.createElement(ErrorData),
+          } as never,
+        ],
+        () => RootHtml,
+        () => 'hydrate.js',
+        500,
+      ),
+    }));
+
+    // Built in development, both keep exposing once the environment changes.
+    await inEnv({ PUTNAMI_DEV_ERRORS: 'false' }, async () => {
+      const answer = await fetchEndpoint();
+      expect((answer.body as { error: string }).error).toBe('db detail');
+      const ctx = context('http://localhost/tasks');
+      const page = (await runInContext(ctx, async () => await renderer(ctx))) as HttpResponse;
+      expect(await page.get().text()).toContain('__putnamiExposeErrors');
+    });
   });
 });

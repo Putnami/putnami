@@ -8,16 +8,24 @@ import { shouldExposeErrorStack } from '../../src/error/expose-stack';
 const SOURCE = join(import.meta.dir, '..', '..', 'src', 'error', 'expose-stack.ts');
 
 /** Runs `fn` with a fixed NODE_ENV / K_SERVICE pair, then restores both. */
-const withEnv = <T>(nodeEnv: string | undefined, service: string | undefined, fn: () => T): T => {
+const withEnv = <T>(
+  nodeEnv: string | undefined,
+  service: string | undefined,
+  fn: () => T,
+  devErrors: string | undefined = undefined,
+): T => {
   const previousNodeEnv = process.env.NODE_ENV;
   const previousService = process.env.K_SERVICE;
+  const previousDevErrors = process.env['PUTNAMI_DEV_ERRORS'];
   restoreEnv('NODE_ENV', nodeEnv);
   restoreEnv('K_SERVICE', service);
+  restoreEnv('PUTNAMI_DEV_ERRORS', devErrors);
   try {
     return fn();
   } finally {
     restoreEnv('NODE_ENV', previousNodeEnv);
     restoreEnv('K_SERVICE', previousService);
+    restoreEnv('PUTNAMI_DEV_ERRORS', previousDevErrors);
   }
 };
 
@@ -32,6 +40,13 @@ describe('shouldExposeErrorStack', () => {
     expect(withEnv('development', undefined, shouldExposeErrorStack)).toBe(true);
     expect(withEnv('test', undefined, shouldExposeErrorStack)).toBe(true);
     expect(withEnv(undefined, undefined, shouldExposeErrorStack)).toBe(true);
+  });
+
+  it('hides them outside production when PUTNAMI_DEV_ERRORS is false', () => {
+    expect(withEnv('development', undefined, shouldExposeErrorStack, 'false')).toBe(false);
+    expect(withEnv(undefined, undefined, shouldExposeErrorStack, 'false')).toBe(false);
+    expect(withEnv('development', undefined, shouldExposeErrorStack, 'true')).toBe(true);
+    expect(withEnv('production', undefined, shouldExposeErrorStack, 'true')).toBe(false);
   });
 
   it('hides when there is no process at all, as in a browser bundle', () => {

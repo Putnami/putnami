@@ -1,6 +1,6 @@
 import { getHttpStatusText } from '@putnami/runtime';
 import { data, generatePath } from 'react-router';
-import { LOADER_REQUEST_HEADER } from '../../shared/client-redirect';
+import { LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } from '../../shared/client-redirect';
 import { clientFetchTimeoutMs } from './fetch-timeout';
 import { routerRedirect } from './follow-redirect';
 
@@ -92,6 +92,9 @@ async function loaderHandler(opt: {
     signal: AbortSignal.timeout(clientFetchTimeoutMs()),
   });
 
+  // A response the loader threw: the route error response a full page load
+  // renders, with its status and body, whatever its status.
+  if (res.headers.get(LOADER_THROWN_HEADER)) throw await thrownError(res);
   // A loader that redirects: resolved against the page the router navigates
   // to, not the JSON endpoint, as the server render does on a full page load.
   // A followed redirect is data only when it ends on a loader endpoint: a page
@@ -125,6 +128,22 @@ async function loaderError(res: Response) {
   }
   const statusText = getHttpStatusText(res.status) ?? (res.statusText || 'Error');
   return data({ statusCode: res.status, error: statusText, message: statusText }, { status: res.status, statusText });
+}
+
+/**
+ * The route error response of a response the loader threw, read as React Router
+ * reads a thrown `Response` on the server: its JSON body for a JSON content
+ * type, its text otherwise, and nothing when the body is unreadable.
+ */
+async function thrownError(res: Response) {
+  let body: unknown = null;
+  try {
+    const contentType = res.headers.get('Content-Type');
+    body = contentType && /\bapplication\/json\b/.test(contentType) ? await res.json() : await res.text();
+  } catch {
+    // An unreadable body answers its status alone.
+  }
+  return data(body, { status: res.status, statusText: getHttpStatusText(res.status) ?? 'Error' });
 }
 
 /** Whether `body` is the error projection the server answers for `status`. */

@@ -28,9 +28,15 @@ function hasProcessEnv(): boolean {
 }
 
 /**
- * Whether serialized HTTP error responses should include the stack trace.
+ * Whether this process is in development mode for its error answers: whether
+ * serialized HTTP error responses include the stack trace, and whether the HTTP
+ * dispatcher and a server render of `@putnami/web` expose an error's message.
+ * It is the one rule for all of them.
  *
- * Stacks are exposed in every non-production environment and hidden in production.
+ * Development is any environment whose `NODE_ENV` is neither `production` nor
+ * `prod`, with no `K_SERVICE` (Cloud Run sets it even when an image forgot
+ * `NODE_ENV`), unless `PUTNAMI_DEV_ERRORS` is `false`, the switch that hides
+ * the details outside production.
  * Keep this helper dependency-free: `HttpException` is used in browser bundles,
  * so importing the config loader here would pull filesystem-backed config sources
  * into client builds.
@@ -50,5 +56,10 @@ function hasProcessEnv(): boolean {
 export function shouldExposeErrorStack(): boolean {
   if (!hasProcessEnv()) return false;
   const nodeEnv = readRuntimeEnv('NODE_ENV');
-  return nodeEnv !== 'production' && nodeEnv !== 'prod' && !readRuntimeEnv('K_SERVICE');
+  return (
+    nodeEnv !== 'production' &&
+    nodeEnv !== 'prod' &&
+    !readRuntimeEnv('K_SERVICE') &&
+    readRuntimeEnv('PUTNAMI_DEV_ERRORS') !== 'false'
+  );
 }

@@ -558,7 +558,7 @@ The HTTP plugin also supports WebSocket connections. See [WebSockets](websockets
 
 ### Global Error Handler (`onError`)
 
-Register a global error handler via the `http()` options. The handler is called whenever a route handler throws, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
+Register a global error handler via the `http()` options. The handler is called whenever a route handler throws an error, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). A response a page or layout loader of `@putnami/web` throws is the answer the loader chose: it answers its JSON endpoint without reaching the handler, and so does a redirect on a request of the client loader. Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
 
 The handler may be synchronous or asynchronous — async handlers are properly awaited.
 
@@ -612,7 +612,7 @@ http({ problemDetails: true });
 
 ### Dev Error Pages
 
-In development (`NODE_ENV !== 'production'`), when a handler throws and the request accepts `text/html`, the framework renders a rich HTML error overlay instead of raw JSON. The overlay includes:
+In development, when a handler throws and the request accepts `text/html`, the framework renders a rich HTML error overlay instead of raw JSON. The overlay includes:
 
 - Error name and message with HTTP status badge
 - **Source context** — the file and surrounding lines where the error originated
@@ -620,6 +620,8 @@ In development (`NODE_ENV !== 'production'`), when a handler throws and the requ
 - **Request details** — method, URL, route pattern, params, and headers
 
 API clients (e.g. `curl` with `Accept: application/json`) also receive error details in development — the JSON response includes the error message and stack trace. To suppress error details in non-production environments, set `PUTNAMI_DEV_ERRORS=false`.
+
+Development is one rule, `shouldExposeErrorStack()` of `@putnami/runtime`: `NODE_ENV` is neither `production` nor `prod`, `K_SERVICE` is unset (Cloud Run sets it), and `PUTNAMI_DEV_ERRORS` is not `false`. The server reads it once, when it starts, and a server render of `@putnami/web` follows the same rule, so a page and its loader endpoint expose the same.
 
 In production the dev error page is never rendered — behaviour is unchanged.
 

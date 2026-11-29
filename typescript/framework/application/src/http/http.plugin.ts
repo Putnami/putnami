@@ -12,7 +12,7 @@ import { SessionConfig } from '../session/session.config';
 import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteDispatcher } from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
-import { isDevHtmlRequest, renderDevErrorPage } from './dev-error-page';
+import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import {
   attachRequestScope,
   buildHttpContext,
@@ -503,7 +503,7 @@ export class HttpPlugin implements Plugin {
       if (e instanceof HttpResponse) {
         return e;
       }
-      if (isDevHtmlRequest(context)) {
+      if (httpDispatcher.devErrors && acceptsHtml(context)) {
         return renderDevErrorPage(e, context);
       }
       const problem = answersProblemDetails(problemScope, context);

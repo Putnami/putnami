@@ -1,7 +1,8 @@
 import { type HttpRequestContext, HttpResponse, type RouteHandler } from '@putnami/application';
-import { getHttpStatusText, HttpException } from '@putnami/runtime';
+import { getHttpStatusText, HttpException, shouldExposeErrorStack } from '@putnami/runtime';
 import type { StaticHandlerContext } from 'react-router';
 import { isRouteErrorResponse, UNSAFE_ErrorResponseImpl } from 'react-router';
+import { LOADER_THROWN_HEADER } from '../shared/client-redirect';
 
 /** Whether a loader error is a 4xx `HttpException`: an answer the loader chose, not a failure. */
 export function isClientErrorException(error: unknown): boolean {
@@ -67,7 +68,7 @@ async function loaderErrorAnswer(error: unknown, exposeErrors: boolean): Promise
     return new UNSAFE_ErrorResponseImpl(data.statusCode, data.error, data);
   }
   // A redirect leaves before the render (see `handleStaticContext`).
-  if (error instanceof HttpResponse) return error.redirected ? undefined : await respondedError(error);
+  if (error instanceof HttpResponse) return followedRedirect(error) ? undefined : await respondedError(error);
   if (exposeErrors) return undefined;
   const data = unexpectedLoaderErrorData();
   return new UNSAFE_ErrorResponseImpl(data.statusCode, data.error, data);
@@ -134,52 +135,154 @@ export function loaderErrorData(exception: HttpException): LoaderErrorData {
   return { statusCode: status, error: statusText, message };
 }
 
+/** The statuses React Router follows as a redirect, with a `Location`. */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/** The statuses a response carries no body with. */
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
 /**
- * The `HttpResponse` of a web `Response` a loader returned or threw: a redirect
- * with its location and status, anything else with its status, headers and body.
+ * The redirect a thrown `HttpResponse` makes, read as React Router reads a
+ * thrown `Response`, or `undefined` when it makes none: a status React Router
+ * follows, with a location whatever the case of its header name. The redirect
+ * names its location in `Location`, so `HttpResponse.redirected` holds, and
+ * keeps every other header.
  */
-export function fromWebResponse(response: Response): HttpResponse {
-  const location = response.headers.get('Location');
-  if (location && response.status >= 300 && response.status < 400) {
-    return HttpResponse.redirect(location, response.status as 301 | 302 | 307 | 308);
-  }
-  const headers: [string, string][] = [];
-  response.headers.forEach((value, name) => {
-    headers.push([name, value]);
-  });
-  return new HttpResponse(response.body ?? undefined, { status: response.status, headers });
+export function followedRedirect(response: HttpResponse): HttpResponse | undefined {
+  if (response.status === undefined || !REDIRECT_STATUSES.has(response.status)) return undefined;
+  const entries = response.rawHeaderEntries();
+  const location = entries.find(([name]) => name.toLowerCase() === 'location')?.[1];
+  if (!location) return undefined;
+  if (response.redirected) return response;
+  const redirect = HttpResponse.redirect(location, response.status as 301 | 302 | 303 | 307 | 308);
+  for (const [name, value] of entries) if (name.toLowerCase() !== 'location') redirect.pushHeader(name, value);
+  return redirect;
 }
 
 /**
- * Makes the HTTP dispatcher answer an `HttpException` of 400 or more that a
- * page or layout loader throws with {@link loaderErrorData} instead of its
- * `getResponse()`, as a full page load gives it to the error boundary. The
- * exception still goes through the dispatcher as any route's does: it is
+ * The `HttpResponse` of a web `Response` a loader returned or threw: a redirect
+ * (a status React Router follows, with a location) with its location, status
+ * and every other header, `Set-Cookie` included; anything else with its status,
+ * headers and body.
+ */
+export function fromWebResponse(response: Response): HttpResponse {
+  const location = response.headers.get('Location');
+  const redirect =
+    location && REDIRECT_STATUSES.has(response.status)
+      ? HttpResponse.redirect(location, response.status as 301 | 302 | 303 | 307 | 308)
+      : undefined;
+  const headers: [string, string][] = [];
+  response.headers.forEach((value, name) => {
+    if (name === 'set-cookie' || (redirect && name === 'location')) return;
+    headers.push([name, value]);
+  });
+  // Each cookie stays its own header: joined, a browser keeps the first alone.
+  for (const cookie of response.headers.getSetCookie()) headers.push(['set-cookie', cookie]);
+  if (!redirect) return new HttpResponse(response.body ?? undefined, { status: response.status, headers });
+  for (const [name, value] of headers) redirect.pushHeader(name, value);
+  return redirect;
+}
+
+/** A `data()` value of React Router, which a loader throws as a route error response. */
+interface ThrownData {
+  type: 'DataWithResponseInit';
+  data: unknown;
+  init: ResponseInit | null;
+}
+
+/** Whether `value` is a `data()` value, recognized as React Router recognizes it. */
+function isThrownData(value: unknown): value is ThrownData {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'data' in value &&
+    'init' in value &&
+    (value as { type?: unknown }).type === 'DataWithResponseInit'
+  );
+}
+
+/**
+ * The answer of a response a loader threw, as the loader endpoint sends it, or
+ * `undefined` when `error` is none. React Router makes a route error response of
+ * a thrown `Response` that is no redirect, and of `data()`, whatever their
+ * status; the endpoint answers their status and body, marked with
+ * {@link LOADER_THROWN_HEADER} so the client loader throws them as the same. A
+ * redirect is unmarked: the client follows it.
+ */
+function thrownResponse(error: unknown): HttpResponse | undefined {
+  let response: HttpResponse;
+  if (error instanceof Response) response = fromWebResponse(error);
+  else if (error instanceof HttpResponse) response = followedRedirect(error) ?? error.copy();
+  else if (isRouteErrorResponse(error)) response = jsonAnswer(error.status, error.data);
+  else if (isThrownData(error) && !(error.data instanceof Error))
+    response = jsonAnswer(error.init?.status ?? 500, error.data);
+  else return undefined;
+  return followedRedirect(response) ? response : response.pushHeader(LOADER_THROWN_HEADER, '1');
+}
+
+/** A JSON answer of `data` with `status`; `undefined` answers `null`, a null-body status nothing. */
+function jsonAnswer(status: number, data: unknown): HttpResponse {
+  if (NULL_BODY_STATUSES.has(status)) return new HttpResponse(undefined, { status });
+  return HttpResponse.json(data === undefined ? null : data, { status });
+}
+
+/**
+ * What the loader endpoint answers for an `HttpException` below 400, which a
+ * full page load treats as an unexpected error: a 500 with its message and stack
+ * in development, as the dispatcher answers an unexpected error, and the generic
+ * body otherwise.
+ */
+function unexpectedEndpointBody(exception: HttpException, exposeErrors: boolean): unknown {
+  return exposeErrors ? { error: exception.message, stack: exception.stack } : { error: 'Internal Server Error' };
+}
+
+/**
+ * Makes the loader endpoint answer every loader throw as a full page load
+ * renders it:
+ *
+ * - an `HttpException` of 400 or more answers {@link loaderErrorData} instead of
+ *   its `getResponse()`, as a full page load gives it to the error boundary;
+ * - an `HttpException` below 400 is no error answer: it answers the 500 of an
+ *   unexpected error, as on a full page load;
+ * - a thrown response (a `Response`, an `HttpResponse` or `data()`) that is no
+ *   redirect answers its status and body, which the client loader throws as the
+ *   route error response a full page load renders (see {@link thrownResponse});
+ * - a redirect goes on to the client loader as one it can follow, every header
+ *   kept.
+ *
+ * An exception still goes through the dispatcher as any route's does: it is
  * recorded as the request error, and the `onError` handler answers it first
- * when it returns a response. Wraps the loader alone, inside its route
- * middleware: an exception the middleware throws answers as on the page route.
- * API `endpoint()` routes do not use it.
+ * when it returns a response. A thrown response is the answer the loader chose,
+ * as on a full page load: it answers the request, with no error recorded, logged
+ * or passed to `onError`. Wraps the loader alone, inside its route middleware:
+ * an exception the middleware throws answers as on the page route. API
+ * `endpoint()` routes do not use it.
+ *
+ * The development rule is read once, when the route is registered.
  *
  * @param handler - The loader endpoint handler, without its middleware.
- * @returns The same handler, with its `HttpException` answered as its projection.
+ * @returns The same handler, with every throw answered as a full page load renders it.
  */
 export function projectedLoaderErrors(handler: RouteHandler): RouteHandler {
+  const exposeErrors = shouldExposeErrorStack();
   return async (ctx: HttpRequestContext) => {
     try {
       return await handler(ctx);
     } catch (error) {
-      // A response the loader threw is the answer it chose, as on a full page
-      // load: it answers the request, with no error recorded, logged or passed to
-      // `onError`. A redirect goes on to the client loader as one it can follow.
-      const responded = error instanceof Response ? fromWebResponse(error) : error;
-      if (responded instanceof HttpResponse) {
-        if (responded.redirected) throw responded;
+      const responded = thrownResponse(error);
+      if (responded) {
+        if (followedRedirect(responded)) throw responded;
         return responded;
       }
-      if (error instanceof HttpException && error.getStatus() >= 400) {
-        (ctx as ProjectingContext).__httpExceptionBody = { exception: error, body: loaderErrorData(error) };
+      // `data()` of an error: React Router keeps the error itself.
+      const failure = isThrownData(error) ? error.data : error;
+      if (failure instanceof HttpException) {
+        (ctx as ProjectingContext).__httpExceptionBody =
+          failure.getStatus() >= 400
+            ? { exception: failure, body: loaderErrorData(failure) }
+            : { exception: failure, body: unexpectedEndpointBody(failure, exposeErrors), status: 500 };
       }
-      throw error;
+      throw failure;
     }
   };
 }
@@ -190,4 +293,6 @@ export function projectedLoaderErrors(handler: RouteHandler): RouteHandler {
  * renaming it on one side alone sends the loader's `getResponse()`, details
  * included, to the browser.
  */
-type ProjectingContext = HttpRequestContext & { __httpExceptionBody?: { exception: unknown; body: unknown } };
+type ProjectingContext = HttpRequestContext & {
+  __httpExceptionBody?: { exception: unknown; body: unknown; status?: number };
+};

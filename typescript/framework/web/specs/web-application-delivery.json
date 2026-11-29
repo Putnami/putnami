@@ -67,6 +67,13 @@
       "text": "SSR runs the static handler and loaders before rendering, keeps redirects and router status, gives a failed loader its loader endpoint's status and server-built error data, no more, logs an unexpected loader error, records it as the request error, then emits one HTML document whose React body streams and whose timer is released either way. Loaders and render stop when their request ends, logging and recording no error. Loaders run under an `ssr loaders` span and the shell under an `ssr render` span."
     },
     {
+      "id": "loader-throw-agreement",
+      "text": [
+        "A loader's thrown response, `data()` of a value, or `HttpException` of 400 or more answers the same status and route error data on a full page load and on its loader endpoint; any other throw the same status, and the same data in production. A thrown redirect keeps every header it carries, Set-Cookie included, on both.",
+        "Both follow one development rule, decided when the server and its renderer are built: NODE_ENV neither production nor prod, no K_SERVICE, and PUTNAMI_DEV_ERRORS not false."
+      ]
+    },
+    {
       "id": "loaders-span-status",
       "text": "The `ssr loaders` span ends with code `error` for a 5xx `HttpException` or an unknown loader error, and without an error code for a 4xx `HttpException`, which stays the request error."
     },

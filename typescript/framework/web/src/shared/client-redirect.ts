@@ -24,3 +24,11 @@ export const CLIENT_REDIRECT_HEADER = 'X-Putnami-Redirect';
 
 /** Response header carrying the status of that redirect (302 when absent). */
 export const CLIENT_REDIRECT_STATUS_HEADER = 'X-Putnami-Redirect-Status';
+
+/**
+ * Marks a loader endpoint answer that is a response the loader threw (a
+ * `Response`, an `HttpResponse` that is no redirect, or `data()`): the client
+ * loader throws it as the route error response a full page load renders, with
+ * its status and body, whatever its status.
+ */
+export const LOADER_THROWN_HEADER = 'X-Putnami-Loader-Thrown';
