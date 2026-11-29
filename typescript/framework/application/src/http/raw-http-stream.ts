@@ -28,7 +28,7 @@ export function retainRawHttpStreamScope(
     {
       async pull(controller) {
         try {
-          const item = await runInContext(context, () => reader.read());
+          const item = await runInContext(context, readNext, reader);
           if (item.done) {
             controller.close();
             await finish();
@@ -50,4 +50,9 @@ export function retainRawHttpStreamScope(
     { highWaterMark: 0 },
   );
   return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
+/** The next chunk of `reader`: the stream's pull passes it to `runInContext` as its argument. */
+function readNext<T>(reader: ReadableStreamDefaultReader<T>): ReturnType<ReadableStreamDefaultReader<T>['read']> {
+  return reader.read();
 }

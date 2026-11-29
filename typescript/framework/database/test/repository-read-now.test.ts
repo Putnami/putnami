@@ -21,6 +21,7 @@ import { createDriverPool, type LeasedMember, leaseMember, leaseMemberNow } from
 import { __setPhysicalPoolFactoryForTests, driverOptions } from '../src/postgres/physical-pool';
 import { createDatasourceClient } from '../src/postgres/datasource-client';
 import { asDriverRows, clientRows, isDriverResult, runNowOf } from '../src/postgres/sql-query';
+import { driverEntity } from '../src/repository/driver-entity';
 import { compiledFind } from '../src/repository/find-statement';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory, poolClientNow, withTransaction } from '../src/transaction';
@@ -289,6 +290,32 @@ describe('a compiled find on the pool client', () => {
     expect(await found).toBeUndefined();
     expect(drainMetrics(collector).counters['sql.find.now_items']).toBe(1);
     expect(memberIsFree()).toBe(true);
+  });
+
+  it('records the one row a get read, or none, in its query record', async () => {
+    await primed();
+    const logger = new MemoryLogger();
+    setRootLogger(logger);
+    const found = new Repository(Items).get({ id: 'i1' });
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+    const missing = new Repository(Items).get({ id: 'missing' });
+    statements()[1]?.settle(result([]));
+    expect(await missing).toBeUndefined();
+    const inTransaction = runInContext({}, () => {
+      withTransaction();
+      return new Repository(Items).get({ id: 'i3' });
+    }) as Promise<unknown>;
+    await Bun.sleep(0);
+    statements()[2]?.settle(result([itemRow('i3')]));
+    expect<unknown>(await inTransaction).toEqual({ id: 'i3', ...ITEM });
+
+    const rowCounts = logger.entries
+      .filter((entry) => entry.message === 'query executed')
+      .map(
+        (entry) => (entry.data?.[0] as Record<string, Record<string, unknown>> | undefined)?.['database']?.['rowCount'],
+      );
+    expect(rowCounts).toEqual([1, 0, 1]);
   });
 
   it('reads the first entity of a get that takes the client path, in a transaction', async () => {
@@ -1030,5 +1057,51 @@ describe('the entities of a driver result', () => {
   it('refuse what the client path refuses: a result that is not a list', () => {
     expect(direct(null)).toEqual(viaClient(null));
     expect(viaClient(null)).toEqual({ thrown: TypeError });
+  });
+
+  /** What driverEntity makes of a driver result, or what it throws. */
+  function directOne(source: unknown): unknown {
+    try {
+      return { entity: driverEntity(entityHelper(Mixed), source) };
+    } catch (error) {
+      return { thrown: (error as Error).constructor };
+    }
+  }
+
+  /** The first entity the client path makes of a driver result, or what it throws. */
+  function viaClientOne(source: unknown): unknown {
+    const read = viaClient(source) as { entities?: unknown[]; thrown?: unknown };
+    return read.entities === undefined ? read : { entity: read.entities[0] };
+  }
+
+  for (const [name, make] of cases) {
+    it(`have a first entity that driverEntity reads alone, as the client path reads it: ${name}`, () => {
+      expect(directOne(make())).toEqual(viaClientOne(make()));
+    });
+  }
+
+  it('have a first entity that driverEntity refuses as the client path refuses a result that is not a list', () => {
+    expect(directOne(null)).toEqual(viaClientOne(null));
+    expect(directOne(null)).toEqual({ thrown: TypeError });
+  });
+
+  it('have a first entity whose column transform runs once, and none for the rows after it', () => {
+    const calls: unknown[] = [];
+    const Counted = Table('now_counted_one', {
+      label: Column(String, {
+        fromDatabase: (value) => {
+          calls.push(value);
+          return `got ${String(value)}`;
+        },
+      }),
+      id: Key(Int),
+    });
+    const entity = driverEntity(entityHelper(Counted), result([{ label: 'a', id: 1 }, { label: 'b' }]));
+    expect(entity).toEqual({ label: 'got a', id: 1 } as never);
+    expect(calls).toEqual(['a']);
+    // A first row that lacks a column is read the client's way, its transform once.
+    calls.length = 0;
+    expect(driverEntity(entityHelper(Counted), result([{ label: 'c' }]))).toEqual({ label: 'got c' } as never);
+    expect(calls).toEqual(['c']);
   });
 });

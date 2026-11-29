@@ -15,11 +15,36 @@ const getAsyncStorage = <C>(): AsyncLocalStorage<C> => {
   return g[GLOBAL_KEY] as AsyncLocalStorage<C>;
 };
 
+/**
+ * Runs `action` with `context` as the current context: `useContext()` and
+ * `tryContext()` read it inside `action` and in everything `action` starts,
+ * however asynchronous. Returns what `action` returns.
+ */
 export function runInContext<C extends Context, R = unknown>(
   context: C,
   action: (...args: unknown[]) => R | Promise<R>,
+): R | Promise<R>;
+/**
+ * Runs `action(...args)` with `context` as the current context, as
+ * `runInContext(context, () => action(...args))` does, without building that
+ * closure: a caller that runs a function per request or per message passes
+ * its arguments instead, for example `runInContext(context, handler, context)`.
+ * The arguments are type-checked against `action`'s parameters. `runInContext`
+ * is overloaded, so a stand-in typed against `typeof runInContext` declares its
+ * parameter types.
+ */
+export function runInContext<C extends Context, A extends readonly unknown[], R>(
+  context: C,
+  action: (...args: A) => R | Promise<R>,
+  ...args: A
+): R | Promise<R>;
+export function runInContext<C extends Context, R>(
+  context: C,
+  action: (...args: unknown[]) => R | Promise<R>,
+  ...args: unknown[]
 ): R | Promise<R> {
-  return getAsyncStorage().run(context, action);
+  // Without arguments, the call AsyncLocalStorage optimizes best: no spread.
+  return args.length === 0 ? getAsyncStorage().run(context, action) : getAsyncStorage().run(context, action, ...args);
 }
 
 export function tryContext<C = unknown>(): C | undefined {
