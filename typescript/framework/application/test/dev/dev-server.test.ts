@@ -7,7 +7,7 @@
  * Bun process on a free port.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
@@ -90,6 +90,18 @@ function makeProject(): string {
   return project;
 }
 
+/**
+ * Adds src/api/<name>/get.ts in one filesystem event: the folder is written
+ * outside the project and moved in whole, so a loaded host never sees the
+ * folder and its file as two changes in two settle windows.
+ */
+function addRouteFolder(project: string, name: string, source: string): void {
+  const staged = join(tempDir('putnami-dev-staged-'), name);
+  mkdirSync(staged);
+  writeFileSync(join(staged, 'get.ts'), source);
+  renameSync(staged, join(project, 'src', 'api', name));
+}
+
 async function freePort(): Promise<number> {
   const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
   const port = server.port as number;
@@ -169,8 +181,7 @@ describe('DevServer', () => {
         'the first answer',
       );
 
-      mkdirSync(join(project, 'src', 'api', 'added'));
-      writeFileSync(join(project, 'src', 'api', 'added', 'get.ts'), routeModule("{ added: 'yes' }"));
+      addRouteFolder(project, 'added', routeModule("{ added: 'yes' }"));
       const res = await waitFor(async () => {
         const got = await answer(`http://127.0.0.1:${port}/added`);
         return got?.status === 200 ? got : undefined;
@@ -194,8 +205,7 @@ describe('DevServer', () => {
       );
 
       const failed = nextCycle(server);
-      mkdirSync(join(project, 'src', 'api', 'broken'));
-      writeFileSync(join(project, 'src', 'api', 'broken', 'get.ts'), 'export default endpoint(\n');
+      addRouteFolder(project, 'broken', 'export default endpoint(\n');
       const cycle = await failed;
       expect(cycle.ok).toBe(false);
       expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
@@ -378,25 +388,23 @@ describe('DevServer', () => {
     await Bun.sleep(300);
     expect(cycles).toHaveLength(1);
 
-    // Two routes saved apart: the second lands while the first cycle runs.
-    mkdirSync(join(project, 'src', 'api', 'first'));
-    writeFileSync(join(project, 'src', 'api', 'first', 'get.ts'), routeModule("{ route: 'first' }"));
-    // Past the settle delay, inside the generate step the first cycle runs.
+    // Two routes saved apart, each in one event (a folder moved in whole, so
+    // a loaded host cannot split it into two settle windows): the second
+    // lands while the first cycle runs, or right after it.
+    addRouteFolder(project, 'first', routeModule("{ route: 'first' }"));
     await Bun.sleep(40);
-    mkdirSync(join(project, 'src', 'api', 'second'));
-    writeFileSync(join(project, 'src', 'api', 'second', 'get.ts'), routeModule("{ route: 'second' }"));
+    addRouteFolder(project, 'second', routeModule("{ route: 'second' }"));
+    // Wait on events, not delays: both routes answer, and the last cycle
+    // reported serving them.
     await waitFor(async () => {
       const first = await answer(`http://127.0.0.1:${port}/first`);
       const second = await answer(`http://127.0.0.1:${port}/second`);
-      return first?.status === 200 && second?.status === 200 ? true : undefined;
-    }, 'both added routes');
-    // The server can answer before its cycle reports: wait for the report.
-    await waitFor(async () => (cycles.length >= 2 ? true : undefined), 'the cycle report');
-    await Bun.sleep(100);
+      return first?.status === 200 && second?.status === 200 && cycles.length >= 2 && cycles.at(-1)?.ok
+        ? true
+        : undefined;
+    }, 'both added routes and the cycle that serves them');
     // The first change and the coalesced second one, never one cycle per event.
     expect(cycles.length).toBeLessThanOrEqual(3);
-    // A cycle whose wait the next change ended reports not ok; the last one serves.
-    expect(cycles.at(-1)?.ok).toBe(true);
   });
 
   it('lets Bun reload a route loader it rewrote, without restarting the child', async () => {
@@ -409,8 +417,7 @@ describe('DevServer', () => {
       'the first answer',
     );
     const added = nextCycle(server);
-    mkdirSync(join(project, 'src', 'api', 'more'));
-    writeFileSync(join(project, 'src', 'api', 'more', 'get.ts'), routeModule('{ more: true }'));
+    addRouteFolder(project, 'more', routeModule('{ more: true }'));
     expect(await added).toMatchObject({ ok: true, kind: 'structural', restart: 'watch' });
   });
 
@@ -456,7 +463,8 @@ describe('DevServer', () => {
     );
 
     const removed = nextCycle(server);
-    rmSync(join(project, 'src', 'api', 'gone'), { recursive: true });
+    // Removed in one event, as a trash or a move does.
+    renameSync(join(project, 'src', 'api', 'gone'), join(tempDir('putnami-dev-trash-'), 'gone'));
     // Bun's reload may fail on the stale import and exit: the dev server then
     // starts the process again, so the cycle reports a server that listens.
     expect(await removed).toMatchObject({ ok: true, kind: 'structural' });
@@ -472,7 +480,6 @@ describe('DevServer', () => {
     server = new DevServer({ projectRoot: project, port, log: () => undefined });
     await server.start();
     const moved = nextCycle(server);
-    const { renameSync } = await import('node:fs');
     renameSync(join(project, 'src', 'api', 'moved'), join(project, 'moved-out'));
     expect(await moved).toMatchObject({ ok: true, kind: 'structural' });
   });
