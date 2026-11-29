@@ -1,0 +1,7 @@
+{
+  "name": "@putnami/typescript-dx-bench",
+  "version": "0.0.0",
+  "description": "Measures what a developer and a coding agent pay to ship a Putnami TypeScript app",
+  "private": true,
+  "type": "module"
+}

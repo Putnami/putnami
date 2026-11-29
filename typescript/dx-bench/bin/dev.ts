@@ -1,0 +1,68 @@
+/**
+ * Runs the dev metrics on the TypeScript templates and writes one JSON result.
+ *
+ *   bun run typescript/dx-bench/bin/dev.ts [--rounds 3] [--templates typescript-server,typescript-web]
+ *                                          [--cold-install] [--out <file>]
+ *
+ * The result lands in .putnami/dx-bench/ at the workspace root unless --out
+ * names a file. Timings depend on the machine and its load: compare two runs
+ * of one host only, and read the load the result records.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { DEV_METRICS, DEV_TEMPLATES, measureDev } from '../src/dev';
+import { listFrameworkPackages, packFramework } from '../src/framework';
+import { resolveCli } from '../src/workspace';
+import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
+
+const { values } = parseArgs({
+  options: {
+    rounds: { type: 'string', default: '3' },
+    templates: { type: 'string' },
+    'cold-install': { type: 'boolean', default: false },
+    out: { type: 'string' },
+  },
+  strict: true,
+});
+
+const root = findWorkspaceRoot(import.meta.dir);
+const rounds = positiveInteger('--rounds', values.rounds);
+const names = values.templates?.split(',').map((name) => name.trim()) ?? DEV_TEMPLATES.map((t) => t.name);
+const templates = names.map((name) => {
+  const template = DEV_TEMPLATES.find((t) => t.name === name);
+  if (!template) {
+    throw new Error(`unknown template ${name}: the dev metrics know ${DEV_TEMPLATES.map((t) => t.name).join(', ')}`);
+  }
+  return template;
+});
+const out = resolve(values.out ?? join(root, '.putnami', 'dx-bench', `dev-${timestamp()}.json`));
+
+const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-bench-'));
+try {
+  const log = (line: string) => process.stderr.write(`${line}\n`);
+  log('building the CLI of the tree');
+  const cli = resolveCli(root);
+  log('packing the framework packages');
+  const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
+  const result = await measureDev({
+    root,
+    cli,
+    archives,
+    workDir,
+    templates,
+    rounds,
+    coldInstall: values['cold-install'],
+    log,
+  });
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+  for (const [name, { summary }] of Object.entries(result.templates)) {
+    const cells = DEV_METRICS.map((metric) => `${metric} ${summary[metric].median} ms`);
+    process.stdout.write(`${name}: ${cells.join(', ')}\n`);
+  }
+  process.stdout.write(`load ratio ${result.loadStart.ratio} → ${result.loadEnd.ratio}; result: ${out}\n`);
+} finally {
+  rmSync(workDir, { recursive: true, force: true });
+}

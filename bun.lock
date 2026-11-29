@@ -90,6 +90,10 @@
         "@types/react-dom": "^19.2.3",
       },
     },
+    "typescript/dx-bench": {
+      "name": "@putnami/typescript-dx-bench",
+      "version": "0.0.0",
+    },
     "typescript/framework/analytics": {
       "name": "@putnami/analytics",
       "version": "0.0.0",
@@ -571,6 +575,8 @@
     "@putnami/storage": ["@putnami/storage@workspace:typescript/framework/storage"],
 
     "@putnami/typescript-doc-examples": ["@putnami/typescript-doc-examples@workspace:typescript/doc-examples"],
+
+    "@putnami/typescript-dx-bench": ["@putnami/typescript-dx-bench@workspace:typescript/dx-bench"],
 
     "@putnami/typescript-templates-proof": ["@putnami/typescript-templates-proof@workspace:typescript/templates/proof"],
 

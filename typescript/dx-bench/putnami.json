@@ -1,0 +1,14 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/typescript-dx-bench",
+  "type": "library",
+  "tags": ["ts"],
+  "extensions": ["/typescript/extension"],
+  "featureAuthority": { "owner": "tooling/project-scaffolding" },
+  "options": {
+    "test": {
+      "coverage": false,
+      "coverage-threshold": 0
+    }
+  }
+}
