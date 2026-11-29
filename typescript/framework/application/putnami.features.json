@@ -58,6 +58,32 @@
           }
         },
         {
+          "id": "dev-command",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-failed-generation-keeps-the-previous-server",
+              "a-new-route-file-answers-without-a-restart",
+              "a-project-without-the-cli-serves-its-routes"
+            ]
+          }
+        },
+        {
+          "id": "missing-generated-routes",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-missing-api-loader-fails-start-and-names-the-command",
+              "a-missing-react-loader-fails-start-and-names-the-command",
+              "an-application-without-a-route-folder-starts"
+            ]
+          }
+        },
+        {
           "id": "capability-publication",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

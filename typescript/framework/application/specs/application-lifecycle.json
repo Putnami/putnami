@@ -30,6 +30,17 @@
       ]
     },
     {
+      "id": "dev-command",
+      "text": [
+        "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",
+        "A change under src/ runs the generate runner again and restarts the server, so a new route file answers without a manual restart; a failed generation keeps the previous server serving."
+      ]
+    },
+    {
+      "id": "missing-generated-routes",
+      "text": "start() fails when a scanned api() or react() route folder exists and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it."
+    },
+    {
       "id": "capability-publication",
       "text": "build() invalidates the capability manifest before generation and writes it only after generation succeeds, so a failed build leaves no manifest that appears to describe it."
     },
