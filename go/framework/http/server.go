@@ -588,7 +588,15 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 			}
 			finalized = true
 			if ferr := scope.Finalize(scopeCtx, outcome); ferr != nil {
-				p.log.Error("finalize request scope", ferr)
+				if stderrors.Is(outcome, context.Canceled) {
+					// The caller withdrew, so the work rolls back on a request
+					// whose connections may already be closed: a rollback that
+					// cannot reach them is expected, and the server ends the
+					// transaction with the connection. It is no server fault.
+					p.log.WarnCtx(r.Context(), "finalize the request scope of a canceled request", logger.ErrorAttr(ferr))
+				} else {
+					p.log.Error("finalize request scope", ferr)
+				}
 				if outcome == nil {
 					commitErr = ferr
 				}

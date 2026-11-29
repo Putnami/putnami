@@ -5,11 +5,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 
 	"go.putnami.dev/inject"
+	"go.putnami.dev/logger/logtest"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -278,5 +280,54 @@ func TestRequestScopeBoundary_FailedCommitDowngradesToSanitized500(t *testing.T)
 	}
 	if !had || outcome != nil {
 		t.Errorf("outcome = %v, want nil (the handler did succeed; the commit is what failed)", outcome)
+	}
+}
+
+// TestRequestScopeBoundary_CanceledRollbackFailureIsNoError verifies that a
+// rollback that fails on a request its caller canceled is logged below error:
+// the work rolls back on connections the cancellation may have closed, which
+// is no server fault. A failure on a request that was not canceled stays an
+// error.
+func TestRequestScopeBoundary_CanceledRollbackFailureIsNoError(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "request-scope", "scope-rollback-of-a-canceled-request-logs-below-error")
+	for _, tc := range []struct {
+		name      string
+		canceled  bool
+		wantError bool
+	}{
+		{name: "canceled", canceled: true, wantError: false},
+		{name: "server error", canceled: false, wantError: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probe := &boundaryProbe{finalizeErr: errors.New("unit of work rollback: conn closed")}
+			reqCtx, leave := context.WithCancel(context.Background())
+			defer leave()
+			p := newBoundaryServer(t, probe, func(_ *probeFinalizer, ctx *Context) *Response {
+				if tc.canceled {
+					leave()
+					<-ctx.Context().Done()
+					return ErrorResponse(ctx.Context().Err())
+				}
+				return NewResponse(http.StatusInternalServerError)
+			})
+			rec := logtest.NewRecorder(t)
+			p.log = rec.Named("http")
+			ts := p.TestServer()
+			defer ts.Close()
+			w := httptest.NewRecorder()
+			ts.Config.Handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/probe", nil).WithContext(reqCtx))
+
+			if _, outcome, _ := probe.snapshot(); outcome == nil {
+				t.Fatal("the scope was committed, want a rollback")
+			}
+			errorLines := rec.Records("http", "finalize request scope")
+			warnLines := rec.Records("http", "finalize the request scope of a canceled request")
+			if tc.wantError && (len(errorLines) != 1 || len(warnLines) != 0) {
+				t.Fatalf("want one error record, got errors %d warnings %d.%s", len(errorLines), len(warnLines), rec.Dump())
+			}
+			if !tc.wantError && (len(errorLines) != 0 || len(warnLines) != 1) {
+				t.Fatalf("want one warning record, got errors %d warnings %d.%s", len(errorLines), len(warnLines), rec.Dump())
+			}
+		})
 	}
 }

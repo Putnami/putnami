@@ -131,6 +131,7 @@
               "failed-commit-downgrades-to-a-sanitized-500",
               "scope-commits-on-client-error",
               "scope-commits-on-success",
+              "scope-rollback-of-a-canceled-request-logs-below-error",
               "scope-rolls-back-on-panic",
               "scope-rolls-back-on-server-error",
               "scope-rolls-back-under-recovery-middleware"

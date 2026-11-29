@@ -46,7 +46,7 @@
     },
     {
       "id": "request-scope",
-      "text": "Each request gets its own dependency scope: a success or client-error response commits its unit of work, a server-error response, a canceled request, or a panic rolls it back, and a commit that fails replaces the success response with a sanitized 500."
+      "text": "Each request gets its own dependency scope: a success or client-error response commits its unit of work, a server-error response, a canceled request, or a panic rolls it back, and a commit that fails replaces the success response with a sanitized 500. A rollback that fails on a request its caller canceled is logged below error, since the cancellation may already have closed its connections; any other finalize failure is logged as an error."
     },
     {
       "id": "graceful-shutdown",
