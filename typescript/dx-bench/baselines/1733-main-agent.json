@@ -1,0 +1,706 @@
+{
+  "kind": "dx-bench/agent",
+  "version": 1,
+  "startedAt": "2026-11-29T09:41:54.591Z",
+  "durationMs": 1173885,
+  "source": {
+    "commit": "d856c2b0adc45717dad95346664b6efe35077b2b",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.4"
+  },
+  "options": {
+    "mode": "cli",
+    "runs": 3,
+    "usage": "result-json",
+    "agent": "harness",
+    "label": "reference"
+  },
+  "loadStart": {
+    "avg1": 0.01,
+    "avg5": 0.01,
+    "avg15": 0,
+    "ratio": 0
+  },
+  "loadEnd": {
+    "avg1": 10.67,
+    "avg5": 14.47,
+    "avg15": 11.31,
+    "ratio": 2.67
+  },
+  "successRate": 0.917,
+  "tasks": {
+    "server-endpoint-table": {
+      "title": "An endpoint with validation backed by a new table and its migration",
+      "runs": [
+        {
+          "task": "server-endpoint-table",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 172871,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 68,
+            "output": 12106,
+            "cacheRead": 2233793,
+            "cacheWrite": 50504,
+            "total": 2296471
+          },
+          "iterations": 34,
+          "filesChanged": 9,
+          "load": {
+            "avg1": 1.93,
+            "avg5": 0.46,
+            "avg15": 0.15,
+            "ratio": 0.48
+          }
+        },
+        {
+          "task": "server-endpoint-table",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 155595,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 66,
+            "output": 11765,
+            "cacheRead": 2351964,
+            "cacheWrite": 63027,
+            "total": 2426822
+          },
+          "iterations": 35,
+          "filesChanged": 9,
+          "load": {
+            "avg1": 0.52,
+            "avg5": 0.38,
+            "avg15": 0.17,
+            "ratio": 0.13
+          }
+        },
+        {
+          "task": "server-endpoint-table",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 173681,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 64,
+            "output": 12726,
+            "cacheRead": 2243676,
+            "cacheWrite": 61011,
+            "total": 2317477
+          },
+          "iterations": 32,
+          "filesChanged": 8,
+          "load": {
+            "avg1": 1.99,
+            "avg5": 1.15,
+            "avg15": 0.5,
+            "ratio": 0.5
+          }
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [
+            172871,
+            155595,
+            173681
+          ],
+          "median": 172871,
+          "min": 155595,
+          "max": 173681,
+          "spread": 0.105
+        },
+        "tokens": {
+          "samples": [
+            2296471,
+            2426822,
+            2317477
+          ],
+          "median": 2317477,
+          "min": 2296471,
+          "max": 2426822,
+          "spread": 0.056
+        },
+        "iterations": {
+          "samples": [
+            34,
+            35,
+            32
+          ],
+          "median": 34,
+          "min": 32,
+          "max": 35,
+          "spread": 0.088
+        }
+      }
+    },
+    "server-repair-test": {
+      "title": "Repair a failing test",
+      "runs": [
+        {
+          "task": "server-repair-test",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 37618,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 855,
+            "cacheRead": 151055,
+            "cacheWrite": 12426,
+            "total": 164344
+          },
+          "iterations": 4,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 43.18,
+            "avg5": 17.52,
+            "avg15": 6.68,
+            "ratio": 10.8
+          }
+        },
+        {
+          "task": "server-repair-test",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 25187,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 901,
+            "cacheRead": 150907,
+            "cacheWrite": 12346,
+            "total": 164162
+          },
+          "iterations": 4,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 44.88,
+            "avg5": 21.63,
+            "avg15": 8.59,
+            "ratio": 11.22
+          }
+        },
+        {
+          "task": "server-repair-test",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 25215,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 1004,
+            "cacheRead": 151021,
+            "cacheWrite": 12599,
+            "total": 164632
+          },
+          "iterations": 5,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 40.78,
+            "avg5": 22.79,
+            "avg15": 9.38,
+            "ratio": 10.2
+          }
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [
+            37618,
+            25187,
+            25215
+          ],
+          "median": 25215,
+          "min": 25187,
+          "max": 37618,
+          "spread": 0.493
+        },
+        "tokens": {
+          "samples": [
+            164344,
+            164162,
+            164632
+          ],
+          "median": 164344,
+          "min": 164162,
+          "max": 164632,
+          "spread": 0.003
+        },
+        "iterations": {
+          "samples": [
+            4,
+            4,
+            5
+          ],
+          "median": 4,
+          "min": 4,
+          "max": 5,
+          "spread": 0.25
+        }
+      }
+    },
+    "server-secure-endpoint": {
+      "title": "An endpoint behind .secure()",
+      "runs": [
+        {
+          "task": "server-secure-endpoint",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 73915,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 28,
+            "output": 5312,
+            "cacheRead": 701812,
+            "cacheWrite": 35164,
+            "total": 742316
+          },
+          "iterations": 16,
+          "filesChanged": 3,
+          "load": {
+            "avg1": 35.01,
+            "avg5": 23.32,
+            "avg15": 10.06,
+            "ratio": 8.75
+          }
+        },
+        {
+          "task": "server-secure-endpoint",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 61105,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 20,
+            "output": 4302,
+            "cacheRead": 473939,
+            "cacheWrite": 31563,
+            "total": 509824
+          },
+          "iterations": 12,
+          "filesChanged": 3,
+          "load": {
+            "avg1": 28.23,
+            "avg5": 23.92,
+            "avg15": 11.36,
+            "ratio": 7.06
+          }
+        },
+        {
+          "task": "server-secure-endpoint",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 67742,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 28,
+            "output": 5241,
+            "cacheRead": 723193,
+            "cacheWrite": 36617,
+            "total": 765079
+          },
+          "iterations": 15,
+          "filesChanged": 3,
+          "load": {
+            "avg1": 17.21,
+            "avg5": 21.49,
+            "avg15": 11.37,
+            "ratio": 4.3
+          }
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [
+            73915,
+            61105,
+            67742
+          ],
+          "median": 67742,
+          "min": 61105,
+          "max": 73915,
+          "spread": 0.189
+        },
+        "tokens": {
+          "samples": [
+            742316,
+            509824,
+            765079
+          ],
+          "median": 742316,
+          "min": 509824,
+          "max": 765079,
+          "spread": 0.344
+        },
+        "iterations": {
+          "samples": [
+            16,
+            12,
+            15
+          ],
+          "median": 15,
+          "min": 12,
+          "max": 16,
+          "spread": 0.267
+        }
+      }
+    },
+    "web-page-loader-action": {
+      "title": "A page with a loader and an action",
+      "runs": [
+        {
+          "task": "web-page-loader-action",
+          "run": 1,
+          "success": false,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": false,
+              "detail": "\n  app test~generate done  482ms\n  app test~emit done  28ms\n  app test~types FAIL  559ms\n    app/test/todos.test.ts:34: error: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n  app test~test cancel  <1ms\n\n  Failed:\n    /app:test~types\n\n  Hint: re-run with --output=jsonl for structured diagnostics and a complete session artifact.\n\n  1/4 failed  1 canceled  1.1s\n\n"
+            },
+            {
+              "name": "hidden check passes",
+              "passed": false,
+              "detail": "not every case of the hidden check passed"
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 124908,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 42,
+            "output": 8661,
+            "cacheRead": 1047355,
+            "cacheWrite": 31794,
+            "total": 1087852
+          },
+          "iterations": 22,
+          "filesChanged": 7,
+          "load": {
+            "avg1": 11.42,
+            "avg5": 18.82,
+            "avg15": 11.18,
+            "ratio": 2.86
+          }
+        },
+        {
+          "task": "web-page-loader-action",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 87555,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 28,
+            "output": 6394,
+            "cacheRead": 759937,
+            "cacheWrite": 38922,
+            "total": 805281
+          },
+          "iterations": 14,
+          "filesChanged": 8,
+          "load": {
+            "avg1": 7.8,
+            "avg5": 14.06,
+            "avg15": 10.37,
+            "ratio": 1.95
+          }
+        },
+        {
+          "task": "web-page-loader-action",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "putnami test passes",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "putnami build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 77608,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 24,
+            "output": 5154,
+            "cacheRead": 573037,
+            "cacheWrite": 29072,
+            "total": 607287
+          },
+          "iterations": 12,
+          "filesChanged": 5,
+          "load": {
+            "avg1": 17.7,
+            "avg5": 15.87,
+            "avg15": 11.38,
+            "ratio": 4.43
+          }
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "successes": 2,
+        "successRate": 0.667,
+        "wallMs": {
+          "samples": [
+            124908,
+            87555,
+            77608
+          ],
+          "median": 87555,
+          "min": 77608,
+          "max": 124908,
+          "spread": 0.54
+        },
+        "tokens": {
+          "samples": [
+            1087852,
+            805281,
+            607287
+          ],
+          "median": 805281,
+          "min": 607287,
+          "max": 1087852,
+          "spread": 0.597
+        },
+        "iterations": {
+          "samples": [
+            22,
+            14,
+            12
+          ],
+          "median": 14,
+          "min": 12,
+          "max": 22,
+          "spread": 0.714
+        }
+      }
+    }
+  }
+}
