@@ -88,4 +88,28 @@ putnami test @putnami/typescript-dx-bench  # the benchmark's own unit tests, no 
 
 ## Baseline of #1733
 
-The dev metrics of `main` at `d856c2b0`, measured with `--root` on a worktree of that commit, are the baseline every child of #1733 quotes its gain against: [`baselines/1733-main-dev.json`](baselines/1733-main-dev.json) with a warm package cache, and [`baselines/1733-main-dev-cold-install.json`](baselines/1733-main-dev-cold-install.json) with `--cold-install`.
+The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that commit, are the baseline every child of #1733 quotes its gain against.
+
+### Dev metrics
+
+[`baselines/1733-main-dev.json`](baselines/1733-main-dev.json) with a warm package cache and [`baselines/1733-main-dev-cold-install.json`](baselines/1733-main-dev-cold-install.json) with `--cold-install`: medians of 3 rounds with the `cli` runner, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container with 16 GiB, the benchmark and the workspace on Bun 1.4.5, load ratio 0.07 to 0.45.
+
+| Template | install | install, cold | coldStart | rebuild | build | typecheck |
+|---|---|---|---|---|---|---|
+| typescript-server | 484 ms | 1,192 ms | 834 ms | 107 ms | 4,863 ms | 4,535 ms |
+| typescript-web | 407 ms | 3,953 ms | 1,587 ms | 311 ms | 7,322 ms | 6,682 ms |
+
+`coldStart`, `rebuild`, `build` and `typecheck` come from the warm run.
+
+### Agent metrics
+
+[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, benchmark version 1. The success rate is 0.917, 11 of 12 runs:
+
+| Task | Succeeded | Tokens | Iterations |
+|---|---|---|---|
+| `server-endpoint-table` | 3 of 3 | 2,317,477 | 34 |
+| `server-repair-test` | 3 of 3 | 164,344 | 4 |
+| `server-secure-endpoint` | 3 of 3 | 742,316 | 15 |
+| `web-page-loader-action` | 2 of 3 | 805,281 | 14 |
+
+Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's load ratio rose to 11 while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load.

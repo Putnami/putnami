@@ -1,8 +1,8 @@
 {
   "kind": "dx-bench/dev",
-  "version": 1,
-  "startedAt": "2026-11-29T09:33:39.961Z",
-  "durationMs": 66305,
+  "version": 2,
+  "startedAt": "2026-11-29T10:03:11.092Z",
+  "durationMs": 72294,
   "source": {
     "commit": "d856c2b0adc45717dad95346664b6efe35077b2b",
     "dirty": false
@@ -13,111 +13,122 @@
     "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "cpus": 4,
     "memoryMiB": 16087,
-    "bun": "1.4.4"
+    "bun": "1.4.5"
+  },
+  "runner": {
+    "runner": "cli",
+    "cliKey": "4e576e7be8e0228f43f723637ebc090bf9840385a18ad50135be1ca775b918b4",
+    "go": "1.26.9"
   },
   "options": {
     "rounds": 3,
     "coldInstall": false
   },
   "loadStart": {
-    "avg1": 1.64,
-    "avg5": 1.13,
-    "avg15": 1.21,
-    "ratio": 0.41
+    "avg1": 0.29,
+    "avg5": 0.77,
+    "avg15": 0.78,
+    "ratio": 0.07
   },
   "loadEnd": {
-    "avg1": 1.92,
-    "avg5": 1.31,
-    "avg15": 1.27,
-    "ratio": 0.48
+    "avg1": 1.55,
+    "avg5": 1.02,
+    "avg15": 0.87,
+    "ratio": 0.39
   },
   "templates": {
     "typescript-server": {
       "rounds": [
         {
           "metrics": {
-            "install": 427,
-            "coldStart": 674,
+            "install": 448,
+            "coldStart": 834,
             "rebuild": 107,
-            "build": 4343,
-            "typecheck": 3997
+            "build": 4394,
+            "typecheck": 4090
           },
           "load": {
-            "avg1": 1.62,
-            "avg5": 1.14,
-            "avg15": 1.22,
-            "ratio": 0.41
+            "avg1": 0.48,
+            "avg5": 0.79,
+            "avg15": 0.79,
+            "ratio": 0.12
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         },
         {
           "metrics": {
-            "install": 475,
-            "coldStart": 750,
-            "rebuild": 106,
-            "build": 4507,
-            "typecheck": 4178
+            "install": 509,
+            "coldStart": 876,
+            "rebuild": 112,
+            "build": 5504,
+            "typecheck": 5169
           },
           "load": {
-            "avg1": 1.81,
-            "avg5": 1.19,
-            "avg15": 1.23,
-            "ratio": 0.45
+            "avg1": 0.76,
+            "avg5": 0.85,
+            "avg15": 0.8,
+            "ratio": 0.19
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         },
         {
           "metrics": {
-            "install": 410,
-            "coldStart": 720,
-            "rebuild": 133,
-            "build": 4654,
-            "typecheck": 4324
+            "install": 484,
+            "coldStart": 746,
+            "rebuild": 107,
+            "build": 4863,
+            "typecheck": 4535
           },
           "load": {
-            "avg1": 1.75,
-            "avg5": 1.18,
-            "avg15": 1.23,
-            "ratio": 0.44
+            "avg1": 0.73,
+            "avg5": 0.84,
+            "avg15": 0.8,
+            "ratio": 0.18
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         }
       ],
       "summary": {
         "install": {
-          "samples": [427, 475, 410],
-          "median": 427,
-          "min": 410,
-          "max": 475,
-          "spread": 0.152
+          "samples": [448, 509, 484],
+          "median": 484,
+          "min": 448,
+          "max": 509,
+          "spread": 0.126
         },
         "coldStart": {
-          "samples": [674, 750, 720],
-          "median": 720,
-          "min": 674,
-          "max": 750,
-          "spread": 0.106
+          "samples": [834, 876, 746],
+          "median": 834,
+          "min": 746,
+          "max": 876,
+          "spread": 0.156
         },
         "rebuild": {
-          "samples": [107, 106, 133],
+          "samples": [107, 112, 107],
           "median": 107,
-          "min": 106,
-          "max": 133,
-          "spread": 0.252
+          "min": 107,
+          "max": 112,
+          "spread": 0.047
         },
         "build": {
-          "samples": [4343, 4507, 4654],
-          "median": 4507,
-          "min": 4343,
-          "max": 4654,
-          "spread": 0.069
+          "samples": [4394, 5504, 4863],
+          "median": 4863,
+          "min": 4394,
+          "max": 5504,
+          "spread": 0.228
         },
         "typecheck": {
-          "samples": [3997, 4178, 4324],
-          "median": 4178,
-          "min": 3997,
-          "max": 4324,
-          "spread": 0.078
+          "samples": [4090, 5169, 4535],
+          "median": 4535,
+          "min": 4090,
+          "max": 5169,
+          "spread": 0.238
         }
       }
     },
@@ -125,88 +136,94 @@
       "rounds": [
         {
           "metrics": {
-            "install": 457,
-            "coldStart": 1535,
-            "rebuild": 241,
-            "build": 6935,
-            "typecheck": 6340
+            "install": 407,
+            "coldStart": 1627,
+            "rebuild": 251,
+            "build": 8145,
+            "typecheck": 7489
           },
           "load": {
-            "avg1": 1.75,
-            "avg5": 1.22,
-            "avg15": 1.24,
-            "ratio": 0.44
+            "avg1": 0.86,
+            "avg5": 0.86,
+            "avg15": 0.81,
+            "ratio": 0.22
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         },
         {
           "metrics": {
-            "install": 491,
-            "coldStart": 1489,
-            "rebuild": 286,
-            "build": 7196,
-            "typecheck": 6477
+            "install": 414,
+            "coldStart": 1587,
+            "rebuild": 311,
+            "build": 7302,
+            "typecheck": 6682
           },
           "load": {
-            "avg1": 1.96,
-            "avg5": 1.28,
-            "avg15": 1.26,
-            "ratio": 0.49
+            "avg1": 1.04,
+            "avg5": 0.9,
+            "avg15": 0.83,
+            "ratio": 0.26
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         },
         {
           "metrics": {
-            "install": 469,
-            "coldStart": 1532,
-            "rebuild": 236,
-            "build": 6888,
-            "typecheck": 6258
+            "install": 403,
+            "coldStart": 1387,
+            "rebuild": 318,
+            "build": 7322,
+            "typecheck": 6514
           },
           "load": {
-            "avg1": 1.81,
-            "avg5": 1.27,
-            "avg15": 1.26,
-            "ratio": 0.45
+            "avg1": 1.27,
+            "avg5": 0.95,
+            "avg15": 0.84,
+            "ratio": 0.32
           },
-          "workspaceBun": "1.4.5"
+          "facts": {
+            "workspaceBun": "1.4.5"
+          }
         }
       ],
       "summary": {
         "install": {
-          "samples": [457, 491, 469],
-          "median": 469,
-          "min": 457,
-          "max": 491,
-          "spread": 0.072
+          "samples": [407, 414, 403],
+          "median": 407,
+          "min": 403,
+          "max": 414,
+          "spread": 0.027
         },
         "coldStart": {
-          "samples": [1535, 1489, 1532],
-          "median": 1532,
-          "min": 1489,
-          "max": 1535,
-          "spread": 0.03
+          "samples": [1627, 1587, 1387],
+          "median": 1587,
+          "min": 1387,
+          "max": 1627,
+          "spread": 0.151
         },
         "rebuild": {
-          "samples": [241, 286, 236],
-          "median": 241,
-          "min": 236,
-          "max": 286,
-          "spread": 0.207
+          "samples": [251, 311, 318],
+          "median": 311,
+          "min": 251,
+          "max": 318,
+          "spread": 0.215
         },
         "build": {
-          "samples": [6935, 7196, 6888],
-          "median": 6935,
-          "min": 6888,
-          "max": 7196,
-          "spread": 0.044
+          "samples": [8145, 7302, 7322],
+          "median": 7322,
+          "min": 7302,
+          "max": 8145,
+          "spread": 0.115
         },
         "typecheck": {
-          "samples": [6340, 6477, 6258],
-          "median": 6340,
-          "min": 6258,
-          "max": 6477,
-          "spread": 0.035
+          "samples": [7489, 6682, 6514],
+          "median": 6682,
+          "min": 6514,
+          "max": 7489,
+          "spread": 0.146
         }
       }
     }

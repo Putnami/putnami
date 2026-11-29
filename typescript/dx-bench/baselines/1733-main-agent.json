@@ -168,33 +168,21 @@
         "successes": 3,
         "successRate": 1,
         "wallMs": {
-          "samples": [
-            172871,
-            155595,
-            173681
-          ],
+          "samples": [172871, 155595, 173681],
           "median": 172871,
           "min": 155595,
           "max": 173681,
           "spread": 0.105
         },
         "tokens": {
-          "samples": [
-            2296471,
-            2426822,
-            2317477
-          ],
+          "samples": [2296471, 2426822, 2317477],
           "median": 2317477,
           "min": 2296471,
           "max": 2426822,
           "spread": 0.056
         },
         "iterations": {
-          "samples": [
-            34,
-            35,
-            32
-          ],
+          "samples": [34, 35, 32],
           "median": 34,
           "min": 32,
           "max": 35,
@@ -334,33 +322,21 @@
         "successes": 3,
         "successRate": 1,
         "wallMs": {
-          "samples": [
-            37618,
-            25187,
-            25215
-          ],
+          "samples": [37618, 25187, 25215],
           "median": 25215,
           "min": 25187,
           "max": 37618,
           "spread": 0.493
         },
         "tokens": {
-          "samples": [
-            164344,
-            164162,
-            164632
-          ],
+          "samples": [164344, 164162, 164632],
           "median": 164344,
           "min": 164162,
           "max": 164632,
           "spread": 0.003
         },
         "iterations": {
-          "samples": [
-            4,
-            4,
-            5
-          ],
+          "samples": [4, 4, 5],
           "median": 4,
           "min": 4,
           "max": 5,
@@ -500,33 +476,21 @@
         "successes": 3,
         "successRate": 1,
         "wallMs": {
-          "samples": [
-            73915,
-            61105,
-            67742
-          ],
+          "samples": [73915, 61105, 67742],
           "median": 67742,
           "min": 61105,
           "max": 73915,
           "spread": 0.189
         },
         "tokens": {
-          "samples": [
-            742316,
-            509824,
-            765079
-          ],
+          "samples": [742316, 509824, 765079],
           "median": 742316,
           "min": 509824,
           "max": 765079,
           "spread": 0.344
         },
         "iterations": {
-          "samples": [
-            16,
-            12,
-            15
-          ],
+          "samples": [16, 12, 15],
           "median": 15,
           "min": 12,
           "max": 16,
@@ -668,33 +632,21 @@
         "successes": 2,
         "successRate": 0.667,
         "wallMs": {
-          "samples": [
-            124908,
-            87555,
-            77608
-          ],
+          "samples": [124908, 87555, 77608],
           "median": 87555,
           "min": 77608,
           "max": 124908,
           "spread": 0.54
         },
         "tokens": {
-          "samples": [
-            1087852,
-            805281,
-            607287
-          ],
+          "samples": [1087852, 805281, 607287],
           "median": 805281,
           "min": 607287,
           "max": 1087852,
           "spread": 0.597
         },
         "iterations": {
-          "samples": [
-            22,
-            14,
-            12
-          ],
+          "samples": [22, 14, 12],
           "median": 14,
           "min": 12,
           "max": 22,
