@@ -1,6 +1,8 @@
 import { afterEach, describe, expect } from 'bun:test';
 import http2 from 'node:http2';
-import { api, type Application, application, endpoint, grpc, http, type HttpPlugin, proto } from '@putnami/application';
+import { api, type Application, application, endpoint, http, type HttpPlugin } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { proto } from '@putnami/application/proto';
 import { NotFoundException, Stream } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { ConnectTransport } from '../../src/runtime/connect-transport';

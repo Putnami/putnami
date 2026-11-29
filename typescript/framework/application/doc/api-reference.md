@@ -949,7 +949,7 @@ Create a fluent cache builder for server-side caching.
 
 **Example:**
 ```typescript
-import { cache } from '@putnami/application';
+import { cache } from '@putnami/application/cache';
 
 // Basic usage with static key
 const data = await cache('loader')
@@ -1000,7 +1000,7 @@ Evict cache entries matching a glob pattern.
 
 **Example:**
 ```typescript
-import { evictCache } from '@putnami/application';
+import { evictCache } from '@putnami/application/cache';
 
 // Evict all user caches
 await evictCache('user:*');
@@ -1035,7 +1035,7 @@ Get the current cache storage.
 Fast, volatile in-memory cache. Data is lost on restart.
 
 ```typescript
-import { InMemoryCacheStorage, setCacheStorage } from '@putnami/application';
+import { InMemoryCacheStorage, setCacheStorage } from '@putnami/application/cache';
 
 setCacheStorage(new InMemoryCacheStorage());
 ```
@@ -1045,7 +1045,7 @@ setCacheStorage(new InMemoryCacheStorage());
 Persistent disk-based cache. Survives restarts but slower than memory.
 
 ```typescript
-import { DiskCacheStorage, setCacheStorage } from '@putnami/application';
+import { DiskCacheStorage, setCacheStorage } from '@putnami/application/cache';
 
 setCacheStorage(new DiskCacheStorage('app'));
 ```
@@ -1055,7 +1055,12 @@ setCacheStorage(new DiskCacheStorage('app'));
 Combines multiple cache backends with write-through and read-populate strategies. Default configuration.
 
 ```typescript
-import { LayeredCacheStorage, InMemoryCacheStorage, DiskCacheStorage, setCacheStorage } from '@putnami/application';
+import {
+  LayeredCacheStorage,
+  InMemoryCacheStorage,
+  DiskCacheStorage,
+  setCacheStorage,
+} from '@putnami/application/cache';
 
 // Default: fast memory layer backed by persistent disk
 setCacheStorage(new LayeredCacheStorage([

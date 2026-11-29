@@ -702,7 +702,8 @@ The API plugin can generate an OpenAPI 3.0.3 specification from your routes. HTT
 Add the `openapi()` plugin next to `api()`. During the build it writes the spec to `schema/openapi.json`, a committed path reviewers see in diffs (`output: false` keeps it in `.gen/schema/openapi.json` instead):
 
 ```ts
-import { api, application, http, openapi } from '@putnami/application';
+import { api, application, http } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 
 export const app = () =>
   application()
@@ -723,7 +724,7 @@ export const app = () =>
 After warmup, the plugin instance holds the generated document, and `exposeRoute: true` serves it at `/_/openapi.json`:
 
 ```ts
-import { openapi } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 
 const openapiPlugin = openapi({ title: 'My API', version: '1.0.0', exposeRoute: true });
 // ... after warmup

@@ -27,9 +27,20 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./architecture": "./src/architecture/index.ts",
+    "./cache": "./src/cache/index.ts",
+    "./capabilities": "./src/capabilities/index.ts",
     "./conformance": "./src/conformance/index.ts",
     "./contracts": "./src/contracts/index.ts",
+    "./darc": "./src/darc/index.ts",
+    "./features": "./src/features/index.ts",
+    "./grpc": "./src/grpc/index.ts",
     "./http-routes": "./src/http-routes/index.ts",
+    "./oauth": "./src/oauth/index.ts",
+    "./openapi": "./src/openapi/index.ts",
+    "./proto": "./src/proto/index.ts",
+    "./security": "./src/security/index.ts",
+    "./static": "./src/static/index.ts",
     "./testing": "./src/testing/index.ts",
     "./serve": {
       "default": ".gen/src/serve.ts"

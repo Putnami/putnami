@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createEnvelope } from '@putnami/application';
+import { createEnvelope } from '@putnami/application/grpc';
 import { runInContext } from '@putnami/runtime';
 import { ConnectTransport } from '../../src/runtime/connect-transport';
 import { retryInterceptor } from '../../src/runtime/retry';

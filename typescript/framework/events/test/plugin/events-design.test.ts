@@ -2,13 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import {
-  buildDesignGraph,
-  type DesignEdge,
-  type DesignGraph,
-  registerModuleLoader,
-  serializeDesignGraph,
-} from '@putnami/application';
+import { type DesignEdge, type DesignGraph, registerModuleLoader } from '@putnami/application';
+import { buildDesignGraph, serializeDesignGraph } from '@putnami/application/features';
 import { resetConfigLoader, Uuid } from '@putnami/runtime';
 import { EventsPlugin } from '../../src/events.plugin';
 import { handler } from '../../src/handler/handler';

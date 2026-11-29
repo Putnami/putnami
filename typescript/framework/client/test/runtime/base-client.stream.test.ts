@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
-import { createEnvelope } from '@putnami/application';
+import { createEnvelope } from '@putnami/application/grpc';
 import { BaseClient } from '../../src/runtime/base-client';
 import { ClientTransportUnavailableError } from '../../src/runtime/errors';
 import { GrpcStatus } from '../../src/runtime/grpc-status';

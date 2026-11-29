@@ -16,7 +16,8 @@ No duplicate definitions. No manual proto authoring. Your HTTP API schema is the
 ### Proto generation only
 
 ```typescript
-import { application, api, http, proto } from '@putnami/application';
+import { application, api, http } from '@putnami/application';
+import { proto } from '@putnami/application/proto';
 
 const app = application()
   .use(http({ port: 3000 }))
@@ -29,7 +30,9 @@ The `.proto` file is generated at `.gen/schema/api.proto` and optionally served 
 ### Proto + gRPC server (same port)
 
 ```typescript
-import { application, api, http, proto, grpc } from '@putnami/application';
+import { application, api, http } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { proto } from '@putnami/application/proto';
 
 const app = application()
   .use(http({ port: 3000 }))

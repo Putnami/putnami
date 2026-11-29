@@ -1,4 +1,5 @@
-import { clearCache, endpoint, evictCache } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { clearCache, evictCache } from '@putnami/application/cache';
 import { Optional } from '@putnami/runtime';
 import { metrics } from '../../metrics';
 

@@ -60,7 +60,8 @@ See [ADR 0007](adr/0007-a-call-delivers-its-success-body-through-a-caller-owned-
 In the service that exposes the API:
 
 ```typescript
-import { application, api, http, openapi } from '@putnami/application';
+import { application, api, http } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { clientGenerator } from '@putnami/client/generator';
 
 const app = application()
@@ -219,7 +220,7 @@ Auth → Telemetry → Context → Retry → Transport
 
 ```typescript
 import { authInterceptor, telemetryInterceptor, contextInterceptor } from '@putnami/client';
-import { clientToken } from '@putnami/application';
+import { clientToken } from '@putnami/application/oauth';
 
 const users = new UsersClient({
   baseUrl: 'http://users-api:3000',
@@ -272,7 +273,8 @@ This sends `X-Client-Id: orders-service` on every request.
 The receiving service restricts who can call it:
 
 ```typescript
-import { requireClient, SecurityMiddleware } from '@putnami/application';
+import { requireClient } from '@putnami/application';
+import { SecurityMiddleware } from '@putnami/application/security';
 
 // Header-based identity check
 app.post('/internal/sync', requireClient(['orders-service', 'billing-service']), handler);
@@ -374,7 +376,7 @@ try {
 
 Generated clients from proto specs use binary protobuf encoding by default — zero config needed. The generated client embeds the proto field metadata at generation time and auto-selects binary encoding.
 
-Binary encoding uses the same `encodeProto`/`decodeProto` codec from `@putnami/application`, ensuring wire-level compatibility with gRPC servers. If the service doesn't support Connect, the client falls back to HTTP/JSON automatically via the `ClientBuilder`.
+Binary encoding uses the same `encodeProto`/`decodeProto` codec from `@putnami/application/grpc`, ensuring wire-level compatibility with gRPC servers. If the service doesn't support Connect, the client falls back to HTTP/JSON automatically via the `ClientBuilder`.
 
 | Encoding | Content-Type | When |
 |---|---|---|

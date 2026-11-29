@@ -1,6 +1,6 @@
 // Application-level cache metrics.
 //
-// The cache itself is the framework cache from `@putnami/application`
+// The cache itself is the framework cache from `@putnami/application/cache`
 // (`getCacheStorage`, `evictCache`, `clearCache`). The framework storage is
 // intentionally backend-agnostic and does not track hit/miss counters, so this
 // module records them at the application level — the kind of lightweight

@@ -179,7 +179,7 @@ emits the infra entry through this bridge during the build's describe phase.
 
 The test provider is **not** part of this package — this package defines the
 contract it reads. Two implementations realize it today:
-`go.putnami.dev/database/testprovider` (Go) and `@putnami/database`'s `provision`
+`go.putnami.dev/database/testprovider` (Go) and `provision` from `@putnami/database/testing`
 (TypeScript). For each named datasource a provider should:
 
 1. Resolve the test binding.
@@ -245,7 +245,7 @@ and rejected shapes.
 | --- | --- | --- |
 | `RequirementManifest` | a project's framework database adapter, during the build's describe phase | `infra.DatabasesFromManifest` (via `Project()`), for the deployer-facing requirement |
 | `Binding` | a deployer or environment, after provisioning (e.g. the `DATABASE_BINDINGS` document) | `go.putnami.dev/database` and `@putnami/database` at runtime |
-| `TestBinding` | a test runner or CI environment (`DATABASE_TEST_BINDINGS`) | `go.putnami.dev/database/testprovider` and `@putnami/database`'s `provision` |
+| `TestBinding` | a test runner or CI environment (`DATABASE_TEST_BINDINGS`) | `go.putnami.dev/database/testprovider` and `provision` from `@putnami/database/testing` |
 
 The protocol package itself produces nothing at runtime: it parses, validates,
 and projects.
@@ -322,7 +322,7 @@ datasource's migrations, and returns a runtime `Binding`. With
 `reuse: bundle-template` it applies migrations once into a template database
 keyed by the migration-bundle digest and clones per-suite databases from it
 (advisory-lock-guarded, deterministic teardown). The TypeScript test provider
-(`@putnami/database` `provision`) consumes the same `TestBinding` with matching
+(`provision` from `@putnami/database/testing`) consumes the same `TestBinding` with matching
 semantics — isolation, per-datasource migration apply, `search_path`, and
 `bundle-template` reuse — and injects the resolved runtime `Binding` so the
 workload's `database(name)` reaches the isolated databases. Neither provider

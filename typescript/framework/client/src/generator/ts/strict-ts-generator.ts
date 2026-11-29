@@ -1,9 +1,5 @@
-import {
-  type ClientSchema,
-  type ClientTransportContract,
-  protoJsonName,
-  toSnakeCase as toProtoSnakeCase,
-} from '@putnami/application';
+import type { ClientSchema, ClientTransportContract } from '@putnami/application';
+import { protoJsonName, toSnakeCase as toProtoSnakeCase } from '@putnami/application/proto';
 import type { ContentIR, MethodIR, ParameterIR, ServiceIR, SpecIR, SuccessIR } from '../ir.type';
 import { assertSafeIdentifier, operationTypeBase, pascalCase, toKebabCase } from '../string-utils';
 import type { GeneratedFile } from './ts-generator';

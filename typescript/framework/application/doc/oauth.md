@@ -5,7 +5,8 @@ The OAuth plugin is a generic OAuth2 / OIDC client for confidential web apps. It
 ## Quick start
 
 ```ts
-import { application, http, oAuth2 } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 application()
   .use(http({ port: 3000 }))
@@ -109,7 +110,7 @@ application().use(http()).use(oAuth2({
 ### `accessToken(options?)`
 
 ```ts
-import { accessToken } from '@putnami/application';
+import { accessToken } from '@putnami/application/oauth';
 
 export async function GET() {
   const token = await accessToken({ redirect: false });
@@ -132,7 +133,7 @@ A refresh token the provider rejects with 400 `invalid_grant` (expired or revoke
 ### `useUser<T>(options?)`
 
 ```ts
-import { useUser } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 interface MyUser {
   uid: string;
@@ -160,7 +161,7 @@ When `oauth.audience` or `oauth.issuer` is configured, the access-token verify i
 ### `clientToken()`
 
 ```ts
-import { clientToken } from '@putnami/application';
+import { clientToken } from '@putnami/application/oauth';
 
 const token = await clientToken();
 ```

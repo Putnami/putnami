@@ -17,3 +17,9 @@ export type {
   ContractUnion,
   ContractUnionVariant,
 } from './contract-ir.types';
+export {
+  ContractTwinPlugin,
+  type ContractTwinSpec,
+  contractTwins,
+  IDENTITY_CONTRACT_TWIN,
+} from './contract-twin.plugin';

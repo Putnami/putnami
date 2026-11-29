@@ -1,4 +1,4 @@
-import type { ProtoFieldMeta } from '@putnami/application';
+import type { ProtoFieldMeta } from '@putnami/application/proto';
 import { ClientError } from './errors';
 
 /**

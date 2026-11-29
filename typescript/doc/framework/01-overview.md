@@ -20,7 +20,8 @@ Putnami frameworks are composable plugins. You only bring the parts you need for
 Every Putnami application starts with an `Application` instance. You compose functionality by chaining `.use()` calls with plugins and modules. Prefer the `application()` factory:
 
 ```ts
-import { application, http, api, staticFiles } from '@putnami/application';
+import { application, http, api } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { react } from '@putnami/web';
 import { sql } from '@putnami/database';
 
@@ -38,7 +39,8 @@ export const app = () =>
 Group related plugins into reusable modules with `module()`. The hierarchy is **Application > Module > Plugin**:
 
 ```ts
-import { application, module, http, api, oAuth2 } from '@putnami/application';
+import { application, module, http, api } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 const authModule = module('auth')
   .use(oAuth2())
@@ -68,7 +70,9 @@ Each plugin can hook into four lifecycle phases:
 For applications with a React frontend and API backend:
 
 ```ts
-import { application, http, api, staticFiles, oAuth2 } from '@putnami/application';
+import { application, http, api } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
+import { staticFiles } from '@putnami/application/static';
 import { react } from '@putnami/web';
 import { sql } from '@putnami/database';
 
@@ -121,7 +125,8 @@ export const job = () =>
 Start with `@putnami/web` and `@putnami/ui`:
 
 ```ts
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { react } from '@putnami/web';
 
 export const app = () =>
@@ -207,7 +212,8 @@ Key features:
 Add the `oAuth2()` plugin for OAuth2/OIDC support:
 
 ```ts
-import { application, http, oAuth2 } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 export const app = () =>
   application()

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { HttpPlugin, api, oAuth2, platform, redirect } from '@putnami/application';
+import { HttpPlugin, api, platform, redirect } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { requireOAuthCredentials } from '../src/oauth-credentials';
 import { setOAuthCredentials } from './credentials';

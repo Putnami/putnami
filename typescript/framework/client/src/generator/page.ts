@@ -1,4 +1,5 @@
-import type { ClientSchema, OpenApiDocument } from '@putnami/application';
+import type { ClientSchema } from '@putnami/application';
+import type { OpenApiDocument } from '@putnami/application/openapi';
 import { readOpenApiSpecWithOptions } from './openapi-reader';
 
 /** Shared snapshot query names; the owner supplies relation vocabulary and bounds. */

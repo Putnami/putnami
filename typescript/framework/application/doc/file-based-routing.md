@@ -232,7 +232,8 @@ If both module `.path()` and plugin `prefix` are set, the plugin `prefix` takes 
 Attach middleware to a subset of routes registered through this api plugin by matching their path:
 
 ```typescript
-import { api, SecurityMiddleware, RateLimitMiddleware } from '@putnami/application';
+import { api, RateLimitMiddleware } from '@putnami/application';
+import { SecurityMiddleware } from '@putnami/application/security';
 
 const app = application()
   .use(http())

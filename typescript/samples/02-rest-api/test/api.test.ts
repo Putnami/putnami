@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { api, openapi, platform } from '@putnami/application';
+import { api, platform } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 
 describe('rest-api sample', () => {

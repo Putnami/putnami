@@ -1,17 +1,9 @@
 import './activate';
 import { analytics } from '@putnami/analytics';
-import {
-  application,
-  api,
-  config,
-  DarcPlugin,
-  http,
-  logger,
-  openapi,
-  platform,
-  staticFiles,
-  trace,
-} from '@putnami/application';
+import { application, api, config, http, logger, platform, trace } from '@putnami/application';
+import { DarcPlugin } from '@putnami/application/darc';
+import { openapi } from '@putnami/application/openapi';
+import { staticFiles } from '@putnami/application/static';
 import { sql } from '@putnami/database';
 import { react } from '@putnami/web';
 import { siteEvents } from './analytics';

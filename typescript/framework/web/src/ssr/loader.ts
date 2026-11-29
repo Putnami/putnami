@@ -6,10 +6,8 @@ import {
   type HttpRequestContext,
   type InferSchema,
   type SchemaDefinition,
-  type SecurityGuard,
-  SecurityMiddleware,
-  type SecurityOptions,
 } from '@putnami/application';
+import { type SecurityGuard, SecurityMiddleware, type SecurityOptions } from '@putnami/application/security';
 import type { ResolvedMap, TagSelector, Token } from '@putnami/runtime';
 import { wrapWithMiddlewareRaw } from './route-middleware.utils';
 import { isFilterOptions, isTagSelector, resolveInjection, useContainer } from '@putnami/runtime/inject';

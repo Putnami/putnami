@@ -22,7 +22,10 @@ The generator is a build-time concern, so it is imported from the
 `@putnami/client/generator` subpath (the package root only exports the runtime).
 
 ```ts
-import { application, api, grpc, http, openapi, proto } from '@putnami/application';
+import { application, api, http } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { openapi } from '@putnami/application/openapi';
+import { proto } from '@putnami/application/proto';
 import { clientGenerator } from '@putnami/client/generator';
 
 export const app = () =>
@@ -307,7 +310,7 @@ import {
   contextInterceptor,
   telemetryInterceptor,
 } from '@putnami/client';
-import { clientToken } from '@putnami/application';
+import { clientToken } from '@putnami/application/oauth';
 import { UsersClient } from '@myorg/users-client';
 
 const users = await ClientBuilder.for(UsersClient)

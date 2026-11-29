@@ -336,7 +336,7 @@ See [File-based Routing](file-based-routing.md) for details.
 Serves static files:
 
 ```typescript
-import { staticFiles } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 const app = application()
   .use(staticFiles({ prefix: '/assets' }));
@@ -362,7 +362,7 @@ See [Configuration](configuration.md) for details.
 OAuth2 authentication:
 
 ```typescript
-import { oAuth2 } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 const app = application()
   .use(oAuth2());
@@ -378,7 +378,8 @@ Modules let you group related plugins, providers, and sub-modules into reusable,
 
 ```typescript
 import { module } from '@putnami/application';
-import { api, oAuth2 } from '@putnami/application';
+import { api } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 const authModule = module('auth')
   .path('/auth')

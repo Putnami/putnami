@@ -59,8 +59,8 @@ export {
   parseIslandProps,
 } from '../client/island/island-types';
 
-// Re-export cache utilities from @putnami/application for convenience
-export { cache, clearCache, evictCache } from '@putnami/application';
+// Re-export cache utilities from @putnami/application/cache for convenience
+export { cache, clearCache, evictCache } from '@putnami/application/cache';
 
 // Re-export schema primitives from @putnami/runtime for convenience
 export {

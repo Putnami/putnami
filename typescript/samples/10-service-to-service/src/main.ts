@@ -1,4 +1,7 @@
-import { application, api, grpc, http, logger, openapi, platform, proto, redirect } from '@putnami/application';
+import { application, api, http, logger, platform, redirect } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { openapi } from '@putnami/application/openapi';
+import { proto } from '@putnami/application/proto';
 import type { ServiceBinding } from '@putnami/client';
 import { clientGenerator } from '@putnami/client/generator';
 import { useRawConfigSection } from '@putnami/runtime';

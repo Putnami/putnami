@@ -1,8 +1,6 @@
+import type { ClientProtobufDescriptor, ClientSchema } from '@putnami/application';
 import {
-  type ClientProtobufDescriptor,
-  type ClientSchema,
   type ProtoEnumValues,
-  type ProtoFieldMeta,
   CONNECT_ACCEPT_ENCODING_HEADER,
   CONNECT_CONTENT_ENCODING_HEADER,
   CONNECT_PROTOCOL_VERSION,
@@ -14,7 +12,8 @@ import {
   encodeProto,
   ENVELOPE_FLAG_COMPRESSED,
   ENVELOPE_RESERVED_FLAGS,
-} from '@putnami/application';
+} from '@putnami/application/grpc';
+import type { ProtoFieldMeta } from '@putnami/application/proto';
 import { ConnectFrameDecoder, decodeContentEncoding, gunzip, gzip, StreamRelay, writeEnvelope } from './connect-stream';
 import {
   ClientRequestError,

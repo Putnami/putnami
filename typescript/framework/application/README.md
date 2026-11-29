@@ -139,6 +139,7 @@ Comprehensive guides to help you build applications:
 - **[OAuth](doc/oauth.md)** - OAuth2 authentication flows
 - **[Static Files](doc/static-files.md)** - Serving static files with caching
 - **[WebSockets](doc/websockets.md)** - Real-time communication
+- **[Entry Points](doc/entry-points.md)** - The root entry point and the feature subpaths, with the migration table
 - **[API Reference](doc/api-reference.md)** - Complete API documentation
 
 ## API Reference
@@ -187,7 +188,7 @@ const app = application()
 Serve static files with caching and compression.
 
 ```typescript
-import { staticFiles } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 const app = application()
   .use(staticFiles({ prefix: '/assets' }));
@@ -223,8 +224,9 @@ export function GET(ctx: HttpRequestContext) {
 ### OAuth2 Authentication
 
 ```typescript
-import { application, http, oAuth2, unauthorized } from '@putnami/application';
-import { useUser, useOAuthService } from '@putnami/application';
+import { application, http, unauthorized } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
+import { useUser, useOAuthService } from '@putnami/application/oauth';
 
 const app = application()
   .use(http())

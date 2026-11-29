@@ -186,7 +186,8 @@ test it through HTTP:
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { api } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
-import { closeAllDatabases, database, provision, sql } from '@putnami/database';
+import { closeAllDatabases, database, sql } from '@putnami/database';
+import { provision } from '@putnami/database/testing';
 
 describe('users (integration)', () => {
   let db: Awaited<ReturnType<typeof provision>>;

@@ -7,7 +7,8 @@ Use the OAuth2 plugin in `@putnami/application` to enable authentication with ex
 ### Entry point
 
 ```ts
-import { application, http, oAuth2 } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 export const app = () =>
   application()
@@ -123,7 +124,8 @@ oauth:
 
 ```ts
 // src/app/api/profile/get.ts
-import { endpoint, useUser, unauthorized } from '@putnami/application';
+import { endpoint, unauthorized } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   const user = await useUser();
@@ -140,7 +142,8 @@ export default endpoint(async () => {
 
 ```ts
 // src/app/dashboard/loader.ts
-import { useUser, HttpResponse } from '@putnami/application';
+import { HttpResponse } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
@@ -160,7 +163,8 @@ export default loader(async (ctx) => {
 
 ```ts
 // src/app/dashboard/layout.loader.ts
-import { useUser, HttpResponse } from '@putnami/application';
+import { HttpResponse } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 import { loader } from '@putnami/web';
 
 export default loader(async () => {
@@ -180,7 +184,8 @@ export default loader(async () => {
 ```ts
 // src/lib/auth-middleware.ts
 import type { HttpMiddleware } from '@putnami/application';
-import { useUser, unauthorized, forbidden } from '@putnami/application';
+import { unauthorized, forbidden } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export const requireAuth: HttpMiddleware = async (ctx, next) => {
   const user = await useUser();
@@ -231,7 +236,8 @@ For APIs that should return `401` instead of redirecting to login, use `useUser(
 or `accessToken({ redirect: false })` in custom middleware.
 
 ```ts
-import { endpoint, useUser, unauthorized } from '@putnami/application';
+import { endpoint, unauthorized } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   const user = await useUser({ redirect: false });
@@ -247,7 +253,8 @@ export default endpoint(async () => {
 ### Getting the current user
 
 ```ts
-import { endpoint, useUser } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   // Name the claims you read; OAuthUser is described below
@@ -285,7 +292,8 @@ interface OAuthUser {
 For advanced flows, access the active OAuth service with `useOAuthService()`:
 
 ```ts
-import { endpoint, useOAuthService } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { useOAuthService } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   const oauth = useOAuthService();
@@ -300,7 +308,7 @@ export default endpoint(async () => {
 
 ```ts
 // src/lib/get-app-user.ts
-import { useUser } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 import { UserRepository } from '../entities/user';
 
 export async function getAppUser() {
@@ -399,7 +407,8 @@ session:
 ### Accessing tokens
 
 ```ts
-import { accessToken, endpoint } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { accessToken } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   const token = await accessToken();

@@ -1,4 +1,5 @@
-import { OAuthConfig, type Plugin } from '@putnami/application';
+import { type Plugin } from '@putnami/application';
+import { OAuthConfig } from '@putnami/application/oauth';
 import { useConfig } from '@putnami/runtime';
 
 /**

@@ -1,5 +1,6 @@
 import { file } from 'bun';
-import { cache, evictCache, type HttpRequestContext, type RouteHandler } from '@putnami/application';
+import type { HttpRequestContext, RouteHandler } from '@putnami/application';
+import { cache, evictCache } from '@putnami/application/cache';
 import { joinPath } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
 import type { StaticConfig, StaticPathParams } from './static';

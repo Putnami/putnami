@@ -1,4 +1,5 @@
-import { application, api, http, logger, oAuth2, platform, redirect } from '@putnami/application';
+import { application, api, http, logger, platform, redirect } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 import { requireOAuthCredentials } from './oauth-credentials';
 
 export const app = () =>

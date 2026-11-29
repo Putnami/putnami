@@ -30,8 +30,8 @@ stops being a description of the code and becomes its configuration.
 A rebuildable local copy of another domain's facts.
 
 ```ts
-import { Projection } from '@putnami/application';
-import type { ArchitectureImport } from '@putnami/application';
+import { Projection } from '@putnami/application/darc';
+import type { ArchitectureImport } from '@putnami/application/architecture';
 
 const contract = {
   id: 'billing.catalog-prices.v1',
@@ -213,7 +213,7 @@ rather than being found later by a reviewer comparing code with a manifest.
 Register your components and the build records that they exist:
 
 ```ts
-import { DarcPlugin } from '@putnami/application';
+import { DarcPlugin } from '@putnami/application/darc';
 
 app.use(new DarcPlugin('billing-contracts', prices, ingest));
 ```

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
-import { api, staticFiles } from '@putnami/application';
+import { api } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import notifications from '../src/api/notifications/get';
 

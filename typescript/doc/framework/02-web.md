@@ -17,7 +17,8 @@ putnami deps add @putnami/web
 ### Entry point
 
 ```ts
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { react } from '@putnami/web';
 
 export const app = () =>
@@ -315,7 +316,8 @@ export default function DashboardLayout() {
 
 ```ts
 // src/app/dashboard/layout.loader.ts
-import { useUser, HttpResponse } from '@putnami/application';
+import { HttpResponse } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 import { loader } from '@putnami/web';
 
 export default loader(async () => {

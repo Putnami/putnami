@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { type ArchitectureImport, DarcError, DarcPlugin } from '@putnami/application';
+import type { ArchitectureImport } from '@putnami/application/architecture';
+import { DarcError, DarcPlugin } from '@putnami/application/darc';
 import { specTest } from '@putnami/spectest';
 import { fileExists, joinPath } from '@putnami/utils';
 import {

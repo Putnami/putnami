@@ -10,7 +10,8 @@ import {
   relativePath,
 } from '@putnami/utils';
 import type { GenerateResult, Module, Plugin } from '../application';
-import { type DesignBuilder, type DesignEdgeKind, designServiceNode } from '../features/design-graph';
+import { type DesignEdgeKind, designServiceNode } from '../features/design-contract';
+import type { DesignBuilder } from '../features/design-graph';
 import { HttpPlugin } from '../http/http.plugin';
 import type { HttpRequestContext } from '../http/http-context.type';
 import type { HttpMethod } from '../http/http-method.type';

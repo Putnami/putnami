@@ -1,4 +1,5 @@
-import { authenticate, type HttpMiddleware, type Principal } from '@putnami/application';
+import { type HttpMiddleware } from '@putnami/application';
+import { authenticate, type Principal } from '@putnami/application/security';
 import { CALLER_SCOPE, SAMPLE_TENANT, TENANT_HEADER, TENANT_SCOPE, USER_SUBJECTS } from './caller-identity';
 
 /** Header the `catalog-key` credential profile carries. */

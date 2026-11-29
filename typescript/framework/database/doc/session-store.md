@@ -126,7 +126,7 @@ database:
 **Programmatic configuration:**
 
 ```typescript
-import { DatabaseSessionStore } from "@putnami/database";
+import { DatabaseSessionStore } from "@putnami/database/session";
 
 // Use default database
 const store = new DatabaseSessionStore();
@@ -140,7 +140,8 @@ const store = new DatabaseSessionStore("sessions");
 A deployed workload often connects as a runtime role that may read and write rows but not create tables. Ship the `sessions` table as a migration of the workload's datasource, next to `sql()`:
 
 ```typescript
-import { sessionMigrations, sql } from "@putnami/database";
+import { sql } from "@putnami/database";
+import { sessionMigrations } from "@putnami/database/session";
 
 const datasource = { name: "app_sessions", schema: "app_sessions" };
 
@@ -235,7 +236,7 @@ const user = useSession<{
 For direct access to the store (bypassing the session middleware):
 
 ```typescript
-import { DatabaseSessionStore } from "@putnami/database";
+import { DatabaseSessionStore } from "@putnami/database/session";
 
 const store = new DatabaseSessionStore();
 await store.ensureTable(); // Ensure table exists
@@ -324,7 +325,7 @@ Sessions are automatically expired based on TTL:
 Clean up expired sessions manually:
 
 ```typescript
-import { DatabaseSessionStore } from "@putnami/database";
+import { DatabaseSessionStore } from "@putnami/database/session";
 
 const store = new DatabaseSessionStore();
 const deletedCount = await store.cleanup();
@@ -336,7 +337,7 @@ console.log(`Cleaned up ${deletedCount} expired sessions`);
 Set up a scheduled job to clean up expired sessions:
 
 ```typescript
-import { DatabaseSessionStore } from "@putnami/database";
+import { DatabaseSessionStore } from "@putnami/database/session";
 
 const store = new DatabaseSessionStore();
 
@@ -444,7 +445,7 @@ Set up regular cleanup to prevent table bloat:
 
 ```typescript
 // In your application startup
-import { DatabaseSessionStore } from "@putnami/database";
+import { DatabaseSessionStore } from "@putnami/database/session";
 
 const store = new DatabaseSessionStore();
 

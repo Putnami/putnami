@@ -54,7 +54,7 @@ When no user JWT is present (background jobs, cron, service-initiated calls), `t
 
 ```typescript
 import { authInterceptor } from '@putnami/client';
-import { clientToken } from '@putnami/application';
+import { clientToken } from '@putnami/application/oauth';
 
 authInterceptor({
   clientId: 'orders-service',
@@ -179,7 +179,7 @@ import {
   contextInterceptor,
   circuitBreakerInterceptor,
 } from '@putnami/client';
-import { clientToken } from '@putnami/application';
+import { clientToken } from '@putnami/application/oauth';
 
 new UsersClient({
   baseUrl: 'http://users-api:3000',

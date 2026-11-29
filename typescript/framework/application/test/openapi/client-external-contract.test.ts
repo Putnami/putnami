@@ -8,10 +8,10 @@ import {
   type DiscoveredRoute,
   endpoint,
   Env,
-  grpc,
   http,
   MapOf,
 } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
 import { generateOpenApiSpec } from '../../src/openapi/openapi';
 import { openapi } from '../../src/openapi/openapi.plugin';
 import { generateProto } from '../../src/proto/proto';

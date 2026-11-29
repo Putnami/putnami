@@ -6,9 +6,8 @@ import type {
   ClientProtobufDescriptor,
   ClientResiliencePolicy,
   ClientSchema,
-  OpenApiDocument,
-  OpenApiSchema,
 } from '@putnami/application';
+import type { OpenApiDocument, OpenApiSchema } from '@putnami/application/openapi';
 import {
   CLIENT_IR_VERSION,
   type ContentIR,

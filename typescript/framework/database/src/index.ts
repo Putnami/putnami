@@ -1,3 +1,7 @@
+// The root entry point holds the default path of a database workload. The
+// test provider (`@putnami/database/testing`) and the database session store
+// (`@putnami/database/session`) live on subpaths, so a serving workload that
+// does not use them does not load them.
 export type {
   InferPrimitive,
   InferSchema,
@@ -47,7 +51,6 @@ export * from './postgres/config';
 export * from './repository/query-builder';
 export * from './repository/repository';
 export { declaredRepositoryToken, provideRepository, repositoryToken } from './repository/repository-di';
-export * from './session';
 export type {
   ReservedSqlClient,
   SqlClient,
@@ -61,13 +64,6 @@ export type {
 } from './sql-client';
 export * from './sql.plugin';
 export * from './table';
-export {
-  ENV_TEST_BINDING,
-  type ProvisionOptions,
-  type ProvisionResult,
-  provision,
-  TestProviderSkip,
-} from './test-provider';
 export {
   commit,
   rollback,

@@ -2,6 +2,13 @@
 
 HTTP application framework with routing, middleware, DI, and plugin lifecycle.
 
+The root entry point holds the default path. Optional features are on subpaths:
+`/openapi`, `/grpc`, `/proto`, `/oauth`, `/security`, `/static`, `/cache`,
+`/capabilities`, `/features`, `/darc`, `/architecture`, `/contracts`,
+`/http-routes`, `/testing`, `/conformance` (for example
+`import { openapi } from '@putnami/application/openapi'`). See
+`doc/entry-points.md` for the full table.
+
 ## Application Composition
 
 ```ts

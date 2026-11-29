@@ -1,5 +1,6 @@
 import { analytics } from '@putnami/analytics';
-import { application, config, logger, openapi, platform, type Plugin } from '@putnami/application';
+import { application, config, logger, platform, type Plugin } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { provideRepository, repositoryToken, sql, sqlSourceInline } from '@putnami/database';
 import { events } from '@putnami/events';
 import type { MigrationContributor } from '@putnami/migration';

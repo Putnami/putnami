@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
-import { api, buildDesignGraph, module, type Plugin } from '@putnami/application';
+import { api, module, type Plugin } from '@putnami/application';
+import { buildDesignGraph } from '@putnami/application/features';
 import { provideRepository, repositoryToken, sqlSourceInline } from '@putnami/database';
 import { events } from '@putnami/events';
 import type { MigrationContributor } from '@putnami/migration';

@@ -26,7 +26,8 @@ mock.module('@putnami/utils', () => {
   };
 });
 
-const { buildDesignGraph, module: appModule, serializeDesignGraph } = await import('@putnami/application');
+const { module: appModule } = await import('@putnami/application');
+const { buildDesignGraph, serializeDesignGraph } = await import('@putnami/application/features');
 const { sql } = await import('../src/sql.plugin');
 const { provideRepository, repositoryToken } = await import('../src/repository/repository-di');
 const { sqlSourceInline } = await import('../src/migrations');

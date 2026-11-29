@@ -4,10 +4,8 @@ import {
   type HttpMiddleware,
   RateLimitMiddleware,
   type RateLimitOptions,
-  SecurityMiddleware,
-  type SecurityGuard,
-  type SecurityOptions,
 } from '@putnami/application';
+import { SecurityMiddleware, type SecurityGuard, type SecurityOptions } from '@putnami/application/security';
 import { normalizeClientSecurity } from '../shared/security-builder';
 import type { ClientSecurityRequirement } from '../shared/security.types';
 

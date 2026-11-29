@@ -14,7 +14,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { type Application, HttpPlugin, application, http, staticFiles } from '@putnami/application';
+import { type Application, HttpPlugin, application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { fileExists, joinPath } from '@putnami/utils';
 import { ReactPlugin, react, revalidateTag } from '@putnami/web';
 import { statusLabel, statusOf } from '../src/lib/support/catalog';

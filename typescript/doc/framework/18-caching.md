@@ -209,8 +209,8 @@ import {
   setCacheStorage,
   InMemoryCacheStorage,
   DiskCacheStorage,
-  LayeredCacheStorage
-} from '@putnami/application';
+  LayeredCacheStorage,
+} from '@putnami/application/cache';
 
 // Memory only (no persistence)
 setCacheStorage(new InMemoryCacheStorage());

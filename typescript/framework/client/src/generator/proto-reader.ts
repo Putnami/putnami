@@ -1,4 +1,4 @@
-import type { ProtoDocument, RpcMethodMeta } from '@putnami/application';
+import type { ProtoDocument, RpcMethodMeta } from '@putnami/application/proto';
 import { CLIENT_IR_VERSION, type FieldIR, type MethodIR, type ServiceIR, type SpecIR } from './ir.type';
 import { computeSpecHash, snakeToCamel, toCamelCase } from './string-utils';
 

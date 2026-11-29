@@ -18,7 +18,7 @@
  * and restating them here would be a second, unreviewable copy. This mirrors the
  * Go precedent in `sites/telemetry.putnami.dev/darc.go`.
  */
-import type { ArchitectureImport, Consistency, Transport } from '@putnami/application';
+import type { ArchitectureImport, Consistency, Transport } from '@putnami/application/architecture';
 import { DOCUMENTATION_TREE_CONTRACT } from './documentation-tree';
 
 /**

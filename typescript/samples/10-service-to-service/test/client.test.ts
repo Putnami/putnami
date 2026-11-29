@@ -1,10 +1,5 @@
-import {
-  type Application,
-  type ClientProtobufDescriptor,
-  application,
-  decodeProto,
-  encodeProto,
-} from '@putnami/application';
+import { type Application, type ClientProtobufDescriptor, application } from '@putnami/application';
+import { decodeProto, encodeProto } from '@putnami/application/grpc';
 import { CredentialRegistryClosedError, protoMetaFromDescriptor } from '@putnami/client';
 import { generateTypeScriptClient, readOpenApiSource } from '@putnami/client/generator';
 import { resetConfigLoader } from '@putnami/runtime';

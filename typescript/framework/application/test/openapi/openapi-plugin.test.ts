@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { application, api, Email, endpoint, grpc, http, Optional, proto, Stream, Uuid } from '@putnami/application';
+import { application, api, Email, endpoint, http, Optional, Stream, Uuid } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { proto } from '@putnami/application/proto';
 import {
   fileExists,
   getProjectRoot,

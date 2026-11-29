@@ -2,19 +2,10 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import {
-  api,
-  application,
-  Constrained,
-  endpoint,
-  grpc,
-  http,
-  Int,
-  IntWidth,
-  openapi,
-  proto,
-  Stream,
-} from '@putnami/application';
+import { api, application, Constrained, endpoint, http, Int, IntWidth, Stream } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { openapi } from '@putnami/application/openapi';
+import { proto } from '@putnami/application/proto';
 import { NotFoundException, OneOf, resetConfigLoader } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { readOpenApiSource } from '../../src/generator/openapi-reader';

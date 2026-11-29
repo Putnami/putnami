@@ -30,8 +30,6 @@ import {
 import { getProjectRoot } from '@putnami/utils';
 import { markStartupFailureLogged } from './app-bootstrap';
 import { runBundledStartGuard } from '../bundled/start-guard';
-import { emitDesignGraph } from '../features/design-graph';
-import { createCapabilitiesProducer, invalidateCapabilityManifest } from '../capabilities/capabilities.producer';
 import { propagateBuildOptions, runGenerate, runPostGenerate } from './app-build';
 import { buildAppContainerContext } from './app-container';
 import { closeContainerContext, runShutdownHooks, stopPlugins } from './app-shutdown';
@@ -261,6 +259,11 @@ export class Application extends Module {
     const plugins = this.collectPlugins();
     const publishCapabilityManifest = options?.publishCapabilityManifest !== false;
     const publishDesignGraph = options?.publishDesignGraph ?? publishCapabilityManifest;
+    // The capability producer and the design graph are build-only: loaded here,
+    // never on the serving path, so a running workload does not carry them.
+    const { createCapabilitiesProducer, invalidateCapabilityManifest } = await import(
+      '../capabilities/capabilities.producer'
+    );
     if (publishCapabilityManifest) {
       // Invalidate first and publish last: no failed/partial generate pass can
       // leave a stale capability manifest that appears to describe this build.
@@ -299,7 +302,10 @@ export class Application extends Module {
     result.httpRoutes.push(...(postResult.httpRoutes ?? []));
     Object.assign(result.assets, capabilityResult?.assets);
     Object.assign(result.exports, capabilityResult?.exports);
-    if (publishDesignGraph) await emitDesignGraph(this);
+    if (publishDesignGraph) {
+      const { emitDesignGraph } = await import('../features/design-graph');
+      await emitDesignGraph(this);
+    }
     return result;
   }
 

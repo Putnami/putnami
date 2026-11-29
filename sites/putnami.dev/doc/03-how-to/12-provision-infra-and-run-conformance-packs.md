@@ -79,7 +79,7 @@ await sql`SELECT 1`;
 A suite that creates its own isolated databases with the test provider can name the datasources it uses, so it does not pay for every datasource in the binding. The provider then sets up only those, and the binding it returns carries only them:
 
 ```ts
-import { provision } from '@putnami/database';
+import { provision } from '@putnami/database/testing';
 import * as sqlModule from '../src/.gen/src/.sql.gen'; // generated migration sources
 
 const db = await provision({ sources: Object.values(sqlModule), datasources: ['default'] });

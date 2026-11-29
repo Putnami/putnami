@@ -1,19 +1,17 @@
 import {
-  type Claims,
   type HttpRequestContext,
   HttpResponse,
   isRequestStop,
   recordRequestError,
   requestEnded,
   type RequestEnd,
-  resolveRoles,
-  resolveScopes,
   CSP_NONCE_CONTEXT_KEY,
   CSRF_TOKEN_CONTEXT_KEY,
   type RouteHandler,
   SHARED_CACHE_CONTEXT_KEY,
   startTelemetrySpan,
 } from '@putnami/application';
+import { type Claims, resolveRoles, resolveScopes } from '@putnami/application/security';
 import { HttpException, type Logger, shouldExposeErrorStack, useConfig, useContext, useLogger } from '@putnami/runtime';
 import type { ClientSecurityContext } from '../shared/security.types';
 import React, { type ReactElement, type ReactNode } from 'react';

@@ -1,12 +1,11 @@
 import {
   buildCacheControl,
-  cache,
   computeETag,
-  evictCache,
   type HttpRequestContext,
   HttpResponse,
   type RouteHandler,
 } from '@putnami/application';
+import { cache, evictCache } from '@putnami/application/cache';
 import type { EvictPattern } from './action';
 import type { LoaderCacheOptions } from './loader';
 import type { PageCacheOptions } from './page';

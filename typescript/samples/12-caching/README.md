@@ -4,7 +4,7 @@ Application-level and HTTP-level caching strategies, built on the framework cach
 
 ## Features
 
-- **Application-level cache**: the framework cache from `@putnami/application` (`getCacheStorage`, `evictCache`, `clearCache`) with TTL and pattern-based eviction
+- **Application-level cache**: the framework cache from `@putnami/application/cache` (`getCacheStorage`, `evictCache`, `clearCache`) with TTL and pattern-based eviction
 - **HTTP-level cache**: `Cache-Control` headers and `ETag` / `304 Not Modified` support
 - Cache hit/miss statistics
 - Admin endpoint for cache management — **demo-only and unauthenticated** so the sample runs standalone. The `GET`/`DELETE /admin` routes (especially the destructive cache eviction) must be gated with `.secure()` in a real application.

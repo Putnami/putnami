@@ -2,17 +2,9 @@ import { afterEach, describe, expect } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import {
-  apiKeyStrategy,
-  application,
-  api,
-  authenticate,
-  ByteStream,
-  endpoint,
-  http,
-  openapi,
-  Stream,
-} from '@putnami/application';
+import { application, api, ByteStream, endpoint, http, Stream } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
+import { apiKeyStrategy, authenticate } from '@putnami/application/security';
 import { resetConfigLoader, type Type } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { readOpenApiSource } from '../../src/generator/openapi-reader';

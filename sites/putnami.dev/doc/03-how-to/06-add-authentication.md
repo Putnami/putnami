@@ -9,7 +9,8 @@ You will add OAuth2 login and protect one route using `@putnami/application`.
 Update your app entry, for example `apps/web/src/main.ts`:
 
 ```ts
-import { application, http, oAuth2 } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 export const app = () =>
   application()
@@ -39,7 +40,8 @@ oauth:
 Create `apps/web/src/app/me/get.ts`:
 
 ```ts
-import { endpoint, useUser, HttpResponse } from '@putnami/application';
+import { endpoint, HttpResponse } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export default endpoint(async () => {
   const user = await useUser();

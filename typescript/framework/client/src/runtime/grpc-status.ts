@@ -23,7 +23,7 @@ import {
   MAX_CONNECT_TIMEOUT_MS,
   parseConnectErrorBody,
   parseEndStreamResponse,
-} from '@putnami/application';
+} from '@putnami/application/grpc';
 
 /** Canonical gRPC status codes (`google.rpc.Code`). */
 export const GrpcStatus = {

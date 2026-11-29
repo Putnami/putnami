@@ -14,7 +14,7 @@ import { readEnvelope } from './proto-codec';
  *
  * @example
  * ```typescript
- * import { createGrpcTestClient } from '@putnami/application';
+ * import { createGrpcTestClient } from '@putnami/application/testing';
  *
  * const client = createGrpcTestClient({
  *   baseUrl: `http://localhost:${server.port}`,

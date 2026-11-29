@@ -12,7 +12,7 @@ import {
   InMemoryCacheStorage,
   LayeredCacheStorage,
   setCacheStorage,
-} from '../../src';
+} from '../../src/cache';
 
 describe('Fluent Cache API', () => {
   beforeEach(() => {

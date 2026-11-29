@@ -28,7 +28,8 @@ putnami deps add @putnami/client
 Declare the provider identity and generate its client from the same API:
 
 ```typescript
-import { application, http, api, openapi } from '@putnami/application';
+import { application, http, api } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { clientGenerator } from '@putnami/client/generator';
 
 const app = application()

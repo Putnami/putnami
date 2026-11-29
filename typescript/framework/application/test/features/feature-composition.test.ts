@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   api,
-  buildDesignGraph,
   composeModules,
   type DesignBuilder,
   type DesignContributor,
@@ -12,6 +11,7 @@ import {
   type Module,
   type Plugin,
 } from '../../src';
+import { buildDesignGraph } from '../../src/features';
 
 const applicationRoot = join(import.meta.dir, '..', '..');
 const routeModule = join(applicationRoot, 'src', 'api', 'route', 'index.ts');

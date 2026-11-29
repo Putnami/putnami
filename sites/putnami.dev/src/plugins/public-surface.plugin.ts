@@ -12,7 +12,7 @@
  *
  * - `@putnami/application` typed API routes scanned from `src/api/`
  *   (`/llms.txt`, `/dl/{artifact}`, `/doc-markdown`);
- * - `@putnami/application` staticFiles, from the files present in the SOURCE
+ * - `@putnami/application/static` staticFiles, from the files present in the SOURCE
  *   `public/` folder at generate time — `/favicon.ico`, `/robots.txt`,
  *   `/assets/`, `/fonts/`, plus `/schemas/`, whose dev mirror is written
  *   synchronously by the schemas plugin before the staticFiles plugin scans.

@@ -1,5 +1,5 @@
 import { describe, expect } from 'bun:test';
-import type { OpenApiDocument } from '@putnami/application';
+import type { OpenApiDocument } from '@putnami/application/openapi';
 import { specTest } from '@putnami/runtime/spectest';
 import { readOpenApiSpecWithOptions } from '../../src/generator/openapi-reader';
 import { generateTypeScriptClient } from '../../src/generator/ts/ts-generator';

@@ -1,4 +1,5 @@
-import { encodeProto, type ProtoFieldMeta } from '@putnami/application';
+import { encodeProto } from '@putnami/application/grpc';
+import type { ProtoFieldMeta } from '@putnami/application/proto';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { ConnectTransport } from '../../src/runtime/connect-transport';
 import { ClientError } from '../../src/runtime/errors';

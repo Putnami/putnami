@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import {
   application,
-  cache,
-  clearCache,
   CSP_NONCE_CONTEXT_KEY,
   type CsrfOptions,
   type HttpMiddleware,
@@ -12,6 +10,7 @@ import {
   redirect,
   type RouteHandlerResult,
 } from '@putnami/application';
+import { cache, clearCache } from '@putnami/application/cache';
 import { resolve } from 'node:path';
 import React from 'react';
 import { nativeEndpoints, type RegisteredRoute } from '../../../application/src/http/native-endpoints';

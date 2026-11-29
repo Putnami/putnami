@@ -95,7 +95,7 @@ function gzipLiterals(source: string): string[] {
 
 /**
  * Type-check a generated loader the way a workload's `build~types` does: against
- * the real `StaticPlugin` declaration, which `@putnami/application` resolves to.
+ * the real `StaticPlugin` declaration, which `@putnami/application/static` resolves to.
  * The loader is served from memory; only its own diagnostics are returned.
  */
 function typeCheckLoader(source: string): string[] {
@@ -109,7 +109,7 @@ function typeCheckLoader(source: string): string[] {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    paths: { '@putnami/application': [join(import.meta.dir, '..', '..', 'src', 'static', 'static.plugin.ts')] },
+    paths: { '@putnami/application/static': [join(import.meta.dir, '..', '..', 'src', 'static', 'static.plugin.ts')] },
   };
   const host = ts.createCompilerHost(options);
   const readFile = host.getSourceFile.bind(host);

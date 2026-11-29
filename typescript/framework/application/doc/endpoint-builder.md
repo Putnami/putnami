@@ -670,7 +670,8 @@ Handlers that return a `HttpResponse` or a plain string bypass content negotiati
 Routes defined with `endpoint()` are automatically discoverable. Add the `openapi()` plugin next to `api()` to generate a complete OpenAPI 3.0.3 specification with zero extra annotations; after warmup, `spec()` returns it:
 
 ```typescript
-import { api, application, openapi } from '@putnami/application';
+import { api, application } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 
 const openapiPlugin = openapi({
   title: 'My API',

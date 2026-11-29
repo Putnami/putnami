@@ -2,11 +2,11 @@ import React, { Suspense, use } from 'react';
 import { describe, expect, it } from 'bun:test';
 import {
   CacheMiddleware,
-  clearCache,
   CSP_NONCE_CONTEXT_KEY,
   type HttpRequestContext,
   type HttpResponse,
 } from '@putnami/application';
+import { clearCache } from '@putnami/application/cache';
 import { specTest } from '@putnami/runtime/spectest';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { runInContext } from '../../../runtime/src/context/context.utils';

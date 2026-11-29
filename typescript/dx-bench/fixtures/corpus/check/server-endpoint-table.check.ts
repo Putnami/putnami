@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from 'bun:test';
-import { closeAllDatabases, database, provision } from '@putnami/database';
+import { closeAllDatabases, database } from '@putnami/database';
+import { provision } from '@putnami/database/testing';
 import { checks, type ServedApp, serveApp } from './harness';
 
 interface Note {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { OpenApiDocument } from '@putnami/application';
+import type { OpenApiDocument } from '@putnami/application/openapi';
 import type { SpecIR } from '../../src/generator/ir.type';
 import { readOpenApiSpec } from '../../src/generator/openapi-reader';
 

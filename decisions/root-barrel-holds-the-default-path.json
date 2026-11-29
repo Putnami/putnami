@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "root-barrel-holds-the-default-path",
+  "statement": "a TypeScript framework package's root entry point exports only its default path; an optional feature lives on its own package subpath, so an application that does not use it does not load its code",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

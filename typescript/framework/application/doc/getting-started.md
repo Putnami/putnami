@@ -21,7 +21,8 @@ putnami deps add @putnami/application
 Create `src/main.ts`:
 
 ```typescript
-import { application, http, api, staticFiles } from '@putnami/application';
+import { application, http, api } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 export const app = () => application()
   .use(http({ port: 3000 }))

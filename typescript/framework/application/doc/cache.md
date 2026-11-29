@@ -14,7 +14,7 @@ When reading, the cache checks L1 first. On a miss, it checks L2 and automatical
 ## Quick Start
 
 ```typescript
-import { cache, evictCache, clearCache } from '@putnami/application';
+import { cache, evictCache, clearCache } from '@putnami/application/cache';
 
 // Cache expensive computation
 const result = await cache('compute')
@@ -39,7 +39,7 @@ await clearCache();
 Creates a cache builder with the given namespace.
 
 ```typescript
-import { cache } from '@putnami/application';
+import { cache } from '@putnami/application/cache';
 
 const builder = cache('users');
 ```
@@ -92,7 +92,7 @@ const user = await cache('users')
 Evicts all cache entries matching a glob pattern. Returns the number of evicted entries.
 
 ```typescript
-import { evictCache } from '@putnami/application';
+import { evictCache } from '@putnami/application/cache';
 
 // Evict specific key
 await evictCache('users:123');
@@ -109,7 +109,7 @@ await evictCache('loader:*');
 Clears all cache entries across all layers.
 
 ```typescript
-import { clearCache } from '@putnami/application';
+import { clearCache } from '@putnami/application/cache';
 
 await clearCache();
 ```
@@ -137,7 +137,7 @@ Old cache versions are automatically evicted (keeping the last 5 versions).
 Fast, volatile storage. Best for frequently accessed data that can be recomputed.
 
 ```typescript
-import { InMemoryCacheStorage, setCacheStorage } from '@putnami/application';
+import { InMemoryCacheStorage, setCacheStorage } from '@putnami/application/cache';
 
 setCacheStorage(new InMemoryCacheStorage());
 ```
@@ -147,7 +147,7 @@ setCacheStorage(new InMemoryCacheStorage());
 Persistent file-based storage. Survives restarts but slower than memory.
 
 ```typescript
-import { DiskCacheStorage, setCacheStorage } from '@putnami/application';
+import { DiskCacheStorage, setCacheStorage } from '@putnami/application/cache';
 
 setCacheStorage(new DiskCacheStorage('app'));
 ```
@@ -167,8 +167,8 @@ import {
   LayeredCacheStorage,
   InMemoryCacheStorage,
   DiskCacheStorage,
-  setCacheStorage
-} from '@putnami/application';
+  setCacheStorage,
+} from '@putnami/application/cache';
 
 setCacheStorage(new LayeredCacheStorage([
   new InMemoryCacheStorage(),  // L1: fast, volatile
@@ -187,7 +187,7 @@ setCacheStorage(new LayeredCacheStorage([
 Implement the `CacheStorage` interface for custom backends (Redis, Memcached, etc.):
 
 ```typescript
-import type { CacheStorage, CacheEntry } from '@putnami/application';
+import type { CacheStorage, CacheEntry } from '@putnami/application/cache';
 
 class RedisCacheStorage implements CacheStorage {
   async get<T>(key: string): Promise<CacheEntry<T> | undefined> {

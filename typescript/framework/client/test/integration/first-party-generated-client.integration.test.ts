@@ -2,19 +2,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import {
-  apiKeyStrategy,
-  application,
-  api,
-  authenticate,
-  endpoint,
-  getCollector,
-  http,
-  Int,
-  openapi,
-  Stream,
-  telemetry,
-} from '@putnami/application';
+import { application, api, endpoint, getCollector, http, Int, Stream, telemetry } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
+import { apiKeyStrategy, authenticate } from '@putnami/application/security';
 import {
   ConflictException,
   NotFoundException,

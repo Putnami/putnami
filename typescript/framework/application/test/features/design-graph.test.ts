@@ -4,7 +4,6 @@ import { Config, type ConfigContributor, named, provide } from '@putnami/runtime
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  buildDesignGraph,
   type DesignBuilder,
   type DesignContributor,
   type DesignDelegate,
@@ -15,11 +14,10 @@ import {
   isSourceScopedDesignContributor,
   module,
   type Plugin,
-  serializeDesignGraph,
   type SourceScopedDesignContributor,
   type TestContributor,
-  validateDesignGraph,
 } from '../../src';
+import { buildDesignGraph, serializeDesignGraph, validateDesignGraph } from '../../src/features';
 
 const SHARED_DESIGN_FIXTURE = join(
   import.meta.dir,

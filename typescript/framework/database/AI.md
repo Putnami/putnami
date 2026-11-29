@@ -142,7 +142,7 @@ reads) into isolated, migrated databases per named datasource, on the Postgres
 server the binding names (see the end of this section for who starts it).
 
 ```ts
-import { provision, TestProviderSkip } from '@putnami/database';
+import { provision, TestProviderSkip } from '@putnami/database/testing';
 let db: Awaited<ReturnType<typeof provision>>;
 beforeAll(async () => {
   try {

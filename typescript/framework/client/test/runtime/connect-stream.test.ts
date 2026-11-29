@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createEnvelope } from '@putnami/application';
+import { createEnvelope } from '@putnami/application/grpc';
 import {
   advertisesGzip,
   ConnectFrameDecoder,

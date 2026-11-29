@@ -25,7 +25,8 @@ fixture-backed OpenAPI→IR mapping rules.
 Add `clientGenerator()` to the provider application after the API spec plugins:
 
 ```typescript
-import { application, http, api, endpoint, openapi } from '@putnami/application';
+import { application, http, api, endpoint } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { clientGenerator } from '@putnami/client/generator';
 
 const usersApi = api({
@@ -369,7 +370,7 @@ Parses an OpenAPI document into the generator IR. Returns `undefined` if the spe
 
 ### `readProtoSpec(doc): SpecIR | undefined`
 
-Parses a Proto document (from `@putnami/application`'s proto plugin) into the generator IR.
+Parses a Proto document (from the proto plugin of `@putnami/application/proto`) into the generator IR.
 
 ## Intermediate Representation (IR)
 

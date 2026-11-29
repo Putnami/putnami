@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { cache, clearCache, HttpResponse } from '@putnami/application';
+import { HttpResponse } from '@putnami/application';
+import { cache, clearCache } from '@putnami/application/cache';
 import {
   buildJsonResponseWithCache,
   evictPatterns,

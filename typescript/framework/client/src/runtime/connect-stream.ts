@@ -1,4 +1,4 @@
-import { ENVELOPE_FLAG_END_STREAM, ENVELOPE_HEADER_BYTES, readEnvelope } from '@putnami/application';
+import { ENVELOPE_FLAG_END_STREAM, ENVELOPE_HEADER_BYTES, readEnvelope } from '@putnami/application/grpc';
 import { ClientResponseContractError, ClientResponseSizeError } from './errors';
 import type { ResponseCapContext } from './response-cap';
 import type { StreamObserver } from './stream.type';
@@ -17,7 +17,7 @@ import type { StreamObserver } from './stream.type';
  * `connect-protocol`, the module the provider reads them from as well.
  */
 
-export { ENVELOPE_FLAG_COMPRESSED, ENVELOPE_FLAG_END_STREAM } from '@putnami/application';
+export { ENVELOPE_FLAG_COMPRESSED, ENVELOPE_FLAG_END_STREAM } from '@putnami/application/grpc';
 
 /** Frame a payload as an `Enveloped-Message`. */
 export function writeEnvelope(flags: number, payload: Uint8Array): Uint8Array {

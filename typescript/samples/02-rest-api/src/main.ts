@@ -1,4 +1,5 @@
-import { application, api, http, logger, openapi, platform, redirect } from '@putnami/application';
+import { application, api, http, logger, platform, redirect } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 
 export const app = () =>
   application()

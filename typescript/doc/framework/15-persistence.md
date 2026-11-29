@@ -261,7 +261,8 @@ under `.gen/migration-bundle/` from the sources your plugins contribute: run
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { api } from '@putnami/application';
-import { provision, sql } from '@putnami/database';
+import { sql } from '@putnami/database';
+import { provision } from '@putnami/database/testing';
 
 let db: Awaited<ReturnType<typeof provision>>;
 let testApp: TestApp;

@@ -13,7 +13,7 @@ Start a delivery plan from the recipe whose intention matches the request, and n
 - Primitives:
   - `@putnami/application: api({ client: { service, credentials } })`
   - `@putnami/application: endpoint().secure({ scopes })`
-  - `@putnami/application: authenticate({ anyOf })`
+  - `@putnami/application/security: authenticate({ anyOf })`
   - `generated client: registerItemsClient(app), resolved with endpoint().inject()`
 - Replaces:
   - A hand-written client class that sets the Authorization header itself
@@ -25,7 +25,7 @@ Start a delivery plan from the recipe whose intention matches the request, and n
 - Sample: `typescript/samples/10-service-to-service`
 - Since: `0.0.0-20260917065345-3cc91b658`
 - Primitives:
-  - `@putnami/application: openapi()`
+  - `@putnami/application/openapi: openapi()`
   - `@putnami/client/generator: clientGenerator(), with the contract committed at schema/openapi.json`
   - `client project putnami.json: generatedFrom { service, language: "ts" }; the package name comes from the client's package.json`
   - `putnami client-generate, or any build, test or lint of the client project`

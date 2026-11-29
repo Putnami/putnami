@@ -173,7 +173,8 @@ export default layout().render(function DashboardLayout() {
 ```ts
 // src/app/dashboard/layout.loader.ts
 import { loader } from '@putnami/web';
-import { useUser, HttpResponse } from '@putnami/application';
+import { HttpResponse } from '@putnami/application';
+import { useUser } from '@putnami/application/oauth';
 
 export default loader(async (ctx) => {
   const user = await useUser();

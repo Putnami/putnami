@@ -5,7 +5,8 @@ Use the `staticFiles()` plugin to serve static assets like images, CSS, JavaScri
 ## Basic setup
 
 ```ts
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 export const app = () =>
   application()
@@ -152,7 +153,8 @@ cache key reads; a scan root anywhere else fails the build and names where to
 move it.
 
 ```ts
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 export const app = () =>
   application()
@@ -207,7 +209,8 @@ Assets generated during build (like compiled CSS or bundled JS) are typically pl
 When using `@putnami/web`, static files work alongside SSR:
 
 ```ts
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 import { react } from '@putnami/web';
 
 export const app = () =>

@@ -11,7 +11,7 @@ import type {
 import { provide as createRegistration, tokenName } from '@putnami/runtime';
 import type { Promisable } from '@putnami/utils';
 import { getExternalCaller, getProjectRoot } from '@putnami/utils';
-import type { DeclaredFeature, FeatureComposition, FeatureDefinition } from '../features/design-graph';
+import type { DeclaredFeature, FeatureComposition, FeatureDefinition } from '../features/design-contract';
 import type { SecurityGuard, SecurityOptions } from '../security/security.types';
 import type { BuildOptions, Plugin } from './module.types';
 

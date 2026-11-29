@@ -1,4 +1,5 @@
-import { endpoint, accessToken, useOAuthService } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { accessToken, useOAuthService } from '@putnami/application/oauth';
 
 // GET /auth/session — Inspect the current session (works for both authenticated and anonymous)
 // accessToken({ redirect: false }) retrieves the token without redirecting unauthenticated users

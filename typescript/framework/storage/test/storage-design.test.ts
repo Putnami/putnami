@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it } from 'bun:test';
-import { buildDesignGraph, module } from '@putnami/application';
+import { module } from '@putnami/application';
+import { buildDesignGraph } from '@putnami/application/features';
 import { bucketRegistry } from '../src/bucket/bucket.registry';
 import { BUCKET_MARKER } from '../src/bucket/bucket.types';
 import { storagePlugin } from '../src/storage.plugin';

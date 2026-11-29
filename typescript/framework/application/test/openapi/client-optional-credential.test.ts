@@ -1,6 +1,7 @@
 import { describe, expect } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { api, application, endpoint, http, type HttpMiddleware, type SecurityOptions } from '@putnami/application';
+import { api, application, endpoint, http, type HttpMiddleware } from '@putnami/application';
+import type { SecurityOptions } from '@putnami/application/security';
 import { generateOpenApiSpec } from '../../src/openapi/openapi';
 import { SecurityMiddleware } from '../../src/security/security.middleware';
 import type { HttpRequestContext } from '../../src/http/http-context.type';

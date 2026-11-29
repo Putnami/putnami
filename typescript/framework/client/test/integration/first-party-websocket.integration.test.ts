@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import {
-  api,
-  apiKeyStrategy,
-  application,
-  authenticate,
-  endpoint,
-  http,
-  openapi,
-  SERVICE_WEBSOCKET_SUBPROTOCOL,
-} from '@putnami/application';
+import { api, application, endpoint, http, SERVICE_WEBSOCKET_SUBPROTOCOL } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
+import { apiKeyStrategy, authenticate } from '@putnami/application/security';
 import type { ClientContractOperation, ClientResiliencePolicy } from '@putnami/application';
 import { NotFoundException, OneOf, resetConfigLoader, Stream } from '@putnami/runtime';
 import { BaseClient } from '../../src/runtime/base-client';

@@ -1,4 +1,4 @@
-import { clearCache, evictCache, getCacheStorage } from '@putnami/application';
+import { clearCache, evictCache, getCacheStorage } from '@putnami/application/cache';
 import { beforeEach, describe, expect, it } from 'bun:test';
 import { metrics } from '../src/metrics';
 

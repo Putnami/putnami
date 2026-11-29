@@ -14,7 +14,9 @@ Two plugins work together:
 ## Quick start
 
 ```typescript
-import { application, api, http, proto, grpc } from '@putnami/application';
+import { application, api, http } from '@putnami/application';
+import { grpc } from '@putnami/application/grpc';
+import { proto } from '@putnami/application/proto';
 
 const app = application()
   .use(http({ port: 3000 }))

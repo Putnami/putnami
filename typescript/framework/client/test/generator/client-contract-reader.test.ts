@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Constrained, Default, MapOf, Max, Min, type OpenApiDocument, generateOpenApiSpec } from '@putnami/application';
+import { Constrained, Default, MapOf, Max, Min } from '@putnami/application';
+import { type OpenApiDocument, generateOpenApiSpec } from '@putnami/application/openapi';
 import { specTest } from '@putnami/runtime/spectest';
 import {
   CLIENT_CONTRACT_DIAGNOSTIC_CODES,

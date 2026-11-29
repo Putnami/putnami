@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ProtoDocument } from '@putnami/application';
+import type { ProtoDocument } from '@putnami/application/proto';
 import { readProtoSpec } from '../../src/generator/proto-reader';
 
 function makeProtoDoc(overrides?: Partial<ProtoDocument>): ProtoDocument {

@@ -35,7 +35,8 @@
  * fail the inventory with `http_routes.duplicate_route`.
  */
 import { createHash } from 'node:crypto';
-import { HttpPlugin, HttpResponse, type Module, type Plugin, publicFolder, StaticConfig } from '@putnami/application';
+import { HttpPlugin, HttpResponse, type Module, type Plugin } from '@putnami/application';
+import { publicFolder, StaticConfig } from '@putnami/application/static';
 import { useConfig } from '@putnami/runtime';
 import { fileExists, joinPath } from '@putnami/utils';
 

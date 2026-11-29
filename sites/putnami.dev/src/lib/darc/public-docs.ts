@@ -23,7 +23,7 @@
  * The clock is injectable because a freshness verdict measured against the wall
  * clock would make a test's outcome depend on when it ran.
  */
-import { type DarcComponent, type DarcRecord, Reference, Snapshot } from '@putnami/application';
+import { type DarcComponent, type DarcRecord, Reference, Snapshot } from '@putnami/application/darc';
 import { getWorkspaceRoot } from '@putnami/utils';
 import {
   APPLICATION_RUNTIME_FACT,

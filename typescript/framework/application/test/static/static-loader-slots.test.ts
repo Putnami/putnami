@@ -32,7 +32,7 @@ const originalProjectRoot = process.env['PUTNAMI_PROJECT_ROOT'];
 const temporaryRoots: string[] = [];
 
 const MAIN = `import { resolve } from 'node:path';
-import { application, http, StaticPlugin, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application'; import { StaticPlugin, staticFiles } from '@putnami/application/static';
 
 export const single = () => application().use(http({ port: 0 })).use(staticFiles());
 

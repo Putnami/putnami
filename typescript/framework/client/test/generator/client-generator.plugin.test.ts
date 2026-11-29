@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { api, application, endpoint, module, openapi } from '@putnami/application';
+import { api, application, endpoint, module } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 import { specTest } from '@putnami/runtime/spectest';
 import { getCurrentProject, getProjectRoot, readFileContent } from '@putnami/utils';
 import { ClientGeneratorPlugin, clientGenerator } from '../../src/generator/client-generator.plugin';

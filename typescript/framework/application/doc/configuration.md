@@ -127,7 +127,8 @@ api({
 `api()` takes no OpenAPI option: add the `openapi()` plugin next to it. During the build it writes the spec to `schema/openapi.json` (`output: false` keeps it in `.gen/schema/openapi.json`):
 
 ```typescript
-import { api, application, openapi } from '@putnami/application';
+import { api, application } from '@putnami/application';
+import { openapi } from '@putnami/application/openapi';
 
 application()
   .use(api())
@@ -157,7 +158,7 @@ api:
 The static files plugin serves files from a directory. It uses shared settings from `PutnamiConfig` (`publicFolder`, `skipLoading`) and static-specific settings from `StaticConfig` at the `putnami.static` YAML path.
 
 ```typescript
-import { staticFiles } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 export const app = () => application().use(
   staticFiles({
@@ -272,7 +273,7 @@ packages/my-module/
 The OAuth plugin handles OAuth2 authentication flows:
 
 ```typescript
-import { oAuth2 } from '@putnami/application';
+import { oAuth2 } from '@putnami/application/oauth';
 
 export const app = () => application().use(
   oAuth2({

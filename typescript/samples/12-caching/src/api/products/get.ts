@@ -1,4 +1,5 @@
-import { endpoint, getCacheStorage } from '@putnami/application';
+import { endpoint } from '@putnami/application';
+import { getCacheStorage } from '@putnami/application/cache';
 import { metrics } from '../../metrics';
 import { type Product, products } from '../../store';
 

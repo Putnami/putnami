@@ -1,14 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import type { Plugin } from '@putnami/application';
 import { createTestApp } from '@putnami/application/testing';
-import {
-  database,
-  Migrator,
-  provision,
-  type ProvisionResult,
-  type SQLSource,
-  sqlSourceInline,
-} from '@putnami/database';
+import { database, Migrator, type SQLSource, sqlSourceInline } from '@putnami/database';
+import { provision, type ProvisionResult } from '@putnami/database/testing';
 import { type Logger, resetConfigLoader } from '@putnami/runtime';
 import { analytics } from '../src/server/analytics.plugin';
 import { createMigrationSource, scheduleRetentionDefinition } from '../src/server/sink/migrations';

@@ -9,7 +9,8 @@ The static files plugin automatically serves files from a directory with built-i
 ## Basic Setup
 
 ```typescript
-import { application, http, staticFiles } from '@putnami/application';
+import { application, http } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 const app = application()
   .use(http({ port: 3000 }))
@@ -82,7 +83,7 @@ directory into a `/*` route.
 ### Basic Configuration
 
 ```typescript
-import { staticFiles } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 const app = application()
   .use(http())
@@ -311,7 +312,7 @@ Access at:
 You can also register static files manually:
 
 ```typescript
-import { StaticPlugin } from '@putnami/application';
+import { StaticPlugin } from '@putnami/application/static';
 
 const staticPlugin = staticFiles();
 
@@ -372,7 +373,7 @@ can ship one: it keeps its files in its own `public/` and exports the plugin.
 ```typescript
 // libs/docs/src/server.ts, in a library whose root holds putnami.json
 import { resolve } from 'node:path';
-import { staticFiles } from '@putnami/application';
+import { staticFiles } from '@putnami/application/static';
 
 export const docsFiles = () =>
   staticFiles({ scanPath: resolve(import.meta.dir, '..', 'public'), prefix: '/docs' });

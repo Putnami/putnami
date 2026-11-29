@@ -141,7 +141,8 @@ The build writes `api/infra/requirements.json`, which says the service needs a P
 import { afterAll, beforeAll, expect, it } from 'bun:test';
 import { api } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
-import { provision, sql } from '@putnami/database';
+import { sql } from '@putnami/database';
+import { provision } from '@putnami/database/testing';
 
 let db: Awaited<ReturnType<typeof provision>>;
 let testApp: TestApp;

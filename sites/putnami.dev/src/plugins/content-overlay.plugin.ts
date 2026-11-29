@@ -22,15 +22,8 @@
  * identity (package/registry/name) comes from the committed
  * `content.lock.json`, whose digest stays the baked fallback pin.
  */
-import {
-  HttpPlugin,
-  HttpResponse,
-  json,
-  type Module,
-  OAuthService,
-  type Plugin,
-  unauthorized,
-} from '@putnami/application';
+import { HttpPlugin, HttpResponse, json, type Module, type Plugin, unauthorized } from '@putnami/application';
+import { OAuthService } from '@putnami/application/oauth';
 import {
   ArrayOf,
   Config,

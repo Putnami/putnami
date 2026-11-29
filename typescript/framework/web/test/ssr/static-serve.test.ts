@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HttpRequestContext } from '@putnami/application';
-import { clearCache } from '@putnami/application';
+import { clearCache } from '@putnami/application/cache';
 import { specTest } from '@putnami/runtime/spectest';
 import { clearTagRegistry, revalidateTag, staticServeHandler, tagsFor } from '../../src/ssr/static-serve.utils';
 import type { StaticRenderResult } from '../../src/ssr/static-render';

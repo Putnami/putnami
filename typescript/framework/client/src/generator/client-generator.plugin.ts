@@ -1,4 +1,5 @@
-import type { ClientOperationAttribution, Plugin } from '@putnami/application';
+import type { Plugin } from '@putnami/application';
+import type { ClientOperationAttribution } from '@putnami/application/openapi';
 
 /**
  * Plugin that declares the application a client provider: its `openapi()`

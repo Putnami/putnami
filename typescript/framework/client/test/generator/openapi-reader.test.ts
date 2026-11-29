@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { OpenApiDocument } from '@putnami/application';
+import type { OpenApiDocument } from '@putnami/application/openapi';
 import { readOpenApiSpec } from '../../src/generator/openapi-reader';
 
 function makeOpenApiDoc(paths: OpenApiDocument['paths']): OpenApiDocument {

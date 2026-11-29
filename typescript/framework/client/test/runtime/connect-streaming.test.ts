@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { gzipSync } from 'node:zlib';
-import { createEnvelope, encodeProto } from '@putnami/application';
+import { createEnvelope, encodeProto } from '@putnami/application/grpc';
 import { ConnectTransport } from '../../src/runtime/connect-transport';
 import { ClientResponseSizeError, ClientStreamError } from '../../src/runtime/errors';
 import { GrpcStatus } from '../../src/runtime/grpc-status';

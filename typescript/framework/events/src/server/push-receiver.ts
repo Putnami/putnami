@@ -7,8 +7,8 @@ import {
   json,
   noContent,
   unauthorized,
-  useOAuthService,
 } from '@putnami/application';
+import { useOAuthService } from '@putnami/application/oauth';
 import type { DetachedScope } from '@putnami/runtime';
 import type { HandlerDefinition } from '../handler/handler';
 import type { AttributeFilter } from '../handler/handler.type';
