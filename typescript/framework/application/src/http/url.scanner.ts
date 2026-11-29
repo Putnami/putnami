@@ -1,3 +1,16 @@
+/**
+ * Whether a request reached the service over TLS: an `https` URL, or a
+ * plaintext one whose `x-forwarded-proto` says https. Behind a
+ * TLS-terminating proxy Bun receives the request over plain HTTP and rewrites
+ * the URL to `http://...`, so the direct scheme is not authoritative: the hop
+ * header carries the proxy's view of the client leg. This only upgrades the
+ * perceived scheme (e.g. adds the cookie `Secure` flag), so a spoofed header
+ * fails safe rather than open.
+ */
+export function securedRequest(url: string, headers: Headers | undefined): boolean {
+  return url.startsWith('https') || headers?.get('x-forwarded-proto') === 'https';
+}
+
 export class UrlScanner {
   constructor(
     private url: string,
@@ -12,19 +25,7 @@ export class UrlScanner {
       return this._secured;
     }
 
-    if (this.url.startsWith('https')) {
-      this._secured = true;
-    } else {
-      // Plaintext `http://` URL or a relative path. Behind a TLS-terminating
-      // proxy Bun receives the request over plain HTTP and rewrites the URL to
-      // `http://...`, so the direct scheme is not authoritative. Honour the
-      // `x-forwarded-proto` hop header (the proxy's view of the client leg) and
-      // treat the request as secure when it reports https. This only upgrades
-      // the perceived scheme (e.g. adds the cookie `Secure` flag), so a spoofed
-      // header fails safe rather than open.
-      this._secured = this.headers?.get('x-forwarded-proto') === 'https';
-    }
-
+    this._secured = securedRequest(this.url, this.headers);
     return this._secured;
   }
 

@@ -9,7 +9,7 @@ import { Application, type GenerateResult, type Module, type Plugin } from '../a
 import { PutnamiConfig } from '../application/putnami.config';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
-import { type CompiledAnswer, CompiledRequest, compiledForms } from './compiled-route';
+import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteDispatcher } from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { isDevHtmlRequest, renderDevErrorPage } from './dev-error-page';
@@ -31,7 +31,7 @@ import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
 import { clientSweep, type SweptClient } from './client-sweep';
 import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
-import { matchedPath, type NativeEndpoint, nativeEndpoints, patternsMayOverlap } from './native-endpoints';
+import { type NativeEndpoint, nativeEndpoints, patternsMayOverlap, spellsPath } from './native-endpoints';
 import { RouteController } from './route.controller';
 import { requestAcceptOf } from './request-accept';
 import { acceptScore, type HandlerResult } from './router';
@@ -82,6 +82,26 @@ interface CompiledRoute {
 
 /** The response a settled request answers with, as it is. */
 const sameResponse = (response: Response | Promise<Response>): Response | Promise<Response> => response;
+
+/**
+ * The compiled request `serveCompiled` runs next in its context, with its
+ * dispatcher and handler: set right before `runInContext` calls
+ * {@link runCompiledRequest}, which takes them at once, so serving a request
+ * builds no function to run it.
+ */
+let runningRequest: CompiledRequest<ServedRequest | undefined> | undefined;
+let runningDispatcher: RouteDispatcher | undefined;
+let runningHandler: RouteHandler<HttpRequestContext> | undefined;
+
+function runCompiledRequest(): CompiledAnswer {
+  const request = runningRequest as CompiledRequest<ServedRequest | undefined>;
+  const dispatcher = runningDispatcher as RouteDispatcher;
+  const handler = runningHandler as RouteHandler<HttpRequestContext>;
+  runningRequest = undefined;
+  runningDispatcher = undefined;
+  runningHandler = undefined;
+  return request.run(dispatcher, handler);
+}
 
 /**
  * The address a bound server accepts traffic on, or `undefined` when it is not
@@ -634,9 +654,14 @@ export class HttpPlugin implements Plugin {
       let answered: CompiledAnswer;
       try {
         if (containerContext) attachRequestScope(context, containerContext);
-        const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
-        answered = runInContext(context, () => request.run(httpDispatcher, route.handler)) as CompiledAnswer;
+        runningRequest = new CompiledRequest(context, route.forms, lifetime, answerChainError);
+        runningDispatcher = httpDispatcher;
+        runningHandler = route.handler;
+        answered = runInContext(context, runCompiledRequest) as CompiledAnswer;
       } catch (error) {
+        runningRequest = undefined;
+        runningDispatcher = undefined;
+        runningHandler = undefined;
         answered = Promise.reject(error);
       }
 
@@ -661,8 +686,8 @@ export class HttpPlugin implements Plugin {
       }
       const held = lifetime.start(context, arrivedAt);
       answered.then(
-        (res) => lifetime.settle((r: HttpResponse | undefined) => finishResponse(context, lifetime, r), res),
-        (error: unknown) => lifetime.settle((e: unknown) => failResponse(context, e), error),
+        (res) => lifetime.finish(finishResponse, res),
+        (error: unknown) => lifetime.finishFailed(failResponse, error),
       );
       return held;
     };
@@ -1230,6 +1255,38 @@ class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
     }
   }
 
+  /**
+   * Answers with the response `finish` makes of the chain's answer for the
+   * context {@link start} queued, unless the deadline answered first: as
+   * {@link settle} does, with no function of its own for the outcome.
+   */
+  finish(
+    finish: (
+      context: HttpRequestContextInternal,
+      lifetime: ServedRequest,
+      res: HttpResponse | undefined,
+    ) => Response | Promise<Response>,
+    res: HttpResponse | undefined,
+  ): void {
+    try {
+      this.respond(finish(this.context as HttpRequestContextInternal, this, res));
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** {@link finish} for the chain's failure: answers with what `fail` makes of `error` for the queued context. */
+  finishFailed(
+    fail: (context: HttpRequestContextInternal, error: unknown) => Response | Promise<Response>,
+    error: unknown,
+  ): void {
+    try {
+      this.respond(fail(this.context as HttpRequestContextInternal, error));
+    } catch (thrown) {
+      this.fail(thrown);
+    }
+  }
+
   private respond(response: Response | Promise<Response>): void {
     if (response instanceof Promise) {
       response.then(
@@ -1318,16 +1375,18 @@ function nativeEndpointHandler(
     // Bun folds a leading `//`; the JS router reads it as written.
     if (url.charCodeAt(pathStart + 1) === CODE_SLASH) return serveRequest(req, server);
     const query = url.indexOf('?', pathStart);
-    const path = query === -1 ? url.slice(pathStart) : url.slice(pathStart, query);
+    // The path is read in place, from pathStart to pathEnd: no copy of it.
+    const pathEnd = query === -1 ? url.length : query;
     let params: Record<string, string> | undefined;
     if (hasParams) {
       // Bun decodes params; the JS router hands them as written.
-      if (path.includes('%')) return serveRequest(req, server);
+      const percent = url.indexOf('%', pathStart);
+      if (percent !== -1 && percent < pathEnd) return serveRequest(req, server);
       params = (req as Request & { params: Record<string, string> }).params;
       // Bun matched the raw target; req.url is normalized (dot segments,
       // backslashes). Only a match that spells the URL's own path stands.
-      if (matchedPath(endpoint, params) !== path) return serveRequest(req, server);
-    } else if (path !== route) {
+      if (!spellsPath(endpoint, params, url, pathStart, pathEnd)) return serveRequest(req, server);
+    } else if (pathEnd - pathStart !== route.length || !url.startsWith(route, pathStart)) {
       return serveRequest(req, server);
     }
     const accepted = acceptScore(match.accept, requestAcceptOf(req.headers.get('Accept')));

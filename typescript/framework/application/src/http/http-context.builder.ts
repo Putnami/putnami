@@ -7,7 +7,7 @@ import type { HttpMethod } from './http-method.type';
 import type { HttpResponse } from './http-response';
 import type { RouteHandler } from './route.type';
 import type { HandlerResult } from './router';
-import { UrlScanner } from './url.scanner';
+import { securedRequest, UrlScanner } from './url.scanner';
 
 /** The lifetime of a served request that has a deadline: its signal and its end. */
 /**
@@ -129,7 +129,8 @@ class HttpContext {
   private _logRoute?: string;
   /** The method of the deferred `http` log context, as the request arrived. */
   private _logMethod?: string;
-  private readonly _scanner: UrlScanner;
+  /** The URL's scanner, built on first use: see {@link scanner}. An own property, so {@link requestOf} finds the request. */
+  private _scanner: UrlScanner | undefined;
   private _cachedQuery?: Record<string, string>;
   private _scopeContainerContext?: ContainerContext;
   private _scope?: DetachedScope;
@@ -155,7 +156,7 @@ class HttpContext {
     this.method = args.method ?? (req.method as HttpMethod);
     this.url = args.url ?? req.url;
     this.server = args.server;
-    this._scanner = new UrlScanner(this.url, headers);
+    this._scanner = undefined;
     this._authorization = null;
 
     // Pre-initialise the mutable plumbing so assigning these later keeps the shape stable.
@@ -188,6 +189,12 @@ class HttpContext {
     this._query = undefined;
   }
 
+  /** The scanner of the request's URL, built on first use. */
+  private scanner(): UrlScanner {
+    if (this._scanner === undefined) this._scanner = new UrlScanner(this.url, this.headers);
+    return this._scanner;
+  }
+
   get queryParams(): () => Record<string, string> {
     if (this._queryParams === undefined) {
       // Built on the request's own context, so a context derived from it
@@ -195,7 +202,7 @@ class HttpContext {
       const owner = requestOf(this);
       owner._queryParams = () => {
         if (owner._cachedQuery === undefined) {
-          owner._cachedQuery = parseQueryString(owner._scanner.query);
+          owner._cachedQuery = parseQueryString(owner.scanner().query);
         }
         return owner._cachedQuery;
       };
@@ -222,7 +229,7 @@ class HttpContext {
   get secured(): () => boolean {
     if (this._secured === undefined) {
       const owner = requestOf(this);
-      owner._secured = () => owner._scanner.secured;
+      owner._secured = () => owner.scanner().secured;
     }
     return this._secured as () => boolean;
   }
@@ -231,10 +238,23 @@ class HttpContext {
     this._secured = secured;
   }
 
+  /**
+   * What `ctx.secured()` answers, without building the accessor while no one
+   * read nor replaced it: the request's own scanner answers, as the accessor
+   * would. A context of another kind, or one whose accessor exists, is asked.
+   */
+  static securedOf(ctx: HttpRequestContext): boolean {
+    if (ctx instanceof HttpContext && ctx._secured === undefined) {
+      const owner = requestOf(ctx);
+      return owner._scanner === undefined ? securedRequest(owner.url, owner.headers) : owner._scanner.secured;
+    }
+    return ctx.secured();
+  }
+
   get host(): () => string {
     if (this._host === undefined) {
       const owner = requestOf(this);
-      owner._host = () => owner._scanner.host;
+      owner._host = () => owner.scanner().host;
     }
     return this._host as () => string;
   }
@@ -246,7 +266,7 @@ class HttpContext {
   get domain(): () => string {
     if (this._domain === undefined) {
       const owner = requestOf(this);
-      owner._domain = () => owner._scanner.domain;
+      owner._domain = () => owner.scanner().domain;
     }
     return this._domain as () => string;
   }
@@ -258,7 +278,7 @@ class HttpContext {
   get path(): () => string {
     if (this._path === undefined) {
       const owner = requestOf(this);
-      owner._path = () => owner._scanner.path;
+      owner._path = () => owner.scanner().path;
     }
     return this._path as () => string;
   }
@@ -270,7 +290,7 @@ class HttpContext {
   get query(): () => string {
     if (this._query === undefined) {
       const owner = requestOf(this);
-      owner._query = () => owner._scanner.query;
+      owner._query = () => owner.scanner().query;
     }
     return this._query as () => string;
   }
@@ -373,7 +393,7 @@ class HttpContext {
    * as `path()` gives it; any other path is the URL path itself.
    */
   __pathname(): string {
-    const pathname = this._scanner.pathname;
+    const pathname = requestOf(this).scanner().pathname;
     return pathname.charCodeAt(1) === 47 && pathname.charCodeAt(0) === 47 ? pathname.slice(1) : pathname;
   }
 
@@ -423,6 +443,11 @@ Object.defineProperty(HttpContext.prototype, SCOPE_CONTAINER_KEY, {
 
 export function buildHttpContext<C extends HttpRequestContext>(context: BuildContextArgs): C {
   return new HttpContext(context) as unknown as C;
+}
+
+/** Whether the request is secured, as `ctx.secured()` answers; see {@link HttpContext.securedOf}. */
+export function requestSecured(ctx: HttpRequestContext): boolean {
+  return HttpContext.securedOf(ctx);
 }
 
 /**

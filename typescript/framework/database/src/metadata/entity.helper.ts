@@ -266,7 +266,7 @@ export class EntityHelper<T extends TableDefinition> {
     if (first === null || typeof first !== 'object' || Array.isArray(first)) {
       return this.clientEntities(result, count);
     }
-    const shape = this.driverShapeOf(Object.keys(first));
+    const shape = this.driverShapeOf(first as Record<string, unknown>);
     const entities = new Array<E>(Math.min(result.length, count));
     for (let i = 0; i < entities.length; i++) {
       const row: unknown = result[i];
@@ -285,27 +285,21 @@ export class EntityHelper<T extends TableDefinition> {
     return entities;
   }
 
-  /** The {@link DriverShape} of `columns`, kept while the column list read stays the same. */
-  private driverShapeOf(columns: string[]): DriverShape {
+  /**
+   * The {@link DriverShape} of the columns of `row`, its own keys in order,
+   * kept while the column list read stays the same. The kept list is checked
+   * against the row's keys as they are walked: the common read copies none.
+   */
+  private driverShapeOf(row: Record<string, unknown>): DriverShape {
     const kept = this.driverShape;
+    if (kept !== undefined && hasColumns(row, kept.columns)) {
+      return kept;
+    }
+    const columns = Object.keys(row);
     if (kept !== undefined && sameColumns(kept.columns, columns)) {
       return kept;
     }
-    const keys = columns.map(clientColumnKey);
-    const lastColumn = (key: string): string | undefined => {
-      for (let j = keys.length - 1; j >= 0; j--) {
-        if (keys[j] === key) return columns[j];
-      }
-      return undefined;
-    };
-    const sources = (this.readers ?? this.buildReaders()).map(
-      (reader): DriverSource => ({
-        reader,
-        column: lastColumn(reader.column),
-        property: reader.column === reader.prop ? undefined : lastColumn(reader.prop),
-      }),
-    );
-    const shape: DriverShape = { columns, sources };
+    const shape = driverShape(columns, this.readers ?? this.buildReaders());
     this.driverShape = shape;
     return shape;
   }
@@ -431,6 +425,42 @@ function transformFields(entity: Record<string, unknown>, sources: readonly Driv
       entity[reader.prop] = entityValue(reader, value as DatabaseValue);
     }
   }
+}
+
+/** The {@link DriverShape} of `columns` for the fields `readers` read. */
+function driverShape(columns: string[], readers: readonly FieldReader[]): DriverShape {
+  const keys = columns.map(clientColumnKey);
+  const lastColumn = (key: string): string | undefined => {
+    for (let j = keys.length - 1; j >= 0; j--) {
+      if (keys[j] === key) return columns[j];
+    }
+    return undefined;
+  };
+  const sources = readers.map(
+    (reader): DriverSource => ({
+      reader,
+      column: lastColumn(reader.column),
+      property: reader.column === reader.prop ? undefined : lastColumn(reader.prop),
+    }),
+  );
+  return { columns, sources };
+}
+
+/**
+ * Whether the keys a `for...in` walk of `row` gives are exactly `columns`, in
+ * order. For a driver row, a plain object with no enumerable inherited key,
+ * that walk is the row's own keys, as `Object.keys` lists them. The walk does
+ * not tell an own key from an inherited one, so a row that inherits a column
+ * would pass too; any walk that is not `columns` answers false, and the caller
+ * lists the keys.
+ */
+function hasColumns(row: Record<string, unknown>, columns: readonly string[]): boolean {
+  let j = 0;
+  for (const key in row) {
+    if (j >= columns.length || columns[j] !== key) return false;
+    j++;
+  }
+  return j === columns.length;
 }
 
 function sameColumns(kept: readonly string[], columns: readonly string[]): boolean {
