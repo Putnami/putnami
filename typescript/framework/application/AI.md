@@ -119,6 +119,7 @@ matching route answer, and 404 when none does.
 | Combinators | `Optional(T)`, `ArrayOf(T)`, `Default(T, value)`, `OneOf(...values)`, `Desc(text, T)` |
 | Nested | `{ address: { street: String, city: String } }` |
 | Shared | `schema({ name: String, email: Email })` and `InferSchema<typeof MySchema>` |
+| Standard Schema | A Zod, Valibot or other Standard Schema validator in `.params()`, `.query()`, `.body()` or `.returns()`; params and query reach it as strings (`doc/standard-schema.md`) |
 
 ## File-based routing
 
@@ -215,6 +216,7 @@ expect(res.status).toBe(200);
 | Topic | Page |
 |-------|------|
 | Full builder reference | `doc/endpoint-builder.md` |
+| Standard Schema validators: what they receive, the published JSON Schema, limits | `doc/standard-schema.md` |
 | Routing conventions, `route.ts`, prefixes | `doc/file-based-routing.md` |
 | Features: `.feature()` composition, `proves` | `doc/features.md` |
 | Generated-client contract: `api({ client })`, `.client(policy)`, transports, resume, SSE continuation, external routes, OpenAPI documents | `doc/client-contract.md` |

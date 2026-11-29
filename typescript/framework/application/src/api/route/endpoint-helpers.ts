@@ -10,6 +10,8 @@ import type { RouteHandler, RouteHandlerResult } from '../../http/route.type';
 import { ENDPOINT_MARKER, type EndpointDefinition } from './endpoint.types';
 import type { EndpointMeta, ResponseDeclarations } from './response-meta';
 import { validateSchema } from './validate';
+import { extractResponseBody } from './response-body';
+import { validatingStandardSchemas } from './standard-validation';
 import { applyInputValidation } from './validation';
 import { isConcreteBinaryContentType } from './binary';
 
@@ -28,6 +30,7 @@ export function buildDefinition(
   const hasMiddleware = middleware && middleware.length > 0;
 
   let finalHandler = needsWrapping ? wrapWithValidation(handler, schemas) : handler;
+  if (schemas?.standard) finalHandler = validatingStandardSchemas(finalHandler, schemas.standard);
   if (hasMiddleware) {
     finalHandler = wrapWithMiddleware(finalHandler, middleware);
   }
@@ -78,6 +81,7 @@ export function buildHttpEndpointHandler(def: EndpointDefinition, aot?: AotValid
     const compiled = compileInputValidators(def.schemas);
     validated = validatingInput(raw, def.schemas, compiled) ?? wrapWithValidation(raw, def.schemas, compiled);
   }
+  if (def.schemas?.standard) validated = validatingStandardSchemas(validated, def.schemas.standard);
   const answered = answeringNoContent(validated);
   return middleware.length > 0 ? wrapWithMiddleware(answered, middleware) : answered;
 }
@@ -272,28 +276,6 @@ function validateResponse(result: unknown, schema: SchemaDefinition, route?: str
     const message = err instanceof Error ? err.message : String(err);
     logger.warn(`[response-validation] ${routeLabel} — ${message}`);
   }
-}
-
-/**
- * Extract the serializable body from a handler result.
- */
-function extractResponseBody(result: unknown): unknown {
-  if (result === undefined || result === null) {
-    return undefined;
-  }
-  if (result instanceof HttpResponse) {
-    // Cannot introspect opaque HttpResponse — skip validation
-    return undefined;
-  }
-  if (typeof result === 'string') {
-    try {
-      return JSON.parse(result);
-    } catch {
-      return undefined;
-    }
-  }
-  // Plain object / array — the most common case
-  return result;
 }
 
 /**

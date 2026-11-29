@@ -46,7 +46,10 @@
     "@putnami/utils": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^6.0.2"
+    "@valibot/to-json-schema": "catalog:",
+    "typescript": "^6.0.2",
+    "valibot": "catalog:",
+    "zod": "catalog:"
   },
   "private": false
 }

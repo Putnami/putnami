@@ -169,6 +169,10 @@ export type NoteBody = InferSchema<typeof NoteBodySchema>;
 
 ## Builder Methods
 
+Each schema of `.params()`, `.query()`, `.body()` and `.returns()` can also be a
+Standard Schema validator such as Zod or Valibot: see
+[Standard Schema validators](standard-schema.md).
+
 ### `.params(schema)`
 
 Validate path parameters. Values are coerced from strings automatically (e.g., `"42"` → `42` for `Number`).

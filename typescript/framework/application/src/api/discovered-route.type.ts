@@ -2,7 +2,7 @@ import type { HttpMethod } from '../http/http-method.type';
 import type { SchemaDefinition } from '@putnami/runtime';
 import type { BinaryMeta } from './route/binary';
 import type { ProviderWire } from './route/byte-stream';
-import type { BodyContentType } from './route/endpoint.types';
+import type { BodyContentType, StandardSchemas } from './route/endpoint.types';
 import type { StreamMode } from './route/stream-endpoint';
 import type { EndpointMeta, ResponseDeclarations } from './route/response-meta';
 
@@ -26,6 +26,8 @@ export interface DiscoveredRoute {
     readonly returns?: SchemaDefinition;
     /** Raw octet success payload, mirroring `bodyBinary`. */
     readonly returnsBinary?: BinaryMeta;
+    /** Standard Schema validators declared in place of a native schema. */
+    readonly standard?: StandardSchemas;
   };
   /** Multi-status return and error response declarations for OpenAPI documentation. */
   responses?: ResponseDeclarations;

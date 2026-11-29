@@ -30,5 +30,8 @@
   "private": false,
   "devDependencies": {
     "@putnami/spectest": "workspace:*"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "catalog:"
   }
 }

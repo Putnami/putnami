@@ -266,6 +266,13 @@ function rpcMethodPrefix(method: string, segments: string[]): string {
  * either generated client on the same wire.
  */
 function buildRequestMessage(ctx: GenerationContext, rpcName: string, route: DiscoveredRoute): string {
+  if (route.schemas?.standard) {
+    // A Standard Schema validator publishes a JSON Schema, not a protobuf
+    // message: an empty message would claim a shape the endpoint refuses.
+    throw new Error(
+      `proto: ${route.method.toUpperCase()} ${route.path} declares a Standard Schema validator, which a protobuf message cannot carry; declare its slots with native schemas to serve it over gRPC or Connect`,
+    );
+  }
   const messageName = `${rpcName}Request`;
   const fields: MessageField[] = [];
   const sections = [

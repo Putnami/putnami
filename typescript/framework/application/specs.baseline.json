@@ -18,6 +18,7 @@
     "typescript/api-contracts#first-party-websocket-streams",
     "typescript/api-contracts#optional-credential",
     "typescript/api-contracts#provider-owned-websocket-wires",
+    "typescript/api-contracts#standard-schema-validators",
     "typescript/api-contracts#streamed-binary-payloads",
     "typescript/api-contracts#websocket-wire-conformance",
     "typescript/application-lifecycle#bootstrap-guard",

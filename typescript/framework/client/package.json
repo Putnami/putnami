@@ -32,5 +32,10 @@
     "@putnami/runtime": "workspace:*",
     "@putnami/utils": "workspace:*"
   },
+  "devDependencies": {
+    "@valibot/to-json-schema": "catalog:",
+    "valibot": "catalog:",
+    "zod": "catalog:"
+  },
   "private": false
 }

@@ -563,6 +563,22 @@
             "kind": "acceptance",
             "checks": ["an-empty-result-answers-204"]
           }
+        },
+        {
+          "id": "standard-schema-validators",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-standard-schema-input-is-validated-and-typed",
+              "a-rejected-standard-schema-input-answers-400-with-its-issues",
+              "the-contract-publishes-the-validators-json-schema",
+              "the-generated-client-types-a-standard-schema-operation",
+              "a-validator-without-a-json-schema-fails-publication",
+              "a-native-endpoint-keeps-its-compiled-validation"
+            ]
+          }
         }
       ]
     },
