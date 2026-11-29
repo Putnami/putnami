@@ -118,13 +118,13 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 
 ### Agent metrics
 
-[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 1, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4. The success rate is 0.917, 11 of 12 runs:
+[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 3, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4 and the workspaces on Bun 1.4.5, load ratio at most 0.25 throughout. The success rate is 0.917, 11 of 12 runs:
 
-| Task | Succeeded | Tokens | Iterations |
-|---|---|---|---|
-| `server-endpoint-table` | 3 of 3 | 2,317,477 | 34 |
-| `server-repair-test` | 3 of 3 | 164,344 | 4 |
-| `server-secure-endpoint` | 3 of 3 | 742,316 | 15 |
-| `web-page-loader-action` | 2 of 3 | 805,281 | 14 |
+| Task | Succeeded | Tokens | Iterations | Wall time |
+|---|---|---|---|---|
+| `server-endpoint-table` | 2 of 3 | 2,015,404 | 29 | 166.8 s |
+| `server-repair-test` | 3 of 3 | 164,645 | 4 | 20.8 s |
+| `server-secure-endpoint` | 3 of 3 | 444,830 | 11 | 63.2 s |
+| `web-page-loader-action` | 3 of 3 | 882,384 | 16 | 98.8 s |
 
-Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's one-minute load average rose to 45 on 4 CPUs (a load ratio above 11) while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load. This run is of agent benchmark version 1, before the checks of later versions (time limit, runner integrity, the `requires` patterns, the migration history, undecided runs); a result of a later version does not compare with it, and a run on `main` with the current version replaces it.
+Tokens, iterations and wall time are the medians of the runs. The failed run's own test left a response possibly undefined, so the project's `test~types` failed. At 3 runs a task, a later success rate compares with this one only as `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures.
