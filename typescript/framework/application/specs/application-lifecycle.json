@@ -33,7 +33,8 @@
       "id": "dev-command",
       "text": [
         "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",
-        "A change under src/ runs the generate runner again and restarts the server, so a new route file answers without a manual restart; a failed generation keeps the previous server serving."
+        "A change that adds, removes or renames a file under src/ runs the generate runner again, then restarts the server, so a new route file answers without a manual restart; a failed generation keeps the previous server serving.",
+        "Any other change under src/ restarts the server at once, then runs the generate runner, and restarts once more only when it changed a generated file."
       ]
     },
     {

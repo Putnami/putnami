@@ -64,6 +64,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-content-edit-restarts-before-generating",
               "a-failed-generation-keeps-the-previous-server",
               "a-new-route-file-answers-without-a-restart",
               "a-project-without-the-cli-serves-its-routes"
