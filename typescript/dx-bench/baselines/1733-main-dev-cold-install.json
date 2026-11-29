@@ -1,0 +1,214 @@
+{
+  "kind": "dx-bench/dev",
+  "version": 1,
+  "startedAt": "2026-11-29T09:34:58.734Z",
+  "durationMs": 87565,
+  "source": {
+    "commit": "d856c2b0adc45717dad95346664b6efe35077b2b",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.4"
+  },
+  "options": {
+    "rounds": 3,
+    "coldInstall": true
+  },
+  "loadStart": {
+    "avg1": 1.63,
+    "avg5": 1.27,
+    "avg15": 1.26,
+    "ratio": 0.41
+  },
+  "loadEnd": {
+    "avg1": 2.16,
+    "avg5": 1.48,
+    "avg15": 1.33,
+    "ratio": 0.54
+  },
+  "templates": {
+    "typescript-server": {
+      "rounds": [
+        {
+          "metrics": {
+            "install": 1198,
+            "coldStart": 1470,
+            "rebuild": 132,
+            "build": 5051,
+            "typecheck": 4452
+          },
+          "load": {
+            "avg1": 1.53,
+            "avg5": 1.26,
+            "avg15": 1.26,
+            "ratio": 0.38
+          },
+          "workspaceBun": "1.4.5"
+        },
+        {
+          "metrics": {
+            "install": 1004,
+            "coldStart": 1518,
+            "rebuild": 106,
+            "build": 4934,
+            "typecheck": 4281
+          },
+          "load": {
+            "avg1": 1.45,
+            "avg5": 1.25,
+            "avg15": 1.25,
+            "ratio": 0.36
+          },
+          "workspaceBun": "1.4.5"
+        },
+        {
+          "metrics": {
+            "install": 1098,
+            "coldStart": 1438,
+            "rebuild": 109,
+            "build": 4561,
+            "typecheck": 4001
+          },
+          "load": {
+            "avg1": 1.65,
+            "avg5": 1.3,
+            "avg15": 1.27,
+            "ratio": 0.41
+          },
+          "workspaceBun": "1.4.5"
+        }
+      ],
+      "summary": {
+        "install": {
+          "samples": [1198, 1004, 1098],
+          "median": 1098,
+          "min": 1004,
+          "max": 1198,
+          "spread": 0.177
+        },
+        "coldStart": {
+          "samples": [1470, 1518, 1438],
+          "median": 1470,
+          "min": 1438,
+          "max": 1518,
+          "spread": 0.054
+        },
+        "rebuild": {
+          "samples": [132, 106, 109],
+          "median": 109,
+          "min": 106,
+          "max": 132,
+          "spread": 0.239
+        },
+        "build": {
+          "samples": [5051, 4934, 4561],
+          "median": 4934,
+          "min": 4561,
+          "max": 5051,
+          "spread": 0.099
+        },
+        "typecheck": {
+          "samples": [4452, 4281, 4001],
+          "median": 4281,
+          "min": 4001,
+          "max": 4452,
+          "spread": 0.105
+        }
+      }
+    },
+    "typescript-web": {
+      "rounds": [
+        {
+          "metrics": {
+            "install": 2387,
+            "coldStart": 3024,
+            "rebuild": 230,
+            "build": 7571,
+            "typecheck": 6587
+          },
+          "load": {
+            "avg1": 1.84,
+            "avg5": 1.36,
+            "avg15": 1.29,
+            "ratio": 0.46
+          },
+          "workspaceBun": "1.4.5"
+        },
+        {
+          "metrics": {
+            "install": 3057,
+            "coldStart": 2875,
+            "rebuild": 253,
+            "build": 7653,
+            "typecheck": 6515
+          },
+          "load": {
+            "avg1": 1.86,
+            "avg5": 1.39,
+            "avg15": 1.3,
+            "ratio": 0.47
+          },
+          "workspaceBun": "1.4.5"
+        },
+        {
+          "metrics": {
+            "install": 2026,
+            "coldStart": 2892,
+            "rebuild": 235,
+            "build": 8130,
+            "typecheck": 6983
+          },
+          "load": {
+            "avg1": 1.6,
+            "avg5": 1.35,
+            "avg15": 1.29,
+            "ratio": 0.4
+          },
+          "workspaceBun": "1.4.5"
+        }
+      ],
+      "summary": {
+        "install": {
+          "samples": [2387, 3057, 2026],
+          "median": 2387,
+          "min": 2026,
+          "max": 3057,
+          "spread": 0.432
+        },
+        "coldStart": {
+          "samples": [3024, 2875, 2892],
+          "median": 2892,
+          "min": 2875,
+          "max": 3024,
+          "spread": 0.052
+        },
+        "rebuild": {
+          "samples": [230, 253, 235],
+          "median": 235,
+          "min": 230,
+          "max": 253,
+          "spread": 0.098
+        },
+        "build": {
+          "samples": [7571, 7653, 8130],
+          "median": 7653,
+          "min": 7571,
+          "max": 8130,
+          "spread": 0.073
+        },
+        "typecheck": {
+          "samples": [6587, 6515, 6983],
+          "median": 6587,
+          "min": 6515,
+          "max": 6983,
+          "spread": 0.071
+        }
+      }
+    }
+  }
+}

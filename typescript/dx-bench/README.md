@@ -71,3 +71,19 @@ The result records, per task, each run's success and checks, tokens, iterations,
 ```bash
 putnami test @putnami/typescript-dx-bench  # the benchmark's own unit tests, no measurement
 ```
+
+## Baseline of #1733
+
+The dev metrics of `main` at `d856c2b0`, measured with `--root` on a worktree of that commit, are the baseline every child of #1733 quotes its gain against:
+
+- [`baselines/1733-main-dev.json`](baselines/1733-main-dev.json): warm package cache;
+- [`baselines/1733-main-dev-cold-install.json`](baselines/1733-main-dev-cold-install.json): `--cold-install`.
+
+Medians of 3 rounds on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container, 16 GiB, Bun 1.4.5 in the workspace (the benchmark ran on Bun 1.4.4), load ratio 0.41 to 0.54:
+
+| Template | install | install, cold | coldStart | rebuild | build | typecheck |
+|---|---|---|---|---|---|---|
+| typescript-server | 427 ms | 1,098 ms | 720 ms | 107 ms | 4,507 ms | 4,178 ms |
+| typescript-web | 469 ms | 2,387 ms | 1,532 ms | 241 ms | 6,935 ms | 6,340 ms |
+
+`coldStart` and `rebuild` come from the warm run. The cold run's `coldStart` reads 1,470 and 2,892 ms: its rounds also start without the cache Bun keeps beside its packages, which then serves no transpiled file either. A gain quoted against this baseline is measured on the same host class, with both runs taken the same way; the agent metrics have no committed baseline, since the harness and the model are the owner's run-time parameters.
