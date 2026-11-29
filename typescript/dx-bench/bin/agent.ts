@@ -22,13 +22,13 @@
  *
  * Agent runs are on demand, never in CI.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Agent, type AgentOptions, runCorpus } from '../src/agent';
-import { BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
-import { loadCorpus, type Mode } from '../src/corpus';
+import { AGENT_BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
+import { loadCorpus, type Mode, type Task } from '../src/corpus';
 import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
 import { openRunner } from '../src/runner';
 import { USAGE_READERS, type UsageReader } from '../src/usage';
@@ -53,10 +53,10 @@ const { values } = parseArgs({
 
 const benchRoot = findWorkspaceRoot(import.meta.dir);
 const root = values.root ? findWorkspaceRoot(resolve(values.root)) : benchRoot;
-const corpusDir = join(import.meta.dir, '..', 'fixtures', 'corpus');
-const corpus = loadCorpus(corpusDir);
+const liveCorpus = join(import.meta.dir, '..', 'fixtures', 'corpus');
+const corpus = loadCorpus(liveCorpus);
 const ids = values.tasks?.split(',').map((id) => id.trim());
-const tasks = ids
+const selected = ids
   ? ids.map((id) => {
       const task = corpus.find((t) => t.id === id);
       if (!task) {
@@ -100,6 +100,12 @@ cleanUpOnInterrupt(() => {
 });
 try {
   const log = (line: string) => process.stderr.write(`${line}\n`);
+  // The run judges every task with a snapshot of the corpus, which the
+  // harness cannot reach through its workspace and whose digest each run checks.
+  const corpusDir = join(workDir, 'corpus');
+  cpSync(liveCorpus, corpusDir, { recursive: true });
+  const snapshot = loadCorpus(corpusDir);
+  const tasks = selected.map((task) => snapshot.find((t) => t.id === task.id) as Task);
   const runner = openRunner(values.runner, root, workDir, log);
   const base: Omit<AgentOptions, 'agent'> = {
     root,
@@ -111,7 +117,7 @@ try {
     mode,
     keep: values.keep,
     log,
-    ...(selfCheck ? {} : { transcriptDir: out.replace(/\.json$/, '') }),
+    ...(selfCheck ? {} : { transcriptDir: transcriptDir(out) }),
   };
   mkdirSync(dirname(out), { recursive: true });
   if (agent) {
@@ -121,8 +127,10 @@ try {
     for (const [id, { summary }] of Object.entries(result.tasks)) {
       const tokens = summary.tokens ? `${summary.tokens.median} tokens` : 'tokens unknown';
       const turns = summary.iterations ? `${summary.iterations.median} iterations` : 'iterations unknown';
+      const wall = summary.wallMs ? `${summary.wallMs.median} ms` : 'time unknown';
+      const unmeasured = summary.unmeasured > 0 ? ` (${summary.unmeasured} undecided)` : '';
       process.stdout.write(
-        `${id}: ${summary.successes}/${summary.runs} succeeded, ${tokens}, ${turns}, ${summary.wallMs.median} ms\n`,
+        `${id}: ${summary.successes}/${summary.runs - summary.unmeasured} succeeded${unmeasured}, ${tokens}, ${turns}, ${wall}\n`,
       );
     }
     process.stdout.write(`success rate ${result.successRate}; result: ${out}\n`);
@@ -139,7 +147,7 @@ try {
     });
     writeFileSync(
       out,
-      `${JSON.stringify({ kind: 'dx-bench/self-check', version: BENCHMARK_VERSION, verdicts, solved, unsolved }, null, 2)}\n`,
+      `${JSON.stringify({ kind: 'dx-bench/self-check', version: AGENT_BENCHMARK_VERSION, verdicts, solved, unsolved }, null, 2)}\n`,
     );
     for (const v of verdicts) {
       process.stdout.write(
@@ -158,4 +166,9 @@ try {
   } else {
     rmSync(workDir, { recursive: true, force: true });
   }
+}
+
+/** Where a result's transcripts go: beside it, in a directory named after it. */
+function transcriptDir(result: string): string {
+  return `${result.replace(/\.json$/, '')}.transcripts`;
 }

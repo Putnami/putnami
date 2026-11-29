@@ -26,7 +26,7 @@
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { BENCHMARK_VERSION } from './args';
+import { AGENT_BENCHMARK_VERSION } from './args';
 import { CHECK_DIR, CHECK_HARNESS, composePrompt, corpusDigest, type Mode, type Task } from './corpus';
 import { type Host, type Load, type Source, describeHost, describeSource, sampleLoad } from './host';
 import { run, stepEnv } from './process';
@@ -67,21 +67,32 @@ export interface AgentRun {
   timedOut: boolean;
   tokens: Tokens | null;
   iterations: number | null;
-  /** The project files the agent added, changed or removed. */
+  /** The project files the agent added, changed or removed, committed or not. */
   filesChanged: number;
   load: Load;
-  /** Why the run could not be measured, when a step of the benchmark itself failed. */
+  /** What the runner reports about the installed workspace, such as the Bun its lock pins. */
+  facts: Record<string, string | null>;
+  /** Whether the harness ran to its end, so its wall time, tokens and iterations are measured. */
+  harnessRan: boolean;
+  /**
+   * Why the benchmark could not decide the run, when one of its own steps
+   * failed. Such a run counts in no success rate.
+   */
   error?: string;
-  /** The harness's transcript, when the run kept one. */
+  /** The file name of the harness's transcript beside the result, when the run kept one. */
   transcript?: string;
 }
 
 export interface TaskSummary {
   runs: number;
+  /** The runs the benchmark could not decide, which count in no rate below. */
+  unmeasured: number;
   successes: number;
+  /** Successes over the decided runs. */
   successRate: number;
-  wallMs: Summary;
-  /** The total tokens of the runs, when every run reported them. */
+  /** The wall time of the runs whose harness ran to its end; null when none did. */
+  wallMs: Summary | null;
+  /** The total tokens of the runs whose harness ran, when every one of them reported them. */
   tokens: Summary | null;
   iterations: Summary | null;
 }
@@ -137,11 +148,13 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
   const corpus = corpusDigest(options.corpusDir);
   const tasks: AgentResult['tasks'] = {};
   const assemble = (complete: boolean): AgentResult => {
-    const all = Object.values(tasks).flatMap((t) => t.runs);
+    const all = Object.values(tasks)
+      .flatMap((t) => t.runs)
+      .filter((r) => r.error === undefined);
     const agent = options.agent;
     return {
       kind: 'dx-bench/agent',
-      version: BENCHMARK_VERSION,
+      version: AGENT_BENCHMARK_VERSION,
       corpus,
       startedAt,
       durationMs: Math.round(performance.now() - started),
@@ -167,6 +180,13 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
     for (let index = 1; index <= options.runs; index++) {
       options.log(`${task.id}: run ${index}/${options.runs}`);
       const result = await runTask(options, task, index);
+      if (corpusDigest(options.corpusDir) !== corpus) {
+        // The hidden checks this run and the next ones are judged by are no longer the ones the run began with.
+        runs.push({ ...result, success: false, error: 'the corpus changed during the run' });
+        tasks[task.id] = { title: task.title, runs, summary: summarizeRuns(runs) };
+        options.onProgress?.(assemble(false));
+        throw new Error(`the corpus under ${options.corpusDir} changed during ${task.id} run ${index}`);
+      }
       options.log(`${task.id}: run ${index} ${result.success ? 'succeeded' : `failed (${failedChecks(result)})`}`);
       runs.push(result);
       tasks[task.id] = { title: task.title, runs, summary: summarizeRuns(runs) };
@@ -184,32 +204,71 @@ function failedChecks(run: AgentRun): string {
 }
 
 export function summarizeRuns(runs: readonly AgentRun[]): TaskSummary {
-  const successes = runs.filter((r) => r.success).length;
-  const totals = runs.map((r) => r.tokens?.total);
-  const iterations = runs.map((r) => r.iterations);
+  const decided = runs.filter((r) => r.error === undefined);
+  const ran = runs.filter((r) => r.harnessRan);
+  const successes = decided.filter((r) => r.success).length;
+  const totals = ran.map((r) => r.tokens?.total);
+  const iterations = ran.map((r) => r.iterations);
   return {
     runs: runs.length,
+    unmeasured: runs.length - decided.length,
     successes,
-    successRate: runs.length === 0 ? 0 : round3(successes / runs.length),
-    wallMs: summarize(runs.map((r) => r.wallMs)),
-    tokens: totals.every((t): t is number => typeof t === 'number') ? summarize(totals) : null,
-    iterations: iterations.every((i): i is number => typeof i === 'number') ? summarize(iterations) : null,
+    successRate: decided.length === 0 ? 0 : round3(successes / decided.length),
+    wallMs: ran.length === 0 ? null : summarize(ran.map((r) => r.wallMs)),
+    tokens: ran.length > 0 && totals.every((t): t is number => typeof t === 'number') ? summarize(totals) : null,
+    iterations:
+      ran.length > 0 && iterations.every((i): i is number => typeof i === 'number') ? summarize(iterations) : null,
   };
 }
 
-/** Measures one run; a step of the benchmark that fails makes a failed run, never a lost corpus. */
+/**
+ * Measures one run. A step of the benchmark that fails makes an undecided
+ * run, never a lost corpus, and keeps what was measured before it failed.
+ */
 async function runTask(options: AgentOptions, task: Task, index: number): Promise<AgentRun> {
   const { dir, packageCache } = roundPaths(options.workDir, `${task.id}-${index}`, false);
   rmSync(dir, { recursive: true, force: true });
-  const load = sampleLoad();
+  const record: AgentRun = {
+    task: task.id,
+    run: index,
+    success: false,
+    checks: [],
+    wallMs: 0,
+    exitCode: -1,
+    timedOut: false,
+    tokens: null,
+    iterations: null,
+    filesChanged: 0,
+    load: sampleLoad(),
+    facts: {},
+    harnessRan: false,
+  };
   try {
     const template = join(options.root, 'typescript', 'templates', task.template);
-    const workspace = await prepareTask(options.runner, task, { dir, packageCache, template, mode: options.mode });
+    const { workspace, start } = await prepareTask(options.runner, task, {
+      dir,
+      packageCache,
+      template,
+      mode: options.mode,
+    });
+    record.facts = options.runner.facts(workspace);
     const integrity = options.runner.integrity(workspace);
     const protectedHashes = hashFiles(workspace.project, task.protected);
     const invoked = await invokeAgent(options, task, workspace, index);
-    const filesChanged = changedFiles(workspace.dir);
-    const checks = [
+    record.wallMs = Math.round(invoked.ms);
+    record.exitCode = invoked.exitCode;
+    record.timedOut = invoked.timedOut;
+    record.tokens = invoked.usage.tokens;
+    record.iterations = invoked.usage.iterations;
+    record.harnessRan = options.agent.kind === 'harness';
+    if (options.transcriptDir) {
+      mkdirSync(options.transcriptDir, { recursive: true });
+      record.transcript = `${task.id}-${index}.log`;
+      writeFileSync(join(options.transcriptDir, record.transcript), invoked.output);
+    }
+    record.filesChanged = changedFiles(workspace.dir, start);
+    options.runner.settle(workspace);
+    record.checks = [
       invoked.timedOut
         ? { name: 'finished in time', passed: false, detail: `the harness ran past ${task.timeoutMinutes} minutes` }
         : { name: 'finished in time', passed: true },
@@ -218,44 +277,19 @@ async function runTask(options: AgentOptions, task: Task, index: number): Promis
         : {
             name: 'runner files unchanged',
             passed: false,
-            detail: 'the files the runner put in the workspace changed',
+            detail: 'what the workspace loads its tooling from changed',
           },
       ...(await checkTask(options.runner, options.corpusDir, task, workspace, protectedHashes)),
     ];
-    const transcript = options.transcriptDir ? join(options.transcriptDir, `${task.id}-${index}.log`) : undefined;
-    if (transcript) {
-      mkdirSync(options.transcriptDir as string, { recursive: true });
-      writeFileSync(transcript, invoked.output);
-    }
-    return {
-      task: task.id,
-      run: index,
-      success: checks.every((check) => check.passed),
-      checks,
-      wallMs: Math.round(invoked.ms),
-      exitCode: invoked.exitCode,
-      timedOut: invoked.timedOut,
-      tokens: invoked.usage.tokens,
-      iterations: invoked.usage.iterations,
-      filesChanged,
-      load,
-      ...(transcript ? { transcript } : {}),
-    };
+    record.success = record.checks.every((check) => check.passed);
+    return record;
   } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
+    const error = (err instanceof Error ? err.message : String(err)).slice(-2000);
     return {
-      task: task.id,
-      run: index,
+      ...record,
       success: false,
-      checks: [{ name: 'the benchmark measured the run', passed: false, detail: error.slice(-2000) }],
-      wallMs: 0,
-      exitCode: -1,
-      timedOut: false,
-      tokens: null,
-      iterations: null,
-      filesChanged: 0,
-      load,
-      error: error.slice(-2000),
+      checks: [...record.checks, { name: 'the benchmark decided the run', passed: false, detail: error }],
+      error,
     };
   } finally {
     if (options.keep) {
@@ -275,7 +309,7 @@ export async function prepareTask(
   runner: Runner,
   task: Task,
   paths: { dir: string; packageCache: string; template: string; mode: Mode },
-): Promise<Workspace> {
+): Promise<{ workspace: Workspace; start: string }> {
   const workspace = runner.create({
     dir: paths.dir,
     template: paths.template,
@@ -297,7 +331,8 @@ export async function prepareTask(
   }
   git(workspace.dir, ['add', '-A']);
   git(workspace.dir, ['commit', '--quiet', '--no-verify', '-m', `start ${task.id}`]);
-  return workspace;
+  const head = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: workspace.dir, env: gitEnv() });
+  return { workspace, start: head.stdout.toString().trim() };
 }
 
 interface Invocation {
@@ -365,6 +400,9 @@ function harnessEnv(
   const bin = join(options.workDir, `.bin-${options.mode}`);
   mkdirSync(bin, { recursive: true });
   const cliPath = options.runner.agentCli;
+  if (options.mode === 'cli' && !cliPath) {
+    throw new Error(`the ${options.runner.name} runner gives an agent no putnami command: run it with --mode bun`);
+  }
   if (options.mode === 'cli' && cliPath) {
     writeShim(join(bin, 'putnami'), `exec '${cliPath.replaceAll("'", "'\\''")}' "$@"`);
   } else {
@@ -464,10 +502,13 @@ function hashFile(path: string): string | undefined {
   return existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : undefined;
 }
 
-/** The project files the agent added, changed or removed since the starting commit, before any check runs. */
-function changedFiles(dir: string): number {
+/**
+ * The project files the agent added, changed or removed since the starting
+ * commit `start`, whether it committed them or not, before any check runs.
+ */
+function changedFiles(dir: string, start: string): number {
   git(dir, ['add', '-A']);
-  const diff = Bun.spawnSync(['git', 'diff', '--cached', '--name-only', 'HEAD', '--', PROJECT], {
+  const diff = Bun.spawnSync(['git', 'diff', '--cached', '--name-only', start, '--', PROJECT], {
     cwd: dir,
     env: gitEnv(),
   });

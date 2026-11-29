@@ -195,6 +195,8 @@ describe('runner helpers', () => {
       timedOut: false,
       filesChanged: 1,
       load: { avg1: 0, avg5: 0, avg15: 0, ratio: 0 },
+      facts: {},
+      harnessRan: true,
     };
     const tokens = (total: number) => ({ input: total, output: 0, cacheRead: 0, cacheWrite: 0, total });
     const runs: AgentRun[] = [
@@ -204,10 +206,33 @@ describe('runner helpers', () => {
     ];
     const summary = summarizeRuns(runs);
     expect(summary.successes).toBe(2);
+    expect(summary.unmeasured).toBe(0);
     expect(summary.successRate).toBe(0.667);
     expect(summary.tokens?.median).toBe(200);
     expect(summary.iterations?.median).toBe(6);
-    expect(summary.wallMs.median).toBe(2000);
+    expect(summary.wallMs?.median).toBe(2000);
     expect(summarizeRuns([{ ...runs[0], tokens: null } as AgentRun, runs[1] as AgentRun]).tokens).toBeNull();
+  });
+
+  it('counts an undecided run in no rate and keeps what its harness measured', () => {
+    const base = {
+      task: 't',
+      checks: [],
+      exitCode: 0,
+      timedOut: false,
+      filesChanged: 0,
+      load: { avg1: 0, avg5: 0, avg15: 0, ratio: 0 },
+      facts: {},
+      tokens: null,
+      iterations: null,
+    };
+    const summary = summarizeRuns([
+      { ...base, run: 1, success: true, harnessRan: true, wallMs: 1000 },
+      { ...base, run: 2, success: false, harnessRan: true, wallMs: 3000, error: 'the check crashed' },
+      { ...base, run: 3, success: false, harnessRan: false, wallMs: 0, error: 'the install failed' },
+    ]);
+    expect(summary.unmeasured).toBe(2);
+    expect(summary.successRate).toBe(1);
+    expect(summary.wallMs?.samples).toEqual([1000, 3000]);
   });
 });

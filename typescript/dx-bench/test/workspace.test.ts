@@ -187,7 +187,7 @@ describe('source trees', () => {
 });
 
 describe('workspaceIntegrity', () => {
-  it('changes with the workspace manifest, the catalog and the lock, not with the project', () => {
+  const setUp = () => {
     const base = scratch();
     const sources = join(base, 'sources');
     copySources(root, sources);
@@ -199,13 +199,17 @@ describe('workspaceIntegrity', () => {
       archives: new Map([['@putnami/runtime', '/v/r.tgz']]),
       sources,
     });
+    return { dir, sources };
+  };
+
+  it('changes with the workspace manifest and the framework entries of the root package.json, not with the project', () => {
+    const { dir, sources } = setUp();
     const before = workspaceIntegrity(dir, sources);
     writeFileSync(join(dir, PROJECT, 'src', 'extra.ts'), 'export {};');
     expect(workspaceIntegrity(dir, sources)).toBe(before);
     for (const [file, edit] of [
       ['putnami.workspace.json', (v: Record<string, unknown>) => ({ ...v, extensions: ['/elsewhere'] })],
       ['package.json', (v: Record<string, unknown>) => ({ ...v, overrides: {} })],
-      ['putnami.lock.json', (v: Record<string, unknown>) => ({ ...v, extensions: { x: 1 } })],
     ] as const) {
       const path = join(dir, file);
       const original = readFileSync(path, 'utf8');
@@ -214,5 +218,31 @@ describe('workspaceIntegrity', () => {
       writeFileSync(path, original);
     }
     expect(workspaceIntegrity(dir, sources)).toBe(before);
+  });
+
+  it('stays unchanged when an install rewrites the lock or adds a catalog entry of another package', () => {
+    const { dir, sources } = setUp();
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(
+      join(dir, 'putnami.lock.json'),
+      JSON.stringify({ version: 5, toolchains: { bun: { version: '1.4.5' } } }),
+    );
+    const pkgPath = join(dir, 'package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    pkg.catalog['zod'] = '^4';
+    writeFileSync(pkgPath, JSON.stringify(pkg));
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
+    pinGoToolchain(root, dir);
+    expect(JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8')).toolchains.go.version).toBeString();
+  });
+
+  it('changes with an installed framework package', () => {
+    const { dir, sources } = setUp();
+    const installed = join(dir, PROJECT, 'node_modules', '@putnami', 'runtime');
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(join(installed, 'index.js'), 'export {};');
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(join(installed, 'index.js'), 'export const planted = 1;');
+    expect(workspaceIntegrity(dir, sources)).not.toBe(before);
   });
 });

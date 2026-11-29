@@ -2,7 +2,15 @@
 
 Measures, against a tree of this repository (by default the one it runs from), what a developer and a coding agent pay to ship a Putnami TypeScript app. A change that claims a developer-experience gain quotes it from two runs of this benchmark on one host: one on `main`, one on its branch.
 
-Nothing here runs in CI, and no timing it measures gates a change: rounds on one host spread by several percent.
+Nothing here runs in CI, and no timing it measures gates a change: rounds on one host spread, by up to a quarter of the median with a warm cache and more with a cold one (see the baselines).
+
+## Comparing two runs
+
+```bash
+bun run typescript/dx-bench/bin/compare.ts <base.json> <head.json>
+```
+
+It prints each metric's medians and change, and calls a change real only when the two runs' [min, max] ranges are apart: a median that moves within the spread of the rounds is noise. A child of #1733 quotes a gain only when `compare.ts` calls it real. It refuses, with exit 2, two results of another kind, benchmark version, runner, machine, install cache mode, corpus or mode.
 
 ## Dev metrics
 
@@ -31,13 +39,13 @@ bun run typescript/dx-bench/bin/dev.ts --out branch.json
 
 A first round warms the caches the runner keeps across workspaces and is not reported.
 
-The result is one JSON document, by default under `.putnami/dx-bench/`: each round's metrics, load and facts (with the `cli` runner, the Bun the workspace's lock pins, which runs serve, build and typecheck), the median, bounds and spread of each metric, the benchmark version, the runner and what it reports about itself (with `cli`, the CLI's content key and the Go toolchain), the commit and whether the tree was dirty, the machine, the Bun that runs the benchmark, and the load ratio (one-minute load average over the CPUs) at the start and the end. Two results compare when they share the benchmark version, the runner and the host, and were taken while the host was otherwise idle.
+The result is one JSON document, by default under `.putnami/dx-bench/`: each round's metrics, load and facts (with the `cli` runner, the Bun the workspace's lock pins, which runs serve, build and typecheck), the median, bounds and spread of each metric, the version of the dev metrics, the runner and what it reports about itself (with `cli`, the CLI's content key and the Go toolchain), the commit and whether the tree was dirty, the machine, the Bun that runs the benchmark, and the load ratio (one-minute load average over the CPUs) at the start and the end. Two results compare when they share that version, the runner and the host, and were taken while the host was otherwise idle; `compare.ts` checks the first three.
 
 ## Runners
 
 A runner is how a project is created, installed, served, built and tested: `src/runner.ts` holds the contract, `Runner`, and the one runner there is today, `cli`. The dev metrics and the agent corpus use the contract only, so another runner, such as one that drives Bun alone, plugs in without reshaping either:
 
-1. implement `Runner`: `create` renders the template into the workspace with `renderTemplate` and installs the framework from the archives of the tree it is given; `install`, `serve`, `build` and `test` are the steps a developer takes; `facts` and `describe` say what a result records; `integrity` digests the files the runner put in the workspace that no step may change;
+1. implement `Runner`: `create` renders the template into the workspace with `renderTemplate` and installs the framework from the archives of the tree it is given; `install`, `serve`, `build` and `test` are the steps a developer takes; `settle` restores what the runner's own steps need after an agent's steps, such as a pin `putnami install` rewrites; `facts` and `describe` say what a result records; `integrity` digests what the workspace loads its tooling and framework from, which no step may change;
 2. register its factory in `RUNNERS` under its name;
 3. select it with `--runner <name>` on either command.
 
@@ -65,7 +73,7 @@ The corpus under `fixtures/corpus/` holds four tasks, each a directory with its 
 | `server-secure-endpoint` | server | An endpoint behind `.secure()` with bearer tokens and a role |
 | `web-page-loader-action` | web | A page with a loader and an action |
 
-Each run gets a new workspace the runner creates and installs, with the task's starting state committed. The harness is a shell command run in that workspace, in its own process group: it gets the prompt on its standard input and in `$DX_BENCH_PROMPT_FILE`, and the model in `$DX_BENCH_MODEL`. At the task's `timeoutMinutes` the whole group is ended and the run fails; whatever the harness leaves running when it exits is ended too. The harness runs with the benchmark's environment, home directory included, so its own settings apply. It reports what it spent in one of two ways:
+Each run gets a new workspace the runner creates and installs, with the task's starting state committed. The harness is a shell command run in that workspace, in its own process group: it gets the prompt on its standard input and in `$DX_BENCH_PROMPT_FILE`, and the model in `$DX_BENCH_MODEL`. At the task's `timeoutMinutes` the whole group is ended and the run fails; whatever the harness leaves running when it exits is ended too. The harness runs with the benchmark's environment, home directory included, so its own settings apply. It is not sandboxed: it runs as the user who runs the benchmark and can reach anything that user can, this checkout included. The benchmark judges each run with a snapshot of the corpus whose digest it checks after every run, and stops when it changed; a run that changes the copy of the sources fails, and the copy is written again from the measured tree only if that tree still matches the start of the run; it does not stop a harness from reaching outside its workspace, so run it only with a harness you trust. It reports what it spent in one of two ways:
 
 - `--usage file` (the default): it writes `{ "inputTokens", "outputTokens", "cacheReadTokens"?, "cacheWriteTokens"?, "iterations" }` to `$DX_BENCH_USAGE_FILE`;
 - `--usage result-json`: it prints, as the last JSON object of its standard output, a result with `num_turns` and a `usage` object of `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens`. Its standard error is not read.
@@ -74,16 +82,18 @@ A harness that reports nothing leaves the run's tokens and iterations unknown, n
 
 `--mode cli` puts the CLI of the tree on the harness's PATH as `putnami`. `--mode bun` puts first on PATH a `putnami` and a `putnamiw` that only answer "command not found", keeps every other tool, and removes the agent guidance the CLI writes, so a change can compare both paths.
 
-Once the harness exits, a checker decides success without a model: the run finished in time; the files the runner put in the workspace and the task's protected files are unchanged; the source holds what the task's `requires` names, such as a `.secure(` guard; the runner's tests pass with the hidden check copied into `test/dx-bench-check/`, and the check has recorded that every one of its cases passed; and the runner's build passes. The database task's check also reads the framework's migration history, so a table created another way fails it. The checker uses the runner in both modes; with `cli`, the database task's check gets a PostgreSQL database `putnami test` provisions, and the local server `putnami test` starts stays up after the run, as it does for any test run.
+Once the harness exits, the runner settles the workspace and a checker decides success without a model: the run finished in time; what the workspace loads its tooling and framework from (with `cli`, the copy of the extensions, the workspace's links to it, its manifest, the framework entries of its root package.json and the installed `@putnami/*` packages) and the task's protected files are unchanged; the source holds what the task's `requires` names, such as a `.secure(` guard; the runner's tests pass with the hidden check copied into `test/dx-bench-check/`, and the check has recorded that every one of its cases passed; and the runner's build passes. The database task's check also reads the framework's migration history, so a table created another way fails it. The checker uses the runner in both modes; with `cli`, the database task's check gets a PostgreSQL database `putnami test` provisions, and the local server `putnami test` starts stays up after the run, as it does for any test run.
 
-The result records, per task, each run's success and checks, tokens, iterations, wall time, files changed and load, and the success rate and the median tokens, iterations and wall time of its runs, with the benchmark version, the corpus digest, the runner, the machine, the commit, the mode and the label. A step of the benchmark that fails, such as an install, fails that run and keeps the others; the result is written after every run, with `complete` false until the last. `--keep` keeps each run's workspace; each run's transcript lands next to the result.
+The result records, per task, each run's success and checks, tokens, iterations, wall time, files changed (committed or not), load and runner facts, and the success rate and the median tokens, iterations and wall time of its runs, with the version of the agent benchmark, the corpus digest, the runner, the machine, the commit, the mode and the label. A step of the benchmark that fails, such as an install or a check that crashes, leaves that run undecided: it counts in no success rate, the summary counts it apart, and the wall time, tokens and iterations its harness measured stay in. The result is written after every run, with `complete` false until the last. `--keep` keeps each run's workspace. Each run's transcript lands in `<result>.transcripts/`, which the result names by file name only; a transcript can name the harness and the model, so never commit one.
 
 `--self-check` runs every checker twice, once over the task's reference solution and once over the untouched task, and fails unless it accepts the first and refuses the second.
 
 ## Commands
 
+Coverage is off for this project: most of its code drives processes the unit tests do not start, and the real runs (`--self-check`, the dev metrics) are what prove it.
+
 ```bash
-putnami test @putnami/typescript-dx-bench  # the benchmark's own unit tests, no measurement
+./putnamiw test --projects @putnami/typescript-dx-bench  # the benchmark's own unit tests, no measurement
 ```
 
 ## Baseline of #1733
@@ -103,7 +113,7 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 
 ### Agent metrics
 
-[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, benchmark version 1. The success rate is 0.917, 11 of 12 runs:
+[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 1, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4. The success rate is 0.917, 11 of 12 runs:
 
 | Task | Succeeded | Tokens | Iterations |
 |---|---|---|---|
@@ -112,4 +122,4 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 | `server-secure-endpoint` | 3 of 3 | 742,316 | 15 |
 | `web-page-loader-action` | 2 of 3 | 805,281 | 14 |
 
-Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's one-minute load average rose to 45 on 4 CPUs (a load ratio above 11) while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load. This run is of benchmark version 1, before the checks of version 2 (time limit, runner integrity, the `requires` patterns, the migration history); a result of version 2 does not compare with it, and a version 2 run on `main` replaces it.
+Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's one-minute load average rose to 45 on 4 CPUs (a load ratio above 11) while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load. This run is of agent benchmark version 1, before the checks of later versions (time limit, runner integrity, the `requires` patterns, the migration history, undecided runs); a result of a later version does not compare with it, and a run on `main` with the current version replaces it.

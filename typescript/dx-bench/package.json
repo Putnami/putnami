@@ -9,7 +9,7 @@
     "@putnami/database": "workspace:*",
     "@putnami/migration": "workspace:*",
     "@putnami/web": "workspace:*",
-    "@types/react": "catalog:",
+    "@types/react": "^19.2.3",
     "react": "catalog:"
   }
 }

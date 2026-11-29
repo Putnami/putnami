@@ -28,6 +28,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -324,15 +325,18 @@ export function extensionDigest(dir: string): string {
  * The SHA-256 of what a workspace loads its extensions and its framework
  * from, which no step of a run may change: the run's copy of the source
  * trees, where each of the workspace's links points, the workspace manifest,
- * the root package.json's catalog and overrides, and the extensions and the
- * Go toolchain the lock records. The project's own files are not in it.
+ * the `@putnami/*` entries of the root package.json's catalog and overrides,
+ * and the content of every `@putnami/*` package installed for the project.
+ * The lock is left out: `putnami install`, which an agent may run, rewrites
+ * it, and the runner settles it before the checks. The project's own files
+ * are not in it either.
  */
-export function workspaceIntegrity(dir: string, sources: string): string {
+export function workspaceIntegrity(dir: string, sources: string, project = join(dir, PROJECT)): string {
   const hash = createHash('sha256');
   hash.update(extensionDigest(sources));
   for (const tree of sourceTrees(sources)) {
     const path = join(dir, tree);
-    const target = !existsSync(path) && !isLink(path) ? 'missing' : isLink(path) ? readlinkSync(path) : 'not a link';
+    const target = isLink(path) ? readlinkSync(path) : existsSync(path) ? 'not a link' : 'missing';
     hash.update(`\0${tree}\0${target}`);
   }
   const read = (file: string) => {
@@ -343,17 +347,44 @@ export function workspaceIntegrity(dir: string, sources: string): string {
     }
   };
   const pkg = read('package.json');
-  const lock = read('putnami.lock.json') as { extensions?: unknown; toolchains?: Record<string, unknown> };
-  hash.update(
-    JSON.stringify([
-      read('putnami.workspace.json'),
-      pkg['catalog'] ?? null,
-      pkg['overrides'] ?? null,
-      lock.extensions ?? null,
-      lock.toolchains?.['go'] ?? null,
-    ]),
-  );
+  hash.update(JSON.stringify([read('putnami.workspace.json'), framework(pkg['catalog']), framework(pkg['overrides'])]));
+  const installed = join(project, 'node_modules', '@putnami');
+  if (existsSync(installed)) {
+    for (const name of readdirSync(installed).sort()) {
+      hash.update(`\0@putnami/${name}\0`);
+      digestTree(hash, realpathSync(join(installed, name)), '');
+    }
+  }
   return hash.digest('hex');
+}
+
+/** The `@putnami/*` entries of a package.json map, in name order. */
+function framework(value: unknown): [string, unknown][] {
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([name]) => name.startsWith('@putnami/'))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Adds every file under `base/rel` but nested node_modules to `hash`, path and content, in name order. */
+function digestTree(hash: ReturnType<typeof createHash>, base: string, rel: string): void {
+  const entries = readdirSync(join(base, rel), { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    const child = `${rel}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (entry.name !== 'node_modules') {
+        digestTree(hash, base, child);
+      }
+    } else if (entry.isFile()) {
+      hash.update(`${child}\0`);
+      hash.update(readFileSync(join(base, child)));
+      hash.update('\0');
+    }
+  }
 }
 
 function isLink(path: string): boolean {

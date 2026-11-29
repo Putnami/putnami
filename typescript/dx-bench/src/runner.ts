@@ -71,6 +71,12 @@ export interface Runner {
   build(workspace: Workspace): Promise<Build>;
   /** Runs the project's tests. */
   test(workspace: Workspace): Promise<RunResult>;
+  /**
+   * Brings back what the runner's own steps need after an agent's steps and
+   * before the checks, such as a pin a project command rewrote. It must not
+   * undo anything the task asked for.
+   */
+  settle(workspace: Workspace): void;
   /** Facts of the workspace once installed, recorded per round, such as the Bun its lock pins. */
   facts(workspace: Workspace): Record<string, string | null>;
   /**
@@ -118,8 +124,11 @@ export class CliRunner implements Runner {
 
   create(options: CreateOptions): Workspace {
     if (extensionDigest(this.sources) !== this.sourcesDigest) {
-      // An earlier run changed the copy, and failed for it: start this one clean.
-      copySources(this.context.root, this.sources);
+      // An earlier run changed the copy, and failed for it: start this one
+      // clean, from a measured tree that must still be the one the run began on.
+      if (copySources(this.context.root, this.sources) !== this.sourcesDigest) {
+        throw new Error(`the source trees of ${this.context.root} changed while the benchmark ran`);
+      }
     }
     const project = createWorkspace({
       root: this.context.root,
@@ -135,9 +144,13 @@ export class CliRunner implements Runner {
 
   async install(workspace: Workspace): Promise<RunResult> {
     const result = await this.step(workspace, ['install']);
-    // The install rewrites the lock with the projects' toolchains only.
-    pinGoToolchain(this.context.root, workspace.dir);
+    this.settle(workspace);
     return result;
+  }
+
+  /** `putnami install`, which an agent may run too, rewrites the lock with the projects' toolchains only. */
+  settle(workspace: Workspace): void {
+    pinGoToolchain(this.context.root, workspace.dir);
   }
 
   serve(workspace: Workspace, port: number): Service {

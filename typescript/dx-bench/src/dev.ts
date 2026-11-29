@@ -19,7 +19,7 @@
  */
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BENCHMARK_VERSION } from './args';
+import { DEV_BENCHMARK_VERSION } from './args';
 import { type Host, type Load, type Source, describeHost, describeSource, sampleLoad } from './host';
 import { type RunResult, waitUntil } from './process';
 import { roundPaths, type Runner, type Workspace } from './runner';
@@ -112,7 +112,7 @@ export async function measureDev(options: DevOptions): Promise<DevResult> {
   }
   return {
     kind: 'dx-bench/dev',
-    version: BENCHMARK_VERSION,
+    version: DEV_BENCHMARK_VERSION,
     startedAt,
     durationMs: Math.round(performance.now() - started),
     source: describeSource(options.root),
