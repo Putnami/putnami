@@ -2,6 +2,7 @@ import type { Plugin } from '../application/module';
 import type { Module } from '../application/module';
 import { type Application, application } from '../application/application';
 import { HttpPlugin, http } from '../http/http.plugin';
+import { ensureGeneratedForTest } from './test-generate';
 
 /**
  * Options for creating a test application.
@@ -24,6 +25,13 @@ export interface TestAppOptions {
    * ```
    */
   configure?: (app: Application) => void;
+  /**
+   * Run the project's generate step before the build when a plugin reads a
+   * generated output that is missing or stale, such as the pages of
+   * `react()`. Default: `true`. It never runs under `putnami test`, which
+   * generates before the tests. See `doc/testing.md`.
+   */
+  generate?: boolean;
 }
 
 /**
@@ -70,6 +78,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
 
   options.configure?.(app);
+
+  if (options.generate !== false) {
+    await ensureGeneratedForTest(app.collectPlugins().map(({ plugin }) => plugin));
+  }
 
   // Neither the capability manifest nor the migration artifacts belong to a
   // test: both are outputs of the scheduler's build-generate hook, and a test

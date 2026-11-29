@@ -62,6 +62,13 @@
         "When the test binding sets applyMigrations and the caller passes no sources, provision() applies the project's migration bundle that the build wrote under .gen/migration-bundle/.",
         "provision() warns when that bundle is missing, older than the project's sources, targets none of the provisioned datasources, or the binding does not ask for migrations."
       ]
+    },
+    {
+      "id": "test-database-from-url",
+      "text": [
+        "Outside a Putnami CLI task, with no DATABASE_TEST_BINDINGS, provision() builds its test binding from DATABASE_URL: the requested datasources, else those infra/requirements.json or the migration bundle declares, else default, each with its schema, isolated in its own database and migrated.",
+        "An injected DATABASE_TEST_BINDINGS wins, and a CLI task never reads DATABASE_URL."
+      ]
     }
   ],
   "decisions": [

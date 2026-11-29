@@ -32,6 +32,7 @@ await stop();
 |---|---|---|
 | `plugins` | `(Plugin \| Module)[]` | Plugins to register (an `http({ port: 0 })` is always included) |
 | `configure` | `(app: Application) => void` | Callback to configure the app before start (register providers, routes, etc.) |
+| `generate` | `boolean` | Run the generate step before the build when a plugin reads a missing or stale generated output. Default: `true`. See [Tests without the CLI](#tests-without-the-cli) |
 
 ### Return value (`TestApp`)
 
@@ -57,6 +58,43 @@ const { fetch, stop } = await createTestApp({
   },
 });
 ```
+
+### Tests without the CLI
+
+`bun test` alone runs the tests of a web app. `react()` serves the pages from a
+route module the generate step writes under `.gen/`. When a plugin of the test
+app reads such a generated output and it is missing or stale, `createTestApp`
+runs the generate step in process before the build: the `putnami-generate`
+runner (see `generate.md`), in `test` mode, with every hook the project's
+dependencies declare.
+
+- Stale means an output is missing, or a file under the project's `src/`,
+  `locales/`, `package.json`, `putnami.json`, `.putnamirc.json` or a plugin's
+  own inputs changed size or time since the last run here, or the mode or an
+  installed `@putnami/*` version changed. Test files, hidden entries and the
+  `node_modules`, `dist`, `coverage` and `__tests__` directories are not
+  inputs; a symbolic link counts by its target, a link to a file by that
+  file's content too, and a link to a directory is never followed. A run
+  writes its stamp to `.gen/.test-generate.json`.
+- The suites of one process share one run. Concurrent `bun test` processes of
+  one project take turns on the lock `.gen/.test-generate.lock`, which records
+  the holder's pid and host; the next one finds the outputs fresh.
+- A lock whose holder died on this host (a test run stopped with Ctrl-C), or
+  older than ten minutes, is taken over at once. A live holder is waited for
+  at most 90 seconds: after 2 seconds a line on stderr names the lock and its
+  holder, and at the end `createTestApp` fails naming the lock. Remove that
+  directory only when no generate step runs.
+- Under a Putnami CLI task (`PUTNAMI_PROJECT_ROOT` set), it generates nothing
+  when every output exists: `putnami test` runs the generate step before the
+  tests. Under `putnami run` or `serve`, a missing output is generated.
+- The first run can take longer than Bun's 5-second hook timeout: give the
+  `beforeAll` that calls `createTestApp` a larger one, such as `120_000`.
+- A failed hook fails `createTestApp` with the runner's message.
+- `generate: false` turns it off.
+
+A plugin names what it reads with a `generatedOutputs()` method that returns
+`{ outputs, inputs }` (the `GeneratedOutputs` type), absolute paths. Only
+`createTestApp` calls it; a production start never generates.
 
 ## `waitFor`
 

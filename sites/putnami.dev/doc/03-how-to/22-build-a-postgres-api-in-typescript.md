@@ -177,6 +177,12 @@ it('creates, reads and deletes an item', async () => {
 putnami test --projects api
 ```
 
+Without the CLI, point `DATABASE_URL` at a Postgres server whose role may create databases: `provision()` builds its binding from it, with the datasources the project declares, when no test binding is set. `bun run putnami-generate` writes the migration bundle the build writes.
+
+```bash
+cd api && bun run putnami-generate && DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bun test
+```
+
 ### 8) Package the image
 
 `putnami package` builds only the channels you turn on, and fails for a named project with none. Turn the image channel on in `api/putnami.json`, beside what the template wrote:

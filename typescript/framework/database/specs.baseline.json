@@ -27,6 +27,7 @@
     "typescript/sql-migrations#rollback-integrity",
     "typescript/sql-migrations#schema-scoped-ddl",
     "typescript/sql-migrations#single-writer",
+    "typescript/sql-migrations#test-database-from-url",
     "typescript/sql-migrations#unambiguous-target",
     "typescript/sql-migrations#unbounded-statement"
   ]

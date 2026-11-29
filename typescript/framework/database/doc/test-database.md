@@ -63,8 +63,35 @@ database in `infra/requirements.json`, the `test-env-up` step of a local run
 (`--infra auto`, the default off CI) starts a throwaway Postgres (a Docker
 container, or the PostgreSQL installed on the machine) and injects its
 binding; on CI (`require`) it starts nothing. Unit tests
-pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` is
-set.
+pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` or
+`DATABASE_URL` is set.
+
+### Without the Putnami CLI
+
+`bun test` alone reaches PostgreSQL through `DATABASE_URL` when no
+`DATABASE_TEST_BINDINGS` is set. `provision()` builds its test binding from the
+URL, with database isolation and the project's migrations, as the binding
+`putnami test` passes. Its datasources are, in order:
+
+1. those the suite names, `provision({ datasources: ['app'] })`;
+2. else those the project declares: the committed `infra/requirements.json`
+   (each postgres database and its first schema), else the migration bundle
+   under `.gen/migration-bundle/` (each datasource and its schema);
+3. else `default`, with the `public` schema.
+
+Each datasource gets its own database on the URL's server, so the role needs
+`CREATEDB`, and the URL's own database is never written. Run the generate step
+once so the migration bundle exists, then the tests:
+
+```bash
+bun run putnami-generate   # writes .gen/migration-bundle/; again after a migration changes
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/app bun test
+```
+
+An injected `DATABASE_TEST_BINDINGS` always wins. Under a Putnami CLI task
+(`PUTNAMI_PROJECT_ROOT` set), `provision()` never reads `DATABASE_URL`: when
+`putnami test` injects no binding, it fails as before. A malformed URL fails
+with an error that names `DATABASE_URL`, never its value.
 
 `datasources` names the datasources a suite uses. When set, `provision` plans,
 builds templates for, reclaims, provisions and tears down only those entries,

@@ -9,6 +9,7 @@ A React web application with server-side rendering, created from Putnami's
 putnami serve <%= projectName %>            # run it locally, reloading on change
 bun dev                                     # the same with Bun alone, no Putnami CLI
 putnami lint,test,build <%= projectName %>  # check it the way CI does
+bun test                                    # run the tests without the CLI, from this directory
 ```
 
 ## Documentation

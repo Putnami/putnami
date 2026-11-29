@@ -39,6 +39,7 @@
     "typescript/application-lifecycle#route-loader-activation",
     "typescript/application-lifecycle#shutdown-order",
     "typescript/application-lifecycle#signal-shutdown",
+    "typescript/application-lifecycle#test-app-generation",
     "typescript/authentication-authorization#authorization-decision",
     "typescript/authentication-authorization#bounded-introspection",
     "typescript/authentication-authorization#cross-site-request-forgery",

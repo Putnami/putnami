@@ -30,6 +30,13 @@
       ]
     },
     {
+      "id": "test-app-generation",
+      "text": [
+        "createTestApp runs the project's generate step in process, in test mode and through the putnami-generate runner, before the app builds, when a plugin of the app reads a generated output that is missing or older than the project's sources, so bun test alone serves the pages a web app renders.",
+        "It generates nothing when every such output is fresh, such as after the generate step of putnami test, or when no plugin reads one."
+      ]
+    },
+    {
       "id": "dev-command",
       "text": [
         "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",

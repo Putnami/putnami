@@ -19,6 +19,7 @@ import {
   type DatabaseTestBinding,
   DATABASE_PROTOCOL_VERSION,
   ENV_DATABASE_BINDINGS,
+  ENV_DATABASE_URL,
   parseTestBinding,
   setDatabaseBindingOverride,
   type TestIsolation,
@@ -31,6 +32,7 @@ import type { PostgresConfig } from './postgres/config';
 import { type InferConfig, useLogger } from '@putnami/runtime';
 import { getProjectRoot, restoreEnv } from '@putnami/utils';
 import { isolatedSuffix, pgOrphanServer, reclaimOrphans, SUFFIX_LEN } from './test-provider-reclaim';
+import { declaredDatasources, testBindingFromDatabaseUrl } from './test-binding-url';
 
 /**
  * The cross-language test database provider (TypeScript).
@@ -177,7 +179,7 @@ export function defaultSources(
     return {
       sources: [],
       warnings: [
-        `provision: no migration bundle at ${dir}, so the provisioned databases are empty. Run \`putnami build\` on the project (it writes the bundle from the sources your plugins contribute), or pass provision({ sources }).`,
+        `provision: no migration bundle at ${dir}, so the provisioned databases are empty. Run \`putnami build\` on the project, or \`bun run putnami-generate\` without the CLI (both write the bundle from the sources your plugins contribute), or pass provision({ sources }).`,
       ],
     };
   }
@@ -399,12 +401,15 @@ export function runtimeBinding(plans: Plan[]): DatabaseBinding {
  * open connection that are older than an hour (see reclaimOrphans).
  */
 export async function provision(options: ProvisionOptions = {}): Promise<ProvisionResult> {
-  const bound = options.binding ?? readEnvBinding();
+  const bound = options.binding ?? readEnvBinding(options.datasources, options.projectRoot);
   if (!bound || Object.keys(bound.databases ?? {}).length === 0) {
     if (effectiveMode(bound) === 'skip') {
       throw new TestProviderSkip();
     }
-    failProvider(`no test database binding: set ${ENV_TEST_BINDING} (mode=${effectiveMode(bound)} requires one)`);
+    const remedy = underCli()
+      ? `declare the database in infra/requirements.json so putnami test injects ${ENV_TEST_BINDING}, or set it`
+      : `set ${ENV_TEST_BINDING}, or ${ENV_DATABASE_URL} to a postgres server`;
+    failProvider(`no test database binding: ${remedy} (mode=${effectiveMode(bound)} requires one)`);
   }
   const tb = selectDatasources(bound, options.datasources);
 
@@ -686,12 +691,27 @@ function sourcesTargeting(sources: readonly SQLSource[], datasources: ReadonlySe
   return sources.filter((s) => datasources.has(s.datasource));
 }
 
-function readEnvBinding(): DatabaseTestBinding | undefined {
+function readEnvBinding(datasources?: readonly string[], projectRoot?: string): DatabaseTestBinding | undefined {
   const raw = process.env[ENV_TEST_BINDING]?.trim();
-  if (!raw) {
+  if (raw) {
+    return parseTestBinding(raw);
+  }
+  // Under the CLI, the binding is the one putnami test injects, or none: a
+  // DATABASE_URL from the environment or a .env file never drives provision().
+  if (underCli()) {
     return undefined;
   }
-  return parseTestBinding(raw);
+  const url = process.env[ENV_DATABASE_URL];
+  if (!url?.trim()) {
+    return undefined;
+  }
+  // Without the Putnami CLI: DATABASE_URL names the server (see testBindingFromDatabaseUrl).
+  return testBindingFromDatabaseUrl(url, datasources, declaredDatasources(projectRoot ?? getProjectRoot()));
+}
+
+/** Whether this process runs as a Putnami CLI task, which exports PUTNAMI_PROJECT_ROOT. */
+function underCli(): boolean {
+  return !!process.env['PUTNAMI_PROJECT_ROOT']?.trim();
 }
 
 /** openAdmin builds a single-connection client for DDL on the given connection. */

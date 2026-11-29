@@ -45,7 +45,7 @@ Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
 | `provideRepository(T)`, `repositoryToken(T)` | Register and inject a repository |
-| `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)) |
+| `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, with no injected binding, it reads `DATABASE_URL` |
 | `sqlBundleContributions(sources)` | Migration-bundle operations, identical to Go's |
 
 ## Canonical example

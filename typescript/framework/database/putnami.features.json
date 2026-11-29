@@ -339,6 +339,19 @@
               "provision-warns-when-the-bundle-cannot-migrate"
             ]
           }
+        },
+        {
+          "id": "test-database-from-url",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "provision-reads-the-database-url-when-no-test-binding-is-set",
+              "an-injected-test-binding-wins-over-the-database-url",
+              "a-database-url-test-binding-isolates-and-migrates-the-declared-datasources"
+            ]
+          }
         }
       ]
     }

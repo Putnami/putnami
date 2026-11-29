@@ -58,6 +58,20 @@
           }
         },
         {
+          "id": "test-app-generation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-missing-generated-output-is-generated-before-the-app-builds",
+              "a-stale-generated-output-is-generated-again",
+              "fresh-generated-outputs-are-not-generated-again",
+              "an-app-whose-plugins-need-no-generated-output-generates-nothing"
+            ]
+          }
+        },
+        {
           "id": "build-runner",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

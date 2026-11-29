@@ -6,9 +6,10 @@ import { react } from '@putnami/web';
 describe('<%= projectName %>', () => {
   let testApp: TestApp;
 
+  // Without the Putnami CLI, the first run generates the pages: leave it room.
   beforeAll(async () => {
     testApp = await createTestApp({ plugins: [react({ scanPath: resolve(__dirname, '../src/app') })] });
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await testApp.stop();

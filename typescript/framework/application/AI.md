@@ -227,6 +227,7 @@ expect(res.status).toBe(200);
 | Plugin lifecycle and custom plugins | `doc/plugins.md` |
 | Telemetry | `doc/telemetry.md` |
 | Test utilities | `doc/testing.md` |
+| `bun test` without the CLI: `createTestApp` generates stale pages, the lock | `doc/testing.md` |
 | `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
 | `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI; a start without generated routes fails | `doc/dev.md` |
 | `putnami-build`: the production executable and its image with Bun alone | `doc/build.md` |

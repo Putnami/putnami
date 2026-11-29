@@ -73,6 +73,17 @@ export class ReactPlugin implements Plugin {
   }
 
   /**
+   * The generated route module this plugin imports at warmup, and the pages it
+   * is generated from. `createTestApp` reads it to generate the pages in
+   * process when they are missing or stale; a production start never calls it.
+   */
+  generatedOutputs(): { outputs: string[]; inputs: string[] } | undefined {
+    // Without a page directory the generate step writes no route module.
+    if (this.preloadedModule || !this.scanDir || !fileExists(this.scanDir)) return undefined;
+    return { outputs: [this.reactApplicationPath], inputs: [this.scanDir] };
+  }
+
+  /**
    * Set by warmup() when the page folder holds pages and no loader serves
    * them; Application.start() fails on it.
    */
