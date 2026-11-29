@@ -21,17 +21,19 @@ export function validateSchema<S extends SchemaDefinition>(
 ): Record<string, unknown> {
   const { data, errors } = validateSchemaCore(schema, value, options);
 
-  if (errors.length > 0) {
-    const message = formatErrors(errors);
-    throw new BadRequestException({
-      statusCode: 400,
-      message,
-      error: 'Bad Request',
-      errors,
-    });
-  }
+  if (errors.length > 0) throw validationFailure(errors);
 
   return data;
+}
+
+/** The 400 answer of a rejected input: one message joining the errors, and the errors themselves. */
+export function validationFailure(errors: ValidationError[]): Error {
+  return new BadRequestException({
+    statusCode: 400,
+    message: formatErrors(errors),
+    error: 'Bad Request',
+    errors,
+  });
 }
 
 function formatErrors(errors: ValidationError[]): string {

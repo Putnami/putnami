@@ -623,6 +623,43 @@ const results = await Promise.all([
 
 ---
 
+## Standard Schema Utilities
+
+The helpers `@putnami/application` uses to accept a
+[Standard Schema](https://standardschema.dev) validator (Zod,
+Valibot, …) beside the native schemas. The `@standard-schema/spec` dependency is
+types only: nothing of it loads at runtime.
+
+### `isStandardSchema(value)`
+
+Whether a value is a Standard Schema validator: it carries `~standard` at
+version 1 with a `validate` function. A native schema never does.
+
+### `hasStandardJsonSchema(validator)`
+
+Whether a validator also implements the Standard JSON Schema interface
+(`~standard.jsonSchema.input` and `output`), which the OpenAPI document reads.
+
+### `validateStandard(validator, value, label)`
+
+Validates a value. The outcome is `{ value }` or `{ errors }`, one
+`ValidationError` per issue whose field is the label followed by the issue's
+path (`body.items[1].qty`); it is a promise only when the validator answers
+with one.
+
+```typescript
+import { isStandardSchema, validateStandard } from '@putnami/utils';
+import { z } from 'zod';
+
+const Body = z.object({ name: z.string() });
+if (isStandardSchema(Body)) {
+  const outcome = validateStandard(Body, { name: 1 }, 'body');
+  // { errors: [{ field: 'body.name', message: 'body.name: Invalid input: expected string, received number' }] }
+}
+```
+
+---
+
 ## Path Utilities (Server Only)
 
 > **Note:** These utilities are only available in server environments (Bun). See [Browser vs Server](./browser-vs-server.md) for details.

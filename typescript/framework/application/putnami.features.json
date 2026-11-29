@@ -58,6 +58,20 @@
           }
         },
         {
+          "id": "build-runner",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-development-shell-builds-production-bundles",
+              "a-project-without-the-cli-compiles-a-binary-that-serves",
+              "the-bundled-entry-matches-the-cli-entry",
+              "the-dockerfile-builds-the-cli-image"
+            ]
+          }
+        },
+        {
           "id": "dev-command",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -577,6 +591,22 @@
           "verification": {
             "kind": "acceptance",
             "checks": ["an-empty-result-answers-204"]
+          }
+        },
+        {
+          "id": "standard-schema-validators",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-standard-schema-input-is-validated-and-typed",
+              "a-rejected-standard-schema-input-answers-400-with-its-issues",
+              "the-contract-publishes-the-validators-json-schema",
+              "the-generated-client-types-a-standard-schema-operation",
+              "a-validator-without-a-json-schema-fails-publication",
+              "a-native-endpoint-keeps-its-compiled-validation"
+            ]
           }
         }
       ]

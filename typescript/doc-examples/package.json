@@ -20,9 +20,12 @@
     "@putnami/ui": "workspace:*",
     "@putnami/utils": "workspace:*",
     "@putnami/web": "workspace:*",
+    "@valibot/to-json-schema": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.2",
+    "valibot": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",

@@ -55,6 +55,8 @@ import {
   protoServiceName,
   toScreamingSnakeCase,
 } from '../proto/proto';
+import type { StandardSchemas } from '../api/route/endpoint.types';
+import { standardJsonSchema } from './standard-json-schema';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -176,6 +178,10 @@ export interface OpenApiSchema {
   default?: unknown;
   minimum?: number;
   maximum?: number;
+  /** OpenAPI 3.0 spelling of an exclusive bound: `minimum` is excluded when true. */
+  exclusiveMinimum?: boolean;
+  /** OpenAPI 3.0 spelling of an exclusive bound: `maximum` is excluded when true. */
+  exclusiveMaximum?: boolean;
   minLength?: number;
   maxLength?: number;
   pattern?: string;
@@ -329,6 +335,10 @@ function buildOperation(
 
   const parameters: OpenApiParameter[] = [];
 
+  // Parameters a Standard Schema validator declares: one per property of its object schema.
+  addStandardParameters(parameters, route, 'params', projection);
+  addStandardParameters(parameters, route, 'query', projection);
+
   // Path parameters
   if (route.schemas?.params) {
     for (const [name, prop] of Object.entries(route.schemas.params)) {
@@ -379,13 +389,15 @@ function buildOperation(
   const streamsItsBody = route.streamMode === 'client' || route.streamMode === 'bidirectional';
   if (route.schemas?.bodyBinary) {
     operation.requestBody = { required: true, content: binaryContent(route.schemas.bodyBinary) };
-  } else if (route.schemas?.body && !streamsItsBody) {
+  } else if ((route.schemas?.body || route.schemas?.standard?.body) && !streamsItsBody) {
     const bodyContentType = route.schemas.bodyContentType ?? 'application/json';
     operation.requestBody = {
       required: true,
       content: {
         [bodyContentType]: {
-          schema: definitionToSchema(route.schemas.body, projection),
+          schema: route.schemas.body
+            ? definitionToSchema(route.schemas.body, projection)
+            : (standardSlotSchema(route, 'body', projection.strict) as OpenApiSchema),
         },
       },
     };
@@ -1121,14 +1133,16 @@ function validateClientCachePolicy(
     const name = keyField === 'body' ? '' : dot > 0 ? keyField.slice(dot + 1) : '';
     const declared =
       section === 'path'
-        ? name in (schemas?.params ?? {})
+        ? name in (schemas?.params ?? standardProperties(route, 'params'))
         : section === 'query'
-          ? name in (schemas?.query ?? {})
+          ? name in (schemas?.query ?? standardProperties(route, 'query'))
           : section === 'header'
             ? Object.keys(schemas?.headers ?? {}).some((header) => header.toLowerCase() === name.toLowerCase())
             : section === 'body'
-              ? (schemas?.body !== undefined || schemas?.bodyBinary !== undefined) &&
-                (name === '' || (schemas?.body !== undefined && name in schemas.body))
+              ? schemas?.standard?.body !== undefined
+                ? name === '' || name in standardProperties(route, 'body')
+                : (schemas?.body !== undefined || schemas?.bodyBinary !== undefined) &&
+                  (name === '' || (schemas?.body !== undefined && name in schemas.body))
               : false;
     if (!declared) {
       throw clientContractError(
@@ -1428,6 +1442,61 @@ function assertUnique(values: readonly string[] | undefined, field: string, rout
 
 function clientContractError(route: DiscoveredRoute, message: string): Error {
   return new Error(`api.client operation ${route.method.toUpperCase()} ${toOpenApiPath(route.path)}: ${message}`);
+}
+
+/**
+ * The JSON Schema of the Standard Schema validator an endpoint declared in a
+ * slot, converted where the document is built (ADR 0010): `input` for a
+ * request slot, `output` for the response.
+ */
+function standardSlotSchema(
+  route: DiscoveredRoute,
+  slot: keyof StandardSchemas,
+  strict: boolean,
+): OpenApiSchema | undefined {
+  const validator = route.schemas?.standard?.[slot];
+  if (!validator) return undefined;
+  const where = `endpoint ${route.method.toUpperCase()} ${toOpenApiPath(route.path)} ${slot}`;
+  return standardJsonSchema(validator, slot === 'returns' ? 'output' : 'input', where, strict);
+}
+
+/** The named properties of a Standard Schema slot, empty when the slot declares none. */
+function standardProperties(route: DiscoveredRoute, slot: keyof StandardSchemas): Record<string, OpenApiSchema> {
+  return standardSlotSchema(route, slot, true)?.properties ?? {};
+}
+
+/** One parameter per property of the object schema a Standard Schema validator declares for params or query. */
+function addStandardParameters(
+  parameters: OpenApiParameter[],
+  route: DiscoveredRoute,
+  slot: 'params' | 'query',
+  projection: ContractProjection,
+): void {
+  const schema = standardSlotSchema(route, slot, projection.strict);
+  if (!schema) return;
+  if (schema.type !== 'object' || !schema.properties || schema.nullable) {
+    throw new Error(
+      `endpoint ${route.method.toUpperCase()} ${toOpenApiPath(route.path)} ${slot}: a Standard Schema validator of ${slot} must describe an object with named properties`,
+    );
+  }
+  const required = new Set(schema.required ?? []);
+  for (const [name, property] of Object.entries(schema.properties)) {
+    parameters.push({
+      name,
+      in: slot === 'params' ? 'path' : 'query',
+      required: required.has(name),
+      schema: property,
+    });
+  }
+}
+
+/** The schema of the primary success response: the native `returns` schema, or the validator's output. */
+function primaryReturnsSchema(
+  route: DiscoveredRoute,
+  contractProjection: ContractProjection,
+): OpenApiSchema | undefined {
+  if (route.schemas?.returns) return definitionToSchema(route.schemas.returns, contractProjection);
+  return standardSlotSchema(route, 'returns', contractProjection.strict);
 }
 
 /**
@@ -2261,25 +2330,26 @@ function buildResponses(
         description: 'Successful response',
         content: binaryContent(route.schemas.returnsBinary),
       };
-    } else if (route.schemas?.returns && !operation.responses['200']) {
-      operation.responses['200'] = {
-        description: 'Successful response',
-        content: {
-          'application/json': { schema: definitionToSchema(route.schemas.returns, contractProjection) },
-        },
-      };
+    } else if (!operation.responses['200']) {
+      const primary = primaryReturnsSchema(route, contractProjection);
+      if (primary) {
+        operation.responses['200'] = {
+          description: 'Successful response',
+          content: { 'application/json': { schema: primary } },
+        };
+      }
     }
   } else if (route.schemas?.returnsBinary) {
     operation.responses['200'] = {
       description: 'Successful response',
       content: binaryContent(route.schemas.returnsBinary),
     };
-  } else if (route.schemas?.returns) {
+  } else if (route.schemas?.returns || route.schemas?.standard?.returns) {
     // Canonical primary response declared by endpoint .returns().
     operation.responses['200'] = {
       description: 'Successful response',
       content: {
-        'application/json': { schema: definitionToSchema(route.schemas.returns, contractProjection) },
+        'application/json': { schema: primaryReturnsSchema(route, contractProjection) as OpenApiSchema },
       },
     };
   } else {

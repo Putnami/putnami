@@ -1,6 +1,6 @@
 import type { InferSchema, ResolvedMap, SchemaDefinition, StreamSchema } from '@putnami/runtime';
 import { isStreamSchema, tokenName } from '@putnami/runtime';
-import { getExternalCaller, getProjectRoot } from '@putnami/utils';
+import { getExternalCaller, getProjectRoot, isStandardSchema, type StandardSchemaV1 } from '@putnami/utils';
 import type { HttpCacheOptions } from '../../http/cache.middleware';
 import { CacheMiddleware } from '../../http/cache.middleware';
 import type { CorsOptions } from '../../http/cors.middleware';
@@ -21,6 +21,7 @@ import type {
   EndpointState,
   EndpointStateUpdate,
   InjectMap,
+  StandardSchemas,
   StreamHandlerContext,
   StreamHandlerReturn,
 } from './endpoint.types';
@@ -150,7 +151,20 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   // explicit per-endpoint override. Kept tri-state so `.csrfExempt(false)` can
   // force CSRF enforcement on a route in an otherwise-exempt api().
   private _csrfExempt?: boolean;
+  /** Standard Schema validators, allocated by the first slot that declares one. */
+  private _standard?: { -readonly [K in keyof StandardSchemas]?: StandardSchemas[K] };
   private readonly _provenance = endpointProvenance();
+
+  /** Hold a Standard Schema validator in a slot, or clear the slot for a native schema. */
+  private standardSlot(slot: keyof StandardSchemas, schema: StandardSchemaV1 | undefined): void {
+    if (schema) {
+      this._standard ??= {};
+      this._standard[slot] = schema;
+    } else if (this._standard) {
+      delete this._standard[slot];
+      if (Object.keys(this._standard).length === 0) this._standard = undefined;
+    }
+  }
 
   /**
    * Add a human-readable description to this endpoint.
@@ -169,16 +183,38 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     return this;
   }
 
-  /** Declare and validate path parameters. */
-  params<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { params: InferSchema<T> }>> {
-    this._params = schema;
-    return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { params: InferSchema<T> }>>;
+  /**
+   * Declare and validate path parameters, with a native schema or a Standard
+   * Schema validator (Zod, Valibot, …). A Standard Schema validator
+   * receives the raw string of each parameter and coerces it itself.
+   */
+  params<T extends StandardSchemaV1>(
+    schema: T,
+  ): EndpointBuilder<EndpointStateUpdate<S, { params: StandardSchemaV1.InferOutput<T> }>>;
+  params<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { params: InferSchema<T> }>>;
+  // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
+  params(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    this._params = standard ? undefined : (schema as SchemaDefinition);
+    this.standardSlot('params', standard);
+    return this;
   }
 
-  /** Declare and validate query string parameters. */
-  query<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { query: InferSchema<T> }>> {
-    this._query = schema;
-    return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { query: InferSchema<T> }>>;
+  /**
+   * Declare and validate query string parameters, with a native schema or a
+   * Standard Schema validator. A Standard Schema validator receives the raw
+   * query strings and coerces them itself.
+   */
+  query<T extends StandardSchemaV1>(
+    schema: T,
+  ): EndpointBuilder<EndpointStateUpdate<S, { query: StandardSchemaV1.InferOutput<T> }>>;
+  query<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { query: InferSchema<T> }>>;
+  // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
+  query(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    this._query = standard ? undefined : (schema as SchemaDefinition);
+    this.standardSlot('query', standard);
+    return this;
   }
 
   /**
@@ -235,17 +271,30 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   body(
     schema: ByteStreamSchema,
   ): EndpointBuilder<EndpointStateUpdate<S, { body: ByteChunk; bodyStream: true; wire: true }>>;
+  body<T extends StandardSchemaV1>(
+    schema: T,
+    options?: BodyOptions,
+  ): EndpointBuilder<EndpointStateUpdate<S, { body: StandardSchemaV1.InferOutput<T>; bodyStream: false }>>;
   body<T extends SchemaDefinition>(
     schema: T,
     options?: BodyOptions,
   ): EndpointBuilder<EndpointStateUpdate<S, { body: InferSchema<T>; bodyStream: false }>>;
   body(
-    schema: SchemaDefinition | StreamSchema | BinarySchema | ByteStreamSchema,
+    schema: SchemaDefinition | StreamSchema | BinarySchema | ByteStreamSchema | StandardSchemaV1,
     options?: BodyOptions,
     // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
   ): EndpointBuilder<any> {
     this._bodyBytes = false;
-    if (isByteStreamSchema(schema)) {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    this.standardSlot('body', standard);
+    if (standard) {
+      // The validator owns the whole body: no native schema, and the JSON or
+      // form parse of the declared content type hands it the raw value.
+      this._body = undefined;
+      this._bodyStream = false;
+      this._bodyBinary = undefined;
+      this._bodyContentType = options?.contentType;
+    } else if (isByteStreamSchema(schema)) {
       // Octets have no member schema: the declaration is the whole message.
       this._body = undefined;
       this._bodyStream = true;
@@ -267,7 +316,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         ...(schema.streamed ? { streamed: true } : {}),
       };
     } else {
-      this._body = schema;
+      this._body = schema as SchemaDefinition;
       this._bodyStream = false;
       this._bodyContentType = options?.contentType;
     }
@@ -301,13 +350,24 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   returns(
     schema: ByteStreamSchema,
   ): EndpointBuilder<EndpointStateUpdate<S, { returns: ByteChunk; returnsStream: true; wire: true }>>;
+  returns<T extends StandardSchemaV1>(
+    schema: T,
+  ): EndpointBuilder<EndpointStateUpdate<S, { returns: StandardSchemaV1.InferOutput<T>; returnsStream: false }>>;
   returns<T extends SchemaDefinition>(
     schema: T,
   ): EndpointBuilder<EndpointStateUpdate<S, { returns: InferSchema<T>; returnsStream: false }>>;
-  // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
-  returns(schema: SchemaDefinition | StreamSchema | BinarySchema | ByteStreamSchema): EndpointBuilder<any> {
+  returns(
+    schema: SchemaDefinition | StreamSchema | BinarySchema | ByteStreamSchema | StandardSchemaV1,
+    // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
+  ): EndpointBuilder<any> {
     this._returnsBytes = false;
-    if (isByteStreamSchema(schema)) {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    this.standardSlot('returns', standard);
+    if (standard) {
+      this._returns = undefined;
+      this._returnsStream = false;
+      this._returnsBinary = undefined;
+    } else if (isByteStreamSchema(schema)) {
       this._returns = undefined;
       this._returnsStream = true;
       this._returnsBytes = true;
@@ -324,7 +384,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         ...(schema.streamed ? { streamed: true } : {}),
       };
     } else {
-      this._returns = schema;
+      this._returns = schema as SchemaDefinition;
       this._returnsStream = false;
     }
     return this;
@@ -666,6 +726,11 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   handle(handler: HandlerForState<S>): DefinitionForState<S> {
     const wire = this.providerWire();
     if (this._bodyStream || this._returnsStream) {
+      if (this._standard) {
+        throw new Error(
+          'endpoint: a Standard Schema validator is accepted on a unary endpoint only; declare the slots of a stream with native schemas',
+        );
+      }
       let mode: StreamMode;
       if (this._bodyStream && this._returnsStream) {
         mode = 'bidirectional';
@@ -738,6 +803,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         headers: this._headers,
         returns: this._returns,
         returnsBinary: this._returnsBinary,
+        ...(this._standard ? { standard: { ...this._standard } } : {}),
       },
       this._middleware,
       responses,

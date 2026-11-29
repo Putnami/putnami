@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "standard-schema-json-schema-comes-from-the-standard-interface",
+  "statement": "an endpoint's Standard Schema validator publishes its JSON Schema through the Standard JSON Schema interface it implements, where the document is built; the framework bundles no converter and imports no validator library",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0010-a-standard-schema-validator-publishes-the-json-schema-it-declares.md",
+  "reviewOnly": true
+}

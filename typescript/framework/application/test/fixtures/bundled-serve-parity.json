@@ -1,0 +1,154 @@
+{
+  "description": "Inputs and outputs of the bundled serve entry, which `putnami build` writes from Go (typescript/extension/internal/build/bundled_serve_parity_test.go) and putnami-build from TypeScript (test/build/bundled-serve.test.ts): both must write these bytes. files are the project's files, by project-relative path, as text or as {\"base64\": ...} bytes; loaders the generated server modules, by loader key and project-relative path; configPaths the config definitions the start guard asserts. expect holds the three files written under .gen/src, or null when nothing is written.",
+  "cases": [
+    {
+      "name": "runs the serve entry the ./serve export names, embeds every conf file but the machine-local and secrets ones, and sorts loaders and config paths",
+      "files": {
+        "package.json": "{\"name\":\"@example/app\",\"main\":\"src/main.ts\",\"exports\":{\"./serve\":{\"default\":\"./src/serve.ts\"}}}",
+        "src/main.ts": "export const app = {};\n",
+        "src/serve.ts": "export {};\n",
+        "conf/.env.yaml": "putnami:\n  port: 3901\nnote: \"a <tag> & an   separator, café\"\n",
+        "conf/.env.development.yaml": "debug: true\n",
+        "conf/.env.production.yaml": "debug: false\n",
+        "conf/.env.local.yaml": "secret: local\n",
+        "conf/.env.prod.yaml": "secret: prod\n",
+        "conf/.secrets.production.yaml": "secret: production\n",
+        "conf/notes.yaml": "ignored: true\n"
+      },
+      "loaders": [
+        {
+          "key": "sql-loader",
+          "path": ".gen/src/sql/.sql.gen.ts"
+        },
+        {
+          "key": "api-loader",
+          "path": ".gen/src/api/.api.gen.ts"
+        },
+        {
+          "key": "react-loader",
+          "path": ".gen/src/app/.react-application.gen.tsx"
+        }
+      ],
+      "configPaths": ["zeta", "analytics", "a<b"],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport * as appEntry from \"../../src/main\";\nimport * as loaders from \"./serve.bundled.loaders\";\n// The project's serve entry starts the application, as under `putnami serve`.\nimport * as serveEntry from \"../../src/serve\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, appEntry, loaders, serveEntry];\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n  base: \"putnami:\\n  port: 3901\\nnote: \\\"a \\u003ctag\\u003e \\u0026 an \\u2028 separator, café\\\"\\n\",\n  envs: {\n    \"development\": \"debug: true\\n\",\n    \"production\": \"debug: false\\n\",\n  },\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\nimport * as loaderModule0 from \"./api/.api.gen\";\nimport * as loaderModule1 from \"./app/.react-application.gen\";\nimport * as loaderModule2 from \"./sql/.sql.gen\";\n\n// Activate the generated server modules declared by capabilities.json.\nregisterModuleLoader(\"api-loader\", () => Promise.resolve(loaderModule0));\nregisterModuleLoader(\"react-loader\", () => Promise.resolve(loaderModule1));\nregisterModuleLoader(\"sql-loader\", () => Promise.resolve(loaderModule2));\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([\"a\\u003cb\",\"analytics\",\"zeta\"]);\n});\n"
+      }
+    },
+    {
+      "name": "starts the app itself when the project has no serve entry, with no conf directory and no loader",
+      "files": {
+        "package.json": "{\"name\":\"plain\"}",
+        "src/main.ts": "export const app = {};\n"
+      },
+      "loaders": [],
+      "configPaths": [],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { bootstrapServe, reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport { app } from \"../../src/main\";\nimport * as loaders from \"./serve.bundled.loaders\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, loaders];\nawait bootstrapServe(app);\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\n\n// Activate the generated server modules declared by capabilities.json.\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([]);\n});\n"
+      }
+    },
+    {
+      "name": "reads the app entrypoint from main and a string ./serve export of a .tsx file",
+      "files": {
+        "package.json": "{\"name\":\"custom\",\"main\":\"src/app.ts\",\"exports\":{\"./serve\":\"./src/start.tsx\"}}",
+        "src/app.ts": "export const app = {};\n",
+        "src/start.tsx": "export {};\n",
+        "src/serve.ts": "export {};\n",
+        "conf/.env.yaml": "name: custom\n"
+      },
+      "loaders": [
+        {
+          "key": "static-loader",
+          "path": ".gen/src/static/.static.gen.js"
+        }
+      ],
+      "configPaths": ["custom"],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport * as appEntry from \"../../src/app\";\nimport * as loaders from \"./serve.bundled.loaders\";\n// The project's serve entry starts the application, as under `putnami serve`.\nimport * as serveEntry from \"../../src/start\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, appEntry, loaders, serveEntry];\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n  base: \"name: custom\\n\",\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\nimport * as loaderModule0 from \"./static/.static.gen\";\n\n// Activate the generated server modules declared by capabilities.json.\nregisterModuleLoader(\"static-loader\", () => Promise.resolve(loaderModule0));\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([\"custom\"]);\n});\n"
+      }
+    },
+    {
+      "name": "falls back to src/serve.ts when the ./serve export names a generated file",
+      "files": {
+        "package.json": "{\"name\":\"generated-serve\",\"exports\":{\"./serve\":{\"default\":\".gen/src/serve.ts\"}}}",
+        "src/main.ts": "export const app = {};\n",
+        "src/serve.ts": "export {};\n",
+        ".gen/src/serve.ts": "export {};\n"
+      },
+      "loaders": [],
+      "configPaths": [],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport * as appEntry from \"../../src/main\";\nimport * as loaders from \"./serve.bundled.loaders\";\n// The project's serve entry starts the application, as under `putnami serve`.\nimport * as serveEntry from \"../../src/serve\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, appEntry, loaders, serveEntry];\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\n\n// Activate the generated server modules declared by capabilities.json.\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([]);\n});\n"
+      }
+    },
+    {
+      "name": "falls back to src/serve.ts when a ./serve condition is not a string",
+      "files": {
+        "package.json": "{\"name\":\"nested\",\"exports\":{\"./serve\":{\"default\":\"./src/other.ts\",\"types\":{\"x\":\"y\"}}}}",
+        "src/main.ts": "export const app = {};\n",
+        "src/other.ts": "export {};\n",
+        "src/serve.ts": "export {};\n"
+      },
+      "loaders": [],
+      "configPaths": [],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport * as appEntry from \"../../src/main\";\nimport * as loaders from \"./serve.bundled.loaders\";\n// The project's serve entry starts the application, as under `putnami serve`.\nimport * as serveEntry from \"../../src/serve\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, appEntry, loaders, serveEntry];\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\n\n// Activate the generated server modules declared by capabilities.json.\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([]);\n});\n"
+      }
+    },
+    {
+      "name": "escapes paths, keys and config text as Go does: a doubled extension, control characters, line separators, code points newer than Unicode 15.0 and invalid UTF-8",
+      "files": {
+        "package.json": "{\"name\":\"escapes\"}",
+        "src/main.ts": "export const app = {};\n",
+        "src/serve.ts": "export {};\n",
+        "conf/.env.yaml": {
+          "base64": "YTogIgEIDAl/IDwmPiDigKjigKkg77+9IGNhZsOpIPCfmIAiCmJhZDogIv/DKOKC7aCA8J+YIgo="
+        },
+        "conf/.env.st<ag>e.yaml": "stage: true\n"
+      },
+      "loaders": [
+        {
+          "key": "odd\u0001-loader",
+          "path": ".gen/src/odd/.x.ts.tsx"
+        },
+        {
+          "key": "line -loader",
+          "path": ".gen/src/café/line sep.gen.mjs"
+        },
+        {
+          "key": "a<b>&\"-loader",
+          "path": ".gen/src/😀/q\"uote\\d.gen.js"
+        },
+        {
+          "key": "unicode⿼🫩-loader",
+          "path": ".gen/src/new⿼/🫩.gen.ts"
+        }
+      ],
+      "configPaths": ["tab\there", "line sep", "del", "emoji😀", "bell\u0007", "new⿼🫩"],
+      "expect": {
+        "serve.bundled.ts": "import * as embeddedConfig from \"./serve.bundled.config\";\nimport { reportPendingBundledStartGuard } from '@putnami/application';\n// The app entrypoint evaluates first so its static activation (src/activate.ts)\n// registers config sources before any generated module reads config.\nimport * as appEntry from \"../../src/main\";\nimport * as loaders from \"./serve.bundled.loaders\";\n// The project's serve entry starts the application, as under `putnami serve`.\nimport * as serveEntry from \"../../src/serve\";\n\n// Using each module keeps it in a package marked \"sideEffects\": false.\nexport const bundledModules = [embeddedConfig, appEntry, loaders, serveEntry];\nreportPendingBundledStartGuard();\n",
+        "serve.bundled.config.ts": "import { registerEmbeddedConfig } from '@putnami/runtime';\n\n// The project's conf/ files, embedded so the executable resolves its base and\n// environment config wherever it runs.\nregisterEmbeddedConfig({\n  base: \"a: \\\"\\u0001\\b\\f\\t \\u003c\\u0026\\u003e \\u2028\\u2029 � café 😀\\\"\\nbad: \\\"\\ufffd\\ufffd(\\ufffd\\ufffd\\ufffd\\ufffd\\ufffd\\ufffd\\ufffd\\ufffd\\\"\\n\",\n  envs: {\n    \"st\\u003cag\\u003ee\": \"stage: true\\n\",\n  },\n});\n",
+        "serve.bundled.loaders.ts": "import { registerBundledStartGuard, registerModuleLoader } from '@putnami/application';\nimport { assertRegisteredConfigDefinitions } from '@putnami/runtime';\nimport * as loaderModule0 from \"./\\ud83d\\ude00/q\\\"uote/d.gen\";\nimport * as loaderModule1 from \"./caf\\u00e9/line\\u2028sep\\x7f.gen\";\nimport * as loaderModule2 from \"./odd/.x\";\nimport * as loaderModule3 from \"./new\\u2ffc/\\ud83e\\udee9.gen\";\n\n// Activate the generated server modules declared by capabilities.json.\nregisterModuleLoader(\"a<b>&\\\"-loader\", () => Promise.resolve(loaderModule0));\nregisterModuleLoader(\"line\\u2028-loader\", () => Promise.resolve(loaderModule1));\nregisterModuleLoader(\"odd\\x01-loader\", () => Promise.resolve(loaderModule2));\nregisterModuleLoader(\"unicode\\u2ffc\\ud83e\\udee9-loader\", () => Promise.resolve(loaderModule3));\n\nregisterBundledStartGuard((workload) => {\n  workload.registerContributedConfigs();\n  assertRegisteredConfigDefinitions([\"bell\\u0007\",\"del\",\"emoji😀\",\"line\\u2028sep\",\"new⿼🫩\",\"tab\\there\"]);\n});\n"
+      }
+    },
+    {
+      "name": "writes nothing when the project has no app entrypoint",
+      "files": {
+        "package.json": "{\"name\":\"library\"}",
+        "src/index.ts": "export {};\n"
+      },
+      "loaders": [],
+      "configPaths": [],
+      "expect": null
+    }
+  ]
+}

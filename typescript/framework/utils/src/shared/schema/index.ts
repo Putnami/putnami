@@ -41,3 +41,11 @@ export { compileAcceptedInput, validateSchema } from './validate';
 export type { AcceptedInput, ValidationError, ValidateOptions, ValidateResult } from './validate';
 export { compileSchemaValidator } from './validator-codegen';
 export type { CompiledValidator, CompileOptions, AotFieldValidator, AotValidators } from './validator-codegen';
+export { hasStandardJsonSchema, isStandardSchema, standardIssueErrors, validateStandard } from './standard';
+export type {
+  InferStandardOutput,
+  StandardJSONSchemaV1,
+  StandardJsonSchemaValidator,
+  StandardOutcome,
+  StandardSchemaV1,
+} from './standard';

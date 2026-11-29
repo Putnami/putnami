@@ -1,4 +1,5 @@
 import type { Context, ResolvedMap, SchemaDefinition, TagSelector, Token } from '@putnami/runtime';
+import type { StandardSchemaV1 } from '@putnami/utils';
 import type { HttpRequestContext } from '../../http/http-context.type';
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import type { RouteHandler } from '../../http/route.type';
@@ -69,6 +70,14 @@ export type EndpointStateUpdate<S extends EndpointState, U extends Partial<Endpo
 
 export const ENDPOINT_MARKER = 'putnami:endpoint' as const;
 
+/** The Standard Schema validators of an endpoint, by the slot that declared them. */
+export interface StandardSchemas {
+  readonly params?: StandardSchemaV1;
+  readonly query?: StandardSchemaV1;
+  readonly body?: StandardSchemaV1;
+  readonly returns?: StandardSchemaV1;
+}
+
 export interface EndpointDefinition {
   readonly __endpoint: typeof ENDPOINT_MARKER;
   readonly handler: RouteHandler;
@@ -89,6 +98,12 @@ export interface EndpointDefinition {
     readonly returns?: SchemaDefinition;
     /** Raw octet success payload, mirroring `bodyBinary`. */
     readonly returnsBinary?: BinaryMeta;
+    /**
+     * Standard Schema validators (Zod, Valibot, …) declared in place of a
+     * native schema. A slot holds one or the other, never both: the native
+     * slot of the same name is then undefined.
+     */
+    readonly standard?: StandardSchemas;
   };
   readonly responses?: ResponseDeclarations;
   readonly meta?: EndpointMeta;

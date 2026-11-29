@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/typescript/extension/internal/project"
@@ -207,31 +207,14 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 		return "", err
 	}
 
-	targetPath := filepath.Join(projectPath, ".gen/src/serve.bundled.ts")
-	targetDir := filepath.Dir(targetPath)
-	os.MkdirAll(targetDir, 0755)
-
-	appImportPath := normalizeImportPath(project.RelativePath(targetDir, appEntryPath))
-
-	// Manifest-declared server-side loaders only. Use static imports so
-	// single-binary packagers include generated server modules. A lazy dynamic
-	// import is easy for dev servers to resolve, but packaged binaries may not
-	// ship .gen/src alongside the executable.
-	type loaderExport struct {
-		key        string
-		importPath string
-	}
-	type loaderActivation struct {
-		key  string
-		path string
-	}
-	var activations []loaderActivation
+	// Manifest-declared server-side loaders only.
+	var activations []BundledLoader
 	for _, schema := range manifest.Schemas {
 		if schema.Kind == "route" &&
 			schema.SourceKind == "generated" &&
 			strings.HasSuffix(schema.Name, "-loader") &&
 			!strings.HasSuffix(schema.Name, "client-loader") {
-			activations = append(activations, loaderActivation{key: schema.Name, path: schema.Path})
+			activations = append(activations, BundledLoader{Key: schema.Name, Path: schema.Path})
 		}
 	}
 	for _, discoverer := range manifest.Discoverers {
@@ -239,31 +222,71 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 			discoverer.SourceKind == "generated" &&
 			strings.HasSuffix(discoverer.Name, "-loader") &&
 			!strings.HasSuffix(discoverer.Name, "client-loader") {
-			activations = append(activations, loaderActivation{
-				key:  discoverer.Name,
-				path: discoverer.Path,
-			})
+			activations = append(activations, BundledLoader{Key: discoverer.Name, Path: discoverer.Path})
 		}
 	}
-	var loaders []loaderExport
+	var loaders []BundledLoader
 	seenLoaders := make(map[string]bool)
 	for _, activation := range activations {
-		if seenLoaders[activation.key] {
-			return "", fmt.Errorf("capability manifest declares loader %q more than once", activation.key)
+		if seenLoaders[activation.Key] {
+			return "", fmt.Errorf("capability manifest declares loader %q more than once", activation.Key)
 		}
-		seenLoaders[activation.key] = true
-		absPath, err := resolveCapabilityActivationPath(projectPath, activation.path)
+		seenLoaders[activation.Key] = true
+		absPath, err := resolveCapabilityActivationPath(projectPath, activation.Path)
 		if err != nil {
-			return "", fmt.Errorf("capability manifest loader %q: %w", activation.key, err)
+			return "", fmt.Errorf("capability manifest loader %q: %w", activation.Key, err)
 		}
-		importPath := normalizeImportPath(project.RelativePath(targetDir, absPath))
-		loaders = append(loaders, loaderExport{key: activation.key, importPath: importPath})
+		loaders = append(loaders, BundledLoader{Key: activation.Key, Path: absPath})
 	}
-	sort.Slice(loaders, func(i, j int) bool { return loaders[i].key < loaders[j].key })
 	configPaths := make([]string, 0, len(manifest.ConfigDefinitions))
 	for _, definition := range manifest.ConfigDefinitions {
 		configPaths = append(configPaths, definition.Path)
 	}
+
+	targetPath, err := WriteBundledServe(projectPath, appEntryPath, loaders, configPaths)
+	if err != nil {
+		return "", err
+	}
+	if log != nil {
+		log(fmt.Sprintf("Generated bundled serve with %d module loader(s)", len(loaders)))
+	}
+	return targetPath, nil
+}
+
+// BundledLoader is a generated server module the bundled serve entry
+// registers: its loader key and its file.
+type BundledLoader struct {
+	Key  string
+	Path string
+}
+
+// WriteBundledServe writes the bundled serve entry (.gen/src/serve.bundled.ts)
+// and the two modules beside it, for the app entrypoint at appEntryPath, the
+// generated server modules in loaders (absolute paths) and the config
+// definition paths the start guard asserts. putnami-build of
+// @putnami/application writes the same bytes for the same inputs
+// (src/build/bundled-serve.ts); a corpus both test suites read
+// (test/fixtures/bundled-serve-parity.json) holds them to it.
+func WriteBundledServe(projectPath, appEntryPath string, loaderList []BundledLoader, configPathList []string) (string, error) {
+	targetPath := filepath.Join(projectPath, ".gen/src/serve.bundled.ts")
+	targetDir := filepath.Dir(targetPath)
+	os.MkdirAll(targetDir, 0755)
+
+	appImportPath := normalizeImportPath(project.RelativePath(targetDir, appEntryPath))
+
+	// Use static imports so single-binary packagers include generated server
+	// modules. A lazy dynamic import is easy for dev servers to resolve, but
+	// packaged binaries may not ship .gen/src alongside the executable.
+	type loaderExport struct {
+		key        string
+		importPath string
+	}
+	var loaders []loaderExport
+	for _, loader := range loaderList {
+		loaders = append(loaders, loaderExport{key: loader.Key, importPath: normalizeImportPath(project.RelativePath(targetDir, loader.Path))})
+	}
+	sort.Slice(loaders, func(i, j int) bool { return loaders[i].key < loaders[j].key })
+	configPaths := append([]string{}, configPathList...)
 	sort.Strings(configPaths)
 	configPathsJSON, err := json.Marshal(configPaths)
 	if err != nil {
@@ -288,12 +311,12 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 	loaderLines = append(loaderLines, "import { registerBundledStartGuard, registerModuleLoader } from '"+bundledServeApplication+"';")
 	loaderLines = append(loaderLines, "import { assertRegisteredConfigDefinitions } from '"+bundledServeRuntime+"';")
 	for i, loader := range loaders {
-		loaderLines = append(loaderLines, fmt.Sprintf("import * as loaderModule%d from %s;", i, strconv.Quote(loader.importPath)))
+		loaderLines = append(loaderLines, fmt.Sprintf("import * as loaderModule%d from %s;", i, quoteSpecifier(loader.importPath)))
 	}
 	loaderLines = append(loaderLines, "")
 	loaderLines = append(loaderLines, "// Activate the generated server modules declared by capabilities.json.")
 	for i, loader := range loaders {
-		loaderLines = append(loaderLines, fmt.Sprintf("registerModuleLoader(%s, () => Promise.resolve(loaderModule%d));", strconv.Quote(loader.key), i))
+		loaderLines = append(loaderLines, fmt.Sprintf("registerModuleLoader(%s, () => Promise.resolve(loaderModule%d));", quoteSpecifier(loader.key), i))
 	}
 	loaderLines = append(loaderLines, "")
 	// The application that starts first, whoever builds it, registers its
@@ -318,7 +341,7 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 	// The embedded conf/ files are registered before any other module
 	// evaluates, so a module that reads config while it evaluates resolves
 	// the project's base and environment files wherever the executable runs.
-	lines = append(lines, "import * as embeddedConfig from "+strconv.Quote(importSpecifier(bundledServeConfigFile))+";")
+	lines = append(lines, "import * as embeddedConfig from "+quoteSpecifier(importSpecifier(bundledServeConfigFile))+";")
 	if serveEntry != "" {
 		lines = append(lines, "import { reportPendingBundledStartGuard } from '"+bundledServeApplication+"';")
 	} else {
@@ -334,19 +357,19 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 	// remote source and a deployed binary exits at boot with CONFIG_SERVER_URL
 	// set.
 	if serveEntry != "" {
-		lines = append(lines, fmt.Sprintf("import * as appEntry from %s;", strconv.Quote(appImportPath)))
+		lines = append(lines, fmt.Sprintf("import * as appEntry from %s;", quoteSpecifier(appImportPath)))
 		modules = append(modules, "appEntry")
 	} else {
-		lines = append(lines, fmt.Sprintf("import { app } from %s;", strconv.Quote(appImportPath)))
+		lines = append(lines, fmt.Sprintf("import { app } from %s;", quoteSpecifier(appImportPath)))
 	}
-	lines = append(lines, "import * as loaders from "+strconv.Quote(importSpecifier(bundledServeLoadersFile))+";")
+	lines = append(lines, "import * as loaders from "+quoteSpecifier(importSpecifier(bundledServeLoadersFile))+";")
 	modules = append(modules, "loaders")
 	if serveEntry != "" {
 		// The project's own serve entry starts the application, as it does
 		// under `putnami serve`, so both run one entry.
 		serveImportPath := normalizeImportPath(project.RelativePath(targetDir, filepath.Join(projectPath, serveEntry)))
 		lines = append(lines, "// The project's serve entry starts the application, as under `putnami serve`.")
-		lines = append(lines, fmt.Sprintf("import * as serveEntry from %s;", strconv.Quote(serveImportPath)))
+		lines = append(lines, fmt.Sprintf("import * as serveEntry from %s;", quoteSpecifier(serveImportPath)))
 		modules = append(modules, "serveEntry")
 	}
 	lines = append(lines, "")
@@ -366,10 +389,6 @@ func GenerateBundledServe(projectPath, manifestPath string, log func(string)) (s
 	if err := os.WriteFile(targetPath, []byte(strings.Join(lines, "\n")), 0644); err != nil {
 		return "", fmt.Errorf("writing bundled serve entrypoint: %w", err)
 	}
-	if log != nil {
-		log(fmt.Sprintf("Generated bundled serve with %d module loader(s)", len(loaders)))
-	}
-
 	return targetPath, nil
 }
 
@@ -506,4 +525,50 @@ func CopyFile(src, dst string) error {
 
 	_, err = io.Copy(dstFile, srcFile)
 	return err
+}
+
+// quoteSpecifier quotes an import specifier or a loader key for the bundled
+// serve entry as a JavaScript string literal in ASCII alone: printable ASCII
+// as is, and every other code point escaped with an escape JavaScript reads
+// (\xHH, \uHHHH, a surrogate pair beyond the BMP). The bytes depend on no
+// Unicode table, so Go and putnami-build of @putnami/application, which runs
+// on Bun, write the same literal whatever Unicode version each knows. An
+// invalid UTF-8 byte reads as U+FFFD.
+func quoteSpecifier(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\v':
+			b.WriteString(`\v`)
+		default:
+			switch {
+			case r >= 0x20 && r < 0x7f:
+				b.WriteRune(r)
+			case r < 0x80:
+				fmt.Fprintf(&b, `\x%02x`, r)
+			case r < 0x10000:
+				fmt.Fprintf(&b, `\u%04x`, r)
+			default:
+				hi, lo := utf16.EncodeRune(r)
+				fmt.Fprintf(&b, `\u%04x\u%04x`, hi, lo)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }

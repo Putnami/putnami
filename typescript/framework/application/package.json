@@ -24,6 +24,7 @@
     "putnami-application-generate": "./bin/generate.ts",
     "putnami-generate": "./bin/putnami-generate.ts",
     "putnami-dev": "./bin/putnami-dev.ts",
+    "putnami-build": "./bin/putnami-build.ts",
     "putnami-application-config-extract": "./bin/config-extract.ts"
   },
   "putnami": {
@@ -46,7 +47,10 @@
     "@putnami/utils": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^6.0.2"
+    "@valibot/to-json-schema": "catalog:",
+    "typescript": "^6.0.2",
+    "valibot": "catalog:",
+    "zod": "catalog:"
   },
   "private": false
 }

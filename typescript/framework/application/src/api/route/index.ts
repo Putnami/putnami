@@ -16,6 +16,7 @@ export type {
   EndpointState,
   EndpointStateUpdate,
   InjectMap,
+  StandardSchemas,
 } from './endpoint.types';
 export type {
   EndpointMeta,
