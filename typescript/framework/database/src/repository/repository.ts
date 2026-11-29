@@ -23,6 +23,15 @@ const DEFAULT_FIND_LIMIT = 1000;
 /** The row count of a find's result. */
 const countOf = (entities: readonly unknown[]): number => entities.length;
 
+/** The options of a find. */
+type FindOptions = { limit?: number; offset?: number; orderBy?: string };
+
+/** The options of the find of `findOne`: one object for every call, which no one changes. */
+const FIND_ONE: FindOptions = Object.freeze({ limit: 1 });
+
+/** A find's entities, as they are. */
+const entitiesOf = <E>(entities: E[]): E[] => entities;
+
 /** The first entity of a find's result. */
 const firstOf = <E>(entities: readonly E[]): E | undefined => entities[0];
 
@@ -531,9 +540,12 @@ export class Repository<T extends TableDefinition> {
    * Find a single entity matching filters
    */
   findOne(filters: Partial<Entity<T>>): Promise<Entity<T> | undefined> {
-    // Not an async function: the first entity is read in one continuation of
-    // the find, with no frame of its own; any failure still rejects.
+    // Not an async function: any failure still rejects.
     try {
+      if (this.find === BASE_FIND) {
+        // The find's own continuation reads the first entity: no promise of its own.
+        return this.findAs(filters, FIND_ONE, firstOf);
+      }
       // A fresh object: `find` is overridable, and an override may change its options.
       return Promise.resolve(this.find(filters, { limit: 1 })).then(firstOf);
     } catch (error) {
@@ -576,8 +588,20 @@ export class Repository<T extends TableDefinition> {
    */
   find(
     filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>,
-    options: { limit?: number; offset?: number; orderBy?: string } = {},
+    options: FindOptions = {},
   ): Promise<Entity<T>[]> {
+    return this.findAs(filters, options, entitiesOf);
+  }
+
+  /**
+   * The find of {@link find}, settled with what `pick` makes of its entities,
+   * in the continuation that reads them: {@link findOne} picks the first.
+   */
+  private findAs<R>(
+    filters: Partial<Entity<T>> | QueryFilters<Entity<T>> = {} as Partial<Entity<T>>,
+    options: FindOptions,
+    pick: (entities: Entity<T>[]) => R,
+  ): Promise<R> {
     // What observe('find', …) does, in this frame: a read is the common call.
     // Not an async function: a compiled find on the pool's client goes from
     // the driver's result to its entities with no frame of its own; any
@@ -605,8 +629,8 @@ export class Repository<T extends TableDefinition> {
       const limit = Math.min(requested, maxRowLimit);
       const offset = Math.max(0, Math.floor(Number(options.offset ?? 0)));
       return (
-        this.findNow(filters, limit, offset, options.orderBy, start, table, datasource, context) ??
-        this.findOnConnection(filters, limit, offset, options.orderBy, start, table, datasource)
+        this.findNow(filters, limit, offset, options.orderBy, start, table, datasource, context, pick) ??
+        this.findOnConnection(filters, limit, offset, options.orderBy, start, table, datasource, pick)
       );
     } catch (error) {
       const duration = performance.now() - start;
@@ -620,7 +644,7 @@ export class Repository<T extends TableDefinition> {
    * its connection; the statement compiled or composed. A query of the
    * package's clients hands out the driver's rows, read into entities once.
    */
-  private async findOnConnection(
+  private async findOnConnection<R>(
     filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
     limit: number,
     offset: number,
@@ -628,7 +652,8 @@ export class Repository<T extends TableDefinition> {
     start: number,
     table: string,
     datasource: string | undefined,
-  ): Promise<Entity<T>[]> {
+    pick: (entities: Entity<T>[]) => R,
+  ): Promise<R> {
     try {
       const sql = await this.conn('read');
       const query = this.findQuery(sql, filters, limit, offset, orderBy);
@@ -644,7 +669,7 @@ export class Repository<T extends TableDefinition> {
         }
       }
       this.recordSuccess('find', start, table, datasource, entities, countOf);
-      return entities;
+      return pick(entities);
     } catch (error) {
       const duration = performance.now() - start;
       recordQueryError('find', table, duration, error, datasource);
@@ -666,7 +691,7 @@ export class Repository<T extends TableDefinition> {
    * It leases its member in the turn of the call: operations that are not
    * awaited one after another have no order.
    */
-  private findNow(
+  private findNow<R>(
     filters: Partial<Entity<T>> | QueryFilters<Entity<T>>,
     limit: number,
     offset: number,
@@ -675,7 +700,8 @@ export class Repository<T extends TableDefinition> {
     table: string,
     datasource: string | undefined,
     context: AbortContext | undefined,
-  ): Promise<Entity<T>[]> | undefined {
+    pick: (entities: Entity<T>[]) => R,
+  ): Promise<R> | undefined {
     if (this.conn !== Repository.prototype.conn) {
       return undefined;
     }
@@ -703,7 +729,7 @@ export class Repository<T extends TableDefinition> {
       (result) => {
         const entities = this.helper.driverEntities<Entity<T>>(result);
         this.recordSuccess('find', start, table, datasource, entities, countOf);
-        return entities;
+        return pick(entities);
       },
       (error) => {
         const duration = performance.now() - start;
@@ -994,3 +1020,9 @@ export class Repository<T extends TableDefinition> {
     }
   }
 }
+
+/**
+ * The find of {@link Repository}, captured once: {@link Repository.findOne} compares
+ * against it, so a patched or spied `Repository.prototype.find` is still reached.
+ */
+const BASE_FIND = Repository.prototype.find;

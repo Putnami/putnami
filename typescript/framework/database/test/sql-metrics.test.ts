@@ -189,6 +189,19 @@ describe('SQL Metrics', () => {
   });
 
   describe('No-op when collector is not set', () => {
+    it('records no metric of a query recorded before a collector is set', () => {
+      setCollector(undefined);
+      recordQuery({ operation: 'find', table: 'users', duration: 10, rowCount: 1 });
+
+      setCollector(collector);
+      recordQuery({ operation: 'find', table: 'users', duration: 20, rowCount: 1 });
+
+      const bucket = drainMetrics(collector);
+      expect(bucket.counters['sql.find.users']).toBe(1);
+      expect(bucket.histograms['sql.find.users.duration'].sum).toBe(20);
+      expect(bucket.histograms['sql.query.duration'].count).toBe(1);
+    });
+
     it('should not throw when telemetry is disabled', () => {
       setCollector(undefined);
 

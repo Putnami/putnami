@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { setCollector, TelemetryCollector } from '@putnami/application';
 import { drainMetrics } from '@putnami/application/testing';
 import { DateIso, Int, Optional, resetConfigLoader, runInContext, tryContext } from '@putnami/runtime';
@@ -236,6 +236,83 @@ describe('a compiled find on the pool client', () => {
     );
     expect((error as { code?: unknown }).code).toBe('23505');
     expect(memberIsFree()).toBe(true);
+  });
+
+  it('settles a get in the continuation that reads its row, as a find settles: no promise of its own', async () => {
+    await primed();
+    const settled: string[] = [];
+    const viaGet = new Repository(Items).get({ id: 'i1' }).then((entity) => {
+      settled.push('get');
+      return entity;
+    });
+    const viaFind = new Repository(Items).find({ id: 'i2' }, { limit: 1 }).then((entities) => {
+      settled.push('find');
+      return entities;
+    });
+    const [first, second] = statements();
+    expect(first?.params).toEqual(['i1', 1]);
+    expect(second?.params).toEqual(['i2', 1]);
+    // Answered in this order, the get settles first: it adds no turn to the find's.
+    first?.settle(result([itemRow('i1')]));
+    second?.settle(result([itemRow('i2')]));
+
+    expect<unknown>(await viaGet).toEqual({ id: 'i1', ...ITEM });
+    expect<unknown>(await viaFind).toEqual([{ id: 'i2', ...ITEM }]);
+    expect(settled).toEqual(['get', 'find']);
+  });
+
+  it('settles a get that finds no row with undefined, and records its find', async () => {
+    await primed();
+    const collector = new TelemetryCollector();
+    setCollector(collector);
+
+    const found = new Repository(Items).get({ id: 'missing' });
+    statements()[0]?.settle(result([]));
+
+    expect(await found).toBeUndefined();
+    expect(drainMetrics(collector).counters['sql.find.now_items']).toBe(1);
+    expect(memberIsFree()).toBe(true);
+  });
+
+  it('reads the first entity of a get that takes the client path, in a transaction', async () => {
+    await primed();
+    const found = runInContext({}, () => {
+      withTransaction();
+      return new Repository(Items).get({ id: 'i1' });
+    }) as Promise<unknown>;
+    await Bun.sleep(0);
+    const [query] = statements();
+    expect(query?.params).toEqual(['i1', 1]);
+    query?.settle(result([itemRow('i1')]));
+
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('settles a get on the connection of a transaction in the continuation that reads its row, as a find settles', async () => {
+    await primed();
+    const settled: string[] = [];
+    const [viaGet, viaFind] = runInContext({}, () => {
+      withTransaction();
+      const get = new Repository(Items).get({ id: 'i1' }).then((entity) => {
+        settled.push('get');
+        return entity;
+      });
+      const find = new Repository(Items).find({ id: 'i2' }, { limit: 1 }).then((entities) => {
+        settled.push('find');
+        return entities;
+      });
+      return [get, find] as const;
+    }) as unknown as readonly [Promise<unknown>, Promise<unknown>];
+    await Bun.sleep(0);
+    const [first, second] = statements();
+    expect(first?.params).toEqual(['i1', 1]);
+    expect(second?.params).toEqual(['i2', 1]);
+    first?.settle(result([itemRow('i1')]));
+    second?.settle(result([itemRow('i2')]));
+
+    expect<unknown>(await viaGet).toEqual({ id: 'i1', ...ITEM });
+    expect<unknown>(await viaFind).toEqual([{ id: 'i2', ...ITEM }]);
+    expect(settled).toEqual(['get', 'find']);
   });
 
   it('records the metrics of a find, and of a failed one', async () => {
@@ -548,6 +625,43 @@ describe('a find that takes the client path', () => {
       }
     }
     expect(await new Listing(Items).get({ id: 'i1' })).toEqual({ id: 'first' } as never);
+  });
+});
+
+describe('findOne and get reach the find they are given', () => {
+  it('reaches a find patched on the prototype, and the original again once it is restored', async () => {
+    const spy = spyOn(Repository.prototype, 'find').mockResolvedValue([{ id: 'patched' }] as never);
+    try {
+      expect(await new Repository(Items).findOne({ id: 'i1' })).toEqual({ id: 'patched' } as never);
+      expect(await new Repository(Items).get({ id: 'i1' })).toEqual({ id: 'patched' } as never);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.mock.calls[0]?.[0]).toEqual({ id: 'i1' });
+      expect(spy.mock.calls[0]?.[1]).toEqual({ limit: 1 });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(statements()).toEqual([]);
+
+    await primed();
+    const found = new Repository(Items).get({ id: 'i1' });
+    statements()[0]?.settle(result([itemRow('i1')]));
+    expect<unknown>(await found).toEqual({ id: 'i1', ...ITEM });
+  });
+
+  it('reaches a find assigned on the instance', async () => {
+    const repository = new Repository(Items);
+    const calls: unknown[] = [];
+    repository.find = (async (filters: unknown, options: unknown) => {
+      calls.push([filters, options]);
+      return [{ id: 'own' }, { id: 'other' }];
+    }) as never;
+    expect(await repository.findOne({ id: 'i1' })).toEqual({ id: 'own' } as never);
+    expect(await repository.get({ id: 'i1' })).toEqual({ id: 'own' } as never);
+    expect(calls).toEqual([
+      [{ id: 'i1' }, { limit: 1 }],
+      [{ id: 'i1' }, { limit: 1 }],
+    ]);
+    expect(statements()).toEqual([]);
   });
 });
 
