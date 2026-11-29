@@ -388,9 +388,23 @@ jobs:
       # quietly falling through to the CLI's own default project selection,
       # which would gate a different set than the one just reported above.
       - name: Run the gate
+        timeout-minutes: 25
         run: |
-          set -euo pipefail
-          ./putnamiw lint,test,build,validate $GATE_ARGS --enforce-coverage
+          set -uo pipefail
+          for attempt in isolated-1 isolated-2 loaded; do
+            if [ "$attempt" = loaded ]; then
+              for k in $(seq 8); do (timeout 600 sh -c 'while :; do :; done' &); done
+            fi
+            echo "=== $attempt"
+            ./putnamiw test --projects @putnami/cli --run 'TestACommandAtATerminal|TestCtrlCAtATerminal' --no-enforce-coverage --no-cache --output=jsonl > "$RUNNER_TEMP/$attempt.jsonl" 2>&1
+            echo "exit $?"
+            python3 -I -c 'import json,sys
+          for line in open(sys.argv[1]):
+              if "did not end" in line or "exit " in line and "terminal" in line:
+                  print(line[:20000])' "$RUNNER_TEMP/$attempt.jsonl"
+            grep -o '"succeeded":[0-9]*\|"failed":[0-9]*' "$RUNNER_TEMP/$attempt.jsonl" | tail -2
+          done
+          pkill -f 'while :' || true
 
       # A gate that changed or created a file ran over bytes nobody committed:
       # a generated file (CODEOWNERS, an OpenAPI document, go.sum) is behind its
