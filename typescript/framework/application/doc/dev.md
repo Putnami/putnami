@@ -36,7 +36,8 @@ It runs at dev time only. A production request never reaches it.
    seconds is reported instead. A server whose modules throw keeps watching
    under Bun's watch: the next change ends the wait and runs a cycle.
 3. A change waits 30 ms for the changes saved with it, and a file that came and
-   went in that time (a tool's temporary file) is no change. A change saved
+   went in that time (a tool's temporary file) is no change; a folder moved
+   out of `src/` is. A change saved
    while a cycle runs runs one more cycle afterwards. Editor scratch files
    (Vim swap and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes,
    `.tmp`) are ignored.
@@ -46,13 +47,24 @@ It runs at dev time only. A production request never reaches it.
    `.static.gen.ts`). A reload starts the whole application again, so it
    rereads every generated file it reads at start too.
 5. Each change runs the generate step again while the server keeps running.
-   When the step changed no file under `.gen/`, or changed a route loader the
-   server already loaded (a new route file, a page whose bundle changed), Bun's
-   watch serves the result, and the dev server restarts nothing. When the step
-   changed only files Bun's watch cannot see, such as the route inventory, or
-   created a loader the server never loaded, the dev server stops the server
-   and starts it again. The step is deterministic, so an edit that changes no
-   generated file costs Bun's one reload.
+   When the step changed no file a running server reads, or changed a route
+   loader the server already loaded (a new route file, a page whose bundle
+   changed), Bun's watch serves the result, and the dev server restarts
+   nothing; it waits for the reloaded server to listen and stay up 500 ms, and
+   when the reload exits instead (a deleted route a stale module still
+   imports), it starts the server again. The route inventory
+   (`.gen/http-routes.d/application.json`, `.gen/schema/http-routes.json`) has
+   no runtime reader and never restarts the server. When the step changed
+   other files Bun's watch cannot see, or created a loader the server never
+   loaded, or no server listens, the dev server stops the server and starts
+   it again. The step is deterministic, so an edit that changes no generated
+   file costs Bun's one reload.
+
+   Bun's watch can start its reload while the step still writes: a file the
+   step writes after the route loader, such as a pre-rendered page or the
+   static build version, may then be read at its previous content until the
+   next change. A restart of the dev command, or the next save, reads it
+   fresh.
 6. When the step fails, it prints the error and the dev server restarts
    nothing; Bun's watch still reloads a module the step rewrote before it
    failed. The next change runs the step again, and restarts the server once

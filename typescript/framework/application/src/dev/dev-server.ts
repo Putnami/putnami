@@ -31,6 +31,15 @@ export const DEV_MIN_BUN = '1.4.0';
  */
 const RUNTIME_LOADER = /(^|\/)\.(api-application|react-application|static(-\d+)?)\.gen\.tsx?$/;
 
+/**
+ * The generated files no running application reads: the API route inventory,
+ * a build and gateway artifact. A change to them alone restarts nothing.
+ */
+const NO_RUNTIME_READER = /(^|\/)\.gen\/(schema\/http-routes\.json|http-routes\.d\/application\.json)$/;
+
+/** How long a server Bun's watch reloaded is watched for an exit once it listens. */
+export const DEV_RELOAD_GRACE_MS = 500;
+
 export interface DevServerOptions {
   /** The project directory. */
   projectRoot: string;
@@ -150,6 +159,8 @@ export class DevServer {
   private generated: Map<string, string> | undefined;
   private pending = false;
   private stopped = false;
+  /** Whether the child was last seen listening; false after a failed or superseded wait, or its exit. */
+  private listening = false;
   private readonly cycleListeners: Array<(cycle: DevCycle) => void> = [];
 
   constructor(private readonly options: DevServerOptions) {
@@ -202,7 +213,8 @@ export class DevServer {
       // is no change.
       const known = this.files;
       for (const file of this.changed) {
-        if (!existsSync(file) && !known?.has(file) && file !== join(this.projectRoot, 'src')) this.changed.delete(file);
+        const removedKnown = known !== undefined && (known.has(file) || hasFileUnder(known, file));
+        if (!existsSync(file) && !removedKnown && file !== join(this.projectRoot, 'src')) this.changed.delete(file);
       }
       if (this.changed.size === 0) return;
       if (this.running) {
@@ -267,15 +279,26 @@ export class DevServer {
       return { ok: false, kind, restart: 'none', durationMs: Date.now() - started, error: generated.error };
     }
     if (this.stopped) return { ok: true, kind, restart: 'none', durationMs: Date.now() - started };
-    const changed = generated.changed;
-    if (this.child && before && changed.length === 0) {
+    const changed = generated.changed.filter((file) => !NO_RUNTIME_READER.test(file.replaceAll('\\', '/')));
+    const serving = this.child !== undefined && this.listening && before !== undefined;
+    if (serving && changed.length === 0) {
       return { ok: true, kind, restart: 'none', durationMs: Date.now() - started };
     }
-    if (this.child && before && reloadsItself(changed, before)) {
-      this.log(`putnami-dev: generated in ${Date.now() - started}ms; Bun's watch reloads the server`);
-      return { ok: true, kind, restart: 'watch', durationMs: Date.now() - started };
+    if (serving && before && reloadsItself(changed, before)) {
+      // Bun's watch reloads the server, but a reload can fail (a deleted
+      // route a stale module still imports) and exit: wait for it as for a
+      // restart, and start the process again if it exited.
+      const reloaded = await this.awaitReload();
+      if (reloaded !== 'exited') {
+        if (reloaded === 'listening') {
+          this.log(`putnami-dev: generated in ${Date.now() - started}ms; Bun's watch reloaded the server`);
+        }
+        return { ok: reloaded === 'listening', kind, restart: 'watch', durationMs: Date.now() - started };
+      }
+      this.log("putnami-dev: Bun's watch reload exited; starting the server again");
     }
-    const restarting = this.child !== undefined;
+    // "serving" until a server was seen listening, "restarted" after.
+    const restarting = this.child !== undefined && this.listening;
     const listening = await this.restart();
     const durationMs = Date.now() - started;
     if (listening === 'listening') {
@@ -286,6 +309,36 @@ export class DevServer {
     // A child that failed reported why: it exited, the port is in use, or it
     // did not listen in time. A superseded wait is reported by the next cycle.
     return { ok: listening === 'listening', kind, restart: 'process', durationMs };
+  }
+
+  /**
+   * Waits for the server Bun's watch reloads: it listens and stays up for
+   * {@link DEV_RELOAD_GRACE_MS}, it exits, or a new change or a stop ends the
+   * wait.
+   */
+  private async awaitReload(): Promise<'listening' | 'exited' | 'superseded'> {
+    const child = this.child;
+    const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
+    let listeningSince: number | undefined;
+    while (Date.now() < deadline) {
+      if (!child || this.child !== child || child.exitCode !== null || child.signalCode !== null) return 'exited';
+      if (this.stopped || this.pending || this.timer) {
+        this.listening = false;
+        return 'superseded';
+      }
+      if (await listensOn(this.options.port)) {
+        listeningSince ??= Date.now();
+        if (Date.now() - listeningSince >= DEV_RELOAD_GRACE_MS) {
+          this.listening = true;
+          return 'listening';
+        }
+      } else {
+        listeningSince = undefined;
+      }
+      await Bun.sleep(10);
+    }
+    this.listening = false;
+    return 'superseded';
   }
 
   /** Runs the generate step and reports which files under `.gen/` it changed. */
@@ -332,13 +385,18 @@ export class DevServer {
       this.log(`putnami-dev: port ${this.options.port} is in use by another process; pass --port or free it`);
       return 'failed';
     }
+    this.listening = false;
     const child = this.startChild();
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) return 'failed';
-      if (await listensOn(this.options.port)) return this.child === child ? 'listening' : 'failed';
+      if (await listensOn(this.options.port)) {
+        this.listening = this.child === child;
+        return this.listening ? 'listening' : 'failed';
+      }
       // Under Bun's watch, a server whose modules throw keeps watching
-      // instead of exiting: a new change or a stop ends the wait.
+      // instead of exiting: a new change or a stop ends the wait, and the
+      // next cycle starts the process again.
       if (this.stopped || this.pending || this.timer) return 'superseded';
       await Bun.sleep(10);
     }
@@ -369,6 +427,7 @@ export class DevServer {
     void child.exited.then((code) => {
       if (this.child === child) {
         this.child = undefined;
+        this.listening = false;
         if (!this.stopped) {
           this.log(`putnami-dev: the server exited (${code}); it starts again after the next change`);
         }
@@ -429,4 +488,11 @@ function digestFiles(dir: string): Map<string, string> {
     digests.set(file, new Bun.CryptoHasher('sha1').update(readFileSync(file)).digest('hex'));
   }
   return digests;
+}
+
+/** Whether `files` holds a file under the directory `dir`. */
+function hasFileUnder(files: Set<string>, dir: string): boolean {
+  const prefix = dir.endsWith('/') ? dir : `${dir}/`;
+  for (const file of files) if (file.startsWith(prefix)) return true;
+  return false;
 }

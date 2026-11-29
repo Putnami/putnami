@@ -229,7 +229,7 @@ describe('DevServer', () => {
     },
   );
 
-  it('restarts the child when generation changes a file Bun does not watch', async () => {
+  it('restarts nothing when generation changes only the route inventory', async () => {
     const project = makeProject();
     mkdirSync(join(project, 'src', 'api', 'items'));
     const items = join(project, 'src', 'api', 'items', 'route.ts');
@@ -249,8 +249,9 @@ describe('DevServer', () => {
       items,
       `import { endpoint } from '@putnami/application';\n${get}export const POST = endpoint(() => ({ created: true }));\n`,
     );
-    // No route loader changed, so Bun's watch cannot see it: the dev server restarts.
-    expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'process' });
+    // Only the route inventory changed, which no running server reads: Bun's
+    // reload of route.ts serves the new method and the dev server restarts nothing.
+    expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'none' });
     await waitFor(async () => {
       try {
         const res = await fetch(`http://127.0.0.1:${port}/items`, {
@@ -394,7 +395,8 @@ describe('DevServer', () => {
     await Bun.sleep(100);
     // The first change and the coalesced second one, never one cycle per event.
     expect(cycles.length).toBeLessThanOrEqual(3);
-    expect(cycles.every((cycle) => cycle.ok)).toBe(true);
+    // A cycle whose wait the next change ended reports not ok; the last one serves.
+    expect(cycles.at(-1)?.ok).toBe(true);
   });
 
   it('lets Bun reload a route loader it rewrote, without restarting the child', async () => {
@@ -439,6 +441,65 @@ describe('DevServer', () => {
     rmSync(temporary);
     await Bun.sleep(300);
     expect(cycles).toHaveLength(1);
+  });
+
+  it('keeps the other routes up when an imported route file is deleted', async () => {
+    const project = makeProject();
+    mkdirSync(join(project, 'src', 'api', 'gone'));
+    writeFileSync(join(project, 'src', 'api', 'gone', 'get.ts'), routeModule('{ gone: false }'));
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    await waitFor(
+      async () => ((await answer(`http://127.0.0.1:${port}/gone`))?.status === 200 ? true : undefined),
+      'the first answer',
+    );
+
+    const removed = nextCycle(server);
+    rmSync(join(project, 'src', 'api', 'gone'), { recursive: true });
+    // Bun's reload may fail on the stale import and exit: the dev server then
+    // starts the process again, so the cycle reports a server that listens.
+    expect(await removed).toMatchObject({ ok: true, kind: 'structural' });
+    expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+    expect((await answer(`http://127.0.0.1:${port}/gone`))?.status).toBe(404);
+  });
+
+  it('runs a structural cycle for a folder moved out of src/', async () => {
+    const project = makeProject();
+    mkdirSync(join(project, 'src', 'api', 'moved'));
+    writeFileSync(join(project, 'src', 'api', 'moved', 'get.ts'), routeModule('{ moved: false }'));
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    const moved = nextCycle(server);
+    const { renameSync } = await import('node:fs');
+    renameSync(join(project, 'src', 'api', 'moved'), join(project, 'moved-out'));
+    expect(await moved).toMatchObject({ ok: true, kind: 'structural' });
+  });
+
+  it('starts the process again on the next change after a superseded first start', async () => {
+    const project = makeProject();
+    const serve = join(project, 'src', 'serve.ts');
+    const working =
+      "import { bootstrapServe } from '@putnami/application';\nimport { app } from './main';\nawait bootstrapServe(app);\n";
+    writeFileSync(serve, "throw new Error('not yet');\n");
+    const port = await freePort();
+    const lines: string[] = [];
+    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    const first = server.start();
+    await Bun.sleep(500);
+    const next = nextCycle(server);
+    writeFileSync(serve, working);
+    expect(await first).toMatchObject({ ok: false });
+    // The first cycle's own listener call is the superseded one; the next is the fix.
+    const fixed = await (async () => {
+      let cycle = await next;
+      if (!cycle.ok) cycle = await nextCycle(server as DevServer);
+      return cycle;
+    })();
+    expect(fixed).toMatchObject({ ok: true, restart: 'process' });
+    expect(lines.some((line) => line.includes(`serving on port ${port}`))).toBe(true);
+    expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
   });
 
   it('reports a failed first generation and serves nothing', async () => {
