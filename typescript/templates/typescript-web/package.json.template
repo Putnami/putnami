@@ -6,6 +6,9 @@
   "exports": {
     "./serve": "./src/serve.ts"
   },
+  "scripts": {
+    "dev": "putnami-dev"
+  },
   "dependencies": {
     "@putnami/application": "catalog:",
     "@putnami/runtime": "catalog:",

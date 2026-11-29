@@ -1,0 +1,294 @@
+/**
+ * The dev server: a project served in development with Bun alone.
+ *
+ * The fixture is a project outside any workspace whose node_modules link the
+ * workspace's @putnami/application and @putnami/runtime, so the real generate
+ * hook runs and the real application serves. The server's child is a real
+ * Bun process on a free port.
+ */
+import { afterAll, afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { specTest } from '@putnami/runtime/spectest';
+import { type DevCycle, DevServer, resolveServeEntry } from '../../src/dev/dev-server';
+
+// Each test spawns Bun processes and runs the generate hook: size the timeout
+// for a loaded CI host.
+setDefaultTimeout(120_000);
+
+const SPEC = { feature: 'typescript/application-lifecycle', requirement: 'dev-command' } as const;
+const FRAMEWORK = resolve(import.meta.dir, '../../..');
+const COMMAND = resolve(import.meta.dir, '../../bin/putnami-dev.ts');
+const WAIT_MS = 60_000;
+
+const roots: string[] = [];
+const savedEnv: Record<string, string | undefined> = {};
+
+beforeEach(() => {
+  // The project is outside any workspace: nothing the gate's own run set leaks in.
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith('PUTNAMI_')) {
+      savedEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+  }
+});
+
+afterEach(() => {
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value !== undefined) process.env[key] = value;
+    delete savedEnv[key];
+  }
+});
+
+afterAll(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+function tempDir(prefix: string): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  roots.push(dir);
+  return dir;
+}
+
+function routeModule(body: string): string {
+  return `import { endpoint } from '@putnami/application';\nexport default endpoint(() => (${body}));\n`;
+}
+
+function makeProject(): string {
+  const project = tempDir('putnami-dev-');
+  mkdirSync(join(project, 'src', 'api', 'hello'), { recursive: true });
+  mkdirSync(join(project, 'node_modules', '@putnami'), { recursive: true });
+  symlinkSync(join(FRAMEWORK, 'application'), join(project, 'node_modules', '@putnami', 'application'));
+  symlinkSync(join(FRAMEWORK, 'runtime'), join(project, 'node_modules', '@putnami', 'runtime'));
+  writeFileSync(
+    join(project, 'package.json'),
+    JSON.stringify({
+      name: 'dev-fixture',
+      private: true,
+      exports: { './serve': './src/serve.ts' },
+      dependencies: { '@putnami/application': '*', '@putnami/runtime': '*' },
+    }),
+  );
+  writeFileSync(
+    join(project, 'src', 'main.ts'),
+    "import { api, application, http } from '@putnami/application';\nexport const app = () => application().use(http()).use(api());\n",
+  );
+  writeFileSync(
+    join(project, 'src', 'serve.ts'),
+    "import { bootstrapServe } from '@putnami/application';\nimport { app } from './main';\nawait bootstrapServe(app);\n",
+  );
+  writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), routeModule("{ hello: 'dev' }"));
+  return project;
+}
+
+async function freePort(): Promise<number> {
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
+  const port = server.port as number;
+  await server.stop(true);
+  return port;
+}
+
+async function answer(url: string): Promise<{ status: number; text: string } | undefined> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return { status: res.status, text: await res.text() };
+  } catch {
+    return undefined;
+  }
+}
+
+async function waitFor<T>(probe: () => Promise<T | undefined>, what: string): Promise<T> {
+  const deadline = Date.now() + WAIT_MS;
+  while (Date.now() < deadline) {
+    const value = await probe();
+    if (value !== undefined) return value;
+    await Bun.sleep(50);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+/** Resolves with the next cycle the server reports. */
+function nextCycle(server: DevServer): Promise<DevCycle> {
+  return new Promise((done) => {
+    let settled = false;
+    server.onCycle((cycle) => {
+      if (!settled) {
+        settled = true;
+        done(cycle);
+      }
+    });
+  });
+}
+
+describe('DevServer', () => {
+  let server: DevServer | undefined;
+
+  afterEach(async () => {
+    await server?.stop();
+    server = undefined;
+  });
+
+  specTest(
+    'serves the API routes of a project without the CLI',
+    { ...SPEC, check: 'a-project-without-the-cli-serves-its-routes' },
+    async () => {
+      const project = makeProject();
+      const port = await freePort();
+      const lines: string[] = [];
+      server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+      const first = await server.start();
+      expect(first.ok).toBe(true);
+      const res = await waitFor(async () => {
+        const got = await answer(`http://127.0.0.1:${port}/hello`);
+        return got?.status === 200 ? got : undefined;
+      }, 'the first answer');
+      expect(JSON.parse(res.text)).toEqual({ hello: 'dev' });
+      expect(lines.some((line) => line.includes(`serving on port ${port}`))).toBe(true);
+    },
+  );
+
+  specTest(
+    'a route file added while it serves answers without a restart',
+    { ...SPEC, check: 'a-new-route-file-answers-without-a-restart' },
+    async () => {
+      const project = makeProject();
+      const port = await freePort();
+      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      await server.start();
+      await waitFor(
+        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+        'the first answer',
+      );
+
+      mkdirSync(join(project, 'src', 'api', 'added'));
+      writeFileSync(join(project, 'src', 'api', 'added', 'get.ts'), routeModule("{ added: 'yes' }"));
+      const res = await waitFor(async () => {
+        const got = await answer(`http://127.0.0.1:${port}/added`);
+        return got?.status === 200 ? got : undefined;
+      }, 'the added route');
+      expect(JSON.parse(res.text)).toEqual({ added: 'yes' });
+    },
+  );
+
+  specTest(
+    'a failed generation keeps the previous server serving',
+    { ...SPEC, check: 'a-failed-generation-keeps-the-previous-server' },
+    async () => {
+      const project = makeProject();
+      const port = await freePort();
+      const lines: string[] = [];
+      server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+      await server.start();
+      await waitFor(
+        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+        'the first answer',
+      );
+
+      const failed = nextCycle(server);
+      mkdirSync(join(project, 'src', 'api', 'broken'));
+      writeFileSync(join(project, 'src', 'api', 'broken', 'get.ts'), 'export default endpoint(\n');
+      const cycle = await failed;
+      expect(cycle.ok).toBe(false);
+      expect(lines.some((line) => line.includes('the server keeps serving the previous build'))).toBe(true);
+      expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
+    },
+  );
+
+  it('reports a failed first generation and serves nothing', async () => {
+    const project = makeProject();
+    writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), 'export default endpoint(\n');
+    const lines: string[] = [];
+    server = new DevServer({ projectRoot: project, port: await freePort(), log: (line) => lines.push(line) });
+    const first = await server.start();
+    expect(first.ok).toBe(false);
+    expect(lines.some((line) => line.startsWith('putnami-dev: generate failed'))).toBe(true);
+    expect(lines.some((line) => line.includes('keeps serving'))).toBe(false);
+  });
+});
+
+describe('resolveServeEntry', () => {
+  function project(pkg: Record<string, unknown> | undefined, serveFile = false): string {
+    const dir = tempDir('putnami-dev-entry-');
+    if (pkg) writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+    if (serveFile) {
+      mkdirSync(join(dir, 'src'));
+      writeFileSync(join(dir, 'src', 'serve.ts'), '');
+    }
+    return dir;
+  }
+
+  it('reads a path export', () => {
+    const dir = project({ exports: { './serve': './src/entry.ts' } });
+    expect(resolveServeEntry(dir)).toBe(join(dir, 'src', 'entry.ts'));
+  });
+
+  it('reads a condition map, bun first', () => {
+    const dir = project({ exports: { './serve': { default: 'src/default.ts', bun: 'src/bun.ts' } } });
+    expect(resolveServeEntry(dir)).toBe(join(dir, 'src', 'bun.ts'));
+    const other = project({ exports: { './serve': { default: 'src/default.ts' } } });
+    expect(resolveServeEntry(other)).toBe(join(other, 'src', 'default.ts'));
+  });
+
+  it('falls back to src/serve.ts', () => {
+    const dir = project({ name: 'x' }, true);
+    expect(resolveServeEntry(dir)).toBe(join(dir, 'src', 'serve.ts'));
+  });
+
+  it('names what to add when there is no entry', () => {
+    const dir = project(undefined);
+    expect(() => resolveServeEntry(dir)).toThrow('export one as "./serve" in package.json, or write src/serve.ts');
+  });
+});
+
+describe('putnami-dev', () => {
+  function run(args: string[], cwd: string, env: Record<string, string> = {}) {
+    const proc = Bun.spawnSync([process.execPath, COMMAND, ...args], {
+      cwd,
+      env: { ...process.env, ...env } as Record<string, string>,
+    });
+    return { exitCode: proc.exitCode, stderr: proc.stderr.toString() };
+  }
+
+  it('prints its usage', () => {
+    const got = run(['--help'], tempDir('putnami-dev-cli-'));
+    expect(got.exitCode).toBe(0);
+    expect(got.stderr).toContain('putnami-dev - serve a project in development with Bun alone');
+  });
+
+  it('refuses an unknown argument and a bad port with exit 2', () => {
+    const cwd = tempDir('putnami-dev-cli-');
+    expect(run(['--nope'], cwd).exitCode).toBe(2);
+    expect(run(['--port', 'x'], cwd).stderr).toContain('--port must be a port number');
+    expect(run([], cwd, { PORT: '0' }).exitCode).toBe(2);
+  });
+
+  it('fails with exit 1 when the project has no serve entry', () => {
+    const got = run(['--port=4999'], tempDir('putnami-dev-cli-'));
+    expect(got.exitCode).toBe(1);
+    expect(got.stderr).toContain('no serve entry');
+  });
+
+  it('serves until a signal stops it', async () => {
+    const project = makeProject();
+    const port = await freePort();
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) if (value !== undefined) env[key] = value;
+    const proc = Bun.spawn([process.execPath, COMMAND, '--project', project, '--port', String(port)], {
+      env,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    });
+    try {
+      await waitFor(
+        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+        'the first answer',
+      );
+    } finally {
+      proc.kill('SIGTERM');
+    }
+    expect(await proc.exited).toBe(0);
+    expect(await answer(`http://127.0.0.1:${port}/hello`)).toBeUndefined();
+  });
+});

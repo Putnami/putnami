@@ -226,6 +226,7 @@ expect(res.status).toBe(200);
 | Telemetry | `doc/telemetry.md` |
 | Test utilities | `doc/testing.md` |
 | `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
+| `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI; a start without generated routes fails | `doc/dev.md` |
 | Plugin and build-producer authoring: capability contributions, generated loaders, build hooks, the event trace convention | [doc/contributing/authoring.md](doc/contributing/authoring.md), in the repository |
 
 ## Maintained contract
