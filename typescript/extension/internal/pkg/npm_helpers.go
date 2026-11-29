@@ -380,6 +380,8 @@ func copyReadme(projectRoot, outputPath string) {
 // copyDocFiles copies AI.md and doc/ directory from the project root to the
 // output directory. These files provide AI-friendly package documentation and
 // technical reference that consumers can use alongside the published package.
+// The doc/ subdirectories isPackagedDoc rejects, decision records and
+// contributor pages, are not copied.
 func copyDocFiles(projectRoot, outputPath string) {
 	src := filepath.Join(projectRoot, "AI.md")
 	if project.FileExists(src) {
@@ -398,6 +400,12 @@ func copyDocFiles(projectRoot, outputPath string) {
 		rel, err := filepath.Rel(projectRoot, path)
 		if err != nil {
 			return err
+		}
+		if docRel, err := filepath.Rel(docDir, path); err == nil && docRel != "." && !isPackagedDoc(filepath.ToSlash(docRel)) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 		dest := filepath.Join(outputPath, rel)
 		if d.IsDir() {

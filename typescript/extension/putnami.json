@@ -24,7 +24,7 @@
       "archives": true
     },
     "test": {
-      "filePatterns": ["cmd/putnami-ts/testdata/recorded/**", "putnami.extension.json", "config/biome.json", "../../putnami.lock.json"]
+      "filePatterns": ["cmd/putnami-ts/testdata/recorded/**", "putnami.extension.json", "config/biome.json", "../../putnami.lock.json", "../framework/*/putnami.json", "../framework/*/package.json", "../framework/*/README.md", "../framework/*/AI.md", "../framework/*/doc/**"]
     },
     "publish": {
       "archives": true

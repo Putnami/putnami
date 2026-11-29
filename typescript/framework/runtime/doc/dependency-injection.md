@@ -462,7 +462,8 @@ There is one preferred way to resolve dependencies per context:
 
 | Context | API | Import from |
 |---------|-----|-------------|
-| HTTP handlers | `.inject({...}).handle((deps, ctx) =>)` | `@putnami/application` |
+| HTTP endpoints | `endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)` | `@putnami/application` |
+| Loaders and actions | `loader().inject({ users: UserService }).handle((deps, ctx) => deps.users)` | `@putnami/web` |
 | App-level code | `context.get(token)` / `context.list(filter)` | `@putnami/runtime` |
 | Scope callbacks | `scope.get(token)` | callback parameter |
 | Tests | `fork().override(token, factory)` | `@putnami/runtime` |

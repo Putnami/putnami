@@ -38,11 +38,9 @@ export const app = () => application()
 putnami serve .
 ```
 
-Or directly with Bun:
-
-```bash
-bun run src/main.ts
-```
+`src/main.ts` only exports the application factory: `putnami serve` generates
+the route loaders, then starts the `./serve` export of `package.json`
+(`src/serve.ts`), which boots that factory.
 
 Visit `http://localhost:3000` to see your app!
 
@@ -200,23 +198,26 @@ export default endpoint()
 
 ### Development Mode
 
-In development, the framework automatically:
-- Scans for route changes and regenerates routes
+In development, `putnami serve`:
+- Generates the route loaders from `src/api/` before it starts the server; restart it after you add, move or remove a route file
+- Restarts the server when a file it loaded changes (Bun's watch mode)
 - Provides detailed error messages
-- Enables hot reloading (with Bun)
 
 ### Production Mode
 
 For production, you should:
 
-1. **Build your application:**
+1. **Build your application** into a standalone executable, or package it as
+   a Docker image that runs the same `./serve` export:
    ```bash
-   putnami build .
+   putnami build . --compile
+   putnami package . --docker --docker-tag my-app:local --docker-load
    ```
 
-2. **Set environment variables:**
+2. **Run it:** the image runs with `NODE_ENV=production` and listens on the
+   `PORT` it sets, `3000` unless the project configures another port:
    ```bash
-   NODE_ENV=production bun run src/main.ts
+   docker run -p 3000:3000 my-app:local
    ```
 
 3. **Configure production settings:**

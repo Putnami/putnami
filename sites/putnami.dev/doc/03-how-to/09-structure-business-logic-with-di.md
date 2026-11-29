@@ -44,7 +44,7 @@ The `deps` array tells the DI container what to pass to the constructor, in orde
 
 ### 3) Inject into endpoints
 
-Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. Resolved dependencies are exposed on `ctx.deps`:
+Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. An endpoint handler reads the resolved dependencies on `ctx.deps`; a loader or action handler receives them as its first argument, `(deps, ctx)`:
 
 ```ts
 // src/api/users/get.ts

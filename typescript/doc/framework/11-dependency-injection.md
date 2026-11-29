@@ -56,7 +56,7 @@ await app.start();
 
 ### In HTTP handlers (recommended)
 
-Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. This is the preferred path for handler-level DI — dependencies are resolved automatically before the handler runs and exposed on `ctx.deps`:
+Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. This is the preferred path for handler-level DI — dependencies are resolved automatically before the handler runs. An endpoint handler reads them on `ctx.deps`; a loader or action handler receives them as its first argument, `(deps, ctx)`:
 
 ```ts
 import { endpoint } from '@putnami/application';
@@ -94,8 +94,9 @@ await app.context.scope(async (scope) => {
 
 | Context | API | When to use |
 |---------|-----|-------------|
-| HTTP handlers | `.inject({...}).handle((ctx) => ctx.deps...)` | Always — the primary path |
-| Event handlers | `handler(topic).inject({...}).handle((deps, msg) =>)` | Preferred for typed event subscribers |
+| HTTP endpoints | `endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)` | Always — the primary path |
+| Loaders and actions | `loader().inject({ users: UserService }).handle((deps, ctx) => deps.users)` | Page data and form handling |
+| Event handlers | `handler(UserCreated).inject({ users: UserService }).handle((deps, msg) => ...)` | Preferred for typed event subscribers |
 | App-level code | `context.get(token)` / `context.list(filter)` | Orchestration, startup |
 | Scope callbacks | `scope.get(token)` | Inside `context.scope()` |
 

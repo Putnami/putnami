@@ -122,6 +122,23 @@ func HasCommit(workspaceRoot string) (bool, error) {
 	return false, errs.Newf(errs.CodeGitFailed, "git %s: %s", strings.Join(args, " "), stderr).WithCategory(errs.CategoryInfra)
 }
 
+// FullCommit returns the full object id of the commit short names, the
+// abbreviated SHA a VersionInfo carries: the bound revision when it starts
+// with short, else the repository's expansion of it. It returns short when
+// the repository cannot expand it.
+func FullCommit(workspaceRoot, short string) string {
+	if short == "" || short == NoCommitSuffix {
+		return ""
+	}
+	if revision := BoundRevision(); validSourceRevision(revision) && strings.HasPrefix(revision, short) {
+		return revision
+	}
+	if full, err := gitCmd(workspaceRoot, "rev-parse", "--verify", "--quiet", "--end-of-options", short+"^{commit}"); err == nil && validSourceRevision(full) {
+		return full
+	}
+	return short
+}
+
 // BoundRevision is the commit SourceRevisionEnv binds a publication to, or ""
 // when the publication is HEAD's.
 func BoundRevision() string {

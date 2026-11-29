@@ -742,5 +742,5 @@ Response validation is skipped for:
 - Learn about [File-based Routing](file-based-routing.md) for route conventions
 - See [WebSockets & Streaming](websockets.md) for real-time communication with `Stream()`
 - Check [HTTP Server](http-server.md) for middleware and request handling
-- See [TypeScript ↔ Go Parity](go-parity.md) for how these capabilities map to the Go framework
+- See [TypeScript ↔ Go Parity](contributing/go-parity.md) for how these capabilities map to the Go framework
 - See [API Reference](api-reference.md) for the complete API

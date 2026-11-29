@@ -8,16 +8,16 @@ Putnami uses Bun's native test runner for fast, integrated testing. Run tests wi
 
 ```bash
 # Run tests for impacted projects only
-bunx putnami test --impacted
+putnami test --impacted
 
 # Run all tests
-bunx putnami test --all
+putnami test --all
 
 # Run tests for specific project
-bunx putnami test my-project
+putnami test my-project
 
 # Watch mode
-bunx putnami test . --watch
+putnami test . --watch
 ```
 
 ### Test file patterns
@@ -406,7 +406,7 @@ test('lists users', async () => {
 Coverage is enabled by default in Putnami. View coverage reports after running tests:
 
 ```bash
-bunx putnami test --all
+putnami test --all
 
 # Coverage report is generated in ./coverage/
 ```

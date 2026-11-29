@@ -16,6 +16,18 @@ no longer compiles fails the test.
   fails.
 - Mark a fence `ts nocheck` for pseudo-code or a block with elisions.
 
+An inline code span outside the fenced blocks that states a handler signature
+is checked too: a `handle(` or `render(` call, or a builder call, whose
+argument is an arrow function or a function expression, and a page's
+`page().render(Component)`. It opens with the builder it belongs to,
+`endpoint(`, `loader(`, `action(`, `page(` or `handler(`, and compiles, an
+elided body `=> ...` or `{ ... }` standing for any value. That body reads
+`params` from each parameter named `ctx` or `context`, so a signature that
+puts the context where the code passes the deps fails, although TypeScript
+accepts a handler with fewer parameters than it is given. Write
+`endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)`,
+not `handle((deps, ctx) => ...)`, which names no builder and fails.
+
 To check a new document, add its path or a glob that matches it to
 `examples.json`, and a test `filePatterns` entry of `putnami.json` that covers
 it: the declared inputs decide when the check runs again, and the test fails

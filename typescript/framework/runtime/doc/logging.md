@@ -221,14 +221,14 @@ logger:
 
 ```bash
 # Without logger.level in config, LOG_LEVEL sets the level
-LOG_LEVEL=debug bun run src/main.ts
+LOG_LEVEL=debug putnami serve .
 ```
 
 When using `putnami serve`, the `--debug` flag automatically sets `LOG_LEVEL=debug` in the served application:
 
 ```bash
 # Application receives LOG_LEVEL=debug
-bunx putnami serve my-app --debug
+putnami serve my-app --debug
 ```
 
 The per-request HTTP access line logs at `debug`; a failure stays at `error`.
@@ -310,7 +310,7 @@ Enable with `LOGGER_JSON=true`.
 When enabled, logs are grouped by `traceId` and flushed together. This enables correlating all logs from a single request/event.
 
 ```bash
-LOGGER_BUFFER=true bun run src/main.ts
+LOGGER_BUFFER=true putnami serve .
 ```
 
 **Flush triggers:**

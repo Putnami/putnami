@@ -212,6 +212,22 @@
           }
         },
         {
+          "id": "npm-user-documentation",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "contributor-records-stay-in-the-repository",
+              "a-repository-only-link-points-at-the-repository",
+              "without-a-repository-the-link-keeps-its-text",
+              "framework-packages-ship-only-user-documentation"
+            ]
+          }
+        },
+        {
           "id": "extension-archives",
           "stage": "coded",
           "evidenceKinds": [

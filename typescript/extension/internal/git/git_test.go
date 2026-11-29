@@ -424,3 +424,26 @@ func TestGetImageVersionInfo_MissingObjectsStillFail(t *testing.T) {
 		t.Fatal("GetImageVersionInfo() succeeded on a repository that lost HEAD's objects, want the git failure")
 	}
 }
+
+// ---- FullCommit ----
+
+func TestFullCommit_ExpandsTheShortSHA(t *testing.T) {
+	dir := initTestRepo(t)
+	t.Setenv(SourceRevisionEnv, "")
+	head := strings.TrimSpace(gitRaw(t, dir, "rev-parse", "HEAD"))
+	if got := FullCommit(dir, head[:12]); got != head {
+		t.Errorf("FullCommit(%q) = %q, want %q", head[:12], got, head)
+	}
+	bound := "0123456789abcdef0123456789abcdef01234567"
+	t.Setenv(SourceRevisionEnv, bound)
+	if got := FullCommit(dir, bound[:12]); got != bound {
+		t.Errorf("FullCommit with a bound revision = %q, want %q", got, bound)
+	}
+	t.Setenv(SourceRevisionEnv, "")
+	if got := FullCommit(t.TempDir(), "0123456789ab"); got != "0123456789ab" {
+		t.Errorf("FullCommit outside a repository = %q, want the short SHA", got)
+	}
+	if got := FullCommit(dir, NoCommitSuffix); got != "" {
+		t.Errorf("FullCommit(%q) = %q, want empty", NoCommitSuffix, got)
+	}
+}

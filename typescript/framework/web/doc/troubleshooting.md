@@ -212,7 +212,7 @@ export default function Page() {
 
 1. **Check for TypeScript errors:**
    ```bash
-   bun run build
+   putnami build .
    ```
 
 2. **Verify imports:**
@@ -332,9 +332,9 @@ export default function Page() {
 
 **Solutions:**
 
-1. **Set environment variables:**
+1. **Reproduce the production build:**
    ```bash
-   NODE_ENV=production bun run build
+   putnami build . --compile
    ```
 
 2. **Check configuration:**

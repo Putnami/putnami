@@ -12,8 +12,8 @@ finding is recorded below instead of patched.
 - **Subject:** `@example/08-real-time` (`typescript/samples/08-real-time`) — a
   WebSocket + SSE server with a static `public/` tree, so one subject covers the
   static-asset, native-route, WebSocket and streaming questions at once.
-- **Baseline:** `oven/bun:1.4-slim` + `bun run`, the shape
-  `typescript/framework/events/Dockerfile` ships and `putnami serve` reproduces
+- **Baseline:** `oven/bun:1.4-slim` + `bun run`, the shape the former
+  `typescript/framework/events/Dockerfile` shipped and `putnami serve` reproduces
   in production (`bun run --no-install --smol <entry>`).
 - **Compiled entrypoint:** `.gen/src/serve.bundled.ts` — the generated bundled
   serve entrypoint, which already uses **static** imports for the generated
@@ -319,8 +319,9 @@ like-for-like, 63.9 → 61.0 MiB).
 
 **Keep the compiled single binary — it is already the shipping shape, and it
 wins on every axis measured (-33% image pull, -44% cold start, -7% idle RSS).
-The remaining `oven/bun:1.4-slim + bun run` path in
-`typescript/framework/events/Dockerfile` is worth converting. Do *not* adopt
+The remaining `oven/bun:1.4-slim + bun run` path, the former
+`typescript/framework/events/Dockerfile`, has since been removed: no package
+channel used it. Do *not* adopt
 `--asset`; do adopt `--sourcemap=inline`; hold `--bytecode` until it is
 reproducible.**
 
@@ -331,8 +332,8 @@ Concretely, in priority order:
    79 MiB artifact (+0.8%), 0 ms of cold start, still byte-reproducible. Benefit:
    packaged services stop reporting `/$bunfs/root/<binary>:10736` in production
    stack traces. Highest value-to-risk ratio in this bench.
-2. **Convert `typescript/framework/events/Dockerfile`** (or replace it with a
-   `putnami package --docker` channel) — it is the last TS workload on the
+2. **Convert `typescript/framework/events/Dockerfile`** (done: the file was
+   removed, since no package channel used it) — it is the last TS workload on the
    bun-image path. Measured cost of staying: +21.8 MiB per pull (65.5 vs 43.7),
    +39 ms of container cold start (84 ms vs 54 ms of in-container boot once the
    shared `docker run` overhead is subtracted), +1.5 MiB of container memory.

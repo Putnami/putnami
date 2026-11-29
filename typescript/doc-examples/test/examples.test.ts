@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { check, type Example, LANGUAGES } from '../src/check';
 import { documents, readManifest } from '../src/manifest';
-import { blocks, isChecked } from '../src/markdown';
+import { blocks, isChecked, signatureBlock, signatures } from '../src/markdown';
 
 const project = join(import.meta.dir, '..');
 
@@ -29,6 +29,31 @@ describe('documentation examples', () => {
           if (LANGUAGES.has(block.lang) && isChecked(block)) examples.push({ doc, block });
         }
       }
+      expect(examples.length).toBeGreaterThan(0);
+      const findings = check(examples, project).map((f) => `${f.doc}:${f.line}: ${f.message}`);
+      expect(findings).toEqual([]);
+    },
+    { timeout: 600_000 },
+  );
+});
+
+describe('handler signatures', () => {
+  test(
+    'every handler signature a document states inline names its builder and type-checks',
+    () => {
+      const root = workspaceRoot();
+      const docs = documents(readManifest(join(project, 'examples.json')), root);
+      const examples: Example[] = [];
+      const unchecked: string[] = [];
+      for (const doc of docs) {
+        for (const signature of signatures(readFileSync(join(root, doc), 'utf8'))) {
+          if (signature.checked) examples.push({ doc, block: signatureBlock(signature) });
+          // A bare `handle((deps, ctx) => ...)` cannot be checked: write the
+          // builder chain it belongs to, such as `loader().inject({ db: Db }).handle(...)`.
+          else unchecked.push(`${doc}:${signature.line}: \`${signature.text}\` names no builder`);
+        }
+      }
+      expect(unchecked).toEqual([]);
       expect(examples.length).toBeGreaterThan(0);
       const findings = check(examples, project).map((f) => `${f.doc}:${f.line}: ${f.message}`);
       expect(findings).toEqual([]);

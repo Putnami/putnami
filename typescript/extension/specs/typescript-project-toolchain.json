@@ -70,6 +70,10 @@
       "text": "An npm package whose extension manifest declares agent content carries the tree built from its authored source under the package's name and version, bound by the digest the packaged manifest declares and stamped with the agent-content contract; a manifest without agent content keeps the base contract. A files allowlist that would drop the content, content the policy forbids, and a content path the package already holds fail packaging."
     },
     {
+      "id": "npm-user-documentation",
+      "text": "An npm package carries its README, AI.md and doc/ tree without doc/adr/ or doc/contributing/. A relative link of a carried markdown file to a file the package does not hold points at that file in the GitHub or GitLab repository the package.json repository field names, at the packed commit, under the field's directory, joined with the project path when the field is the workspace root's; with no such repository it is reduced to its text."
+    },
+    {
       "id": "extension-archives",
       "text": "A TypeScript project published on the archives channel whose extension manifest declares tasks, commands or hooks packages one platform-independent archive under each registry platform key: its stamped manifest without the preBuild and configExtract hooks, which the TypeScript extension runs from node_modules, its README, AI.md, license and bound agent content, and each entry point a task or kept hook names under {extensionRoot}, bundled to run with no node_modules."
     },

@@ -536,29 +536,18 @@ export const app = () => application().use(
 ### Build Process
 
 ```bash
-# Build for production
-NODE_ENV=production bun run build
-
-# Start production server
-NODE_ENV=production bun run src/main.ts
+# Build a standalone executable of the ./serve export
+putnami build . --compile
 ```
 
 ### Docker Deployment
 
-```dockerfile
-FROM oven/bun:latest
+`putnami package` writes the Dockerfile and builds the image. The image runs
+the `./serve` export with `NODE_ENV=production`:
 
-WORKDIR /app
-
-COPY package.json bun.lock ./
-RUN bun install --production
-
-COPY . .
-RUN bun run build
-
-EXPOSE 3000
-
-CMD ["bun", "run", "src/main.ts"]
+```bash
+putnami package . --docker --docker-tag my-app:local --docker-load
+docker run -p 3000:3000 my-app:local
 ```
 
 ### Static Asset Optimization

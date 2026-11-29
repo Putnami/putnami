@@ -91,6 +91,19 @@ generate ──→ transpile ──→ types ──→ npm
 The package command runs the full build pipeline first, then packages the output. The npm channel requires transpile + types output. The docker channel requires compile output. The deployment channel requires only the committed infra files that `generate` reconciles.
 
 When present, a project's `AI.md` and `doc/` directory are included in its npm package. `AI.md` is the sole supported root guidance file.
+The package carries user documentation only: `doc/adr/` and
+`doc/contributing/` stay in the repository. A relative link of the packaged
+`README.md`, `AI.md` or `doc/` pages whose target the package does not hold,
+such as a specification, an ADR or a file above the project, is rewritten to
+that file in the repository the `package.json` `repository` field names, at
+the commit the package is packed from:
+`https://github.com/<owner>/<repo>/blob/<commit>/<directory>/<path>`, or
+`/-/blob/` on GitLab. The directory is the field's `directory`, the
+repository root without one; when the project inherits the workspace root's
+field, the project path is joined to it. A link to a `LICENSE` file of the
+workspace root points at the copy the package holds. A field that names no
+GitHub or GitLab repository, or no field at all, reduces such a link to its
+text, and a linked image to its alternative text.
 
 ## npm Channel
 

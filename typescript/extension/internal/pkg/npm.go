@@ -270,6 +270,13 @@ func packageNpm(workspaceRoot string, projectPath string, stable bool, versionIn
 		return nil, err
 	}
 
+	// The staged README, AI.md and doc/ link only to files the package holds,
+	// or to the repository: a link that resolves only in the source tree is
+	// dead in node_modules.
+	if err := rewriteDocLinks(packageDir, projectPath, projectDocLinks(pkg, workspaceRoot, projRoot, projectPath, versionInfo)); err != nil {
+		return nil, fmt.Errorf("rewrite package documentation links: %w", err)
+	}
+
 	// npm archives encode filesystem modes. Canonicalize the complete staged
 	// tree after every writer has finished so caller umask cannot change the
 	// immutable artifact digest. Executables come only from package.json bin

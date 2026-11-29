@@ -376,7 +376,7 @@ const config = useConfig(OAuthConfig, {
 Provide configuration as an inline YAML string:
 
 ```bash
-CONFIG_DATA="database:\n  host: prod-db.example.com\n  port: 5432" bun run src/main.ts
+CONFIG_DATA="database:\n  host: prod-db.example.com\n  port: 5432" putnami serve .
 ```
 
 This is useful for production deployments where you don't want to commit config files.
@@ -386,7 +386,7 @@ This is useful for production deployments where you don't want to commit config 
 Override the config file path (advanced usage):
 
 ```bash
-CONFIG_FILE=/path/to/custom/config.yaml bun run src/main.ts
+CONFIG_FILE=/path/to/custom/config.yaml putnami serve .
 ```
 
 ## Resetting Configuration

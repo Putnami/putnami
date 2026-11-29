@@ -45,6 +45,7 @@
     "typescript/typescript-project-toolchain#node-workload-runtime",
     "typescript/typescript-project-toolchain#npm-agent-content",
     "typescript/typescript-project-toolchain#npm-ecosystem-profile",
+    "typescript/typescript-project-toolchain#npm-user-documentation",
     "typescript/typescript-project-toolchain#package-channel-index",
     "typescript/typescript-project-toolchain#packaged-loadability",
     "typescript/typescript-project-toolchain#phase-isolation",

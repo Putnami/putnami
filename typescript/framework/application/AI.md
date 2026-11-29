@@ -75,8 +75,12 @@ export default endpoint()
 
 ### Handler Context
 
-Without `.inject()`: `handle((ctx) => ...)`
-With `.inject()`: `handle((deps, ctx) => ...)`
+Without `.inject()`: `endpoint().handle((ctx) => ...)`
+With `.inject()`: `endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)`
+
+An endpoint handler has this one shape: the resolved deps live on `ctx.deps`.
+A `loader()` or `action()` handler of `@putnami/web` instead takes the deps
+first: `loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
 
 `ctx` provides:
 - `ctx.params` — typed path parameters
