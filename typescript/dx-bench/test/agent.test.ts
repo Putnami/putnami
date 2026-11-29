@@ -178,6 +178,18 @@ describe('readUsage', () => {
     });
   });
 
+  it('reads the last result line of a stream, even when another line follows it', () => {
+    const stdout = [
+      JSON.stringify({ type: 'result', num_turns: 2, usage: { input_tokens: 1, output_tokens: 1 } }),
+      JSON.stringify({ type: 'result', num_turns: 4, usage: { input_tokens: 3, output_tokens: 2 } }),
+      JSON.stringify({ type: 'system', subtype: 'session_end' }),
+    ].join('\n');
+    expect(readUsage('result-json', stdout, '')).toEqual({
+      tokens: { input: 3, output: 2, cacheRead: 0, cacheWrite: 0, total: 5 },
+      iterations: 4,
+    });
+  });
+
   it('reads a result printed as one pretty JSON document', () => {
     const stdout = JSON.stringify({ num_turns: 2, usage: { input_tokens: 1, output_tokens: 1 } }, null, 2);
     expect(readUsage('result-json', stdout, '').iterations).toBe(2);

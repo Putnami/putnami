@@ -1,7 +1,10 @@
 /**
  * Compares two results of the benchmark, a base (such as `main`) and a head
  * (such as a branch), and prints each metric's medians, its change and its
- * verdict: real, within the spread, or inconclusive (src/compare.ts).
+ * verdict: real, within the spread, or inconclusive (src/compare.ts). For two
+ * agent results, it then prints the activity each task's runs recorded from
+ * their transcripts, run by run and side by side, with no verdict: a side
+ * without one prints `none`.
  *
  *   bun run typescript/dx-bench/bin/compare.ts <base.json> <head.json>
  *
@@ -10,7 +13,7 @@
  * mode, or an incomplete agent result.
  */
 import { readFileSync } from 'node:fs';
-import { compareResults, incomparable } from '../src/compare';
+import { activitySideBySide, compareResults, incomparable } from '../src/compare';
 
 const [basePath, headPath] = process.argv.slice(2);
 if (!basePath || !headPath) {
@@ -29,4 +32,13 @@ for (const d of compareResults(base, head)) {
   const change = d.name.endsWith(' success') ? `${sign}${d.change}` : `${sign}${Math.round(d.change * 1000) / 10} %`;
   const p = d.p === undefined ? '' : `, p = ${d.p}`;
   process.stdout.write(`${d.name}: ${d.base} → ${d.head} (${change}${p}) ${d.verdict}\n`);
+}
+if (base.kind === 'dx-bench/agent') {
+  const rows = activitySideBySide(base, head);
+  if (rows.length > 0) {
+    process.stdout.write('activity per run, side by side, not compared:\n');
+    for (const row of rows) {
+      process.stdout.write(`${row.name}: ${row.base} | ${row.head}\n`);
+    }
+  }
 }

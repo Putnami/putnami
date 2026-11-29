@@ -1,0 +1,35 @@
+{"type": "system", "subtype": "init", "cwd": "__WORKSPACE__"}
+{"type": "system", "subtype": "status"}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "part 1"}}}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "part 2"}}}
+{"type": "assistant", "message": {"id": "m1", "role": "assistant", "content": [{"type": "text", "text": "Reading the entry point."}, {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "__WORKSPACE__/app/src/main.ts"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "export {};\n"}]}}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "part 3"}}}
+{"type": "assistant", "message": {"id": "m2", "role": "assistant", "content": [{"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "__WORKSPACE__/node_modules/@putnami/web/AI.md"}}]}}
+{"type": "assistant", "message": {"id": "m2", "role": "assistant", "content": [{"type": "tool_use", "id": "t3", "name": "Glob", "input": {"pattern": "app/src/**/*.ts"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t2", "content": [{"type": "text", "text": "# web\n"}]}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t3", "content": "app/src/main.ts"}]}}
+{"type": "rate_limit_event", "status": "allowed"}
+{"type": "assistant", "message": {"id": "m3", "role": "assistant", "content": [{"type": "tool_use", "id": "t4", "name": "Bash", "input": {"command": "putnami test --projects app"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t4", "content": "1 fail", "is_error": true}]}, "tool_use_result": {"stdout": "1 fail", "stderr": "", "interrupted": false}}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "part 4"}}}
+{"type": "assistant", "message": {"id": "m4", "role": "assistant", "content": [{"type": "tool_use", "id": "t5", "name": "Read", "input": {"file_path": "__WORKSPACE__/node_modules/@putnami/web/dist/index.d.ts"}}, {"type": "tool_use", "id": "t6", "name": "Read", "input": {"file_path": "/opt/elsewhere/notes.md"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t5", "content": "export declare const page: unknown;\n"}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t6", "content": "hello"}]}}
+{"type": "unknown_kind", "detail": {}}
+{"type": "assistant", "message": {"id": "m5", "role": "assistant", "content": [{"type": "tool_use", "id": "t7", "name": "Edit", "input": {"file_path": "__WORKSPACE__/app/src/main.ts", "old_string": "{}", "new_string": "{ page }"}}, {"type": "tool_use", "id": "t8", "name": "Read", "input": {"file_path": "app/src/main.ts"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t7", "content": "edited"}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t8", "content": "export {};\n"}]}}
+{"type": "assistant", "message": {"id": "m6", "role": "assistant", "content": [{"type": "tool_use", "id": "t9", "name": "Bash", "input": {"command": "bun install"}}, {"type": "tool_use", "id": "t10", "name": "Bash", "input": {"command": "cd app && putnami build"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t9", "content": "done", "is_error": false}]}, "tool_use_result": {"stdout": "done", "stderr": "", "interrupted": false}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t10", "content": "built"}]}, "tool_use_result": {"stdout": "built", "stderr": "", "interrupted": false}}
+{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "part 5"}}}
+{"type": "assistant", "message": {"id": "m7", "role": "assistant", "content": [{"type": "tool_use", "id": "t11", "name": "Bash", "input": {"command": "bun test 2>&1 | tail -5"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t11", "content": "3 pass"}]}, "tool_use_result": {"stdout": "3 pass", "stderr": "", "interrupted": false}}
+{"type": "assistant", "message": {"id": "m7b", "role": "assistant", "content": [{"type": "tool_use", "id": "t12", "name": "Bash", "input": {"command": "cd app && putnami test --projects app"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t12", "content": "3 pass"}]}, "tool_use_result": {"stdout": "3 pass", "stderr": "", "interrupted": false}}
+{"type": "assistant", "message": {"id": "m8", "role": "assistant", "content": [{"type": "tool_use", "id": "t13", "name": "Bash", "input": {"command": "cat app/test/main.test.ts"}}, {"type": "text", "text": "Done."}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t13", "content": "import { it } from 'bun:test';"}]}, "tool_use_result": {"stdout": "import { it } from 'bun:test';", "stderr": "", "interrupted": false}}
+{"type": "another_unknown"}
+{"type": "result", "subtype": "success", "num_turns": 9, "usage": {"input_tokens": 40, "output_tokens": 20, "cache_read_input_tokens": 900, "cache_creation_input_tokens": 60}}
+{"type": "system", "subtype": "session_end"}

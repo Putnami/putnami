@@ -12,8 +12,13 @@
  *   `inconclusive` when the counts differ and `within the spread` when they
  *   do not. At 3 runs a side no success change can be real (the smallest p
  *   is 0.1), and at 5 only an almost total one is.
+ *
+ * The activity an agent run records from its transcript is printed side by
+ * side and never compared: no verdict rests on it, and a result without one,
+ * such as a baseline taken before transcripts were read, still compares.
  */
 import type { Summary } from './stats';
+import { ACTIVITY_VERSION, type ActivitySummary, activityRows } from './transcript';
 
 /** The fewest samples per side a timing or token verdict rests on. */
 export const MIN_SAMPLES = 3;
@@ -150,6 +155,7 @@ interface AgentSummaryLike {
   tokens: Summary | null;
   iterations: Summary | null;
   wallMs: Summary | null;
+  activity?: ActivitySummary;
 }
 
 interface AgentLike extends ResultLike {
@@ -191,4 +197,43 @@ export function compareResults(base: DevLike | AgentLike, head: DevLike | AgentL
     }
   }
   return deltas;
+}
+
+/** One row of activity a task's two sides print side by side, with no verdict. */
+export interface ActivityRow {
+  name: string;
+  /** The values of the base's runs, or `none` when the base recorded no activity. */
+  base: string;
+  head: string;
+}
+
+/**
+ * The activity rows of every task of the base that either side recorded an
+ * activity for, named `<task> <row>`. An activity of another version than
+ * this benchmark reads counts other things: such a task prints one row that
+ * names the versions.
+ */
+export function activitySideBySide(base: AgentLike, head: AgentLike): ActivityRow[] {
+  const rows: ActivityRow[] = [];
+  for (const [task, { summary }] of Object.entries(base.tasks)) {
+    const a = summary.activity;
+    const b = head.tasks[task]?.summary.activity;
+    if (!a && !b) {
+      continue;
+    }
+    if ((a && a.version !== ACTIVITY_VERSION) || (b && b.version !== ACTIVITY_VERSION)) {
+      rows.push({
+        name: `${task} activity version`,
+        base: a ? String(a.version) : 'none',
+        head: b ? String(b.version) : 'none',
+      });
+      continue;
+    }
+    const baseRows = a ? new Map(activityRows(a)) : undefined;
+    const headRows = b ? new Map(activityRows(b)) : undefined;
+    for (const name of (baseRows ?? headRows ?? new Map()).keys()) {
+      rows.push({ name: `${task} ${name}`, base: baseRows?.get(name) ?? 'none', head: headRows?.get(name) ?? 'none' });
+    }
+  }
+  return rows;
 }

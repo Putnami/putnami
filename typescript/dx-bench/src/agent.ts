@@ -8,7 +8,8 @@
  *
  * 1. the harness runs in the workspace, in its own process group, with the
  *    prompt on its standard input and in `DX_BENCH_PROMPT_FILE`, the model in
- *    `DX_BENCH_MODEL` and the usage file in `DX_BENCH_USAGE_FILE`; at the
+ *    `DX_BENCH_MODEL`, the usage file in `DX_BENCH_USAGE_FILE` and the
+ *    transcript file in `DX_BENCH_TRANSCRIPT_FILE`; at the
  *    task's time limit the whole group is ended, and whatever the harness
  *    left running is ended when it exits;
  * 2. the checker decides success without a model: the run did not time out,
@@ -32,6 +33,14 @@ import { type Host, type Load, type Source, describeHost, describeSource, sample
 import { run, stepEnv } from './process';
 import { roundPaths, type Runner, type Workspace } from './runner';
 import { type Summary, summarize } from './stats';
+import {
+  type Activity,
+  type ActivitySummary,
+  readActivity,
+  summarizeActivities,
+  type TranscriptReader,
+  transcriptFile,
+} from './transcript';
 import { NO_USAGE, readUsage, type Tokens, type Usage, type UsageReader } from './usage';
 import { PROJECT } from './workspace';
 
@@ -46,7 +55,15 @@ export const HIDDEN_COMMANDS = ['putnami', 'putnamiw'];
 
 /** What runs in a task's workspace in place of the agent. */
 export type Agent =
-  | { kind: 'harness'; command: string; model: string; label: string; usage: UsageReader }
+  | {
+      kind: 'harness';
+      command: string;
+      model: string;
+      label: string;
+      usage: UsageReader;
+      /** How the run reads the harness's transcript; absent reads none. */
+      transcript?: TranscriptReader;
+    }
   | { kind: 'solution' }
   | { kind: 'nothing' };
 
@@ -81,6 +98,11 @@ export interface AgentRun {
   error?: string;
   /** The file name of the harness's transcript beside the result, when the run kept one. */
   transcript?: string;
+  /**
+   * What the agent did, aggregated from its transcript by the run's
+   * transcript reader: present only when the run read one.
+   */
+  activity?: Activity;
 }
 
 export interface TaskSummary {
@@ -95,6 +117,8 @@ export interface TaskSummary {
   /** The total tokens of the runs whose harness ran, when every one of them reported them. */
   tokens: Summary | null;
   iterations: Summary | null;
+  /** The activity of the runs that recorded one, run by run; absent when none did. */
+  activity?: ActivitySummary;
 }
 
 export interface AgentResult {
@@ -115,7 +139,14 @@ export interface AgentResult {
    * The run's settings. `label` is the opaque name the run was given for its
    * harness and model; the result records neither the harness nor the model.
    */
-  options: { mode: Mode; runs: number; label: string | null; usage: UsageReader | null; agent: Agent['kind'] };
+  options: {
+    mode: Mode;
+    runs: number;
+    label: string | null;
+    usage: UsageReader | null;
+    transcript?: TranscriptReader;
+    agent: Agent['kind'];
+  };
   loadStart: Load;
   loadEnd: Load;
   successRate: number;
@@ -169,6 +200,9 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
         runs: options.runs,
         label: agent.kind === 'harness' ? agent.label : null,
         usage: agent.kind === 'harness' ? agent.usage : null,
+        ...(agent.kind === 'harness' && agent.transcript && agent.transcript !== 'none'
+          ? { transcript: agent.transcript }
+          : {}),
         agent: agent.kind,
       },
       loadStart,
@@ -211,6 +245,7 @@ export function summarizeRuns(runs: readonly AgentRun[]): TaskSummary {
   const successes = decided.filter((r) => r.success).length;
   const totals = ran.map((r) => r.tokens?.total);
   const iterations = ran.map((r) => r.iterations);
+  const activity = summarizeActivities(runs.map((r) => r.activity));
   return {
     runs: runs.length,
     unmeasured: runs.length - decided.length,
@@ -220,6 +255,7 @@ export function summarizeRuns(runs: readonly AgentRun[]): TaskSummary {
     tokens: ran.length > 0 && totals.every((t): t is number => typeof t === 'number') ? summarize(totals) : null,
     iterations:
       ran.length > 0 && iterations.every((i): i is number => typeof i === 'number') ? summarize(iterations) : null,
+    ...(activity ? { activity } : {}),
   };
 }
 
@@ -263,10 +299,16 @@ async function runTask(options: AgentOptions, task: Task, index: number): Promis
     record.tokens = invoked.usage.tokens;
     record.iterations = invoked.usage.iterations;
     record.harnessRan = options.agent.kind === 'harness';
+    if (invoked.activity) {
+      record.activity = invoked.activity;
+    }
     if (options.transcriptDir) {
       mkdirSync(options.transcriptDir, { recursive: true });
       record.transcript = `${task.id}-${index}.log`;
       writeFileSync(join(options.transcriptDir, record.transcript), invoked.output);
+      if (invoked.transcriptFile && existsSync(invoked.transcriptFile)) {
+        cpSync(invoked.transcriptFile, join(options.transcriptDir, `${task.id}-${index}.jsonl`));
+      }
     }
     record.filesChanged = changedFiles(workspace.dir, start);
     options.runner.settle(workspace);
@@ -343,6 +385,10 @@ interface Invocation {
   ms: number;
   timedOut: boolean;
   usage: Usage;
+  /** What the agent did, when the run reads a transcript and it held a turn. */
+  activity?: Activity;
+  /** The transcript file the harness could write. */
+  transcriptFile?: string;
 }
 
 async function invokeAgent(
@@ -364,10 +410,12 @@ async function invokeAgent(
   mkdirSync(runDir, { recursive: true });
   const promptFile = join(runDir, 'prompt.md');
   const usageFile = join(runDir, 'usage.json');
+  const transcript = transcriptFile(runDir);
   writeFileSync(promptFile, prompt);
   const env = harnessEnv(options, workspace, {
     DX_BENCH_PROMPT_FILE: promptFile,
     DX_BENCH_USAGE_FILE: usageFile,
+    DX_BENCH_TRANSCRIPT_FILE: transcript,
     DX_BENCH_MODEL: agent.model,
     DX_BENCH_TASK: task.id,
     DX_BENCH_RUN: String(index),
@@ -385,7 +433,20 @@ async function invokeAgent(
     ms: result.ms,
     timedOut: result.timedOut,
     usage: readUsage(agent.usage, result.stdout, usageFile),
+    // Read before the checks run: the sizes of the files the agent read are those it left.
+    ...activityOf(agent.transcript ?? 'none', result.stdout, transcript, workspace.dir),
+    transcriptFile: transcript,
   };
+}
+
+function activityOf(
+  reader: TranscriptReader,
+  stdout: string,
+  file: string,
+  workspace: string,
+): { activity?: Activity } {
+  const activity = readActivity(reader, stdout, file, workspace);
+  return activity ? { activity } : {};
 }
 
 /**
