@@ -531,6 +531,22 @@ authority and needs a domain.
 | `/go/doc-examples` | Go documentation example proof | `public-docs` |
 | `/typescript/doc-examples` | TypeScript documentation example proof | `public-docs` |
 
+### DX benchmark
+
+**Why excluded:** the DX benchmark is a *measurement tool*. It runs on demand,
+never in CI, and times the TypeScript templates and an agent task corpus
+against a tree of this repository, writing a result file nobody else reads as
+a contract. It declares no export, and nothing depends on it. It reads the
+framework, the templates and the CLI it measures; it decides nothing another
+project reads.
+
+**What would change it:** a project that starts to read its results, for
+example a gate that fails on them, gives it an authority and needs a domain.
+
+| Project | Class | Owner |
+|---|---|---|
+| `/typescript/dx-bench` | TypeScript DX benchmark | `tooling` |
+
 ### Protocol proofs
 
 **Why excluded:** a protocol proof is a *test*. It holds the conformance tests
