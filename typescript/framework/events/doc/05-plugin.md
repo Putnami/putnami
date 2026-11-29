@@ -311,3 +311,28 @@ Each scanning plugin gets its own generated handler loader, so the packaged work
 the handlers of every folder, and a plugin with `autoScan: false` loads only the handlers you give
 it. The build writes one infra requirements file with the topics of every folder. Subscribing one
 topic from two plugins with different `delivery` values fails the build.
+
+## Push Delivery (serverless)
+
+`delivery: 'push'` lets handlers run on a scale-to-zero workload: instead of a long-lived pull/stream loop, the provider POSTs each event to a receiver route registered on the app's HTTP server.
+
+```ts
+const app = application()
+  .use(http())
+  .use(
+    events({
+      delivery: 'push',
+      push: {
+        issuer: 'https://accounts.google.com',
+        audience: 'https://my-service.run.app/_putnami/events/orders',
+        allowedServiceAccounts: ['events-server@my-project.iam.gserviceaccount.com'],
+        // verify defaults to the app OAuthService.verify(); provide a custom
+        // verifier when the pusher's issuer/JWKS differs from the app IdP.
+      },
+    }),
+  );
+```
+
+In push mode the plugin registers `POST /_putnami/events/[subscription]` and does **not** start the pull/stream loop. The receiver verifies the pusher's OIDC token fail-closed (signature/issuer/audience) plus a **service-account-email allowlist**, then dispatches the decoded envelope through the shared pipeline. The HTTP status encodes the ack: `2xx` ack, `4xx` dead-letter, `5xx` retry — so handlers must be idempotent. Caller-supplied `auth.*` attributes are stripped before dispatch. `delivery` travels into the infra requirement so the deployer provisions a push subscription; pull/stream modes are unchanged. See `protocols/events/doc/11-push-delivery.md`.
+
+For first-deploy bootstrap, `push: { enabled: false }` mounts the route but returns `503` before verification or handler dispatch. Enabled mode requires the normal issuer, audience, and service-account allowlist.

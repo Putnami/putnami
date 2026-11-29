@@ -2,6 +2,55 @@
   "protocolVersion": 1,
   "recipes": [
     {
+      "intention": "Add an endpoint that validates its body and writes a table",
+      "sample": "typescript/samples/06-database",
+      "primitives": [
+        "@putnami/database: Table('users', { id: Key(Uuid), email: Column(Email) }) declares the table",
+        "@putnami/application: a file under src/api/ exporting endpoint().body({ ... }).handle(), whose body is validated before the handler runs",
+        "@putnami/runtime: Email, Int and Uuid as body and column types",
+        "@putnami/database: new Repository(Users).save(row)",
+        "@putnami/application: json(value, { status: 201 })",
+        "@putnami/database: the table's migration, as the recipe \"Add a database migration\" adds it"
+      ],
+      "antiPatterns": [
+        "Body validation written by hand in the handler instead of endpoint().body()",
+        "A raw SQL insert for a row a Repository saves",
+        "A route registered by hand instead of a file under src/api/"
+      ],
+      "since": "0.0.0-20260917065345-3cc91b658",
+      "files": [
+        "src/tables/users.ts",
+        "src/api/users/post.ts"
+      ],
+      "references": [
+        "node_modules/@putnami/application/AI.md",
+        "node_modules/@putnami/database/AI.md"
+      ]
+    },
+    {
+      "intention": "Serve a page with a loader and an action",
+      "sample": "typescript/samples/03-web",
+      "primitives": [
+        "@putnami/web: loader().params({ ... }).handle() in the route's loader.ts",
+        "@putnami/web: action().params({ ... }).body({ ... }).handle() in the route's action.ts",
+        "@putnami/web: useLoaderData(), Form and CsrfInput in the route's page.tsx"
+      ],
+      "antiPatterns": [
+        "A page that fetches its own data on the client instead of reading its loader",
+        "A form posted to a hand-written API endpoint instead of the route's action",
+        "A form without CsrfInput"
+      ],
+      "since": "0.0.0-20260917065345-3cc91b658",
+      "files": [
+        "src/app/tasks/[id]/loader.ts",
+        "src/app/tasks/[id]/action.ts",
+        "src/app/tasks/[id]/page.tsx"
+      ],
+      "references": [
+        "node_modules/@putnami/web/AI.md"
+      ]
+    },
+    {
       "intention": "Call a service that requires a credential and scopes (authorization client)",
       "sample": "typescript/samples/10-service-to-service",
       "primitives": [

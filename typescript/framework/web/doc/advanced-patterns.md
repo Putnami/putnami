@@ -601,6 +601,9 @@ Behaviour worth knowing:
   file, so no request context exists when it is delivered: no bootstrap, no
   injected script. Use an island or a `<Script>` tag in the document for
   behaviour a static page needs.
+- **`ACTION_OUTCOME_CONTEXT_KEY`** carries how the last action settled
+  (`ok`, `validation_error` or `error`) and its route. The action handler writes
+  it; a middleware reads it after `next()` resolves.
 
 ## Monitoring & Analytics
 

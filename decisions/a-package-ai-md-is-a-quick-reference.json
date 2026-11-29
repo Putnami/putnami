@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-package-ai-md-is-a-quick-reference",
+  "statement": "each TypeScript framework package AI.md is a quick reference of at most 12 KB that opens with its method table; author content lives in its doc/contributing/, and each topic has one source the others link to",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

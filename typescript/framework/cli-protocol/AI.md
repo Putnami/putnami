@@ -16,6 +16,17 @@ Do not use this package for:
 - running the CLI; this package only reads what it produced
 - asserting that a given CLI build emits the bounded JSONL profile
 
+## Methods
+
+| Export | Purpose |
+|--------|---------|
+| `validateDocument(kind, text)` | The sorted violations of one document; never throws |
+| `DOCUMENT_KIND` | `resultEnvelope`, `sessionStreamRecord`, `sessionFile`, `sessionPlanFile`, `reportFile` |
+| `validateSessionStream(live, artifact)` | The violations of a JSONL stream against its session artifact |
+| `runSucceeded(run)` | The unified success verdict of a run summary; `aborted` is a third outcome |
+| `ResultV2`, `Result`, `isResult`, `isResultError` | Result types; version 1 is kept for reading older output |
+| `machineOutputBudgetFor`, `sanitizeMachineOutputValue` | The bounded JSONL profile's budgets and sanitizer |
+
 ## Reading one result
 
 ```ts

@@ -16,6 +16,45 @@ Do not use this package for:
 - document-shaped records: use `@putnami/document`
 - large structured metadata queries: store that metadata elsewhere and keep storage for objects
 
+## Methods
+
+`Bucket(name, options)` declares a bucket; `await storage(name)` returns its `StorageClient`.
+
+**`StorageClient` methods**
+
+| Method | Returns | Notes |
+|--------|---------|-------|
+| `put(key, data, metadata?)` | `PutResult` | Validates bucket constraints first |
+| `get(key)` | `GetResult \| null` | Returns `null` when missing |
+| `delete(key)` | `void` | Removes object |
+| `list(options?)` | `ListResult` | Prefix and delimiter aware |
+| `exists(key)` | `boolean` | Existence check |
+| `copy(source, destination)` | `void` | In-bucket copy |
+| `url(key)` | `string` | Best for public buckets |
+| `signedUploadUrl(key, options?)` | `SignedUrl` | Browser-direct uploads; `options.contentType` must be in the bucket's MIME allowlist when it has one |
+| `signedDownloadUrl(key, options?)` | `SignedUrl` | Browser-direct downloads |
+
+Example:
+
+```ts
+const avatars = await storage('avatars');
+
+await avatars.put('user-123/photo.png', file, { contentType: 'image/png' });
+const object = await avatars.get('user-123/photo.png');
+const exists = await avatars.exists('user-123/photo.png');
+const url = avatars.url('user-123/photo.png');
+```
+
+**Bucket Options**
+
+| Option | Purpose |
+|---------|---------|
+| `maxFileSize` | Maximum upload size, e.g. `'10mb'` |
+| `allowedMimeTypes` | Allowed content types |
+| `public` | Bucket-wide unauthenticated read. `true` serves **every** object in the bucket over `GET /_storage/{bucket}/{key}` with no token and no per-object ACL. Scope public assets into their own bucket; never enable it on a bucket that also holds private objects |
+| `storage` | Named backend config path under `storage.<name>` |
+| `retention` | Free-form retention hint, e.g. `'30d'`. Surfaced to deployers via the generated infra requirements manifest; not enforced at runtime |
+
 ## Setup
 
 ```ts
@@ -72,16 +111,6 @@ export const InvoicesBucket = Bucket('invoices', {
 });
 ```
 
-### Bucket Options
-
-| Option | Purpose |
-|---------|---------|
-| `maxFileSize` | Maximum upload size, e.g. `'10mb'` |
-| `allowedMimeTypes` | Allowed content types |
-| `public` | Bucket-wide unauthenticated read. `true` serves **every** object in the bucket over `GET /_storage/{bucket}/{key}` with no token and no per-object ACL. Scope public assets into their own bucket; never enable it on a bucket that also holds private objects |
-| `storage` | Named backend config path under `storage.<name>` |
-| `retention` | Free-form retention hint, e.g. `'30d'`. Surfaced to deployers via the generated infra requirements manifest; not enforced at runtime |
-
 ## Using Storage
 
 Get a `StorageClient` by bucket name:
@@ -90,31 +119,6 @@ Get a `StorageClient` by bucket name:
 import { storage } from '@putnami/storage';
 
 const avatars = await storage('avatars');
-```
-
-### Built-in Methods
-
-| Method | Returns | Notes |
-|--------|---------|-------|
-| `put(key, data, metadata?)` | `PutResult` | Validates bucket constraints first |
-| `get(key)` | `GetResult \| null` | Returns `null` when missing |
-| `delete(key)` | `void` | Removes object |
-| `list(options?)` | `ListResult` | Prefix and delimiter aware |
-| `exists(key)` | `boolean` | Existence check |
-| `copy(source, destination)` | `void` | In-bucket copy |
-| `url(key)` | `string` | Best for public buckets |
-| `signedUploadUrl(key, options?)` | `SignedUrl` | Browser-direct uploads; `options.contentType` must be in the bucket's MIME allowlist when it has one |
-| `signedDownloadUrl(key, options?)` | `SignedUrl` | Browser-direct downloads |
-
-Example:
-
-```ts
-const avatars = await storage('avatars');
-
-await avatars.put('user-123/photo.png', file, { contentType: 'image/png' });
-const object = await avatars.get('user-123/photo.png');
-const exists = await avatars.exists('user-123/photo.png');
-const url = avatars.url('user-123/photo.png');
 ```
 
 ## Signed URLs

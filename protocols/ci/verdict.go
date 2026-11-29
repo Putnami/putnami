@@ -241,8 +241,9 @@ type VerdictPredicate struct {
 	Deploy *VerdictDeploy `json:"deploy,omitempty"`
 	// ComputedAt is the RFC 3339 time the verdict was computed.
 	ComputedAt string `json:"computedAt"`
-	// Revision counts the computations of this run attempt's verdict from 1.
-	// A later revision supersedes every earlier one.
+	// Revision counts from 1 the computations of the verdict of this change,
+	// identified by its repository and reference, at its head, whatever run
+	// they fold. A later revision supersedes every earlier one.
 	Revision int `json:"revision"`
 }
 

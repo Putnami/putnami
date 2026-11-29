@@ -1191,6 +1191,13 @@ memory and prints it. It writes no file. `--output=json` returns the documents
 as data, and `--project <selector>` narrows them to one project. The document contract is
 `go.putnami.dev/protocol/agentcontext`.
 
+Beside each document, the pack names the `AI.md` of every `@putnami` package
+the project's `package.json` depends on, with a bytes/4 token estimate: the
+`AI.md` of the workspace project that publishes the package, otherwise the
+installed `node_modules/@putnami/<package>/AI.md`. The text output lists them
+after the project's document; `--output=json` returns them as `references`,
+one entry per project that has any. The document itself does not carry them.
+
 A project's `identity.languages` are the `language` members of the workspace
 adapters of the loaded extensions (see [Extensions](07-extensions.md)), one for
 each extension whose probe the workspace index (`.putnami/workspace-index.json`)

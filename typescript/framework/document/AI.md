@@ -16,6 +16,30 @@ Do not use this package for:
 - files and blobs: use `@putnami/storage`
 - backend-native advanced features like full-text, regex, aggregation pipelines, subcollections, or realtime listeners
 
+## Methods
+
+`Collection(name, fields, { indexes? })` declares a collection; `Repository<typeof C>` reads and writes it.
+
+**Field Builders**
+
+| Builder | Purpose |
+|---------|---------|
+| `DocumentId(type)` | Document id field |
+| `Field(type)` | Regular field |
+
+**Repository methods**
+
+| Method | Returns | Notes |
+|--------|---------|-------|
+| `get(id, opts?)` | `T \| undefined` | Read by document id |
+| `exists(id, opts?)` | `boolean` | Existence check |
+| `findOne(filters, opts?)` | `T \| undefined` | First matching document |
+| `find(filters, opts?)` | `{ items: T[]; nextCursor?: string }` | Cursor-based pagination |
+| `save(doc, opts?)` | `T` | Replace by default |
+| `saveMany(docs)` | `T[]` | Replace semantics, full validation |
+| `delete(id)` | `{ success: boolean; item?: T }` | Returns deleted item when present |
+| `deleteMany(filters)` | `number` | Requires filters for safety |
+
 ## Setup
 
 ```ts
@@ -71,13 +95,6 @@ export const UsersCollection = Collection(
 type User = InferCollection<typeof UsersCollection>;
 type UserId = InferDocumentId<typeof UsersCollection>;
 ```
-
-### Field Builders
-
-| Builder | Purpose |
-|---------|---------|
-| `DocumentId(type)` | Document id field |
-| `Field(type)` | Regular field |
 
 ### Field Options
 
@@ -135,19 +152,6 @@ export class UserRepository extends Repository<typeof UsersCollection> {
   }
 }
 ```
-
-### Built-in Methods
-
-| Method | Returns | Notes |
-|--------|---------|-------|
-| `get(id, opts?)` | `T \| undefined` | Read by document id |
-| `exists(id, opts?)` | `boolean` | Existence check |
-| `findOne(filters, opts?)` | `T \| undefined` | First matching document |
-| `find(filters, opts?)` | `{ items: T[]; nextCursor?: string }` | Cursor-based pagination |
-| `save(doc, opts?)` | `T` | Replace by default |
-| `saveMany(docs)` | `T[]` | Replace semantics, full validation |
-| `delete(id)` | `{ success: boolean; item?: T }` | Returns deleted item when present |
-| `deleteMany(filters)` | `number` | Requires filters for safety |
 
 ## Query Model
 

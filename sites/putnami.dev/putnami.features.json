@@ -119,7 +119,16 @@
           "evidenceKinds": ["attestation", "capability"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["index-and-raw-markdown-share-a-doc-route"]
+            "checks": ["index-and-raw-markdown-share-a-doc-route", "index-links-each-page-as-raw-markdown"]
+          }
+        },
+        {
+          "id": "typescript-docs-in-one-file",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["full-text-carries-every-typescript-page-in-nav-order"]
           }
         },
         {

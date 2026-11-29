@@ -124,7 +124,7 @@
         "revision": {
           "type": "integer",
           "minimum": 1,
-          "description": "Counts the computations of this run attempt's verdict from 1. A later revision supersedes every earlier one."
+          "description": "Counts from 1 the computations of the verdict of this change, identified by its repository and reference, at its head, whatever run they fold. A later revision supersedes every earlier one."
         }
       },
       "if": {

@@ -227,9 +227,11 @@ go stale behind the code.
 
 ## The documentation is part of the surface
 
-Stable URL prefixes per section, **Copy as Markdown** on every page, and
-[`/llms.txt`](/llms.txt) as a machine-readable index of the whole tree. The
-structure an agent reads is the structure you read.
+Stable URL prefixes per section, **Copy as Markdown** on every page,
+[`/llms.txt`](/llms.txt) as a machine-readable index of the whole tree whose
+links are each page's raw Markdown, and [`/llms-full.txt`](/llms-full.txt),
+the TypeScript framework section in one file. The structure an agent reads is
+the structure you read.
 
 ## A session reports to its mission
 

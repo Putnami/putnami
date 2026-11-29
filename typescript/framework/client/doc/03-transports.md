@@ -604,3 +604,20 @@ const users = new UsersClient({
 - **Out of scope:** gRPC-Web and native gRPC (use the `grpc()` plugin on the server side); generated clients dispatching a duplex operation over Connect — a duplex operation declares `websocket`
 - **Dependencies:** Native Fetch API and WebSocket API (available in Bun and modern browsers)
 - **Extension points:** Implement the `Transport` interface to add a custom transport; provide custom interceptors via `ClientConfig.interceptors`
+
+## Connect facts
+
+- A code the protocol does not define — `{}`, `{"code": null}`, the gRPC spelling `NOT_FOUND` — is
+  no code at all; the status then decides through the protocol's **HTTP-to-code** table, where a bare
+  `404` is `unimplemented` and a bare `400` is `internal`.
+- A declared error arrives as the same `ClientFrameworkError` a REST call raises, rebuilt from the
+  `putnami.client.v1.FrameworkError` detail.
+- A response stream that ends without an `EndStreamResponse`, sends two, sends a frame after one,
+  sets a reserved flag, or compresses without declaring an encoding is a **failure**, never a
+  completion.
+- The deadline sent is the call's *remaining* budget, as `Connect-Timeout-Ms`.
+- `ConnectTransport.duplex(path, { params, query, headers, signal })` carries a client or
+  bidirectional stream over a `node:http2` session (cleartext prior knowledge for `http:`, TLS for
+  `https:`), since `fetch` cannot stream a request over cleartext HTTP/2. An opening message with
+  `params` and `query` leaves at once; each `send(value)` is one message whose `body` is the value.
+  Unary calls and server streams keep riding `fetch`; generated duplex methods keep WebSocket.

@@ -549,8 +549,8 @@ Runs code within an async context.
 ```typescript
 function runInContext<C extends Context, R = unknown>(
   context: C,
-  fn: () => R | Promise<R>
-): Promise<R>
+  fn: (...args: unknown[]) => R | Promise<R>
+): R | Promise<R>
 ```
 
 **Parameters:**
@@ -565,6 +565,37 @@ await runInContext({ userId: '123' }, async () => {
   const ctx = useContext();
   // ctx.userId === '123'
 });
+```
+
+### `runInContext<C, A, R>(context, fn, ...args)`
+
+Runs `fn(...args)` within an async context, as `runInContext(context, () => fn(...args))`
+does, without building that closure. Use it on a hot path that runs a function
+per request or per message. The arguments are type-checked against `fn`'s
+parameters.
+
+`runInContext` is overloaded: `typeof runInContext` is the type of both
+signatures. Code that types a stand-in against it, such as
+`spyOn(runtime, 'runInContext').mockImplementation((ctx, fn) => fn())`,
+declares its parameter types, because TypeScript gives no contextual parameter
+types to a lambda assigned to an overloaded function. A plain call, with or
+without arguments after the action, is checked as before.
+
+```typescript
+function runInContext<C extends Context, A extends readonly unknown[], R>(
+  context: C,
+  fn: (...args: A) => R | Promise<R>,
+  ...args: A
+): R | Promise<R>
+```
+
+**Example:**
+```typescript
+async function handle(ctx: RequestContext, payload: string): Promise<void> {
+  // useContext() is ctx here
+}
+
+await runInContext(ctx, handle, ctx, 'payload');
 ```
 
 ### `useContext<C>()`

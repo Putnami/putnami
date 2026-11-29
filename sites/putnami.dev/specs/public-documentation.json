@@ -40,7 +40,11 @@
     },
     {
       "id": "agent-surfaces-track-the-docs-tree",
-      "text": "The machine-readable index and the raw-markdown endpoint resolve against the same generated documentation tree the site renders."
+      "text": "The machine-readable index and the raw-markdown endpoint resolve against the same generated documentation tree the site renders, and the index links each page to its raw Markdown."
+    },
+    {
+      "id": "typescript-docs-in-one-file",
+      "text": "/llms-full.txt serves every page of the TypeScript framework section as raw Markdown in one plain-text file, in navigation order, each page introduced by its title and its Markdown URL."
     },
     {
       "id": "sparse-release-delivery-is-explicit",

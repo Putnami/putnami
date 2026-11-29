@@ -172,7 +172,7 @@ export class HttpDispatcher {
       try {
         const res = alreadyInContext
           ? await this.runHandler(handler, httpContext)
-          : await runInContext(httpContext, () => this.runHandler(handler, httpContext));
+          : await runInContext(httpContext, this.runHandler, handler, httpContext);
         if (res) {
           return res;
         }

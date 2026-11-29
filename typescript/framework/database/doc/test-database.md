@@ -1,0 +1,81 @@
+# Test database provider
+
+`provision()` is the TypeScript cross-language test database provider — the
+counterpart of Go's `go.putnami.dev/database/testprovider`. It turns a canonical
+**test binding** (the same `DATABASE_TEST_BINDINGS` contract the Go provider
+reads) into isolated, migrated databases per named datasource, on the Postgres
+server the binding names (see the end of this section for who starts it).
+
+```ts
+import { provision, TestProviderSkip } from '@putnami/database/testing';
+let db: Awaited<ReturnType<typeof provision>>;
+beforeAll(async () => {
+  try {
+    db = await provision(); // applies the project's build-emitted migration bundle
+  } catch (e) {
+    if (e instanceof TestProviderSkip) return; // mode: skip
+    throw e;
+  }
+});
+afterAll(() => db?.cleanup());
+// Tests then use repositories / database('auth') as usual — provision injected
+// DATABASE_BINDINGS so they connect to the isolated, migrated databases.
+```
+
+`provision` creates an isolated database (or schema) per datasource, applies the
+workload's migration sources when the test binding sets `applyMigrations` (the
+binding `putnami test` passes does) — `options.sources` when given (`[]`
+applies none), otherwise the project's own: the bundle `putnami build` writes
+under `<projectRoot>/.gen/migration-bundle/`, the TypeScript counterpart of the
+Go provider's `Options.Bundle`. It warns when the bundle is missing, older than
+`src/`, targets none of the provisioned datasources, or the binding does not
+ask for migrations. Each source loses its declared schema, as in Go: the
+binding's schema is the search_path the migrations run in. Under schema
+isolation each suite records its migrations under its isolated schema's name,
+so two suites never share state-store rows; the teardown deletes them. The
+database is migrated before the application starts: start it with `sql()`, not
+`autoApply`. It applies them with the existing machinery (a one-off
+`MigrationRegistry` + `SQLRunner`, which routes each datasource to its own
+database), sets the owning schema as the session `search_path`, and injects the
+resolved runtime binding into `DATABASE_BINDINGS` — pinning it as the
+programmatic override too, which outranks both deploy transports (a managed
+`database` config-section binding included), so the suite always reaches the
+isolated databases even when a managed binding is present in the test
+environment. `reuse: 'bundle-template'` (with
+database isolation) applies migrations once into a template database keyed by the
+maintenance database, the datasource and the migration-source digest, and clones
+per-suite databases from it (advisory-lock-guarded). A datasource the bundle has
+no migrations for gets no template — it takes the fresh path — so two datasources
+sharing one maintenance database can never clone each other's template.
+`cleanup()` drops the per-suite databases/schemas and
+restores `DATABASE_BINDINGS` and the override; the template is left warm.
+A killed test process never runs `cleanup()`, so with database isolation and
+without `keepDatabases`, `provision` first drops the per-suite databases of the
+same base that have no open connection and are older than one hour. The name
+`<base>_t_<creation time><random>` (8 + 8 lowercase hex digits) carries the age,
+in the same format as the Go provider, so each reclaims what the other left
+behind; a live suite's database is never dropped.
+`mode: 'skip'` throws
+`TestProviderSkip`. The provider starts no server. `putnami test` hands it the
+binding through `DATABASE_TEST_BINDINGS`: an externally set one always wins,
+such as a CI service container. Otherwise, when the project declares a
+database in `infra/requirements.json`, the `test-env-up` step of a local run
+(`--infra auto`, the default off CI) starts a throwaway Postgres (a Docker
+container, or the PostgreSQL installed on the machine) and injects its
+binding; on CI (`require`) it starts nothing. Unit tests
+pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` is
+set.
+
+`datasources` names the datasources a suite uses. When set, `provision` plans,
+builds templates for, reclaims, provisions and tears down only those entries,
+and the returned (and injected) binding carries only them, so a suite handed a
+workspace-wide binding pays for the datasources it reads. A name the binding
+lacks follows the binding's mode, as a missing binding does: `skip` throws
+`TestProviderSkip`, `require` and `auto` fail and name the datasource. Omitted
+or empty provisions every datasource. The Go provider's `Options.Datasources`
+behaves the same; both run the shared corpus in
+`protocols/database/conformance/test-provider-datasources.json`.
+
+```ts
+db = await provision({ sources: [usersMigrationSource], datasources: ['auth'] });
+```

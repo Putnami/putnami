@@ -16,6 +16,18 @@ Do not use this package for:
   change lands in its `vocabulary.json`, its Go table and this package together
 - calling a code host's API: it holds words and defaults only
 
+## Methods
+
+| Export | Purpose |
+|--------|---------|
+| `CODEHOST_SLUG`, `CODEHOST_SLUGS`, `isCodeHostSlug(slug)` | The slugs `github`, `gitlab`, `generic` |
+| `lookupCodeHost(slug)` / `codeHostVocabulary(slug)` | A host's vocabulary; for an unknown slug, `undefined` / the `generic` one |
+| `changeRequestLabel(slug, number)` | The noun, the prefix and the number, as in `merge request !12` |
+| `PUTNAMI_NOTE_MARKER`, `isPutnamiNote(body)` | Find Putnami's note among a change request's notes |
+| `CODEHOST_VOCABULARIES`, `CodeHostVocabulary` | Every host's noun, prefix, diff-tab label and public defaults |
+
+## Example
+
 ```ts
 import { CODEHOST_SLUG, changeRequestLabel, isPutnamiNote, lookupCodeHost } from '@putnami/codehost-protocol';
 

@@ -45,7 +45,22 @@ var RecipeIndexDirectories = []string{"typescript/samples", "go/samples", "pytho
 const (
 	ErrorCodeInvalidRecipeIndex  = "sdd.invalid_recipe_index"
 	ErrorCodeRecipeSampleMissing = "sdd.recipe_sample_missing"
+	ErrorCodeRecipeFileInvalid   = "sdd.recipe_file_invalid"
+	// ErrorCodeRecipeReferenceMissing marks a reference to an AI.md that the
+	// workspace does not hold and no workspace project publishes.
+	ErrorCodeRecipeReferenceMissing = "sdd.recipe_reference_missing"
 )
+
+// recipeReferencePackageRoot prefixes a reference to the AI.md an installed
+// package ships.
+const recipeReferencePackageRoot = "node_modules/"
+
+// recipeFileMaxLines bounds an inline file: the rendered index shows each one
+// whole, so a recipe file is a short, complete example.
+const recipeFileMaxLines = 60
+
+// recipeReferenceFilename is the file a recipe reference names.
+const recipeReferenceFilename = "AI.md"
 
 // recipeLineMaxLength bounds every one-line field: an index is rendered whole
 // into agent guidance, so a field is a line, not a document.
@@ -64,6 +79,12 @@ type Recipe struct {
 	Primitives   []string `json:"primitives"`
 	AntiPatterns []string `json:"antiPatterns"`
 	Since        string   `json:"since"`
+	// Files are paths relative to the sample of the files the rendered index
+	// shows inline, in order.
+	Files []string `json:"files,omitempty"`
+	// References are the slash paths of the AI.md files the recipe rests on,
+	// as a consumer workspace holds them.
+	References []string `json:"references,omitempty"`
 }
 
 // RecipesReport is the typed data of one recipe judgment.
@@ -102,6 +123,8 @@ func BuildRecipesResult(ws *workspace.Workspace) (RecipesReport, error) {
 		}
 		report.Recipes += len(index.Recipes)
 		report.Diagnostics = append(report.Diagnostics, missingRecipeSamples(tree, relative, index)...)
+		report.Diagnostics = append(report.Diagnostics, invalidRecipeFiles(tree, relative, index)...)
+		report.Diagnostics = append(report.Diagnostics, missingRecipeReferences(tree, ws, relative, index)...)
 	}
 	sortDiagnostics(report.Diagnostics)
 	if diag.HasErrors(report.Diagnostics) {
@@ -157,6 +180,91 @@ func validateRecipe(field string, recipe Recipe) []diag.Diagnostic {
 		}
 		for i, value := range values {
 			findings = append(findings, validateRecipeLine(fmt.Sprintf("%s.%s[%d]", field, member, i), value)...)
+		}
+	}
+	for i, file := range recipe.Files {
+		if !validRecipeSample(file) {
+			findings = append(findings, diag.Errorf(ErrorCodeInvalidRecipeIndex, fmt.Sprintf("%s.files[%d]", field, i),
+				"file %q must be a clean slash path relative to the sample", file))
+		}
+	}
+	for i, reference := range recipe.References {
+		if !validRecipeSample(reference) || path.Base(reference) != recipeReferenceFilename {
+			findings = append(findings, diag.Errorf(ErrorCodeInvalidRecipeIndex, fmt.Sprintf("%s.references[%d]", field, i),
+				"reference %q must be the clean slash path of an %s", reference, recipeReferenceFilename))
+		}
+	}
+	return findings
+}
+
+// missingRecipeReferences reports every reference whose AI.md is neither a
+// file of the worktree nor, for node_modules/<package>/AI.md, the AI.md of the
+// workspace project whose package.json names that package.
+func missingRecipeReferences(tree *worktree, ws *workspace.Workspace, file string, index *RecipeIndex) []diag.Diagnostic {
+	var published map[string]bool
+	publishes := func(pkg string) bool {
+		if published == nil {
+			published = map[string]bool{}
+			for _, p := range ws.Projects {
+				data, err := tree.readRegular(path.Join(p.Path, "package.json"))
+				if err != nil {
+					continue
+				}
+				var manifest struct {
+					Name string `json:"name"`
+				}
+				if json.Unmarshal(data, &manifest) == nil && manifest.Name != "" &&
+					tree.isRegular(path.Join(p.Path, recipeReferenceFilename)) {
+					published[manifest.Name] = true
+				}
+			}
+		}
+		return published[pkg]
+	}
+	var findings []diag.Diagnostic
+	for i, recipe := range index.Recipes {
+		for j, reference := range recipe.References {
+			if !validRecipeSample(reference) || path.Base(reference) != recipeReferenceFilename {
+				continue
+			}
+			if tree.isRegular(reference) {
+				continue
+			}
+			if pkg, ok := strings.CutPrefix(path.Dir(reference), recipeReferencePackageRoot); ok && publishes(pkg) {
+				continue
+			}
+			findings = append(findings, diag.Errorf(ErrorCodeRecipeReferenceMissing, fmt.Sprintf("%s#recipes[%d].references[%d]", file, i, j),
+				"recipe %q names %s, which this worktree does not hold and no workspace project publishes", recipe.Intention, reference))
+		}
+	}
+	return findings
+}
+
+// invalidRecipeFiles reports every inline file that is not a regular file of
+// its recipe's sample in this worktree, or that is longer than
+// recipeFileMaxLines lines.
+func invalidRecipeFiles(tree *worktree, file string, index *RecipeIndex) []diag.Diagnostic {
+	var findings []diag.Diagnostic
+	for i, recipe := range index.Recipes {
+		if !validRecipeSample(recipe.Sample) {
+			continue
+		}
+		for j, name := range recipe.Files {
+			if !validRecipeSample(name) {
+				continue
+			}
+			field := fmt.Sprintf("%s#recipes[%d].files[%d]", file, i, j)
+			relative := path.Join(recipe.Sample, name)
+			data, err := tree.readRegular(relative)
+			if err != nil {
+				findings = append(findings, diag.Errorf(ErrorCodeRecipeFileInvalid, field,
+					"recipe %q shows %s, which is not a file of its sample in this worktree", recipe.Intention, relative))
+				continue
+			}
+			if lines := strings.Count(strings.TrimRight(string(data), "\n"), "\n") + 1; lines > recipeFileMaxLines {
+				findings = append(findings, diag.Errorf(ErrorCodeRecipeFileInvalid, field,
+					"recipe %q shows %s, %d lines, beyond the limit of %d", recipe.Intention, relative, lines, recipeFileMaxLines))
+			}
 		}
 	}
 	return findings

@@ -16,6 +16,7 @@
     "putnami-dev/public-documentation#route-inventory-is-complete",
     "putnami-dev/public-documentation#sparse-release-delivery-is-explicit",
     "putnami-dev/public-documentation#system-model-is-published",
+    "putnami-dev/public-documentation#typescript-docs-in-one-file",
     "putnami-dev/public-documentation#unmatched-paths-are-not-routed",
     "putnami-dev/published-support-catalog#catalog-is-the-only-source",
     "putnami-dev/published-support-catalog#closed-status-vocabulary",
