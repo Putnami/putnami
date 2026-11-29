@@ -162,7 +162,8 @@ evidence, never authority — emitting one cannot create a cross-domain permissi
 | `/install.ps1` | The Windows notice: Windows support is suspended, so the script installs nothing, requests nothing, and fails with that reason |
 | `/install.ps1?run=<command>` | The same notice with `<command>` set in its one `$RunCommandDefault = ''` line, which changes nothing (`src/plugins/installer-run.plugin.ts`); a `run` value that is not one `^[a-z][a-z0-9-]{0,63}$` is a 400 |
 | `/dl/:artifact` | Binary resolver redirect (302) using query params (`version`, `target`, `platform`) |
-| `/llms.txt`, `/doc-markdown` | Agent-facing documentation index and raw markdown |
+| `/llms.txt`, `/doc-markdown` | Agent-facing documentation index, whose links are each page's raw markdown, and the raw markdown itself |
+| `/llms-full.txt` | Every page of the TypeScript framework section as raw markdown, in one file |
 | `/release.json` | The Putnami version the CLI's `latest` channel points at, shown in the footer |
 | `/privacy` | What the site measures, how visitors are counted, and how to object |
 | `/analytics/analytics.<hash>.js` | Browser tracker bundle, a build output of `@putnami/analytics` |
@@ -252,6 +253,7 @@ emitted artifact agree, so it cannot drift.
 | `/LICENSE.md` | GET | allow | `exact /LICENSE.md` |
 | `/llms.txt` | GET | allow | `exact /llms.txt` |
 | `/llms.txt` | PATCH | reject | — |
+| `/llms-full.txt` | GET | allow | `exact /llms-full.txt` |
 | `/sitemap.xml` | GET | allow | `exact /sitemap.xml` |
 | `/doc-markdown` | GET | allow | `exact /doc-markdown` |
 | `/release.json` | GET | allow | `exact /release.json` |

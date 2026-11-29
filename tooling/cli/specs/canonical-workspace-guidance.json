@@ -37,6 +37,14 @@
       "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; a workspace that loads neither renders no such line."
     },
     {
+      "id": "generated-framework-reference",
+      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension names where that language's framework reference lives, the AI.md each framework package ships, the context pack listing of a project's references for TypeScript, and the Markdown index of the documentation site, then the rendered recipe index when the workspace opts into the agent content that carries it; a workspace that loads neither renders no such line."
+    },
+    {
+      "id": "recipes-carry-inline-code",
+      "text": "The rendered recipe index shows each file a recipe lists as an inline code block and names the AI.md each recipe rests on by file path, so a recipe answers without the framework repository; it renders no release stamp."
+    },
+    {
       "id": "support-maturity-separation",
       "text": "Documentation identifies the CLI package as stable under the pre-1.0 migration policy while keeping feature maturity dependent on generated evidence."
     },

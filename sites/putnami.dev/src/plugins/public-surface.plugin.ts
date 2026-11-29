@@ -11,7 +11,7 @@
  * `http_routes.duplicate_route` and fails the build):
  *
  * - `@putnami/application` typed API routes scanned from `src/api/`
- *   (`/llms.txt`, `/dl/{artifact}`, `/doc-markdown`);
+ *   (`/llms.txt`, `/llms-full.txt`, `/dl/{artifact}`, `/doc-markdown`);
  * - `@putnami/application` staticFiles, from the files present in the SOURCE
  *   `public/` folder at generate time — `/favicon.ico`, `/robots.txt`,
  *   `/assets/`, `/fonts/`, plus `/schemas/`, whose dev mirror is written

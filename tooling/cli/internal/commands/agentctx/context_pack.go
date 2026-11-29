@@ -79,6 +79,10 @@ type ContextPackReport struct {
 	// Documents holds one gate-passed document per selected project, in
 	// project-id order. It is empty, never null, when no project is selected.
 	Documents []*agentcontext.Document `json:"documents"`
+	// References lists, per selected project that has any, the AI.md of each
+	// @putnami package it depends on, in project-id order. It is empty, never
+	// null, when no project has one.
+	References []ProjectReferences `json:"references"`
 }
 
 // ContextSafetyReport is the machine-readable payload of a publish-safety
@@ -973,13 +977,24 @@ func buildPackedDocument(ws *workspace.Workspace, p *workspace.Project, language
 // publish-safety gate; an unsafe document aborts the run (exit 2) and no
 // document is returned.
 func ContextPack(ws *workspace.Workspace, projects []*workspace.Project, languages workspace.ProjectLanguages, revision, cliVersion string) (ContextPackReport, error) {
-	report := ContextPackReport{Documents: make([]*agentcontext.Document, 0, len(projects))}
+	report := ContextPackReport{
+		Documents:  make([]*agentcontext.Document, 0, len(projects)),
+		References: []ProjectReferences{},
+	}
+	resolver := newFrameworkReferenceResolver(ws)
 	for _, p := range projects {
 		doc, err := buildPackedDocument(ws, p, languages, revision, cliVersion)
 		if err != nil {
 			return ContextPackReport{}, err
 		}
 		report.Documents = append(report.Documents, doc)
+		refs, err := resolver.references(p)
+		if err != nil {
+			return ContextPackReport{}, err
+		}
+		if len(refs) > 0 {
+			report.References = append(report.References, ProjectReferences{Project: p.ID, AIDocs: refs})
+		}
 	}
 	return report, nil
 }
@@ -1077,13 +1092,18 @@ func resolveWorkspaceRevision(wsRoot string) string {
 }
 
 // renderContextPack prints the pack result: a success v2 envelope whose data
-// holds the documents in structured mode, or each document in its canonical
-// JSON form otherwise.
+// holds the documents and their framework references in structured mode, or
+// otherwise each document in its canonical JSON form, followed by the list of
+// its project's framework references when it has any.
 func renderContextPack(outputFormat string, report ContextPackReport) error {
 	if protocolcli.OutputMode(outputFormat).IsStructured() {
 		_, err := protocolcli.WriteResultV2(iox.Stdout(), protocolcli.OutputMode(outputFormat),
 			protocolcli.NewResultV2("context pack", report, nil))
 		return err
+	}
+	references := make(map[string]ProjectReferences, len(report.References))
+	for _, refs := range report.References {
+		references[refs.Project] = refs
 	}
 	for _, doc := range report.Documents {
 		data, err := json.MarshalIndent(doc, "", "  ")
@@ -1092,6 +1112,11 @@ func renderContextPack(outputFormat string, report ContextPackReport) error {
 		}
 		if _, err := iox.Stdout().Write(append(data, '\n')); err != nil {
 			return err
+		}
+		if refs, ok := references[doc.Identity.ID]; ok {
+			if err := writeFrameworkReferences(iox.Stdout(), refs); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

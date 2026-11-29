@@ -1,9 +1,7 @@
 import { HttpResponse, endpoint } from '@putnami/application';
-import { type NavItem, toUrlPath } from '../../lib/docs/navigation';
+import { BASE_URL, collectPages, markdownUrl, tokenEstimate, typescriptFullText } from '../../lib/docs/llms.server';
 import { getNavTree } from '../../lib/docs/navigation.server';
 import { LANGUAGES, MONOREPO_TOOLS } from '../../lib/tools';
-
-const BASE_URL = 'https://putnami.dev';
 
 // The languages and tools come from the lists the languages page renders, so
 // this summary names exactly what that page lists.
@@ -16,33 +14,31 @@ const SUMMARY =
   `Each reference and the support status of its extension: ${BASE_URL}/docs/languages. ` +
   'Python is experimental, requires explicit opt-in, is never enabled by default, and carries no Go or TypeScript parity promise.';
 
-/** Flatten a nav subtree into `[title](absolute-url)` markdown bullets. */
-function collectLinks(items: NavItem[], lines: string[]): void {
-  for (const item of items) {
-    const path = toUrlPath(item.contentPath);
-    if (path !== '#') {
-      lines.push(`- [${item.name}](${BASE_URL}${path})`);
-    }
-    if (item.children?.length) {
-      collectLinks(item.children, lines);
-    }
-  }
-}
-
-// Serves /llms.txt — a machine-readable index of the docs for LLMs and agents,
-// built from the same nav tree as the sitemap and the SSG pre-render so it can
-// never advertise a URL that wasn't generated. Format follows the llms.txt
-// convention: a title, a summary, then one section per top-level doc area.
+// Serves /llms.txt, the llms.txt-convention index of the docs: a title, a
+// summary, then one section per top-level doc area. Every link is the page's
+// raw Markdown, and /llms-full.txt carries the TypeScript framework section
+// in one file.
 export default endpoint(async () => {
   const navTree = await getNavTree();
+  const fullText = await typescriptFullText(navTree);
+  const fullTextSize = `${Math.round(Buffer.byteLength(fullText, 'utf8') / 1000)} KB, about ${Math.round(tokenEstimate(fullText) / 1000)}k tokens`;
 
-  const blocks: string[] = [`# Putnami`, ``, `> ${SUMMARY}`, ``, `## Start`, `- [Documentation hub](${BASE_URL}/docs)`];
+  const blocks: string[] = [
+    `# Putnami`,
+    ``,
+    `> ${SUMMARY}`,
+    ``,
+    `Each page link below is the page's raw Markdown, served by \`/doc-markdown?path=<url-encoded docs path>\`; the rendered page is at that docs path.`,
+    ``,
+    `## Start`,
+    `- [Documentation hub](${BASE_URL}/docs)`,
+    `- [TypeScript framework, full text](${BASE_URL}/llms-full.txt): every page in one file (${fullTextSize}); a page's own link below is the cheaper read`,
+  ];
 
   for (const section of navTree) {
-    const lines: string[] = [];
-    collectLinks([section], lines);
-    if (lines.length === 0) continue;
-    blocks.push(``, `## ${section.name}`, ...lines);
+    const pages = collectPages([section]);
+    if (pages.length === 0) continue;
+    blocks.push(``, `## ${section.name}`, ...pages.map((page) => `- [${page.name}](${markdownUrl(page.path)})`));
   }
 
   const body = `${blocks.join('\n')}\n`;

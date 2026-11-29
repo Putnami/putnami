@@ -36,6 +36,7 @@ const NON_DOCS_ROUTES = new Set([
   '/install.ps1',
   '/LICENSE.md',
   '/llms.txt',
+  '/llms-full.txt',
   '/sitemap.xml',
   '/doc-markdown',
   '/robots.txt',

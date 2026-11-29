@@ -118,3 +118,85 @@ func TestEveryLinkedRecipeIsAPublishedPage(t *testing.T) {
 		}
 	}
 }
+
+// The reference line names the framework reference of each loaded language and
+// the Markdown index of the site, the recipe index line names the rendered
+// index a workspace holds, and a workspace that loads neither language renders
+// neither line.
+func TestGuidanceNamesTheFrameworkReferenceOfEachLoadedLanguage(t *testing.T) {
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-framework-reference", "the-guidance-names-the-framework-reference-of-each-loaded-language")
+	tsReference := "`node_modules/@putnami/<package>/AI.md`"
+	goReference := "Go framework modules ship an `AI.md` at their root, in the Go module cache"
+	fullText := "https://putnami.dev/llms-full.txt"
+	cases := []struct {
+		name   string
+		loaded map[string]bool
+		want   []string
+		absent []string
+	}{
+		{name: "neither", loaded: map[string]bool{"@putnami/rust": true}},
+		{name: "typescript", loaded: map[string]bool{"@putnami/typescript": true}, want: []string{tsReference, "putnami context pack --project <p>", "https://putnami.dev/llms.txt"}, absent: []string{goReference, fullText}},
+		{name: "go", loaded: map[string]bool{"@putnami/go": true}, want: []string{goReference, "https://putnami.dev/llms.txt"}, absent: []string{tsReference, fullText}},
+		{name: "both", loaded: map[string]bool{"@putnami/go": true, "@putnami/typescript": true}, want: []string{tsReference, goReference}, absent: []string{fullText}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			line := referenceLine(tc.loaded)
+			index := recipeIndexLine(tc.loaded, true)
+			if len(tc.want) == 0 {
+				if line != "" || index != "" {
+					t.Fatalf("referenceLine = %q, recipeIndexLine = %q; want no line", line, index)
+				}
+				return
+			}
+			if !strings.HasPrefix(line, "- Framework reference: ") || strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
+				t.Fatalf("referenceLine = %q, want one guidance line", line)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(line, want) {
+					t.Errorf("referenceLine = %q, want it to contain %q", line, want)
+				}
+			}
+			for _, absent := range tc.absent {
+				if strings.Contains(line, absent) {
+					t.Errorf("referenceLine = %q names %q, which the workspace does not load", line, absent)
+				}
+			}
+			if !strings.Contains(index, "`"+renderedRecipeIndexPath+"`") || strings.Count(index, "\n") != 1 {
+				t.Errorf("recipeIndexLine = %q, want one line naming %s", index, renderedRecipeIndexPath)
+			}
+			if recipeIndexLine(tc.loaded, false) != "" {
+				t.Error("a workspace without the rendered index got a recipe index line")
+			}
+		})
+	}
+
+	dir := t.TempDir()
+	writeRecipeWorkspace(t, dir, "@putnami/go")
+	if err := WriteAgentEntrypoints(dir); err != nil {
+		t.Fatal(err)
+	}
+	got := readGuidance(t, dir, agentEntrypointPath)
+	if !strings.Contains(got, referenceLine(map[string]bool{"@putnami/go": true})) {
+		t.Fatalf("AGENTS.md does not carry the Go reference line:\n%s", got)
+	}
+	if strings.Contains(got, renderedRecipeIndexPath) {
+		t.Fatalf("AGENTS.md names a recipe index the workspace does not opt into:\n%s", got)
+	}
+
+	// The opt-in, not the installed file, decides the line: a workspace that
+	// declares the content gets it before any content is installed, and the
+	// line stays the same once the file exists.
+	optIn := `{"name":"shop","extensions":["/ext"],"agentArtifacts":["extension:@putnami/contributor"]}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "putnami.workspace.json"), []byte(optIn), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := recipeGuidanceForWorkspace(dir)
+	if !strings.Contains(before, "`"+renderedRecipeIndexPath+"`") {
+		t.Fatalf("an opted-in workspace without installed content got no recipe index line:\n%s", before)
+	}
+	writePathFile(t, dir, renderedRecipeIndexPath, "# Putnami recipes\n")
+	if after := recipeGuidanceForWorkspace(dir); after != before {
+		t.Fatalf("installing the recipe index changed the guidance:\nbefore %q\nafter  %q", before, after)
+	}
+}
