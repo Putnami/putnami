@@ -1,12 +1,13 @@
 /**
  * Compares two results of the benchmark, a base (such as `main`) and a head
- * (such as a branch), and prints each metric's medians, its change and whether
- * the change is real: the two runs' [min, max] ranges are apart.
+ * (such as a branch), and prints each metric's medians, its change and its
+ * verdict: real, within the spread, or inconclusive (src/compare.ts).
  *
  *   bun run typescript/dx-bench/bin/compare.ts <base.json> <head.json>
  *
  * It exits 2 when the two results do not compare: another kind, benchmark
- * version, runner, machine, install cache mode, corpus or mode.
+ * version, runner, machine, install cache mode, round or run count, corpus or
+ * mode, or an incomplete agent result.
  */
 import { readFileSync } from 'node:fs';
 import { compareResults, incomparable } from '../src/compare';
@@ -25,7 +26,6 @@ if (reasons.length > 0) {
 }
 for (const d of compareResults(base, head)) {
   const sign = d.change > 0 ? '+' : '';
-  process.stdout.write(
-    `${d.name}: ${d.base} → ${d.head} (${sign}${Math.round(d.change * 1000) / 10} %)${d.real ? ' real' : ' within the spread'}\n`,
-  );
+  const change = d.name.endsWith(' success') ? `${sign}${d.change}` : `${sign}${Math.round(d.change * 1000) / 10} %`;
+  process.stdout.write(`${d.name}: ${d.base} → ${d.head} (${change}) ${d.verdict}\n`);
 }

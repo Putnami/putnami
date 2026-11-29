@@ -22,13 +22,13 @@
  *
  * Agent runs are on demand, never in CI.
  */
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Agent, type AgentOptions, runCorpus } from '../src/agent';
 import { AGENT_BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
-import { loadCorpus, type Mode, type Task } from '../src/corpus';
+import { loadCorpus, type Mode, snapshotCorpus, type Task } from '../src/corpus';
 import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
 import { openRunner } from '../src/runner';
 import { USAGE_READERS, type UsageReader } from '../src/usage';
@@ -93,18 +93,22 @@ const out = resolve(
 );
 
 const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-agent-'));
+const corpusRoot = mkdtempSync(join(tmpdir(), 'putnami-dx-corpus-'));
 cleanUpOnInterrupt(() => {
+  rmSync(corpusRoot, { recursive: true, force: true });
   if (!values.keep) {
     rmSync(workDir, { recursive: true, force: true });
   }
 });
 try {
   const log = (line: string) => process.stderr.write(`${line}\n`);
-  // The run judges every task with a snapshot of the corpus, which the
-  // harness cannot reach through its workspace and whose digest each run checks.
-  const corpusDir = join(workDir, 'corpus');
-  cpSync(liveCorpus, corpusDir, { recursive: true });
-  const snapshot = loadCorpus(corpusDir);
+  // The run judges every task with a snapshot of the corpus whose digest each
+  // run checks. It lies outside the run's directory, so no workspace reaches
+  // it by a relative path, and holds the reference solutions only for a
+  // self-check, which has no harness.
+  const corpusDir = join(corpusRoot, 'corpus');
+  snapshotCorpus(liveCorpus, corpusDir, selfCheck);
+  const snapshot = loadCorpus(corpusDir, { solutions: selfCheck });
   const tasks = selected.map((task) => snapshot.find((t) => t.id === task.id) as Task);
   const runner = openRunner(values.runner, root, workDir, log);
   const base: Omit<AgentOptions, 'agent'> = {
@@ -161,6 +165,7 @@ try {
   }
 } finally {
   killLiveGroups();
+  rmSync(corpusRoot, { recursive: true, force: true });
   if (values.keep) {
     process.stderr.write(`workspaces kept under ${workDir}\n`);
   } else {

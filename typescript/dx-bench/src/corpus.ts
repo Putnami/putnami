@@ -19,7 +19,7 @@
  * finished.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The directory of the hidden checks and of the helper they import, in the corpus. */
@@ -64,11 +64,11 @@ export interface Requirement {
 const TEMPLATES = ['typescript-server', 'typescript-web'];
 
 /** Reads every task under `corpusDir`, in id order, and fails on a task that breaks the layout. */
-export function loadCorpus(corpusDir: string): Task[] {
+export function loadCorpus(corpusDir: string, options: { solutions?: boolean } = {}): Task[] {
   const tasks: Task[] = [];
   for (const entry of readdirSync(corpusDir, { withFileTypes: true })) {
     if (entry.isDirectory() && existsSync(join(corpusDir, entry.name, 'task.json'))) {
-      tasks.push(loadTask(join(corpusDir, entry.name)));
+      tasks.push(loadTask(join(corpusDir, entry.name), options));
     }
   }
   if (!existsSync(join(corpusDir, CHECK_DIR, CHECK_HARNESS))) {
@@ -77,7 +77,7 @@ export function loadCorpus(corpusDir: string): Task[] {
   return tasks.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-export function loadTask(dir: string): Task {
+export function loadTask(dir: string, options: { solutions?: boolean } = {}): Task {
   const raw = JSON.parse(readFileSync(join(dir, 'task.json'), 'utf8')) as Partial<Task>;
   const name = dir.split(/[\\/]/).pop() ?? dir;
   const fail = (reason: string): never => {
@@ -116,7 +116,7 @@ export function loadTask(dir: string): Task {
   if (!existsSync(check)) {
     fail(`the corpus has no ${CHECK_DIR}/${name}${CHECK_SUFFIX}`);
   }
-  if (!existsSync(join(dir, 'solution'))) {
+  if (options.solutions !== false && !existsSync(join(dir, 'solution'))) {
     fail('it has no solution/');
   }
   return {
@@ -168,6 +168,18 @@ export function corpusDigest(corpusDir: string): string {
   };
   walk('');
   return hash.digest('hex');
+}
+
+/**
+ * Copies the corpus to `dest` for one run of the benchmark, without the
+ * reference solutions unless `solutions` asks for them: a harness must not
+ * find an answer it could copy.
+ */
+export function snapshotCorpus(corpusDir: string, dest: string, solutions: boolean): void {
+  cpSync(corpusDir, dest, {
+    recursive: true,
+    filter: (source) => solutions || !/[\\/]solution([\\/]|$)/.test(source.slice(corpusDir.length)),
+  });
 }
 
 /** How the agent works: with the Putnami CLI, or with Bun alone. */

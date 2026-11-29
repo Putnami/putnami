@@ -461,6 +461,8 @@ export async function checkTask(
   const test = await runner.test(workspace);
   checks.push(stepCheck('the tests pass', test.exitCode, test.output));
   const passed = existsSync(join(checkDir, `.passed-${task.id}`));
+  // A workspace kept with --keep must not hand a later run the hidden check.
+  rmSync(checkDir, { recursive: true, force: true });
   checks.push(
     passed
       ? { name: 'hidden check passes', passed }

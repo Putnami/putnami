@@ -12,6 +12,7 @@ import {
   corpusDigest,
   loadCorpus,
   loadTask,
+  snapshotCorpus,
 } from '../src/corpus';
 import { lastJsonObject, readUsage } from '../src/usage';
 
@@ -75,6 +76,21 @@ describe('the corpus', () => {
     writeFileSync(join(dir, 'a.ts'), 'b');
     expect(corpusDigest(dir)).not.toBe(before);
     expect(corpusDigest(corpusDir)).toHaveLength(64);
+  });
+
+  it('snapshots the corpus for a harness run without a single reference solution', () => {
+    const dest = join(scratch(), 'corpus');
+    snapshotCorpus(corpusDir, dest, false);
+    const tasks = loadCorpus(dest, { solutions: false });
+    expect(tasks).toHaveLength(4);
+    for (const task of tasks) {
+      expect(existsSync(join(task.dir, 'solution'))).toBe(false);
+      expect(existsSync(task.check)).toBe(true);
+    }
+    expect(() => loadCorpus(dest)).toThrow('it has no solution/');
+    const withSolutions = join(scratch(), 'corpus');
+    snapshotCorpus(corpusDir, withSolutions, true);
+    expect(loadCorpus(withSolutions).every((task) => existsSync(join(task.dir, 'solution')))).toBe(true);
   });
 
   it('refuses a task whose id is not its directory name', () => {
