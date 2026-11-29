@@ -2,7 +2,7 @@
  * Runs the dev metrics on the TypeScript templates and writes one JSON result.
  *
  *   bun run typescript/dx-bench/bin/dev.ts [--rounds 3] [--templates typescript-server,typescript-web]
- *                                          [--cold-install] [--root <checkout>] [--out <file>]
+ *                                          [--cold-install] [--runner cli] [--root <checkout>] [--out <file>]
  *
  * --root measures another checkout of this repository, such as a worktree of
  * main, with this benchmark: its CLI, its extensions, its framework and its
@@ -15,8 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEV_METRICS, DEV_TEMPLATES, measureDev } from '../src/dev';
-import { listFrameworkPackages, packFramework } from '../src/framework';
-import { resolveCli } from '../src/workspace';
+import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
+import { openRunner } from '../src/runner';
 import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
 
 const { values } = parseArgs({
@@ -26,6 +26,7 @@ const { values } = parseArgs({
     'cold-install': { type: 'boolean', default: false },
     out: { type: 'string' },
     root: { type: 'string' },
+    runner: { type: 'string', default: 'cli' },
   },
   strict: true,
 });
@@ -44,16 +45,13 @@ const templates = names.map((name) => {
 const out = resolve(values.out ?? join(benchRoot, '.putnami', 'dx-bench', `dev-${timestamp()}.json`));
 
 const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-bench-'));
+cleanUpOnInterrupt(() => rmSync(workDir, { recursive: true, force: true }));
 try {
   const log = (line: string) => process.stderr.write(`${line}\n`);
-  log('building the CLI of the tree');
-  const cli = resolveCli(root);
-  log('packing the framework packages');
-  const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
+  const runner = openRunner(values.runner, root, workDir, log);
   const result = await measureDev({
     root,
-    cli,
-    archives,
+    runner,
     workDir,
     templates,
     rounds,
@@ -68,5 +66,6 @@ try {
   }
   process.stdout.write(`load ratio ${result.loadStart.ratio} → ${result.loadEnd.ratio}; result: ${out}\n`);
 } finally {
+  killLiveGroups();
   rmSync(workDir, { recursive: true, force: true });
 }

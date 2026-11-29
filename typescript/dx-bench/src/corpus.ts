@@ -18,6 +18,7 @@
  * imports; the checker copies both into the project once the agent has
  * finished.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -43,12 +44,21 @@ export interface Task {
   dependencies: string[];
   /** Project files, relative to the project, the agent must leave unchanged. */
   protected: string[];
+  /** What the project's source must hold once the agent has finished, such as the guard a task names. */
+  requires: Requirement[];
   timeoutMinutes: number;
   /** The task directory. */
   dir: string;
   prompt: string;
   /** The hidden check, check/<id>.check.ts in the corpus. */
   check: string;
+}
+
+/** A pattern a TypeScript file under `path` of the project must match. */
+export interface Requirement {
+  describe: string;
+  path: string;
+  pattern: string;
 }
 
 const TEMPLATES = ['typescript-server', 'typescript-web'];
@@ -88,6 +98,13 @@ export function loadTask(dir: string): Task {
   if (!Array.isArray(raw.protected)) {
     fail('its protected files must be a list');
   }
+  const requires = raw.requires ?? [];
+  if (
+    !Array.isArray(requires) ||
+    requires.some((r) => typeof r.describe !== 'string' || typeof r.path !== 'string' || !isPattern(r.pattern))
+  ) {
+    fail('its requires must be a list of { describe, path, pattern } with a valid pattern');
+  }
   if (typeof raw.timeoutMinutes !== 'number' || raw.timeoutMinutes <= 0) {
     fail('its timeoutMinutes must be above zero');
   }
@@ -108,11 +125,49 @@ export function loadTask(dir: string): Task {
     template: raw.template as string,
     dependencies: raw.dependencies as string[],
     protected: raw.protected as string[],
+    requires,
     timeoutMinutes: raw.timeoutMinutes as number,
     dir,
     prompt: readFileSync(promptPath, 'utf8').trim(),
     check,
   };
+}
+
+function isPattern(value: unknown): boolean {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  try {
+    new RegExp(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The SHA-256 of every file of the corpus, its path and its content, which a
+ * result records: two results with one digest ran the same tasks and checks.
+ */
+export function corpusDigest(corpusDir: string): string {
+  const hash = createHash('sha256');
+  const walk = (rel: string) => {
+    const entries = readdirSync(join(corpusDir, rel), { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    for (const entry of entries) {
+      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(child);
+      } else {
+        hash.update(`${child}\0`);
+        hash.update(readFileSync(join(corpusDir, child)));
+        hash.update('\0');
+      }
+    }
+  };
+  walk('');
+  return hash.digest('hex');
 }
 
 /** How the agent works: with the Putnami CLI, or with Bun alone. */

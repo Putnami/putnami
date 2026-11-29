@@ -3,8 +3,10 @@
   "name": "@putnami/typescript-dx-bench",
   "type": "library",
   "tags": ["ts"],
+  "featureAuthority": {
+    "none": "A measurement tool of this repository: it times the templates and an agent corpus against a tree, on demand, and ships no user outcome."
+  },
   "extensions": ["/typescript/extension"],
-  "featureAuthority": { "owner": "tooling/project-scaffolding" },
   "options": {
     "test": {
       "coverage": false,

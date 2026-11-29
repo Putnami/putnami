@@ -1,0 +1,221 @@
+/**
+ * A runner is how a project is created, installed, served, built and tested:
+ * the steps a developer takes, which the dev metrics time and the agent
+ * corpus prepares and checks its projects with. The benchmark depends on this
+ * contract only, so a runner that drives the same steps another way, such as
+ * Bun alone, plugs in beside the CLI runner without reshaping the metrics or
+ * the corpus.
+ *
+ * To add one: implement `Runner`, register its factory in `RUNNERS` under its
+ * name, and select it with `--runner <name>` on bin/dev.ts or bin/agent.ts.
+ * Its `create` renders the template into a workspace with `renderTemplate`
+ * and installs the framework from the archives it is given; its `test` must
+ * provision the databases the project's infra/requirements.json declares,
+ * as `putnami test` does, or the database task's check cannot pass.
+ */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { listFrameworkPackages, packFramework } from './framework';
+import { type RunResult, run, type Service, startService, stepEnv } from './process';
+import {
+  addDependencies,
+  type Cli,
+  createWorkspace,
+  extensionDigest,
+  lockedBunVersion,
+  PROJECT,
+  pinGoToolchain,
+  resolveCli,
+} from './workspace';
+
+/** A workspace a runner created: its directory, its one project and the environment of its steps. */
+export interface Workspace {
+  dir: string;
+  project: string;
+  env: Record<string, string>;
+}
+
+export interface CreateOptions {
+  /** The new, empty directory of the workspace. */
+  dir: string;
+  /** The template directory to render the project from. */
+  template: string;
+  /** The package cache the workspace's installs use. */
+  packageCache: string;
+  /** Framework packages the project declares on top of its template's. */
+  dependencies?: readonly string[];
+}
+
+/** A production build, and how long its type-check took within it. */
+export interface Build {
+  result: RunResult;
+  typecheckMs: number;
+}
+
+export interface Runner {
+  /** The name `--runner` selects it by. */
+  readonly name: string;
+  /** The Putnami CLI an agent finds on PATH as `putnami` in `cli` mode; none leaves the command out. */
+  readonly agentCli?: string;
+  /** What a result records about the runner, so two results can be compared. */
+  describe(): Record<string, string | null>;
+  /** Writes a workspace with one project rendered from the template. It is not timed. */
+  create(options: CreateOptions): Workspace;
+  /** Installs the workspace, timed as `install`. */
+  install(workspace: Workspace): Promise<RunResult>;
+  /** Starts the project's dev server on `port`, which reloads on a source edit. */
+  serve(workspace: Workspace, port: number): Service;
+  /** The production build, timed as `build`, with its type-check timed as `typecheck`. */
+  build(workspace: Workspace): Promise<Build>;
+  /** Runs the project's tests. */
+  test(workspace: Workspace): Promise<RunResult>;
+  /** Facts of the workspace once installed, recorded per round, such as the Bun its lock pins. */
+  facts(workspace: Workspace): Record<string, string | null>;
+  /** A digest of the files the runner put in the workspace that no project step may change. */
+  integrity(workspace: Workspace): string;
+}
+
+export interface RunnerContext {
+  /** The repository the benchmark measures. */
+  root: string;
+  /** The archive of each framework package of the tree, by name. */
+  archives: ReadonlyMap<string, string>;
+}
+
+const STEP_TIMEOUT_MS = 900_000;
+
+/**
+ * The CLI runner: the CLI `./putnamiw` builds from the tree, in a workspace
+ * that loads the TypeScript extension and @putnami/dev from a private copy of
+ * their source (src/workspace.ts).
+ */
+export class CliRunner implements Runner {
+  readonly name = 'cli';
+  readonly agentCli: string;
+
+  constructor(
+    private readonly context: RunnerContext,
+    readonly cli: Cli,
+  ) {
+    this.agentCli = cli.path;
+  }
+
+  describe(): Record<string, string | null> {
+    return { runner: this.name, cliKey: this.cli.key, go: this.cli.goVersion ?? null };
+  }
+
+  create(options: CreateOptions): Workspace {
+    const project = createWorkspace({
+      root: this.context.root,
+      dir: options.dir,
+      template: options.template,
+      archives: this.context.archives,
+    });
+    addDependencies(project, options.dependencies ?? []);
+    mkdirSync(options.packageCache, { recursive: true });
+    return { dir: options.dir, project, env: cliEnv(this.cli, { BUN_INSTALL_CACHE_DIR: options.packageCache }) };
+  }
+
+  async install(workspace: Workspace): Promise<RunResult> {
+    const result = await this.step(workspace, ['install']);
+    // The install rewrites the lock with the projects' toolchains only.
+    pinGoToolchain(this.context.root, workspace.dir);
+    return result;
+  }
+
+  serve(workspace: Workspace, port: number): Service {
+    return startService([this.cli.path, 'serve', PROJECT, `--port=${port}`], {
+      cwd: workspace.dir,
+      env: workspace.env,
+    });
+  }
+
+  async build(workspace: Workspace): Promise<Build> {
+    const result = await this.step(workspace, ['build', PROJECT, '--no-cache', '--output=jsonl']);
+    return { result, typecheckMs: result.exitCode === 0 ? taskDuration(result.stdout, 'build-types') : 0 };
+  }
+
+  test(workspace: Workspace): Promise<RunResult> {
+    return this.step(workspace, ['test', PROJECT, '--no-cache']);
+  }
+
+  facts(workspace: Workspace): Record<string, string | null> {
+    return { workspaceBun: lockedBunVersion(workspace.dir) ?? null };
+  }
+
+  integrity(workspace: Workspace): string {
+    return extensionDigest(workspace.dir);
+  }
+
+  private step(workspace: Workspace, args: string[]): Promise<RunResult> {
+    return run([this.cli.path, ...args], { cwd: workspace.dir, env: workspace.env, timeoutMs: STEP_TIMEOUT_MS });
+  }
+}
+
+/** The runners `--runner` selects, by name, with what each needs to start. */
+export const RUNNERS: Record<string, (context: RunnerContext, cli: Cli) => Runner> = {
+  cli: (context, cli) => new CliRunner(context, cli),
+};
+
+/** The environment of a CLI step: the managed Go toolchain first on PATH, and no relaunch onto a published CLI. */
+export function cliEnv(cli: Cli, extra: Record<string, string> = {}): Record<string, string> {
+  const path = cli.goBin ? `${cli.goBin}:${process.env['PATH'] ?? ''}` : (process.env['PATH'] ?? '');
+  return stepEnv(process.env, {
+    ...extra,
+    PATH: path,
+    PUTNAMI_NO_RELAUNCH: '1',
+    PUTNAMI_TELEMETRY: 'off',
+    NO_COLOR: '1',
+  });
+}
+
+/** The `durationMs` of the `task:end` record of the task of `kind` in a `--output=jsonl` transcript. */
+export function taskDuration(jsonl: string, kind: string): number {
+  for (const line of jsonl.split('\n')) {
+    if (!line.startsWith('{')) {
+      continue;
+    }
+    try {
+      const record = JSON.parse(line) as {
+        record?: string;
+        task?: { durationMs?: number; identity?: { task?: { kind?: string } } };
+      };
+      if (
+        record.record === 'task:end' &&
+        record.task?.identity?.task?.kind === kind &&
+        typeof record.task.durationMs === 'number'
+      ) {
+        return record.task.durationMs;
+      }
+    } catch {
+      // Not a record.
+    }
+  }
+  throw new Error(`the transcript holds no task:end record of ${kind}`);
+}
+
+/**
+ * Builds the CLI of `root`, packs its framework packages into `workDir` and
+ * returns the runner `name` names, or an error that lists the runners there
+ * are. Every runner gets the CLI: the agent checker's `cli` mode and the CLI
+ * runner need it.
+ */
+export function openRunner(name: string, root: string, workDir: string, log: (line: string) => void): Runner {
+  const factory = RUNNERS[name];
+  if (!factory) {
+    throw new Error(`unknown runner ${name}: the benchmark knows ${Object.keys(RUNNERS).join(', ')}`);
+  }
+  log('building the CLI of the tree');
+  const cli = resolveCli(root);
+  log('packing the framework packages');
+  const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
+  return factory({ root, archives }, cli);
+}
+
+/** Where a round's workspace and cache go under the run's directory. */
+export function roundPaths(workDir: string, name: string, coldCache: boolean): { dir: string; packageCache: string } {
+  return {
+    dir: join(workDir, name),
+    packageCache: coldCache ? join(workDir, 'caches', name) : join(workDir, 'caches', 'shared'),
+  };
+}

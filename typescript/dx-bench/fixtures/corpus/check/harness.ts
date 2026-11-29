@@ -18,6 +18,7 @@ export interface ServedApp {
 
 /** Starts the application src/main.ts exports as `app`, as `putnami serve` does, on a free port. */
 export async function serveApp(): Promise<ServedApp> {
+  const previousPort = process.env['PORT'];
   process.env['PORT'] = '0';
   const main = (await import('../../src/main')) as { app: () => Application };
   const instance = main.app();
@@ -30,7 +31,14 @@ export async function serveApp(): Promise<ServedApp> {
   const base = `http://127.0.0.1:${port}`;
   return {
     fetch: (path, init) => fetch(`${base}${path}`, { redirect: 'manual', ...init }),
-    stop: () => instance.stop(),
+    stop: async () => {
+      await instance.stop();
+      if (previousPort === undefined) {
+        delete process.env['PORT'];
+      } else {
+        process.env['PORT'] = previousPort;
+      }
+    },
   };
 }
 

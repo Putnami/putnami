@@ -3,7 +3,7 @@
  * success, tokens, iterations and time per task as one JSON result.
  *
  *   bun run typescript/dx-bench/bin/agent.ts --harness '<command>' --model <model> --label <name>
- *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--keep] [--root <checkout>] [--out <file>]
+ *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--keep] [--runner cli] [--root <checkout>] [--out <file>]
  *
  *   bun run typescript/dx-bench/bin/agent.ts --self-check [--tasks <id>,<id>]
  *
@@ -27,11 +27,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Agent, type AgentOptions, runCorpus } from '../src/agent';
-import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
+import { BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
 import { loadCorpus, type Mode } from '../src/corpus';
-import { listFrameworkPackages, packFramework } from '../src/framework';
+import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
+import { openRunner } from '../src/runner';
 import { USAGE_READERS, type UsageReader } from '../src/usage';
-import { resolveCli } from '../src/workspace';
 
 const { values } = parseArgs({
   options: {
@@ -46,6 +46,7 @@ const { values } = parseArgs({
     keep: { type: 'boolean', default: false },
     out: { type: 'string' },
     root: { type: 'string' },
+    runner: { type: 'string', default: 'cli' },
   },
   strict: true,
 });
@@ -92,16 +93,17 @@ const out = resolve(
 );
 
 const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-agent-'));
+cleanUpOnInterrupt(() => {
+  if (!values.keep) {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
 try {
   const log = (line: string) => process.stderr.write(`${line}\n`);
-  log('building the CLI of the tree');
-  const cli = resolveCli(root);
-  log('packing the framework packages');
-  const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
+  const runner = openRunner(values.runner, root, workDir, log);
   const base: Omit<AgentOptions, 'agent'> = {
     root,
-    cli,
-    archives,
+    runner,
     corpusDir,
     workDir,
     tasks,
@@ -113,8 +115,9 @@ try {
   };
   mkdirSync(dirname(out), { recursive: true });
   if (agent) {
-    const result = await runCorpus({ ...base, agent });
-    writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+    const write = (partial: unknown) => writeFileSync(out, `${JSON.stringify(partial, null, 2)}\n`);
+    const result = await runCorpus({ ...base, agent, onProgress: write });
+    write(result);
     for (const [id, { summary }] of Object.entries(result.tasks)) {
       const tokens = summary.tokens ? `${summary.tokens.median} tokens` : 'tokens unknown';
       const turns = summary.iterations ? `${summary.iterations.median} iterations` : 'iterations unknown';
@@ -133,7 +136,7 @@ try {
     });
     writeFileSync(
       out,
-      `${JSON.stringify({ kind: 'dx-bench/self-check', version: 1, verdicts, solved, unsolved }, null, 2)}\n`,
+      `${JSON.stringify({ kind: 'dx-bench/self-check', version: BENCHMARK_VERSION, verdicts, solved, unsolved }, null, 2)}\n`,
     );
     for (const v of verdicts) {
       process.stdout.write(
@@ -146,6 +149,7 @@ try {
     }
   }
 } finally {
+  killLiveGroups();
   if (values.keep) {
     process.stderr.write(`workspaces kept under ${workDir}\n`);
   } else {

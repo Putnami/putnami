@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findWorkspaceRoot } from '../src/args';
 import {
+  addDependencies,
   createWorkspace,
+  extensionDigest,
   lockedBunVersion,
   PROJECT,
   parseEngine,
@@ -81,7 +83,7 @@ describe('renderTemplate', () => {
 });
 
 describe('createWorkspace', () => {
-  it('links the source extensions, names every archive and pins the Go toolchain of the repository', () => {
+  it('copies the source extensions, names every archive and pins the Go toolchain of the repository', () => {
     const dir = join(scratch(), 'ws');
     const archives = new Map([
       ['@putnami/application', '/v/putnami-application-0.0.0.tgz'],
@@ -95,8 +97,12 @@ describe('createWorkspace', () => {
     });
     expect(project).toBe(join(dir, PROJECT));
     for (const extension of SOURCE_EXTENSIONS) {
-      expect(readlinkSync(join(dir, extension))).toBe(join(root, extension));
+      expect(lstatSync(join(dir, extension)).isSymbolicLink()).toBe(false);
+      expect(existsSync(join(dir, extension, 'putnami.extension.json'))).toBe(true);
     }
+    const digest = extensionDigest(dir);
+    writeFileSync(join(dir, SOURCE_EXTENSIONS[0] as string, 'planted.ts'), 'export {};');
+    expect(extensionDigest(dir)).not.toBe(digest);
     const workspace = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
     expect(workspace).toEqual({ name: 'dx-bench', includes: [PROJECT], extensions: [...SOURCE_EXTENSIONS] });
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -125,8 +131,19 @@ describe('createWorkspace', () => {
 
 describe('parseEngine', () => {
   it('reads the path ./putnamiw --print-engine prints', () => {
-    expect(parseEngine('{"path":"/p/putnami","key":"k","root":"/r"}')).toBe('/p/putnami');
+    expect(parseEngine('{"path":"/p/putnami","key":"k","root":"/r"}')).toEqual({ path: '/p/putnami', key: 'k' });
     expect(parseEngine('Building putnami CLI...')).toBeUndefined();
     expect(parseEngine('{"key":"k"}')).toBeUndefined();
+  });
+});
+
+describe('addDependencies', () => {
+  it('declares framework packages from the workspace catalog, in name order', () => {
+    const project = scratch();
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '^19' } }));
+    addDependencies(project, ['@putnami/migration', '@putnami/database']);
+    const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
+    expect(Object.keys(pkg.dependencies)).toEqual(['@putnami/database', '@putnami/migration', 'react']);
+    expect(pkg.dependencies['@putnami/database']).toBe('catalog:');
   });
 });

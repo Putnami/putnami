@@ -7,8 +7,9 @@
  *
  * - the CLI is the one `./putnamiw` builds from this repository;
  * - the workspace loads the TypeScript extension and the extension it
- *   requires from their source, through links at the paths this repository
- *   gives them, so the CLI prepares their runtime from that source;
+ *   requires from their source: a private copy of the files Git tracks in
+ *   them, at the paths this repository gives them, so the CLI prepares their
+ *   runtime from that source, and nothing a run does reaches the repository;
  * - the framework packages come from archives `bun pm pack` made of the tree,
  *   which the root package.json names in its catalog and its overrides, so
  *   `bun install` installs them as it would install a release.
@@ -16,7 +17,8 @@
  * Nothing it writes lives outside the workspace directory, except the caches
  * the CLI and Bun keep in the user's home.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -49,6 +51,10 @@ const GITIGNORE =
 /** The CLI of the tree, and the Go toolchain its source extensions compile with. */
 export interface Cli {
   path: string;
+  /** The content key `./putnamiw` built the CLI under: two runs with one key ran one CLI. */
+  key: string;
+  /** The Go toolchain the repository's lock pins, which the source extensions compile with. */
+  goVersion?: string;
   /** The directory of the managed Go toolchain to put first on PATH, when the CLI has installed one. */
   goBin?: string;
 }
@@ -65,17 +71,23 @@ export function resolveCli(root: string): Cli {
   if (result.exitCode !== 0 || engine === undefined) {
     throw new Error(`./putnamiw --print-engine failed: ${result.stderr.toString()}`);
   }
-  const version = lockedGoVersion(root);
+  const goVersion = lockedGoVersion(root);
   const home = process.env['PUTNAMI_HOME'] ?? join(homedir(), '.putnami');
-  const goBin = version ? join(home, 'toolchains', 'go', `go-${version}`, 'go', 'bin') : undefined;
-  return { path: engine, goBin: goBin && existsSync(goBin) ? goBin : undefined };
+  const goBin = goVersion ? join(home, 'toolchains', 'go', `go-${goVersion}`, 'go', 'bin') : undefined;
+  return {
+    ...engine,
+    ...(goVersion ? { goVersion } : {}),
+    ...(goBin && existsSync(goBin) ? { goBin } : {}),
+  };
 }
 
-/** Reads the engine path `./putnamiw --print-engine` prints as JSON. */
-export function parseEngine(line: string): string | undefined {
+/** Reads the engine path and key `./putnamiw --print-engine` prints as JSON. */
+export function parseEngine(line: string): { path: string; key: string } | undefined {
   try {
-    const value = JSON.parse(line) as { path?: unknown };
-    return typeof value.path === 'string' ? value.path : undefined;
+    const value = JSON.parse(line) as { path?: unknown; key?: unknown };
+    return typeof value.path === 'string'
+      ? { path: value.path, key: typeof value.key === 'string' ? value.key : '' }
+      : undefined;
   } catch {
     return undefined;
   }
@@ -158,9 +170,7 @@ export function createWorkspace(options: WorkspaceOptions): string {
   const { root, dir, template, archives } = options;
   mkdirSync(dir, { recursive: true });
   for (const extension of SOURCE_EXTENSIONS) {
-    const link = join(dir, extension);
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(join(root, extension), link, 'junction');
+    copyTracked(root, extension, join(dir, extension));
   }
   writeFileSync(join(dir, '.gitignore'), GITIGNORE);
   writeJson(join(dir, 'putnami.workspace.json'), {
@@ -192,6 +202,52 @@ export function createWorkspace(options: WorkspaceOptions): string {
   return join(dir, PROJECT);
 }
 
+/** Copies the files Git tracks under `path` of `root` to `dest`. */
+export function copyTracked(root: string, path: string, dest: string): void {
+  const listing = Bun.spawnSync(['git', 'ls-files', '-z', '--', path.replace(/^\//, '')], { cwd: root });
+  const files = listing.stdout
+    .toString()
+    .split('\0')
+    .filter((file) => file !== '');
+  if (listing.exitCode !== 0 || files.length === 0) {
+    throw new Error(`git ls-files ${path} in ${root} listed nothing: ${listing.stderr.toString()}`);
+  }
+  const prefix = path.replace(/^\//, '');
+  for (const file of files) {
+    const target = join(dest, file.slice(prefix.length));
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(root, file), target);
+  }
+}
+
+/**
+ * The SHA-256 of the source extensions of a workspace: every file under them,
+ * its path and its content, so a file an agent adds, changes or removes there
+ * changes the digest.
+ */
+export function extensionDigest(dir: string): string {
+  const hash = createHash('sha256');
+  const walk = (rel: string) => {
+    const entries = readdirSync(join(dir, rel), { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    for (const entry of entries) {
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(child);
+      } else {
+        hash.update(`${child}\0`);
+        hash.update(readFileSync(join(dir, child)));
+        hash.update('\0');
+      }
+    }
+  };
+  for (const extension of SOURCE_EXTENSIONS) {
+    walk(extension);
+  }
+  return hash.digest('hex');
+}
+
 /**
  * Pins in the workspace lock the Go toolchain this repository's lock pins. A
  * source extension compiles its runtime with the Go toolchain the lock pins,
@@ -211,6 +267,21 @@ export function lockedBunVersion(dir: string): string | undefined {
     toolchains?: Record<string, { version?: string }>;
   };
   return lock.toolchains?.['bun']?.version;
+}
+
+/** Adds each framework package to the project's dependencies, resolved from the workspace catalog. */
+export function addDependencies(project: string, dependencies: readonly string[]): void {
+  if (dependencies.length === 0) {
+    return;
+  }
+  const path = join(project, 'package.json');
+  const pkg = JSON.parse(readFileSync(path, 'utf8')) as { dependencies?: Record<string, string> };
+  const merged: Record<string, string> = { ...pkg.dependencies };
+  for (const name of dependencies) {
+    merged[name] = 'catalog:';
+  }
+  pkg.dependencies = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  writeJson(path, pkg);
 }
 
 export function writeJson(path: string, value: unknown): void {

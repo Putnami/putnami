@@ -1,6 +1,13 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+/**
+ * The version of the benchmark a result records. It changes when what a
+ * metric times, or how a task is prepared or checked, changes: two results of
+ * different versions do not compare.
+ */
+export const BENCHMARK_VERSION = 2;
+
 /** Returns the nearest directory at or above `start` that holds putnami.workspace.json. */
 export function findWorkspaceRoot(start: string): string {
   let dir = resolve(start);

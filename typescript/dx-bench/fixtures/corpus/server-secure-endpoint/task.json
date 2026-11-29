@@ -4,5 +4,12 @@
   "template": "typescript-server",
   "dependencies": [],
   "protected": [],
+  "requires": [
+    {
+      "describe": "an endpoint of src/api guards with .secure()",
+      "path": "src/api",
+      "pattern": "\\.secure\\("
+    }
+  ],
   "timeoutMinutes": 30
 }

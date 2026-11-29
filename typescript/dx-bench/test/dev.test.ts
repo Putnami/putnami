@@ -3,9 +3,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
-import { cliEnv, DEV_TEMPLATES, freePort, taskDuration } from '../src/dev';
+import { DEV_TEMPLATES, freePort } from '../src/dev';
 import { archiveName, listFrameworkPackages, packFramework } from '../src/framework';
 import { stepEnv } from '../src/process';
+import { cliEnv, roundPaths, taskDuration } from '../src/runner';
 import { summarize } from '../src/stats';
 
 const root = findWorkspaceRoot(import.meta.dir);
@@ -55,16 +56,33 @@ describe('taskDuration', () => {
 });
 
 describe('step environment', () => {
-  it('drops the PUTNAMI_ variables of the session that runs the benchmark', () => {
+  it('drops the PUTNAMI_ and GIT_ variables of the session that runs the benchmark, and the git configuration', () => {
     const env = stepEnv(
-      { PATH: '/bin', PUTNAMI_SESSION_REPORTER: '@putnami/cloud', HOME: undefined },
+      {
+        PATH: '/bin',
+        PUTNAMI_SESSION_REPORTER: '@putnami/cloud',
+        PUTNAMI_HOME: '/h/.putnami',
+        GIT_DIR: '/repo/.git',
+        HOME: undefined,
+      },
       { NO_COLOR: '1' },
     );
-    expect(env).toEqual({ PATH: '/bin', NO_COLOR: '1' });
+    expect(env).toEqual({
+      PATH: '/bin',
+      PUTNAMI_HOME: '/h/.putnami',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      NO_COLOR: '1',
+    });
+  });
+
+  it('shares the package cache of warm rounds and gives a cold round its own, outside the workspace', () => {
+    expect(roundPaths('/w', 'a-1', false)).toEqual({ dir: '/w/a-1', packageCache: '/w/caches/shared' });
+    expect(roundPaths('/w', 'a-1', true)).toEqual({ dir: '/w/a-1', packageCache: '/w/caches/a-1' });
   });
 
   it('puts the managed Go toolchain first and never relaunches onto a published CLI', () => {
-    const env = cliEnv({ path: '/x/putnami', goBin: '/go/bin' });
+    const env = cliEnv({ path: '/x/putnami', key: 'k', goBin: '/go/bin' });
     expect(env['PATH']?.startsWith('/go/bin:')).toBe(true);
     expect(env['PUTNAMI_NO_RELAUNCH']).toBe('1');
     expect(env['PUTNAMI_TELEMETRY']).toBe('off');

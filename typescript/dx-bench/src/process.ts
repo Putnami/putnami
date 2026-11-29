@@ -1,10 +1,21 @@
+/**
+ * The child processes of a measurement. Each one starts as the leader of its
+ * own process group, so the benchmark ends it with everything it spawned: a
+ * timed-out harness, the server an agent left running, the workers of a dev
+ * server. Nothing a step starts outlives the step.
+ */
 import { type ChildProcess, spawn } from 'node:child_process';
 
 /** What a child process did, and how long it took. */
 export interface RunResult {
   exitCode: number;
+  stdout: string;
+  stderr: string;
+  /** Standard output, then standard error. */
   output: string;
   ms: number;
+  /** Whether the step reached its time limit and was ended. */
+  timedOut: boolean;
 }
 
 export interface RunOptions {
@@ -15,24 +26,126 @@ export interface RunOptions {
   stdin?: string;
 }
 
-/** Runs `cmd` to completion and times it from spawn to exit. */
-export async function run(cmd: string[], options: RunOptions): Promise<RunResult> {
-  const started = performance.now();
-  const proc = Bun.spawn(cmd, {
+/** How long a process group gets between SIGTERM and SIGKILL. */
+const GRACE_MS = 5000;
+
+/** How long the pipes may stay open once the group has been ended. */
+const DRAIN_MS = 2000;
+
+/** The process groups alive now, which an interrupted run ends. */
+const liveGroups = new Set<number>();
+
+/** Sends `signal` to the process group `pid` leads; a group that is gone is no error. */
+export function signalGroup(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    // The group is already gone.
+  }
+}
+
+/** Ends every process group a step started and has not ended yet. */
+export function killLiveGroups(): void {
+  for (const pid of liveGroups) {
+    signalGroup(pid, 'SIGKILL');
+  }
+  liveGroups.clear();
+}
+
+/**
+ * Ends every live process group and runs `cleanup` when the benchmark is
+ * interrupted, then exits 130.
+ */
+export function cleanUpOnInterrupt(cleanup: () => void): void {
+  const handler = () => {
+    killLiveGroups();
+    try {
+      cleanup();
+    } finally {
+      process.exit(130);
+    }
+  };
+  process.once('SIGINT', handler);
+  process.once('SIGTERM', handler);
+}
+
+interface Started {
+  child: ChildProcess;
+  pid: number;
+  stdout: () => string;
+  stderr: () => string;
+  exit: Promise<number>;
+  closed: Promise<void>;
+}
+
+function start(cmd: string[], options: { cwd: string; env: Record<string, string>; stdin?: string }): Started {
+  const [command, ...args] = cmd;
+  if (command === undefined) {
+    throw new Error('a step needs a command');
+  }
+  const child = spawn(command, args, {
     cwd: options.cwd,
     env: options.env,
-    stdin: options.stdin === undefined ? 'ignore' : new Blob([options.stdin]),
-    stdout: 'pipe',
-    stderr: 'pipe',
-    timeout: options.timeoutMs,
-    killSignal: 'SIGKILL',
+    stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+    detached: true,
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { exitCode, output: `${stdout}${stderr}`, ms: performance.now() - started };
+  if (child.pid === undefined) {
+    throw new Error(`${command} did not start`);
+  }
+  const pid = child.pid;
+  liveGroups.add(pid);
+  let out = '';
+  let err = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    out += chunk.toString();
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString();
+  });
+  if (options.stdin !== undefined) {
+    child.stdin?.on('error', () => {
+      // The child closed its stdin before reading it all.
+    });
+    child.stdin?.end(options.stdin);
+  }
+  const exit = new Promise<number>((resolve) => {
+    child.once('exit', (code, signal) => resolve(code ?? (signal ? 128 : 1)));
+    child.once('error', () => resolve(127));
+  });
+  const closed = new Promise<void>((resolve) => {
+    child.once('close', () => resolve());
+    child.once('error', () => resolve());
+  });
+  return { child, pid, stdout: () => out, stderr: () => err, exit, closed };
+}
+
+/**
+ * Runs `cmd` to completion and times it from spawn to the exit of its leader.
+ * At the time limit the whole group gets SIGTERM, then SIGKILL; once the
+ * leader exits, whatever it left running in its group is killed.
+ */
+export async function run(cmd: string[], options: RunOptions): Promise<RunResult> {
+  const started = performance.now();
+  const proc = start(cmd, options);
+  let timedOut = false;
+  let killTimer: ReturnType<typeof setTimeout> | undefined;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    signalGroup(proc.pid, 'SIGTERM');
+    killTimer = setTimeout(() => signalGroup(proc.pid, 'SIGKILL'), GRACE_MS);
+  }, options.timeoutMs);
+  const exitCode = await proc.exit;
+  const ms = performance.now() - started;
+  clearTimeout(timer);
+  if (killTimer) {
+    clearTimeout(killTimer);
+  }
+  signalGroup(proc.pid, 'SIGKILL');
+  liveGroups.delete(proc.pid);
+  await Promise.race([proc.closed, Bun.sleep(DRAIN_MS)]);
+  const stdout = proc.stdout();
+  const stderr = proc.stderr();
+  return { exitCode, stdout, stderr, output: `${stdout}${stderr}`, ms, timedOut };
 }
 
 /** A long-running process, such as a dev server, started in its own process group. */
@@ -46,53 +159,24 @@ export interface Service {
 }
 
 export function startService(cmd: string[], options: Omit<RunOptions, 'timeoutMs' | 'stdin'>): Service {
-  const [command, ...args] = cmd;
-  if (command === undefined) {
-    throw new Error('startService needs a command');
-  }
-  const child: ChildProcess = spawn(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-  });
-  let text = '';
+  const proc = start(cmd, options);
   let done = false;
-  const exit = new Promise<void>((resolve) => {
-    child.once('exit', () => {
-      done = true;
-      resolve();
-    });
+  void proc.exit.then(() => {
+    done = true;
   });
-  child.stdout?.on('data', (chunk: Buffer) => {
-    text += chunk.toString();
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    text += chunk.toString();
-  });
-  const signalGroup = (signal: NodeJS.Signals) => {
-    if (child.pid !== undefined) {
-      try {
-        process.kill(-child.pid, signal);
-      } catch {
-        // The group is already gone.
-      }
-    }
-  };
   return {
-    output: () => text,
+    output: () => `${proc.stdout()}${proc.stderr()}`,
     exited: () => done,
-    stop: async (graceMs = 5000) => {
-      if (done) {
-        signalGroup('SIGKILL');
-        return;
+    stop: async (graceMs = GRACE_MS) => {
+      if (!done) {
+        signalGroup(proc.pid, 'SIGTERM');
+        const timer = setTimeout(() => signalGroup(proc.pid, 'SIGKILL'), graceMs);
+        await proc.exit;
+        clearTimeout(timer);
       }
-      signalGroup('SIGTERM');
-      const timer = setTimeout(() => signalGroup('SIGKILL'), graceMs);
-      await exit;
-      clearTimeout(timer);
       // The server may have left children in the group behind the supervisor.
-      signalGroup('SIGKILL');
+      signalGroup(proc.pid, 'SIGKILL');
+      liveGroups.delete(proc.pid);
     },
   };
 }
@@ -124,8 +208,10 @@ export async function waitUntil(
 
 /**
  * The environment of a measured step: the benchmark's own, without the
- * `PUTNAMI_*` variables that describe this repository's session, with `extra`
- * set over it.
+ * `PUTNAMI_*` variables that describe this repository's session (the Putnami
+ * home stays: it holds the caches and toolchains every step shares), without
+ * the `GIT_*` variables that point at this repository, and with `extra` set
+ * over it. Git reads no user or system configuration.
  */
 export function stepEnv(
   base: Record<string, string | undefined>,
@@ -133,9 +219,13 @@ export function stepEnv(
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
-    if (value !== undefined && !key.startsWith('PUTNAMI_')) {
-      env[key] = value;
+    if (value === undefined || key.startsWith('GIT_')) {
+      continue;
     }
+    if (key.startsWith('PUTNAMI_') && key !== 'PUTNAMI_HOME') {
+      continue;
+    }
+    env[key] = value;
   }
-  return { ...env, ...extra };
+  return { ...env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', ...extra };
 }

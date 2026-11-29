@@ -34,10 +34,12 @@ describe('notes API', () => {
   };
 
   checks('server-endpoint-table', {
-    'a migration created the notes table': async () => {
+    'a migration the framework applied created the notes table': async () => {
       const db = await database('default');
-      const [row] = await db`SELECT to_regclass('notes')::text AS name`;
-      expect(row?.['name']).toBe('notes');
+      const [table] = await db`SELECT to_regclass('notes')::text AS name`;
+      expect(table?.['name']).toBe('notes');
+      const [history] = await db`SELECT count(*)::int AS applied FROM migration.migrations WHERE success = 1`;
+      expect(Number(history?.['applied'] ?? 0)).toBeGreaterThan(0);
     },
     'stores a note and answers 201 with it': async () => {
       const res = await post({ title: 'First', body: 'Hello' });

@@ -8,12 +8,18 @@ const TOKENS = {
 
 describe('secured reports', () => {
   let served: ServedApp;
+  const previous = process.env['API_TOKENS'];
   beforeAll(async () => {
     process.env['API_TOKENS'] = JSON.stringify(TOKENS);
     served = await serveApp();
   });
   afterAll(async () => {
     await served.stop();
+    if (previous === undefined) {
+      delete process.env['API_TOKENS'];
+    } else {
+      process.env['API_TOKENS'] = previous;
+    }
   });
 
   const get = (token?: string) =>

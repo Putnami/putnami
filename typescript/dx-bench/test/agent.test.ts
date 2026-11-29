@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
-import { type AgentRun, addDependencies, hashFiles, summarizeRuns, withoutPutnami } from '../src/agent';
+import { join } from 'node:path';
+import { type AgentRun, findPattern, hashFiles, summarizeRuns } from '../src/agent';
 import { findWorkspaceRoot } from '../src/args';
-import { CHECK_DIR, CHECK_HARNESS, CHECK_SUFFIX, composePrompt, loadCorpus, loadTask } from '../src/corpus';
+import {
+  CHECK_DIR,
+  CHECK_HARNESS,
+  CHECK_SUFFIX,
+  composePrompt,
+  corpusDigest,
+  loadCorpus,
+  loadTask,
+} from '../src/corpus';
 import { lastJsonObject, readUsage } from '../src/usage';
 
 const root = findWorkspaceRoot(import.meta.dir);
@@ -54,6 +62,20 @@ describe('the corpus', () => {
       }
     });
   }
+
+  it('requires the .secure() guard of the secure endpoint task in its source', () => {
+    const task = corpus.find((t) => t.id === 'server-secure-endpoint');
+    expect(task?.requires.map((r) => r.pattern)).toEqual(['\\.secure\\(']);
+  });
+
+  it('digests the corpus, so a changed check changes the digest', () => {
+    const dir = scratch();
+    writeFileSync(join(dir, 'a.ts'), 'a');
+    const before = corpusDigest(dir);
+    writeFileSync(join(dir, 'a.ts'), 'b');
+    expect(corpusDigest(dir)).not.toBe(before);
+    expect(corpusDigest(corpusDir)).toHaveLength(64);
+  });
 
   it('refuses a task whose id is not its directory name', () => {
     const dir = join(scratch(), 'renamed');
@@ -148,27 +170,13 @@ describe('readUsage', () => {
 });
 
 describe('runner helpers', () => {
-  it('drops every PATH directory that holds a putnami executable', () => {
-    const withCli = scratch();
-    const withWrapper = scratch();
-    const plain = scratch();
-    for (const [dir, name] of [
-      [withCli, 'putnami'],
-      [withWrapper, 'putnamiw'],
-    ] as const) {
-      writeFileSync(join(dir, name), '#!/bin/sh\n');
-      chmodSync(join(dir, name), 0o755);
-    }
-    expect(withoutPutnami([withCli, plain, withWrapper].join(delimiter))).toBe(plain);
-  });
-
-  it('declares framework packages from the workspace catalog, in name order', () => {
+  it('finds a pattern a task requires in a TypeScript file under a directory', () => {
     const project = scratch();
-    writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '^19' } }));
-    addDependencies(project, ['@putnami/migration', '@putnami/database']);
-    const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
-    expect(Object.keys(pkg.dependencies)).toEqual(['@putnami/database', '@putnami/migration', 'react']);
-    expect(pkg.dependencies['@putnami/database']).toBe('catalog:');
+    mkdirSync(join(project, 'src', 'api', 'reports'), { recursive: true });
+    writeFileSync(join(project, 'src', 'api', 'reports', 'get.ts'), 'export default endpoint().secure({ verify });');
+    expect(findPattern(join(project, 'src', 'api'), /\.secure\(/)).toBe(true);
+    expect(findPattern(join(project, 'src', 'api'), /\.public\(/)).toBe(false);
+    expect(findPattern(join(project, 'missing'), /x/)).toBe(false);
   });
 
   it('hashes protected files, a missing one as undefined', () => {
