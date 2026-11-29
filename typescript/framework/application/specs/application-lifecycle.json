@@ -30,6 +30,13 @@
       ]
     },
     {
+      "id": "build-runner",
+      "text": [
+        "The putnami-build Bun command builds a project's production binary without the Putnami CLI: it runs putnami-generate, writes the bundled serve entry the CLI writes for the same activation, and compiles it with NODE_ENV=production.",
+        "It writes a Dockerfile that builds the CLI's distroless image from that binary, and a shell that exports NODE_ENV=development builds the same production bundles on both paths."
+      ]
+    },
+    {
       "id": "capability-publication",
       "text": "build() invalidates the capability manifest before generation and writes it only after generation succeeds, so a failed build leaves no manifest that appears to describe it."
     },

@@ -23,6 +23,7 @@
   "bin": {
     "putnami-application-generate": "./bin/generate.ts",
     "putnami-generate": "./bin/putnami-generate.ts",
+    "putnami-build": "./bin/putnami-build.ts",
     "putnami-application-config-extract": "./bin/config-extract.ts"
   },
   "putnami": {

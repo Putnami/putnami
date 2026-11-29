@@ -58,6 +58,20 @@
           }
         },
         {
+          "id": "build-runner",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-development-shell-builds-production-bundles",
+              "a-project-without-the-cli-compiles-a-binary-that-serves",
+              "the-bundled-entry-matches-the-cli-entry",
+              "the-dockerfile-builds-the-cli-image"
+            ]
+          }
+        },
+        {
           "id": "capability-publication",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

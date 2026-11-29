@@ -22,6 +22,7 @@
     "typescript/api-contracts#websocket-wire-conformance",
     "typescript/application-lifecycle#bootstrap-guard",
     "typescript/application-lifecycle#build-only-generation",
+    "typescript/application-lifecycle#build-runner",
     "typescript/application-lifecycle#capability-publication",
     "typescript/application-lifecycle#completed-startup-readiness",
     "typescript/application-lifecycle#composition-invalidation",
