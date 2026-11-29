@@ -2,7 +2,7 @@
  * Runs the agent corpus for one harness, one model and a run count, and writes
  * success, tokens, iterations and time per task as one JSON result.
  *
- *   bun run typescript/dx-bench/bin/agent.ts --harness '<command>' --model <model>
+ *   bun run typescript/dx-bench/bin/agent.ts --harness '<command>' --model <model> --label <name>
  *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--keep] [--root <checkout>] [--out <file>]
  *
  *   bun run typescript/dx-bench/bin/agent.ts --self-check [--tasks <id>,<id>]
@@ -10,7 +10,8 @@
  * The harness is a shell command run in each task's workspace. It gets the
  * prompt on its standard input and in $DX_BENCH_PROMPT_FILE, the model in
  * $DX_BENCH_MODEL, and reports its usage as --usage says (src/usage.ts). The
- * harness and the model are run-time parameters: nothing here names one.
+ * harness and the model are run-time parameters: nothing here names one, and
+ * the result records neither, only the opaque --label the run was given.
  *
  * --root runs the corpus of this benchmark against another checkout of this
  * repository, such as a worktree of main: its CLI, extensions, framework and
@@ -36,6 +37,7 @@ const { values } = parseArgs({
   options: {
     harness: { type: 'string' },
     model: { type: 'string' },
+    label: { type: 'string' },
     runs: { type: 'string', default: '3' },
     tasks: { type: 'string' },
     mode: { type: 'string', default: 'cli' },
@@ -69,13 +71,19 @@ if (mode !== 'cli' && mode !== 'bun') {
 const selfCheck = values['self-check'];
 let agent: Agent | undefined;
 if (!selfCheck) {
-  if (!values.harness || !values.model) {
-    throw new Error('--harness and --model are required, or --self-check');
+  if (!values.harness || !values.model || !values.label) {
+    throw new Error('--harness, --model and --label are required, or --self-check');
   }
   if (!USAGE_READERS.includes(values.usage as UsageReader)) {
     throw new Error(`--usage is one of ${USAGE_READERS.join(', ')}, not ${values.usage}`);
   }
-  agent = { kind: 'harness', command: values.harness, model: values.model, usage: values.usage as UsageReader };
+  agent = {
+    kind: 'harness',
+    command: values.harness,
+    model: values.model,
+    label: values.label,
+    usage: values.usage as UsageReader,
+  };
 }
 const runs = selfCheck ? 1 : positiveInteger('--runs', values.runs);
 const stamp = timestamp();

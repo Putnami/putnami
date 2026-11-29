@@ -36,7 +36,7 @@ export const CLI_GUIDANCE = ['AGENTS.md', 'CLAUDE.md', '.agents', '.claude', '.c
 
 /** What runs in a task's workspace in place of the agent. */
 export type Agent =
-  | { kind: 'harness'; command: string; model: string; usage: UsageReader }
+  | { kind: 'harness'; command: string; model: string; label: string; usage: UsageReader }
   | { kind: 'solution' }
   | { kind: 'nothing' };
 
@@ -81,7 +81,11 @@ export interface AgentResult {
   durationMs: number;
   source: Source;
   host: Host;
-  options: { mode: Mode; runs: number; model: string | null; usage: UsageReader | null; agent: Agent['kind'] };
+  /**
+   * The run's settings. `label` is the opaque name the run was given for its
+   * harness and model; the result records neither the harness nor the model.
+   */
+  options: { mode: Mode; runs: number; label: string | null; usage: UsageReader | null; agent: Agent['kind'] };
   loadStart: Load;
   loadEnd: Load;
   successRate: number;
@@ -138,7 +142,7 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
     options: {
       mode: options.mode,
       runs: options.runs,
-      model: agent.kind === 'harness' ? agent.model : null,
+      label: agent.kind === 'harness' ? agent.label : null,
       usage: agent.kind === 'harness' ? agent.usage : null,
       agent: agent.kind,
     },
