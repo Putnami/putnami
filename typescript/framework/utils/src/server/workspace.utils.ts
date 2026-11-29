@@ -138,8 +138,13 @@ export function findAncestorDirectory(
  * Searches upward from the current directory for a `package.json` file
  * containing a `"putnami"` field. The result is cached after the first call.
  *
- * Can be overridden by setting the `PUTNAMI_WORKSPACE_ROOT` environment variable.
+ * Can be overridden by setting the `PUTNAMI_WORKSPACE_ROOT` environment variable:
+ * the search starts there, and the variable names the root itself when no
+ * workspace file lies at or above it.
  *
+ * @param throwIfMissing - Throw when no workspace is found (default `true`)
+ * @param fallback - The root returned when no workspace is found and
+ *   `throwIfMissing` is `false` (default: the working directory)
  * @returns The absolute path to the workspace root
  *
  * @example
@@ -148,7 +153,7 @@ export function findAncestorDirectory(
  * // '/Users/dev/myproject'
  * ```
  */
-export function getWorkspaceRoot(throwIfMissing = true): string {
+export function getWorkspaceRoot(throwIfMissing = true, fallback?: string): string {
   const envRoot = process.env['PUTNAMI_WORKSPACE_ROOT'];
   if (
     (envRoot && envRoot !== _workspaceRoot) ||
@@ -157,7 +162,10 @@ export function getWorkspaceRoot(throwIfMissing = true): string {
     _workspaceRoot = undefined;
   }
   if (!_workspaceRoot) {
-    _workspaceRoot = findAncestorDirectory(envRoot || resolvePath('.'), isPutnamiWorkspaceRoot);
+    // A root the caller named stands without a putnami.workspace.json: a
+    // runner that generates a project with no workspace names the project
+    // itself, so the hooks it starts resolve the same root.
+    _workspaceRoot = findAncestorDirectory(envRoot || resolvePath('.'), isPutnamiWorkspaceRoot) ?? envRoot;
   }
 
   if (!_workspaceRoot) {
@@ -165,7 +173,7 @@ export function getWorkspaceRoot(throwIfMissing = true): string {
       throw new Error('No workspace found. Please run the command `putnami workspace init`');
     }
 
-    return resolvePath('.');
+    return fallback ?? resolvePath('.');
   }
 
   return _workspaceRoot;

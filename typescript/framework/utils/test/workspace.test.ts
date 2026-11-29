@@ -1,5 +1,5 @@
-import { afterAll, beforeEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { getBuildInfo, getProject, getProjectRoot, getWorkspaceRoot, listProjectDependencies } from '../src';
@@ -53,6 +53,43 @@ describe('workspace.utils', () => {
     // regression: a `/`-slicing walk works fine on POSIX paths.)
     it('walks upward through Windows ancestors to the matching root', () => {
       expect(findAncestorDirectory('C:\\app\\a\\b\\c', (dir) => dir === 'C:\\app', win32.dirname)).toBe('C:\\app');
+    });
+
+    describe('outside a workspace', () => {
+      const originalRoot = process.env['PUTNAMI_WORKSPACE_ROOT'];
+      let dir: string;
+
+      beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'putnami-no-workspace-'));
+      });
+
+      afterEach(() => {
+        restoreEnv('PUTNAMI_WORKSPACE_ROOT', originalRoot);
+        getWorkspaceRoot(false);
+        rmSync(dir, { recursive: true, force: true });
+      });
+
+      it('takes PUTNAMI_WORKSPACE_ROOT as the root when no workspace file lies at or above it', () => {
+        process.env['PUTNAMI_WORKSPACE_ROOT'] = dir;
+        expect(getWorkspaceRoot()).toBe(dir);
+      });
+
+      it('returns the fallback it is given when no workspace is found', () => {
+        // Cache a root that is no workspace, so the call below searches again.
+        process.env['PUTNAMI_WORKSPACE_ROOT'] = dir;
+        getWorkspaceRoot();
+        delete process.env['PUTNAMI_WORKSPACE_ROOT'];
+        const cwd = process.cwd();
+        const pwd = process.env['PWD'];
+        process.chdir(dir);
+        process.env['PWD'] = dir;
+        try {
+          expect(getWorkspaceRoot(false, '/the/project')).toBe('/the/project');
+        } finally {
+          process.chdir(cwd);
+          restoreEnv('PWD', pwd);
+        }
+      });
     });
 
     it('matches the start directory itself without walking', () => {
