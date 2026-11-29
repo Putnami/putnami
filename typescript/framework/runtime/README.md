@@ -130,6 +130,7 @@ Comprehensive guides for all features:
 | Function | Description |
 |---------|-------------|
 | `runInContext<C, R>(context, fn)` | Run code within an async context |
+| `runInContext<C, A, R>(context, fn, ...args)` | Run `fn(...args)` within an async context, without building a closure (overload of the above) |
 | `useContext<C>()` | Get the current context |
 
 ### Error Handling

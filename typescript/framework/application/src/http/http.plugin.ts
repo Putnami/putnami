@@ -84,23 +84,37 @@ interface CompiledRoute {
 const sameResponse = (response: Response | Promise<Response>): Response | Promise<Response> => response;
 
 /**
- * The compiled request `serveCompiled` runs next in its context, with its
- * dispatcher and handler: set right before `runInContext` calls
- * {@link runCompiledRequest}, which takes them at once, so serving a request
- * builds no function to run it.
+ * Runs a compiled request with its dispatcher and handler: `serveCompiled`
+ * passes them to `runInContext` as its arguments, so serving a request builds
+ * no function to run it.
  */
-let runningRequest: CompiledRequest<ServedRequest | undefined> | undefined;
-let runningDispatcher: RouteDispatcher | undefined;
-let runningHandler: RouteHandler<HttpRequestContext> | undefined;
-
-function runCompiledRequest(): CompiledAnswer {
-  const request = runningRequest as CompiledRequest<ServedRequest | undefined>;
-  const dispatcher = runningDispatcher as RouteDispatcher;
-  const handler = runningHandler as RouteHandler<HttpRequestContext>;
-  runningRequest = undefined;
-  runningDispatcher = undefined;
-  runningHandler = undefined;
+function runCompiledRequest(
+  request: CompiledRequest<ServedRequest | undefined>,
+  dispatcher: RouteDispatcher,
+  handler: RouteHandler<HttpRequestContext>,
+): CompiledAnswer {
   return request.run(dispatcher, handler);
+}
+
+/**
+ * Runs a request's middleware chain, then its dispatch, and answers what
+ * fails with `answerError`: `serveRequest` passes them to `runInContext` as
+ * its arguments, so running the chain builds no function.
+ */
+function runRequestChain(
+  context: HttpRequestContextInternal,
+  middlewareChain: MiddlewareChain,
+  dispatch: () => Promise<HttpResponse | undefined>,
+  answerError: (error: unknown) => HttpResponse | Promise<HttpResponse>,
+): Promise<HttpResponse | undefined> {
+  let chained: Promise<HttpResponse | undefined>;
+  try {
+    // A middleware that returns a plain value still answers, as `await` let it.
+    chained = Promise.resolve(middlewareChain(context, dispatch));
+  } catch (error) {
+    chained = Promise.reject(error);
+  }
+  return chained.then(undefined, answerError);
 }
 
 /**
@@ -588,16 +602,9 @@ export class HttpPlugin implements Plugin {
 
         let answered: Promise<HttpResponse | undefined>;
         try {
-          answered = runInContext(context, () => {
-            let chained: Promise<HttpResponse | undefined>;
-            try {
-              // A middleware that returns a plain value still answers, as `await` let it.
-              chained = Promise.resolve(middlewareChain(context, dispatch));
-            } catch (error) {
-              chained = Promise.reject(error);
-            }
-            return chained.then(undefined, answerError);
-          }) as Promise<HttpResponse | undefined>;
+          answered = runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError) as Promise<
+            HttpResponse | undefined
+          >;
         } catch (error) {
           return Promise.reject(error);
         }
@@ -654,14 +661,9 @@ export class HttpPlugin implements Plugin {
       let answered: CompiledAnswer;
       try {
         if (containerContext) attachRequestScope(context, containerContext);
-        runningRequest = new CompiledRequest(context, route.forms, lifetime, answerChainError);
-        runningDispatcher = httpDispatcher;
-        runningHandler = route.handler;
-        answered = runInContext(context, runCompiledRequest) as CompiledAnswer;
+        const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
+        answered = runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler) as CompiledAnswer;
       } catch (error) {
-        runningRequest = undefined;
-        runningDispatcher = undefined;
-        runningHandler = undefined;
         answered = Promise.reject(error);
       }
 

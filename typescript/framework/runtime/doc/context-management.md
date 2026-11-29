@@ -33,6 +33,23 @@ await runInContext({ userId: '123', requestId: 'abc' }, async () => {
 });
 ```
 
+To run a function with arguments, pass them after it instead of wrapping the
+call in a closure. The arguments are type-checked against the function's
+parameters, and no closure is built per call:
+
+```typescript
+async function handle(ctx: RequestContext, payload: string): Promise<void> {
+  // useContext<RequestContext>() is ctx here
+}
+
+await runInContext(ctx, handle, ctx, 'payload');
+// does what runInContext(ctx, () => handle(ctx, 'payload')) does
+```
+
+`runInContext` is overloaded for this form, so a mock typed against
+`typeof runInContext` declares its parameter types explicitly:
+`(ctx: Context, fn: () => unknown) => fn()`.
+
 ### Accessing Context
 
 Use `useContext()` to access the current context from anywhere in the call stack:

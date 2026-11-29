@@ -161,7 +161,7 @@ export function buildUnaryRpcHandler(
       // Build context and dispatch directly to the handler
       const apiCtx = buildDispatchContext(ctx, internalReq, route, params, query, body, callSignal?.signal);
 
-      const answered = await runInContext(apiCtx, () => apiHandler(apiCtx));
+      const answered = await runInContext(apiCtx, apiHandler, apiCtx);
       // An endpoint that returned nothing answers 204 on HTTP; on this wire it
       // is the empty message it always was.
       const result = isEmptyEndpointAnswer(answered) ? undefined : answered;

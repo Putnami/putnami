@@ -19,6 +19,7 @@ import type { TableDefinition } from '../table';
 import type { InferTable } from '../table/table-inference';
 import { poolClientNow, useTxConnection } from '../transaction';
 import { Outcome } from '../transaction-outcome';
+import { driverEntity } from './driver-entity';
 import { compiledFind } from './find-statement';
 import type { QueryFilters } from './query-builder';
 import { buildWhere, buildWhereFromColumnNames } from './repository-where';
@@ -39,8 +40,14 @@ const FIND_ONE: FindOptions = Object.freeze({ limit: 1 });
 /** A find's entities, as they are. */
 const entitiesOf = <E>(entities: E[]): E[] => entities;
 
-/** The first entity of a find's result. */
+/**
+ * The first entity of a find's result. A find that picks it reads its one
+ * row into its entity, with no array of entities (see `FindStatement.read`).
+ */
 const firstOf = <E>(entities: readonly E[]): E | undefined => entities[0];
+
+/** The row count of a find of one entity: one row, or none. */
+const oneOrNone = (entity: unknown): number => (entity === undefined ? 0 : 1);
 
 /** The row count of a save: the one row it wrote. */
 const one = (): number => 1;
@@ -99,14 +106,25 @@ class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> 
   }
 
   read(result: unknown): R {
+    if (this.pick === firstOf) {
+      // The find of findOne: its one row read into its entity, with no array.
+      const entity = driverEntity<T, Entity<T>>(this.helper, result);
+      this.recorded(entity === undefined ? 0 : 1);
+      return entity as R;
+    }
     const entities = this.helper.driverEntities<Entity<T>>(result);
+    this.recorded(entities.length);
+    return this.pick(entities);
+  }
+
+  /** Records the find that read `rowCount` rows. */
+  private recorded(rowCount: number): void {
     this.duration = performance.now() - this.start;
-    this.rowCount = entities.length;
+    this.rowCount = rowCount;
     recordQuery(this);
     if (this.slowQueryThresholdMs > 0) {
       recordSlowQuery(this, this.slowQueryThresholdMs);
     }
-    return this.pick(entities);
   }
 
   failed(error: unknown): void {
@@ -705,6 +723,12 @@ export class Repository<T extends TableDefinition> {
       const query = this.findQuery(sql, filters, limit, offset, orderBy);
       asDriverRows(query);
       const rows = await abortableQuery(query);
+      if (pick === firstOf && isDriverResult(rows)) {
+        // The find of findOne: its one row read into its entity, with no array.
+        const entity = driverEntity<T, Entity<T>>(this.helper, rows);
+        this.recordSuccess('find', start, table, datasource, entity, oneOrNone);
+        return entity as R;
+      }
       let entities: Entity<T>[];
       if (isDriverResult(rows)) {
         entities = this.helper.driverEntities<Entity<T>>(rows);
