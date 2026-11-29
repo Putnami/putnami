@@ -90,6 +90,18 @@
         "@types/react-dom": "^19.2.3",
       },
     },
+    "typescript/dx-bench": {
+      "name": "@putnami/typescript-dx-bench",
+      "version": "0.0.0",
+      "dependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/database": "workspace:*",
+        "@putnami/migration": "workspace:*",
+        "@putnami/web": "workspace:*",
+        "@types/react": "^19.2.3",
+        "react": "catalog:",
+      },
+    },
     "typescript/framework/analytics": {
       "name": "@putnami/analytics",
       "version": "0.0.0",
@@ -572,6 +584,8 @@
 
     "@putnami/typescript-doc-examples": ["@putnami/typescript-doc-examples@workspace:typescript/doc-examples"],
 
+    "@putnami/typescript-dx-bench": ["@putnami/typescript-dx-bench@workspace:typescript/dx-bench"],
+
     "@putnami/typescript-templates-proof": ["@putnami/typescript-templates-proof@workspace:typescript/templates/proof"],
 
     "@putnami/ui": ["@putnami/ui@workspace:typescript/framework/ui"],
@@ -777,5 +791,6 @@
     "yaml": ["yaml@1.10.3", "", {}, "sha512-vIYeF1u3CjlhAFekPPAk2h/Kv4T3mAkMox5OymRiJQB0spDP10LHvt+K7G9Ny6NuuMAb25/6n1qyUjAcGNf/AA=="],
 
     "zwitch": ["zwitch@2.0.4", "", {}, "sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A=="],
+
   }
 }

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "agent-benchmark-runs-on-demand",
+  "statement": "the DX benchmark's agent corpus runs on demand, never in CI, three runs per task on one model; no timing it measures gates CI",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@putnami/typescript-dx-bench",
+  "version": "0.0.0",
+  "description": "Measures what a developer and a coding agent pay to ship a Putnami TypeScript app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/database": "workspace:*",
+    "@putnami/migration": "workspace:*",
+    "@putnami/web": "workspace:*",
+    "@types/react": "^19.2.3",
+    "react": "catalog:"
+  }
+}

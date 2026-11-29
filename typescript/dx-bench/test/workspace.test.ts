@@ -1,0 +1,261 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findWorkspaceRoot } from '../src/args';
+import {
+  addDependencies,
+  copySources,
+  createWorkspace,
+  extensionDigest,
+  localReplacements,
+  sourceTrees,
+  workspaceIntegrity,
+  lockedBunVersion,
+  PROJECT,
+  parseEngine,
+  pinGoToolchain,
+  type RenderVars,
+  renderTemplate,
+  SOURCE_EXTENSIONS,
+  substitute,
+} from '../src/workspace';
+
+// These tests copy source trees, render templates and build workspaces: give
+// them room on a loaded CI host, where a gate runs many projects at once.
+setDefaultTimeout(120_000);
+
+const root = findWorkspaceRoot(import.meta.dir);
+const vars: RenderVars = {
+  projectName: 'app',
+  projectPath: 'app',
+  projectModule: 'app_mod',
+  putnamiVersion: 'latest',
+  workspaceRelativePath: '..',
+};
+
+const dirs: string[] = [];
+function scratch(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'dx-bench-ws-'));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('substitute', () => {
+  it('replaces every placeholder', () => {
+    expect(substitute('<%= projectName %>/<%= workspaceRelativePath %>', vars)).toBe('app/..');
+  });
+
+  it('fails on a placeholder it has no value for', () => {
+    expect(() => substitute('<%= unknown %>', vars)).toThrow('placeholder <%= unknown %> has no value');
+  });
+});
+
+describe('renderTemplate', () => {
+  it('renders as the CLI does: root exclusions skipped, templates substituted, __module__ renamed', () => {
+    const src = scratch();
+    for (const [path, content] of Object.entries({
+      'putnami.template.json': '{}',
+      'putnami.json': '{}',
+      '.hidden': 'x',
+      'specs/a.json': '{}',
+      'package.json.template': '{"name":"<%= projectName %>"}',
+      'src/__module__/index.ts': 'export {};',
+      'src/.kept': 'nested dotfiles stay',
+    })) {
+      mkdirSync(join(src, path, '..'), { recursive: true });
+      writeFileSync(join(src, path), content);
+    }
+    const dst = join(scratch(), 'out');
+    renderTemplate(src, dst, vars);
+    expect(readFileSync(join(dst, 'package.json'), 'utf8')).toBe('{"name":"app"}');
+    expect(existsSync(join(dst, 'src', 'app_mod', 'index.ts'))).toBe(true);
+    expect(existsSync(join(dst, 'src', '.kept'))).toBe(true);
+    for (const skipped of ['putnami.template.json', 'putnami.json', '.hidden', 'specs', 'package.json.template']) {
+      expect(existsSync(join(dst, skipped))).toBe(false);
+    }
+  });
+
+  it('renders every committed TypeScript application template with no placeholder left', () => {
+    for (const name of ['typescript-server', 'typescript-web']) {
+      const dst = join(scratch(), name);
+      renderTemplate(join(root, 'typescript', 'templates', name), dst, vars);
+      expect(JSON.parse(readFileSync(join(dst, 'package.json'), 'utf8')).name).toBe('app');
+    }
+  });
+});
+
+describe('createWorkspace', () => {
+  it('links the run copy of the source extensions, names every archive and pins the Go toolchain of the repository', () => {
+    const base = scratch();
+    const dir = join(base, 'ws');
+    const sources = join(base, 'sources');
+    const digest = copySources(root, sources);
+    const archives = new Map([
+      ['@putnami/application', '/v/putnami-application-0.0.0.tgz'],
+      ['@putnami/runtime', '/v/putnami-runtime-0.0.0.tgz'],
+    ]);
+    const project = createWorkspace({
+      root,
+      dir,
+      template: join(root, 'typescript', 'templates', 'typescript-server'),
+      archives,
+      sources,
+    });
+    expect(project).toBe(join(dir, PROJECT));
+    for (const extension of SOURCE_EXTENSIONS) {
+      expect(readlinkSync(join(dir, extension))).toBe(join(sources, extension));
+      expect(existsSync(join(dir, extension, 'putnami.extension.json'))).toBe(true);
+    }
+    expect(existsSync(join(dir, 'tooling', 'extension-sdk', 'go.mod'))).toBe(true);
+    expect(extensionDigest(sources)).toBe(digest);
+    writeFileSync(join(dir, SOURCE_EXTENSIONS[0] as string, 'planted.ts'), 'export {};');
+    expect(extensionDigest(sources)).not.toBe(digest);
+    expect(existsSync(join(root, SOURCE_EXTENSIONS[0] as string, 'planted.ts'))).toBe(false);
+    expect(copySources(root, sources)).toBe(digest);
+    const integrity = workspaceIntegrity(dir, sources);
+    rmSync(join(dir, SOURCE_EXTENSIONS[0] as string));
+    mkdirSync(join(dir, SOURCE_EXTENSIONS[0] as string));
+    expect(workspaceIntegrity(dir, sources)).not.toBe(integrity);
+    const workspace = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
+    expect(workspace).toEqual({ name: 'dx-bench', includes: [PROJECT], extensions: [...SOURCE_EXTENSIONS] });
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    expect(pkg.catalog['@putnami/runtime']).toBe('file:/v/putnami-runtime-0.0.0.tgz');
+    expect(pkg.overrides).toEqual(pkg.catalog);
+    const repositoryLock = JSON.parse(readFileSync(join(root, 'putnami.lock.json'), 'utf8'));
+    const lock = JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8'));
+    expect(lock.toolchains.go).toEqual(repositoryLock.toolchains.go);
+    expect(existsSync(join(dir, '.git'))).toBe(true);
+    expect(existsSync(join(project, 'src', 'api', 'get.ts'))).toBe(true);
+  });
+
+  it('pins the Go toolchain again over a lock an install rewrote', () => {
+    const dir = scratch();
+    writeFileSync(
+      join(dir, 'putnami.lock.json'),
+      JSON.stringify({ version: 5, toolchains: { bun: { version: '1.4.5' } } }),
+    );
+    pinGoToolchain(root, dir);
+    const lock = JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8'));
+    expect(lock.toolchains.bun).toEqual({ version: '1.4.5' });
+    expect(lock.toolchains.go.version).toBeString();
+    expect(lockedBunVersion(dir)).toBe('1.4.5');
+  });
+});
+
+describe('parseEngine', () => {
+  it('reads the path ./putnamiw --print-engine prints', () => {
+    expect(parseEngine('{"path":"/p/putnami","key":"k","root":"/r"}')).toEqual({ path: '/p/putnami', key: 'k' });
+    expect(parseEngine('Building putnami CLI...')).toBeUndefined();
+    expect(parseEngine('{"key":"k"}')).toBeUndefined();
+  });
+});
+
+describe('addDependencies', () => {
+  it('declares framework packages from the workspace catalog, in name order', () => {
+    const project = scratch();
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '^19' } }));
+    addDependencies(project, ['@putnami/migration', '@putnami/database']);
+    const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
+    expect(Object.keys(pkg.dependencies)).toEqual(['@putnami/database', '@putnami/migration', 'react']);
+    expect(pkg.dependencies['@putnami/database']).toBe('catalog:');
+  });
+});
+
+describe('source trees', () => {
+  it('reads the local paths the replace directives of a go.mod point at', () => {
+    const goMod = [
+      'module example',
+      'replace go.putnami.dev/protocol/cli => ../../protocols/cli',
+      'replace (',
+      '\tgo.putnami.dev/sdk/extension => ../../tooling/extension-sdk',
+      '\tgolang.org/x/text => golang.org/x/text v0.1.0',
+      ')',
+    ].join('\n');
+    expect(localReplacements(goMod)).toEqual(['../../protocols/cli', '../../tooling/extension-sdk']);
+  });
+
+  it('copies the source extensions with every local module they replace, transitively', () => {
+    const trees = sourceTrees(root);
+    expect(trees).toContain('typescript/extension');
+    expect(trees).toContain('tooling/dev');
+    expect(trees).toContain('tooling/extension-sdk');
+    expect(trees.some((tree) => tree.startsWith('protocols/'))).toBe(true);
+    expect([...trees].sort()).toEqual(trees);
+  });
+});
+
+describe('workspaceIntegrity', () => {
+  // One copy of the source trees serves every test here: none of them changes it.
+  let shared = '';
+  beforeAll(() => {
+    shared = mkdtempSync(join(tmpdir(), 'dx-bench-sources-'));
+    copySources(root, join(shared, 'sources'));
+  });
+  afterAll(() => {
+    rmSync(shared, { recursive: true, force: true });
+  });
+
+  const setUp = () => {
+    const base = scratch();
+    const sources = join(shared, 'sources');
+    const dir = join(base, 'ws');
+    createWorkspace({
+      root,
+      dir,
+      template: join(root, 'typescript', 'templates', 'typescript-server'),
+      archives: new Map([['@putnami/runtime', '/v/r.tgz']]),
+      sources,
+    });
+    return { dir, sources };
+  };
+
+  it('changes with the workspace manifest and the framework entries of the root package.json, not with the project', () => {
+    const { dir, sources } = setUp();
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(join(dir, PROJECT, 'src', 'extra.ts'), 'export {};');
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
+    for (const [file, edit] of [
+      ['putnami.workspace.json', (v: Record<string, unknown>) => ({ ...v, extensions: ['/elsewhere'] })],
+      ['package.json', (v: Record<string, unknown>) => ({ ...v, overrides: {} })],
+    ] as const) {
+      const path = join(dir, file);
+      const original = readFileSync(path, 'utf8');
+      writeFileSync(path, JSON.stringify(edit(JSON.parse(original))));
+      expect(workspaceIntegrity(dir, sources)).not.toBe(before);
+      writeFileSync(path, original);
+    }
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
+  });
+
+  it('stays unchanged when an install rewrites the lock or adds a catalog entry of another package', () => {
+    const { dir, sources } = setUp();
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(
+      join(dir, 'putnami.lock.json'),
+      JSON.stringify({ version: 5, toolchains: { bun: { version: '1.4.5' } } }),
+    );
+    const pkgPath = join(dir, 'package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    pkg.catalog['zod'] = '^4';
+    writeFileSync(pkgPath, JSON.stringify(pkg));
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
+    pinGoToolchain(root, dir);
+    expect(JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8')).toolchains.go.version).toBeString();
+  });
+
+  it('changes with an installed framework package', () => {
+    const { dir, sources } = setUp();
+    const installed = join(dir, PROJECT, 'node_modules', '@putnami', 'runtime');
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(join(installed, 'index.js'), 'export {};');
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(join(installed, 'index.js'), 'export const planted = 1;');
+    expect(workspaceIntegrity(dir, sources)).not.toBe(before);
+  });
+});

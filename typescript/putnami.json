@@ -3,6 +3,7 @@
   "line": { "tag": "ts/v{version}" },
   "includes": [
     "doc-examples",
+    "dx-bench",
     "extension",
     "framework/analytics",
     "framework/application",

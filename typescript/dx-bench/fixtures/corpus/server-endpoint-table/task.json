@@ -1,0 +1,8 @@
+{
+  "id": "server-endpoint-table",
+  "title": "An endpoint with validation backed by a new table and its migration",
+  "template": "typescript-server",
+  "dependencies": ["@putnami/database", "@putnami/migration"],
+  "protected": [],
+  "timeoutMinutes": 40
+}

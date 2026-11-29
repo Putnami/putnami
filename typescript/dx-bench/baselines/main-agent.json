@@ -1,0 +1,861 @@
+{
+  "kind": "dx-bench/agent",
+  "version": 3,
+  "corpus": "836e4f2386be73e94d076872b1c2354b9c7ad0ac4252fa5a5b67303180aefe22",
+  "startedAt": "2026-11-29T11:02:15.404Z",
+  "durationMs": 1094397,
+  "complete": true,
+  "source": {
+    "commit": "d856c2b0adc45717dad95346664b6efe35077b2b",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.4"
+  },
+  "runner": {
+    "runner": "cli",
+    "cliKey": "4e576e7be8e0228f43f723637ebc090bf9840385a18ad50135be1ca775b918b4",
+    "go": "1.26.9"
+  },
+  "options": {
+    "mode": "cli",
+    "runs": 3,
+    "label": "reference",
+    "usage": "result-json",
+    "agent": "harness"
+  },
+  "loadStart": {
+    "avg1": 0.07,
+    "avg5": 0.07,
+    "avg15": 0.05,
+    "ratio": 0.02
+  },
+  "loadEnd": {
+    "avg1": 0.79,
+    "avg5": 0.44,
+    "avg15": 0.27,
+    "ratio": 0.2
+  },
+  "successRate": 0.917,
+  "tasks": {
+    "server-endpoint-table": {
+      "title": "An endpoint with validation backed by a new table and its migration",
+      "runs": [
+        {
+          "task": "server-endpoint-table",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 154249,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 56,
+            "output": 10450,
+            "cacheRead": 1946361,
+            "cacheWrite": 58537,
+            "total": 2015404
+          },
+          "iterations": 29,
+          "filesChanged": 10,
+          "load": {
+            "avg1": 0.07,
+            "avg5": 0.07,
+            "avg15": 0.05,
+            "ratio": 0.02
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-endpoint-table-1.log"
+        },
+        {
+          "task": "server-endpoint-table",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 166783,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 52,
+            "output": 11758,
+            "cacheRead": 1745636,
+            "cacheWrite": 58845,
+            "total": 1816291
+          },
+          "iterations": 27,
+          "filesChanged": 9,
+          "load": {
+            "avg1": 0.67,
+            "avg5": 0.25,
+            "avg15": 0.12,
+            "ratio": 0.17
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-endpoint-table-2.log"
+        },
+        {
+          "task": "server-endpoint-table",
+          "run": 3,
+          "success": false,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": false,
+              "detail": "\n  app test~generate done  139ms\n  app test~emit done  18ms\n  app test~test-env done  92ms\n  app test~types FAIL  236ms\n    app/test/notes.test.ts:59: error: 'res' is possibly 'undefined'.\n    app/test/notes.test.ts:67: error: 'res' is possibly 'undefined'.\n    app/test/notes.test.ts:68: error: 'res' is possibly 'undefined'.\n    app/test/notes.test.ts:76: error: 'res' is possibly 'undefined'.\n    app/test/notes.test.ts:77: error: 'res' is possibly 'undefined'.\n    app/test/notes.test.ts:82: error: Object is possibly 'undefined'.\n  app test~test cancel  114ms\n  app test~test-env-teardown done  12ms\n\n  Failed:\n    /app:test~types\n\n  Hint: re-run with --output=jsonl for structured diagnostics and a complete session artifact.\n\n  1/5 failed  1 canceled  411ms\n\n"
+            },
+            {
+              "name": "hidden check passes",
+              "passed": false,
+              "detail": "not every case of the hidden check passed"
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 191196,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 66,
+            "output": 11810,
+            "cacheRead": 2240156,
+            "cacheWrite": 58214,
+            "total": 2310246
+          },
+          "iterations": 33,
+          "filesChanged": 8,
+          "load": {
+            "avg1": 0.43,
+            "avg5": 0.29,
+            "avg15": 0.15,
+            "ratio": 0.11
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-endpoint-table-3.log"
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 2,
+        "successRate": 0.667,
+        "wallMs": {
+          "samples": [154249, 166783, 191196],
+          "median": 166783,
+          "min": 154249,
+          "max": 191196,
+          "spread": 0.222
+        },
+        "tokens": {
+          "samples": [2015404, 1816291, 2310246],
+          "median": 2015404,
+          "min": 1816291,
+          "max": 2310246,
+          "spread": 0.245
+        },
+        "iterations": {
+          "samples": [29, 27, 33],
+          "median": 29,
+          "min": 27,
+          "max": 33,
+          "spread": 0.207
+        }
+      }
+    },
+    "server-repair-test": {
+      "title": "Repair a failing test",
+      "runs": [
+        {
+          "task": "server-repair-test",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 20825,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 1027,
+            "cacheRead": 151016,
+            "cacheWrite": 12594,
+            "total": 164645
+          },
+          "iterations": 5,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 0.51,
+            "avg5": 0.3,
+            "avg15": 0.17,
+            "ratio": 0.13
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-repair-test-1.log"
+        },
+        {
+          "task": "server-repair-test",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 20146,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 826,
+            "cacheRead": 151208,
+            "cacheWrite": 12616,
+            "total": 164658
+          },
+          "iterations": 4,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 0.48,
+            "avg5": 0.31,
+            "avg15": 0.18,
+            "ratio": 0.12
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-repair-test-2.log"
+        },
+        {
+          "task": "server-repair-test",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 21996,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 8,
+            "output": 917,
+            "cacheRead": 151157,
+            "cacheWrite": 12512,
+            "total": 164594
+          },
+          "iterations": 4,
+          "filesChanged": 2,
+          "load": {
+            "avg1": 0.41,
+            "avg5": 0.31,
+            "avg15": 0.18,
+            "ratio": 0.1
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-repair-test-3.log"
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [20825, 20146, 21996],
+          "median": 20825,
+          "min": 20146,
+          "max": 21996,
+          "spread": 0.089
+        },
+        "tokens": {
+          "samples": [164645, 164658, 164594],
+          "median": 164645,
+          "min": 164594,
+          "max": 164658,
+          "spread": 0
+        },
+        "iterations": {
+          "samples": [5, 4, 4],
+          "median": 4,
+          "min": 4,
+          "max": 5,
+          "spread": 0.25
+        }
+      }
+    },
+    "server-secure-endpoint": {
+      "title": "An endpoint behind .secure()",
+      "runs": [
+        {
+          "task": "server-secure-endpoint",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "an endpoint of src/api guards with .secure()",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 61735,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 18,
+            "output": 4907,
+            "cacheRead": 411870,
+            "cacheWrite": 28035,
+            "total": 444830
+          },
+          "iterations": 9,
+          "filesChanged": 3,
+          "load": {
+            "avg1": 0.33,
+            "avg5": 0.3,
+            "avg15": 0.18,
+            "ratio": 0.08
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-secure-endpoint-1.log"
+        },
+        {
+          "task": "server-secure-endpoint",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "an endpoint of src/api guards with .secure()",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 71015,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 24,
+            "output": 5201,
+            "cacheRead": 573829,
+            "cacheWrite": 33543,
+            "total": 612597
+          },
+          "iterations": 15,
+          "filesChanged": 4,
+          "load": {
+            "avg1": 0.31,
+            "avg5": 0.3,
+            "avg15": 0.19,
+            "ratio": 0.08
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-secure-endpoint-2.log"
+        },
+        {
+          "task": "server-secure-endpoint",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "an endpoint of src/api guards with .secure()",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 63227,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 18,
+            "output": 4304,
+            "cacheRead": 408920,
+            "cacheWrite": 28223,
+            "total": 441465
+          },
+          "iterations": 11,
+          "filesChanged": 3,
+          "load": {
+            "avg1": 0.23,
+            "avg5": 0.26,
+            "avg15": 0.19,
+            "ratio": 0.06
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "server-secure-endpoint-3.log"
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [61735, 71015, 63227],
+          "median": 63227,
+          "min": 61735,
+          "max": 71015,
+          "spread": 0.147
+        },
+        "tokens": {
+          "samples": [444830, 612597, 441465],
+          "median": 444830,
+          "min": 441465,
+          "max": 612597,
+          "spread": 0.385
+        },
+        "iterations": {
+          "samples": [9, 15, 11],
+          "median": 11,
+          "min": 9,
+          "max": 15,
+          "spread": 0.545
+        }
+      }
+    },
+    "web-page-loader-action": {
+      "title": "A page with a loader and an action",
+      "runs": [
+        {
+          "task": "web-page-loader-action",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the todos page has a loader",
+              "passed": true
+            },
+            {
+              "name": "the todos page has an action",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 101481,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 34,
+            "output": 7254,
+            "cacheRead": 936932,
+            "cacheWrite": 39313,
+            "total": 983533
+          },
+          "iterations": 17,
+          "filesChanged": 8,
+          "load": {
+            "avg1": 0.31,
+            "avg5": 0.27,
+            "avg15": 0.19,
+            "ratio": 0.08
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "web-page-loader-action-1.log"
+        },
+        {
+          "task": "web-page-loader-action",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the todos page has a loader",
+              "passed": true
+            },
+            {
+              "name": "the todos page has an action",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 98820,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 32,
+            "output": 6490,
+            "cacheRead": 841937,
+            "cacheWrite": 33925,
+            "total": 882384
+          },
+          "iterations": 16,
+          "filesChanged": 8,
+          "load": {
+            "avg1": 0.25,
+            "avg5": 0.25,
+            "avg15": 0.19,
+            "ratio": 0.06
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "web-page-loader-action-2.log"
+        },
+        {
+          "task": "web-page-loader-action",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the todos page has a loader",
+              "passed": true
+            },
+            {
+              "name": "the todos page has an action",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 81665,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 26,
+            "output": 5452,
+            "cacheRead": 649103,
+            "cacheWrite": 34070,
+            "total": 688651
+          },
+          "iterations": 13,
+          "filesChanged": 6,
+          "load": {
+            "avg1": 0.98,
+            "avg5": 0.42,
+            "avg15": 0.25,
+            "ratio": 0.25
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "transcript": "web-page-loader-action-3.log"
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [101481, 98820, 81665],
+          "median": 98820,
+          "min": 81665,
+          "max": 101481,
+          "spread": 0.201
+        },
+        "tokens": {
+          "samples": [983533, 882384, 688651],
+          "median": 882384,
+          "min": 688651,
+          "max": 983533,
+          "spread": 0.334
+        },
+        "iterations": {
+          "samples": [17, 16, 13],
+          "median": 16,
+          "min": 13,
+          "max": 17,
+          "spread": 0.25
+        }
+      }
+    }
+  }
+}
