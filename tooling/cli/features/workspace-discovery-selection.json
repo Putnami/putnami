@@ -100,6 +100,21 @@
         }
       },
       {
+        "id": "impacted-pin-move",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-pin-move-selects-the-tasks-whose-key-moved",
+            "a-pin-move-with-unchanged-handlers-selects-nothing-more",
+            "a-pin-move-without-a-base-archive-selects-every-task-of-the-extension"
+          ]
+        }
+      },
+      {
         "id": "impacted-ignores-own-writes",
         "stage": "coded",
         "evidenceKinds": [

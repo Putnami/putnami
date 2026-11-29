@@ -190,6 +190,10 @@ type ArtifactSpec struct {
 	// ArtifactTarget.Materializes, whose doc comment owns the list of behaviors
 	// it switches; nothing else may set it.
 	Materialize bool
+	// AdmitOnly admits the verified archive into the artifact store and never
+	// repoints the workspace's link to the artifact: the tree is read, not
+	// installed (AdmitLocked).
+	AdmitOnly bool
 	// ArchivePattern is the temp-file pattern for the downloaded archive.
 	ArchivePattern string
 	// MaxArchiveSize caps the download size in bytes to prevent disk
@@ -265,6 +269,33 @@ func (inst *Installer) ResolveIntegrityForPlatform(ctx context.Context, name, ve
 	spec := extensionSpec()
 	spec.OS, spec.Arch = goos, goarch
 	return inst.ResolveArtifactIntegrity(ctx, name, version, spec)
+}
+
+// AdmitLocked admits the archive lockEntry pins for this platform into the
+// artifact store and returns its directory, without repointing the
+// workspace's link to the extension: a selection reads the base pin's tree
+// beside the installed one (CLI ADR 0140). Only bytes verified against the
+// lock's digest for this platform are admitted; an archive the store already
+// holds is not downloaded again.
+func (inst *Installer) AdmitLocked(ctx context.Context, name string, lockEntry lockfile.LockEntry) (string, error) {
+	spec := extensionSpec()
+	spec.AdmitOnly = true
+	digest := lockEntry.IntegrityFor(spec.OS, spec.Arch)
+	if digest == "" {
+		return "", fmt.Errorf("%s@%s: the lock records no archive digest for %s/%s", name, lockEntry.Version, spec.OS, spec.Arch)
+	}
+	// Bytes the lock does not bind for this platform never stand for it.
+	lockEntry.Integrity = ""
+	admitting := *inst
+	admitting.RequireVerified = true
+	result, err := admitting.InstallArtifact(ctx, name, lockEntry.Version, &lockEntry, spec)
+	if err != nil {
+		return "", err
+	}
+	if result.InstallDir == "" {
+		return "", fmt.Errorf("%s@%s: the archive was not admitted", name, lockEntry.Version)
+	}
+	return result.InstallDir, nil
 }
 
 // InstallArtifact resolves a single artifact of the kind described by spec and
@@ -391,7 +422,7 @@ func (inst *Installer) linkFromGlobalStore(ctx context.Context, name string, loc
 		// tree it resolves is for another platform, or lives in a --dest
 		// directory that is about to be packaged away.
 		changed := false
-		if !spec.Materialize {
+		if !spec.Materialize && !spec.AdmitOnly {
 			var err error
 			changed, err = linkArtifactGlobalIfChanged(inst.WorkspaceRoot, spec.Kind, name, dir)
 			if err != nil {
@@ -465,7 +496,7 @@ func (inst *Installer) installShared(ctx context.Context, name, resolvedVersion,
 
 	// See linkFromGlobalStore: a materialization leaves the worktree's stable
 	// symlink exactly where it was.
-	if !spec.Materialize {
+	if !spec.Materialize && !spec.AdmitOnly {
 		if err := layout.LinkArtifactGlobal(inst.WorkspaceRoot, spec.Kind, name, dir); err != nil {
 			slog.Warn("failed to create stable symlink", spec.Label, name, "error", err)
 		}

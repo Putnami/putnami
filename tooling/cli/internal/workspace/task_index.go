@@ -136,6 +136,9 @@ type taskIndex struct {
 	// extension-root-relative patterns its runtime is prepared from, test files
 	// excluded (ReadsAsExtensionRuntime).
 	runtimeInputs map[string][]string
+	// runtimeEntries maps an extension's name to the runtime entry each of its
+	// task scopes runs: "" for the main executable (PinnedTasksIn).
+	runtimeEntries map[string]map[string]string
 	// ownManifests holds the in-workspace extension projects whose loaded
 	// manifest is their own putnami.extension.json, with no pinned build
 	// replacing it (TasksOfManifestChange).
@@ -249,6 +252,7 @@ func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, i
 		extensionCommands: make(map[string][]*extension.JobDefinition),
 		runtimeInputs:     make(map[string][]string),
 		ownManifests:      make(map[string]bool),
+		runtimeEntries:    make(map[string]map[string]string),
 		planned:           &plannedMemo{answers: make(map[plannedKey]bool), hasFiles: make(map[string]bool)},
 	}
 	// successors is the intra-project task graph: a task scope mapped to the
@@ -316,6 +320,7 @@ func (idx *taskIndex) addExtension(
 			command = job.CommandName
 		}
 		job = withDeclaringExtension(job, ext)
+		idx.recordRuntimeEntries(ext, command, job)
 		for _, scope := range idx.addCommand(ext, command, job, successors) {
 			register(idx.byCommand, command, scope)
 			register(idx.byExtension, ext.Name, scope)

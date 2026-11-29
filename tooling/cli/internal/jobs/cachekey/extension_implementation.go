@@ -131,15 +131,22 @@ func installedEntryDigest(
 	if err != nil || tree == nil {
 		return "", err
 	}
+	entry := ""
+	if job.JobDef != nil {
+		entry = job.JobDef.RuntimeEntry
+	}
+	return installedEntryDigestOf(tree, ext, entry), nil
+}
+
+// installedEntryDigestOf is the implementation digest of a task of ext that
+// runs entry ("" for the main executable), derived from tree, the installed
+// digests of an archive whose runtime ext declares (installedEntryDigest).
+func installedEntryDigestOf(tree *installedDigests, ext *extension.ExtensionDescription, entry string) string {
 	h := sha256.New()
 	framing.HashField(h, "schema", []byte(installedEntryDigestSchema))
 	framing.HashField(h, "tree", []byte(tree.Tree))
 	if len(tree.Executables) == 0 {
-		return hex.EncodeToString(h.Sum(nil)), nil
-	}
-	entry := ""
-	if job.JobDef != nil {
-		entry = job.JobDef.RuntimeEntry
+		return hex.EncodeToString(h.Sum(nil))
 	}
 	names := []string{entry}
 	if entry != "" && extensionHookRunsRuntime(ext) {
@@ -168,7 +175,7 @@ func installedEntryDigest(
 		framing.HashField(h, "executable", []byte(rel))
 		framing.HashField(h, "sha256", []byte(tree.Executables[rel]))
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // installedExecutablePath returns the slash path, relative to the installed
@@ -252,24 +259,7 @@ func installedExtensionDigests(
 		if err != nil {
 			return "", fmt.Errorf("resolve installed extension %q: %w", ext.Name, err)
 		}
-		artifacts := artifactstore.New(store.ResolveArtifactStoreRoot(workspaceRoot))
-		entry, inStore := artifacts.Entry(root)
-		if !inStore {
-			record, err := installedRecord(root, artifactstore.HasEntryLayout(root), executables)
-			if err != nil {
-				return "", fmt.Errorf("digest installed extension %q: %w", ext.Name, err)
-			}
-			return record, nil
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), implementationRecordLockWait)
-		defer cancel()
-		record, err := artifacts.Implementation(ctx, entry,
-			func(record string) bool { return isInstalledRecord(record, executables) },
-			func(dir string) (string, error) { return installedRecord(dir, true, executables) })
-		if err != nil {
-			return "", fmt.Errorf("digest installed extension %q: %w", ext.Name, err)
-		}
-		return record, nil
+		return installedTreeRecord(workspaceRoot, ext.Name, root, executables)
 	})
 	if err != nil || record == "" {
 		return nil, err
@@ -279,6 +269,30 @@ func installedExtensionDigests(
 		return nil, fmt.Errorf("digest installed extension %q: malformed record", ext.Name)
 	}
 	return digests, nil
+}
+
+// installedTreeRecord returns the record of the installed tree at root, a
+// resolved directory: the one the artifact store recorded for its entry, or
+// the tree digested again when it lies outside the store.
+func installedTreeRecord(workspaceRoot, name, root string, executables map[string]bool) (string, error) {
+	artifacts := artifactstore.New(store.ResolveArtifactStoreRoot(workspaceRoot))
+	entry, inStore := artifacts.Entry(root)
+	if !inStore {
+		record, err := installedRecord(root, artifactstore.HasEntryLayout(root), executables)
+		if err != nil {
+			return "", fmt.Errorf("digest installed extension %q: %w", name, err)
+		}
+		return record, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), implementationRecordLockWait)
+	defer cancel()
+	record, err := artifacts.Implementation(ctx, entry,
+		func(record string) bool { return isInstalledRecord(record, executables) },
+		func(dir string) (string, error) { return installedRecord(dir, true, executables) })
+	if err != nil {
+		return "", fmt.Errorf("digest installed extension %q: %w", name, err)
+	}
+	return record, nil
 }
 
 // installedRecord digests the tree at root, setting the executables apart, and

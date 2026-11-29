@@ -37,10 +37,38 @@ type ChangeImpactOptions struct {
 	// execute, so its extension-consumer edge does not fire for a runtime
 	// input; the edge a confined manifest change fires still does. A seed is
 	// never cut off: a changed file of the extension project itself may be
-	// read at run time from the extension root, outside what it prepares.
+	// read at run time from the extension root, outside what it prepares. A
+	// seed only moved pins claimed is (PinOnlySeeds): it changed no file.
 	// The caller proves each entry; an extension it could not compare is
 	// absent, and its edge fires as before.
 	UnchangedRuntimes map[string]bool
+
+	// PinSeeds are the tasks a moved extension pin re-keys, by project: the
+	// tasks of an installed extension whose implementation digest differs
+	// between the diff's base pin and the tree's (CLI ADR 0140). Each seeds its
+	// project with those tasks, under ImpactSeedExtensionPin, and propagates as
+	// a changed file's claim on them does. A whole seed, or one with no tasks,
+	// makes its project full: a caller without a task index cannot name them.
+	// A pin moves no file a runtime is prepared from, so an in-workspace
+	// extension only pins seed is no seed to UnchangedRuntimes: its runtime
+	// comparison may still cut its consumer edge.
+	PinSeeds []PinSeed
+}
+
+// PinSeed is one project's share of a moved extension pin.
+type PinSeed struct {
+	// Project is the seeded project's ID.
+	Project string
+	// File is the changed lock, workspace-relative, in slash form.
+	File string
+	// Extension names the extension whose pin moved.
+	Extension string
+	// Tasks are the task scopes of the extension the project may run whose
+	// key the move re-keys, spelled as TaskImpactIndex spells them.
+	Tasks []string
+	// Whole makes the project full: every task of it re-keys, as when the
+	// moved extension's probe may answer differently for it.
+	Whole bool
 }
 
 // TaskImpactIndex answers the task-level questions the change→project pass asks
@@ -176,6 +204,10 @@ const (
 	// tags, extensions or name pattern from (Project.Scope.ConfigPaths); Via is
 	// the scope directory.
 	ImpactSeedScopeConfig ImpactEdgeKind = "scope-config"
+	// ImpactSeedExtensionPin is a moved pin of an installed extension whose
+	// implementation digest moved for tasks the project may run
+	// (ChangeImpactOptions.PinSeeds); File is the lock, Via the extension.
+	ImpactSeedExtensionPin ImpactEdgeKind = "extension-pin"
 
 	// Edge kinds: how propagateImpact reached a project from one already in the set.
 
@@ -211,7 +243,7 @@ type ImpactSeed struct {
 	// File is the changed path, workspace-relative, as classifyChangedPaths
 	// cleaned it, in slash form on every host.
 	File string
-	// Kind is one of the five seed kinds.
+	// Kind is one of the six seed kinds.
 	Kind ImpactEdgeKind
 	// Via is the path, watched entry, pattern set, or scope directory that made
 	// the claim. A path or directory is in slash form on every host; a pattern
@@ -375,6 +407,7 @@ func TraceChangeImpact(ws *Workspace, changedFiles []string, opts ChangeImpactOp
 	// every run, or the trace would name a different edge each time it is read.
 	consumers := extensionConsumerIndex(ws)
 	seeds, seedScopes := scopeSeedsToTasks(ws, opts.Tasks, consumers, seeds)
+	addPinSeeds(ws, opts.Tasks, opts.PinSeeds, seeds, seedScopes)
 	directIDs := make([]string, 0, len(seeds))
 	for _, p := range ws.Projects {
 		if _, seeded := seeds[p.ID]; seeded {
@@ -382,7 +415,7 @@ func TraceChangeImpact(ws *Workspace, changedFiles []string, opts ChangeImpactOp
 		}
 	}
 	affectedSet, edges, scopes, runtimeEdges := propagateImpact(ws, opts.Tasks, consumers, directIDs, seedScopes,
-		movedContracts(ws, changedFiles), opts.UnchangedRuntimes)
+		movedContracts(ws, changedFiles), opts.UnchangedRuntimes, PinOnlySeeds(seeds))
 
 	result := make([]*Project, 0)
 	for _, p := range ws.Projects {
@@ -396,6 +429,54 @@ func TraceChangeImpact(ws *Workspace, changedFiles []string, opts ChangeImpactOp
 		UnownedRootFiles: unownedRootFiles,
 		Trace:            ImpactTrace{Seeds: seeds, Edges: edges, Scopes: scopes, RuntimeEdges: runtimeEdges},
 	}
+}
+
+// addPinSeeds merges the seeds of moved extension pins into the task-scoped
+// seeds: each claims its tasks, which propagate as a changed file's claim on
+// them does, without counting toward an in-workspace extension's runtime
+// (addReaders). A whole seed, or one without a task index or without tasks,
+// makes the project full. A project only pins seed stays comparable
+// (pinOnlySeeds): a pin moves no file a runtime is prepared from.
+func addPinSeeds(
+	ws *Workspace,
+	index TaskImpactIndex,
+	pins []PinSeed,
+	seeds map[string][]ImpactSeed,
+	scopes map[string]*impactScope,
+) {
+	for _, pin := range pins {
+		if ws.ProjectByID(pin.Project) == nil {
+			continue
+		}
+		scope := scopes[pin.Project]
+		if scope == nil {
+			scope = &impactScope{}
+			scopes[pin.Project] = scope
+		}
+		if index == nil || pin.Whole || len(pin.Tasks) == 0 {
+			scope.makeFullBy(pin.File)
+		} else {
+			scope.addReaders(pin.Tasks)
+		}
+		seeds[pin.Project] = append(seeds[pin.Project], ImpactSeed{File: pin.File, Kind: ImpactSeedExtensionPin, Via: pin.Extension})
+	}
+}
+
+// PinOnlySeeds returns the projects of seeds whose every claim is a moved
+// extension pin (ImpactSeedExtensionPin). Such a project is a seed whose
+// runtime comparison counts: a pin moves no file a runtime is prepared from.
+func PinOnlySeeds(seeds map[string][]ImpactSeed) map[string]bool {
+	var only map[string]bool
+	for id, claims := range seeds {
+		if len(claims) == 0 || slices.ContainsFunc(claims, func(claim ImpactSeed) bool { return claim.Kind != ImpactSeedExtensionPin }) {
+			continue
+		}
+		if only == nil {
+			only = make(map[string]bool)
+		}
+		only[id] = true
+	}
+	return only
 }
 
 // ImpactReach is the closure a change to one project reaches, with the scope
@@ -423,7 +504,7 @@ func ImpactReachWithTasks(ws *Workspace, from string, index TaskImpactIndex) Imp
 		return ImpactResult{}
 	}
 	affected, edges, scopes, runtimeEdges := propagateImpact(ws, index, extensionConsumerIndex(ws), []string{from}, nil,
-		contractMoves{every: true}, nil)
+		contractMoves{every: true}, nil, nil)
 	result := make([]*Project, 0, len(affected))
 	for _, p := range ws.Projects {
 		if affected[p.ID] {
@@ -898,6 +979,7 @@ func propagateImpact(
 	seedScopes map[string]*impactScope,
 	moved contractMoves,
 	unchangedRuntimes map[string]bool,
+	pinOnlySeeds map[string]bool,
 ) (map[string]bool, map[string]ImpactEdge, map[string][]string, []string) {
 	w := impactWalk{
 		ws:                ws,
@@ -905,6 +987,7 @@ func propagateImpact(
 		consumers:         consumers,
 		moved:             moved,
 		unchangedRuntimes: unchangedRuntimes,
+		pinOnlySeeds:      pinOnlySeeds,
 		runtimeFired:      make(map[string]bool),
 		seed:              make(map[string]bool, len(seedIDs)),
 		state:             make(map[string]*impactScope, len(seedIDs)),
@@ -951,6 +1034,9 @@ type impactWalk struct {
 	// extension-consumer edge (ImpactTrace.RuntimeEdges).
 	runtimeFired map[string]bool
 	seed         map[string]bool
+	// pinOnlySeeds are the seeds only moved extension pins claimed: their
+	// runtime comparison counts (runtimeUnchanged).
+	pinOnlySeeds map[string]bool
 	state        map[string]*impactScope
 	edges        map[string]ImpactEdge
 	propagated   map[string]int
@@ -1045,7 +1131,7 @@ func (w *impactWalk) consumerEdgeFrom(extensionID string, scope *impactScope, ca
 // A seed is never unchanged: the extension project itself changed, and its root
 // holds files its tasks may read at run time beside what it prepares.
 func (w *impactWalk) runtimeUnchanged(extensionID string) bool {
-	return w.unchangedRuntimes[extensionID] && !w.seed[extensionID]
+	return w.unchangedRuntimes[extensionID] && (!w.seed[extensionID] || w.pinOnlySeeds[extensionID])
 }
 
 // runtimeCarries reports whether the tasks a claim or an edge gave a project,

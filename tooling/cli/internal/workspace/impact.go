@@ -10,6 +10,7 @@ import (
 
 	model "go.putnami.dev/cli/model/workspace"
 	"go.putnami.dev/tooling/cli/internal/git"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
 )
 
 // ImpactedProjects computes which projects are affected by git changes.
@@ -73,6 +74,10 @@ type ImpactedSelection struct {
 	// in the order the comparer answered them. Those whose runtime is
 	// unchanged fired no extension-consumer edge. Nil when nothing was compared.
 	RuntimeComparisons []RuntimeComparison
+	// PinComparisons are the installed extensions whose pin the change moved,
+	// compared with the base pin (ImpactedSelectionOptions.ComparePins), sorted
+	// by extension. Nil when the lock did not change.
+	PinComparisons []PinComparison
 	// Trace explains every entry of Projects: which changed file claimed each
 	// directly affected project and how, which edge reached each propagated
 	// one, and which of them run a subset of their tasks (Trace.Scopes). It is
@@ -560,6 +565,109 @@ type ImpactedSelectionOptions struct {
 	// input (ChangeImpactOptions.UnchangedRuntimes); any other answer, and an
 	// extension it does not answer for, leaves the edge as it was.
 	CompareRuntimes func(candidates []string, diffBase string) []RuntimeComparison
+	// ComparePins, when set and the diff changes the workspace lock, compares
+	// each installed extension whose pin moved between the diff's base and the
+	// tree with its base pin (CLI ADR 0140). The tasks of each answer's moved
+	// runtime entries, or all of its tasks when the answer is Every, seed the
+	// projects that may run them. Unset, a pin move seeds nothing.
+	ComparePins func(diffBase string) []PinComparison
+}
+
+// PinComparison is the answer ComparePins gives for one installed extension
+// whose pin moved.
+type PinComparison struct {
+	// Extension is the extension's name.
+	Extension string
+	// Every is true when every task of the extension may have moved: the
+	// files beside its executables changed, or the base pin could not be
+	// compared (Reason says why).
+	Every bool
+	// MovedEntries are, sorted, the runtime entries whose tasks' key moved
+	// when Every is false: "" names the main executable.
+	MovedEntries []string
+	// Reason says why Every is true, or is "" when it is not.
+	Reason string
+	// ProbeMoved is true when the extension answers the workspace probe and
+	// the executable that answers it may have moved (Every, or the main
+	// executable among MovedEntries). The probe's answers enter the metadata
+	// digest every task of a project keys on, so each project the extension
+	// answers for re-keys whole.
+	ProbeMoved bool
+}
+
+// PinComparisonsExplanation names, in one line, the moved pins and what
+// each selected. Empty when no pin moved.
+func (s ImpactedSelection) PinComparisonsExplanation() string {
+	if len(s.PinComparisons) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(s.PinComparisons))
+	for _, pin := range s.PinComparisons {
+		switch {
+		case pin.ProbeMoved:
+			parts = append(parts, pin.Extension+" re-keys every task of each project it describes (its workspace probe may answer differently)")
+		case pin.Every:
+			parts = append(parts, pin.Extension+" re-keys every task ("+pin.Reason+")")
+		case len(pin.MovedEntries) == 0:
+			parts = append(parts, pin.Extension+" re-keys no task")
+		default:
+			names := make([]string, len(pin.MovedEntries))
+			for i, entry := range pin.MovedEntries {
+				if entry == "" {
+					entry = "main"
+				}
+				names[i] = entry
+			}
+			parts = append(parts, pin.Extension+" re-keys the tasks of its "+strings.Join(names, ", ")+" executable")
+		}
+	}
+	return "  --impacted: the lock moved extension pins: " + strings.Join(parts, "; ") + "."
+}
+
+// answersFor reports whether the workspace probe of the extension named
+// extensionName may answer for the project: the project carries its metadata
+// block, names it among its extensions or dependencies, or may run one of its
+// tasks, as a project an extension declared for the whole workspace does
+// where its activation files are. A project the probe stopped answering for,
+// and that runs none of the extension's tasks, is not found.
+func answersFor(project *Project, extensionName string, pinned pinnedTasksIndex) bool {
+	if _, ok := project.Metadata[extensionName]; ok {
+		return true
+	}
+	if slices.Contains(project.Extensions, extensionName) || slices.Contains(project.Dependencies, extensionName) {
+		return true
+	}
+	return pinned == nil || len(pinned.PinnedTasksIn(project.ID, extensionName, true, nil)) > 0
+}
+
+// pinSeeds resolves the answers of ComparePins onto the projects that may run
+// the tasks they moved. Without an index that names an extension's tasks, a
+// moved pin seeds every project whole.
+func pinSeeds(ws *Workspace, index TaskImpactIndex, pins []PinComparison) []model.PinSeed {
+	var seeds []model.PinSeed
+	pinned, _ := index.(pinnedTasksIndex)
+	for _, pin := range pins {
+		if !pin.Every && !pin.ProbeMoved && len(pin.MovedEntries) == 0 {
+			continue
+		}
+		entries := make(map[string]bool, len(pin.MovedEntries))
+		for _, entry := range pin.MovedEntries {
+			entries[entry] = true
+		}
+		for _, p := range ws.Projects {
+			seed := model.PinSeed{Project: p.ID, File: lockfile.LockFilename, Extension: pin.Extension}
+			if pin.ProbeMoved && answersFor(p, pin.Extension, pinned) {
+				seed.Whole = true
+			} else if pinned != nil {
+				seed.Tasks = pinned.PinnedTasksIn(p.ID, pin.Extension, pin.Every, entries)
+				if len(seed.Tasks) == 0 {
+					continue
+				}
+			}
+			seeds = append(seeds, seed)
+		}
+	}
+	return seeds
 }
 
 // RuntimeComparison is the answer CompareRuntimes gives for one extension
@@ -602,6 +710,15 @@ func ImpactedSelectionWithOptions(
 			Baseline: resolved.Ref, BaselineSource: resolved.Source, DiffBase: diff.Base, RunWrittenFiles: runWritten,
 		}, nil
 	}
+	// A moved extension pin re-keys the tasks whose implementation digest
+	// moved with it, though no file they read changed (CLI ADR 0140).
+	var pins []PinComparison
+	var seeds []model.PinSeed
+	if opts.ComparePins != nil && slices.Contains(diff.Files, lockfile.LockFilename) {
+		pins = opts.ComparePins(diff.Base)
+		sort.Slice(pins, func(i, j int) bool { return pins[i].Extension < pins[j].Extension })
+		seeds = pinSeeds(ws, tasks, pins)
+	}
 	// A change to an extension's manifest is measured against the manifest the
 	// diff's base records (TaskImpactIndex.TasksOfManifestChange).
 	tasks = WithManifestBaseline(tasks, func(path string) ([]byte, bool) {
@@ -618,7 +735,7 @@ func ImpactedSelectionWithOptions(
 	// file→project mapping, cross-project assets, and graph propagation — is the
 	// shared calculation in the model package, which the watch loop replans
 	// against too.
-	impact := traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks})
+	impact := traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks, PinSeeds: seeds})
 	var comparisons []RuntimeComparison
 	if opts.CompareRuntimes != nil {
 		if candidates := runtimeCandidates(impact); len(candidates) > 0 {
@@ -632,12 +749,13 @@ func ImpactedSelectionWithOptions(
 			// A second walk with the proof: the cut-off edges select nothing,
 			// and everything they alone reached leaves the selection.
 			if len(unchanged) > 0 {
-				impact = traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks, UnchangedRuntimes: unchanged})
+				impact = traceChangeImpact(ws, diff.Files, ChangeImpactOptions{Tasks: tasks, UnchangedRuntimes: unchanged, PinSeeds: seeds})
 			}
 		}
 	}
 	return ImpactedSelection{
 		RuntimeComparisons: comparisons,
+		PinComparisons:     pins,
 		Projects:           impact.Projects,
 		Baseline:           resolved.Ref,
 		BaselineSource:     resolved.Source,
@@ -727,11 +845,13 @@ func ResolveImpactedBaselineDetailed(ws *Workspace, explicit string) (git.Resolv
 
 // runtimeCandidates lists the extensions a selection compares with the diff
 // base's: those whose runtime fired an extension-consumer edge in the first
-// walk (ImpactTrace.RuntimeEdges), minus the seeds, which are never cut off.
+// walk (ImpactTrace.RuntimeEdges), minus the seeds, which are never cut off,
+// but for a seed only moved pins claimed (model.PinOnlySeeds).
 func runtimeCandidates(impact model.ImpactResult) []string {
 	candidates := make([]string, 0, len(impact.Trace.RuntimeEdges))
+	pinOnly := model.PinOnlySeeds(impact.Trace.Seeds)
 	for _, id := range impact.Trace.RuntimeEdges {
-		if _, seeded := impact.Trace.Seeds[id]; !seeded {
+		if _, seeded := impact.Trace.Seeds[id]; !seeded || pinOnly[id] {
 			candidates = append(candidates, id)
 		}
 	}

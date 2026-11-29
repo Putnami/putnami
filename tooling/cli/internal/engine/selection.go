@@ -17,6 +17,7 @@ import (
 	internalextension "go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/publication"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
@@ -103,6 +104,21 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				}
 				return scheduler.CompareExtensionRuntimes(ctx, ws, extensions, candidates, diffBase)
 			},
+			// A moved extension pin re-keys the tasks whose implementation
+			// digest moved with it (CLI ADR 0140). A request a runner provider
+			// executes runs on the runner's platform, whose archives this
+			// machine does not compare: each moved pin selects every task.
+			ComparePins: func(diffBase string) []workspace.PinComparison {
+				ctx := req.selectionCtx
+				if ctx == nil {
+					ctx = context.Background()
+				}
+				movement := func(ext *extension.ExtensionDescription, baseDir string) (bool, []string, error) {
+					return cachekey.PinMovement(ws.Root, ext, baseDir, nil)
+				}
+				return workspace.CompareExtensionPins(ctx, ws, extensions, diffBase, req.runnerProvider != nil,
+					workspace.AdmitPinnedArchive(ws), movement)
+			},
 		})
 		switch {
 		case err != nil && impactedFailureEndsRun(req, ws.Root, err):
@@ -142,7 +158,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			req.selectionEvidence.taskScopes = selection.TaskScopes()
 			// The base line itself is a statement, not a diagnostic: only a
 			// fallback tier's warning joins the diagnostics.
-			notes := []string{selection.UnownedRootFilesExplanation(), selection.RunWrittenFilesExplanation(), selection.RuntimeComparisonsExplanation()}
+			notes := []string{selection.UnownedRootFilesExplanation(), selection.RunWrittenFilesExplanation(), selection.RuntimeComparisonsExplanation(), selection.PinComparisonsExplanation()}
 			if selection.BaselineIsFallback() {
 				notes = append([]string{selection.BaselineExplanation()}, notes...)
 			}
@@ -169,6 +185,9 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				// A selection the runtime comparison shrank says so: each
 				// extension whose consumers it left out, and each it kept.
 				if note := selection.RuntimeComparisonsExplanation(); note != "" {
+					iox.Fprintln(req.stdout(), note)
+				}
+				if note := selection.PinComparisonsExplanation(); note != "" {
 					iox.Fprintln(req.stdout(), note)
 				}
 				// The other direction — a selection that is too LARGE — is
