@@ -29,6 +29,7 @@ import { ApiConfig, type ApiConfigExtras } from './api.config';
 import { applyPrefix } from './api.utils';
 import { generateApiLoader, resolveApiModule } from './api-codegen';
 import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot';
+import { MissingGeneratedRoutesError } from '../bundled/missing-routes';
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
 import type { DiscoveredRoute } from './discovered-route.type';
 import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
@@ -775,6 +776,12 @@ export class ApiPlugin implements Plugin {
       this.preloadedModule !== undefined || this.scansRoutes
         ? await resolveApiModule(this.preloadedModule, this.apiLoaderPath, this._scanPath, this.loaderKey(app))
         : undefined;
+
+    // A route folder that exists with no loader for it would start and answer
+    // none of its routes: fail now and name the command that writes the loader.
+    if (!routeLoaders && this._scanPath && this.apiLoaderPath && fileExists(this._scanPath)) {
+      throw new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath);
+    }
 
     if (routeLoaders) {
       for (const loadedPlugin of Object.values(routeLoaders)) {

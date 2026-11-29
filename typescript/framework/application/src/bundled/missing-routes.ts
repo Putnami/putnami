@@ -1,0 +1,27 @@
+import { getProjectRoot, relativePath } from '@putnami/utils';
+
+/** The command that writes a project's generated route loaders without the Putnami CLI. */
+export const GENERATE_COMMAND = 'bun run putnami-generate';
+
+/**
+ * Raised at start when a scanned route folder exists but its generated loader
+ * does not: the application would otherwise start and answer none of those
+ * routes. The message names the command that writes the loader.
+ */
+export class MissingGeneratedRoutesError extends Error {
+  override readonly name = 'MissingGeneratedRoutesError';
+
+  constructor(
+    readonly kind: 'api' | 'react',
+    readonly scanPath: string,
+    readonly loaderPath: string,
+  ) {
+    const root = getProjectRoot();
+    const scan = relativePath(root, scanPath) || '.';
+    const loader = relativePath(root, loaderPath);
+    super(
+      `the ${kind === 'api' ? 'API' : 'page'} routes of ${scan} are not generated (${loader} is missing): ` +
+        `run \`${GENERATE_COMMAND}\` in the project, or serve it with \`bun run putnami-dev\` or \`putnami serve\`, then start again`,
+    );
+  }
+}

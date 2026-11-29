@@ -1,6 +1,7 @@
 import {
   HttpPlugin,
   loadRegisteredModule,
+  MissingGeneratedRoutesError,
   type Module,
   type Plugin,
   PutnamiConfig,
@@ -53,11 +54,15 @@ export class ReactPlugin implements Plugin {
    */
   private preloadedModule?: Record<string, unknown>;
 
+  /** The page folder this plugin serves, absolute; none when `scanRoots` names several. */
+  private readonly scanDir: string | undefined;
+
   constructor(config: ReactPluginConfig & PutnamiReactConfigExtras) {
     const projectRoot = getProjectRoot();
     const relativeScanDir = relativePath(projectRoot, config.scanPath || joinPath(projectRoot, 'src', 'app'));
     // Use absolute path for .gen directory to avoid cwd-dependent relative path resolution
     const genScanDir = joinPath(projectRoot, '.gen', relativeScanDir);
+    this.scanDir = config.scanRoots?.length ? undefined : joinPath(projectRoot, relativeScanDir);
     this.reactApplicationPath = joinPath(genScanDir, '.react-application.gen.tsx');
     this.preloadedModule = config.preloadedModule;
   }
@@ -87,6 +92,10 @@ export class ReactPlugin implements Plugin {
 
         log?.(`ReactPlugin.warmup: importing from ${importPath}`);
         routeLoaders = await import(importPath);
+      } else if (this.scanDir && fileExists(this.scanDir)) {
+        // A page folder with no generated loader would start and answer none
+        // of its pages: fail now and name the command that writes the loader.
+        throw new MissingGeneratedRoutesError('react', this.scanDir, this.reactApplicationPath);
       } else {
         log?.('ReactPlugin.warmup: No reactApplicationPath or file does not exist, skipping');
       }
