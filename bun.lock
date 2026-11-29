@@ -61,6 +61,28 @@
         "shiki": "^3.21.0",
       },
     },
+    "typescript/create": {
+      "name": "@putnami/create",
+      "version": "0.0.0",
+      "bin": {
+        "create": "./bin/create.ts",
+      },
+      "devDependencies": {
+        "@putnami/spectest": "workspace:*",
+      },
+      "peerDependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/runtime": "workspace:*",
+        "@putnami/ui": "workspace:*",
+        "@putnami/web": "workspace:*",
+      },
+      "optionalPeers": [
+        "@putnami/application",
+        "@putnami/runtime",
+        "@putnami/ui",
+        "@putnami/web",
+      ],
+    },
     "typescript/doc-examples": {
       "name": "@putnami/typescript-doc-examples",
       "version": "0.0.0",
@@ -71,6 +93,7 @@
         "@putnami/client": "workspace:*",
         "@putnami/cloud": "workspace:*",
         "@putnami/codehost-protocol": "workspace:*",
+        "@putnami/create": "workspace:*",
         "@putnami/database": "workspace:*",
         "@putnami/document": "workspace:*",
         "@putnami/events": "workspace:*",
@@ -447,6 +470,7 @@
         "react-dom": "^19.2.3",
       },
       "devDependencies": {
+        "@types/bun": "^1.4.0",
         "@types/react": "^19.2.3",
         "@types/react-dom": "^19.2.3",
       },
@@ -588,6 +612,8 @@
     "@putnami/cloud": ["@putnami/cloud@workspace:cloud/runtime/typescript"],
 
     "@putnami/codehost-protocol": ["@putnami/codehost-protocol@workspace:typescript/framework/codehost-protocol"],
+
+    "@putnami/create": ["@putnami/create@workspace:typescript/create"],
 
     "@putnami/database": ["@putnami/database@workspace:typescript/framework/database"],
 

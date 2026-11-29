@@ -1,0 +1,55 @@
+{
+  "name": "@putnami/create",
+  "version": "0.0.0",
+  "description": "Creates a Putnami TypeScript server or web application with bun create @putnami",
+  "keywords": [
+    "bun-create",
+    "create",
+    "scaffold",
+    "template",
+    "putnami"
+  ],
+  "homepage": "https://putnami.dev",
+  "bugs": {
+    "url": "https://github.com/Putnami/putnami/issues"
+  },
+  "license": "FSL-1.1-MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Putnami/putnami.git",
+    "directory": "typescript/create"
+  },
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts"
+    }
+  },
+  "bin": {
+    "create": "./bin/create.ts"
+  },
+  "peerDependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/runtime": "workspace:*",
+    "@putnami/ui": "workspace:*",
+    "@putnami/web": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@putnami/application": {
+      "optional": true
+    },
+    "@putnami/runtime": {
+      "optional": true
+    },
+    "@putnami/ui": {
+      "optional": true
+    },
+    "@putnami/web": {
+      "optional": true
+    }
+  },
+  "private": false,
+  "devDependencies": {
+    "@putnami/spectest": "workspace:*"
+  }
+}

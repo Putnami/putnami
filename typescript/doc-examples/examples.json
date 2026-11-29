@@ -11,7 +11,9 @@
     "tooling/observe/doc/**/*.md",
     "typescript/framework/*/README.md",
     "typescript/extension/README.md",
-    "tooling/extension-sdk/doc/**/*.md"
+    "tooling/extension-sdk/doc/**/*.md",
+    "typescript/create/AI.md",
+    "typescript/create/README.md"
   ],
   "exclude": ["**/adr/**"]
 }

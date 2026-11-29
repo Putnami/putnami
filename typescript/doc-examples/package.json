@@ -10,6 +10,7 @@
     "@putnami/client": "workspace:*",
     "@putnami/cloud": "workspace:*",
     "@putnami/codehost-protocol": "workspace:*",
+    "@putnami/create": "workspace:*",
     "@putnami/database": "workspace:*",
     "@putnami/document": "workspace:*",
     "@putnami/events": "workspace:*",

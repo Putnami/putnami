@@ -351,6 +351,23 @@ protocols and the extension SDK need.
 |---|---|---|
 | `/tooling/dev` | Development verb vocabulary | `tooling` |
 
+### bun create package
+
+**Why excluded:** `@putnami/create` is a new project. It is the package
+`bun create @putnami` runs: it renders the TypeScript server and web templates
+into a directory outside any workspace, pinned to the framework versions it
+was published with. A new project starts excluded (rule 4), and no review has
+yet named the domain that owns creating a project; the templates it renders
+stay template inputs.
+
+**What would change it:** a review that states which domain carries project
+creation for both `putnami projects create` and `bun create`, with the exact
+cross-domain permissions its read of the templates needs.
+
+| Project | Class | Owner |
+|---|---|---|
+| `/typescript/create` | bun create package | `extension-providers` |
+
 ### Evidence report readers
 
 **Why excluded:** `go.putnami.dev/evidence/readers` is a new project. It reads the

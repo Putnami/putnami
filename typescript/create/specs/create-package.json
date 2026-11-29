@@ -1,0 +1,37 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/create-package",
+  "outcomes": [
+    "From an empty directory with only Bun, bun create @putnami <directory> creates a server or a web application that installs from the npm registry and runs bun dev, bun test and bun run build",
+    "putnami projects create and bun create @putnami render the same committed templates, so a template change reaches both without a second copy"
+  ],
+  "nonGoals": [
+    "The dev, test and build runners the rendered scripts call, which @putnami/application owns",
+    "What a template contains and the promises it makes, which each template's own feature owns",
+    "Publishing to npmjs before a release: a main build publishes to the canary channel of npm.putnami.dev, and npmjs receives the package at the next release tag"
+  ],
+  "requirements": [
+    {
+      "id": "renders-the-template-sources",
+      "text": "@putnami/create renders typescript-server and typescript-web from the committed template directories under the CLI render rules: a .template file is substituted and loses its suffix, __module__ takes the project module, the manifest and the root entries an archive leaves out are skipped, and the rest is copied, except tsconfig.json, which becomes the TypeScript extension config. The package reads both when it is built, so it holds them."
+    },
+    {
+      "id": "pins-the-framework-it-ships-with",
+      "text": "A rendered package.json names each @putnami/* dependency at the exact version the published @putnami/create pins in its optional peer dependencies, which the release set fills, and keeps no catalog: or workspace: specifier. Each framework package a template names is one of those pins, and a framework package the template names and the create package does not pin fails the render before a file is written."
+    },
+    {
+      "id": "the-published-bin-runs-without-the-workspace",
+      "text": "The bin, transpiled as the npm package job transpiles it, creates a project from a directory outside any workspace, reading its pinned versions from the package.json of the installed package."
+    },
+    {
+      "id": "a-create-never-overwrites",
+      "text": "The command refuses a target directory that exists and is not empty, and a project name that is not a valid npm package name, and names the fix; it writes nothing in either case."
+    },
+    {
+      "id": "a-registry-scopes-the-framework-packages",
+      "text": "With --registry <url>, the project receives a bunfig.toml that resolves the @putnami scope from that registry, so a project created from a canary installs the same channel; without it, the project resolves @putnami from the default registry."
+    }
+  ],
+  "decisions": ["tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md"]
+}

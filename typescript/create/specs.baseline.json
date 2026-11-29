@@ -1,0 +1,11 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
+  "protocolVersion": 2,
+  "executableRequirements": [
+    "typescript/create-package#a-create-never-overwrites",
+    "typescript/create-package#a-registry-scopes-the-framework-packages",
+    "typescript/create-package#pins-the-framework-it-ships-with",
+    "typescript/create-package#renders-the-template-sources",
+    "typescript/create-package#the-published-bin-runs-without-the-workspace"
+  ]
+}

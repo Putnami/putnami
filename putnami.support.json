@@ -68,6 +68,11 @@
       "parity": "unsupported"
     },
     {
+      "id": "@putnami/create",
+      "kind": "package",
+      "status": "preview"
+    },
+    {
       "id": "@putnami/dart",
       "kind": "package",
       "status": "experimental",

@@ -56,6 +56,38 @@ putnami deps install
 putnami test ui
 ```
 
+## With Bun alone
+
+Without the Putnami CLI or a workspace, `bun create` starts the same web or
+API project from the same templates:
+
+```bash
+bun create @putnami web                     # a React SSR application
+bun create @putnami api --template server   # an HTTP API service
+cd web
+bun install
+bun dev
+```
+
+`bun create @putnami` runs the package `@putnami/create`. The project it creates
+pins each `@putnami/*` package to the release that package shipped with, and
+runs `bun dev`, `bun test` and `bun run build` with Bun alone. Its `AGENTS.md`
+points an agent at each package's `node_modules/@putnami/<package>/AI.md`.
+
+npmjs receives `@putnami/create` at each release. Every build of `main`
+publishes it to the `canary` dist-tag of `https://npm.putnami.dev`, which serves
+the `@putnami` scope only: to try the canary, map the scope in
+`~/.bunfig.toml`, then pass the registry to the project.
+
+```toml
+[install.scopes]
+"@putnami" = "https://npm.putnami.dev"
+```
+
+```bash
+bunx @putnami/create@canary web --registry https://npm.putnami.dev
+```
+
 ## What to look at first
 
 Start with the project shape, then add framework depth only when the app needs it:

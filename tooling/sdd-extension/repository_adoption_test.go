@@ -70,9 +70,9 @@ var declaredDomains = []string{
 // excluded the same way: no repository project links it from the workspace,
 // and no existing domain owns the hosted platform's wire contracts. The Cloud
 // CLI extension and its generated service clients follow the same rule. The
-// development verb vocabulary and the evidence report readers are new projects,
-// and a new project starts excluded until a review names the domain that owns
-// its authority.
+// development verb vocabulary, the evidence report readers and the bun create
+// package are new projects, and a new project starts excluded until a review
+// names the domain that owns its authority.
 var excludedProjects = map[string]string{
 	"/cloud/extension":                                     reasonCloudCLIExtension,
 	"/cloud/clients/agency-api":                            reasonCloudCLIClient,
@@ -166,6 +166,7 @@ var excludedProjects = map[string]string{
 	"/typescript/templates/proof":                          reasonTemplateProof,
 	"/typescript/doc-examples":                             reasonDocExamples,
 	"/typescript/dx-bench":                                 reasonMeasurementTool,
+	"/typescript/create":                                   reasonProjectCreator,
 	"/typescript/templates/typescript-library":             reasonTemplate,
 	"/typescript/templates/typescript-server":              reasonTemplate,
 	"/typescript/templates/typescript-web":                 reasonTemplate,
@@ -188,6 +189,7 @@ const (
 	reasonCloudCLIClient          = "generated client: produced by @putnami/clientgen from the published Cloud CLI schema, consumed only by the Cloud CLI extension, owned by cloud"
 	reasonDevelopmentVocabulary   = "development verb vocabulary: the @putnami/dev extension, a new project that stays outside the frontier until a review names the domain that owns the vocabulary, owned by tooling"
 	reasonStackExtension          = "stack core and stack extensions: the @putnami/stacks library and the @putnami/rust, @putnami/php, @putnami/dotnet, @putnami/dart, @putnami/java, @putnami/swift, @putnami/ruby, @putnami/pants, @putnami/bazel, @putnami/moon and @putnami/turbo extensions built on it, new projects that stay outside the frontier until a review names the domain that owns running a stack Putnami has no full extension for, owned by tooling"
+	reasonProjectCreator          = "bun create package: @putnami/create renders the TypeScript templates outside a workspace, a new project that stays outside the frontier until a review names the domain that owns creating a project, owned by the language vertical"
 	reasonEvidenceReaders         = "evidence report readers: the go.putnami.dev/evidence/readers library, a new project that stays outside the frontier until a review names the domain that owns the reading of CI test and coverage reports, owned by tooling"
 )
 

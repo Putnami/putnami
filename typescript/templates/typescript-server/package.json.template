@@ -12,5 +12,8 @@
   "dependencies": {
     "@putnami/application": "catalog:",
     "@putnami/runtime": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0"
   }
 }

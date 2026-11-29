@@ -7,6 +7,7 @@ Use this page to get the CLI and workspace in place. If you already know the lan
 | You want to build... | Start here |
 |----------------------|------------|
 | React SSR, API routes, or a TypeScript library | [TypeScript getting started](/docs/frameworks/typescript/getting-started) |
+| A TypeScript web app or API service with Bun alone, no CLI | `bun create @putnami my-app`, from [TypeScript getting started](/docs/frameworks/typescript/getting-started#with-bun-alone) |
 | A Go service or Go library | [Go getting started](/docs/frameworks/go/getting-started) |
 | An experimental Python service, library, or data workload | [Python getting started](/docs/frameworks/python/getting-started) |
 | Putnami on a repository your team already has, from its CI to its pull requests | [Start from an existing repository](/docs/getting-started/existing-repository) |

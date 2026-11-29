@@ -1,0 +1,75 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-features.json",
+  "protocolVersion": 2,
+  "namespace": "typescript",
+  "features": [
+    {
+      "id": "typescript/create-package",
+      "type": "feature",
+      "name": "bun create for Putnami TypeScript applications",
+      "outcome": "From an empty directory with only Bun, bun create @putnami creates a server or a web application from the templates putnami projects create renders, pinned to the framework it was published with",
+      "owner": "typescript",
+      "target": "coded",
+      "relations": [
+        {
+          "kind": "parent",
+          "target": "tooling/project-scaffolding"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "renders-the-template-sources",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-template-file-is-rendered-by-the-cli-rules",
+              "the-root-exclusions-match-the-template-protocol"
+            ]
+          }
+        },
+        {
+          "id": "pins-the-framework-it-ships-with",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "catalog-specifiers-resolve-to-the-pinned-versions",
+              "an-unpinned-framework-package-fails-the-render",
+              "every-template-framework-package-is-pinned"
+            ]
+          }
+        },
+        {
+          "id": "the-published-bin-runs-without-the-workspace",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-transpiled-bin-creates-a-project-outside-the-workspace"]
+          }
+        },
+        {
+          "id": "a-create-never-overwrites",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-non-empty-directory-is-refused", "an-invalid-name-is-refused"]
+          }
+        },
+        {
+          "id": "a-registry-scopes-the-framework-packages",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-registry-option-writes-the-putnami-scope"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/create",
+  "visibility": "public",
+  "type": "library",
+  "tags": ["ts"],
+  "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
+  "dependencies": ["/typescript/templates/typescript-server", "/typescript/templates/typescript-web"],
+  "options": {
+    "/typescript/extension": {
+      "filePatterns": [
+        "../templates/typescript-server/**",
+        "../templates/typescript-web/**",
+        "../../protocols/template/template.go",
+        "../extension/config/tsconfig.json",
+        "../doc/framework/00-getting-started.md"
+      ]
+    },
+    "package": {
+      "npm": true
+    },
+    "publish": {
+      "npm": true
+    },
+    "sdd": {
+      "verification": {
+        "specs": "enforce"
+      }
+    }
+  }
+}
