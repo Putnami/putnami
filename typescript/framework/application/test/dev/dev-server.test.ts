@@ -196,6 +196,91 @@ describe('DevServer', () => {
     },
   );
 
+  specTest(
+    'restarts at once on a content edit, without generating first',
+    { ...SPEC, check: 'a-content-edit-restarts-before-generating' },
+    async () => {
+      const project = makeProject();
+      const port = await freePort();
+      server = new DevServer({ projectRoot: project, port, log: () => undefined });
+      await server.start();
+      await waitFor(
+        async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+        'the first answer',
+      );
+
+      const edited = nextCycle(server);
+      writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), routeModule("{ hello: 'edited' }"));
+      const cycle = await edited;
+      expect(cycle).toMatchObject({ ok: true, kind: 'restart' });
+      const res = await waitFor(async () => {
+        const got = await answer(`http://127.0.0.1:${port}/hello`);
+        return got?.text.includes('edited') ? got : undefined;
+      }, 'the edited answer');
+      expect(JSON.parse(res.text)).toEqual({ hello: 'edited' });
+    },
+  );
+
+  it('restarts once more when a content edit changes a generated file', async () => {
+    const project = makeProject();
+    mkdirSync(join(project, 'src', 'api', 'items'));
+    const items = join(project, 'src', 'api', 'items', 'route.ts');
+    const get = 'export const GET = endpoint(() => ({ items: [] }));\n';
+    writeFileSync(items, `import { endpoint } from '@putnami/application';\n${get}`);
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    await waitFor(
+      async () => ((await answer(`http://127.0.0.1:${port}/items`))?.status === 200 ? true : undefined),
+      'the first answer',
+    );
+
+    // A second method changes the route inventory the generate step writes.
+    const edited = nextCycle(server);
+    writeFileSync(
+      items,
+      `import { endpoint } from '@putnami/application';\n${get}export const POST = endpoint(() => ({ created: true }));\n`,
+    );
+    expect(await edited).toMatchObject({ ok: true, kind: 'restart-regenerated' });
+    await waitFor(async () => {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/items`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(2000),
+        });
+        return res.status === 200 ? true : undefined;
+      } catch {
+        return undefined;
+      }
+    }, 'the added method');
+  });
+
+  it('generates first again after a content edit whose generation failed', async () => {
+    const project = makeProject();
+    const port = await freePort();
+    const lines: string[] = [];
+    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    await server.start();
+    await waitFor(
+      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+      'the first answer',
+    );
+
+    const hello = join(project, 'src', 'api', 'hello', 'get.ts');
+    const broken = nextCycle(server);
+    writeFileSync(hello, 'export default endpoint(\n');
+    expect(await broken).toMatchObject({ ok: false, kind: 'restart' });
+    expect(lines.some((line) => line.includes('the server runs on the previous generated files'))).toBe(true);
+
+    const fixed = nextCycle(server);
+    writeFileSync(hello, routeModule("{ hello: 'fixed' }"));
+    expect(await fixed).toMatchObject({ ok: true, kind: 'generate' });
+    await waitFor(async () => {
+      const got = await answer(`http://127.0.0.1:${port}/hello`);
+      return got?.text.includes('fixed') ? true : undefined;
+    }, 'the fixed answer');
+  });
+
   it('reports a failed first generation and serves nothing', async () => {
     const project = makeProject();
     writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), 'export default endpoint(\n');
