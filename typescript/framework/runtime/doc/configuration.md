@@ -537,6 +537,60 @@ const service = new ConfigService([vaultSource, ...getDefaultSources()]);
 6. **Use multi-datasource**: Reuse config definitions for similar configurations
 7. **Cache awareness**: Configs are cached, so changes require restart or `resetConfigLoader()`
 
+## Raw section access
+
+`useRawConfigSection(path)` reads a section of the merged config tree without
+schema validation — the escape hatch for contracts whose shape a field schema
+cannot express, such as the managed binding documents a deploy target merges
+into the `database`/`storage` sections (keyed by arbitrary logical names and
+validated by their own protocol parsers). It honors the active `ConfigService`
+(container-scoped sources) and returns `undefined` when the path is absent or
+not an object. Typed operator-facing config should keep using `Config()` +
+`useConfig()`.
+
+`configRevision()` changes whenever that tree may change (`resetConfigLoader()`,
+`ConfigService.invalidate()`, another active `ConfigService`): a value derived
+from config once and reused per request compares the revision it was derived
+under with the current one instead of reading config again.
+
+## Fresh read
+
+`readConfig(definition, params?)` loads and validates a definition from its
+sources on each call — those of the active `ConfigService` (`service.read()`),
+or the default sources without one — and neither reads nor fills the caches
+`useConfig()` keeps. A long-running process calls it on a period to apply a
+setting without a restart, as the telemetry plugin does for `telemetry.traces`
+every 30 seconds. A source that keeps its first load for the process, such as
+`CONFIG_DATA`, answers the same on every call. A Putnami Cloud remote source
+answers the same until `CONFIG_SERVER_REFRESH` sets a refresh period; then a
+read after the period starts a background fetch, and a later read shows its
+values. Each call reads every file again, so never call
+it on a request path.
+
+## Client / Browser build
+
+The client entrypoint (`src/index.browser.ts`, used via the package `browser`
+export condition) ships browser-safe **stubs** for server-only facilities. The
+browser bundle has no `AsyncLocalStorage` request context or config sources —
+no YAML files, no `CONFIG_DATA`, no remote resolution, and no `Env()` lookups:
+
+- `tryContext()` returns `undefined`; request context exists only in the server
+  runtime backed by Node's `AsyncLocalStorage`.
+- `useConfig` applies the schema's `Default()` values (and merges any
+  `confInit` overrides on top) so typed reads are not `undefined`, but it does
+  **not** run validation and never throws on missing required fields. Fields
+  with neither a `Default()` nor a `confInit` value stay absent.
+- `getEnv()` always returns `'browser'`.
+- `resetConfigLoader()` is a no-op (there is no client-side config cache).
+
+These stubs exist because the listed facilities have a meaningful client
+semantic, not as a containment device. Server-only APIs with **no** browser
+counterpart (`useContext`, `runInContext`, `useLogger`, ...) deliberately have
+no stub: they stay off the browser entry, and the packaging tooling keeps them
+out of browser-reachable chunks by transpiling browser-condition entrypoints in
+their own build graph. Do not add a stub to make an accidental client import
+link — fix the import.
+
 ## Troubleshooting
 
 ### Config Not Found

@@ -2,6 +2,8 @@
 
 You will build an HTTP API in TypeScript that stores items in Postgres, test it against a real database, and run it as a Docker image.
 
+Steps 2 to 5 are the persistence quick start of `@putnami/database`: a table, its repository, its migration, the SQL plugin and the routes that use them.
+
 ## Where the docs are
 
 - On putnami.dev: [API](/docs/frameworks/typescript/api), [Persistence](/docs/frameworks/typescript/persistence), [Testing](/docs/frameworks/typescript/testing), [Configuration](/docs/frameworks/typescript/configuration) and [Publish & Docker](/docs/frameworks/typescript/extension/publish-and-docker).
@@ -77,7 +79,7 @@ export const app = () =>
   application().use(http()).use(logger()).use(sql({ autoApply: true })).use(itemsMigrations).use(api());
 ```
 
-The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. `putnami serve api` starts no database: give it one there.
+The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. `putnami serve api` starts no database: run a Postgres server and point `DATABASE_URL` at it.
 
 ### 5) Add the routes
 

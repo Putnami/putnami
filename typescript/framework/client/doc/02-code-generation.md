@@ -472,3 +472,13 @@ class with a duplicated member.
 - **Out of scope:** Generating clients from external specs (Swagger 2.0, gRPC reflection) — an external contract is inventoried and adapted by hand, never generated from a contract Putnami does not own
 - **Dependencies:** The provider requires the `openapi()` plugin and commits its contract as `schema/openapi.json`; the client project requires `generatedFrom`
 - **Extension points:** Use `generateTypeScriptClient()` directly with a custom `SpecIR`, or `generateClient()` with a contract file; the Go emitter lives in `go.putnami.dev/api`
+
+## Opaque JSON
+
+A provider value declared `{"x-putnami-json": "any"}` is typed `unknown`, and a
+free-form object (`{type: object, additionalProperties: true}`) is
+`Record<string, unknown>`. The codec carries them as plain JSON values: an
+integer outside the safe range is a `bigint` and is written back as the same
+digits, and an explicit `null` stays apart from an absent member. A `Date`, a
+`Map`, a class instance, `NaN` or a cycle is refused instead of encoded. Opaque
+JSON is never a parameter and never travels over Connect.

@@ -32,3 +32,9 @@ To check a new document, add its path or a glob that matches it to
 `examples.json`, and a test `filePatterns` entry of `putnami.json` that covers
 it: the declared inputs decide when the check runs again, and the test fails
 when a checked document is not one of them.
+
+`test/ai-md.test.ts` holds each `typescript/framework/*/AI.md` to a quick
+reference: at most 12 KB, opening, after a preamble of at most 1 KB, with a
+`## Methods` section that holds its method table. Content
+for framework authors goes to the package's `doc/contributing/`, the rest of
+the reference to its `doc/`.

@@ -598,6 +598,35 @@ Reading the second table as the inverse of the first reports a missing route as 
 missing resource. The provider therefore names its own code from the status it
 raised, and ships the status the specification pairs with that code.
 
+Facts to rely on, each held by that corpus:
+
+- An error names one of the **sixteen lower-case codes** — `not_found`, not `NOT_FOUND` — under the
+  HTTP status the specification pairs with it, with `Content-Type: application/json`.
+- The stable framework code, the REST status and the declared `details` member ride in a
+  `putnami.client.v1.FrameworkError` **detail** (binary protobuf, unpadded base64), so a declared
+  error narrows to its generated type without overloading `code`. See ADR 0003.
+- A validation failure also carries a real `google.rpc.BadRequest`; a detail always has a `value`.
+- Streaming uses `application/connect+{json,proto}` — *not* `application/connect+streaming+…`, and
+  not the bare unary types. A response stream ends with **exactly one** `EndStreamResponse`; a
+  request stream is enveloped too, and must never set the end-stream bit.
+- The deadline header is `Connect-Timeout-Ms` (whole milliseconds). `grpc-timeout` is still read,
+  because gRPC-Web shares the route.
+- Per-message compression on a stream is declared with `Connect-Content-Encoding`, and a stream
+  compresses only for a caller that names gzip in `Connect-Accept-Encoding`.
+- Client and bidirectional streams ride Connect over **HTTP/2** only. The server accepts cleartext
+  HTTP/2 with prior knowledge on its one port (`http({ http2: false })` turns it off). A request is
+  read as HTTP/1.1 when it has no body or carries `Content-Length`, `Transfer-Encoding` or a
+  connection-specific header; such a request, or a non-Connect media type, gets `unimplemented`.
+- On such a stream the first request envelope carries `params` and `query`, validated against the
+  declared schemas; each envelope's `body` is one `ctx.messages()` value. A client stream answers its
+  returned value; a bidirectional stream answers each `ctx.send()`, then its returned value if any.
+- The endpoint's declared `resilience.stream` budgets apply, resolved as for a first-party WebSocket
+  stream (floors 30 s idle / 1 MiB without a contract): past `maxFrameBytes` → `resource_exhausted`,
+  no message either way for `idleTimeoutMs` → `deadline_exceeded`, 16 MiB of unread answers →
+  `resource_exhausted`. A caller reset makes `ctx.messages()` throw `canceled` (the server waits three
+  event-loop turns for Bun's late abort before it reads an end as the caller's). An idle or deadline
+  stop ends the loop with `ctx.signal` aborted: check it before committing.
+
 ### Unknown field handling
 
 The binary codec **silently skips** unknown fields during decoding. When a client sends a message with fields the server doesn't recognize (e.g., a newer client with an updated schema), those fields are consumed correctly based on their wire type and discarded. Remaining known fields continue to decode normally.
