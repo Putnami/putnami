@@ -206,11 +206,12 @@ func RunHooks(workspaceRoot, projectPath, projectName, hookKind, mode, bunBin st
 	// loop below serves a framework release that does not ship the runner,
 	// and says so once.
 	if hookKind == HookPreBuild && len(hooks) > 0 && hookConfig == nil {
-		if runner := locateRunner(workspaceRoot, projectPath, hooks); runner != "" {
+		runner, candidate := locateRunner(hooks)
+		if runner != "" {
 			return runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bunBin, debug, hooks, logs)
 		}
 		if logs != nil && slices.ContainsFunc(hooks, func(h discoveredHook) bool { return strings.HasPrefix(h.name, "@putnami/") }) {
-			logs("warn", runnerFallbackNotice(workspaceRoot, projectPath, hooks))
+			logs("warn", runnerFallbackNotice(candidate, len(hooks)))
 		}
 	}
 

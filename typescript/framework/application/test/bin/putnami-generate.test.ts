@@ -7,7 +7,7 @@
  * with a summary. @putnami/web runs the real framework hooks on a copy of a
  * sample (test/generate/standalone-generate.test.ts).
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -332,24 +332,89 @@ interface ParityHook {
   stdout: string;
   stderr?: string;
   exitCode?: number;
+  order?: number;
+  manifest?: string;
+  missing?: boolean;
+  link?: boolean;
+  sleepMs?: number;
+  timeoutMs?: number;
 }
 
 interface ParityCase {
   name: string;
+  packageJson?: string;
   hooks: ParityHook[];
   expect: {
     exports?: Record<string, string>;
     assets?: Record<string, string>;
     statuses?: string[];
     unavailable?: string[];
+    unavailablePrefixes?: string[];
     error?: string;
+    errorPrefix?: string;
+    order?: string[];
+    context?: Record<string, Record<string, unknown>>;
+    env?: Record<string, string>;
   };
 }
 
-/** The corpus the CLI's Go hook loop replays too (typescript/extension/internal/hooks/parity_test.go). */
+/** The corpus the CLI's Go hook loop replays too (typescript/extension/internal/hooks/parity_test.go); its description gives the schema. */
 const PARITY = JSON.parse(readFileSync(resolve(import.meta.dir, '../fixtures/hook-runner-parity.json'), 'utf8')) as {
   cases: ParityCase[];
 };
+
+function parityRoot(project: string, hook: ParityHook): string {
+  return hook.link
+    ? join(project, 'packages', hook.name.split('/').at(-1) ?? hook.name)
+    : join(project, 'node_modules', ...hook.name.split('/'));
+}
+
+function parityExpand(text: string, project: string, hooks: ParityHook[]): string {
+  let out = text;
+  for (const hook of hooks) out = out.replaceAll(`{root:${hook.name}}`, parityRoot(project, hook));
+  return out.replaceAll('{project}', project);
+}
+
+function writeParityProject(project: string, parity: ParityCase): void {
+  const dependencies: Record<string, string> = {};
+  mkdirSync(project, { recursive: true });
+  for (const hook of parity.hooks) {
+    dependencies[hook.name] = hook.link ? 'workspace:*' : '1.0.0';
+    if (hook.missing) continue;
+    const pkg = parityRoot(project, hook);
+    mkdirSync(join(pkg, 'bin'), { recursive: true });
+    const definition: Record<string, unknown> = { command: 'bun', args: ['run', '{extensionRoot}/bin/generate.ts'] };
+    if (hook.order !== undefined) definition['order'] = hook.order;
+    if (hook.timeoutMs !== undefined) definition['timeoutMs'] = hook.timeoutMs;
+    writeFileSync(
+      join(pkg, 'putnami.extension.json'),
+      hook.manifest ?? JSON.stringify({ hooks: { preBuild: definition } }),
+    );
+    writeFileSync(join(pkg, 'hook.json'), JSON.stringify(hook));
+    writeFileSync(
+      join(pkg, 'bin', 'generate.ts'),
+      [
+        "import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';",
+        "const hook = JSON.parse(readFileSync(new URL('../hook.json', import.meta.url), 'utf8'));",
+        "const contextPath = process.argv[process.argv.indexOf('--putnami-context') + 1];",
+        "const context = JSON.parse(readFileSync(contextPath, 'utf8'));",
+        "const env = Object.fromEntries(['PUTNAMI_PROJECT_ROOT', 'PUTNAMI_WORKSPACE_ROOT', 'PUTNAMI_PREBUILD_CONTEXT'].map((k) => [k, process.env[k]]));",
+        "writeFileSync(new URL('../seen.json', import.meta.url), JSON.stringify({ context, env }));",
+        "appendFileSync(context.projectRoot + '/order.log', hook.name + '\\n');",
+        'if (hook.sleepMs) await Bun.sleep(hook.sleepMs);',
+        'process.stdout.write(hook.stdout);',
+        "process.stderr.write(hook.stderr ?? '');",
+        'process.exitCode = hook.exitCode ?? 0;',
+      ].join('\n'),
+    );
+    if (hook.link) {
+      const link = join(project, 'node_modules', ...hook.name.split('/'));
+      mkdirSync(join(link, '..'), { recursive: true });
+      symlinkSync(pkg, link);
+    }
+  }
+  writeFileSync(join(project, 'package.json'), parity.packageJson ?? JSON.stringify({ name: 'app', dependencies }));
+}
 
 describe('putnami-generate reports what the CLI hook loop reports', () => {
   let root: string;
@@ -365,45 +430,54 @@ describe('putnami-generate reports what the CLI hook loop reports', () => {
   for (const parity of PARITY.cases) {
     it(parity.name, () => {
       const project = join(root, 'app');
-      const dependencies: Record<string, string> = {};
-      for (const hook of parity.hooks) {
-        const pkg = join(project, 'node_modules', ...hook.name.split('/'));
-        mkdirSync(join(pkg, 'bin'), { recursive: true });
-        dependencies[hook.name] = '1.0.0';
-        writeFileSync(
-          join(pkg, 'putnami.extension.json'),
-          JSON.stringify({ hooks: { preBuild: { command: 'bun', args: ['run', '{extensionRoot}/bin/generate.ts'] } } }),
-        );
-        writeFileSync(join(pkg, 'hook.json'), JSON.stringify(hook));
-        writeFileSync(
-          join(pkg, 'bin', 'generate.ts'),
-          [
-            "import { readFileSync } from 'node:fs';",
-            "const hook = JSON.parse(readFileSync(new URL('../hook.json', import.meta.url), 'utf8'));",
-            'process.stdout.write(hook.stdout);',
-            "process.stderr.write(hook.stderr ?? '');",
-            'process.exitCode = hook.exitCode ?? 0;',
-          ].join('\n'),
-        );
-      }
-      writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies }));
+      writeParityProject(project, parity);
+      const { expect: want } = parity;
 
-      const result = run(['--hooks-only', '--jsonl'], project);
+      const result = run(['--hooks-only', '--jsonl', '--project', project], root, { PUTNAMI_PROJECT_NAME: 'app' });
       const last = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}');
-      if (parity.expect.error !== undefined) {
+
+      if (want.order !== undefined) {
+        const logged = existsSync(join(project, 'order.log'))
+          ? readFileSync(join(project, 'order.log'), 'utf8').trim().split('\n').filter(Boolean)
+          : [];
+        expect(logged).toEqual(want.order);
+      }
+      for (const [hook, members] of Object.entries(want.context ?? {})) {
+        const hookDef = parity.hooks.find((h) => h.name === hook);
+        if (!hookDef) throw new Error(`no hook ${hook} in the case`);
+        const seen = JSON.parse(readFileSync(join(parityRoot(project, hookDef), 'seen.json'), 'utf8'));
+        for (const [key, value] of Object.entries(members)) {
+          expect(seen.context[key]).toEqual(
+            typeof value === 'string' ? parityExpand(value, project, parity.hooks) : value,
+          );
+        }
+        for (const [key, value] of Object.entries(want.env ?? {})) {
+          expect(seen.env[key]).toBe(parityExpand(value, project, parity.hooks));
+        }
+      }
+      if (want.error !== undefined || want.errorPrefix !== undefined) {
         expect(result.exitCode).toBe(1);
-        expect(last).toMatchObject({ type: 'error', message: parity.expect.error });
+        expect(last.type).toBe('error');
+        if (want.error !== undefined) expect(last.message).toBe(parityExpand(want.error, project, parity.hooks));
+        if (want.errorPrefix !== undefined) expect(last.message.startsWith(want.errorPrefix)).toBe(true);
         return;
       }
       expect(result.exitCode).toBe(0);
       expect(last.type).toBe('summary');
       expect(last.data).toMatchObject({
         protocol: 1,
-        exports: parity.expect.exports,
-        assets: parity.expect.assets,
-        statuses: parity.expect.statuses,
-        unavailable: parity.expect.unavailable,
+        exports: want.exports,
+        assets: want.assets,
+        statuses: want.statuses,
       });
-    });
+      if (want.unavailablePrefixes !== undefined) {
+        expect(last.data.unavailable).toHaveLength(want.unavailablePrefixes.length);
+        want.unavailablePrefixes.forEach((prefix, index) => {
+          expect(last.data.unavailable[index].startsWith(prefix)).toBe(true);
+        });
+      } else {
+        expect(last.data.unavailable).toEqual(want.unavailable);
+      }
+    }, 30_000);
   }
 });

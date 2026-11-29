@@ -53,7 +53,7 @@ export type GenerateMode = 'build' | 'test' | 'serve';
 interface HookDefinition {
   kind?: string;
   command?: string;
-  args?: string[];
+  args?: (string | null)[];
   cwd?: string;
   timeoutMs?: number;
   order?: number;
@@ -85,7 +85,8 @@ export interface RunHooksOptions {
   workspaceRoot: string;
   projectRoot: string;
   projectName?: string;
-  mode?: GenerateMode;
+  /** The mode each hook receives: build, test or serve, or the mode the CLI hands through. */
+  mode?: string;
   debug?: boolean;
   /** The Bun binary a hook whose command is `bun` runs with. */
   bunBin?: string;
@@ -273,7 +274,12 @@ function checkHookDefinition(kind: string, hook: unknown): void {
     }
   }
   const args = hook['args'];
-  if (args !== undefined && args !== null && !(Array.isArray(args) && args.every((arg) => typeof arg === 'string'))) {
+  // A null element decodes to an empty string, as the CLI decodes it.
+  if (
+    args !== undefined &&
+    args !== null &&
+    !(Array.isArray(args) && args.every((arg) => arg === null || typeof arg === 'string'))
+  ) {
     throw new Error(`hooks.${kind}.args is not an array of strings`);
   }
   for (const field of HOOK_INTEGER_FIELDS) {
@@ -470,12 +476,18 @@ function parseSummary(stdout: string): HookSummary {
       continue;
     }
     if (!isObject(event) || event['type'] !== 'summary') continue;
+    // Decoded as the CLI decodes it: a summary without data, or whose data or
+    // status has the wrong type, is malformed; data null reads as empty.
+    if (!('data' in event)) throw new Error('summary event has malformed data: unexpected end of JSON input');
     const data = event['data'];
-    if (data !== undefined && data !== null && !isObject(data)) {
+    if (data !== null && !isObject(data)) {
       throw new Error('summary event has malformed data: data is not an object');
     }
     const members = isObject(data) ? data : {};
     const status = members['status'];
+    if (status !== undefined && status !== null && typeof status !== 'string') {
+      throw new Error('summary event has malformed data: status is not a string');
+    }
     return {
       exports: stringMap(members['exports'], 'exports'),
       assets: stringMap(members['assets'], 'assets'),
@@ -638,8 +650,8 @@ async function invokeHook(options: RunHooksOptions, discovered: DiscoveredHook):
   const contextPath = join(tmpdir(), `putnami-hook-${randomBytes(8).toString('hex')}.json`);
   writeFileSync(contextPath, JSON.stringify(context), { mode: 0o600, flag: 'wx' });
   try {
-    const args = (discovered.hook.args ?? []).map((arg) =>
-      expandTemplates(arg, workspaceRoot, projectRoot, discovered.extensionRoot),
+    const args = (discovered.hook.args ?? []).map((arg: string | null) =>
+      expandTemplates(arg ?? '', workspaceRoot, projectRoot, discovered.extensionRoot),
     );
     args.push('--putnami-context', contextPath);
     const command =

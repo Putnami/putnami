@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,12 @@ import (
 // and a second extension, both declaring a preBuild hook, and returns the path
 // of the generate runner when withRunner ships it.
 func writeRunnerProject(t *testing.T, dir string, withRunner bool) string {
+	return writeRunnerProjectAt(t, dir, withRunner, 1)
+}
+
+// writeRunnerProjectAt is writeRunnerProject with the generate runner
+// protocol @putnami/application declares (0 declares none).
+func writeRunnerProjectAt(t *testing.T, dir string, withRunner bool, protocol int) string {
 	t.Helper()
 	manifest := `{"hooks":{"preBuild":{"kind":"command","command":"bun","args":["run","{extensionRoot}/bin/generate"]}}}`
 	for _, dep := range []string{"@putnami/application", "@putnami/web"} {
@@ -27,7 +34,11 @@ func writeRunnerProject(t *testing.T, dir string, withRunner bool) string {
 		}
 	}
 	appPkg := filepath.Join(dir, "node_modules", "@putnami", "application", "package.json")
-	if err := os.WriteFile(appPkg, []byte(`{"name":"@putnami/application","version":"0.5.0"}`), 0o644); err != nil {
+	appManifest := `{"name":"@putnami/application","version":"0.5.0"}`
+	if protocol != 0 {
+		appManifest = fmt.Sprintf(`{"name":"@putnami/application","version":"0.5.0","putnami":{"generateRunnerProtocol":%d}}`, protocol)
+	}
+	if err := os.WriteFile(appPkg, []byte(appManifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pkg := `{"name":"app","dependencies":{"@putnami/application":"1.0.0","@putnami/web":"1.0.0"}}`
@@ -163,8 +174,8 @@ func TestRunHooksPreBuild_AFrameworkWithoutTheRunnerRunsEachHook(t *testing.T) {
 	if calls != 2 || result.HookCount != 2 {
 		t.Fatalf("calls %d, hook count %d, want each of the 2 hooks run", calls, result.HookCount)
 	}
-	want := "warn: @putnami/application 0.5.0 ships no bin/putnami-generate.ts: the CLI runs the 2 preBuild hook(s) one by one instead of through putnami-generate; " +
-		"upgrade @putnami/application to run them as a project without the CLI runs them"
+	want := "warn: @putnami/application 0.5.0 declares generate runner protocol 1 but ships no bin/putnami-generate.ts: the CLI runs the 2 preBuild hook(s) one by one instead of through putnami-generate; " +
+		"install @putnami/application and @putnami/typescript from one release to run them as a project without the CLI runs them"
 	if !slices.Equal(logs, []string{want}) {
 		t.Fatalf("logs = %q, want the one fallback notice %q", logs, want)
 	}
@@ -184,22 +195,58 @@ func TestRunHooksPreBuild_HookConfigKeepsTheGoLoop(t *testing.T) {
 	}
 }
 
-func TestLocateRunner_FindsTheFrameworkUnderAHookPackage(t *testing.T) {
+func TestLocateRunner_FindsTheFrameworkAHookPackageResolves(t *testing.T) {
 	dir := t.TempDir()
-	web := filepath.Join(dir, "web")
-	runner := filepath.Join(web, "node_modules", "@putnami", "application", "bin", "putnami-generate.ts")
+	web := filepath.Join(dir, "pkgs", "web")
+	app := filepath.Join(dir, "node_modules", "@putnami", "application")
+	runner := filepath.Join(app, "bin", "putnami-generate.ts")
 	if err := os.MkdirAll(filepath.Dir(runner), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(runner, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := locateRunner(dir, filepath.Join(dir, "app"), []discoveredHook{{name: "@putnami/web", extensionRoot: web}})
-	if got != runner {
+	if err := os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"putnami":{"generateRunnerProtocol":1}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// From web's directory, Node resolves @putnami/application up the tree.
+	if got, _ := locateRunner([]discoveredHook{{name: "@putnami/web", extensionRoot: web}}); got != runner {
 		t.Fatalf("locateRunner = %q, want %q", got, runner)
 	}
-	if got := locateRunner(dir, filepath.Join(dir, "app"), nil); got != "" {
-		t.Fatalf("locateRunner without hooks = %q, want none", got)
+	// A copy no hook package reaches is not considered.
+	if got, candidate := locateRunner(nil); got != "" || candidate != nil {
+		t.Fatalf("locateRunner without hooks = %q, %+v, want none", got, candidate)
+	}
+}
+
+func TestRunHooksPreBuild_AnotherRunnerProtocolRunsTheGoLoopBeforeAnyHook(t *testing.T) {
+	for _, protocol := range []int{0, 2} {
+		dir := t.TempDir()
+		writeRunnerProjectAt(t, dir, true, protocol)
+		var calls int
+		withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
+			calls++
+			if slices.Contains(args, "--hooks-only") {
+				t.Fatalf("protocol %d: started the runner: %q", protocol, args)
+			}
+			return &exec.Result{Success: true, Stdout: `{"type":"summary","data":{"httpRoutes":{"v":1,"state":"complete"}}}` + "\n"}, nil
+		})
+		var logs []string
+		if _, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, func(level, message string) {
+			logs = append(logs, message)
+		}); err != nil {
+			t.Fatalf("protocol %d: RunHooks: %v", protocol, err)
+		}
+		if calls != 2 {
+			t.Fatalf("protocol %d: %d calls, want each hook run by the Go loop", protocol, calls)
+		}
+		want := map[int]string{
+			0: "@putnami/application 0.5.0 declares no generate runner protocol:",
+			2: "@putnami/application 0.5.0 declares generate runner protocol 2, and this extension reads protocol 1:",
+		}[protocol]
+		if len(logs) != 1 || !strings.HasPrefix(logs[0], want) {
+			t.Fatalf("protocol %d: logs = %q, want one notice starting %q", protocol, logs, want)
+		}
 	}
 }
 
@@ -208,7 +255,7 @@ func TestRunnerTimeout_SumsTheHookTimeouts(t *testing.T) {
 		{hook: &hookDefinition{TimeoutMs: 1000}},
 		{hook: &hookDefinition{}},
 	})
-	if want := runnerSlack + time.Second + defaultHookTimeout; got != want {
+	if want := runnerSlack + 2*runnerPipeWaitDelay + time.Second + defaultHookTimeout; got != want {
 		t.Fatalf("runnerTimeout = %v, want %v", got, want)
 	}
 }

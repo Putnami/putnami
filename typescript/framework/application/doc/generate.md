@@ -77,7 +77,7 @@ elsewhere gets the same code under other chunk names.
 | Option | Meaning |
 |---|---|
 | `--project <dir>` | Project directory. Default: the working directory. |
-| `--mode <mode>` | `build`, `test` or `serve`, passed to each hook. Default: `build`. |
+| `--mode <mode>` | `build`, `test` or `serve`, passed to each hook. Default: `build`. With `--hooks-only`, any mode, passed through as given. |
 | `--clear` | Remove `.gen/` before generating. |
 | `--debug` | Pass `debug` to each hook and print its debug logs. Without it, the command prints each hook's info, warn and error logs to stderr. |
 | `--jsonl` | Write hook protocol events (logs, then one `summary` or `error`) to stdout instead of text to stderr. |
@@ -92,7 +92,10 @@ The command exits with 0 on success, 1 when a hook fails or the routes are
 unavailable, and 2 on a usage error. With `--jsonl`, the last line is the
 `summary`, whose `data` carries `protocol` (1), `exports`, `assets`,
 `hookCount`, `statuses` and `unavailable`, or one `error` event. The CLI refuses
-a summary of another protocol.
+a summary of another protocol. The package declares the protocol it speaks in
+its `package.json`, `putnami.generateRunnerProtocol`, and the CLI reads it
+before it starts the command: a release that declares another protocol, or none,
+never runs, and the CLI runs the hooks itself, one by one, and warns once.
 
 A hook that outlives its `timeoutMs` (120 seconds by default) is killed and
 fails the run. Once a hook has exited, the command waits at most 5 seconds for

@@ -25,6 +25,9 @@
     "putnami-generate": "./bin/putnami-generate.ts",
     "putnami-application-config-extract": "./bin/config-extract.ts"
   },
+  "putnami": {
+    "generateRunnerProtocol": 1
+  },
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",

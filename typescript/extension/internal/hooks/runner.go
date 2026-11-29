@@ -25,6 +25,9 @@ const (
 	// runnerSlack is the time the runner may take beyond the sum of its
 	// hooks' own timeouts: its start, discovery and the summary.
 	runnerSlack = 30 * time.Second
+	// runnerPipeWaitDelay is how long the runner waits for a hook's output
+	// to close once the hook has exited (PIPE_WAIT_DELAY_MS in the runner).
+	runnerPipeWaitDelay = 5 * time.Second
 	// runnerProtocol is the version of the runner's flags and summary this
 	// extension reads (RUNNER_PROTOCOL in the runner).
 	runnerProtocol = 1
@@ -40,58 +43,103 @@ type runnerSummaryData struct {
 	Unavailable []string          `json:"unavailable"`
 }
 
-// locateRunner returns the generate runner of the @putnami/application the
-// project resolves, or "" when none ships it. It looks where the project's
-// own dependencies resolve from, then under each hook's package, where an
-// isolated linker installs the framework a hook depends on.
-func locateRunner(workspaceRoot, projectPath string, found []discoveredHook) string {
-	candidates := make([]string, 0, len(found)*2+4)
-	for _, h := range found {
-		if h.name == runnerPackage {
-			candidates = append(candidates, h.extensionRoot)
-		}
-	}
-	for _, dir := range resolutionDirs(workspaceRoot, projectPath) {
-		candidates = append(candidates, filepath.Join(dir, "node_modules", filepath.FromSlash(runnerPackage)))
-	}
-	for _, h := range found {
-		candidates = append(candidates, filepath.Join(h.extensionRoot, "node_modules", filepath.FromSlash(runnerPackage)))
-	}
-	for _, root := range candidates {
-		path := filepath.Join(root, filepath.FromSlash(runnerRelPath))
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			return path
-		}
-	}
-	return ""
+// runnerCandidate is an @putnami/application the project reaches, and the
+// generate runner protocol its package.json declares (0 when it declares none).
+type runnerCandidate struct {
+	root     string
+	protocol int
 }
 
-// runnerFallbackNotice is the one diagnostic of a run whose framework ships
-// no generate runner: it names the @putnami/application release it found, so
-// the reader knows which upgrade puts the CLI and a Bun-only project on one
-// hook loop.
-func runnerFallbackNotice(workspaceRoot, projectPath string, found []discoveredHook) string {
-	release := "is not installed where the project resolves it"
-	for _, dir := range resolutionDirs(workspaceRoot, projectPath) {
-		pkg, err := project.ReadPackageJSON(filepath.Join(dir, "node_modules", filepath.FromSlash(runnerPackage), "package.json"))
-		if err == nil {
-			version := pkg.Version
-			if version == "" {
-				version = "of an unknown version"
+// locateRunner returns the generate runner the CLI runs the preBuild hooks
+// through, or "" with the candidate that ships none it can run. The
+// @putnami/application it considers is the one the project's hooks reach: the
+// project's own dependency when it declares a hook, else the one each hook's
+// package resolves, from its own node_modules up the directories above it, as
+// Node resolves that package's imports. A hoisted copy that no declared
+// dependency reaches is not considered.
+//
+// The runner is run only when the package declares, in package.json
+// putnami.generateRunnerProtocol, the protocol this extension reads, and ships
+// the bin: a release that speaks another protocol is never started, so a
+// framework and an extension released apart fall back to the Go loop before
+// any hook runs.
+func locateRunner(found []discoveredHook) (string, *runnerCandidate) {
+	var roots []string
+	for _, h := range found {
+		if h.name == runnerPackage {
+			roots = append(roots, h.extensionRoot)
+		}
+	}
+	for _, h := range found {
+		for dir := h.extensionRoot; ; dir = filepath.Dir(dir) {
+			roots = append(roots, filepath.Join(dir, "node_modules", filepath.FromSlash(runnerPackage)))
+			if filepath.Dir(dir) == dir {
+				break
 			}
-			release = version + " ships no " + runnerRelPath
-			break
+		}
+	}
+	for _, root := range roots {
+		pkg, err := project.ReadPackageJSON(filepath.Join(root, "package.json"))
+		if err != nil {
+			continue
+		}
+		candidate := &runnerCandidate{root: root, protocol: declaredRunnerProtocol(pkg)}
+		path := filepath.Join(root, filepath.FromSlash(runnerRelPath))
+		info, statErr := os.Stat(path)
+		if candidate.protocol != runnerProtocol || statErr != nil || info.IsDir() {
+			return "", candidate
+		}
+		return path, candidate
+	}
+	return "", nil
+}
+
+// declaredRunnerProtocol reads package.json putnami.generateRunnerProtocol,
+// or 0 when the package declares none.
+func declaredRunnerProtocol(pkg *project.PackageJSON) int {
+	var meta struct {
+		GenerateRunnerProtocol int `json:"generateRunnerProtocol"`
+	}
+	if raw, ok := pkg.Raw["putnami"]; ok && json.Unmarshal(raw, &meta) == nil {
+		return meta.GenerateRunnerProtocol
+	}
+	return 0
+}
+
+// runnerFallbackNotice is the one diagnostic of a run that falls back to the
+// Go loop: it names the @putnami/application release it found and the runner
+// protocol that release declares, so the reader knows which upgrade puts the
+// CLI and a Bun-only project on one hook loop.
+func runnerFallbackNotice(candidate *runnerCandidate, hookCount int) string {
+	release := "is not reachable from the project's hooks"
+	if candidate != nil {
+		version := "of an unknown version"
+		if pkg, err := project.ReadPackageJSON(filepath.Join(candidate.root, "package.json")); err == nil && pkg.Version != "" {
+			version = pkg.Version
+		}
+		switch candidate.protocol {
+		case 0:
+			release = version + " declares no generate runner protocol"
+		case runnerProtocol:
+			release = version + " declares generate runner protocol " + fmt.Sprint(runnerProtocol) + " but ships no " + runnerRelPath
+		default:
+			release = fmt.Sprintf("%s declares generate runner protocol %d, and this extension reads protocol %d", version, candidate.protocol, runnerProtocol)
 		}
 	}
 	return fmt.Sprintf("%s %s: the CLI runs the %d preBuild hook(s) one by one instead of through putnami-generate; "+
-		"upgrade %s to run them as a project without the CLI runs them", runnerPackage, release, len(found), runnerPackage)
+		"install @putnami/application and @putnami/typescript from one release to run them as a project without the CLI runs them",
+		runnerPackage, release, hookCount)
 }
 
 // runnerTimeout bounds the runner by the hooks it runs: each hook's own
-// timeout, or the default one, plus runnerSlack.
+// timeout, or the default one, and the wait delay the runner grants each
+// hook's output, plus runnerSlack. The runner kills a hook at the hook's own
+// timeout, well before this one fires, so the CLI's kill, which reaches the
+// runner and not its child, never leaves a hook running.
 func runnerTimeout(found []discoveredHook) time.Duration {
 	total := runnerSlack
 	for _, h := range found {
+		total += runnerPipeWaitDelay
 		if h.hook != nil && h.hook.TimeoutMs > 0 {
 			total += time.Duration(h.hook.TimeoutMs) * time.Millisecond
 		} else {

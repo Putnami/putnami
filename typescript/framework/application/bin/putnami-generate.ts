@@ -30,7 +30,8 @@ Usage:
 
 Options:
   --project <dir>   Project directory (default: the working directory)
-  --mode <mode>     build, test or serve (default: build)
+  --mode <mode>     build, test or serve (default: build); with --hooks-only,
+                    any mode, handed to each hook as given
   --clear           Remove .gen before generating
   --debug           Pass debug to every hook
   --jsonl           Write hook protocol events to stdout instead of text to stderr
@@ -43,7 +44,7 @@ const MODES: readonly GenerateMode[] = ['build', 'test', 'serve'];
 
 interface Flags {
   project: string;
-  mode: GenerateMode;
+  mode: string;
   clear: boolean;
   debug: boolean;
   jsonl: boolean;
@@ -78,12 +79,9 @@ function parseFlags(argv: readonly string[]): Flags | 'help' {
       case '--project':
         flags.project = value();
         break;
-      case '--mode': {
-        const mode = value();
-        if (!MODES.includes(mode as GenerateMode)) throw new UsageError(`--mode must be one of ${MODES.join(', ')}`);
-        flags.mode = mode as GenerateMode;
+      case '--mode':
+        flags.mode = value();
         break;
-      }
       case '--clear':
         flags.clear = true;
         break;
@@ -99,6 +97,11 @@ function parseFlags(argv: readonly string[]): Flags | 'help' {
       default:
         throw new UsageError(`unknown argument ${arg}`);
     }
+  }
+  // With --hooks-only the CLI hands its own task's mode through, as it hands
+  // it to each hook; standalone, only the modes the hooks know are accepted.
+  if (!flags.hooksOnly && !MODES.includes(flags.mode as GenerateMode)) {
+    throw new UsageError(`--mode must be one of ${MODES.join(', ')}`);
   }
   return flags;
 }
