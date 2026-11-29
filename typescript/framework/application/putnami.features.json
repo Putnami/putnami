@@ -80,7 +80,9 @@
             "checks": [
               "a-missing-api-loader-fails-start-and-names-the-command",
               "a-missing-react-loader-fails-start-and-names-the-command",
-              "an-application-without-a-route-folder-starts"
+              "a-route-folder-without-route-files-starts",
+              "an-application-without-a-route-folder-starts",
+              "prepare-without-a-generated-loader-succeeds"
             ]
           }
         },

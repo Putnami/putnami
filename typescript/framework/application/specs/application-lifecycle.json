@@ -38,7 +38,7 @@
     },
     {
       "id": "missing-generated-routes",
-      "text": "start() fails when a scanned api() or react() route folder exists and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it."
+      "text": "start() fails when a scanned api() or react() folder holds a route file and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it. prepare() alone serves no route and does not fail."
     },
     {
       "id": "capability-publication",
