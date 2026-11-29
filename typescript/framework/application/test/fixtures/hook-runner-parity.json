@@ -21,10 +21,7 @@
         "assets": {
           "public/a.js": "/out/a2.js"
         },
-        "statuses": [
-          "",
-          "fresh"
-        ],
+        "statuses": ["", "fresh"],
         "unavailable": []
       }
     },
@@ -79,15 +76,7 @@
       "expect": {
         "exports": {},
         "assets": {},
-        "statuses": [
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          ""
-        ],
+        "statuses": ["", "", "", "", "", "", ""],
         "unavailable": [
           "hook @fake/a reported no route evaluation: its summary has no data.httpRoutes; upgrade @fake/a together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
           "hook @fake/b reported a malformed route evaluation: data.httpRoutes is not an object; upgrade @fake/b together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
@@ -175,20 +164,10 @@
         }
       ],
       "expect": {
-        "order": [
-          "@fake/d-negative",
-          "@fake/b-early",
-          "@fake/c-early",
-          "@fake/a-late"
-        ],
+        "order": ["@fake/d-negative", "@fake/b-early", "@fake/c-early", "@fake/a-late"],
         "exports": {},
         "assets": {},
-        "statuses": [
-          "",
-          "",
-          "",
-          ""
-        ],
+        "statuses": ["", "", "", ""],
         "unavailable": [],
         "context": {
           "@fake/a-late": {
@@ -233,14 +212,10 @@
         }
       ],
       "expect": {
-        "order": [
-          "@fake/linked"
-        ],
+        "order": ["@fake/linked"],
         "exports": {},
         "assets": {},
-        "statuses": [
-          ""
-        ],
+        "statuses": [""],
         "unavailable": [],
         "context": {
           "@fake/linked": {
@@ -315,16 +290,10 @@
         }
       ],
       "expect": {
-        "order": [
-          "@fake/a",
-          "@fake/g-null-arg"
-        ],
+        "order": ["@fake/a", "@fake/g-null-arg"],
         "exports": {},
         "assets": {},
-        "statuses": [
-          "",
-          ""
-        ],
+        "statuses": ["", ""],
         "unavailablePrefixes": [
           "@fake/b-null-hooks: putnami.extension.json is malformed: hooks is null, not an object",
           "@fake/c-not-json: putnami.extension.json is malformed: ",
@@ -347,9 +316,7 @@
         "exports": {},
         "assets": {},
         "statuses": [],
-        "unavailable": [
-          "package.json is malformed: dependencies is null, not an object"
-        ]
+        "unavailable": ["package.json is malformed: dependencies is null, not an object"]
       }
     },
     {
@@ -401,9 +368,7 @@
       "expect": {
         "exports": {},
         "assets": {},
-        "statuses": [
-          ""
-        ],
+        "statuses": [""],
         "unavailable": [
           "hook @fake/a reported no route evaluation: its summary has no data.httpRoutes; upgrade @fake/a together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes"
         ]
