@@ -367,7 +367,8 @@ subject is the repository URL with the head commit as `gitCommit`, and
 `Verdict` type, its schema and its validation. It neither signs a verdict nor
 verifies a signature.
 
-The Verdict is *defined, not yet adopted*: no consumer reads it yet.
+Putnami Cloud's CI plane produces the Verdict and stores one per change at its
+head.
 
 A verdict is an answer about a tested tree. A run that tested no tree, such as
 one canceled before its checkout, has no verdict.
@@ -421,10 +422,13 @@ one canceled before its checkout, has no verdict.
   `ValidateVerdict` refuses every defect above and returns the first one, in
   the order its documentation lists.
 
-A run attempt can compute its verdict more than once, for example when a late
-answer arrives. A higher `revision` replaces every lower one. See
-[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md) and
-[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md).
+The verdict of a change, identified by its repository and reference, at its
+head can be computed more than once, for example when a late answer arrives or
+another run folds new evidence. `revision` counts those computations from 1,
+whatever run they fold, and a higher `revision` replaces every lower one. See
+[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md),
+[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md)
+and [ADR 0009](doc/adr/0009-a-verdict-revision-counts-per-change.md).
 
 ## The verdict policy
 
@@ -645,7 +649,9 @@ the document a ChangePlan projects in
 [ADR 0005](doc/adr/0005-a-change-plan-projects-an-impact-plan.md), and the
 one verdict of a run in
 [ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md), amended by
-[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md).
+[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md)
+and by [ADR 0009](doc/adr/0009-a-verdict-revision-counts-per-change.md),
+which counts a verdict's revisions per change at its head.
 Anything not settled there is enforced by the schema and
 the tests rather than by a separate record. When a further decision becomes
 contested — the first candidate is whether the canonical digest is part of the
