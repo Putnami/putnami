@@ -133,6 +133,7 @@ export class ReactApplication {
       () => this._basename,
       () => this.scripts.islandsScript,
       () => this._i18n,
+      () => this.scripts.stylesheets,
     );
     this.errors = new ReactErrorRegistry(
       this.cache,
@@ -286,6 +287,7 @@ export class ReactApplication {
       routes: () => this.reactRouter,
       basename: () => this._basename,
       hydrateScript: () => this.scripts.hydrateScript || '/hydrate.main.js',
+      stylesheets: () => this.scripts.stylesheets,
       i18n: () => this._i18n,
       staticHandlers: this.staticHandlers,
     };
@@ -629,6 +631,15 @@ export class ReactApplication {
    */
   reactScript(route: string, path: string, isEntry = true) {
     this.scripts.register(route, path, isEntry);
+    return this;
+  }
+
+  /**
+   * Registers the stylesheets the client build wrote: each route's, by route id, and the
+   * entry's, which every page links. Their files are served with {@link reactScript}.
+   */
+  reactStylesheets(byRoute: Record<string, string[]>, entry: string[] = []) {
+    this.scripts.setStylesheets(byRoute, entry);
     return this;
   }
 }

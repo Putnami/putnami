@@ -1,0 +1,15 @@
+{
+  "id": "web-style-a-page",
+  "title": "Style a page with Tailwind and a CSS Module",
+  "template": "typescript-web",
+  "dependencies": [],
+  "protected": ["package.json"],
+  "requires": [
+    {
+      "describe": "the pricing page imports a CSS Module",
+      "path": "src/app/pricing",
+      "pattern": "from\\s+['\"][^'\"]+\\.module\\.css['\"]"
+    }
+  ],
+  "timeoutMinutes": 30
+}

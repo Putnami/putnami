@@ -546,6 +546,7 @@ example a gate that fails on them, gives it an authority and needs a domain.
 | Project | Class | Owner |
 |---|---|---|
 | `/typescript/dx-bench` | TypeScript DX benchmark | `tooling` |
+| `/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup` | Starting manifest of a DX benchmark task | `tooling` |
 
 ### Protocol proofs
 

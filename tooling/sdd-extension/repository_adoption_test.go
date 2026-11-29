@@ -169,6 +169,9 @@ var excludedProjects = map[string]string{
 	"/typescript/templates/typescript-library":             reasonTemplate,
 	"/typescript/templates/typescript-server":              reasonTemplate,
 	"/typescript/templates/typescript-web":                 reasonTemplate,
+
+	// The starting manifest of a DX benchmark task, copied into a throwaway workspace.
+	"/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup": reasonMeasurementTool,
 }
 
 const (

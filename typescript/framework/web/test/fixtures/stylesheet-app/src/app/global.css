@@ -1,0 +1,7 @@
+body {
+	margin: 0;
+	font-family: sans-serif;
+}
+.shell {
+	border-top: 4px solid rgb(10, 20, 30);
+}

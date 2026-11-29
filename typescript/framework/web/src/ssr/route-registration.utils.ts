@@ -34,6 +34,7 @@ import { inModuleOrDefault } from './react-ssr.utils';
 import { runAndEvict, wrapPageWithCache } from './route-cache.utils';
 import { registerJsonEndpoint, registerLazyJsonEndpoint } from './route-endpoint.utils';
 import { applyMiddlewareSource, type MiddlewareSource, wrapWithMiddleware } from './route-middleware.utils';
+import type { RouteStylesheets } from './route-stylesheets';
 import type { StaticRouteMeta } from './static';
 import { serving } from './i18n/negotiation';
 
@@ -91,6 +92,8 @@ export interface PageRenderContext {
   routes: () => RouteObject[];
   basename: () => string | undefined;
   hydrateScript: () => string;
+  /** The stylesheets of the application's routes, when its client bundle has any. */
+  stylesheets?: () => RouteStylesheets | undefined;
   /** The application's locales and catalogs, when it is localized. */
   i18n?: () => I18nRuntimeOptions | undefined;
   /** The application's React Router static handlers, invalidated when its route tree changes. */
@@ -124,6 +127,7 @@ export function createPageRenderer(
     ctx.i18n,
     waitForAll,
     ctx.staticHandlers,
+    ctx.stylesheets,
   );
   // A localized page renders its links and router basename for the origin it
   // is served at, so each origin caches its own HTML.

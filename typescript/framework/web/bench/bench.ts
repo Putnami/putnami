@@ -16,6 +16,7 @@ import type { HttpResponse } from '@putnami/application';
 import { runInContext } from '../../runtime/src/context/context.utils';
 import RootHtml from '../src/ssr/default.html';
 import { pageRenderer } from '../src/ssr/page.renderer';
+import { RouteStylesheets } from '../src/ssr/route-stylesheets';
 import { createStaticHandlerCache } from '../src/ssr/static-handler.cache';
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,7 @@ function createMockContext(overrides: Record<string, unknown> = {}) {
  * page: `cached` gives it the application's static handler cache, otherwise
  * React Router's static handler is rebuilt on every request.
  */
-function createRenderer(routes: Record<string, unknown>[], cached = true) {
+function createRenderer(routes: Record<string, unknown>[], cached = true, stylesheets?: RouteStylesheets) {
   const tree = routes as never[];
   return pageRenderer(
     () => tree,
@@ -109,6 +110,7 @@ function createRenderer(routes: Record<string, unknown>[], cached = true) {
     undefined,
     undefined,
     cached ? createStaticHandlerCache() : undefined,
+    stylesheets ? () => stylesheets : undefined,
   );
 }
 
@@ -167,6 +169,18 @@ async function benchSsrRender(): Promise<BenchResult[]> {
 
   const six = createRenderer(sixRoutes());
   results.push(await bench('SSR render: minimal page, six routes', 5000, () => renderToCompletion(six)));
+
+  // The same page with the stylesheets a CSS-importing application registers: the head links
+  // the root's and the page's, and the hydration script carries every route's.
+  const styledRoutes = sixRoutes();
+  const root = styledRoutes[0] as { id?: string; children: { id?: string; path?: string }[] };
+  root.id = 'root-layout';
+  for (const child of root.children) child.id = `root-${child.path ?? 'index'}-page`;
+  const stylesheets = new RouteStylesheets(
+    Object.fromEntries([root, ...root.children].map((route, i) => [route.id, [`/react/chunk.${i}.css`]])),
+  );
+  const styled = createRenderer(styledRoutes, true, stylesheets);
+  results.push(await bench('SSR render: six routes, route stylesheets', 5000, () => renderToCompletion(styled)));
 
   const sixUncached = createRenderer(sixRoutes(), false);
   results.push(await bench('SSR render: six routes, handler per request', 5000, () => renderToCompletion(sixUncached)));

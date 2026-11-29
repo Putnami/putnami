@@ -3,6 +3,7 @@ import { getProjectRoot, joinPath } from '@putnami/utils';
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { registerScriptEndpoint } from './route-endpoint.utils';
+import { RouteStylesheets } from './route-stylesheets';
 
 type ReactRuntimeConfig = ReactPluginConfig & PutnamiReactConfigExtras;
 
@@ -13,6 +14,7 @@ type ReactRuntimeConfig = ReactPluginConfig & PutnamiReactConfigExtras;
 export class ReactScriptRegistry {
   private _hydrateScript?: string;
   private _islandsScript?: string;
+  private _stylesheets?: RouteStylesheets;
 
   constructor(
     private readonly httpPlugin: HttpPlugin,
@@ -27,6 +29,20 @@ export class ReactScriptRegistry {
   /** URL of the islands hydration entry, when one has been registered. */
   get islandsScript(): string | undefined {
     return this._islandsScript;
+  }
+
+  /** The stylesheets of the application's routes, when its client bundle has any. */
+  get stylesheets(): RouteStylesheets | undefined {
+    return this._stylesheets;
+  }
+
+  /**
+   * Record the stylesheets each route links, by route id, and the entry's stylesheets every
+   * page links. An application whose bundle has no CSS records none.
+   */
+  setStylesheets(byRoute: Record<string, string[]>, entry: string[] = []): void {
+    const stylesheets = new RouteStylesheets(byRoute, entry);
+    this._stylesheets = stylesheets.isEmpty ? undefined : stylesheets;
   }
 
   /**

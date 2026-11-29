@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { compareResults, delta, fisherExact, incomparable, successDelta } from '../src/compare';
+import { comparedTasks, compareResults, delta, fisherExact, incomparable, successDelta } from '../src/compare';
 import { summarize } from '../src/stats';
 
 const host = { cpuModel: 'cpu', cpus: 4 };
@@ -86,6 +86,34 @@ describe('incomparable', () => {
     expect(incomparable(agent(), agent())).toEqual([]);
     expect(incomparable(agent(), agent({ corpus: 'd', options: { mode: 'bun', runs: 5 } }))).toHaveLength(3);
     expect(incomparable(agent({ complete: false }), agent())).toEqual(['the base result is incomplete']);
+  });
+
+  it('compares the tasks of two corpora task by task when both record a digest per task', () => {
+    const summary = { runs: 3, successes: 3, tokens: null, iterations: null, wallMs: null };
+    const base = agent({
+      corpus: 'c',
+      taskDigests: { a: '1', b: '2', c: '3' },
+      tasks: { a: { summary }, b: { summary }, c: { summary } },
+    });
+    const head = agent({
+      corpus: 'd',
+      taskDigests: { a: '1', b: '9', d: '4' },
+      tasks: { a: { summary }, b: { summary }, d: { summary } },
+    });
+    expect(incomparable(base, head)).toEqual([]);
+    expect(comparedTasks(base, head)).toEqual({
+      compared: ['a'],
+      uncompared: [
+        { task: 'b', reason: 'its prompt, files or check differ between the two results' },
+        { task: 'c', reason: 'only the base ran it' },
+        { task: 'd', reason: 'only the head ran it' },
+      ],
+    });
+    expect(compareResults(base, head).map((d) => d.name)).toEqual(['a success']);
+    // A result without digests per task compares only with the same whole corpus.
+    expect(incomparable(agent({ corpus: 'c' }), head)).toEqual([
+      'the corpus differs, and the base result records no digest per task: re-run that side with this corpus (bin/agent.ts on the same tree and options) to compare task by task',
+    ]);
   });
 });
 

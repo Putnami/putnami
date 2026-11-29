@@ -28,7 +28,7 @@ import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { AGENT_BENCHMARK_VERSION } from './args';
-import { CHECK_DIR, CHECK_HARNESS, composePrompt, corpusDigest, type Mode, type Task } from './corpus';
+import { CHECK_DIR, CHECK_HARNESS, composePrompt, corpusDigest, type Mode, type Task, taskDigest } from './corpus';
 import { type Host, type Load, type Source, describeHost, describeSource, sampleLoad } from './host';
 import { run, stepEnv } from './process';
 import { roundPaths, type Runner, type Workspace } from './runner';
@@ -127,6 +127,8 @@ export interface AgentResult {
   version: number;
   /** The SHA-256 of the corpus that ran: two results with one digest ran the same tasks and checks. */
   corpus: string;
+  /** The SHA-256 of each task that ran (src/corpus.ts `taskDigest`): a task compares with another result's when both agree. */
+  taskDigests: Record<string, string>;
   startedAt: string;
   durationMs: number;
   /** Whether every planned run is in the result; a partial result was written while the corpus ran. */
@@ -179,6 +181,9 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
   const startedAt = new Date().toISOString();
   const loadStart = sampleLoad();
   const corpus = corpusDigest(options.corpusDir);
+  const taskDigests = Object.fromEntries(
+    options.tasks.map((task) => [task.id, taskDigest(options.corpusDir, task.id)]),
+  );
   const tasks: AgentResult['tasks'] = {};
   const assemble = (complete: boolean): AgentResult => {
     const all = Object.values(tasks)
@@ -189,6 +194,7 @@ export async function runCorpus(options: AgentOptions): Promise<AgentResult> {
       kind: 'dx-bench/agent',
       version: AGENT_BENCHMARK_VERSION,
       corpus,
+      taskDigests,
       startedAt,
       durationMs: Math.round(performance.now() - started),
       complete,

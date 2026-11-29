@@ -6,6 +6,7 @@ import type { RouteObject, StaticHandlerContext } from 'react-router';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
 import { DocumentMetaContext } from '../client/document/document-context';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
+import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
 import { escapeHtml } from '../client/document/tag.utils';
 import { IslandModeContext } from '../client/island/island';
 import { ISLAND_TAG } from '../client/island/island-types';
@@ -50,6 +51,8 @@ interface StaticRenderOptions {
   timeoutMs?: number;
   /** Extra HTML injected just before `</head>` (e.g. island stylesheet links). */
   headExtra?: string;
+  /** The stylesheets of the application's routes: the page links those of the routes it matches. */
+  stylesheets?: RouteStylesheets;
   /** Extra HTML injected just before `</body>` (e.g. island hydration scripts). */
   bodyExtra?: string;
   /**
@@ -270,7 +273,12 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   if (i18nState) applyLocaleHead(documentMeta, i18nState);
   const docHelper = new SsrDocumentHelper(documentMeta);
   const headHtml = docHelper.headHtml || '<head></head>';
-  const headWithExtra = options.headExtra ? headHtml.replace('</head>', `${options.headExtra}</head>`) : headHtml;
+  const headWithStyles = options.stylesheets
+    ? withStylesheetLinks(headHtml, options.stylesheets.links(context.matches.map((m) => m.route.id)))
+    : headHtml;
+  const headWithExtra = options.headExtra
+    ? headWithStyles.replace('</head>', `${options.headExtra}</head>`)
+    : headWithStyles;
 
   // Only ship island JS when the page actually contains island markers — a
   // static page with no islands stays zero-JavaScript.

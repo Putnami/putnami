@@ -20,6 +20,7 @@ export {
 // SSR-specific exports
 export * from './action';
 export * from './csp';
+export { adoptCssModule } from './css-modules';
 export * from './error';
 export * from './form';
 export * from './handlers';

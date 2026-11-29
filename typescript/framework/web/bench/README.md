@@ -97,6 +97,24 @@ What is left on the six-route page: React Router 31 % of the process, most of
 it matching the request (`matchRoutesImpl`, 16 %) and rendering its
 providers; React DOM 17 %; native response and stream work 31 %.
 
+### Route stylesheets
+
+`SSR render: six routes, route stylesheets` renders the six-route page with
+the stylesheets an application that imports CSS registers: the head links the
+root's and the page's, and the hydration script carries every route's. The
+links of a set of matched routes are computed once, so a request pays a map
+lookup and a longer head. An application without CSS registers none and takes
+the path it took before: its render cost is within the noise of the base's.
+
+Same host, `NODE_ENV=production`, one pinned CPU, load ratio 0.2 to 0.3 (one-minute
+load 0.6 to 1.3 on 4 vCPU), Bun 1.4.4. Against the base branch, six rounds
+alternated, medians [min-max]: minimal page 151.8 µs [131-180] on the base and
+140.6 µs [132-171] here; six routes 149.2 µs [140-170] and 151.0 µs [138-182].
+The six-route page with and without stylesheets, in one process, 30 alternated
+batches of 1,000 renders, process CPU per render, three runs: 85.4, 73.9 and
+78.4 µs without, 81.4, 84.4 and 96.4 µs with; the batches of each run spread
+from about 50 µs to over 300 µs, so both differences are within the noise.
+
 ### History
 
 Previous captures, kept for the row *ratios* only — each block was measured on a

@@ -59,6 +59,7 @@ export default page().render(function AboutPage() {
           {`src/
 ├── app/
 │   ├── layout.tsx        Root layout
+│   ├── styles.css        Global styles
 │   ├── page.tsx          Home page
 │   ├── error.tsx         Error boundary
 │   ├── not-found.tsx     404 page

@@ -1,0 +1,243 @@
+/**
+ * The client build, run in a Bun process of its own by `build.ts`.
+ *
+ * It bundles one entry with the `Bun.build` API rather than the `bun build`
+ * command line, so it can load a bundler plugin: Tailwind's, when the project
+ * installs `bun-plugin-tailwind`. It writes the bundle into `outdir` and a
+ * report beside the metafile: the outputs, the metafile, and the class names
+ * Bun gave each CSS Module, which the server adopts so a page renders the same
+ * class names on both sides.
+ *
+ * It runs from the workspace root, as the command line did: Bun derives a CSS
+ * Module class name from the module's path relative to the working directory,
+ * so the class names of the bundle and of the report agree only when both
+ * builds run from the same directory, which this process guarantees.
+ *
+ * Usage: bun client-build.worker.ts <request.json>
+ */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import type { BunPlugin } from 'bun';
+
+/** What `build.ts` asks for. */
+export interface ClientBuildRequest {
+  entrypoint: string;
+  outdir: string;
+  /** The entry file name pattern, such as `hydrate.main.[hash].[ext]`. */
+  entryNaming: string;
+  /** Where the report goes. */
+  reportPath: string;
+  /** The project whose `bun-plugin-tailwind`, when it installs one, compiles Tailwind. */
+  projectRoot: string;
+}
+
+/** What the worker answers. */
+export interface ClientBuildReport {
+  metafile: unknown;
+  /** Each CSS Module of the bundle, by absolute path: its class names. */
+  cssModules: Record<string, Record<string, string>>;
+  /** The stylesheets of the CSS the entry imports itself, in order, by file name in `outdir`. */
+  eagerStylesheets: string[];
+  /**
+   * The modules the entry imports statically, by absolute path: their CSS is in the eager
+   * stylesheets, so a route that loads one of them links none of its own for it.
+   */
+  eagerModules: string[];
+  /** Whether Tailwind's plugin compiled the bundle's CSS. */
+  tailwind: boolean;
+}
+
+/** The project's Tailwind plugin, when it installs one. */
+async function tailwindPlugin(projectRoot: string): Promise<BunPlugin | undefined> {
+  let path: string;
+  try {
+    path = Bun.resolveSync('bun-plugin-tailwind', projectRoot);
+  } catch {
+    return undefined;
+  }
+  const mod = (await import(path)) as { default?: BunPlugin };
+  return mod.default;
+}
+
+/**
+ * The class names of each CSS Module, read from a second build of a module
+ * that re-exports them all. It runs in this process, from the same working
+ * directory as the bundle, so the names are the bundle's.
+ */
+async function cssModuleClassNames(paths: string[]): Promise<Record<string, Record<string, string>>> {
+  if (paths.length === 0) return {};
+  const source = paths.map((path, i) => `export { default as m${i} } from ${JSON.stringify(path)};`).join('\n');
+  const virtual: BunPlugin = {
+    name: 'putnami-css-module-names',
+    setup(build) {
+      build.onResolve({ filter: /^putnami:css-module-names$/ }, () => ({
+        path: 'putnami:css-module-names',
+        namespace: 'putnami-css-module-names',
+      }));
+      build.onLoad({ filter: /.*/, namespace: 'putnami-css-module-names' }, () => ({ contents: source, loader: 'js' }));
+    },
+  };
+  const result = await Bun.build({ entrypoints: ['putnami:css-module-names'], target: 'browser', plugins: [virtual] });
+  if (!result.success) throw failure(result.logs, 'reading the CSS Module class names failed');
+  const entry = result.outputs.find((output) => output.kind === 'entry-point');
+  if (!entry) throw new Error('reading the CSS Module class names produced no module');
+  const dir = mkdtempSync(join(tmpdir(), 'putnami-css-modules-'));
+  try {
+    const file = join(dir, 'names.js');
+    writeFileSync(file, await entry.text());
+    const names = (await import(file)) as Record<string, Record<string, string>>;
+    return Object.fromEntries(paths.map((path, i) => [path, { ...names[`m${i}`] }]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+interface Metafile {
+  inputs?: Record<string, { imports?: { path: string; kind: string; external?: boolean }[] }>;
+  outputs?: Record<string, { inputs?: Record<string, unknown>; entryPoint?: string }>;
+}
+
+/** A build message with its location, as the `bun build` command line printed it. */
+export function formatBuildLog(log: unknown): string {
+  const message = log as {
+    message?: string;
+    level?: string;
+    position?: { file?: string; line?: number; column?: number; lineText?: string } | null;
+  };
+  const text = `${message.level ?? 'error'}: ${message.message ?? String(log)}`;
+  const position = message.position;
+  if (!position?.file) return text;
+  const at = `${position.file}:${position.line ?? 0}:${position.column ?? 0}`;
+  return position.lineText ? `${text}\n    at ${at}\n    ${position.lineText}` : `${text}\n    at ${at}`;
+}
+
+function failure(logs: readonly unknown[], what: string): AggregateError {
+  return new AggregateError(logs, `${what}:\n${logs.map(formatBuildLog).join('\n')}`);
+}
+
+/**
+ * The stylesheets the entry imports itself, statically: what an error or not-found page the
+ * entry imports eagerly needs on every page. In import order, each once, without the CSS a lazily
+ * loaded route brings, which its own chunk's stylesheet holds.
+ */
+export function eagerStylesheetInputs(
+  metafile: Metafile,
+  entryInput: string,
+): { stylesheets: string[]; modules: string[] } {
+  const inputs = metafile.inputs ?? {};
+  const seen = new Set<string>();
+  const stylesheets: string[] = [];
+  const modules: string[] = [];
+  const visit = (path: string) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    if (path.endsWith('.css')) {
+      stylesheets.push(path);
+      return;
+    }
+    modules.push(path);
+    for (const imported of inputs[path]?.imports ?? []) {
+      if (imported.external || imported.kind === 'dynamic-import') continue;
+      visit(imported.path);
+    }
+  };
+  visit(entryInput);
+  return { stylesheets, modules };
+}
+
+export async function runClientBuild(request: ClientBuildRequest): Promise<ClientBuildReport> {
+  const tailwind = await tailwindPlugin(request.projectRoot);
+  const plugins = tailwind ? [tailwind] : [];
+  const result = await Bun.build({
+    entrypoints: [request.entrypoint],
+    outdir: request.outdir,
+    // The project bounds what a plugin reads, such as the sources Tailwind scans for classes.
+    root: request.projectRoot,
+    target: 'browser',
+    format: 'esm',
+    // What `bun build --production` did: minified, with NODE_ENV folded to production.
+    minify: true,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    banner: '"use client"',
+    splitting: true,
+    sourcemap: 'none',
+    naming: { entry: request.entryNaming, chunk: 'chunk.[hash].[ext]' },
+    external: ['bun'],
+    conditions: ['browser'],
+    metafile: true,
+    plugins,
+  });
+  if (!result.success) throw failure(result.logs, 'the client build failed');
+  const metafile = result.metafile as Metafile;
+  // The CSS Modules with bytes in a stylesheet of the bundle.
+  const modules = new Set<string>();
+  for (const [name, output] of Object.entries(metafile.outputs ?? {})) {
+    if (!name.endsWith('.css')) continue;
+    for (const input of Object.keys(output.inputs ?? {})) {
+      if (input.endsWith('.module.css')) modules.add(resolve(input));
+    }
+  }
+  // Bun's stylesheet of the entry holds every CSS of the bundle; the entry's own goes apart.
+  const entryInput = Object.values(metafile.outputs ?? {}).find((output) =>
+    output.entryPoint ? resolve(output.entryPoint) === resolve(request.entrypoint) : false,
+  )?.entryPoint;
+  const { stylesheets: eager, modules: eagerModules } = entryInput
+    ? eagerStylesheetInputs(metafile, entryInput)
+    : { stylesheets: [], modules: [] };
+  const eagerStylesheets: string[] = [];
+  // One build per input: two inputs with the same content would share one output path. A sheet
+  // with the content of an earlier one is the same file, linked once.
+  for (const path of eager) {
+    const sheet = await Bun.build({
+      entrypoints: [resolve(path)],
+      outdir: request.outdir,
+      root: request.projectRoot,
+      target: 'browser',
+      minify: true,
+      naming: { entry: 'eager.[hash].[ext]', asset: '[name]-[hash].[ext]' },
+      plugins,
+    });
+    if (!sheet.success) throw failure(sheet.logs, 'a stylesheet the entry imports failed to build');
+    // Bun reports a CSS entry's output as an asset.
+    const output = sheet.outputs.find((o) => o.path.endsWith('.css'));
+    if (!output) continue;
+    if (output.size === 0) {
+      // A stylesheet with no rule (only comments) is not worth a request.
+      rmSync(output.path, { force: true });
+      continue;
+    }
+    const name = basename(output.path);
+    if (!eagerStylesheets.includes(name)) eagerStylesheets.push(name);
+  }
+  return {
+    metafile,
+    cssModules: await cssModuleClassNames([...modules].sort()),
+    eagerStylesheets,
+    eagerModules: eagerModules.map((path) => resolve(path)),
+    tailwind: tailwind !== undefined,
+  };
+}
+
+if (import.meta.main) {
+  const requestPath = process.argv[2];
+  if (!requestPath) {
+    process.stderr.write('usage: bun client-build.worker.ts <request.json>\n');
+    process.exit(2);
+  }
+  const request = JSON.parse(readFileSync(requestPath, 'utf8')) as ClientBuildRequest;
+  try {
+    const report = await runClientBuild(request);
+    writeFileSync(request.reportPath, JSON.stringify(report));
+  } catch (error) {
+    // Bun.build throws its messages as an AggregateError: keep each one's location.
+    const text =
+      error instanceof AggregateError && !(error.message.includes('\n') && error.errors.length > 0)
+        ? error.errors.map(formatBuildLog).join('\n')
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    process.stderr.write(`${text}\n`);
+    process.exit(1);
+  }
+}

@@ -9,11 +9,13 @@
  *   bun run typescript/dx-bench/bin/compare.ts <base.json> <head.json>
  *
  * It exits 2 when the two results do not compare: another kind, benchmark
- * version, runner, machine, install cache mode, round or run count, corpus or
- * mode, or an incomplete agent result.
+ * version, runner, machine, install cache mode, round or run count, mode, or
+ * an incomplete agent result, or, for an agent result that records no digest
+ * per task, another corpus. A task only one side ran, or whose digests differ,
+ * is listed as not compared.
  */
 import { readFileSync } from 'node:fs';
-import { activitySideBySide, compareResults, incomparable } from '../src/compare';
+import { activitySideBySide, comparedTasks, compareResults, incomparable } from '../src/compare';
 
 const [basePath, headPath] = process.argv.slice(2);
 if (!basePath || !headPath) {
@@ -34,6 +36,9 @@ for (const d of compareResults(base, head)) {
   process.stdout.write(`${d.name}: ${d.base} → ${d.head} (${change}${p}) ${d.verdict}\n`);
 }
 if (base.kind === 'dx-bench/agent') {
+  for (const { task, reason } of comparedTasks(base, head).uncompared) {
+    process.stdout.write(`${task}: not compared, ${reason}\n`);
+  }
   const rows = activitySideBySide(base, head);
   if (rows.length > 0) {
     process.stdout.write('activity per run, side by side, not compared:\n');

@@ -1,10 +1,11 @@
 import { file, gzipSync, spawn, write } from 'bun';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { delimiter as pathDelimiter } from 'node:path';
+import { delimiter as pathDelimiter, resolve as resolvePath } from 'node:path';
 import { PutnamiConfig } from '@putnami/application';
 import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { type BunMetafile, bundleModules } from './bundle-modules';
+import type { ClientBuildReport, ClientBuildRequest } from './client-build.worker';
 
 export type CompilationResult = {
   route: string;
@@ -12,11 +13,44 @@ export type CompilationResult = {
   isEntry: boolean;
 };
 
+/**
+ * The stylesheets a client bundle wrote, and what the server needs to link them.
+ */
+export interface BundleStyles {
+  /** The stylesheets of each lazily loaded module, by its absolute path: the routes a route links. */
+  byModule: Record<string, string[]>;
+  /**
+   * The stylesheets of the CSS the entry imports itself (an error or a not-found page, which the
+   * entry imports eagerly): every page links them.
+   */
+  entry: string[];
+  /** The class names of each CSS Module of the bundle, by its absolute path. */
+  cssModules: Record<string, Record<string, string>>;
+}
+
+export interface ClientBundle {
+  scripts: CompilationResult[];
+  /** The stylesheets and the files they reference (fonts, images), served beside the scripts. */
+  assets: CompilationResult[];
+  styles: BundleStyles;
+}
+
+/** The scripts of a client bundle; its stylesheets are left unserved. */
 export const buildEntrypoint = async (
   entrypoint: string,
   targetFile = 'hydrate.main.js',
   subdir = 'react',
-): Promise<CompilationResult[]> => {
+): Promise<CompilationResult[]> => (await buildClientBundle(entrypoint, targetFile, subdir)).scripts;
+
+/**
+ * Build a client bundle: its scripts, gzipped; its stylesheets, gzipped; the files they
+ * reference; and the facts that link each route's stylesheets.
+ */
+export const buildClientBundle = async (
+  entrypoint: string,
+  targetFile = 'hydrate.main.js',
+  subdir = 'react',
+): Promise<ClientBundle> => {
   const conf = useConfig(PutnamiConfig);
   const outdir = joinPath(getProjectRoot(), '.gen', conf.publicFolder, subdir);
 
@@ -26,31 +60,14 @@ export const buildEntrypoint = async (
   // The record of what the bundle includes sits outside the public folder: it is never served.
   const modulesDir = joinPath(getProjectRoot(), '.gen', 'putnami-web-bundles');
   mkdirSync(modulesDir, { recursive: true });
-  const metafilePath = joinPath(modulesDir, `${subdir}.metafile.json`);
-  rmSync(metafilePath, { force: true });
 
   const bunPath = process.env['BUN_PATH'] || 'bun';
 
-  const namePattern = targetFile.endsWith('.js') ? `${targetFile.slice(0, -3)}.[hash].js` : `${targetFile}.[hash].js`;
-
-  const args = [
-    bunPath,
-    'build',
-    '--production',
-    '--target=browser',
-    `--outdir=${outdir}`,
-    '--format=esm',
-    '--banner="use client"',
-    '--splitting',
-    '--sourcemap=none',
-    `--entry-naming=${namePattern}`,
-    '--chunk-naming=chunk.[hash].js',
-    '--external=bun',
-    '--conditions=browser',
-    `--metafile=${metafilePath}`,
-    entrypoint,
-  ];
-
+  const entryNaming = targetFile.endsWith('.js')
+    ? `${targetFile.slice(0, -3)}.[hash].[ext]`
+    : `${targetFile}.[hash].[ext]`;
+  const reportPath = joinPath(modulesDir, `${subdir}.report.json`);
+  rmSync(reportPath, { force: true });
   const projectRoot = getProjectRoot();
   // A project with no putnami.workspace.json above it bundles from its own root.
   const workspaceRoot = getWorkspaceRoot(false, projectRoot);
@@ -64,14 +81,19 @@ export const buildEntrypoint = async (
     new Set([joinPath(workspaceRoot, 'node_modules'), joinPath(projectRoot, 'node_modules'), extensionNodeModules]),
   ).join(pathDelimiter);
 
+  const request: ClientBuildRequest = { entrypoint, outdir, entryNaming, reportPath, projectRoot };
+  const requestPath = joinPath(modulesDir, `${subdir}.request.json`);
+  await write(requestPath, JSON.stringify(request));
+  const args = [bunPath, joinPath(import.meta.dir, 'client-build.worker.ts'), requestPath];
+
   const proc = spawn(args, {
     // Use workspace root so Bun can resolve dependencies from workspace node_modules
     cwd: workspaceRoot,
     env: {
       ...process.env,
       NODE_PATH: nodePaths,
-      // `--production` inlines the builder's NODE_ENV when one is set: under `development` or
-      // `test` a production bundle would keep the development code its guards hold.
+      // The bundle folds NODE_ENV to production itself; the worker's own environment says the
+      // same, so a plugin that reads it builds for production too.
       NODE_ENV: 'production',
     },
     stderr: 'pipe',
@@ -94,37 +116,87 @@ export const buildEntrypoint = async (
   if (proc.exitCode !== 0) {
     const err = await new Response(proc.stderr).text();
     const out = await new Response(proc.stdout).text();
-    throw new Error(`React build failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}`);
+    // `@import "tailwindcss"` resolves only through Tailwind's bundler plugin.
+    const hint = /Could not resolve: "tailwindcss"/.test(err)
+      ? '\nTailwind compiles through its Bun plugin: install it with `bun add -d tailwindcss bun-plugin-tailwind`.'
+      : '';
+    throw new Error(`React build failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}${hint}`);
   }
 
-  const metafile = JSON.parse(await file(metafilePath).text()) as BunMetafile;
-  rmSync(metafilePath);
+  const report = JSON.parse(await file(reportPath).text()) as ClientBuildReport;
+  rmSync(reportPath);
+  rmSync(requestPath, { force: true });
+  const metafile = report.metafile as BunMetafile & StyleMetafile;
   await write(joinPath(modulesDir, `${subdir}.json`), `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`);
 
-  const generatedFiles = readdirSync(outdir)
-    .filter((f) => f.endsWith('.js'))
-    .sort();
   const targetBase = targetFile.replace(/\.js$/, '');
-
-  const results = await Promise.all(
-    generatedFiles.map(async (fileName) => {
-      const filePath = joinPath(outdir, fileName);
-      const content = await file(filePath).arrayBuffer();
-
-      const isEntry = fileName.startsWith(`${targetBase}.`);
-
-      const gzipped = gzipSync(content);
+  const unlinked = entryStylesheet(metafile, targetBase);
+  if (unlinked) rmSync(joinPath(outdir, unlinked), { force: true });
+  const scripts: CompilationResult[] = [];
+  const assets: CompilationResult[] = [];
+  for (const fileName of readdirSync(outdir).sort()) {
+    const filePath = joinPath(outdir, fileName);
+    if (fileName.endsWith('.js') || fileName.endsWith('.css')) {
       const gzFileName = `${fileName}.gz`;
-      await write(joinPath(outdir, gzFileName), gzipped);
+      await write(joinPath(outdir, gzFileName), gzipSync(await file(filePath).arrayBuffer()));
       rmSync(filePath);
-
-      return {
+      const result = {
         route: `/${subdir}/${fileName}`,
         path: `${subdir}/${gzFileName}`,
-        isEntry,
+        isEntry: fileName.startsWith(`${targetBase}.`),
       };
-    }),
-  );
+      if (fileName.endsWith('.js')) scripts.push(result);
+      else assets.push({ ...result, isEntry: false });
+    } else {
+      assets.push({ route: `/${subdir}/${fileName}`, path: `${subdir}/${fileName}`, isEntry: false });
+    }
+  }
 
-  return results;
+  return { scripts, assets, styles: bundleStyles(metafile, workspaceRoot, subdir, targetBase, report) };
 };
+
+/** The part of a Bun metafile that says which stylesheet each module's chunk has. */
+interface StyleMetafile {
+  outputs?: Record<string, { inputs?: Record<string, unknown>; entryPoint?: string; cssBundle?: string }>;
+}
+
+/**
+ * Which stylesheets each lazily loaded module needs, from the metafile: Bun gives the chunk each
+ * dynamic import starts the stylesheet of every CSS its module graph imports. The entry's own
+ * stylesheets, built apart from what the entry imports statically, go to every page.
+ */
+export function bundleStyles(
+  metafile: StyleMetafile,
+  workspaceRoot: string,
+  subdir: string,
+  targetBase: string,
+  report: Pick<ClientBuildReport, 'cssModules' | 'eagerStylesheets' | 'eagerModules'>,
+): BundleStyles {
+  const byModule: Record<string, string[]> = {};
+  const eagerModules = new Set(report.eagerModules);
+  const route = (output: string) => `/${subdir}/${output.replace(/^\.\//, '')}`;
+  for (const [name, output] of Object.entries(metafile.outputs ?? {})) {
+    if (!name.endsWith('.js') || !output.cssBundle || !output.entryPoint) continue;
+    if (name.replace(/^\.\//, '').startsWith(`${targetBase}.`)) continue;
+    const modulePath = resolvePath(workspaceRoot, output.entryPoint);
+    // A module the entry imports eagerly (a not-found page) has its CSS in the eager stylesheets.
+    if (eagerModules.has(modulePath)) continue;
+    byModule[modulePath] = [route(output.cssBundle)];
+  }
+  return { byModule, entry: report.eagerStylesheets.map(route), cssModules: report.cssModules };
+}
+
+/**
+ * The stylesheet Bun gives the entry, every CSS of the bundle, when no page links it. When one
+ * chunk carries all the bundle's CSS, Bun gives that chunk the entry's file: it stays.
+ */
+function entryStylesheet(metafile: StyleMetafile, targetBase: string): string | undefined {
+  let entryCss: string | undefined;
+  const linked = new Set<string>();
+  for (const [name, output] of Object.entries(metafile.outputs ?? {})) {
+    if (!name.endsWith('.js') || !output.cssBundle) continue;
+    if (name.replace(/^\.\//, '').startsWith(`${targetBase}.`)) entryCss = output.cssBundle;
+    else linked.add(output.cssBundle);
+  }
+  return entryCss && !linked.has(entryCss) ? entryCss.replace(/^\.\//, '') : undefined;
+}

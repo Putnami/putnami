@@ -275,11 +275,29 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   }
 
   emitProgress('Writing client generator', 30, 'generate');
+  // Routes load their stylesheets on client navigation only when the application has CSS, so an
+  // application without any ships the client JavaScript it shipped before.
+  clientGenerator.routeStylesheets = hasStylesheetSources(
+    projectRoot,
+    scanRoots.map((root) => root.scanPath),
+  );
   clientGenerator.write();
   emitArtifact('write', relativePath(projectRoot, reactClientPath));
 
   emitProgress('Building client bundles', 50, 'build');
-  const addClientScripts: CompilationResult[] = await clientGenerator.build();
+  let clientBundle = await clientGenerator.build();
+  const bundleHasCss = clientBundle.assets.some((asset) => asset.route.endsWith('.css'));
+  if (clientGenerator.routeStylesheets !== bundleHasCss) {
+    // The source scan guessed wrong: CSS only a package imports, or a stylesheet no module
+    // imports. Build again, so the loader ships exactly when the bundle has CSS.
+    clientGenerator.routeStylesheets = bundleHasCss;
+    clientGenerator.write();
+    clientBundle = await clientGenerator.build();
+  }
+  const addClientScripts: CompilationResult[] = clientBundle.scripts;
+  for (const asset of clientBundle.assets) {
+    emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);
+  }
 
   for (const script of addClientScripts) {
     emitArtifact('write', script.path, `Built ${script.isEntry ? 'entry' : 'chunk'}: ${script.path}`);
@@ -299,6 +317,11 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
 
   emitProgress('Writing SSR generator', 80, 'generate');
   appGenerator.addClientScripts(addClientScripts);
+  appGenerator.addStylesheets(
+    clientBundle.assets,
+    clientGenerator.routeStylesheetMap(clientBundle.styles.byModule),
+    clientBundle.styles,
+  );
   if (islandScripts.length > 0) {
     appGenerator.addIslandScripts(islandScripts);
   }
@@ -377,7 +400,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
 
   // Collect assets
   const assets: Record<string, string> = {};
-  for (const script of [...addClientScripts, ...islandScripts]) {
+  for (const script of [...addClientScripts, ...clientBundle.assets, ...islandScripts]) {
     const absolutePath = joinPath(projectRoot, '.gen', config.publicFolder, script.path);
     // An asset name is a forward-slash path on every platform.
     const assetKey = joinPosixPath(config.publicFolder, script.path);
@@ -398,7 +421,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     ...(i18n ? buildWebSitemapHttpRoutes(config.publicFolder) : []),
     ...buildWebAssetHttpRoutes(
       config.publicFolder,
-      [...addClientScripts, ...islandScripts].map((script) => script.route),
+      [...addClientScripts, ...clientBundle.assets, ...islandScripts].map((script) => script.route),
     ),
   ]);
   emitArtifact('write', relativePath(projectRoot, httpRoutesFragment));
@@ -413,6 +436,21 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     assets,
     data: { httpRoutes: completeHttpRoutesEvaluation() },
   };
+}
+
+/**
+ * Whether the project's sources hold a stylesheet: a `.css` file under `src/` or a scan root,
+ * outside `node_modules` and `.gen`.
+ */
+function hasStylesheetSources(projectRoot: string, scanPaths: string[]): boolean {
+  const dirs = new Set([joinPath(projectRoot, 'src'), ...scanPaths]);
+  for (const dir of dirs) {
+    if (!fileExists(dir)) continue;
+    for (const f of new Glob('**/*.css').scanSync(dir)) {
+      if (!/(^|[\\/])(node_modules|\.gen)[\\/]/.test(f)) return true;
+    }
+  }
+  return false;
 }
 
 /**

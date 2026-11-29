@@ -262,6 +262,7 @@ translation. The full guide is
 | Forms, actions, progressive enhancement | `doc/forms-and-actions.md` |
 | Hooks and navigation | `doc/client-side-features.md` |
 | Head, meta and scripts | `doc/document-management.md` |
+| CSS imports, CSS Modules, Tailwind | `doc/styling.md` |
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |
 | React plugin options | `doc/configuration.md` |
 | The browser / server entry boundary, for contributors | [doc/contributing/browser-server-boundary.md](doc/contributing/browser-server-boundary.md), in the repository |

@@ -1,5 +1,6 @@
 import { layout, Outlet } from '@putnami/web';
 import { Container, Flex, Link, ThemeProvider, ThemeToggle } from '@putnami/ui';
+import './styles.css';
 
 export default layout().render(function RootLayout() {
   return (

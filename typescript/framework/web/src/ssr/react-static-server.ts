@@ -7,6 +7,7 @@ import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { serving } from './i18n/negotiation';
 import type { I18nRuntimeOptions } from './i18n/runtime';
+import type { RouteStylesheets } from './route-stylesheets';
 import { renderStaticDocument, type StaticRenderResult } from './static-render';
 import { staticServeHandler } from './static-serve.utils';
 import { type StaticPathParams, type StaticRouteMeta, toStaticConfig } from './static';
@@ -28,6 +29,7 @@ export class ReactStaticServer {
     private readonly basename: () => string | undefined,
     private readonly islandsScript: () => string | undefined,
     private readonly i18n: () => I18nRuntimeOptions | undefined = () => undefined,
+    private readonly stylesheets: () => RouteStylesheets | undefined = () => undefined,
   ) {}
 
   /** The hosts already reported as serving every locale under its prefix. */
@@ -101,6 +103,7 @@ export class ReactStaticServer {
       basename: this.basename(),
       timeoutMs: this.config.ssrTimeout,
       islandsScript: this.islandsScript(),
+      stylesheets: this.stylesheets(),
       i18n: this.i18n(),
       served,
     });

@@ -398,6 +398,22 @@
               "the-shell-is-sent-before-a-pending-boundary-resolves"
             ]
           }
+        },
+        {
+          "id": "stylesheets-compile-at-build-time",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-css-import-builds-a-hashed-stylesheet-served-immutable",
+              "a-css-module-renders-the-same-class-names-on-server-and-client",
+              "a-route-links-the-stylesheets-its-modules-import",
+              "an-app-without-css-ships-unchanged-client-javascript",
+              "client-navigation-loads-a-route-stylesheet-once",
+              "tailwind-compiles-at-build-time-when-its-plugin-is-installed"
+            ]
+          }
         }
       ]
     },

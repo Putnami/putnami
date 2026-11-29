@@ -13,7 +13,7 @@ import type { ClientRouteNode } from '../../shared/route.types';
 import { generatePageId, RouteTreeHelper } from '../../shared/route-tree.utils';
 import { PutnamiReactConfig } from '../react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
-import { buildEntrypoint } from './build';
+import { buildClientBundle, type ClientBundle } from './build';
 
 interface ReactClientGeneratorFileOptions {
   routePrefix?: string;
@@ -23,6 +23,8 @@ interface ReactClientGeneratorFileOptions {
 
 type ExtendedClientRouteNode = ClientRouteNode & {
   _relativeGenDir?: string;
+  /** The absolute path of the module the route loads lazily. */
+  _modulePath?: string;
   _errorRelatifGenDir?: string;
   _notFoundRelatifGenDir?: string;
 };
@@ -30,6 +32,11 @@ type ExtendedClientRouteNode = ClientRouteNode & {
 export class ReactClientGenerator {
   root: ClientRouteNode = { path: '/', id: 'root' };
   private readonly routeHelper: RouteTreeHelper<ClientRouteNode>;
+  /**
+   * Whether each lazy route loads its stylesheets before it renders. Only an application whose
+   * bundle has CSS turns it on, so one without ships the client JavaScript it shipped before.
+   */
+  routeStylesheets = false;
 
   constructor(
     private reactClientPath: string,
@@ -69,6 +76,7 @@ export class ReactClientGenerator {
     node._relativeGenDir = relativeGenDir;
 
     node.element = layoutFile;
+    node._modulePath = joinPath(scannedDir, layoutFile);
     if (fileExists(joinPath(scannedDir, getDirectoryName(layoutFile), 'layout.loader.ts'))) {
       // Thread the framework-owned route pattern so the client builds the
       // `-layout.json` URL from it instead of React Router's experimental
@@ -111,6 +119,7 @@ export class ReactClientGenerator {
     }
 
     pageRoute.element = pageFile;
+    pageRoute._modulePath = joinPath(scannedDir, pageFile);
     pageRoute.isPage = true;
     pageRoute._relativeGenDir = relativeGenDir;
     if (fileExists(joinPath(scannedDir, getDirectoryName(pageFile), 'loader.ts'))) {
@@ -141,14 +150,25 @@ export class ReactClientGenerator {
     const relativeGenDir = options?.relativeGenDir ?? this.relativeGenDir;
     const { layout } = this.findNearestLayout(route) as { layout: ExtendedClientRouteNode; remainingPath: string };
     layout.children ||= [];
+    const scannedDir = options?.scannedDir ?? this.scannedDir;
     layout.children.push({
       path: '*',
+      // The id the server gives the catch-all page it registers for this not-found page, at
+      // `${route}*` (see ReactErrorRegistry.registerNotFound and ensurePageNode).
+      id: this.catchAllId(route),
       element: notFoundFile,
       _relativeGenDir: relativeGenDir,
+      _modulePath: joinPath(scannedDir, notFoundFile),
     } as ExtendedClientRouteNode);
     // Store on layout so writeRouteObject can generate a NotFoundErrorBoundary
     layout.notFound = notFoundFile;
     layout._notFoundRelatifGenDir = relativeGenDir;
+  }
+
+  /** The id of the catch-all page the server registers at `${route}*`, as ensurePageNode computes it. */
+  private catchAllId(route: string): string {
+    const { layout, remainingPath } = this.findNearestLayout(`${route}*`);
+    return generatePageId(layout.id || 'root', remainingPath);
   }
 
   write() {
@@ -160,6 +180,9 @@ export class ReactClientGenerator {
       .appendHead(
         `import { createPageElement, ErrorBoundary, NotFoundErrorBoundary, pageLoaderHandler, layoutLoaderHandler, actionHandler, hydratePage, newBrowserRouter, type RouteObject, RouterProvider } from '@putnami/web';`,
       );
+    if (this.routeStylesheets) {
+      generator.appendHead(`import { loadRouteStylesheets } from '@putnami/web';`);
+    }
 
     generator.append('const routes: RouteObject[] = [');
 
@@ -179,8 +202,24 @@ export class ReactClientGenerator {
     generator.write();
   }
 
-  build() {
-    return buildEntrypoint(this.reactClientPath, 'hydrate.main.js');
+  build(): Promise<ClientBundle> {
+    return buildClientBundle(this.reactClientPath, 'hydrate.main.js');
+  }
+
+  /**
+   * The stylesheet routes of each route, by route id, from the bundle's stylesheets of the
+   * module each route loads. A route whose module imports no CSS has no entry.
+   */
+  routeStylesheetMap(byModule: Record<string, string[]>): Record<string, string[]> {
+    const map: Record<string, string[]> = {};
+    const visit = (node: ClientRouteNode) => {
+      const modulePath = (node as ExtendedClientRouteNode)._modulePath;
+      const hrefs = modulePath ? byModule[modulePath] : undefined;
+      if (node.id && hrefs && hrefs.length > 0) map[node.id] = hrefs;
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(this.root);
+    return map;
   }
 
   private writeRouteObject(
@@ -216,8 +255,13 @@ export class ReactClientGenerator {
       const importPath = joinPosixPath(importBase, moduleSource);
       // A page route builds the element the server renders: createPageElement.
       const rendered = route.isPage ? 'element: createPageElement(d?.component ?? d)' : 'Component: d?.component ?? d';
+      // With stylesheets, a route renders once its module and its stylesheets have loaded.
+      const load =
+        this.routeStylesheets && route.id
+          ? `Promise.all([import('${importPath}'), loadRouteStylesheets('${route.id}')]).then(([m]) => m)`
+          : `import('${importPath}')`;
       generator.append(
-        `${subIndent}lazy: () => import('${importPath}').then((m) => { const d = m.default; return { ${rendered}, ...(d?.security ? { handle: { security: d.security } } : {}) }; }),`,
+        `${subIndent}lazy: () => ${load}.then((m) => { const d = m.default; return { ${rendered}, ...(d?.security ? { handle: { security: d.security } } : {}) }; }),`,
       );
       generator.append(`${subIndent}hydrateFallbackElement: <div style={{ display: 'none' }} />,`);
     }

@@ -41,6 +41,7 @@ import {
   seedDocumentLocale,
 } from './i18n/runtime';
 import { serving } from './i18n/negotiation';
+import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
 import { safeJsonForScript } from './safe-json';
 import { PutnamiReactConfig } from './react-ssr.config';
 import {
@@ -70,6 +71,8 @@ export const pageRenderer =
      * changes. Without it, the handler is built for every request.
      */
     staticHandlers?: StaticHandlerCache,
+    /** The stylesheets of the application's routes, when its client bundle has any. */
+    stylesheets?: () => RouteStylesheets | undefined,
   ): RouteHandler =>
   async () => {
     const logger = useLogger();
@@ -248,6 +251,7 @@ export const pageRenderer =
         clientFetchTimeout,
         bootstrap: readClientBootstrap(reqContext),
         clientScripts: readClientScripts(reqContext),
+        stylesheets: stylesheets?.(),
         i18n: i18nOptions && i18nState ? { options: i18nOptions, state: i18nState, documentMeta } : undefined,
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
@@ -371,6 +375,8 @@ export async function wrapInHtmlDocument(
     bootstrap?: Record<string, unknown>;
     /** Plugin-owned module script URLs emitted after the hydrate script. */
     clientScripts?: readonly string[];
+    /** The stylesheets of the application's routes: the head links those of the matched routes. */
+    stylesheets?: RouteStylesheets;
     /** The locale of the render, when the application is localized. */
     i18n?: { options: I18nRuntimeOptions; state: I18nState; documentMeta: DocumentMeta };
     /**
@@ -446,7 +452,8 @@ export async function wrapInHtmlDocument(
       // permits these framework-injected scripts. base64 nonces never contain
       // a double quote, so they are safe inside the quoted attribute.
       const nonceAttr = options.nonce ? ` nonce="${options.nonce}"` : '';
-      const hydrationScript = `<script${nonceAttr}>${basenameScript}${securityScript}${fetchTimeoutScript}${bootstrapScript}${exposeErrorsScript}window.__staticRouterHydrationData = ${safeJsonForScript(hydrationData)};</script>`;
+      const stylesheetsScript = options.stylesheets?.clientScript ?? '';
+      const hydrationScript = `<script${nonceAttr}>${basenameScript}${securityScript}${fetchTimeoutScript}${bootstrapScript}${exposeErrorsScript}${stylesheetsScript}window.__staticRouterHydrationData = ${safeJsonForScript(hydrationData)};</script>`;
 
       const hydrateSrc = options.hydrateScript.startsWith('/') ? options.hydrateScript : `/${options.hydrateScript}`;
 
@@ -460,7 +467,13 @@ export async function wrapInHtmlDocument(
       // A page's own canonical link and `<Lang>` are known only now.
       const i18n = options.i18n;
       if (i18n) applyLocaleHead(i18n.documentMeta, i18n.state);
-      const headHtml = docHelper.headHtml || '';
+      const stylesheets = options.stylesheets;
+      const headHtml = stylesheets
+        ? withStylesheetLinks(
+            docHelper.headHtml || '',
+            stylesheets.links(options.context.matches.map((match) => match.route.id)),
+          )
+        : docHelper.headHtml || '';
       const i18nScript = i18n ? i18nPayloadScript(i18n.options, i18n.state, true) : '';
 
       // Plugin-owned module scripts, emitted after the hydrate script so they

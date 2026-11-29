@@ -151,6 +151,33 @@ function isPattern(value: unknown): boolean {
  */
 export function corpusDigest(corpusDir: string): string {
   const hash = createHash('sha256');
+  hashTree(hash, corpusDir, '');
+  return hash.digest('hex');
+}
+
+/**
+ * The SHA-256 of what one task runs and is judged with: its directory, its
+ * hidden check and the helper every check imports. Two results whose digests
+ * of a task agree ran that task the same way, whatever else their corpora
+ * held, so adding a task leaves the others comparable.
+ */
+export function taskDigest(corpusDir: string, id: string): string {
+  const hash = createHash('sha256');
+  if (existsSync(join(corpusDir, id))) {
+    hashTree(hash, corpusDir, id);
+  }
+  for (const file of [`${CHECK_DIR}/${id}${CHECK_SUFFIX}`, `${CHECK_DIR}/${CHECK_HARNESS}`]) {
+    if (existsSync(join(corpusDir, file))) {
+      hash.update(`${file}\0`);
+      hash.update(readFileSync(join(corpusDir, file)));
+      hash.update('\0');
+    }
+  }
+  return hash.digest('hex');
+}
+
+/** Hashes every file under `start` of `corpusDir`, its path and its content, in name order. */
+function hashTree(hash: ReturnType<typeof createHash>, corpusDir: string, start: string): void {
   const walk = (rel: string) => {
     const entries = readdirSync(join(corpusDir, rel), { withFileTypes: true }).sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
@@ -166,8 +193,7 @@ export function corpusDigest(corpusDir: string): string {
       }
     }
   };
-  walk('');
-  return hash.digest('hex');
+  walk(start);
 }
 
 /**

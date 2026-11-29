@@ -147,6 +147,7 @@ Comprehensive guides to help you build great React applications:
 - **[Forms & Actions](doc/forms-and-actions.md)** - Form submission patterns and validation
 - **[Client-side Features](doc/client-side-features.md)** - Hydration, hooks, and client patterns
 - **[Document Management](doc/document-management.md)** - SEO, meta tags, and document helpers
+- **[Styling](doc/styling.md)** - CSS imports, CSS Modules and Tailwind, compiled at build time
 - **[Rendering Modes](doc/rendering-modes.md)** - SSR, SSG, ISR, islands, and the manifest
 - **[Configuration](doc/configuration.md)** - Complete configuration reference
 - **[Advanced Patterns](doc/advanced-patterns.md)** - Optimization, testing, and best practices

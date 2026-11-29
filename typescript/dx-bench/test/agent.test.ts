@@ -38,12 +38,13 @@ afterEach(() => {
 describe('the corpus', () => {
   const corpus = loadCorpus(corpusDir);
 
-  it('covers the four tasks of the issue, in id order', () => {
+  it('covers the tasks of the corpus, in id order', () => {
     expect(corpus.map((task) => task.id)).toEqual([
       'server-endpoint-table',
       'server-repair-test',
       'server-secure-endpoint',
       'web-page-loader-action',
+      'web-style-a-page',
     ]);
   });
 
@@ -86,7 +87,7 @@ describe('the corpus', () => {
     const dest = join(scratch(), 'corpus');
     snapshotCorpus(corpusDir, dest, false);
     const tasks = loadCorpus(dest, { solutions: false });
-    expect(tasks).toHaveLength(4);
+    expect(tasks).toHaveLength(5);
     for (const task of tasks) {
       expect(existsSync(join(task.dir, 'solution'))).toBe(false);
       expect(existsSync(task.check)).toBe(true);

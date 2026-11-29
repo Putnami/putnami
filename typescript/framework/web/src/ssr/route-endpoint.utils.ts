@@ -74,6 +74,14 @@ export function registerLazyJsonEndpoint(
   });
 }
 
+/** The content type of a built client file, by its extension. */
+function assetContentType(route: string): string {
+  if (route.endsWith('.js')) return 'application/javascript';
+  if (route.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (route.endsWith('.json')) return 'application/json';
+  return file(route).type;
+}
+
 export function registerScriptEndpoint(
   httpPlugin: HttpPlugin,
   route: string,
@@ -84,7 +92,7 @@ export function registerScriptEndpoint(
   const headers: Record<string, string> = {
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Content-Disposition': `filename="${route.substring(1)}"`,
-    'Content-Type': route.endsWith('.js') ? 'application/javascript' : 'application/json',
+    'Content-Type': assetContentType(route),
   };
   if (path.endsWith('.gz')) {
     headers['Content-Encoding'] = 'gzip';
