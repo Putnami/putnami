@@ -33,12 +33,12 @@
       "id": "dev-command",
       "text": [
         "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",
-        "Adding, removing or renaming a file under src/ generates, then restarts, so a new route answers without a manual restart; a failed generation keeps the previous server. Any other change restarts at once, then generates, and restarts again only when a generated file changed."
+        "The server runs under Bun's watch, which reloads an edited module. Each change under src/ generates again, so a new route answers without a manual restart; the dev server restarts the server itself only when generation changed what Bun's watch cannot see, and never after a failed generation."
       ]
     },
     {
       "id": "missing-generated-routes",
-      "text": "start() fails when a scanned api() or react() folder holds a route file and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it. prepare() alone serves no route and does not fail."
+      "text": "start() fails, before migrations run, when a scanned api() or react() folder holds a route file and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it. prepare() alone serves no route and does not fail."
     },
     {
       "id": "capability-publication",
