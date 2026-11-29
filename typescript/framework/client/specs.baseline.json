@@ -16,6 +16,7 @@
     "typescript/service-clients#credential-audience",
     "typescript/service-clients#credential-registry",
     "typescript/service-clients#declared-error-safety",
+    "typescript/service-clients#declared-error-statuses",
     "typescript/service-clients#declared-sse-continuation",
     "typescript/service-clients#declared-stream-resume",
     "typescript/service-clients#declared-transport-preference",

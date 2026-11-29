@@ -43,6 +43,13 @@ export {
   ClientTransportUnavailableError,
   isClientFrameworkError,
 } from './errors';
+export {
+  type ClientStatusError,
+  type DeclaredErrorResponse,
+  type DeclaredErrorStatuses,
+  type DeclaredMemberKind,
+  isClientStatusError,
+} from './declared-error-status';
 export { decodeJsonBody, decodeJsonValue, encodeHttpParameter, encodeJsonBody, parseJsonValue } from './json-codec';
 export {
   type ConnectErrorInfo,

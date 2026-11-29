@@ -2,8 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DEFAULT_MAX_BODY_SIZE_BYTES, ensureBodyWithinLimit } from './http-context.builder';
 import type { HttpRequestContextInternal } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
-import { HttpResponse } from './http-response';
 import { actsOnRoutes } from './route-scope';
+import { refusal } from './problem-details';
 
 export interface CsrfOptions {
   /** Name of the cookie that stores the CSRF token. Default: `'_csrf'` */
@@ -264,7 +264,7 @@ export const CsrfMiddleware = (options: CsrfOptions = {}): HttpMiddleware => {
 
     if (!hasValidToken) {
       if (!methodIsSafe) {
-        return HttpResponse.json({ error: 'CSRF token mismatch' }, { status: 403 });
+        return refusal(ctx, 403, { error: 'CSRF token mismatch' }, 'CSRF token mismatch');
       }
       csrfToken = generateToken();
       if (store) {
@@ -281,10 +281,10 @@ export const CsrfMiddleware = (options: CsrfOptions = {}): HttpMiddleware => {
         submittedToken = normalizeHeaderToken(bodyToken ?? null, cookieValue, secret);
       }
       if (!submittedToken || !csrfToken || !constantTimeEqual(submittedToken, csrfToken)) {
-        return HttpResponse.json({ error: 'CSRF token mismatch' }, { status: 403 });
+        return refusal(ctx, 403, { error: 'CSRF token mismatch' }, 'CSRF token mismatch');
       }
       if (store && !stored) {
-        return HttpResponse.json({ error: 'CSRF token mismatch' }, { status: 403 });
+        return refusal(ctx, 403, { error: 'CSRF token mismatch' }, 'CSRF token mismatch');
       }
     }
 

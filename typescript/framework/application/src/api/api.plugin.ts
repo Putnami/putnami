@@ -240,6 +240,7 @@ export class ApiPlugin implements Plugin {
           csrfExempt: endpointTarget.csrfExempt ?? csrfExempt,
           minimal: endpointTarget.minimal,
           firstPartyErrors: this.servesFirstParty(endpointTarget.meta?.client),
+          problemDetails: endpointTarget.responses?.problemDetails,
         });
         this.trackRoute(method, prefixedPath, endpointTarget, provenance);
       }
@@ -256,6 +257,7 @@ export class ApiPlugin implements Plugin {
             csrfExempt: ep.csrfExempt ?? csrfExempt,
             minimal: ep.minimal,
             firstPartyErrors: this.servesFirstParty(ep.meta?.client),
+            problemDetails: ep.responses?.problemDetails,
           });
           this.trackRoute(m, prefixedPath, ep, provenance);
         }
@@ -463,7 +465,14 @@ export class ApiPlugin implements Plugin {
     const endpointErrorOptions = endpointResponses?.errorOptions;
     const endpointErrorDetails = endpointResponses?.errorDetails;
 
-    if (this._globalThrows.length === 0 && endpointThrows.length === 0 && !endpointReturns && !endpointErrorCodes) {
+    const problemDetails = endpointResponses?.problemDetails;
+    if (
+      this._globalThrows.length === 0 &&
+      endpointThrows.length === 0 &&
+      !endpointReturns &&
+      !endpointErrorCodes &&
+      !problemDetails
+    ) {
       return undefined;
     }
 
@@ -490,6 +499,7 @@ export class ApiPlugin implements Plugin {
       errorOptions: endpointErrorOptions,
       errorDetails: endpointErrorDetails,
       throws: mergedThrows,
+      ...(problemDetails ? { problemDetails } : {}),
     };
   }
 

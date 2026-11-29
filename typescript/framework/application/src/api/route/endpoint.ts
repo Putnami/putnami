@@ -1,5 +1,5 @@
 import type { InferSchema, ResolvedMap, SchemaDefinition, StreamSchema } from '@putnami/runtime';
-import { isStreamSchema, tokenName } from '@putnami/runtime';
+import { baseTypeName, isStreamSchema, type SchemaPrimitive, tokenName } from '@putnami/runtime';
 import { getExternalCaller, getProjectRoot, isStandardSchema, type StandardSchemaV1 } from '@putnami/utils';
 import type { HttpCacheOptions } from '../../http/cache.middleware';
 import { CacheMiddleware } from '../../http/cache.middleware';
@@ -76,6 +76,44 @@ export type InferHeaders<T> = T extends EndpointBuilder<infer S> ? S['headers'] 
 /** Extract the returns type from an EndpointBuilder */
 export type InferReturns<T> = T extends EndpointBuilder<infer S> ? S['returns'] : never;
 
+/** The RFC 9457 members a declared body may carry itself, and the base type that keeps the document valid. */
+const PROBLEM_MEMBER_TYPES: Record<string, string> = {
+  type: 'string',
+  title: 'string',
+  detail: 'string',
+  instance: 'string',
+  status: 'number',
+};
+
+/**
+ * Refuses a `.problemDetails()` endpoint whose declared error body uses an
+ * RFC 9457 member name for something else: the body goes out whole, so a
+ * `status` that is not a number, or a `type` that is not a string, would make
+ * the answer an invalid problem details document.
+ */
+function assertProblemMembers(throws: readonly ResponseMeta[]): void {
+  for (const declared of throws) {
+    const schema = declared.schema;
+    if (typeof schema !== 'object' || schema === null) continue;
+    for (const [member, base] of Object.entries(PROBLEM_MEMBER_TYPES)) {
+      if (!Object.hasOwn(schema, member)) continue;
+      // Wrapped forms (Optional, Desc, Min, Url, Int) keep their base type.
+      const value = (schema as Record<string, SchemaPrimitive>)[member];
+      if (baseTypeName(value) !== base) {
+        throw new Error(
+          `endpoint.problemDetails: the ${declared.status} body declares ${JSON.stringify(member)} as something other than a ${base}; it would be an invalid problem details member, so rename it`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * The error statuses after `.throws(status, …, schema)`: a status declared
+ * again takes its last body, as the contract documents its last description.
+ */
+type DeclareError<TErrors, TStatus extends number, TBody> = Omit<TErrors, TStatus> & { [K in TStatus]: TBody };
+
 // ---------------------------------------------------------------------------
 // Handler signature derivation — single source of truth
 //
@@ -106,7 +144,7 @@ type HandlerForState<S extends EndpointState> = S['wire'] extends true
           ctx: StreamHandlerContext<S['params'], S['query'], S['body'], S['returns'], false, true>,
         ) => void | Promise<void>
       : (
-          ctx: EndpointRequestContext<S['params'], S['query'], S['body'], S['inject'], S['headers']>,
+          ctx: EndpointRequestContext<S['params'], S['query'], S['body'], S['inject'], S['headers'], S['errors']>,
         ) => Promise<RouteHandlerResult> | RouteHandlerResult;
 
 type DefinitionForState<S extends EndpointState> = S['bodyStream'] extends true
@@ -147,6 +185,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _throws: ResponseMeta[] = [];
   private _meta: { -readonly [K in keyof EndpointMeta]?: EndpointMeta[K] } = {};
   private _minimal = false;
+  private _problemDetails = false;
   // `undefined` (unset) inherits the api-level default; `true`/`false` is an
   // explicit per-endpoint override. Kept tri-state so `.csrfExempt(false)` can
   // force CSRF enforcement on a route in an otherwise-exempt api().
@@ -503,15 +542,39 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * ];
    * endpoint().throws(...AuthErrors).throws(404, 'Not found').handle(...)
    * ```
+   *
+   * The inline shape also types `ctx.error(status, body)`: the handler answers
+   * the declared status with the body its schema types, and only a declared
+   * status type-checks. A status declared again takes its last description and
+   * body. Declare 4xx and 5xx statuses only: `ctx.error` refuses any other.
+   *
+   * @example Typed error answer
+   * ```ts
+   * endpoint()
+   *   .params({ id: String })
+   *   .throws(404, 'No such user', { id: String, reason: String })
+   *   .handle((ctx) => ctx.error(404, { id: ctx.params.id, reason: 'unknown' }))
+   * ```
    */
+  throws<TStatus extends number>(
+    status: TStatus,
+    description: string,
+  ): EndpointBuilder<EndpointStateUpdate<S, { errors: DeclareError<S['errors'], TStatus, undefined> }>>;
+  throws<TStatus extends number, T extends SchemaDefinition>(
+    status: TStatus,
+    description: string,
+    schema: T,
+  ): EndpointBuilder<EndpointStateUpdate<S, { errors: DeclareError<S['errors'], TStatus, InferSchema<T>> }>>;
+  /** A status or schema not known at compile time: documented, and typing no `ctx.error`. */
   throws(status: number, description: string, schema?: SchemaDefinition): this;
   throws(...specs: ResponseMeta[]): this;
+  // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
   throws(
     statusOrFirstSpec: number | ResponseMeta,
     descriptionOrNextSpec?: string | ResponseMeta,
     schemaOrNextSpec?: SchemaDefinition | ResponseMeta,
     ...rest: ResponseMeta[]
-  ): this {
+  ): EndpointBuilder<any> {
     if (typeof statusOrFirstSpec === 'number') {
       this._throws.push({
         status: statusOrFirstSpec,
@@ -651,6 +714,27 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   }
 
   /**
+   * Answer this endpoint's errors as RFC 9457 `application/problem+json`:
+   * `type`, `title`, `status`, the message as `detail`, and the declared body
+   * of `ctx.error` or the exception's other fields as extension members. The
+   * contract declares its error responses with that media type. Without it,
+   * errors keep the default envelope; `http({ problemDetails: true })` opts in
+   * the whole app.
+   *
+   * @example
+   * ```ts
+   * endpoint()
+   *   .throws(409, 'Overdrawn', { balance: Number })
+   *   .problemDetails()
+   *   .handle((ctx) => ctx.error(409, { balance: -3 }));
+   * ```
+   */
+  problemDetails(): this {
+    this._problemDetails = true;
+    return this;
+  }
+
+  /**
    * Skip CSRF token validation for the route this endpoint produces.
    *
    * Opt-in per endpoint. Sets the route's existing `csrfExempt` flag for **this
@@ -724,6 +808,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * Otherwise produces a standard `EndpointDefinition`.
    */
   handle(handler: HandlerForState<S>): DefinitionForState<S> {
+    if (this._problemDetails) assertProblemMembers(this._throws);
     const wire = this.providerWire();
     if (this._bodyStream || this._returnsStream) {
       if (this._standard) {
@@ -780,13 +865,14 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     const hasErrorCodes = this._errorCodes.length > 0;
     const hasThrows = this._throws.length > 0;
     const responses: ResponseDeclarations | undefined =
-      hasAdditionalReturns || hasErrorCodes || hasThrows
+      hasAdditionalReturns || hasErrorCodes || hasThrows || this._problemDetails
         ? {
             returns: hasAdditionalReturns ? this._additionalReturns : undefined,
             errorCodes: hasErrorCodes ? this._errorCodes : undefined,
             errorOptions: hasErrorCodes ? this._errorOptions : undefined,
             errorDetails: hasErrorCodes ? this._errorDetails : undefined,
             throws: hasThrows ? this._throws : undefined,
+            ...(this._problemDetails ? { problemDetails: true as const } : {}),
           }
         : undefined;
 

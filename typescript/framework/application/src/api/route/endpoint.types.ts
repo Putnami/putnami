@@ -44,6 +44,8 @@ export interface EndpointState {
    */
   wire: boolean;
   inject: InjectMap | undefined;
+  /** The error statuses `.throws()` declared, each to the body its schema types. */
+  errors: object;
 }
 
 /** Default state — every slot starts unset. */
@@ -57,6 +59,7 @@ export interface EndpointInitialState {
   returnsStream: false;
   wire: false;
   inject: undefined;
+  errors: Record<never, never>;
 }
 
 /** Update a subset of slots in the state, keeping the rest as-is. */
@@ -156,6 +159,22 @@ type OmitDeclared<T, K extends PropertyKey> = {
 };
 
 /**
+ * The arguments of `ctx.error` for a declared status: its body when `.throws()`
+ * gave a schema, otherwise an optional message.
+ */
+export type DeclaredErrorArgs<TBody> = [TBody] extends [undefined] ? [message?: string] : [body: TBody];
+
+/**
+ * Answers a status the endpoint declared with `.throws(status, description,
+ * schema)`, with the body that schema types. A status the endpoint did not
+ * declare, or a body of another shape, does not type-check.
+ */
+export type DeclaredError<TErrors> = <TStatus extends keyof TErrors & number>(
+  status: TStatus,
+  ...args: DeclaredErrorArgs<TErrors[TStatus]>
+) => never;
+
+/**
  * Request context passed to non-streaming endpoint handlers.
  *
  * Compared to the raw `HttpRequestContext`:
@@ -163,6 +182,7 @@ type OmitDeclared<T, K extends PropertyKey> = {
  * - `headerParams()` is added when `.headers()` was called, returning the validated,
  *   typed header values (the raw `headers: Headers` object stays untouched).
  * - `deps` is added when `.inject()` was called, typed by the inject token map.
+ * - `error(status, body)` answers a status declared with `.throws()`, typed by its schema.
  */
 export type EndpointRequestContext<
   TParams = undefined,
@@ -170,11 +190,13 @@ export type EndpointRequestContext<
   TBody = undefined,
   TInject = undefined,
   THeaders = undefined,
+  TErrors = Record<never, never>,
 > = Context &
   OmitDeclared<HttpRequestContext, 'params' | 'queryParams' | 'body'> & {
     params: TParams extends undefined ? Record<string, string> | undefined : TParams;
     queryParams: TQuery extends undefined ? () => Record<string, string> : () => TQuery;
     body: TBody extends undefined ? <T>() => Promise<T | undefined> : () => Promise<TBody>;
+    error: DeclaredError<TErrors>;
   } & (TInject extends InjectMap ? { deps: ResolvedMap<TInject> } : Record<never, never>) &
   (THeaders extends undefined ? Record<never, never> : { headerParams: () => THeaders });
 

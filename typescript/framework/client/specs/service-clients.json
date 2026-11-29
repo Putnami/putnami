@@ -164,6 +164,10 @@
     {
       "id": "binding-headers",
       "text": "Static non-secret binding headers, programmatic or from clients.services.<id>.headers, are snapshotted and canonicalized at construction. Invalid names, values outside visible ASCII or with surrounding whitespace, case aliases, reserved and declared credential headers fail with client.config, as the Go runtime decides for the shared corpus. Operation headers win; a static idempotency key fails before dispatch. Cache keys, retries and every stream carrier see the effective values; credentials are unchanged."
+    },
+    {
+      "id": "declared-error-statuses",
+      "text": "An operation whose contract declares 4xx or 5xx responses with a JSON or problem+json body generates an error union keyed by status and a guard that narrows a caught error to it: the guard holds only for that operation, a declared status and a JSON object body holding each member that status's schema requires, of its kind, so a framework refusal at the same status fails it and a status check then types the body."
     }
   ],
   "decisions": [

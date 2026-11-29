@@ -605,6 +605,15 @@
               "the-emitted-typescript-client-carries-binding-headers-beside-forwarded-users"
             ]
           }
+        },
+        {
+          "id": "declared-error-statuses",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-generated-guard-narrows-an-error-by-status", "an-unread-body-fails-the-guard"]
+          }
         }
       ]
     }

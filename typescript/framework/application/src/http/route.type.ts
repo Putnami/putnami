@@ -58,6 +58,12 @@ export type RouteOptions = {
    * registered under `api({ client })`.
    */
   firstPartyErrors?: boolean;
+  /**
+   * When `true`, an error this route answers is RFC 9457
+   * `application/problem+json`. Set by an endpoint's `.problemDetails()`; read
+   * only when the request fails.
+   */
+  problemDetails?: boolean;
 };
 
 /**

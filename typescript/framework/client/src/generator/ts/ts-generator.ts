@@ -122,6 +122,7 @@ function assertDistinctOperationTypeBases(spec: SpecIR): void {
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: every reusable identifier category needs its own context
 function assertReusableTypeIdentifiers(spec: SpecIR): void {
+  assertDistinctErrorSymbols(spec);
   if (spec.namedTypes) {
     for (const [name, fields] of Object.entries(spec.namedTypes)) {
       assertSafeIdentifier(name, 'named type');
@@ -137,6 +138,32 @@ function assertReusableTypeIdentifiers(spec: SpecIR): void {
       assertSafeIdentifier(union.discriminator, `discriminator of union ${JSON.stringify(name)}`);
       for (const variant of union.variants) {
         if (variant.fields) assertSafeFields(variant.fields, `variant ${JSON.stringify(variant.tag)} of union ${name}`);
+      }
+    }
+  }
+}
+
+/**
+ * The `<Operation>Errors` union and `is<Operation>Error` guard share the types
+ * file with every reusable type: a component of the same name would be
+ * declared twice, so generation fails naming both.
+ */
+function assertDistinctErrorSymbols(spec: SpecIR): void {
+  const taken = new Set([
+    ...Object.keys(spec.namedTypes ?? {}),
+    ...Object.keys(spec.enums ?? {}),
+    ...Object.keys(spec.unions ?? {}),
+  ]);
+  for (const service of spec.services) {
+    for (const method of service.methods) {
+      if (!method.errorResponses?.length) continue;
+      const base = operationTypeBase(method.operationId);
+      for (const symbol of [`${base}Errors`, `is${base}Error`]) {
+        if (taken.has(symbol)) {
+          throw new Error(
+            `Operation ${JSON.stringify(method.operationId)} generates ${symbol}, which a component of the contract already names; rename one.`,
+          );
+        }
       }
     }
   }
@@ -168,6 +195,16 @@ function assertServiceIdentifiers(service: ServiceIR): void {
     if (method.response) assertSafeFields(method.response, `response field of ${where}`);
     if (method.bodyType) assertSafeTypeToken(method.bodyType, `body type of ${where}`);
     if (method.responseType) assertSafeTypeToken(method.responseType, `response type of ${where}`);
+    for (const error of method.errorResponses ?? []) {
+      // A member name is quoted where it is not an identifier; its type must still be a safe token.
+      for (const field of error.fields ?? []) {
+        assertSafeTypeToken(
+          field.tsType,
+          `type of error ${error.status} field ${JSON.stringify(field.name)} of ${where}`,
+        );
+      }
+      if (error.typeName) assertSafeTypeToken(error.typeName, `error ${error.status} type of ${where}`);
+    }
   }
 }
 
@@ -211,9 +248,13 @@ function generateTypesFile(spec: SpecIR): string {
   for (const service of spec.services) {
     for (const method of service.methods) {
       lines.push(...renderMethodTypeDeclarations(method));
+      lines.push(...renderDeclaredErrors(method, spec));
     }
   }
 
+  if (lines.some((line) => line.includes('isClientStatusError(error'))) {
+    lines.splice(2, 0, `import { type ClientStatusError, isClientStatusError } from '@putnami/client';`, '');
+  }
   return lines.join('\n');
 }
 
@@ -254,6 +295,65 @@ function renderMethodTypeDeclarations(method: MethodIR): string[] {
   if (method.body?.length) lines.push(...renderInterface(`${base}Body`, method.body), '');
   if (method.response?.length) lines.push(...renderInterface(`${base}Response`, method.response), '');
   return lines;
+}
+
+/**
+ * The error union an operation's declared error responses form, keyed by
+ * status, and the guard that narrows a caught error to it. A body is in the
+ * union only when it requires a member: the guard checks those members, and
+ * a body that requires none could not be told from the framework's refusals.
+ */
+function renderDeclaredErrors(method: MethodIR, spec: SpecIR): string[] {
+  const declared = (method.errorResponses ?? [])
+    .map((error) => ({
+      error,
+      fields: error.fields ?? (error.typeName ? spec.namedTypes?.[error.typeName] : undefined),
+    }))
+    .map(({ error, fields }) => ({ error, required: (fields ?? []).filter((field) => !field.optional) }))
+    .filter(({ required }) => required.length > 0);
+  if (declared.length === 0) return [];
+  const base = operationTypeBase(method.operationId);
+  const lines = [`export type ${base}Errors =`];
+  for (const [index, { error }] of declared.entries()) {
+    const fields = (error.fields ?? []).map((field) => {
+      const type = field.array ? `${field.tsType}[]` : field.tsType;
+      return `${propertyKey(field.name)}${field.optional ? '?' : ''}: ${type}`;
+    });
+    const body = error.typeName ?? `{ ${fields.join('; ')} }`;
+    lines.push(`  | { status: ${error.status}; body: ${body} }${index === declared.length - 1 ? ';' : ''}`);
+  }
+  const bodies = declared
+    .map(({ error, required }) => {
+      const members = required.map((field) => {
+        const kind = error.untyped?.includes(field.name) ? 'present' : memberKind(field, spec);
+        return `${JSON.stringify(field.name)}: '${kind}'`;
+      });
+      return `${error.status}: { ${members.join(', ')} }`;
+    })
+    .join(', ');
+  const identity = `{ method: '${sanitizeStringLiteral(`${method.httpMethod} ${method.path}`)}', bodies: { ${bodies} } }`;
+  lines.push(
+    '',
+    `export function is${base}Error(error: unknown): error is ClientStatusError<${base}Errors> {`,
+    `  return isClientStatusError(error, ${identity});`,
+    '}',
+    '',
+  );
+  return lines;
+}
+
+/** A member name as an object type key: as is when it is an identifier, quoted otherwise. */
+function propertyKey(name: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
+}
+
+/** The kind the guard checks a required member against, from its generated type. */
+function memberKind(field: FieldIR, spec: SpecIR): string {
+  if (field.array) return 'array';
+  if (field.tsType === 'string' || field.tsType === 'number' || field.tsType === 'boolean') return field.tsType;
+  if (spec.enums?.[field.tsType]) return 'string';
+  if (field.tsType === 'Record<string, unknown>' || spec.namedTypes?.[field.tsType]) return 'object';
+  return 'present';
 }
 
 function renderInterface(name: string, fields: FieldIR[]): string[] {

@@ -297,7 +297,7 @@ In development (`NODE_ENV !== 'production'`), the handler's return value is vali
 
 ### `.throws(status, description, schema?)` and `.throws(...specs)`
 
-Document error responses for OpenAPI. This is metadata only — it does not affect runtime behavior.
+Document error responses for OpenAPI. The inline shape also types `ctx.error(status, body)`, the handler's way to answer that status; declaring a status changes no answer by itself.
 
 **Inline:**
 
@@ -344,6 +344,42 @@ export default endpoint()
   .throws(409, 'Document conflict', { reason: String })
   .handle((ctx) => ({ ok: true }));
 ```
+
+#### Typed error answers: `ctx.error(status, body)`
+
+A handler answers a status declared inline with `.throws()` through `ctx.error`, with the body that status's schema types. A status the endpoint did not declare, or a body of another shape, does not type-check. A status declared without a schema takes an optional message instead.
+
+```typescript
+export default endpoint()
+  .params({ id: String })
+  .returns({ id: String })
+  .throws(404, 'No such account', { id: String, reason: String })
+  .throws(403, 'Frozen')
+  .handle((ctx) => {
+    if (ctx.params.id === 'closed') return ctx.error(404, { id: ctx.params.id, reason: 'closed' });
+    if (ctx.params.id === 'frozen') return ctx.error(403, 'frozen by support');
+    return { id: ctx.params.id };
+  });
+```
+
+The 404 answers `{ "id": "closed", "reason": "closed" }`: the declared body takes the place of the default `{ statusCode, message, error }` envelope, which the 403 keeps. `ctx.error` throws, so code after it does not run, and middleware sees it as any `HttpException`. Under a first-party client contract the answer keeps the `{ code, error, message, details }` envelope with the body as `details`; pair the status with a `.mayThrow()` code there.
+
+A status declared again takes its last description and body. A generic helper that adds `.throws()` to any builder returns a builder of another state: leave its return type to inference, or widen it, rather than annotate it as the builder it received. A status or schema not known at compile time still documents the error, and types no `ctx.error` for it. The builder's state type, `EndpointState`, carries the declared statuses in a required `errors` member: code that spells a state of its own adds `errors: Record<never, never>`.
+
+#### Problem details: `.problemDetails()`
+
+`.problemDetails()` answers the endpoint's errors as RFC 9457 `application/problem+json`; `http({ problemDetails: true })` does it for every error of the app, unmatched routes included. Without either, errors keep the default envelope.
+
+```typescript
+export default endpoint()
+  .throws(409, 'Overdrawn', { balance: Int })
+  .problemDetails()
+  .handle((ctx) => ctx.error(409, { balance: -3 }));
+// → 409 application/problem+json
+//   { "type": "about:blank", "title": "Conflict", "balance": -3, "status": 409 }
+```
+
+A body `ctx.error` declared goes out whole, every member as declared, with `type`, `title` and `status` added where it does not declare them. A `.problemDetails()` endpoint whose declared body uses `type`, `title`, `detail` or `instance` for something other than a string, or `status` for something other than a number, is refused when it is declared. For any other exception, the status phrase is the `title`, the message the `detail` unless it only repeats the title, and the exception's other fields become extension members. Under a first-party client contract, the stable `code` and the `details` stay as members, so its generated clients read them unchanged.
 
 ### `.description(text)`
 

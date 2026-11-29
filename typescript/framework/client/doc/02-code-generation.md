@@ -240,6 +240,36 @@ value invalid, and reports malformed declared bodies as the local
 `client.response` error. Raw response bodies and credentials are never attached
 to generated first-party errors.
 
+### Declared Error Statuses
+
+A client generated from a provider without a first-party contract types the
+error responses the provider declares with a body, `.throws(status,
+description, schema)` in TypeScript. Each such operation gets an error union
+keyed by status and a guard; after the guard, checking `status` types
+`responseBody`:
+
+```typescript
+import { AccountsClient, isGetAccountsIdError } from '@myorg/accounts-client';
+
+try {
+  await accounts.getAccountsId({ id: 'gone' });
+} catch (error: unknown) {
+  if (isGetAccountsIdError(error) && error.status === 404) {
+    console.log(error.responseBody.reason); // typed from the 404 schema
+  }
+}
+```
+
+The guard holds only for that operation, a declared status, and a body the
+client read as a JSON object holding every member the declared body requires,
+each of its kind: a framework refusal at the same status (a validation 400, a
+guard 401, an unmatched 404) or a body off its schema fails it, as does an
+empty, non-JSON or truncated body. A declared body that requires no member
+cannot be told apart, so it is left out of the union. A
+`.problemDetails()` endpoint answers `application/problem+json`, which the
+client reads as JSON too. The framework's own error envelope types nothing of
+its own, so it generates no union.
+
 ### Conditional Reads
 
 An operation whose contract declares a `304` is a conditional read. Its

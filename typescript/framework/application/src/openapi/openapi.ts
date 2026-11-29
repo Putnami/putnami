@@ -73,6 +73,8 @@ export interface OpenApiOptions {
   servers?: { url: string; description?: string }[];
   /** First-party service contract sourced from `api({ client })`. */
   client?: ClientServiceContract;
+  /** The app answers every error as problem details (`http({ problemDetails: true })`). */
+  problemDetails?: boolean;
   /** Exact Proto package exposed by the provider's Proto + Connect plugins. */
   connect?: {
     packageName: string;
@@ -230,6 +232,7 @@ export function generateOpenApiSpec(routes: DiscoveredRoute[], options: OpenApiO
 
     const method = route.method.toLowerCase();
     paths[openApiPath][method] = buildOperation(route, contractProjection, options.client, options.connect);
+    if (options.problemDetails && !route.responses?.problemDetails) answerProblemDetails(paths[openApiPath][method]);
 
     if (route.meta?.security) {
       const schemes = requiredSchemes(route.meta.security);
@@ -2386,6 +2389,52 @@ function addErrorResponses(
   }
 
   addExplicitThrowsResponses(route, operation, contractProjection);
+  if (route.responses?.problemDetails) answerProblemDetails(operation);
+}
+
+/** The members every RFC 9457 problem details object may carry. */
+function problemMembers(): Record<string, OpenApiSchema> {
+  return {
+    type: { type: 'string' },
+    title: { type: 'string' },
+    status: { type: 'integer' },
+    detail: { type: 'string' },
+    instance: { type: 'string' },
+  };
+}
+
+/**
+ * Declares the error responses of an endpoint that answers problem details
+ * (`.problemDetails()`) as `application/problem+json`. The framework envelope
+ * becomes the problem members, keeping `code`, `errors` and a declared
+ * `details`, which the error path carries as extension members. A declared
+ * `.throws()` body is extension members beside the problem ones.
+ */
+function answerProblemDetails(operation: OpenApiOperation): void {
+  for (const [status, response] of Object.entries(operation.responses)) {
+    if (!/^[45]\d\d$/.test(status)) continue;
+    const media = response.content?.['application/json'];
+    if (!media) continue;
+    const schema = media.schema;
+    if (isStandardErrorSchema(schema) && schema.properties) {
+      const { code, message, errors, details } = schema.properties;
+      schema.properties = { ...problemMembers(), code, message, errors, ...(details ? { details } : {}) };
+      schema.required = ['type', 'title', 'status'];
+    } else if (schema?.properties) {
+      // The declared body goes out as it is, with each problem member it does
+      // not declare itself added: the schema lists exactly those members.
+      const declared = schema.properties;
+      const added = Object.entries(problemMembers()).filter(
+        ([name]) => ['type', 'title', 'status'].includes(name) && !(name in declared),
+      );
+      media.schema = {
+        ...schema,
+        properties: { ...Object.fromEntries(added), ...declared },
+        required: [...new Set([...added.map(([name]) => name), ...(schema.required ?? [])])],
+      };
+    }
+    response.content = { 'application/problem+json': media };
+  }
 }
 
 /**

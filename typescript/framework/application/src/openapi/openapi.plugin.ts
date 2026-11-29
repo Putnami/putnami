@@ -360,8 +360,18 @@ export class OpenApiPlugin implements Plugin {
       },
       servers: this.config.servers,
       client,
+      ...(this.answersProblemDetails(app) ? { problemDetails: true } : {}),
       ...(connect ? { connect } : {}),
     };
+  }
+
+  /** Whether the app's HTTP server answers every error as problem details. */
+  private answersProblemDetails(app: Module): boolean {
+    try {
+      return app.getPlugin(HttpPlugin).answersProblemDetails;
+    } catch {
+      return false;
+    }
   }
 
   /** Advertise Connect only when both the Proto contract and serving plugin are installed. */

@@ -27,6 +27,16 @@ import { HttpMethodsMiddleware, resolveHttpMethodsOptions } from './http-methods
 import type { HttpMiddleware } from './http-middleware.type';
 import type { MiddlewareForm } from './middleware-form';
 import { HttpResponse } from './http-response';
+import {
+  answersProblemDetails,
+  type ProblemScope,
+  refusal,
+  registerProblemScope,
+  problemDetailsBody,
+  problemResponse,
+  problemRouteKey,
+  statusProblem,
+} from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
 import { clientSweep, type SweptClient } from './client-sweep';
@@ -238,6 +248,8 @@ export class HttpPlugin implements Plugin {
   private middlewares: HttpMiddleware[] = [];
   private outermostMiddlewares: HttpMiddleware[] = [];
   private _routeEntries: RouteEntry[] = [];
+  /** `METHOD route` of each route registered with `problemDetails`. */
+  private readonly _problemRoutes = new Set<string>();
   private _nativeRoutes: NativeRouteEntry[] = [];
   private _rewrites: RequestRewrite[] = [];
 
@@ -288,6 +300,7 @@ export class HttpPlugin implements Plugin {
 
   route(method: HttpMethod, path: string, handler: RouteHandler, options?: RouteOptions): this {
     this._routeEntries.push({ method, path, handler, options });
+    if (options?.problemDetails) this._problemRoutes.add(problemRouteKey(method, path));
     this.router.route(method, path, handler, options);
     return this;
   }
@@ -352,6 +365,7 @@ export class HttpPlugin implements Plugin {
     this.mergeMiddlewares(other.middlewares);
     for (const middleware of other.outermostMiddlewares) this.useOutermost(middleware);
     this._routeEntries.push(...other._routeEntries);
+    for (const route of other._problemRoutes) this._problemRoutes.add(route);
     this._nativeRoutes.push(...other._nativeRoutes);
     this._rewrites.push(...other._rewrites);
     return this;
@@ -448,6 +462,8 @@ export class HttpPlugin implements Plugin {
     if (this.options.onError) {
       httpDispatcher.errorHandler = this.options.onError;
     }
+    const problemScope = this.problemScope();
+    httpDispatcher.problemDetails = problemScope;
     const wsDispatcher = new WebSocketDispatcher(this.router);
 
     // Capture ContainerContext for per-request DI scoping.
@@ -482,7 +498,7 @@ export class HttpPlugin implements Plugin {
         if (!loggedLive && !isRequestStop(e, context) && !context.__requestErrorLogged) {
           useLogger().error('Unhandled error', e);
         }
-        return HttpResponse.json({ error: 'Request Timeout', statusCode: 408 }, { status: 408 });
+        return refusal(context, 408, { error: 'Request Timeout', statusCode: 408 });
       }
       if (e instanceof HttpResponse) {
         return e;
@@ -490,12 +506,18 @@ export class HttpPlugin implements Plugin {
       if (isDevHtmlRequest(context)) {
         return renderDevErrorPage(e, context);
       }
+      const problem = answersProblemDetails(problemScope, context);
       if (e instanceof HttpException) {
+        if (problem) {
+          const status = e.getStatus();
+          return problemResponse(status, problemDetailsBody(e, status, context.__firstPartyErrors === true));
+        }
         return HttpResponse.json(e.getResponse(), { status: e.getStatus() });
       }
       if (!context.__requestErrorLogged) {
         useLogger().error('Unhandled error', e);
       }
+      if (problem) return problemResponse(500, statusProblem(500));
       return new HttpResponse('Internal Server Error', { status: 500 });
     };
 
@@ -771,6 +793,8 @@ export class HttpPlugin implements Plugin {
           wsDispatcher.close(ws as unknown as ServerWebSocket<WsDataType>, code, reason),
       },
     });
+    // The framework's own refusals read the scope from the server a request arrived on.
+    registerProblemScope(this.server, problemScope);
 
     logger.info(
       `⚡️ listening http://localhost:${this.server.port}`,
@@ -782,8 +806,23 @@ export class HttpPlugin implements Plugin {
     });
   }
 
+  /**
+   * The requests whose errors answer problem details: all of them with
+   * `problemDetails: true`, otherwise the routes registered with it, read
+   * live so a route registered after start counts too.
+   */
+  /** Whether every error of the app answers problem details (`problemDetails: true`). */
+  get answersProblemDetails(): boolean {
+    return this.options.problemDetails === true;
+  }
+
+  private problemScope(): ProblemScope {
+    return this.options.problemDetails ? true : this._problemRoutes;
+  }
+
   /** The answer to a request no handler answered: 404, or 405 with `Allow` when another method serves the path. */
   private unmatchedResponse(context: HttpRequestContextInternal): Response {
+    if (this.options.problemDetails) return this.unmatchedProblem(context);
     if ((context.__matchedHandlers?.length || 0) > 0) {
       return createJsonErrorResponse(404, 'Not Found');
     }
@@ -796,6 +835,18 @@ export class HttpPlugin implements Plugin {
       return createJsonErrorResponse(405, 'Method Not Allowed', { Allow: formatAllowHeader(methods) });
     }
     return createJsonErrorResponse(404, 'Not Found');
+  }
+
+  /** {@link unmatchedResponse} as problem details, when the app opted in. */
+  private unmatchedProblem(context: HttpRequestContextInternal): Response {
+    const requestMethod = context.req.method.toUpperCase();
+    const unmatched =
+      (context.__matchedHandlers?.length || 0) > 0 || ['HEAD', 'OPTIONS', 'TRACE'].includes(requestMethod);
+    const methods = unmatched ? [] : this.router.findMethods(context.path());
+    if (methods.length > 0) {
+      return problemResponse(405, statusProblem(405), { Allow: formatAllowHeader(methods) }).get();
+    }
+    return problemResponse(404, statusProblem(404)).get();
   }
 
   /**
@@ -1217,7 +1268,11 @@ class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
   expire(): void {
     this.timedOut = true;
     this.stop();
-    this.resolve?.(createJsonErrorResponse(408, 'Request Timeout'));
+    this.resolve?.(
+      this.context === undefined
+        ? createJsonErrorResponse(408, 'Request Timeout')
+        : refusal(this.context, 408, { error: 'Request Timeout', statusCode: 408 }).get(),
+    );
   }
 
   /**

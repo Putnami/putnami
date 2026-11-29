@@ -1,10 +1,10 @@
 import { useLogger } from '@putnami/runtime';
 import type { HttpRequestContext } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
-import { HttpResponse } from './http-response';
 import { isMinimalRoute } from './minimal.util';
 import { middlewareFromForm } from './middleware-form';
 import { actsOnRoutes } from './route-scope';
+import { refusal } from './problem-details';
 
 export interface OriginGuardOptions {
   /** Origins to trust for cross-origin requests (e.g. `'https://admin.example.com'`). */
@@ -44,7 +44,7 @@ export function OriginGuardMiddleware(options: OriginGuardOptions = {}): HttpMid
         });
         return undefined;
       }
-      return HttpResponse.json({ error: 'Cross-origin request blocked' }, { status: 403 });
+      return refusal(ctx, 403, { error: 'Cross-origin request blocked' }, 'Cross-origin request blocked');
     },
   });
   // A route served on a safe method, or a minimal one, never runs it.

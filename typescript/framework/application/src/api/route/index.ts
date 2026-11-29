@@ -11,6 +11,8 @@ export type {
   InferReturns,
 } from './endpoint';
 export type {
+  DeclaredError,
+  DeclaredErrorArgs,
   EndpointDeps,
   EndpointInitialState,
   EndpointState,

@@ -68,6 +68,15 @@
       ]
     },
     {
+      "id": "problem-details",
+      "text": [
+        "http({ problemDetails: true }) or an endpoint's .problemDetails() answers its errors as RFC 9457 application/problem+json: a declared ctx.error body whole, with type, title and status added where absent; another exception with its message as detail.",
+        "App-wide, the framework's own refusals answer so too.",
+        "Off, errors keep the default envelope.",
+        "The contract declares exactly those problem responses."
+      ]
+    },
+    {
       "id": "secure-by-default",
       "text": [
         "A pipeline response, refusals included, carries nosniff, and HSTS when the URL or X-Forwarded-Proto is https; a JSON one adds only CSP frame-ancestors 'none', any other X-Frame-Options DENY, a self-only CSP and a strict referrer policy.",

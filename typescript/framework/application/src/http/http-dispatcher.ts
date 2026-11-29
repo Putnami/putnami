@@ -15,6 +15,14 @@ import { buildHttpContext } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
 import { HttpResponse } from './http-response';
 import { getHttpStatusText } from './http-status.type';
+import {
+  answersProblemDetails,
+  type ProblemScope,
+  problemDetailsBody,
+  problemResponse,
+  refusal,
+  statusProblem,
+} from './problem-details';
 import type { RouteController } from './route.controller';
 import type { HandlerResult } from './router';
 import type { RouteHandler } from './route.type';
@@ -31,6 +39,8 @@ export type ErrorHandler = (error: unknown, ctx: HttpRequestContext) => unknown;
 /** Dispatches incoming HTTP requests to matched route handlers, with error handling and content negotiation. */
 export class HttpDispatcher {
   errorHandler?: ErrorHandler;
+  /** The requests whose errors answer RFC 9457 problem details; unset, every error keeps its default envelope. */
+  problemDetails?: ProblemScope;
 
   constructor(private router: RouteController<HttpRequestContext>) {}
 
@@ -250,7 +260,7 @@ export class HttpDispatcher {
         const answered = await this.notifyErrorHandler(e, context);
         if (!answered && !(e instanceof HttpException)) useLogger().error(e);
       }
-      return HttpResponse.json({ error: 'Request Timeout', statusCode: 408 }, { status: 408 });
+      return refusal(context, 408, { error: 'Request Timeout', statusCode: 408 });
     }
     recordRequestError(context, e);
 
@@ -281,11 +291,18 @@ export class HttpDispatcher {
     if (isDevHtmlRequest(context)) {
       return renderDevErrorPage(e, context);
     }
+    const problem = answersProblemDetails(this.problemDetails, context);
     if (e instanceof HttpException) {
       const status = e.getStatus();
       const own = (context as HttpRequestContextInternal).__httpExceptionBody;
       if (own && own.exception === e) {
         return HttpResponse.json(own.body, { status });
+      }
+      if (problem) {
+        return problemResponse(
+          status,
+          problemDetailsBody(e, status, (context as HttpRequestContextInternal).__firstPartyErrors === true),
+        );
       }
       if ((context as HttpRequestContextInternal).__firstPartyErrors) {
         return HttpResponse.json(firstPartyErrorBody(e, status), { status });
@@ -294,6 +311,9 @@ export class HttpDispatcher {
     }
     useLogger().error(e);
     const isDev = devErrorsEnabled();
+    if (problem) {
+      return problemResponse(500, statusProblem(500, isDev && e instanceof Error ? e.message : undefined));
+    }
     const body = isDev
       ? {
           error: e instanceof Error ? e.message : String(e),

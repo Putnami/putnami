@@ -82,6 +82,8 @@ export interface ResponseDeclarations {
   readonly errorDetails?: Readonly<Partial<Record<ErrorResponseCode, SchemaDefinition>>>;
   /** Error responses (4xx/5xx). At most one per status code. */
   readonly throws?: readonly ResponseMeta[];
+  /** The endpoint answers its errors as RFC 9457 `application/problem+json`, from `.problemDetails()`. */
+  readonly problemDetails?: true;
 }
 
 /**

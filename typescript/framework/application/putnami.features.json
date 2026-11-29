@@ -622,6 +622,19 @@
               "a-native-endpoint-keeps-its-compiled-validation"
             ]
           }
+        },
+        {
+          "id": "typed-error-statuses",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-declared-error-status-answers-its-typed-body",
+              "an-undeclared-error-status-does-not-type-check",
+              "a-first-party-contract-carries-the-body-as-details"
+            ]
+          }
         }
       ]
     },
@@ -1204,6 +1217,20 @@
               "production-hides-the-error-details",
               "the-dev-errors-switch-hides-the-error-details",
               "development-serves-a-browser-an-html-error-page"
+            ]
+          }
+        },
+        {
+          "id": "problem-details",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-app-opts-into-problem-details",
+              "an-endpoint-opts-into-problem-details",
+              "the-default-error-envelope-is-unchanged",
+              "the-contract-declares-problem-details-responses"
             ]
           }
         },

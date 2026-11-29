@@ -599,6 +599,17 @@ httpPlugin.get('/error', () => {
 
 When `onError` answers nothing, the exception answers with its status and, by default, its `getResponse()` as the body. A route under `api({ client })` answers the first-party envelope `{ code, error, message, details? }` instead, and in development a browser request gets the HTML error page (see [Dev Error Pages](#dev-error-pages)). A page or layout loader endpoint of `@putnami/web` answers its loader's own exception with `{ statusCode, error, message }` instead, the data its error boundary shows; see the `@putnami/web` data loading guide.
 
+### Problem Details (RFC 9457)
+
+`http({ problemDetails: true })` answers every error of the app as `application/problem+json`: a handler's or a middleware's exception, an unexpected failure (500, with no stack outside development), an unmatched route (404, or 405 with `Allow`), and the refusals the framework writes itself (authentication, CSRF, origin, rate-limit and timeout refusals, with their headers). A response the application builds itself, such as `HttpResponse.json(body, { status: 400 })` or `unauthorized(body)`, leaves as written; Connect, gRPC and stream errors keep their own protocol; an HTML error page keeps its media type. A `@putnami/web` server action keeps its own error envelope, and the routes that serve the OpenAPI and proto documents answer a missing document as plain text. The contract then declares every operation's errors as problem details. An endpoint opts in alone with `.problemDetails()` (see the endpoint builder guide). It is off by default, and a request that does not fail pays nothing for it.
+
+```typescript
+http({ problemDetails: true });
+// throw new NotFoundException('no such account')
+// → 404 application/problem+json
+//   { "type": "about:blank", "title": "Not Found", "detail": "no such account", "status": 404 }
+```
+
 ### Dev Error Pages
 
 In development (`NODE_ENV !== 'production'`), when a handler throws and the request accepts `text/html`, the framework renders a rich HTML error overlay instead of raw JSON. The overlay includes:

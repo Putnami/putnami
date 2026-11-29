@@ -1,5 +1,5 @@
 import type { HttpMiddleware } from '../http/http-middleware.type';
-import { HttpResponse } from '../http/http-response';
+import { refusal } from './problem-details';
 
 /** Header used by @putnami/client to declare client identity. */
 const CLIENT_ID_HEADER = 'X-Client-Id';
@@ -37,7 +37,7 @@ export function requireClient(allowedClients: string[]): HttpMiddleware {
     const clientId = ctx.headers.get(CLIENT_ID_HEADER);
 
     if (!clientId || !allowedSet.has(clientId)) {
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     return next();

@@ -33,6 +33,7 @@ endpoints, DI and plugin lifecycle.
 | `.mayThrow(...codes)` | Stable framework error codes the operation may answer |
 | `.mayThrowWith(code, { retryable })` | A stable error code, and whether generated clients may retry it |
 | `.mayThrowDetails(code, schema)` | A stable error code and its typed `details` |
+| `ctx.error(status, body)` / `.problemDetails()` | Answer a `.throws()` status, typed by its schema / RFC 9457 errors (app-wide: `http({ problemDetails: true })`) |
 | `.description(text)` | OpenAPI operation description |
 | `.secure(options \| guard)` | Authentication and authorization (`roles`, `scopes`, `optional`, …) |
 | `.client(policy)` | Generated-client policy of the operation ([client contract](doc/client-contract.md)) |

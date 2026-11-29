@@ -2,6 +2,7 @@ import type { Server } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
 import { buildTrustedProxyMatcher, type TrustedProxyMatcher } from './ip-prefix';
+import { refusal } from './problem-details';
 
 export interface RateLimitOptions {
   /** Time window in milliseconds. Default: `60_000` (1 minute) */
@@ -165,7 +166,7 @@ export const RateLimitMiddleware = (options: RateLimitOptions = {}): HttpMiddlew
   const max = options.max ?? 100;
   const keyGenerator = selectKeyGenerator(options);
   const includeHeaders = options.headers ?? true;
-  const message = options.message ?? { error: 'Too Many Requests' };
+  const message = options.message;
   const store =
     options.store ??
     (options.storage === 'memory' || !options.storage ? new MemoryRateLimitStore(windowMs) : undefined);
@@ -179,7 +180,13 @@ export const RateLimitMiddleware = (options: RateLimitOptions = {}): HttpMiddlew
 
     if (!outcome.allowed) {
       const retryAfter = Math.max(1, Math.ceil((outcome.resetAt - Date.now()) / 1000));
-      let res = HttpResponse.json(typeof message === 'string' ? { error: message } : message, { status: 429 });
+      // A message the application chose as an object leaves as written.
+      let res =
+        message === undefined
+          ? refusal(ctx, 429, { error: 'Too Many Requests' })
+          : typeof message === 'string'
+            ? refusal(ctx, 429, { error: message }, message)
+            : HttpResponse.json(message, { status: 429 });
       res = res.setHeader('Retry-After', String(retryAfter));
       if (includeHeaders) {
         res = res.setHeader('RateLimit-Limit', String(max));

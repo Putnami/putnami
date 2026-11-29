@@ -1,5 +1,4 @@
 import type { HttpMiddleware } from '../http/http-middleware.type';
-import { HttpResponse } from '../http/http-response';
 import { AuthDecision, PrincipalKind } from './identity.constants';
 import { recordDecision } from './security.observe';
 import type { Principal, SecurityGuard, SecurityOptions } from './security.types';
@@ -14,6 +13,7 @@ import {
   resolveScopes,
   toArray,
 } from './security.utils';
+import { refusal } from '../http/problem-details';
 
 /**
  * Security middleware factory.
@@ -53,13 +53,13 @@ const guardMiddleware =
   async (ctx, next) => {
     if (!ctx.user) {
       recordDecision(ctx, AuthDecision.DenyUnauthenticated, 'no identity');
-      return HttpResponse.unauthorized();
+      return refusal(ctx, 401, { error: 'Unauthorized' });
     }
 
     const allowed = await guard(ctx.user, ctx);
     if (!allowed) {
       recordDecision(ctx, AuthDecision.DenyGuard, 'guard rejected');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     recordDecision(ctx, AuthDecision.Allow, '');
@@ -104,7 +104,7 @@ const optionsMiddleware =
         const verified = await options.verify(token);
         if (!verified) {
           recordDecision(ctx, AuthDecision.DenyUnauthenticated, 'token verification failed');
-          return HttpResponse.unauthorized();
+          return refusal(ctx, 401, { error: 'Unauthorized' });
         }
         // A custom verifier authenticates a bearer token; treat the resulting
         // principal as a `user` (default) when it declares no `kind`, so
@@ -118,7 +118,7 @@ const optionsMiddleware =
         ctx.user = undefined;
       } else {
         recordDecision(ctx, AuthDecision.DenyUnauthenticated, 'no bearer token');
-        return HttpResponse.unauthorized();
+        return refusal(ctx, 401, { error: 'Unauthorized' });
       }
     }
 
@@ -128,7 +128,7 @@ const optionsMiddleware =
         return next();
       }
       recordDecision(ctx, AuthDecision.DenyUnauthenticated, 'no identity');
-      return HttpResponse.unauthorized();
+      return refusal(ctx, 401, { error: 'Unauthorized' });
     }
 
     const claims = ctx.user as Claims;
@@ -139,18 +139,18 @@ const optionsMiddleware =
     // are relying-party binding failures, recorded under `deny_client` (403).
     if (options.issuer && !claimMatchesIssuer(claims, options.issuer)) {
       recordDecision(ctx, AuthDecision.DenyClient, 'issuer mismatch');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
     if (options.audience && !claimMatchesAudience(claims, options.audience)) {
       recordDecision(ctx, AuthDecision.DenyClient, 'audience mismatch');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     // A request whose principal kind (bearer user vs static api key) does not
     // match the requirement is denied with `deny_client`.
     if (options.principalKind && !principalKindMatches(ctx.user, options.principalKind)) {
       recordDecision(ctx, AuthDecision.DenyClient, 'principal kind not allowed');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     if (options.client) {
@@ -158,28 +158,28 @@ const optionsMiddleware =
       const tokenClients = resolveClientClaims(claims);
       if (!tokenClients.length || !tokenClients.some((client) => allowedClients.includes(client))) {
         recordDecision(ctx, AuthDecision.DenyClient, 'client not allowed');
-        return HttpResponse.forbidden();
+        return refusal(ctx, 403, { error: 'Forbidden' });
       }
     }
 
     const scopes = resolveScopes(claims, options);
     if (options.scopes?.length && !hasAll(scopes, options.scopes)) {
       recordDecision(ctx, AuthDecision.DenyScope, 'missing required scope');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
     if (options.scopesAny?.length && !hasAny(scopes, options.scopesAny)) {
       recordDecision(ctx, AuthDecision.DenyScope, 'missing any scope');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     const roles = resolveRoles(claims, options);
     if (options.roles?.length && !hasAll(roles, options.roles)) {
       recordDecision(ctx, AuthDecision.DenyRole, 'missing required role');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
     if (options.rolesAny?.length && !hasAny(roles, options.rolesAny)) {
       recordDecision(ctx, AuthDecision.DenyRole, 'missing any role');
-      return HttpResponse.forbidden();
+      return refusal(ctx, 403, { error: 'Forbidden' });
     }
 
     recordDecision(ctx, AuthDecision.Allow, '');

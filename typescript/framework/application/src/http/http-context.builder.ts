@@ -1,6 +1,7 @@
 import { BadRequestException, type ContainerContext, type DetachedScope, type ScopeContext } from '@putnami/runtime';
 import { SCOPE_CONTAINER_KEY } from '@putnami/runtime/inject';
 import { parseQueryString } from '@putnami/utils';
+import { declaredError } from './declared-error';
 import { HttpAbortException } from './http.exception';
 import type { HttpRequestContext, Server } from './http-context.type';
 import type { HttpMethod } from './http-method.type';
@@ -399,6 +400,15 @@ class HttpContext {
 
   throw(status: number, message?: string): never {
     throw new HttpAbortException(status, message);
+  }
+
+  /**
+   * Answers a status the endpoint declared with `.throws()`, with the body its
+   * schema types. A prototype method: a request that does not call it pays
+   * nothing for it.
+   */
+  error(status: number, body?: unknown): never {
+    return declaredError(status, body);
   }
 
   /** Records the DI context so a request scope can be materialised on demand. */

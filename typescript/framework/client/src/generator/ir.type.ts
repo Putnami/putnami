@@ -120,6 +120,21 @@ export interface MethodIR {
   responseType?: string;
   /** Streaming mode if applicable */
   streaming?: 'server' | 'client' | 'bidirectional';
+  /**
+   * The 4xx and 5xx responses the operation declares with a JSON or
+   * problem+json body of its own (a `.throws()` schema), in status order. The
+   * framework's own error envelope is not one.
+   */
+  errorResponses?: ErrorResponseIR[];
+}
+
+/** One declared error response: its status and its body, inline fields or a named type. */
+export interface ErrorResponseIR {
+  status: number;
+  fields?: FieldIR[];
+  typeName?: string;
+  /** Members whose schema is nullable, untyped or a union: a guard checks only that they are there. */
+  untyped?: string[];
 }
 
 /**

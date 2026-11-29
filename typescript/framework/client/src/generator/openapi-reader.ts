@@ -12,6 +12,7 @@ import type {
 import {
   CLIENT_IR_VERSION,
   type ContentIR,
+  type ErrorResponseIR,
   type FieldIR,
   type MethodIR,
   type NotModifiedIR,
@@ -2688,7 +2689,55 @@ function legacyOperationToMethod(
     const fields = schemaToFields(responseSchema);
     if (fields.length) method.response = fields;
   }
+  const errorResponses = pickErrorResponses(operation.responses);
+  if (errorResponses.length) method.errorResponses = errorResponses;
   return method;
+}
+
+/**
+ * The error responses an operation declares with a body of its own, read from
+ * `application/json` or `application/problem+json`. The framework's envelope,
+ * default (`statusCode`, `stack`) or problem (`instance`, `code`, `errors`),
+ * is the same for every operation and types nothing of its own.
+ */
+function pickErrorResponses(responses: Record<string, unknown> | undefined): ErrorResponseIR[] {
+  const errors: ErrorResponseIR[] = [];
+  for (const code of Object.keys(responses ?? {})) {
+    if (!/^[45]\d\d$/.test(code)) continue;
+    const content = (responses?.[code] as { content?: Record<string, { schema?: OpenApiSchema }> } | undefined)
+      ?.content;
+    const schema = content?.['application/json']?.schema ?? content?.['application/problem+json']?.schema;
+    if (!schema) continue;
+    const status = Number(code);
+    if (schema.$ref) {
+      errors.push({ status, typeName: refName(schema.$ref) });
+      continue;
+    }
+    const names = new Set(Object.keys(schema.properties ?? {}));
+    const envelope =
+      (names.has('statusCode') && names.has('stack')) ||
+      (names.has('instance') && names.has('code') && names.has('errors'));
+    if (envelope) continue;
+    const fields = schemaToFields(schema);
+    const untyped = Object.entries(schema.properties ?? {})
+      .filter(([, property]) => {
+        // A reference may name a union or a nullable component, and an
+        // OpenAPI 3.1 type list may admit null: presence is all a guard can tell.
+        const loose = property as Omit<OpenApiSchema, 'type'> & { type?: unknown; anyOf?: unknown; allOf?: unknown };
+        return (
+          loose.nullable === true ||
+          loose.oneOf !== undefined ||
+          loose.anyOf !== undefined ||
+          loose.allOf !== undefined ||
+          loose.$ref !== undefined ||
+          Array.isArray(loose.type) ||
+          loose.type === undefined
+        );
+      })
+      .map(([name]) => name);
+    if (fields.length) errors.push({ status, fields, ...(untyped.length ? { untyped } : {}) });
+  }
+  return errors.sort((left, right) => left.status - right.status);
 }
 
 function pickResponseSchema(responses: Record<string, unknown> | undefined): OpenApiSchema | undefined {

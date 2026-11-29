@@ -86,7 +86,10 @@ function refusedResponse(result: unknown): HttpException | undefined {
   const body = result.rawData();
   const message =
     typeof body === 'object' && body !== null
-      ? ((body as { message?: unknown; error?: unknown }).message ?? (body as { error?: unknown }).error)
+      ? ((body as { message?: unknown; error?: unknown; detail?: unknown; title?: unknown }).message ??
+        (body as { detail?: unknown }).detail ??
+        (body as { error?: unknown }).error ??
+        (body as { title?: unknown }).title)
       : body;
   return new HttpException(typeof message === 'string' ? message : 'Request refused', status);
 }

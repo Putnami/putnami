@@ -94,6 +94,14 @@ export interface ServerOptions {
    */
   onError?: ErrorHandler;
   /**
+   * Answer every error of the app as RFC 9457 `application/problem+json`:
+   * `type`, `title`, `status`, the message as `detail`, and the exception's
+   * other fields as extension members. Off by default: errors keep the
+   * `{ statusCode, message, error }` envelope. An endpoint opts in alone with
+   * `.problemDetails()`.
+   */
+  problemDetails?: boolean;
+  /**
    * Enable response compression (gzip/deflate) for compressible content types.
    *
    * Disabled by default. When enabled, the server compresses text-based

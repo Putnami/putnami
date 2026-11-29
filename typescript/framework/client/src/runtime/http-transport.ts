@@ -167,6 +167,14 @@ export class HttpTransport implements Transport {
       const decoded = decodeDeclaredSuccess<T>(bytes, text, contentType, success, request);
       data = decoded.data;
       successBody = decoded.successBody;
+    } else if (response.status >= 400 && isProblemJson(contentType)) {
+      // A problem details error is read as JSON whatever its size; a body that
+      // does not parse is kept as text, and the status error is thrown as ever.
+      try {
+        data = text.length > 0 ? ((request.clientOperation ? parseJsonValue(text) : JSON.parse(text)) as T) : undefined;
+      } catch {
+        data = text as unknown as T;
+      }
     } else if (contentType.includes('application/json')) {
       try {
         data =
@@ -352,4 +360,12 @@ function decodeDeclaredSuccess<T>(
     throw new ClientResponseContractError('generated REST response codec does not support the declared media type');
   }
   return { data: decodeJsonBody(text, content.schema, request.clientSchemas) as T, successBody: bytes };
+}
+
+/**
+ * Whether an error answers RFC 9457 `application/problem+json`: a JSON body
+ * the provider's problem details option writes, read as JSON whatever its size.
+ */
+function isProblemJson(contentType: string): boolean {
+  return contentType.toLowerCase().includes('application/problem+json');
 }

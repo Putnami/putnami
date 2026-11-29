@@ -198,6 +198,10 @@ function validateStrictRestSpec(spec: SpecIR): void {
         claimGeneratedSymbol(generatedSymbols, symbol, `declared error ${owner}`);
         claimGeneratedSymbol(generatedSymbols, `is${symbol}`, `declared error guard ${owner}`);
       }
+      if (operation.errors.length > 0) {
+        claimGeneratedSymbol(generatedSymbols, `${base}Errors`, `${method.operationId} declared errors`);
+        claimGeneratedSymbol(generatedSymbols, `is${base}Error`, `${method.operationId} declared errors guard`);
+      }
     }
   }
 }
@@ -410,6 +414,21 @@ function methodTypes(method: MethodIR, spec: SpecIR): string[] {
       '',
       `export function is${errorType}(error: unknown): error is ${errorType} {`,
       `  return isClientFrameworkError(error, { service: ${JSON.stringify(spec.contract?.service.id)}, method: ${JSON.stringify(method.operationId)}, status: ${error.status}, code: ${JSON.stringify(error.code)}${error.schema ? `, detailsSchema: ${JSON.stringify(error.schema)}, schemas: CLIENT_ERROR_SCHEMAS` : ''} });`,
+      '}',
+    );
+  }
+  const declared = method.client?.errors ?? [];
+  if (declared.length > 0) {
+    // One union of the operation's declared errors: its guard narrows a caught
+    // error to the operation, and checking `status` or `code` narrows further.
+    const union = `${base}Errors`;
+    const names = [...new Set(declared.map((error) => errorTypeName(method.operationId, error.code)))];
+    lines.push(
+      '',
+      `export type ${union} = ${names.join(' | ')};`,
+      '',
+      `export function is${union.slice(0, -1)}(error: unknown): error is ${union} {`,
+      `  return ${names.map((name) => `is${name}(error)`).join(' || ')};`,
       '}',
     );
   }

@@ -31,6 +31,7 @@ cache and drift detection. It consumes APIs; it never exposes routes.
 | Declared `304` (conditional read) | `{ status: 200, data, headers } \| { status: 304 }`; pass `{ ifNoneMatch }` |
 | Declared 3xx redirect | A status-discriminated result with `location`; the client never follows it |
 | Raw octets | `{ status, contentType, body }` |
+| Declared error statuses (`.throws()` with a schema) | `is<Operation>Error(e)` narrows a caught error to `ClientStatusError<<Operation>Errors>`; checking `status` types `responseBody` |
 | Server / client / bidirectional stream | A `StreamSession` over the declared transports ([streams](doc/06-streams.md)) |
 
 Errors: `ClientError`, `ClientRequestError`, `ClientServerError`,
