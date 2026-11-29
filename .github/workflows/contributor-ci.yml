@@ -348,11 +348,16 @@ jobs:
           copy=/mnt/chromium/$(basename "$browser")
           profile=$(mktemp -d)
           started=$(date +%s.%N)
+          status=0
           timeout 120 "$copy" --headless=new --user-data-dir="$profile" --no-first-run \
-            --disable-gpu --disable-dev-shm-usage --dump-dom about:blank > /dev/null
-          awk -v start="$started" -v end="$(date +%s.%N)" -v copy="$copy" \
-            'BEGIN { printf "%s started and exited in %.2f s\n", copy, end - start }'
+            --disable-gpu --disable-dev-shm-usage --dump-dom about:blank > /dev/null || status=$?
+          awk -v start="$started" -v end="$(date +%s.%N)" -v copy="$copy" -v status="$status" \
+            'BEGIN { printf "%s ran for %.2f s and exited with status %d\n", copy, end - start, status }'
           rm -rf "$profile"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::the browser $copy could not start"
+            exit "$status"
+          fi
           echo "PUTNAMI_BROWSER=$copy" >> "$GITHUB_ENV"
 
       # A green gate that selected zero projects is green over nothing. Publish
