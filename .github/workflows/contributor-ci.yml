@@ -308,6 +308,36 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # The screens tests of @putnami/contributor give the browser 30 seconds to
+      # answer on its DevTools pipe. On a fresh runner, the first read of each
+      # file of the image is slow: copying Chromium's 685 MB takes about 20
+      # seconds, its first start takes 7 on an idle runner, and once took more
+      # than 30 in a nightly run, where the gate read and wrote the disk at the
+      # same time. Once read, a start takes under a second, even with an empty
+      # page cache. This step reads Chromium before the gate starts, into a
+      # tmpfs the gate's writes cannot evict, and starts that copy once, which
+      # also reads the system libraries it links. The step fails, not a test,
+      # when the browser cannot start. The tests read its path from
+      # PUTNAMI_BROWSER.
+      - name: Run Chromium from memory
+        run: |
+          set -euo pipefail
+          browser=$(command -v chromium || true)
+          if [ -z "$browser" ]; then
+            echo "No Chromium on this runner: the screens tests skip."
+            exit 0
+          fi
+          source_dir=$(dirname "$(readlink -f "$browser")")
+          sudo mkdir -p /mnt/chromium
+          sudo mount -t tmpfs -o size=2g,mode=0755 tmpfs /mnt/chromium
+          sudo cp -a "$source_dir/." /mnt/chromium/
+          copy=/mnt/chromium/$(basename "$(readlink -f "$browser")")
+          profile=$(mktemp -d)
+          timeout 120 "$copy" --headless=new --user-data-dir="$profile" --no-first-run \
+            --disable-gpu --disable-dev-shm-usage --dump-dom about:blank > /dev/null
+          rm -rf "$profile"
+          echo "PUTNAMI_BROWSER=$copy" >> "$GITHUB_ENV"
+
       # A green gate that selected zero projects is green over nothing. Publish
       # what was selected so a reviewer reads the scope, not just the checkmark.
       - name: Report what the gate covers
