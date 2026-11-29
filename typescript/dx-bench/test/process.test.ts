@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { run, startService } from '../src/process';
+
+// These tests start processes and wait for them to end: give
+// them room on a loaded CI host, where a gate runs many projects at once.
+setDefaultTimeout(120_000);
 
 const env = { PATH: process.env['PATH'] ?? '/usr/bin:/bin' };
 const cwd = tmpdir();

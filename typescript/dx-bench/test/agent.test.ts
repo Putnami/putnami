@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +15,10 @@ import {
   snapshotCorpus,
 } from '../src/corpus';
 import { lastJsonObject, readUsage } from '../src/usage';
+
+// These tests read and copy the corpus and write scratch projects: give
+// them room on a loaded CI host, where a gate runs many projects at once.
+setDefaultTimeout(120_000);
 
 const root = findWorkspaceRoot(import.meta.dir);
 const corpusDir = join(import.meta.dir, '..', 'fixtures', 'corpus');

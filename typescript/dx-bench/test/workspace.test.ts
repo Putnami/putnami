@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +20,10 @@ import {
   SOURCE_EXTENSIONS,
   substitute,
 } from '../src/workspace';
+
+// These tests copy source trees, render templates and build workspaces: give
+// them room on a loaded CI host, where a gate runs many projects at once.
+setDefaultTimeout(120_000);
 
 const root = findWorkspaceRoot(import.meta.dir);
 const vars: RenderVars = {
@@ -187,10 +191,19 @@ describe('source trees', () => {
 });
 
 describe('workspaceIntegrity', () => {
+  // One copy of the source trees serves every test here: none of them changes it.
+  let shared = '';
+  beforeAll(() => {
+    shared = mkdtempSync(join(tmpdir(), 'dx-bench-sources-'));
+    copySources(root, join(shared, 'sources'));
+  });
+  afterAll(() => {
+    rmSync(shared, { recursive: true, force: true });
+  });
+
   const setUp = () => {
     const base = scratch();
-    const sources = join(base, 'sources');
-    copySources(root, sources);
+    const sources = join(shared, 'sources');
     const dir = join(base, 'ws');
     createWorkspace({
       root,

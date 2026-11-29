@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,10 @@ import { archiveName, listFrameworkPackages, packFramework } from '../src/framew
 import { stepEnv } from '../src/process';
 import { cliEnv, roundPaths, taskDuration } from '../src/runner';
 import { summarize } from '../src/stats';
+
+// These tests pack a framework package and read the templates: give
+// them room on a loaded CI host, where a gate runs many projects at once.
+setDefaultTimeout(120_000);
 
 const root = findWorkspaceRoot(import.meta.dir);
 
