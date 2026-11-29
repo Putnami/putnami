@@ -294,6 +294,8 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     clientGenerator.write();
     clientBundle = await clientGenerator.build();
   }
+  // In development, a stylesheet update for a live page starts here: clientBundle.styles holds the
+  // stylesheets each route links now.
   const addClientScripts: CompilationResult[] = clientBundle.scripts;
   for (const asset of clientBundle.assets) {
     emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);

@@ -103,8 +103,12 @@ the stylesheet; `source(none)` turns it off; `@source "<path>"` adds a path.
   a stylesheet already linked is never linked again. A route's stylesheet
   stays linked after the user leaves the route: scope route-specific rules
   with a CSS Module.
-- An application that imports no CSS ships the same client JavaScript as
-  before: the loader is generated only when the bundle has a stylesheet.
+- An application that imports no CSS ships no stylesheet code: the loader
+  and the stylesheet map are generated only when the bundle has a
+  stylesheet.
+- `bun dev` (`putnami-dev`) and `putnami serve` rebuild the stylesheets when
+  a `.css` file changes; `bun run build` (`putnami-build`) and `putnami build`
+  compile them into the production build alike.
 
 ## Other ways to style
 

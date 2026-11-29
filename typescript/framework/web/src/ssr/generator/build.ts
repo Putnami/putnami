@@ -130,8 +130,13 @@ export const buildClientBundle = async (
   await write(joinPath(modulesDir, `${subdir}.json`), `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`);
 
   const targetBase = targetFile.replace(/\.js$/, '');
-  const unlinked = entryStylesheet(metafile, targetBase);
-  if (unlinked) rmSync(joinPath(outdir, unlinked), { force: true });
+  const styles = bundleStyles(metafile, workspaceRoot, subdir, targetBase, report);
+  // A stylesheet no page links stays out of the public folder: Bun's entry stylesheet, which holds
+  // every CSS of the bundle, and the stylesheet of a chunk whose module's CSS the eager ones hold.
+  const linked = new Set([...Object.values(styles.byModule).flat(), ...styles.entry]);
+  for (const fileName of readdirSync(outdir)) {
+    if (fileName.endsWith('.css') && !linked.has(`/${subdir}/${fileName}`)) rmSync(joinPath(outdir, fileName));
+  }
   const scripts: CompilationResult[] = [];
   const assets: CompilationResult[] = [];
   for (const fileName of readdirSync(outdir).sort()) {
@@ -152,7 +157,7 @@ export const buildClientBundle = async (
     }
   }
 
-  return { scripts, assets, styles: bundleStyles(metafile, workspaceRoot, subdir, targetBase, report) };
+  return { scripts, assets, styles };
 };
 
 /** The part of a Bun metafile that says which stylesheet each module's chunk has. */
@@ -184,19 +189,4 @@ export function bundleStyles(
     byModule[modulePath] = [route(output.cssBundle)];
   }
   return { byModule, entry: report.eagerStylesheets.map(route), cssModules: report.cssModules };
-}
-
-/**
- * The stylesheet Bun gives the entry, every CSS of the bundle, when no page links it. When one
- * chunk carries all the bundle's CSS, Bun gives that chunk the entry's file: it stays.
- */
-function entryStylesheet(metafile: StyleMetafile, targetBase: string): string | undefined {
-  let entryCss: string | undefined;
-  const linked = new Set<string>();
-  for (const [name, output] of Object.entries(metafile.outputs ?? {})) {
-    if (!name.endsWith('.js') || !output.cssBundle) continue;
-    if (name.replace(/^\.\//, '').startsWith(`${targetBase}.`)) entryCss = output.cssBundle;
-    else linked.add(output.cssBundle);
-  }
-  return entryCss && !linked.has(entryCss) ? entryCss.replace(/^\.\//, '') : undefined;
 }

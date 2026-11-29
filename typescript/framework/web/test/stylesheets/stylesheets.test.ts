@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'bun';
@@ -59,6 +59,10 @@ describe('build-time stylesheets', () => {
       const css = bundleFiles(projectRoot).filter((name) => name.endsWith('.css.gz'));
       expect(css.length).toBeGreaterThanOrEqual(4);
       for (const name of css) expect(name).toMatch(/^(chunk|eager)\.[a-z0-9]{8}\.css\.gz$/);
+      // Every stylesheet in the public folder is one a page links: none is left unlinked.
+      const registered =
+        readGenerated(projectRoot, 'src/app/.react-application.gen.tsx').match(/\.reactStylesheets\(.*\)/)?.[0] ?? '';
+      for (const name of css) expect(registered).toContain(`/react/${name.replace(/\.gz$/, '')}`);
 
       const html = await (await fetch(`${served.origin}/`)).text();
       for (const href of allLinkedHrefs(html)) {
@@ -232,7 +236,7 @@ describe('build-time stylesheets', () => {
 
   specTest(
     'ships no stylesheet loader, link or payload for an application that imports no CSS',
-    { ...feature, check: 'an-app-without-css-ships-unchanged-client-javascript' },
+    { ...feature, check: 'an-app-without-css-ships-no-stylesheet-client-code' },
     async () => {
       const root = join(testRoot, 'stylesheet-app-plain');
       generateStylesheetApp(
@@ -320,6 +324,136 @@ describe('stylesheet layouts', () => {
     const entry = JSON.parse(app.match(/\.reactStylesheets\(\{.*?\}, (\[.*?\])\)/)?.[1] ?? '[]') as string[];
     expect(entry).toHaveLength(1);
     expect(entry[0]).toMatch(/\/react\/eager\.[a-z0-9]+\.css$/);
+  });
+});
+
+/** Wait until `check` holds, polling, or fail after `ms`. */
+async function eventually(check: () => Promise<boolean>, ms: number): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await Bun.sleep(250);
+  }
+  throw new Error(`not reached within ${ms} ms`);
+}
+
+/** The stylesheet app copied outside any node_modules (Bun's watch ignores those), with its packages linked. */
+function standaloneCopy(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `putnami-${name}-`));
+  for (const entry of ['src', 'node_modules', 'putnami.json', 'tsconfig.json']) {
+    cpSync(join(projectRoot, entry), join(dir, entry), { recursive: true, verbatimSymlinks: true });
+  }
+  writeFileSync(
+    join(dir, 'package.json'),
+    `${JSON.stringify({
+      name: '@example/stylesheet-app',
+      version: '0.0.0',
+      private: true,
+      main: 'src/main.ts',
+      exports: { './serve': './src/serve.ts' },
+      dependencies: {
+        '@putnami/application': '*',
+        '@putnami/runtime': '*',
+        '@putnami/web': '*',
+        react: '*',
+        'react-dom': '*',
+      },
+    })}\n`,
+  );
+  writeFileSync(
+    join(dir, 'src', 'serve.ts'),
+    "import { bootstrapServe } from '@putnami/application';\nimport { app } from './main';\n\nawait bootstrapServe(app);\n",
+  );
+  return dir;
+}
+
+const freePort = () => {
+  const server = Bun.serve({ port: 0, fetch: () => new Response() });
+  const port = server.port as number;
+  server.stop(true);
+  return port;
+};
+
+const applicationBin = (name: string) => join(packageRoot, '..', 'application', 'bin', name);
+
+describe('without the Putnami CLI', () => {
+  it('serves styled pages from the executable bun run build compiles', async () => {
+    const dir = standaloneCopy('bun-build');
+    let server: ReturnType<typeof Bun.spawn> | undefined;
+    try {
+      const build = Bun.spawnSync([process.execPath, applicationBin('putnami-build.ts'), '--project', dir], {
+        cwd: dir,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      expect(build.stderr.toString()).toContain('putnami-build: done');
+      const port = freePort();
+      const executable = join(
+        dir,
+        'dist',
+        readdirSync(join(dir, 'dist')).find((f) => f.startsWith('serve.bundled-')) ?? '',
+      );
+      server = Bun.spawn([executable], {
+        cwd: dir,
+        env: { ...process.env, PORT: String(port), PWD: dir, PUTNAMI_PROJECT_ROOT: dir, NODE_ENV: 'production' },
+        stdout: 'ignore',
+        stderr: 'ignore',
+      });
+      const origin = `http://127.0.0.1:${port}`;
+      await eventually(async () => (await fetch(origin).catch(() => undefined))?.ok === true, 30_000);
+      const html = await (await fetch(`${origin}/`)).text();
+      const title = html.match(/<h1 class="([^"]+)">Home<\/h1>/)?.[1];
+      expect(readFileSync(join(dir, '.gen/src/app/.react-styles.gen.ts'), 'utf8')).toContain(`"title":"${title}"`);
+      const hrefs = allLinkedHrefs(head(html));
+      expect(hrefs.length).toBe(3);
+      let css = '';
+      for (const href of hrefs) {
+        const res = await fetch(`${origin}${href}`);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+        css += await res.text();
+      }
+      expect(css).toContain(`.${title}{`);
+      expect(css).toContain('.shell');
+    } finally {
+      server?.kill();
+      await server?.exited;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rebuilds a stylesheet under bun dev when its CSS changes', async () => {
+    const dir = standaloneCopy('bun-dev');
+    const port = freePort();
+    const dev = Bun.spawn(
+      [process.execPath, applicationBin('putnami-dev.ts'), '--project', dir, '--port', String(port)],
+      {
+        cwd: dir,
+        env: { ...process.env, PWD: dir, PUTNAMI_PROJECT_ROOT: dir },
+        stdout: 'ignore',
+        stderr: 'ignore',
+      },
+    );
+    const origin = `http://127.0.0.1:${port}`;
+    const aboutSheet = async () => {
+      const html = await (await fetch(`${origin}/about`)).text();
+      const href = linkedHrefs(head(html)).at(-1) ?? '';
+      return { href, css: href ? await (await fetch(`${origin}${href}`)).text() : '' };
+    };
+    try {
+      await eventually(async () => (await fetch(`${origin}/about`).catch(() => undefined))?.ok === true, 60_000);
+      const before = await aboutSheet();
+      expect(before.css).toContain('.about-heading');
+      writeFileSync(join(dir, 'src/app/about/about.css'), '.about-heading { color: rgb(1, 2, 3); }\n');
+      await eventually(async () => {
+        const after = await aboutSheet().catch(() => ({ href: '', css: '' }));
+        return after.href !== before.href && after.css.includes('#010203');
+      }, 60_000);
+    } finally {
+      dev.kill();
+      await dev.exited;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
