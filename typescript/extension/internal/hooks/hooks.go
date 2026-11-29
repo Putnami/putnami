@@ -200,9 +200,16 @@ func RunHooks(workspaceRoot, projectPath, projectName, hookKind, mode, bunBin st
 		return nil, err
 	}
 
-	if hookKind == HookPreBuild && len(hooks) > 0 {
+	// The preBuild hooks run through the framework's generate runner, the
+	// command a project without the CLI runs, so both run one hook loop. The
+	// loop below serves a framework release that does not ship the runner,
+	// and says so once.
+	if hookKind == HookPreBuild && len(hooks) > 0 && hookConfig == nil {
 		if runner := locateRunner(workspaceRoot, projectPath, hooks); runner != "" {
 			return runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bunBin, debug, hooks, logs)
+		}
+		if logs != nil {
+			logs("warn", runnerFallbackNotice(workspaceRoot, projectPath, hooks))
 		}
 	}
 

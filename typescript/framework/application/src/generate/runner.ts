@@ -31,6 +31,12 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 
+/**
+ * The version of what `--hooks-only --jsonl` reports: its flags and its
+ * summary. The CLI refuses a summary of another version.
+ */
+export const RUNNER_PROTOCOL = 1;
+
 /** The hook kind the generate step runs. */
 export const PRE_BUILD_HOOK = 'preBuild';
 
@@ -46,7 +52,7 @@ export type GenerateMode = 'build' | 'test' | 'serve';
 /** A preBuild hook as an extension manifest declares it. */
 interface HookDefinition {
   kind?: string;
-  command: string;
+  command?: string;
   args?: string[];
   cwd?: string;
   timeoutMs?: number;
@@ -178,10 +184,24 @@ export function resolveProjectName(
 // ---------------------------------------------------------------------------
 // Discovery
 
+/** The errno text Go's os.PathError carries, which names no path. */
+const ERRNO_TEXT: Record<string, string> = {
+  EACCES: 'permission denied',
+  EISDIR: 'is a directory',
+  ENOTDIR: 'not a directory',
+  ELOOP: 'too many levels of symbolic links',
+  EMFILE: 'too many open files',
+  EIO: 'input/output error',
+};
+
+/**
+ * One sentence for a manifest that cannot be used. It names no absolute path,
+ * so the cause reads the same in every checkout.
+ */
 function describeManifestGap(label: string, error: unknown): string {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   if (code === 'ENOENT') return `${label} is missing`;
-  if (typeof code === 'string') return `${label} cannot be read: ${(error as Error).message}`;
+  if (typeof code === 'string') return `${label} cannot be read: ${ERRNO_TEXT[code] ?? code.toLowerCase()}`;
   return `${label} is malformed: ${error instanceof Error ? error.message : String(error)}`;
 }
 
@@ -234,20 +254,48 @@ function installedDependencyRoot(dirs: string[], name: string, workspaceLink: bo
   return undefined;
 }
 
+const HOOK_STRING_FIELDS = ['kind', 'command', 'cwd'] as const;
+const HOOK_INTEGER_FIELDS = ['timeoutMs', 'order'] as const;
+
+/**
+ * Check one hook definition the way the CLI decodes it: every declared hook,
+ * of any kind, must be an object (or null) whose known members have their
+ * types, so a manifest the CLI refuses is refused here too.
+ */
+function checkHookDefinition(kind: string, hook: unknown): void {
+  if (hook === null) return;
+  if (!isObject(hook)) throw new Error(`hooks.${kind} is not an object`);
+  for (const field of HOOK_STRING_FIELDS) {
+    const value = hook[field];
+    if (value !== undefined && value !== null && typeof value !== 'string') {
+      throw new Error(`hooks.${kind}.${field} is not a string`);
+    }
+  }
+  const args = hook['args'];
+  if (args !== undefined && args !== null && !(Array.isArray(args) && args.every((arg) => typeof arg === 'string'))) {
+    throw new Error(`hooks.${kind}.args is not an array of strings`);
+  }
+  for (const field of HOOK_INTEGER_FIELDS) {
+    const value = hook[field];
+    if (value !== undefined && value !== null && !Number.isSafeInteger(value)) {
+      throw new Error(`hooks.${kind}.${field} is not an integer`);
+    }
+  }
+}
+
 function parseManifestHook(text: string, hookKind: string): HookDefinition | undefined {
   const document = JSON.parse(text) as unknown;
   if (document === null) throw new Error('the document is null, not an object');
   if (!isObject(document)) throw new Error('the document is not an object');
-  if (!('hooks' in document)) return undefined;
+  if (!('hooks' in document) || document['hooks'] === undefined) return undefined;
   const hooks = document['hooks'];
   if (hooks === null) throw new Error('hooks is null, not an object');
   if (!isObject(hooks)) throw new Error('hooks is not an object');
+  for (const [kind, hook] of Object.entries(hooks)) checkHookDefinition(kind, hook);
   if (!(hookKind in hooks)) return undefined;
   const hook = hooks[hookKind];
   if (hook === null) throw new Error(`hooks.${hookKind} is null, not an object`);
-  if (!isObject(hook)) throw new Error(`hooks.${hookKind} is not an object`);
-  if (typeof hook['command'] !== 'string') throw new Error(`hooks.${hookKind}.command is not a string`);
-  return hook as unknown as HookDefinition;
+  return hook as HookDefinition;
 }
 
 /**
@@ -335,7 +383,7 @@ function truncateTail(text: string, max: number): string {
 function firstStackFrame(stack: string): string {
   for (const line of stack.split('\n')) {
     const trimmed = line.trim();
-    if (trimmed.startsWith('at ')) return trimmed.slice(3);
+    if (trimmed.startsWith('at ')) return trimmed;
   }
   return '';
 }
@@ -408,7 +456,9 @@ function stringMap(value: unknown, member: string): Record<string, string> {
 function parseSummary(stdout: string): HookSummary {
   for (const line of lines(stdout)) {
     if (line === '') continue;
-    if (line.length > MAX_HOOK_EVENT_BYTES) throw new Error('scanning hook output: token too long');
+    if (Buffer.byteLength(line) > MAX_HOOK_EVENT_BYTES) {
+      throw new Error('scanning hook output: bufio.Scanner: token too long');
+    }
     let event: unknown;
     try {
       event = JSON.parse(line);
@@ -430,7 +480,7 @@ function parseSummary(stdout: string): HookSummary {
       assets: stringMap(members['assets'], 'assets'),
       status: typeof status === 'string' ? status : '',
       httpRoutes: members['httpRoutes'],
-      hasHttpRoutes: 'httpRoutes' in members && members['httpRoutes'] !== null,
+      hasHttpRoutes: 'httpRoutes' in members && members['httpRoutes'] !== undefined,
     };
   }
   throw new Error('hook exited successfully but emitted no summary event');
@@ -504,6 +554,16 @@ interface ProcessResult {
   stderr: string;
 }
 
+/**
+ * How long the output pipes may stay open once the process has exited, as the
+ * CLI waits: a descendant that inherited them cannot hold the run open.
+ */
+const PIPE_WAIT_DELAY_MS = 5000;
+
+/**
+ * Run a command and collect its output. A command that outlives its timeout
+ * is killed and reports exit code -1, as the CLI reports it.
+ */
 function runProcess(
   command: string,
   args: string[],
@@ -516,28 +576,39 @@ function runProcess(
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     let timedOut = false;
+    let settled = false;
+    let exitCode = -1;
+    let pipeTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGKILL');
     }, timeoutMs);
-    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
-    child.on('error', (error) => {
+    const settle = (): void => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      reject(error);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (timedOut) {
-        reject(new Error(`command timed out after ${timeoutMs}ms`));
-        return;
-      }
+      if (pipeTimer) clearTimeout(pipeTimer);
+      child.stdout.destroy();
+      child.stderr.destroy();
       resolvePromise({
-        exitCode: code ?? -1,
+        exitCode: timedOut ? -1 : exitCode,
         stdout: Buffer.concat(stdout).toString('utf8'),
         stderr: Buffer.concat(stderr).toString('utf8'),
       });
+    };
+    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
     });
+    child.on('exit', (code) => {
+      exitCode = code ?? -1;
+      pipeTimer = setTimeout(settle, PIPE_WAIT_DELAY_MS);
+    });
+    child.on('close', settle);
   });
 }
 
@@ -557,13 +628,14 @@ async function invokeHook(options: RunHooksOptions, discovered: DiscoveredHook):
   if (options.mode) context['mode'] = options.mode;
 
   const contextPath = join(tmpdir(), `putnami-hook-${randomBytes(8).toString('hex')}.json`);
-  writeFileSync(contextPath, JSON.stringify(context));
+  writeFileSync(contextPath, JSON.stringify(context), { mode: 0o600, flag: 'wx' });
   try {
     const args = (discovered.hook.args ?? []).map((arg) =>
       expandTemplates(arg, workspaceRoot, projectRoot, discovered.extensionRoot),
     );
     args.push('--putnami-context', contextPath);
-    const command = discovered.hook.command === 'bun' ? (options.bunBin ?? process.execPath) : discovered.hook.command;
+    const command =
+      discovered.hook.command === 'bun' ? (options.bunBin ?? process.execPath) : (discovered.hook.command ?? '');
     const timeoutMs =
       discovered.hook.timeoutMs && discovered.hook.timeoutMs > 0 ? discovered.hook.timeoutMs : DEFAULT_HOOK_TIMEOUT_MS;
 
@@ -712,8 +784,17 @@ async function aggregateHttpRoutes(projectRoot: string): Promise<string | undefi
   const routes: unknown[] = [];
   const names = jsonFiles(fragmentDir).sort();
   for (const name of names) {
-    const fragment = JSON.parse(readFileSync(join(fragmentDir, name), 'utf8')) as { routes?: unknown[] };
-    routes.push(...(fragment.routes ?? []));
+    let fragment: unknown;
+    try {
+      fragment = JSON.parse(readFileSync(join(fragmentDir, name), 'utf8'));
+    } catch (error) {
+      throw new Error(`parse HTTP route fragment ${name}: ${(error as Error).message}`);
+    }
+    if (!isObject(fragment)) throw new Error(`parse HTTP route fragment ${name}: the fragment is not an object`);
+    const fragmentRoutes = fragment['routes'];
+    if (fragmentRoutes === undefined || fragmentRoutes === null) continue;
+    if (!Array.isArray(fragmentRoutes)) throw new Error(`parse HTTP route fragment ${name}: routes is not an array`);
+    routes.push(...fragmentRoutes);
   }
   const input = { routes } as Parameters<typeof serializeCanonicalHttpRoutes>[0];
   const canonical = serializeCanonicalHttpRoutes(input);

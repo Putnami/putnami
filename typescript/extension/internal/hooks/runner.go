@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.putnami.dev/sdk/extension/exec"
+	"go.putnami.dev/typescript/extension/internal/project"
 )
 
 // The generate runner is the Bun command @putnami/application ships to run a
@@ -24,10 +25,14 @@ const (
 	// runnerSlack is the time the runner may take beyond the sum of its
 	// hooks' own timeouts: its start, discovery and the summary.
 	runnerSlack = 30 * time.Second
+	// runnerProtocol is the version of the runner's flags and summary this
+	// extension reads (RUNNER_PROTOCOL in the runner).
+	runnerProtocol = 1
 )
 
 // runnerSummaryData is the data of the runner's summary event.
 type runnerSummaryData struct {
+	Protocol    *int              `json:"protocol"`
 	Exports     map[string]string `json:"exports"`
 	Assets      map[string]string `json:"assets"`
 	HookCount   *int              `json:"hookCount"`
@@ -59,6 +64,27 @@ func locateRunner(workspaceRoot, projectPath string, found []discoveredHook) str
 		}
 	}
 	return ""
+}
+
+// runnerFallbackNotice is the one diagnostic of a run whose framework ships
+// no generate runner: it names the @putnami/application release it found, so
+// the reader knows which upgrade puts the CLI and a Bun-only project on one
+// hook loop.
+func runnerFallbackNotice(workspaceRoot, projectPath string, found []discoveredHook) string {
+	release := "is not installed where the project resolves it"
+	for _, dir := range resolutionDirs(workspaceRoot, projectPath) {
+		pkg, err := project.ReadPackageJSON(filepath.Join(dir, "node_modules", filepath.FromSlash(runnerPackage), "package.json"))
+		if err == nil {
+			version := pkg.Version
+			if version == "" {
+				version = "of an unknown version"
+			}
+			release = version + " ships no " + runnerRelPath
+			break
+		}
+	}
+	return fmt.Sprintf("%s %s: the CLI runs the %d preBuild hook(s) one by one instead of through putnami-generate; "+
+		"upgrade %s to run them as a project without the CLI runs them", runnerPackage, release, len(found), runnerPackage)
 }
 
 // runnerTimeout bounds the runner by the hooks it runs: each hook's own
@@ -157,6 +183,14 @@ func parseRunnerSummary(output string) (runnerSummaryData, error) {
 		var data runnerSummaryData
 		if err := json.Unmarshal(event.Data, &data); err != nil {
 			return runnerSummaryData{}, fmt.Errorf("summary event has malformed data: %w", err)
+		}
+		if data.Protocol == nil || *data.Protocol != runnerProtocol {
+			got := "none"
+			if data.Protocol != nil {
+				got = fmt.Sprint(*data.Protocol)
+			}
+			return runnerSummaryData{}, fmt.Errorf("the runner reports protocol %s, and this extension reads protocol %d: "+
+				"install @putnami/application and @putnami/typescript from one release", got, runnerProtocol)
 		}
 		if data.HookCount == nil {
 			return runnerSummaryData{}, errors.New("summary event has no hookCount")

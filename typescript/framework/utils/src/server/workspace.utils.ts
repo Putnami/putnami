@@ -165,7 +165,9 @@ export function getWorkspaceRoot(throwIfMissing = true, fallback?: string): stri
     // A root the caller named stands without a putnami.workspace.json: a
     // runner that generates a project with no workspace names the project
     // itself, so the hooks it starts resolve the same root.
-    _workspaceRoot = findAncestorDirectory(envRoot || resolvePath('.'), isPutnamiWorkspaceRoot) ?? envRoot;
+    _workspaceRoot =
+      findAncestorDirectory(envRoot || resolvePath('.'), isPutnamiWorkspaceRoot) ??
+      (envRoot ? resolvePath(envRoot) : undefined);
   }
 
   if (!_workspaceRoot) {

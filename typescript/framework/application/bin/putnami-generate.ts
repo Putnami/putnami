@@ -19,6 +19,7 @@ import {
   type RunHooksResult,
   resolveProjectName,
   resolveWorkspaceRoot,
+  RUNNER_PROTOCOL,
   runHooks,
 } from '../src/generate/runner';
 
@@ -161,6 +162,7 @@ async function main(): Promise<number> {
   if (jsonl) {
     await writeStdout(
       `${event('summary', 'info', 'generate completed', {
+        protocol: RUNNER_PROTOCOL,
         durationMs,
         outputs,
         exports: result.exports,

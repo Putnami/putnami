@@ -4,18 +4,16 @@
  * The fixtures are projects with no putnami.workspace.json above them, whose
  * dependencies are fake extension packages: each declares a preBuild hook, a
  * small Bun script that records the context file it receives and answers
- * with a summary. The last test runs the real framework hooks on a copy of a
- * sample that holds only its package.json and src/, and compares the route
- * inventory with the one `putnami build` committed for the sample.
+ * with a summary. @putnami/web runs the real framework hooks on a copy of a
+ * sample (test/generate/standalone-generate.test.ts).
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 
 const COMMAND = resolve(import.meta.dir, '../../bin/putnami-generate.ts');
-const SAMPLES = resolve(import.meta.dir, '../../../../samples');
 const SPEC = { feature: 'typescript/application-lifecycle', requirement: 'generate-runner' } as const;
 
 interface Run {
@@ -226,7 +224,7 @@ describe('putnami-generate', () => {
     },
   );
 
-  specTest('names the failed hook and its error', { ...SPEC, check: 'conflicting-exports-fail-the-run' }, () => {
+  it('names the failed hook and its error', () => {
     const project = makeProject(root, {
       '@fake/a': {
         body: 'console.log(JSON.stringify({ v: 1, type: "error", level: "error", message: "boom" })); process.exit(1);',
@@ -283,32 +281,127 @@ describe('putnami-generate', () => {
     },
   );
 
-  specTest('reports a usage error', { ...SPEC, check: 'each-hook-receives-the-context-the-cli-hands-it' }, () => {
+  specTest(
+    'refuses a manifest the CLI refuses, whatever hook kind it breaks',
+    { ...SPEC, check: 'an-unavailable-route-evaluation-keeps-the-committed-inventory' },
+    () => {
+      const project = makeProject(root, { '@fake/a': { body: routeHook('a', '/a') } });
+      const manifest = join(project, 'node_modules', '@fake', 'a', 'putnami.extension.json');
+      const document = JSON.parse(readFileSync(manifest, 'utf8'));
+      document.hooks.configExtract = { command: 'bun', args: 'oops' };
+      writeFileSync(manifest, JSON.stringify(document));
+      mkdirSync(join(project, 'schema'), { recursive: true });
+      writeFileSync(join(project, 'schema', 'http-routes.json'), 'committed\n');
+
+      const result = run([], project);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        '@fake/a: putnami.extension.json is malformed: hooks.configExtract.args is not an array of strings',
+      );
+      expect(readFileSync(join(project, 'schema', 'http-routes.json'), 'utf8')).toBe('committed\n');
+    },
+  );
+
+  it('does not wait for a descendant that keeps the hook output open', () => {
+    const project = makeProject(root, {
+      '@fake/a': {
+        body: [
+          "const { spawn } = await import('node:child_process');",
+          "spawn('sleep', ['30'], { stdio: 'inherit', detached: true }).unref();",
+          `emit({ httpRoutes: ${COMPLETE} });`,
+        ].join('\n'),
+      },
+    });
+    const started = Date.now();
+    const result = run(['--hooks-only', '--jsonl'], project);
+    expect(result.exitCode).toBe(0);
+    expect(Date.now() - started).toBeLessThan(20_000);
+  }, 30_000);
+
+  it('reports a usage error', () => {
     const result = run(['--mode', 'deploy'], root);
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain('--mode must be one of build, test, serve');
   });
+});
 
-  specTest(
-    'generates the committed route inventory of a sample from its package.json and src alone',
-    { ...SPEC, check: 'a-project-without-a-workspace-generates-its-route-inventory' },
-    () => {
-      for (const sample of ['01-hello-world', '03-web']) {
-        const source = join(SAMPLES, sample);
-        const project = join(root, sample);
-        mkdirSync(project);
-        cpSync(join(source, 'package.json'), join(project, 'package.json'));
-        cpSync(join(source, 'src'), join(project, 'src'), { recursive: true });
-        symlinkSync(join(source, 'node_modules'), join(project, 'node_modules'));
+interface ParityHook {
+  name: string;
+  stdout: string;
+  stderr?: string;
+  exitCode?: number;
+}
 
-        const result = run([], project);
-        expect(result.stderr).toContain('hook(s)');
-        expect(result.exitCode).toBe(0);
-        expect(readFileSync(join(project, 'schema', 'http-routes.json'), 'utf8')).toBe(
-          readFileSync(join(source, 'schema', 'http-routes.json'), 'utf8'),
+interface ParityCase {
+  name: string;
+  hooks: ParityHook[];
+  expect: {
+    exports?: Record<string, string>;
+    assets?: Record<string, string>;
+    statuses?: string[];
+    unavailable?: string[];
+    error?: string;
+  };
+}
+
+/** The corpus the CLI's Go hook loop replays too (typescript/extension/internal/hooks/parity_test.go). */
+const PARITY = JSON.parse(readFileSync(resolve(import.meta.dir, '../fixtures/hook-runner-parity.json'), 'utf8')) as {
+  cases: ParityCase[];
+};
+
+describe('putnami-generate reports what the CLI hook loop reports', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'putnami-generate-parity-'));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  for (const parity of PARITY.cases) {
+    it(parity.name, () => {
+      const project = join(root, 'app');
+      const dependencies: Record<string, string> = {};
+      for (const hook of parity.hooks) {
+        const pkg = join(project, 'node_modules', ...hook.name.split('/'));
+        mkdirSync(join(pkg, 'bin'), { recursive: true });
+        dependencies[hook.name] = '1.0.0';
+        writeFileSync(
+          join(pkg, 'putnami.extension.json'),
+          JSON.stringify({ hooks: { preBuild: { command: 'bun', args: ['run', '{extensionRoot}/bin/generate.ts'] } } }),
+        );
+        writeFileSync(join(pkg, 'hook.json'), JSON.stringify(hook));
+        writeFileSync(
+          join(pkg, 'bin', 'generate.ts'),
+          [
+            "import { readFileSync } from 'node:fs';",
+            "const hook = JSON.parse(readFileSync(new URL('../hook.json', import.meta.url), 'utf8'));",
+            'process.stdout.write(hook.stdout);',
+            "process.stderr.write(hook.stderr ?? '');",
+            'process.exitCode = hook.exitCode ?? 0;',
+          ].join('\n'),
         );
       }
-    },
-    120_000,
-  );
+      writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies }));
+
+      const result = run(['--hooks-only', '--jsonl'], project);
+      const last = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}');
+      if (parity.expect.error !== undefined) {
+        expect(result.exitCode).toBe(1);
+        expect(last).toMatchObject({ type: 'error', message: parity.expect.error });
+        return;
+      }
+      expect(result.exitCode).toBe(0);
+      expect(last.type).toBe('summary');
+      expect(last.data).toMatchObject({
+        protocol: 1,
+        exports: parity.expect.exports,
+        assets: parity.expect.assets,
+        statuses: parity.expect.statuses,
+        unavailable: parity.expect.unavailable,
+      });
+    });
+  }
 });

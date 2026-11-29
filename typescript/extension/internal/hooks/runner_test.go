@@ -26,6 +26,10 @@ func writeRunnerProject(t *testing.T, dir string, withRunner bool) string {
 			t.Fatal(err)
 		}
 	}
+	appPkg := filepath.Join(dir, "node_modules", "@putnami", "application", "package.json")
+	if err := os.WriteFile(appPkg, []byte(`{"name":"@putnami/application","version":"0.5.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	pkg := `{"name":"app","dependencies":{"@putnami/application":"1.0.0","@putnami/web":"1.0.0"}}`
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o644); err != nil {
 		t.Fatal(err)
@@ -48,7 +52,7 @@ func TestRunHooksPreBuild_RunsTheHooksThroughTheRunner(t *testing.T) {
 		calls = append(calls, append([]string{name}, args...))
 		return &exec.Result{Success: true, Stdout: strings.Join([]string{
 			`{"v":1,"type":"log","level":"info","message":"from web"}`,
-			`{"v":1,"type":"summary","level":"info","message":"generate completed","data":{"exports":{"loader":"/p/loader.ts"},"assets":{"public/a.js":"/p/a.js"},"hookCount":2,"statuses":["","fresh"],"unavailable":["hook @putnami/web reported its routes unavailable: no entry"]}}`,
+			`{"v":1,"type":"summary","level":"info","message":"generate completed","data":{"protocol":1,"exports":{"loader":"/p/loader.ts"},"assets":{"public/a.js":"/p/a.js"},"hookCount":2,"statuses":["","fresh"],"unavailable":["hook @putnami/web reported its routes unavailable: no entry"]}}`,
 		}, "\n") + "\n"}, nil
 	})
 
@@ -60,9 +64,14 @@ func TestRunHooksPreBuild_RunsTheHooksThroughTheRunner(t *testing.T) {
 		t.Fatalf("RunHooks: %v", err)
 	}
 
+	// One call, the runner's: the Go loop, which hands each hook a
+	// --putnami-context file, never runs.
 	want := []string{"/bin/bun", "run", runner, "--hooks-only", "--jsonl", "--project", dir, "--mode", "serve", "--debug"}
 	if len(calls) != 1 || !slices.Equal(calls[0], want) {
 		t.Fatalf("exec calls = %q, want one call %q", calls, want)
+	}
+	if slices.Contains(calls[0], "--putnami-context") {
+		t.Fatalf("the Go loop ran a hook: %q", calls[0])
 	}
 	if result.Exports["loader"] != "/p/loader.ts" || result.Assets["public/a.js"] != "/p/a.js" {
 		t.Errorf("result = %+v, want the runner's exports and assets", result)
@@ -95,12 +104,31 @@ func TestRunHooksPreBuild_RunnerWithoutSummaryFails(t *testing.T) {
 	dir := t.TempDir()
 	writeRunnerProject(t, dir, true)
 	withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
-		return &exec.Result{Success: true, Stdout: `{"v":1,"type":"summary","data":{"exports":{}}}` + "\n"}, nil
+		return &exec.Result{Success: true, Stdout: `{"v":1,"type":"summary","data":{"protocol":1,"exports":{}}}` + "\n"}, nil
 	})
 
 	_, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "no hookCount") {
 		t.Fatalf("err = %v, want a summary without hookCount refused", err)
+	}
+
+	for stdout, want := range map[string]string{
+		`{"v":1,"type":"summary","data":{"protocol":2,"hookCount":0}}`: "reports protocol 2, and this extension reads protocol 1",
+		`{"v":1,"type":"summary","data":{"hookCount":0}}`:              "reports protocol none, and this extension reads protocol 1",
+	} {
+		withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
+			return &exec.Result{Success: true, Stdout: stdout + "\n"}, nil
+		})
+		if _, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, nil); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %v, want %q", err, want)
+		}
+	}
+
+	withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
+		return &exec.Result{Success: true}, nil
+	})
+	if _, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, nil); err == nil || !strings.Contains(err.Error(), "emitted no summary event") {
+		t.Fatalf("err = %v, want a runner without summary refused", err)
 	}
 
 	withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
@@ -125,12 +153,34 @@ func TestRunHooksPreBuild_AFrameworkWithoutTheRunnerRunsEachHook(t *testing.T) {
 		return &exec.Result{Success: true, Stdout: `{"type":"summary","data":{"httpRoutes":{"v":1,"state":"complete"}}}` + "\n"}, nil
 	})
 
-	result, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, nil)
+	var logs []string
+	result, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, func(level, message string) {
+		logs = append(logs, level+": "+message)
+	})
 	if err != nil {
 		t.Fatalf("RunHooks: %v", err)
 	}
 	if calls != 2 || result.HookCount != 2 {
 		t.Fatalf("calls %d, hook count %d, want each of the 2 hooks run", calls, result.HookCount)
+	}
+	want := "warn: @putnami/application 0.5.0 ships no bin/putnami-generate.ts: the CLI runs the 2 preBuild hook(s) one by one instead of through putnami-generate; " +
+		"upgrade @putnami/application to run them as a project without the CLI runs them"
+	if !slices.Equal(logs, []string{want}) {
+		t.Fatalf("logs = %q, want the one fallback notice %q", logs, want)
+	}
+}
+
+func TestRunHooksPreBuild_HookConfigKeepsTheGoLoop(t *testing.T) {
+	dir := t.TempDir()
+	writeRunnerProject(t, dir, true)
+	withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
+		if slices.Contains(args, "--hooks-only") {
+			t.Fatalf("the runner cannot forward a hook config: %q", args)
+		}
+		return &exec.Result{Success: true, Stdout: `{"type":"summary","data":{"httpRoutes":{"v":1,"state":"complete"}}}` + "\n"}, nil
+	})
+	if _, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, map[string]any{"k": "v"}, nil); err != nil {
+		t.Fatalf("RunHooks: %v", err)
 	}
 }
 
