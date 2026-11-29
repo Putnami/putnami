@@ -331,7 +331,8 @@ typo from silently publishing nowhere.
 framework dependencies install from:
 `"npm": { "scopes": { "@putnami": "https://npm.putnami.dev" } }`. Without it,
 `.npmrc` names no registry for `@putnami`, and bun resolves the framework
-packages from npmjs.org, which does not serve them. `putnami init --force` keeps
+packages from npmjs.org, which receives released versions only, never a new
+`canary` or pull-request version. `putnami init --force` keeps
 every entry the existing workspace config declares, whole. A workspace created
 before this entry existed adds it by hand.
 

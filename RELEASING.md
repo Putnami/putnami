@@ -396,6 +396,71 @@ of several lines. The publish of step 3, which names the line, is the release.
 `putnami cloud ci explain --event tag --git-tag tooling/v0.5.0` prints what a
 hosted run of that tag requests. It starts no run and authorizes nothing.
 
+### The npm packages reach npmjs.org
+
+Nobody copies the `@putnami/*` npm packages to npmjs.org by hand.
+`putnami.ci.json` declares `distribution.registries.npm.mirror.to` as
+`https://registry.npmjs.org`, and the publish of step 3 carries that
+destination in its release request. The release-set provider then copies
+every public npm member of the set, the same bytes at the same version, with
+the npmjs.org credential it holds. The release owner needs no npmjs.org token
+to release.
+
+`publish` carries the destination only when every npm member of the released
+set has a release version, such as `0.5.0`
+([ADR 0114](tooling/cli/doc/adr/0114-a-mirror-copies-released-versions-only.md)).
+A `canary` or `pr-<number>` publication that republishes an npm member carries
+a prerelease version, so it requests no copy, releases its channels and prints
+which member withheld the destination. A publication that only inherits the
+released npm members, such as a docs-only push after a release, requests the
+copy of those released versions again, which the provider treats as the same
+copy. A release that tags only one line, while another line with npm members
+(the TypeScript line, tag `ts/v<version>`, or the `cloud` line) sits at an
+untagged version, copies nothing for npm: tag every line, as the release does.
+
+**The copy happens at step 3, before the smoke of checklist item 9, the
+approval of item 10 and the promotion to `latest`.** npmjs.org lets a version
+be unpublished only within 72 hours and under its own conditions, so plan as
+if a copied candidate the smoke rejects stays there. Its rollback is the one
+of checklist item 7 and of [Rollback](#rollback): the superseding patch
+release is copied the same way, and the release owner deprecates the bad
+version on npmjs.org with an npmjs.org account that can publish the
+`@putnami` scope. Running the smoke on a channel published before the tags
+would move the copy after it; the release order above does not do that
+today.
+
+The copy runs after the publish answers, so a successful publish confirms
+that the provider accepted it, not that it finished. Before the first release
+after this setting lands, a workspace administrator registers the destination
+and its credential once, from a checkout linked to the workspace: an
+npmjs.org token that can publish the `@putnami` scope, read from standard
+input. `mirrors list` then shows the `npmjs` target with the destination
+`https://registry.npmjs.org`:
+
+```sh
+putnami cloud packages mirrors add --ecosystem npm --id npmjs --destination https://registry.npmjs.org < token.txt
+putnami cloud packages mirrors list                  # the registered targets
+putnami cloud packages mirrors rotate-credential npmjs < token.txt
+```
+
+After the publish, check one package on both registries: the tarball
+npmjs.org serves has the SHA-256 of the one the Putnami registry serves.
+
+```sh
+set -o pipefail
+v=0.6.0   # the version just released
+pkg=@putnami%2futils
+curl -fsSL "$(curl -fsSL "https://registry.npmjs.org/$pkg" | jq -er ".versions[\"$v\"].dist.tarball")" | sha256sum
+token=$(putnami cloud token npm)
+curl -fsSL -H "Authorization: Bearer $token" \
+  "$(curl -fsSL -H "Authorization: Bearer $token" "https://npm.putnami.dev/$pkg" | jq -er ".versions[\"$v\"].dist.tarball")" | sha256sum
+```
+
+Each line must print a digest: an error, or the digest of empty input
+(`e3b0c442…`), means a half of the check read nothing. A version missing on
+npmjs.org, or one with another digest, is escalated to
+the release owner; the copy is never redone by hand with a local token.
+
 ### Promotion is a channel move
 
 `latest` is declared `protected` in `putnami.ci.json`: no publish advances it.
@@ -426,7 +491,7 @@ out in the superseding release's notes.
 |---|---|
 | Who decides to roll back | The release owner |
 | Who can stop a release in progress | Any maintainer, without approval — stopping restores the state the project was already in |
-| What "rollback" means | Ship a superseding patch, and tell users the version to pin until they take it |
+| What "rollback" means | Ship a superseding patch, and tell users the version to pin until they take it; a bad npm version copied to npmjs.org is also deprecated there |
 | How a user rolls back | `putnami pin <previous-version>` in the workspace, or `putnami upgrade --version <previous-version>` for the machine-wide CLI |
 | What is never a rollback lever | An environment variable that re-enables an old wire format. The rollback is a version pin ([ADR 0002](tooling/cli/doc/adr/0002-cli-vnext-contracts.md) §4) |
 

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "released-npm-packages-are-copied-to-npmjs",
+  "statement": "a release copies the public npm packages of this repository to npmjs.org through the release-set provider: putnami.ci.json declares distribution.registries.npm.mirror.to as https://registry.npmjs.org, and canary and pull-request versions are never copied",
+  "settled": "2026-11-28",
+  "settledBy": "fdumay",
+  "adr": "tooling/cli/doc/adr/0114-a-mirror-copies-released-versions-only.md",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "putnami.ci.json"
+    ],
+    "pointer": "/distribution/registries/npm/mirror/to",
+    "rule": "equals",
+    "value": "https://registry.npmjs.org",
+    "whenMissing": "violated"
+  }
+}

@@ -15,6 +15,13 @@
     "namespace": "putnami",
     "visibility": "private",
     "memberAttribution": true,
+    "registries": {
+      "npm": {
+        "mirror": {
+          "to": "https://registry.npmjs.org"
+        }
+      }
+    },
     "channels": {
       "canary": {
         "visibility": "private"
