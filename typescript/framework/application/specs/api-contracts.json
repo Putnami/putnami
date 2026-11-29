@@ -170,6 +170,10 @@
         "A handler answers a status declared with .throws(status, description, schema) through ctx.error(status, body), typed by that schema: an undeclared status or a body of another shape does not type-check.",
         "The answer carries the body as given, in the default envelope's place; a first-party client contract keeps its own envelope with the body as details."
       ]
+    },
+    {
+      "id": "dev-mistakes-name-their-fix",
+      "text": "An endpoint slot with a native schema field that is not a schema type fails at declaration with the field, file, line, fix and page: always during route generation, and at runtime outside production. API route generation warns once, without failing, with every misnamed file, its expected name and the page, on a file exporting `default` or a method name the scanner skips: a name off by case or extension, a dotted name (`users.get.ts`), a parameter as a file. Exports are parsed, never run."
     }
   ],
   "decisions": [

@@ -9,17 +9,26 @@ import { isNotFoundDefinition } from './not-found';
 import type { PageDefinition } from './page';
 import { isPageDefinition } from './page';
 import { createPageElement } from '../shared/page-element';
+import { missingPageExport, PageWithoutExportError } from './page-mistakes';
 import { inModuleOrDefault } from './react-ssr.utils';
 
 /**
  * Resolve the component of a page module: the module exports either a
  * PageDefinition or a plain ComponentType.
  */
-export function resolvePageComponent(pageModule: PageModule): {
+export function resolvePageComponent(
+  pageModule: PageModule,
+  where = 'the page module',
+): {
   component: React.ComponentType;
   pageDef: PageDefinition | undefined;
 } {
   const def = inModuleOrDefault<React.ComponentType | PageDefinition, PageModule>(pageModule, 'page');
+  // Once per module load, never per request: React would otherwise fail the
+  // render with an anonymous "element type is invalid" error.
+  if (def == null) {
+    throw new PageWithoutExportError(where, missingPageExport(pageModule as Record<string, unknown>) ?? []);
+  }
   if (isPageDefinition(def)) {
     return { component: def.component, pageDef: def };
   }

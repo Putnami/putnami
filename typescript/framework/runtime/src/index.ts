@@ -7,5 +7,7 @@ export * from './error';
 // framework code; they intentionally do not leak through the root barrel.
 export * from './inject.public';
 export * from './logger';
+// Dev-time mistakes are server-side only: the browser entry does not export them.
+export * from './mistake';
 export * from './schema';
 export * from './telemetry';

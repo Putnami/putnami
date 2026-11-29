@@ -14,6 +14,16 @@
 - **error.tsx** - Error boundary component, optionally with middleware via `error()` builder
 - **not-found.tsx** - Not-found (404) page component, optionally with middleware via `notFound()` builder
 
+Route generation warns once, without failing the build, naming each file and
+its fix, on a route file the router would skip that exports `default`, `page`,
+`layout`, `notFound`, `loader` or `action`: a page, layout or not-found file
+with another extension (`page.ts`) in a folder without that route file, a
+loader or action file with another extension (`loader.tsx`) beside a
+`page.tsx`, and a path parameter written as a file (`[id].tsx` becomes
+`[id]/page.tsx`). The exports are parsed, never run; a file that exports none
+of those names is left alone. A `page.tsx` that exports neither a default nor
+a `page` component fails generation, since the server cannot render it.
+
 ### Folder structure
 
 ```text

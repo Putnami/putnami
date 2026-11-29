@@ -1,5 +1,9 @@
+import { type FrameworkMistake, type FrameworkMistakeError, formatMistake, frameworkDocs } from '../mistake';
 import type { Token, ValidationIssue } from './inject.type';
 import { tokenName } from './token';
+
+/** The dependency injection page, where each DI mistake is explained. */
+const DI_PAGE = 'dependency-injection';
 
 /**
  * Base error for all DI-related errors.
@@ -29,7 +33,9 @@ function formatResolutionChain(chain: Token[]): string {
  * pass `searchedContainers` so the message lists every container that was
  * checked. This keeps the hint actionable instead of naming only the root.
  */
-export class NotRegisteredError extends DiError {
+export class NotRegisteredError extends DiError implements FrameworkMistakeError {
+  readonly mistake: FrameworkMistake;
+
   constructor(
     public readonly token: Token,
     public readonly containerName: string,
@@ -40,10 +46,14 @@ export class NotRegisteredError extends DiError {
     const searchedInfo =
       searchedContainers.length > 0 ? `\n  Searched containers: ${searchedContainers.join(', ')}` : '';
     const name = tokenName(token);
-    super(
-      `${name} is not registered in container '${containerName}' or its parents.${searchedInfo}${chainInfo}\n` +
-        `  Hint: Add .provide(${name}) to your application or module.`,
-    );
+    const mistake: FrameworkMistake = {
+      code: 'di.not-registered',
+      message: `${name} is not registered in container '${containerName}' or its parents.${searchedInfo}${chainInfo}`,
+      fix: `add .provide(${name}) to your application or to the module that resolves it`,
+      docs: frameworkDocs(DI_PAGE, 'provider-registration'),
+    };
+    super(formatMistake(mistake));
+    this.mistake = mistake;
     this.name = 'NotRegisteredError';
   }
 }
@@ -52,13 +62,19 @@ export class NotRegisteredError extends DiError {
  * Thrown when a circular dependency is detected.
  * Includes the full chain for debugging.
  */
-export class CircularDependencyError extends DiError {
+export class CircularDependencyError extends DiError implements FrameworkMistakeError {
+  readonly mistake: FrameworkMistake;
+
   constructor(public readonly chain: Token[]) {
     const names = chain.map(tokenName);
-    super(
-      `Circular dependency detected: ${names.join(' → ')}\n` +
-        '  Hint: Break the cycle by extracting shared logic into a separate service, or use a factory with lazy resolution.',
-    );
+    const mistake: FrameworkMistake = {
+      code: 'di.circular-dependency',
+      message: `Circular dependency detected: ${names.join(' → ')}`,
+      fix: 'break the cycle by extracting shared logic into a separate service, or use a factory with lazy resolution',
+      docs: frameworkDocs(DI_PAGE, 'validation'),
+    };
+    super(formatMistake(mistake));
+    this.mistake = mistake;
     this.name = 'CircularDependencyError';
   }
 }
@@ -84,12 +100,37 @@ export class ScopeViolationError extends DiError {
  * Thrown when validation fails during `start()`.
  * Contains all validation issues.
  */
-export class ContainerValidationError extends DiError {
+export class ContainerValidationError extends DiError implements FrameworkMistakeError {
+  /** The first issue that blocks the start, with its fix: the one to correct first. */
+  readonly mistake: FrameworkMistake;
+
   constructor(public readonly issues: ValidationIssue[]) {
-    const summary = issues.map((i) => `  - [${i.type}] ${i.message}`).join('\n');
-    super(`Container validation failed with ${issues.length} issue(s):\n${summary}`);
+    const summary = issues
+      .map((i) => `  - [${i.type}] ${i.message}${issueFix(i) ? ` (fix: ${issueFix(i)})` : ''}`)
+      .join('\n');
+    const first = issues.find((i) => issueFix(i)) ?? issues[0];
+    const docs = frameworkDocs(DI_PAGE, 'validation');
+    super(`Container validation failed with ${issues.length} issue(s):\n${summary}\n  Docs: ${docs}`);
+    this.mistake = {
+      code: `di.${first?.type ?? 'invalid-container'}`,
+      message: first?.message ?? 'Container validation failed',
+      fix: (first && issueFix(first)) ?? 'correct each issue the message lists',
+      docs,
+    };
     this.name = 'ContainerValidationError';
   }
+}
+
+/** The change that fixes a validation issue, when the issue names one. */
+function issueFix(issue: ValidationIssue): string | undefined {
+  if (issue.type === 'missing-dependency' && issue.tokens.length >= 2) {
+    const [owner, dependency] = issue.tokens as [Token, Token];
+    return `add .provide(${tokenName(dependency)}) to your application or to the module that registers ${tokenName(owner)}, or remove it from the deps of ${tokenName(owner)}`;
+  }
+  if (issue.type === 'circular-dependency') {
+    return 'break the cycle by extracting shared logic into a separate service, or use a factory with lazy resolution';
+  }
+  return undefined;
 }
 
 /**
@@ -105,15 +146,21 @@ export class ContainerClosedError extends DiError {
 /**
  * Thrown when the same token is registered twice in the same container.
  */
-export class DuplicateProviderError extends DiError {
+export class DuplicateProviderError extends DiError implements FrameworkMistakeError {
+  readonly mistake: FrameworkMistake;
+
   constructor(
     public readonly token: Token,
     public readonly containerName: string,
   ) {
-    super(
-      `Duplicate provider for ${tokenName(token)} in container '${containerName}'.\n` +
-        '  Hint: Each token can only be registered once per container. Use a different container or module for the second registration.',
-    );
+    const mistake: FrameworkMistake = {
+      code: 'di.duplicate-provider',
+      message: `Duplicate provider for ${tokenName(token)} in container '${containerName}'.`,
+      fix: 'register each token once per container; move the second registration to another module or container',
+      docs: frameworkDocs(DI_PAGE, 'provider-registration'),
+    };
+    super(formatMistake(mistake));
+    this.mistake = mistake;
     this.name = 'DuplicateProviderError';
   }
 }
@@ -121,16 +168,22 @@ export class DuplicateProviderError extends DiError {
 /**
  * Thrown when a module's `require()` dependency is not satisfied by its parent.
  */
-export class RequirementNotMetError extends DiError {
+export class RequirementNotMetError extends DiError implements FrameworkMistakeError {
+  readonly mistake: FrameworkMistake;
+
   constructor(
     public readonly token: Token,
     public readonly moduleName: string,
   ) {
     const name = tokenName(token);
-    super(
-      `Module '${moduleName}' requires ${name} but it is not available in the parent container.\n` +
-        `  Hint: Add .provide(${name}) to your application before .use(${moduleName}).`,
-    );
+    const mistake: FrameworkMistake = {
+      code: 'di.requirement-not-met',
+      message: `Module '${moduleName}' requires ${name} but it is not available in the parent container.`,
+      fix: `add .provide(${name}) to your application before .use(${moduleName})`,
+      docs: frameworkDocs(DI_PAGE, 'module-requirements'),
+    };
+    super(formatMistake(mistake));
+    this.mistake = mistake;
     this.name = 'RequirementNotMetError';
   }
 }

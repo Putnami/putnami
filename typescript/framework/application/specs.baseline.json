@@ -12,6 +12,7 @@
     "typescript/api-contracts#declared-response-cache",
     "typescript/api-contracts#declared-sse-continuation",
     "typescript/api-contracts#declared-stream-resume",
+    "typescript/api-contracts#dev-mistakes-name-their-fix",
     "typescript/api-contracts#document-slots",
     "typescript/api-contracts#empty-result",
     "typescript/api-contracts#external-contract-operations",

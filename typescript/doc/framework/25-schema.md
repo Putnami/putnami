@@ -28,6 +28,16 @@ The `schema()` helper preserves full type inference — `InferSchema<typeof Task
 | `Number` | `number` | Must be a number |
 | `Boolean` | `boolean` | Must be a boolean |
 
+A field takes a constructor, a descriptor or a nested object. An endpoint
+whose schema field is anything else (the string
+`'string'`, `Date`, an array literal such as `[String]`, an import that
+resolved to `undefined`) fails when it is declared, naming the field, the file
+and line, and what to write instead (`String`, `DateIso`, `ArrayOf(String)`);
+without the check such a field would accept any value. Route generation, and
+so every build, runs the check on any host. At runtime it runs only outside
+production: not when `NODE_ENV` is `production` or `prod`, nor on a Cloud Run
+service.
+
 ## Built-in Types
 
 | Schema | TypeScript type | Validation |

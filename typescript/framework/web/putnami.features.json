@@ -201,6 +201,20 @@
           }
         },
         {
+          "id": "page-mistakes-name-their-fix",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-misnamed-page-file-names-its-fix-and-page",
+              "a-page-without-export-names-its-fix-and-page",
+              "a-page-module-without-export-fails-its-first-render-with-the-fix",
+              "a-component-with-a-route-like-name-is-left-alone"
+            ]
+          }
+        },
+        {
           "id": "page-proves",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

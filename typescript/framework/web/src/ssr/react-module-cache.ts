@@ -1,7 +1,7 @@
 import type { HttpMiddleware } from '@putnami/application';
 import type { PageDefinition } from './page';
 import type { LazyPageModule } from './module.types';
-import { resolvePageOrDefinition } from './route-module.utils';
+import { resolvePageComponent } from './route-module.utils';
 import { normalizeRoute } from './route-cache.utils';
 
 /** Default maximum number of entries in module and page-data caches before LRU eviction. */
@@ -88,7 +88,7 @@ export class ReactModuleCache {
 
     const promise = (async () => {
       const pageModule = await this.loadModule(`page:${route}`, lazyPage);
-      const { pageDef } = resolvePageOrDefinition(pageModule);
+      const { pageDef } = resolvePageComponent(pageModule, `the page of ${route}`);
       const middleware = await resolveMiddleware(route, pageDef, notFoundMiddleware);
       return { pageDef, middleware, statusCode: pageDef?.statusCode };
     })().catch((error) => {

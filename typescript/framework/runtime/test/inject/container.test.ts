@@ -329,7 +329,7 @@ describe('Container', () => {
         const e = err as NotRegisteredError;
         expect(e.message).toContain('Missing');
         expect(e.message).toContain('Resolution chain');
-        expect(e.message).toContain('Hint:');
+        expect(e.message).toContain('Fix:');
         expect(e.message).toContain('.provide(Missing)');
         expect(e.resolutionChain.length).toBeGreaterThan(0);
       }

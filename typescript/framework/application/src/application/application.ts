@@ -298,6 +298,7 @@ export class Application extends Module {
     Object.assign(result.exports, postResult.exports);
     result.httpRoutes ??= [];
     result.httpRoutes.push(...(postResult.httpRoutes ?? []));
+    if (postResult.mistakes) result.mistakes = [...(result.mistakes ?? []), ...postResult.mistakes];
     Object.assign(result.assets, capabilityResult?.assets);
     Object.assign(result.exports, capabilityResult?.exports);
     if (publishDesignGraph) await emitDesignGraph(this);

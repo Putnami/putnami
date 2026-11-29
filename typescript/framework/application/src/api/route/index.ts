@@ -27,6 +27,7 @@ export type {
   ResponseDeclarations,
   ResponseMeta,
 } from './response-meta';
+export { InvalidSchemaFieldError } from './schema-mistakes';
 export { isStreamEndpointDefinition } from './stream-endpoint';
 export type { StreamEndpointDefinition, StreamMode } from './stream-endpoint';
 export {

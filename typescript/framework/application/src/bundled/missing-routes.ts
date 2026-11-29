@@ -1,5 +1,5 @@
 import { Glob } from 'bun';
-import { fileExists, getProjectRoot, relativePath } from '@putnami/utils';
+import { fileExists, getProjectRoot, joinPath, relativePath } from '@putnami/utils';
 
 /** The command that writes a project's generated route loaders without the Putnami CLI. */
 export const GENERATE_COMMAND = 'bun run putnami-generate';
@@ -27,15 +27,20 @@ export class MissingGeneratedRoutesError extends Error {
   }
 }
 
-/** The files a scanned API folder registers routes from. */
-export const API_ROUTE_FILES = '**/{get,post,put,patch,delete,route,ws}.ts';
+/** The files a scanned API folder registers routes from: the one glob the loader generation, OpenAPI, proto and this check share (a `routes.ts` is served when it exports a route). */
+export const API_ROUTE_FILES = '**/{get,post,put,patch,delete,route,routes,ws}.ts';
 /** The files a scanned page folder registers routes from. */
 export const PAGE_ROUTE_FILES = '**/{page,layout}.tsx';
 
-/** Whether `dir` exists and holds at least one file `pattern` matches. */
-export function holdsRouteFile(dir: string, pattern: string): boolean {
+/**
+ * Whether `dir` exists and holds at least one file `pattern` matches and,
+ * with `serves`, that the scanner serves (a helper `routes.ts` is not one).
+ */
+export function holdsRouteFile(dir: string, pattern: string, serves?: (absolutePath: string) => boolean): boolean {
   if (!fileExists(dir)) return false;
-  for (const _ of new Glob(pattern).scanSync(dir)) return true;
+  for (const file of new Glob(pattern).scanSync(dir)) {
+    if (!serves || serves(joinPath(dir, file))) return true;
+  }
   return false;
 }
 

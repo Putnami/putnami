@@ -370,16 +370,18 @@ All debug output goes to the `putnami:di` logger.
 
 ## Error Types
 
-All DI errors include actionable hints to guide you toward a fix.
+A DI mistake names its fix and the documentation page that explains it, in
+the message and as the structured `error.mistake` (see
+[error handling](error-handling.md#framework-mistakes)).
 
-| Error | When | Example hint |
+| Error | When | Fix it names |
 |-------|------|-------------|
-| `NotRegisteredError` | Token not found in container hierarchy | "Add .provide(X) to your application or module" |
-| `CircularDependencyError` | Circular dependency detected at runtime | "Break the cycle by extracting shared logic" |
-| `ContainerValidationError` | Validation fails during `start()` | Lists all issues with types |
+| `NotRegisteredError` | Token not found in container hierarchy | "add .provide(X) to your application or to the module that resolves it" |
+| `CircularDependencyError` | Circular dependency detected at runtime | "break the cycle by extracting shared logic into a separate service" |
+| `ContainerValidationError` | Validation fails during `start()` | Lists all issues with types, and the fix of each missing dependency or cycle |
 | `ContainerClosedError` | `get()` called after `close()` | — |
-| `DuplicateProviderError` | Same token registered twice in a container | "Use a different container or module" |
-| `RequirementNotMetError` | Module requirement not met by parent | "Add .provide(X) before .use(module)" |
+| `DuplicateProviderError` | Same token registered twice in a container | "register each token once per container" |
+| `RequirementNotMetError` | Module requirement not met by parent | "add .provide(X) to your application before .use(module)" |
 | `ScopeViolationError` | Singleton depends on scoped (informational) | — |
 
 ### Resolution chains
@@ -389,7 +391,8 @@ When a dependency fails to resolve during a chain of factory calls, the error in
 ```
 NotRegisteredError: EmailService is not registered in container 'root' or its parents.
   Resolution chain: UserController → AuthService
-  Hint: Add .provide(EmailService) to your application or module.
+  Fix: add .provide(EmailService) to your application or to the module that resolves it
+  Docs: https://putnami.dev/docs/frameworks/typescript/dependency-injection#provider-registration
 ```
 
 The `resolveInjection()` wrapper (used by `.inject()`) also includes the injection key:

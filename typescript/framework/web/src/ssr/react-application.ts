@@ -450,7 +450,7 @@ export class ReactApplication {
 
       const LazyPageComponent = React.lazy(async () => {
         const pageModule = await this.cache.loadModule(`page:${route}`, lazyPage);
-        const { component, pageDef } = resolvePageComponent(pageModule);
+        const { component, pageDef } = resolvePageComponent(pageModule, `the page of ${route}`);
         // Update statusCode if defined in page definition
         if (pageDef?.statusCode) {
           statusCode = pageDef.statusCode;

@@ -1,3 +1,4 @@
+import type { FrameworkMistake } from '@putnami/runtime';
 import type { ReadyEndpoint } from '@putnami/runtime/jobs';
 import type { Promisable } from '@putnami/utils';
 import type { GeneratedHttpRoute } from '../http-routes/generation';
@@ -42,6 +43,8 @@ export interface GenerateResult {
   exports?: Record<string, string>;
   /** Framework route facts aggregated into the build's canonical HTTP inventory. */
   httpRoutes?: GeneratedHttpRoute[];
+  /** Framework mistakes the generation found without failing, such as a misnamed route file; each is also warned. */
+  mistakes?: FrameworkMistake[];
 }
 
 /**

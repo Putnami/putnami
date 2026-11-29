@@ -155,6 +155,10 @@
       "text": "A page module may export proves, a list of {feature, requirement, at}; the build writes each entry into the page routes of the route inventory whose path admits at, and a malformed list, or an at that no route of the page admits, fails the build."
     },
     {
+      "id": "page-mistakes-name-their-fix",
+      "text": "React route generation warns once, without failing, with every misnamed file, its fix and the page, on a route file the router skips that exports `default`, `page`, `layout`, `notFound`, `loader` or `action`: another extension where that file is missing (a loader or action only beside a `page.tsx`), or a parameter as a file; exports are parsed, never run. A page without default or `page` export fails generation, and its first render on the server, with the same fix."
+    },
+    {
       "id": "stylesheets-compile-at-build-time",
       "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript."
     }

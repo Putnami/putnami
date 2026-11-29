@@ -46,10 +46,19 @@ Routes are discovered from your `src/api/` folder. File names determine the HTTP
 - **put.ts** - PUT request handler
 - **patch.ts** - PATCH request handler
 - **delete.ts** - DELETE request handler
-- **\*.get.ts** - Named GET handler (e.g., `users.get.ts`)
-- **\*.post.ts** - Named POST handler
 - **route.ts** or **routes.ts** - Multiple methods in one file
-- **\*.ws.ts** - WebSocket handler
+- **ws.ts** - WebSocket handler
+
+A file that exports a route (a `default` or an HTTP method name) under another
+name is never served, so route generation warns once, without failing the
+build, and names the name each such file must take: another case or extension
+(`GET.ts`, `get.tsx`), a dotted name (`users.get.ts` becomes `users/get.ts`),
+or a path parameter written as a file (`[id].ts` becomes `[id]/get.ts`). The
+exports are parsed, never run: a helper with such a name that exports neither,
+such as `soft.delete.ts`, is left alone. A `routes.ts` is served, and listed in
+the OpenAPI document and the proto, only when it exports a `default` or a
+method. Generation imports each route file it serves, as it always has, to read
+its methods.
 
 ### Example structure
 
@@ -65,8 +74,10 @@ src/api/
       put.ts            # PUT /users/:id
       delete.ts         # DELETE /users/:id
   search/
-    users.get.ts        # GET /search/users
-    products.get.ts     # GET /search/products
+    users/
+      get.ts            # GET /search/users
+    products/
+      get.ts            # GET /search/products
 ```
 
 ## Route handlers

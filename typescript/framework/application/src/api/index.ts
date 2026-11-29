@@ -38,6 +38,13 @@ export {
 export type { DiscoveredRoute } from './discovered-route.type';
 export * from './route';
 export {
+  exportedNames,
+  findMisnamedRouteFiles,
+  type MisnamedRouteFile,
+  misnamedRouteFileMistake,
+  warnMistakes,
+} from './route-file-mistakes';
+export {
   SSE_COMPLETE_DATA,
   SSE_COMPLETE_FRAME,
   SSE_EVENT_COMPLETE,

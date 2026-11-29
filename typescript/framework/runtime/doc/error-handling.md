@@ -431,6 +431,46 @@ All exceptions serialize to a consistent format:
 
 Custom exceptions can override `toJSON()` to provide additional fields.
 
+## Framework mistakes
+
+A mistake in using the framework, caught at composition, build or dev time (a
+missing provider, an invalid schema field, a page without export), raises an
+error that names the change that fixes it and the documentation page that
+explains it; a misnamed route file, which may be a helper, is reported the same
+way as a warning:
+
+```
+EmailService is not registered in container 'root' or its parents.
+  Fix: add .provide(EmailService) to your application or to the module that resolves it
+  Docs: https://putnami.dev/docs/frameworks/typescript/dependency-injection#provider-registration
+```
+
+The error carries the same facts as one structured value, which a terminal or
+another tool renders:
+
+```ts
+import { formatMistake, mistakeOf, type FrameworkMistake } from '@putnami/runtime';
+
+const mistake: FrameworkMistake | undefined = mistakeOf(error);
+// { code: 'di.not-registered', message, fix, docs, file?, line?, also? }
+if (mistake) console.error(formatMistake(mistake));
+```
+
+| Code | Raised by |
+|------|-----------|
+| `di.not-registered`, `di.missing-dependency`, `di.requirement-not-met`, `di.circular-dependency`, `di.duplicate-provider` | The DI container, at start or resolution |
+| `application.invalid-schema-field` | `endpoint()...handle()` outside production, with the declaring file and line |
+| `application.misnamed-route-file`, `web.misnamed-route-file` | API and React route generation, as a warning that does not fail the build (also in the generation result's `mistakes`) |
+| `web.page-without-export` | React route generation, and the first render of such a page |
+
+`also` holds the other mistakes the same check found, such as every misnamed
+route file of a folder, each with its own file and fix. The message is built
+only when the mistake is raised. A served request runs
+none of these checks: the route checks run at generation, and the schema check
+runs at generation on any host and at runtime only where the framework shows
+error stacks (not with `NODE_ENV` set to `production` or `prod`, nor on a Cloud
+Run service).
+
 ## Troubleshooting
 
 ### Error Not Serializing

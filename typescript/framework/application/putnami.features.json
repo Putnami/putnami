@@ -635,6 +635,22 @@
               "a-first-party-contract-carries-the-body-as-details"
             ]
           }
+        },
+        {
+          "id": "dev-mistakes-name-their-fix",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-invalid-schema-field-names-its-fix-and-page",
+              "a-production-process-skips-the-schema-field-check",
+              "route-generation-checks-schema-fields-whatever-the-host",
+              "a-misnamed-route-file-names-its-fix-and-page",
+              "a-dotted-route-file-names-its-fix-and-page",
+              "a-helper-module-with-a-route-like-name-is-left-alone"
+            ]
+          }
         }
       ]
     },

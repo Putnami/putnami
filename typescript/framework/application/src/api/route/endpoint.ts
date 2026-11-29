@@ -1,6 +1,7 @@
 import type { InferSchema, ResolvedMap, SchemaDefinition, StreamSchema } from '@putnami/runtime';
 import { baseTypeName, isStreamSchema, type SchemaPrimitive, tokenName } from '@putnami/runtime';
 import { getExternalCaller, getProjectRoot, isStandardSchema, type StandardSchemaV1 } from '@putnami/utils';
+import { assertNativeSchemas } from './schema-mistakes';
 import type { HttpCacheOptions } from '../../http/cache.middleware';
 import { CacheMiddleware } from '../../http/cache.middleware';
 import type { CorsOptions } from '../../http/cors.middleware';
@@ -192,7 +193,12 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _csrfExempt?: boolean;
   /** Standard Schema validators, allocated by the first slot that declares one. */
   private _standard?: { -readonly [K in keyof StandardSchemas]?: StandardSchemas[K] };
-  private readonly _provenance = endpointProvenance();
+
+  /**
+   * `endpoint()` passes the declaration site: a frame of this constructor has
+   * no file under Bun, so a site read here would name none.
+   */
+  constructor(private readonly _provenance: EndpointDefinition['provenance'] = endpointProvenance()) {}
 
   /** Hold a Standard Schema validator in a slot, or clear the slot for a native schema. */
   private standardSlot(slot: keyof StandardSchemas, schema: StandardSchemaV1 | undefined): void {
@@ -808,6 +814,10 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * Otherwise produces a standard `EndpointDefinition`.
    */
   handle(handler: HandlerForState<S>): DefinitionForState<S> {
+    assertNativeSchemas(
+      { params: this._params, query: this._query, body: this._body, headers: this._headers, returns: this._returns },
+      this._provenance,
+    );
     if (this._problemDetails) assertProblemMembers(this._throws);
     const wire = this.providerWire();
     if (this._bodyStream || this._returnsStream) {
@@ -960,7 +970,7 @@ export function endpoint(handler?: RouteHandler): EndpointDefinition | EndpointB
       endpointProvenance(),
     );
   }
-  return new EndpointBuilder();
+  return new EndpointBuilder(endpointProvenance());
 }
 
 function endpointProvenance(): EndpointDefinition['provenance'] {

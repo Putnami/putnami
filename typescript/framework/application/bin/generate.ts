@@ -34,6 +34,8 @@ import {
 import { activateBuildTimeConfig } from './_activate-config';
 import { type EntryPointFailure, findApplication, formatEntryPointFailures } from './_find-application';
 import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '../src/http-routes/generation';
+import { checkingSchemaFields } from '../src/api/route/schema-mistakes';
+import { warnMistakes } from '../src/api/route-file-mistakes';
 
 const generateModel = standardHookModel.extend({
   name: 'generate',
@@ -132,7 +134,15 @@ function copyDirToGenerated(
 /**
  * Run the Application generation process.
  */
-async function runGenerate(_options: unknown, context: HookContext): Promise<HookResult> {
+/**
+ * The generate hook, with the schema field check open for its whole run: an
+ * endpoint module the application loads before route generation is checked too.
+ */
+function runGenerate(options: unknown, context: HookContext): Promise<HookResult> {
+  return checkingSchemaFields(() => generate(options, context));
+}
+
+async function generate(_options: unknown, context: HookContext): Promise<HookResult> {
   const { projectRoot, debug } = context;
 
   if (debug) {
@@ -197,6 +207,8 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
       result.httpRoutes ?? [],
     );
     emitArtifact('write', relativePath(projectRoot, httpRoutesFragment));
+    // A build forwards a hook log's level and message only: the message carries the fix and the page.
+    warnMistakes(result.mistakes ?? []);
     // No `app.registerContributedConfigs()` here: `activateBuildTimeConfig`
     // above already ran the ConfigContributor walk, and it is the only call site
     // that may. Calling it again unguarded threw a raw TypeError on the

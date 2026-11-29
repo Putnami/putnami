@@ -12,7 +12,7 @@
 import { Glob, write } from 'bun';
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
-import { PutnamiConfig } from '@putnami/application';
+import { PutnamiConfig, warnMistakes } from '@putnami/application';
 import { completeHttpRoutesEvaluation, writeHttpRoutesFragment } from '@putnami/application/http-routes';
 import { useConfig } from '@putnami/runtime';
 import {
@@ -73,6 +73,7 @@ import {
 import { readPageProves } from '../src/ssr/page-proves';
 import { PutnamiReactConfig } from '../src/ssr/react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../src/ssr/react-ssr.utils';
+import { assertPageExport, misnamedReactRouteFiles } from '../src/ssr/page-mistakes';
 import { resolveScanRoots } from '../src/ssr/scan-roots.utils';
 import { toStaticMeta } from '../src/ssr/static';
 import { proveStaticRouteSafety } from '../src/ssr/static-di';
@@ -168,6 +169,11 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     layoutLoaders: [] as LayoutLoaderCandidate[],
   }));
 
+  // A misnamed route file is a hint, never a failure: warned once per generation.
+  const misnamedRoutes = misnamedReactRouteFiles(roots.map(({ root }) => root.scanPath));
+  // A build forwards a hook log's level and message only: the message carries the fix and the page.
+  if (misnamedRoutes) warnMistakes([misnamedRoutes]);
+
   for (const { root, options, layoutLoaders } of roots) {
     emitLog(
       'info',
@@ -189,6 +195,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   for (const { root, options, layoutLoaders } of roots) {
     for (const f of new Glob('**/page.tsx').scanSync(root.scanPath)) {
       pages.push(joinPath(root.relativePath, f));
+      await assertPageExport(joinPath(root.scanPath, f), joinPath(root.relativePath, f));
       // Detect `.static()` so the route is registered as SSG/ISR and pre-rendered.
       const staticConfig = await detectStaticConfig(joinPath(root.scanPath, f));
       const staticMeta = staticConfig ? toStaticMeta(staticConfig) : undefined;

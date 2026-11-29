@@ -24,6 +24,7 @@ export async function runGenerate(plugins: Array<{ plugin: Plugin; owner: Module
   const assets: Record<string, string> = {};
   const exports: Record<string, string> = {};
   const httpRoutes: NonNullable<GenerateResult['httpRoutes']> = [];
+  const mistakes: NonNullable<GenerateResult['mistakes']> = [];
 
   const results = await Promise.all(
     plugins
@@ -31,8 +32,8 @@ export async function runGenerate(plugins: Array<{ plugin: Plugin; owner: Module
       .map(({ plugin, owner }) => plugin.generate?.(owner)),
   );
 
-  mergeGenerateResults(results, assets, exports, httpRoutes);
-  return { assets, exports, httpRoutes };
+  mergeGenerateResults(results, assets, exports, httpRoutes, mistakes);
+  return { assets, exports, httpRoutes, ...(mistakes.length > 0 ? { mistakes } : {}) };
 }
 
 /**
@@ -49,6 +50,7 @@ export async function runPostGenerate(
   const assets: Record<string, string> = {};
   const exports: Record<string, string> = {};
   const httpRoutes: NonNullable<GenerateResult['httpRoutes']> = [];
+  const mistakes: NonNullable<GenerateResult['mistakes']> = [];
 
   const results = await Promise.all(
     plugins
@@ -56,8 +58,8 @@ export async function runPostGenerate(
       .map(({ plugin, owner }) => plugin.postGenerate?.(owner, generated)),
   );
 
-  mergeGenerateResults(results, assets, exports, httpRoutes);
-  return { assets, exports, httpRoutes };
+  mergeGenerateResults(results, assets, exports, httpRoutes, mistakes);
+  return { assets, exports, httpRoutes, ...(mistakes.length > 0 ? { mistakes } : {}) };
 }
 
 /**
@@ -68,6 +70,7 @@ function mergeGenerateResults(
   assets: Record<string, string>,
   exports: Record<string, string>,
   httpRoutes: NonNullable<GenerateResult['httpRoutes']>,
+  mistakes: NonNullable<GenerateResult['mistakes']>,
 ): void {
   for (const result of results) {
     if (result?.assets) {
@@ -81,5 +84,6 @@ function mergeGenerateResults(
       }
     }
     if (result?.httpRoutes) httpRoutes.push(...result.httpRoutes);
+    if (result?.mistakes) mistakes.push(...result.mistakes);
   }
 }

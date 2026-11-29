@@ -6,20 +6,10 @@ import type { GenerateResult, Module, Plugin } from '../application';
 import type { HttpMethod } from '../http';
 import { HttpPlugin, HttpResponse } from '../http';
 import { generateProto, type ProtoDocument, type ProtoOptions } from './proto';
+import { FILE_METHOD_MAP, servesRouteFile } from '../api/api-codegen';
+import { API_ROUTE_FILES } from '../bundled/missing-routes';
 
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
-
-/** File suffix to HTTP method mapping */
-const FILE_METHOD_MAP: Record<string, HttpMethod | 'ws' | 'multi'> = {
-  'get.ts': 'GET',
-  'post.ts': 'POST',
-  'put.ts': 'PUT',
-  'patch.ts': 'PATCH',
-  'delete.ts': 'DELETE',
-  'ws.ts': 'ws',
-  'route.ts': 'multi',
-  'routes.ts': 'multi',
-};
 
 export interface ProtoConfig {
   /** Proto package name (e.g. "myapp.v1"). Defaults to package.json name */
@@ -187,10 +177,11 @@ export class ProtoPlugin implements Plugin {
    * Scan route files and extract DiscoveredRoute metadata for proto generation.
    */
   private async extractRoutesFromFiles(scanPath: string, prefix?: string): Promise<DiscoveredRoute[]> {
-    const scanner = new Glob('**/{get,post,put,patch,delete,route,routes,ws}.ts');
+    const scanner = new Glob(API_ROUTE_FILES);
     const scannedFiles: { file: string; route: string; method: string | undefined }[] = [];
 
     for (const f of scanner.scanSync(scanPath)) {
+      if (!servesRouteFile(joinPath(scanPath, f))) continue;
       const method = Object.entries(FILE_METHOD_MAP).find(([suffix]) => f.endsWith(suffix))?.[1];
       const route = asRoute(f);
       scannedFiles.push({ file: f, route, method });

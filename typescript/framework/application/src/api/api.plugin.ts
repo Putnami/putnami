@@ -27,7 +27,7 @@ import {
 import { clientOperationId } from './client-operation-id';
 import { ApiConfig, type ApiConfigExtras } from './api.config';
 import { applyPrefix } from './api.utils';
-import { generateApiLoader, resolveApiModule } from './api-codegen';
+import { generateApiLoader, resolveApiModule, servesRouteFile } from './api-codegen';
 import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot';
 import { API_ROUTE_FILES, holdsRouteFile, MissingGeneratedRoutesError } from '../bundled/missing-routes';
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
@@ -801,7 +801,10 @@ export class ApiPlugin implements Plugin {
     // the loader. warmup() only records it, since prepare() alone (the
     // migration CLI) serves no route.
     this._missingLoader =
-      !routeLoaders && this._scanPath && this.apiLoaderPath && holdsRouteFile(this._scanPath, API_ROUTE_FILES)
+      !routeLoaders &&
+      this._scanPath &&
+      this.apiLoaderPath &&
+      holdsRouteFile(this._scanPath, API_ROUTE_FILES, servesRouteFile)
         ? new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath)
         : undefined;
 

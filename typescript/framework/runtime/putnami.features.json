@@ -91,6 +91,20 @@
               "escape-hatches-are-reachable-from-the-inject-subpath"
             ]
           }
+        },
+        {
+          "id": "mistakes-name-their-fix",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-missing-dependency-names-its-fix-and-page",
+              "an-unregistered-token-names-its-fix-and-page",
+              "an-unmet-module-requirement-names-its-fix-and-page",
+              "a-mistake-reads-as-a-structured-value"
+            ]
+          }
         }
       ]
     },

@@ -630,13 +630,18 @@ All output goes to the `putnami:di` logger.
 
 ### Error messages
 
-All DI errors include actionable hints:
+A DI error names the change that fixes it and the page that explains it:
 
 ```
 NotRegisteredError: EmailService is not registered in container 'root' or its parents.
   Resolution chain: UserController → AuthService
-  Hint: Add .provide(EmailService) to your application or module.
+  Fix: add .provide(EmailService) to your application or to the module that resolves it
+  Docs: https://putnami.dev/docs/frameworks/typescript/dependency-injection#provider-registration
 ```
+
+The error also carries these facts as a structured value, `error.mistake`
+(`code`, `message`, `fix`, `docs`, and `file` and `line` when known), which
+`mistakeOf(error)` from `@putnami/runtime` reads for a terminal or another tool.
 
 When using `.inject()`, the error includes which key failed:
 
