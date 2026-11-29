@@ -718,6 +718,7 @@ See `doc/` folder for comprehensive guides:
 - `websockets.md` — WebSocket and SSE streaming
 - `testing.md` — test utilities
 - `telemetry.md` — observability
+- `generate.md` — `putnami-generate`, the generate step with Bun alone
 
 ## First-Party Service Streams
 
