@@ -308,6 +308,58 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
 
+      # The screens tests of @putnami/contributor give the browser 30 seconds to
+      # answer on its DevTools pipe. On a fresh runner, the first read of each
+      # file of the image is slow: copying Chromium's 685 MB takes about 20
+      # seconds, and its first start takes 7 on an idle runner. Once read, a
+      # start takes under a second, even with an empty page cache and the disk
+      # under load. A nightly run gave up after 30 seconds on that first start,
+      # most likely because the gate read and wrote the disk at the same time.
+      # This step reads the browser before the gate starts, into a tmpfs that
+      # keeps it in memory, and starts that copy once, which also reads the
+      # system libraries it links. The step fails, not a test, when the browser
+      # cannot start, and prints how long that first start took. The tests read
+      # its path from PUTNAMI_BROWSER. It looks the browser up on PATH under the
+      # names the tests use.
+      - name: Run Chromium from memory
+        run: |
+          set -euo pipefail
+          browser=""
+          for name in chromium chromium-browser google-chrome google-chrome-stable chrome; do
+            if found=$(command -v "$name"); then
+              browser=$(readlink -f "$found")
+              break
+            fi
+          done
+          if [ -z "$browser" ]; then
+            echo "No Chromium or Chrome on PATH: the screens tests run on whatever FindBrowser finds, or skip."
+            exit 0
+          fi
+          source_dir=$(dirname "$browser")
+          # Only a browser build's own directory is copied, never /usr/bin
+          # behind a wrapper script.
+          if [ ! -f "$source_dir/icudtl.dat" ]; then
+            echo "::error::$browser is not in a Chromium build directory; cannot copy it to memory"
+            exit 1
+          fi
+          sudo mkdir -p /mnt/chromium
+          sudo mount -t tmpfs -o size=2g,mode=0755 tmpfs /mnt/chromium
+          sudo cp -a "$source_dir/." /mnt/chromium/
+          copy=/mnt/chromium/$(basename "$browser")
+          profile=$(mktemp -d)
+          started=$(date +%s.%N)
+          status=0
+          timeout 120 "$copy" --headless=new --user-data-dir="$profile" --no-first-run \
+            --disable-gpu --disable-dev-shm-usage --dump-dom about:blank > /dev/null || status=$?
+          awk -v start="$started" -v end="$(date +%s.%N)" -v copy="$copy" -v status="$status" \
+            'BEGIN { printf "%s ran for %.2f s and exited with status %d\n", copy, end - start, status }'
+          rm -rf "$profile"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::the browser $copy could not start"
+            exit "$status"
+          fi
+          echo "PUTNAMI_BROWSER=$copy" >> "$GITHUB_ENV"
+
       # A green gate that selected zero projects is green over nothing. Publish
       # what was selected so a reviewer reads the scope, not just the checkmark.
       - name: Report what the gate covers
