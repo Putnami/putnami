@@ -23,13 +23,13 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import { robustRenameSync } from '@putnami/runtime/robustio';
 
 /**
  * The version of what `--hooks-only --jsonl` reports: its flags and its
@@ -768,7 +768,7 @@ function writeIfChanged(path: string, text: string): void {
   const staged = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`);
   writeFileSync(staged, text, { mode: 0o644 });
   try {
-    renameSync(staged, path);
+    robustRenameSync(staged, path);
   } catch (error) {
     rmSync(staged, { force: true });
     throw error;
