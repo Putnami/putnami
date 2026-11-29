@@ -1,3 +1,4 @@
+import { requestSecured } from './http-context.builder';
 import type { HttpRequestContext } from './http-context.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import type { HttpResponse } from './http-response';
@@ -173,7 +174,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     // The commonest response — JSON whose only header is its Content-Type —
     // takes a header list built once, at construction.
     if (jsonTemplates && raw.length === 1 && raw[0][0] === 'Content-Type' && raw[0][1] === 'application/json') {
-      const template = ctx.secured() ? jsonTemplates.secured : jsonTemplates.plain;
+      const template = requestSecured(ctx) ? jsonTemplates.secured : jsonTemplates.plain;
       return res.useHeaderTemplate(template.entries, template.headers);
     }
 
@@ -198,7 +199,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     for (const h of isJsonContentType(contentType) ? jsonSet : precomputed) {
       // HSTS is ignored by browsers over plaintext and is surprising in local /
       // HTTP-terminated setups — only emit it when the request is secure.
-      if (h.httpsOnly && !ctx.secured()) continue;
+      if (h.httpsOnly && !requestSecured(ctx)) continue;
       const presentName = existing?.get(h.lowerName);
       // Preserve a header an inner middleware set, unless this one was set explicitly.
       if (presentName !== undefined && !h.forced) continue;

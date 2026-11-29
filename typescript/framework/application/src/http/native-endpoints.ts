@@ -61,19 +61,32 @@ export interface NativeEndpoint {
   readonly parts: readonly { readonly param: boolean; readonly value: string }[];
 }
 
-/** The path a match of `endpoint` with `params` stands for, as the URL would spell it. */
-export function matchedPath(endpoint: NativeEndpoint, params: Record<string, string> | undefined): string | undefined {
-  let path = '';
-  for (const part of endpoint.parts) {
-    if (!part.param) {
-      path += `/${part.value}`;
-      continue;
-    }
-    const value = params?.[part.value];
-    if (value === undefined) return undefined;
-    path += `/${value}`;
+const CODE_SLASH = 47;
+
+/**
+ * Whether a match of `endpoint` with `params` spells `url` from `start` to
+ * `end`, the URL's own path: each segment, a static one or a param's value,
+ * after its slash. It compares in place and builds no string.
+ */
+export function spellsPath(
+  endpoint: NativeEndpoint,
+  params: Record<string, string> | undefined,
+  url: string,
+  start: number,
+  end: number,
+): boolean {
+  const parts = endpoint.parts;
+  if (parts.length === 0) return end - start === 1 && url.charCodeAt(start) === CODE_SLASH;
+  let at = start;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i] as { readonly param: boolean; readonly value: string };
+    const value = part.param ? params?.[part.value] : part.value;
+    if (value === undefined || at >= end || url.charCodeAt(at) !== CODE_SLASH) return false;
+    at++;
+    if (value.length > end - at || !url.startsWith(value, at)) return false;
+    at += value.length;
   }
-  return path === '' ? '/' : path;
+  return at === end;
 }
 
 /** A static segment both routers read the same way, or a whole-segment `[param]`. */

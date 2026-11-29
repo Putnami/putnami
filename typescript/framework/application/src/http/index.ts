@@ -30,4 +30,4 @@ export type { ServerOptions } from './server.config';
 export * from './source-description';
 export * from './trace.middleware';
 export * from './trace.plugin';
-export * from './url.scanner';
+export { UrlScanner } from './url.scanner';

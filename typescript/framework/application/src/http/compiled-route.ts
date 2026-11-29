@@ -46,7 +46,11 @@ export function compiledForms(
 /** The state of a form that let the request pass: it runs no other hook. */
 const PASSED: unique symbol = Symbol('passed');
 
+/** The states of a request no form entered with a state: read only, never written. */
 const NO_STATES: unknown[] = [];
+
+/** The forms whose PASSED a request keeps in its bits. */
+const PASSED_BITS = 30;
 
 /**
  * One request on a compiled route: it runs `forms`, the first outermost,
@@ -59,7 +63,13 @@ const NO_STATES: unknown[] = [];
  * hook and no handler answered through a promise.
  */
 export class CompiledRequest<E> implements RouteContinuation {
-  private readonly states: unknown[];
+  /**
+   * The state each form entered with, built only once a form enters with
+   * one: a request whose forms pass or only leave builds none.
+   */
+  private states: unknown[] = NO_STATES;
+  /** Bit `i` set: form `i` passed, for the first {@link PASSED_BITS} forms; a later one keeps PASSED in {@link states}. */
+  private passed = 0;
 
   constructor(
     private readonly ctx: HttpRequestContextInternal,
@@ -71,27 +81,44 @@ export class CompiledRequest<E> implements RouteContinuation {
       served: E,
       error: unknown,
     ) => HttpResponse | Promise<HttpResponse>,
-  ) {
-    this.states = forms.length === 0 ? NO_STATES : new Array(forms.length);
+  ) {}
+
+  /** The state form `i` entered with, or PASSED. */
+  private stateOf(i: number): unknown {
+    if (i < PASSED_BITS && (this.passed & (1 << i)) !== 0) return PASSED;
+    return this.states[i];
+  }
+
+  /** Records the state form `i` entered with, or PASSED. */
+  private setState(i: number, state: unknown): void {
+    if (state === PASSED && i < PASSED_BITS) {
+      this.passed |= 1 << i;
+      return;
+    }
+    if (this.states === NO_STATES) {
+      if (state === undefined) return;
+      this.states = new Array(this.forms.length);
+    }
+    this.states[i] = state;
   }
 
   /** Runs the forms, and `handler` inside them through `dispatcher`, which hands its answer to this request. */
   run(dispatcher: RouteDispatcher, handler: RouteHandler<HttpRequestContext>): CompiledAnswer {
-    const { ctx, forms, states } = this;
+    const { ctx, forms } = this;
     let depth = 0;
     let early: HttpResponse | Promise<HttpResponse | undefined> | undefined;
     try {
       for (; depth < forms.length; depth++) {
         const form = forms[depth];
         if (form.passes?.(ctx)) {
-          states[depth] = PASSED;
+          this.setState(depth, PASSED);
           continue;
         }
         if (form.answer !== undefined) {
           early = form.answer(ctx);
           if (early !== undefined) break;
         }
-        states[depth] = form.enter === undefined ? undefined : form.enter(ctx);
+        if (form.enter !== undefined) this.setState(depth, form.enter(ctx));
       }
     } catch (error) {
       return this.fail(depth, error);
@@ -123,12 +150,12 @@ export class CompiledRequest<E> implements RouteContinuation {
    * to the forms outside it.
    */
   private unwind(depth: number, response: HttpResponse | undefined): CompiledAnswer {
-    const { ctx, forms, states } = this;
+    const { ctx, forms } = this;
     let answer = response;
     let i = depth - 1;
     try {
       for (; i >= 0; i--) {
-        const state = states[i];
+        const state = this.stateOf(i);
         const leave = forms[i].leave;
         if (state !== PASSED && leave !== undefined) answer = leave(ctx, answer, state);
       }
@@ -143,10 +170,10 @@ export class CompiledRequest<E> implements RouteContinuation {
    * them sees it, innermost first, then it becomes the request's answer.
    */
   private fail(depth: number, error: unknown): HttpResponse | Promise<HttpResponse> {
-    const { ctx, forms, states } = this;
+    const { ctx, forms } = this;
     let current = error;
     for (let i = depth - 1; i >= 0; i--) {
-      const state = states[i];
+      const state = this.stateOf(i);
       const onFail = forms[i].fail;
       if (state === PASSED || onFail === undefined) continue;
       try {

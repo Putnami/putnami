@@ -37,6 +37,10 @@ export function runValidator(
   return validateSchema(schema, raw, options);
 }
 
+/** The options of the params and query validators: one object each, which no one changes. */
+const PARAMS_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'params' });
+const QUERY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'query' });
+
 /**
  * Validate and replace `ctx.params` / `ctx.queryParams` / `ctx.body` in place,
  * per the declared schemas, using compiled validators when available.
@@ -47,17 +51,12 @@ export function applyInputValidation(
   aot?: AotValidators,
 ): void {
   if (schemas?.params) {
-    ctx.params = runValidator(
-      schemas.params,
-      ctx.params ?? {},
-      { coerce: true, label: 'params' },
-      aot?.params,
-    ) as Record<string, string>;
+    ctx.params = runValidator(schemas.params, ctx.params ?? {}, PARAMS_OPTIONS, aot?.params) as Record<string, string>;
   }
 
   if (schemas?.query) {
     const rawQuery = ctx.queryParams();
-    const validatedQuery = runValidator(schemas.query, rawQuery, { coerce: true, label: 'query' }, aot?.query);
+    const validatedQuery = runValidator(schemas.query, rawQuery, QUERY_OPTIONS, aot?.query);
     ctx.queryParams = () => validatedQuery as Record<string, string>;
   }
 

@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { setCollector, TelemetryCollector } from '@putnami/application';
 import { drainMetrics } from '@putnami/application/testing';
-import { DateIso, Int, Optional, resetConfigLoader, runInContext, tryContext } from '@putnami/runtime';
+import {
+  DateIso,
+  Int,
+  Optional,
+  resetConfigLoader,
+  resetDefaultLogger,
+  runInContext,
+  setRootLogger,
+  tryContext,
+} from '@putnami/runtime';
+import { MemoryLogger } from '@putnami/runtime/testing';
 import type { SQL } from 'bun';
 import { QueryAbortError } from '../src/abort';
 import { closeAllDatabases, database } from '../src/factory';
@@ -340,6 +350,45 @@ describe('a compiled find on the pool client', () => {
     expect(bucket.counters['sql.find.now_items.error']).toBe(1);
     expect(bucket.counters['sql.query.error']).toBe(1);
     expect(bucket.histograms['sql.query.duration']?.count).toBe(2);
+  });
+
+  it('records a slow query for a find that crosses the threshold, and none under it or with no threshold', async () => {
+    await primed();
+    const logger = new MemoryLogger();
+    setRootLogger(logger);
+    try {
+      const collector = new TelemetryCollector();
+      setCollector(collector);
+      const slow = new Repository(Items);
+      (slow as unknown as { _slowQueryThresholdMs: number })._slowQueryThresholdMs = 1;
+      const found = slow.get({ id: 'i1' });
+      await Bun.sleep(10);
+      statements()[0]?.settle(result([itemRow('i1')]));
+      await found;
+
+      const entry = logger.entries.find((e) => e.message === 'slow query');
+      expect(entry?.level).toBe('warn');
+      const group = (entry?.data?.[0] as { database?: Record<string, unknown> } | undefined)?.database;
+      expect(group).toMatchObject({ operation: 'find', table: 'now_items', outcome: 'success', thresholdMs: 1 });
+      expect(group?.['durationMs'] as number).toBeGreaterThanOrEqual(1);
+      expect(drainMetrics(collector).counters['sql.query.slow']).toBe(1);
+
+      // A threshold it stays under, and no threshold at all, record none.
+      logger.entries.length = 0;
+      for (const threshold of [60_000, 0]) {
+        const repository = new Repository(Items);
+        (repository as unknown as { _slowQueryThresholdMs: number })._slowQueryThresholdMs = threshold;
+        const quick = repository.get({ id: 'i2' });
+        statements()
+          .at(-1)
+          ?.settle(result([itemRow('i2')]));
+        await quick;
+      }
+      expect(logger.entries.find((e) => e.message === 'slow query')).toBeUndefined();
+      expect(drainMetrics(collector).counters['sql.query.slow']).toBeUndefined();
+    } finally {
+      resetDefaultLogger();
+    }
   });
 
   it('refuses an unknown property before anything is sent, with the error of the client path', async () => {
@@ -938,6 +987,26 @@ describe('the entities of a driver result', () => {
     const narrow = () => result([{ id: 2, owner_id: 'o2' }]);
     expect(direct(narrow())).toEqual(viaClient(narrow()));
     expect(direct(wide())).toEqual(viaClient(wide()));
+  });
+
+  it('read a column list of the same length once its names or their order change', () => {
+    const rows = (columns: string[]) =>
+      result([Object.fromEntries(columns.map((column, i) => [column, column === 'id' ? i : `v${i}`]))]);
+    for (const columns of [
+      ['id', 'owner_id'],
+      ['id', 'ownerId'],
+      ['owner_id', 'id'],
+      ['id', 'owner_id'],
+      ['ownerId', 'id'],
+      ['id', 'created_at'],
+    ]) {
+      expect(direct(rows(columns))).toEqual(viaClient(rows(columns)));
+    }
+    // The properties follow the columns of the row read, not those of the one read before it.
+    const helper = entityHelper(Mixed);
+    expect(helper.driverEntities(result([{ id: 1, owner_id: 'a' }]))).toEqual([{ id: 1, ownerId: 'a' }] as never);
+    expect(helper.driverEntities(result([{ id: 2, ownerId: 'b' }]))).toEqual([{ id: 2, ownerId: 'b' }] as never);
+    expect(helper.driverEntities(result([{ owner_id: 'c', id: 3 }]))).toEqual([{ id: 3, ownerId: 'c' }] as never);
   });
 
   it('call a column transform once per row it reads, a row read the client way too', () => {

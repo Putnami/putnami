@@ -1,5 +1,12 @@
 import { type InferConfig, tryContext } from '@putnami/runtime';
-import { type AbortContext, abortableQuery, abortableRun, throwIfAborted, throwIfAbortedIn } from '../abort';
+import {
+  type AbortContext,
+  AbortableStatement,
+  abortableQuery,
+  abortableRun,
+  throwIfAborted,
+  throwIfAbortedIn,
+} from '../abort';
 import { effectiveConfig } from '../datasource-config';
 import { classifyOutcome, RepositoryError, type RepositoryErrorCode } from '../errors';
 import { assertSafeIdentifier, type EntityHelper, entityHelper, quoteIdentifier } from '../metadata';
@@ -66,6 +73,45 @@ export interface RotateSpec {
    */
   successorColumns: string[];
   successorValues: unknown[];
+}
+
+/**
+ * The statement of a find sent at once (see `Repository.findNow`), and what
+ * the find makes of it, in one object: the driver's rows read into entities,
+ * the find recorded, and its result picked; a failure recorded as the
+ * find's error. It is its own {@link QueryMetrics} record: a find builds no
+ * other object to be recorded.
+ */
+class FindStatement<T extends TableDefinition, R> extends AbortableStatement<R> implements QueryMetrics {
+  readonly operation = 'find' as const;
+  duration = 0;
+  rowCount: number | undefined = undefined;
+
+  constructor(
+    private readonly helper: EntityHelper<T>,
+    private readonly start: number,
+    readonly table: string,
+    readonly datasource: string | undefined,
+    private readonly slowQueryThresholdMs: number,
+    private readonly pick: (entities: Entity<T>[]) => R,
+  ) {
+    super();
+  }
+
+  read(result: unknown): R {
+    const entities = this.helper.driverEntities<Entity<T>>(result);
+    this.duration = performance.now() - this.start;
+    this.rowCount = entities.length;
+    recordQuery(this);
+    if (this.slowQueryThresholdMs > 0) {
+      recordSlowQuery(this, this.slowQueryThresholdMs);
+    }
+    return this.pick(entities);
+  }
+
+  failed(error: unknown): void {
+    recordQueryError('find', this.table, performance.now() - this.start, error, this.datasource);
+  }
 }
 
 /**
@@ -726,15 +772,7 @@ export class Repository<T extends TableDefinition> {
       run,
       strings,
       values,
-      (result) => {
-        const entities = this.helper.driverEntities<Entity<T>>(result);
-        this.recordSuccess('find', start, table, datasource, entities, countOf);
-        return pick(entities);
-      },
-      (error) => {
-        const duration = performance.now() - start;
-        recordQueryError('find', table, duration, error, datasource);
-      },
+      new FindStatement(this.helper, start, table, datasource, this.slowQueryThresholdMs, pick),
       context,
     );
   }
