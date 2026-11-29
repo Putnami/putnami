@@ -141,7 +141,7 @@ When the timeout fires:
 
 When the HTTP request carries an `AbortSignal` (e.g. client disconnect or server timeout), the SQL layer reacts automatically:
 
-- **In-flight queries are cancelled.** The framework sends a PostgreSQL protocol-level cancel request so the server stops executing the query, and the caller gets `QueryAbortError` at once, even when the connection never answers.
+- **In-flight queries are cancelled.** The framework sends a PostgreSQL protocol-level cancel request so the server stops executing the query, and the caller gets `QueryAbortError`, even when the connection never answers. A timeout cancels at once. A disconnect is seen within one 5 ms sweep interval until the query has run for 5 to 10 ms, and at once afterwards; the sweep runs later while the event loop is saturated. A short query pays no abort listener ([ADR 0008](./adr/0008-a-client-that-leaves-is-swept-before-it-is-listened-to.md)).
 - **New queries are rejected.** Any call to `useTxConnection()` or repository methods after abort throws `QueryAbortError`.
 - **Open transactions are rolled back.** The `TransactionMiddleware` triggers `cleanupTransaction()` on abort, releasing reserved connections back to the pool.
 

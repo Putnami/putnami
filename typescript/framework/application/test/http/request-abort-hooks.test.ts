@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
+import { CLIENT_SWEEP_INTERVAL_MS, clientSweep } from '../../src/http/client-sweep';
 import { REQUEST_ABORT_HOOKS, type RequestAbortHooks } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 
@@ -9,11 +11,14 @@ import { type HttpPlugin, http } from '../../src/http/http.plugin';
  * uses them: a request holds its one listener in a slot of its own, and a
  * set once it holds two at once. The deadline and the client leaving call
  * every listener the request still holds, once, in the order they came.
+ * The client leaving reaches them through the shared client sweep while the
+ * request held them for less than one sweep interval, and through one
+ * listener on `req.signal` afterwards.
  */
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-type Script = (hooks: RequestAbortHooks, calls: string[]) => void;
+type Script = (hooks: RequestAbortHooks, calls: string[], req: Request) => void;
 
 describe('the abort hooks of a request', () => {
   let app: Application;
@@ -30,7 +35,7 @@ describe('the abort hooks of a request', () => {
       const hooks = (ctx as unknown as Record<symbol, RequestAbortHooks | undefined>)[REQUEST_ABORT_HOOKS];
       if (hooks === undefined) throw new Error('no hooks');
       held = hooks;
-      script(hooks, calls);
+      script(hooks, calls, ctx.req);
       await sleep(400);
       return { done: true };
     });
@@ -49,6 +54,26 @@ describe('the abort hooks of a request', () => {
   afterEach(async () => {
     await app.stop();
   });
+
+  /** Counts the abort listeners added to `req.signal` from now on. */
+  function countSignalListeners(req: Request): { added: number } {
+    const count = { added: 0 };
+    const signal = req.signal;
+    const add = signal.addEventListener.bind(signal);
+    signal.addEventListener = ((type: string, ...rest: unknown[]) => {
+      if (type === 'abort') count.added++;
+      return (add as (...args: unknown[]) => void)(type, ...rest);
+    }) as typeof signal.addEventListener;
+    return count;
+  }
+
+  /** Sends one request on a raw socket and closes it at once: the client leaves while the request runs. */
+  function sendAndLeave(path: string): void {
+    const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1', () => {
+      socket.end(`GET ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`, () => socket.destroy());
+    });
+    socket.on('error', () => {});
+  }
 
   const listener = (name: string, into: () => string[]) => () => {
     into().push(name);
@@ -178,5 +203,116 @@ describe('the abort hooks of a request', () => {
     await pending;
     await Promise.race([leaving, sleep(1000)]);
     expect(calls).toEqual(['left']);
+  });
+
+  it('adds no listener to the client signal for a listener given back within a sweep interval', async () => {
+    let count: { added: number } = { added: 0 };
+    script = (hooks, _calls, req) => {
+      count = countSignalListeners(req);
+      for (let statement = 0; statement < 3; statement++) {
+        const own = listener('own', () => calls);
+        hooks.onAbort(own);
+        hooks.offAbort(own);
+      }
+    };
+    await app.stop();
+    await serve(10_000);
+    expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
+    expect(count.added).toBe(0);
+    expect(calls).toEqual([]);
+    expect(clientSweep.size).toBe(0);
+  });
+
+  it('calls the listener through the sweep when the client leaves within its first interval', async () => {
+    await app.stop();
+    await serve(10_000);
+    let count: { added: number } = { added: 0 };
+    let addedAtCall = -1;
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (hooks, _calls, req) => {
+      count = countSignalListeners(req);
+      hooks.onAbort(() => {
+        addedAtCall = count.added;
+        calls.push('left');
+        left();
+      });
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([leaving, sleep(1000)]);
+    expect(calls).toEqual(['left']);
+    expect(addedAtCall).toBe(0);
+    expect(clientSweep.size).toBe(0);
+  });
+
+  it('listens to the client signal once a listener outlived a sweep interval, and once only', async () => {
+    await app.stop();
+    await serve(10_000);
+    let count: { added: number } = { added: 0 };
+    let hooksHeld: RequestAbortHooks | undefined;
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (hooks, _calls, req) => {
+      count = countSignalListeners(req);
+      hooksHeld = hooks;
+      hooks.onAbort(listener('first', () => calls));
+    };
+    const controller = new AbortController();
+    const pending = fetch(`${baseUrl}/hooks`, { signal: controller.signal }).catch(() => undefined);
+    for (let turn = 0; turn < 50 && hooksHeld === undefined; turn++) await sleep(5);
+    await sleep(CLIENT_SWEEP_INTERVAL_MS * 4);
+    expect(count.added).toBe(1);
+    expect(clientSweep.size).toBe(0);
+    // A later listener rides the listener the request holds: none more, no sweep.
+    hooksHeld?.onAbort(() => {
+      calls.push('second');
+      left();
+    });
+    expect(clientSweep.size).toBe(0);
+    controller.abort();
+    await pending;
+    await Promise.race([leaving, sleep(1000)]);
+    expect(calls).toEqual(['first', 'second']);
+    expect(count.added).toBe(1);
+  });
+
+  it('goes back on the sweep for its next listener when it could not listen to the client signal', async () => {
+    await app.stop();
+    await serve(10_000);
+    let refused = 0;
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (hooks, _calls, req) => {
+      const signal = req.signal;
+      const add = signal.addEventListener.bind(signal);
+      signal.addEventListener = ((type: string, ...rest: unknown[]) => {
+        if (type !== 'abort') return (add as (...args: unknown[]) => void)(type, ...rest);
+        refused++;
+        throw new Error('listener refused');
+      }) as typeof signal.addEventListener;
+      hooks.onAbort(listener('first', () => calls));
+    };
+    const controller = new AbortController();
+    const pending = fetch(`${baseUrl}/hooks`, { signal: controller.signal }).catch(() => undefined);
+    for (let turn = 0; turn < 100 && refused === 0; turn++) await sleep(5);
+    // The sweep tried to hand the request to a listener, which failed, and dropped it.
+    expect(refused).toBe(1);
+    expect(clientSweep.size).toBe(0);
+    // The request does not count as listening: its next listener puts it back on the sweep.
+    held?.onAbort(() => {
+      calls.push('second');
+      left();
+    });
+    expect(clientSweep.size).toBe(1);
+    controller.abort();
+    await pending;
+    await Promise.race([leaving, sleep(1000)]);
+    expect(calls).toEqual(['first', 'second']);
   });
 });

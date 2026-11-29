@@ -21,6 +21,11 @@ export const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks');
  * What a request's signal tells, without the signal: whether the request
  * ended, and a listener called once when it ends. A request served with a
  * deadline ends on its timeout or when its client leaves, as its signal does.
+ * Its listeners are called at once on the timeout. A client that leaves is
+ * seen by a shared sweep (`./client-sweep.ts`) within one interval (later
+ * while the event loop is saturated) while the request is on the sweep; the
+ * request leaves it for one listener on its client's signal once it held its
+ * listeners for one to two intervals, and sees the client leave at once then.
  */
 export interface RequestAbortHooks {
   aborted(): boolean;

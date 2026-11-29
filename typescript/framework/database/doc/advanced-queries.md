@@ -507,7 +507,7 @@ async function heavyReport(filters: ReportFilters) {
 }
 ```
 
-If the client disconnects or the request passes its timeout while this query runs, `abortableQuery` sends a PostgreSQL cancel request and throws `QueryAbortError` at once, even when the connection never answers. Without it, the query runs to completion on the server even though nobody is waiting for the result.
+If the client disconnects or the request passes its timeout while this query runs, `abortableQuery` sends a PostgreSQL cancel request and throws `QueryAbortError`, even when the connection never answers: at once on the timeout; on a disconnect, within one 5 ms sweep interval (later while the event loop is saturated) until the query has run for 5 to 10 ms, and at once afterwards ([ADR 0008](./adr/0008-a-client-that-leaves-is-swept-before-it-is-listened-to.md)). Without it, the query runs to completion on the server even though nobody is waiting for the result.
 
 Repository methods already use `abortableQuery` internally — you only need it for raw queries.
 

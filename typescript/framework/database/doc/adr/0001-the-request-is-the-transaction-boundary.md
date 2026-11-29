@@ -1,6 +1,7 @@
 # ADR 0001 — The request is the transaction boundary, and it opens lazily
 
-- **Status**: accepted
+- **Status**: accepted; decision 5 amended by
+  [ADR 0008](0008-a-client-that-leaves-is-swept-before-it-is-listened-to.md)
 - **Scope**: `@putnami/database` (`typescript/framework/database`)
 
 ## Context
@@ -37,7 +38,12 @@ record can leak a secret into logs.
    datasources in one unit.
 5. **Cancellation reaches the database.** The ambient abort signal makes a query
    that starts after it fired raise `QueryAbortError`; an in-flight query is
-   cancelled at the PostgreSQL protocol level.
+   cancelled at the PostgreSQL protocol level. (Amended by ADR 0008: while an
+   HTTP request is on the shared client sweep, it sees its client leave
+   within one 5 ms interval, later while the event loop is saturated; it
+   leaves the sweep for an `abort` listener once it held its statements for
+   one to two intervals, and sees its client leave at once from then on. Its
+   timeout still cancels at once.)
 6. **A rollback cause is a code, never a message.** The boundary record and the
    `sql.tx.rollback.<cause>` counter carry a SQLSTATE, a class, or a fixed
    sentinel (`timeout`, `explicit-rollback`). Telemetry never reads error text,

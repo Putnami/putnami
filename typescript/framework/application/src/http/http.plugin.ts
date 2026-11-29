@@ -29,6 +29,7 @@ import type { MiddlewareForm } from './middleware-form';
 import { HttpResponse } from './http-response';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
+import { clientSweep, type SweptClient } from './client-sweep';
 import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
 import { matchedPath, type NativeEndpoint, nativeEndpoints, patternsMayOverlap } from './native-endpoints';
 import { RouteController } from './route.controller';
@@ -1052,11 +1053,15 @@ function captureResolvers(resolve: (response: Response) => void, reject: (reason
  * signal it builds on first read, its stop, its entry in the shared deadline
  * queue and the answer that the response or the 408 settles first.
  */
-class ServedRequest implements RequestLifetime, RequestDeadline {
+class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
   at = 0;
   prev: RequestDeadline | undefined = undefined;
   next: RequestDeadline | undefined = undefined;
   queued = false;
+  sweepPrev: SweptClient | undefined = undefined;
+  sweepNext: SweptClient | undefined = undefined;
+  sweepTick = 0;
+  swept = false;
   /** Whether the deadline answered the request with a 408. */
   timedOut = false;
   private stopReason: DOMException | undefined = undefined;
@@ -1065,7 +1070,11 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
   private resolve: ((response: Response) => void) | undefined = undefined;
   private reject: ((reason: unknown) => void) | undefined = undefined;
   private context: HttpRequestContextInternal | undefined = undefined;
-  /** Whether the request follows its client for its abort listeners: one listener on `req.signal`. */
+  /**
+   * Whether the request follows its client for its abort listeners: one
+   * listener on `req.signal`, added at its second tick of the shared
+   * {@link clientSweep}, once it held them for one to two intervals.
+   */
   private following = false;
   /**
    * The abort listener while the request holds one alone: the common case, a
@@ -1085,13 +1094,17 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
     return this.stopReason !== undefined || this.req.signal.aborted;
   }
 
-  /** Calls `listener` once, when the request stops or its client leaves. */
+  /**
+   * Calls `listener` once, when the request stops or its client leaves: at
+   * once on the stop. On the client leaving: within one interval of the
+   * shared {@link clientSweep} (later while the event loop is saturated)
+   * while the request is on the sweep, which it leaves once it held its
+   * listeners for one to two intervals; at once afterwards.
+   */
   onAbort(listener: () => void): void {
-    if (!this.following) {
-      this.following = true;
-      // One listener on the client's signal for every query of the request.
-      this.req.signal.addEventListener('abort', this, { once: true });
-    }
+    // A short statement ends before its second sweep tick: no listener on the
+    // client's signal, which costs Bun about 2.5 us a request.
+    if (!this.following) clientSweep.add(this);
     if (this.listeners !== undefined) {
       this.listeners.add(listener);
     } else if (this.listener === undefined) {
@@ -1108,6 +1121,24 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
     } else {
       this.listeners?.delete(listener);
     }
+    if (this.swept && this.listener === undefined && (this.listeners === undefined || this.listeners.size === 0)) {
+      clientSweep.remove(this);
+    }
+  }
+
+  /** Whether the client left, read for the {@link clientSweep} without a listener. */
+  clientLeft(): boolean {
+    return this.req.signal.aborted;
+  }
+
+  /**
+   * The request held its listeners until its second sweep tick: one listener
+   * on the client's signal for every later one. A listener that could not be
+   * added leaves the request to the sweep for its next statement.
+   */
+  follow(): void {
+    this.req.signal.addEventListener('abort', this, { once: true });
+    this.following = true;
   }
 
   /** The client left. */
@@ -1116,6 +1147,7 @@ class ServedRequest implements RequestLifetime, RequestDeadline {
   }
 
   private abortListeners(): void {
+    clientSweep.remove(this);
     const one = this.listener;
     this.listener = undefined;
     const listeners = this.listeners;
