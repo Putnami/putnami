@@ -13,7 +13,7 @@ the intended license transition — is [RELEASE.md](RELEASE.md).
 
 Before v1.0.0, releases are **event-driven, not calendar-driven**. A release is
 cut when the [release checklist](#release-checklist) passes and the release owner
-approves it. The project does not promise a release every week or every month,
+approves it, in [two approvals](#two-approvals). The project does not promise a release every week or every month,
 and it does not hold a finished fix back to fill a calendar slot.
 
 Three bounds are commitments rather than intentions:
@@ -104,8 +104,9 @@ satisfied is either fixed or waived through the
    approval. Current archives are unsigned and
    are not claimed to be byte-for-byte reproducible; the record must say so
    instead of upgrading the checksum into a signature or reproducibility claim.
-9. **The public golden path works against the candidate's own channel.** Publish
-   the candidate to a pre-release channel. The external release execution
+9. **The public golden path works against the candidate's own channel.** Point
+   a pre-release channel at the candidate's release set, as
+   [Two approvals](#two-approvals) says. The external release execution
    plane is the secret-free `release-smoke` workflow of the public repository
    [Putnami/release-smoke](https://github.com/Putnami/release-smoke): the
    release owner dispatches it with `channel=<channel>` and `ref=<full source
@@ -122,7 +123,8 @@ satisfied is either fixed or waived through the
    `SMOKE_RUN_COMMAND`: the `run` leg stays off until the release owner names
    the command. While
    Windows support is suspended, no `windows/amd64` smoke runs: the release
-   builds no Windows archive. Each fetches the public installer
+   builds no Windows archive, and Windows returns to these tests under its own
+   issue. Each fetches the public installer
    (`install.sh`), executes the exact TypeScript
    init/serve path, verifies generated locks/config state, and requires
    typed readiness, a real HTTP response, and graceful shutdown. Each hands
@@ -136,8 +138,8 @@ satisfied is either fixed or waived through the
    Those are six jobs; the run's `results` job lists the six results, one per
    job, with the channel, the ref and the resolved commit, and the release notes copy them with the run URL
    (`gh run list -R Putnami/release-smoke --event workflow_dispatch` finds
-   it). A failed or missing job blocks promotion and is escalated to the
-   release owner. If the workflow is unavailable, the release owner runs the
+   it). The candidate is promoted only with the six results passing: a failed
+   or missing job blocks promotion and is escalated to the release owner. If the workflow is unavailable, the release owner runs the
    same six candidate jobs manually: four Unix runners and two Linux runners
    with Docker; one host is not a substitute. The workflow also runs `latest`
    nightly through the default public installer URL on the four Unix runners,
@@ -153,8 +155,8 @@ satisfied is either fixed or waived through the
    runs the same four-target Unix `latest` smoke nightly. This post-publication schedule
    remains outside maintainer CI by the accepted neutral-CI decision — see
    [Installing the CLI](tooling/cli/doc/22-installing-the-cli.md#the-release-smoke).
-10. **The release owner approves,** and the approval is recorded with the
-   completed checklist.
+10. **The release owner approves,** in [two approvals](#two-approvals), and
+   both approvals are recorded with the completed checklist.
 
 The public-root switch is not on this checklist. It is a separate, explicitly
 approved human operation, and no automated step performs it. The release owner
@@ -162,6 +164,64 @@ renames the private repository to the archive name, pushes one signed root
 commit of the released tree to a new private repository, publishes from that
 root, and makes the new repository public last. The archive keeps the full
 private history and is never published.
+
+## Two approvals
+
+The release owner approves a release twice. Each approval covers a run of
+steps that needs no further decision; between them, the release owner reads
+what the first produced.
+
+1. **Prepare and publish.** `main` is frozen and the release pull request
+   opens, its notes written as
+   [Version lines and their tags](#version-lines-and-their-tags) says. While
+   its CI runs, the release owner runs `putnami publish --all --dry-run` on
+   its branch. The pull request merges; the release owner tags each line on
+   its squash commit, publishes, and pushes the tags, in the order
+   [A tag publishes its line as a cohort](#a-tag-publishes-its-line-as-a-cohort)
+   gives. The release owner then points a pre-release channel at the release
+   set the publish wrote, with
+   `putnami cloud channels set <candidate> --from <tag channel>`, and runs the
+   install tests of [item 9](#release-checklist) on `<candidate>`, a name the
+   dispatch accepts (`^[a-z][a-z0-9-]{0,63}$`, such as `rc-0-6-0`): the dispatch
+   refuses a channel name with a `.`, so it cannot name the tag's immutable
+   channel, and the set it tests is the set the promotion moves `latest` to.
+2. **Promote.** The release owner moves the channels as
+   [Promotion is a channel move](#promotion-is-a-channel-move) says and runs
+   the steps that follow it.
+
+A release stops between the approvals, with nothing promoted, when the release
+pull request's CI fails, a pull request other than the release pull request
+merges to `main`, the dry run fails or leaves out a line, the publish fails,
+an install test fails or is missing, or any other item from 1 to 9 of the
+[checklist](#release-checklist) is neither satisfied nor waived.
+
+### `main` is frozen between the approvals
+
+`main` is frozen from the moment the release owner gives approval 1 until the
+last promotion step of approval 2 is done, or until the release stops. No pull
+request merges to `main` in that window except the release pull request
+itself, so the commit that is tagged, published and tested is the commit that
+is promoted. The release owner announces the freeze in the description of
+the release pull request, which opens first, and maintainers merge nothing
+from then until the release owner announces its end in that pull request. This
+repository turns auto-merge on for ready pull requests, and an unattended
+build can turn it on again during the window. At approval 1, the release owner
+records the head of `main`, turns auto-merge off on every open pull request,
+and checks with `putnami cloud ci queue list` that no other pull request waits
+in the merge queue. The release owner repeats that sweep before the release
+pull request merges, and checks that `main` is still the recorded commit;
+then before the tags are created and before promotion, and checks that `main`
+is the release squash commit and that its parent is the recorded commit
+(`git fetch origin main`, then `git rev-parse origin/main origin/main^`).
+
+If a pull request merges anyway, the release stops before promotion: the
+release owner does not promote and records the stop with the checklist. Tags
+that never left the release owner's clone and were never published are
+deleted. After a successful publish, the release owner still pushes its tags,
+so every published version keeps its tag, and promotes nothing. The release
+starts again at approval 1 from the new head of `main`; a version that was
+already published is never reused, so a restart after the publish takes the
+next version.
 
 ## Version lines and their tags
 
@@ -215,7 +275,9 @@ It then names the other files the last release modified: the root
 Each line's section heading carries the day the notes were written, so write
 them on the day of the release, or correct the date on the branch. The notes
 list the commits the branch holds: when `main` moves before the merge, drop the
-notes commit, rebase, and run `version notes` again.
+notes commit, rebase, and run `version notes` again. Once approval 1 is given,
+`main` is [frozen](#main-is-frozen-between-the-approvals) and moves only by
+this merge.
 
 After the merge, the release owner checks out the merge commit with a clean
 tree and creates the signed tag of each line there by hand. `version tag` would

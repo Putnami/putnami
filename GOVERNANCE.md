@@ -40,13 +40,16 @@ merged.
 not happen: the release does not ship, the status does not change, the exception
 does not apply. Any maintainer may stop a release in progress without approval,
 because stopping restores the state the project was already in.
+From the first approval of a release until its promotion ends, `main` is
+[frozen](RELEASING.md#main-is-frozen-between-the-approvals): no maintainer
+merges a pull request other than the release pull request.
 
 ## How decisions are made
 
 | Decision | Approver | Where it is recorded |
 |---|---|---|
 | An ordinary change | Any maintainer, on the pull request | The pull request, with a green `putnami lint,test,build` gate |
-| Cutting a release | Release owner | The completed [release checklist](RELEASING.md#release-checklist) in the release notes |
+| Cutting a release | Release owner, in [two approvals](RELEASING.md#two-approvals): prepare and publish, then promote | The completed [release checklist](RELEASING.md#release-checklist) in the release notes, with the six install-test results of its item 9 |
 | Rolling a release back | Release owner; any maintainer may stop one in progress | The release notes of the superseding release |
 | Promoting or demoting a support status | Release owner | The entry in [`putnami.support.json`](putnami.support.json) |
 | Waiving a rule | Release owner | The register that owns the rule, listed below |

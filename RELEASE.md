@@ -26,7 +26,8 @@ The candidate binary matrix is:
 Each target must pass the public golden-path smoke on an actual matching runner
 before it is advertised as supported. Candidate runs block promotion; the four
 macOS and Linux targets also monitor `latest` nightly through the public
-installer URL. While Windows support is suspended, no Windows job runs.
+installer URL. While Windows support is suspended, no Windows job runs, and
+Windows returns to the install tests under its own issue.
 Post-publication automation belongs to an external release execution plane,
 the `release-smoke` workflow of Putnami/release-smoke, because the repository
 CI schema has no schedule or operating-system matrix. It checks out the

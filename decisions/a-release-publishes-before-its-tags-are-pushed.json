@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-release-publishes-before-its-tags-are-pushed",
+  "statement": "the release owner runs putnami publish on the tagged squash commit of the release pull request from a clean checkout, then pushes each tag by name; a pushed tag is not the release act",
+  "settled": "2026-11-28",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}
