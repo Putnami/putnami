@@ -579,8 +579,8 @@ function runProcess(
     let timedOut = false;
     let settled = false;
     let exitCode = -1;
-    // Set when the pipes outlived the wait delay: the CLI reports that run as
-    // exit code -1, whatever the process returned.
+    // Set when the pipes outlived the wait delay: the CLI reports a process
+    // that exited 0 as exit code -1 then, and keeps any other exit code.
     let pipesHeld = false;
     let pipeTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
@@ -595,7 +595,7 @@ function runProcess(
       child.stdout.destroy();
       child.stderr.destroy();
       resolvePromise({
-        exitCode: timedOut || pipesHeld ? -1 : exitCode,
+        exitCode: timedOut || (pipesHeld && exitCode === 0) ? -1 : exitCode,
         stdout: Buffer.concat(stdout).toString('utf8'),
         stderr: Buffer.concat(stderr).toString('utf8'),
       });
