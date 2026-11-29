@@ -12,6 +12,7 @@ import {
   generate,
   type HookLogEvent,
   RoutesUnavailableError,
+  RUNNER_PROTOCOL,
   resolveProjectName,
   resolveWorkspaceRoot,
   runHooks,
@@ -183,5 +184,13 @@ describe('generate runner', () => {
         'hook @x/slow: hook exited with code -1',
       );
     });
+  });
+});
+
+describe('the runner protocol', () => {
+  it('is the one package.json declares for the CLI to read', () => {
+    const pkg = JSON.parse(readFileSync(join(import.meta.dir, '../../package.json'), 'utf8'));
+    expect(pkg.putnami.generateRunnerProtocol).toBe(RUNNER_PROTOCOL);
+    expect(pkg.bin['putnami-generate']).toBe('./bin/putnami-generate.ts');
   });
 });

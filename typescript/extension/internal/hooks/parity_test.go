@@ -129,7 +129,12 @@ func TestRunHooksPreBuild_ReportsTheRunnerParityCorpus(t *testing.T) {
 	}
 	for _, c := range corpus.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			dir := t.TempDir()
+			// Real paths, as discovery resolves a workspace: link (macOS
+			// keeps temporary directories under a symlinked /var).
+			dir, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
 			writeParityProject(t, dir, c)
 
 			var order []string

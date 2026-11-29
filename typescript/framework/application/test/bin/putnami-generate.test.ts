@@ -7,7 +7,7 @@
  * with a summary. @putnami/web runs the real framework hooks on a copy of a
  * sample (test/generate/standalone-generate.test.ts).
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -429,7 +429,9 @@ describe('putnami-generate reports what the CLI hook loop reports', () => {
 
   for (const parity of PARITY.cases) {
     it(parity.name, () => {
-      const project = join(root, 'app');
+      // Real paths, as discovery resolves a workspace: link (macOS keeps
+      // temporary directories under a symlinked /var).
+      const project = join(realpathSync(root), 'app');
       writeParityProject(project, parity);
       const { expect: want } = parity;
 

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"go.putnami.dev/sdk/extension/exec"
+	"go.putnami.dev/typescript/extension/internal/project"
 )
 
 // writeRunnerProject writes a project that depends on @putnami/application
@@ -174,7 +176,7 @@ func TestRunHooksPreBuild_AFrameworkWithoutTheRunnerRunsEachHook(t *testing.T) {
 	if calls != 2 || result.HookCount != 2 {
 		t.Fatalf("calls %d, hook count %d, want each of the 2 hooks run", calls, result.HookCount)
 	}
-	want := "warn: @putnami/application 0.5.0 declares generate runner protocol 1 but ships no bin/putnami-generate.ts: the CLI runs the 2 preBuild hook(s) one by one instead of through putnami-generate; " +
+	want := "warn: @putnami/application 0.5.0 declares generate runner protocol 1 but ships no putnami-generate bin: the CLI runs the 2 preBuild hook(s) one by one instead of through putnami-generate; " +
 		"install @putnami/application and @putnami/typescript from one release to run them as a project without the CLI runs them"
 	if !slices.Equal(logs, []string{want}) {
 		t.Fatalf("logs = %q, want the one fallback notice %q", logs, want)
@@ -257,5 +259,53 @@ func TestRunnerTimeout_SumsTheHookTimeouts(t *testing.T) {
 	})
 	if want := runnerSlack + 2*runnerPipeWaitDelay + time.Second + defaultHookTimeout; got != want {
 		t.Fatalf("runnerTimeout = %v, want %v", got, want)
+	}
+}
+
+func TestRunHooksPreBuild_RunsThePublishedRunnerItsBinNames(t *testing.T) {
+	dir := t.TempDir()
+	source := writeRunnerProject(t, dir, false)
+	// The npm packager rewrites bin entries and files from .ts to .js.
+	app := filepath.Join(dir, "node_modules", "@putnami", "application")
+	published := filepath.Join(app, "bin", "putnami-generate.js")
+	if err := os.WriteFile(published, []byte("// runner\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"name":"@putnami/application","version":"0.6.0","bin":{"putnami-generate":"./bin/putnami-generate.js","putnami-application-generate":"./bin/generate.js"},"putnami":{"generateRunnerProtocol":1}}`
+	if err := os.WriteFile(filepath.Join(app, "package.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(source); !os.IsNotExist(err) {
+		t.Fatalf("the published layout holds %s", source)
+	}
+
+	var calls [][]string
+	withMockExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
+		calls = append(calls, args)
+		return &exec.Result{Success: true, Stdout: `{"v":1,"type":"summary","data":{"protocol":1,"hookCount":2}}` + "\n"}, nil
+	})
+	var logs []string
+	if _, err := RunHooks(dir, dir, "app", HookPreBuild, "build", "bun", false, nil, func(level, message string) {
+		logs = append(logs, message)
+	}); err != nil {
+		t.Fatalf("RunHooks: %v", err)
+	}
+	if len(calls) != 1 || len(calls[0]) < 2 || calls[0][1] != published {
+		t.Fatalf("calls = %q, want one run of %s", calls, published)
+	}
+	if len(logs) != 0 {
+		t.Fatalf("logs = %q, want no fallback notice", logs)
+	}
+}
+
+func TestRunnerFile_RefusesABinOutsideThePackage(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "pkg")
+	pkg := &project.PackageJSON{Bin: json.RawMessage(`{"putnami-generate":"../elsewhere.js"}`)}
+	if err := os.WriteFile(filepath.Join(base, "elsewhere.js"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := runnerFile(dir, pkg); got != "" {
+		t.Fatalf("runnerFile = %q, want none outside the package", got)
 	}
 }

@@ -21,6 +21,7 @@ import (
 // the loop of a framework release that predates the runner.
 const (
 	runnerPackage = "@putnami/application"
+	runnerBin     = "putnami-generate"
 	runnerRelPath = "bin/putnami-generate.ts"
 	// runnerSlack is the time the runner may take beyond the sum of its
 	// hooks' own timeouts: its start, discovery and the summary.
@@ -84,14 +85,33 @@ func locateRunner(found []discoveredHook) (string, *runnerCandidate) {
 			continue
 		}
 		candidate := &runnerCandidate{root: root, protocol: declaredRunnerProtocol(pkg)}
-		path := filepath.Join(root, filepath.FromSlash(runnerRelPath))
-		info, statErr := os.Stat(path)
-		if candidate.protocol != runnerProtocol || statErr != nil || info.IsDir() {
+		if candidate.protocol != runnerProtocol {
 			return "", candidate
 		}
-		return path, candidate
+		return runnerFile(root, pkg), candidate
 	}
 	return "", nil
+}
+
+// runnerFile returns the file of the package's putnami-generate bin, or ""
+// when it ships none. The package.json bin entry names it: the source tree
+// points it at bin/putnami-generate.ts, and the npm packager rewrites the
+// entry, and the file, to bin/putnami-generate.js. A package.json that names
+// no such bin is looked up at the source path.
+func runnerFile(root string, pkg *project.PackageJSON) string {
+	rel := runnerRelPath
+	var bins map[string]string
+	if len(pkg.Bin) > 0 && json.Unmarshal(pkg.Bin, &bins) == nil && bins[runnerBin] != "" {
+		rel = bins[runnerBin]
+	}
+	path := filepath.Join(root, filepath.FromSlash(rel))
+	if !filepath.IsLocal(filepath.FromSlash(strings.TrimPrefix(rel, "./"))) {
+		return ""
+	}
+	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		return path
+	}
+	return ""
 }
 
 // declaredRunnerProtocol reads package.json putnami.generateRunnerProtocol,
@@ -121,7 +141,7 @@ func runnerFallbackNotice(candidate *runnerCandidate, hookCount int) string {
 		case 0:
 			release = version + " declares no generate runner protocol"
 		case runnerProtocol:
-			release = version + " declares generate runner protocol " + fmt.Sprint(runnerProtocol) + " but ships no " + runnerRelPath
+			release = version + " declares generate runner protocol " + fmt.Sprint(runnerProtocol) + " but ships no " + runnerBin + " bin"
 		default:
 			release = fmt.Sprintf("%s declares generate runner protocol %d, and this extension reads protocol %d", version, candidate.protocol, runnerProtocol)
 		}
