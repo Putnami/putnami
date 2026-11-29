@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 
 /** The extensions a TypeScript template project needs: the TypeScript extension and the one it requires. */
 export const SOURCE_EXTENSIONS: readonly string[] = ['/typescript/extension', '/tooling/dev'];
@@ -169,8 +169,8 @@ export interface WorkspaceOptions {
 export function createWorkspace(options: WorkspaceOptions): string {
   const { root, dir, template, archives } = options;
   mkdirSync(dir, { recursive: true });
-  for (const extension of SOURCE_EXTENSIONS) {
-    copyTracked(root, extension, join(dir, extension));
+  for (const tree of sourceTrees(root)) {
+    copyTracked(root, tree, join(dir, tree));
   }
   writeFileSync(join(dir, '.gitignore'), GITIGNORE);
   writeJson(join(dir, 'putnami.workspace.json'), {
@@ -204,7 +204,8 @@ export function createWorkspace(options: WorkspaceOptions): string {
 
 /** Copies the files Git tracks under `path` of `root` to `dest`. */
 export function copyTracked(root: string, path: string, dest: string): void {
-  const listing = Bun.spawnSync(['git', 'ls-files', '-z', '--', path.replace(/^\//, '')], { cwd: root });
+  const prefix = path.replace(/^\//, '');
+  const listing = Bun.spawnSync(['git', 'ls-files', '-z', '--', prefix], { cwd: root });
   const files = listing.stdout
     .toString()
     .split('\0')
@@ -212,7 +213,6 @@ export function copyTracked(root: string, path: string, dest: string): void {
   if (listing.exitCode !== 0 || files.length === 0) {
     throw new Error(`git ls-files ${path} in ${root} listed nothing: ${listing.stderr.toString()}`);
   }
-  const prefix = path.replace(/^\//, '');
   for (const file of files) {
     const target = join(dest, file.slice(prefix.length));
     mkdirSync(dirname(target), { recursive: true });
@@ -221,8 +221,44 @@ export function copyTracked(root: string, path: string, dest: string): void {
 }
 
 /**
- * The SHA-256 of the source extensions of a workspace: every file under them,
- * its path and its content, so a file an agent adds, changes or removes there
+ * The source trees a workspace copies: the source extensions and every local
+ * Go module their go.mod files replace a dependency with, transitively, as
+ * workspace-relative paths in name order. `base` is the repository, or a
+ * workspace that holds the copies.
+ */
+export function sourceTrees(base: string): string[] {
+  const seen = new Set<string>();
+  const visit = (tree: string) => {
+    if (seen.has(tree)) {
+      return;
+    }
+    seen.add(tree);
+    const goMod = join(base, tree, 'go.mod');
+    if (!existsSync(goMod)) {
+      return;
+    }
+    for (const target of localReplacements(readFileSync(goMod, 'utf8'))) {
+      visit(posix.normalize(posix.join(tree, target)));
+    }
+  };
+  for (const extension of SOURCE_EXTENSIONS) {
+    visit(extension.replace(/^\//, ''));
+  }
+  return [...seen].sort();
+}
+
+/** The relative paths the `replace` directives of a go.mod point at. */
+export function localReplacements(goMod: string): string[] {
+  const targets: string[] = [];
+  for (const match of goMod.matchAll(/=>\s*(\.\.?\/[^\s]+)/g)) {
+    targets.push(match[1] as string);
+  }
+  return targets;
+}
+
+/**
+ * The SHA-256 of the source trees of a workspace: every file under them, its
+ * path and its content, so a file an agent adds, changes or removes there
  * changes the digest.
  */
 export function extensionDigest(dir: string): string {
@@ -242,8 +278,10 @@ export function extensionDigest(dir: string): string {
       }
     }
   };
-  for (const extension of SOURCE_EXTENSIONS) {
-    walk(extension);
+  for (const tree of sourceTrees(dir)) {
+    if (existsSync(join(dir, tree))) {
+      walk(tree);
+    }
   }
   return hash.digest('hex');
 }

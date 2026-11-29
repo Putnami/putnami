@@ -7,6 +7,8 @@ import {
   addDependencies,
   createWorkspace,
   extensionDigest,
+  localReplacements,
+  sourceTrees,
   lockedBunVersion,
   PROJECT,
   parseEngine,
@@ -145,5 +147,28 @@ describe('addDependencies', () => {
     const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
     expect(Object.keys(pkg.dependencies)).toEqual(['@putnami/database', '@putnami/migration', 'react']);
     expect(pkg.dependencies['@putnami/database']).toBe('catalog:');
+  });
+});
+
+describe('source trees', () => {
+  it('reads the local paths the replace directives of a go.mod point at', () => {
+    const goMod = [
+      'module example',
+      'replace go.putnami.dev/protocol/cli => ../../protocols/cli',
+      'replace (',
+      '\tgo.putnami.dev/sdk/extension => ../../tooling/extension-sdk',
+      '\tgolang.org/x/text => golang.org/x/text v0.1.0',
+      ')',
+    ].join('\n');
+    expect(localReplacements(goMod)).toEqual(['../../protocols/cli', '../../tooling/extension-sdk']);
+  });
+
+  it('copies the source extensions with every local module they replace, transitively', () => {
+    const trees = sourceTrees(root);
+    expect(trees).toContain('typescript/extension');
+    expect(trees).toContain('tooling/dev');
+    expect(trees).toContain('tooling/extension-sdk');
+    expect(trees.some((tree) => tree.startsWith('protocols/'))).toBe(true);
+    expect([...trees].sort()).toEqual(trees);
   });
 });

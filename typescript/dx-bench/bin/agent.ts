@@ -130,8 +130,10 @@ try {
     const solved = await runCorpus({ ...base, agent: { kind: 'solution' } });
     const unsolved = await runCorpus({ ...base, agent: { kind: 'nothing' } });
     const verdicts = tasks.map((task) => {
-      const accepts = solved.tasks[task.id]?.summary.successes === 1;
-      const refuses = unsolved.tasks[task.id]?.summary.successes === 0;
+      // A run the benchmark could not measure proves nothing either way.
+      const measured = (result: typeof solved) => result.tasks[task.id]?.runs.every((r) => r.error === undefined) ?? false;
+      const accepts = measured(solved) && solved.tasks[task.id]?.summary.successes === 1;
+      const refuses = measured(unsolved) && unsolved.tasks[task.id]?.summary.successes === 0;
       return { task: task.id, acceptsSolution: accepts, refusesUnsolved: refuses };
     });
     writeFileSync(
