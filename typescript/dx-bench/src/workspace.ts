@@ -23,9 +23,11 @@ import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -316,6 +318,50 @@ export function extensionDigest(dir: string): string {
     }
   }
   return hash.digest('hex');
+}
+
+/**
+ * The SHA-256 of what a workspace loads its extensions and its framework
+ * from, which no step of a run may change: the run's copy of the source
+ * trees, where each of the workspace's links points, the workspace manifest,
+ * the root package.json's catalog and overrides, and the extensions and the
+ * Go toolchain the lock records. The project's own files are not in it.
+ */
+export function workspaceIntegrity(dir: string, sources: string): string {
+  const hash = createHash('sha256');
+  hash.update(extensionDigest(sources));
+  for (const tree of sourceTrees(sources)) {
+    const path = join(dir, tree);
+    const target = !existsSync(path) && !isLink(path) ? 'missing' : isLink(path) ? readlinkSync(path) : 'not a link';
+    hash.update(`\0${tree}\0${target}`);
+  }
+  const read = (file: string) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, unknown>;
+    } catch {
+      return { unreadable: file };
+    }
+  };
+  const pkg = read('package.json');
+  const lock = read('putnami.lock.json') as { extensions?: unknown; toolchains?: Record<string, unknown> };
+  hash.update(
+    JSON.stringify([
+      read('putnami.workspace.json'),
+      pkg['catalog'] ?? null,
+      pkg['overrides'] ?? null,
+      lock.extensions ?? null,
+      lock.toolchains?.['go'] ?? null,
+    ]),
+  );
+  return hash.digest('hex');
+}
+
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 /**

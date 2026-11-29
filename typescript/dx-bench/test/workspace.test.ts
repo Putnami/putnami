@@ -10,6 +10,7 @@ import {
   extensionDigest,
   localReplacements,
   sourceTrees,
+  workspaceIntegrity,
   lockedBunVersion,
   PROJECT,
   parseEngine,
@@ -113,6 +114,10 @@ describe('createWorkspace', () => {
     expect(extensionDigest(sources)).not.toBe(digest);
     expect(existsSync(join(root, SOURCE_EXTENSIONS[0] as string, 'planted.ts'))).toBe(false);
     expect(copySources(root, sources)).toBe(digest);
+    const integrity = workspaceIntegrity(dir, sources);
+    rmSync(join(dir, SOURCE_EXTENSIONS[0] as string));
+    mkdirSync(join(dir, SOURCE_EXTENSIONS[0] as string));
+    expect(workspaceIntegrity(dir, sources)).not.toBe(integrity);
     const workspace = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
     expect(workspace).toEqual({ name: 'dx-bench', includes: [PROJECT], extensions: [...SOURCE_EXTENSIONS] });
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -178,5 +183,36 @@ describe('source trees', () => {
     expect(trees).toContain('tooling/extension-sdk');
     expect(trees.some((tree) => tree.startsWith('protocols/'))).toBe(true);
     expect([...trees].sort()).toEqual(trees);
+  });
+});
+
+describe('workspaceIntegrity', () => {
+  it('changes with the workspace manifest, the catalog and the lock, not with the project', () => {
+    const base = scratch();
+    const sources = join(base, 'sources');
+    copySources(root, sources);
+    const dir = join(base, 'ws');
+    createWorkspace({
+      root,
+      dir,
+      template: join(root, 'typescript', 'templates', 'typescript-server'),
+      archives: new Map([['@putnami/runtime', '/v/r.tgz']]),
+      sources,
+    });
+    const before = workspaceIntegrity(dir, sources);
+    writeFileSync(join(dir, PROJECT, 'src', 'extra.ts'), 'export {};');
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
+    for (const [file, edit] of [
+      ['putnami.workspace.json', (v: Record<string, unknown>) => ({ ...v, extensions: ['/elsewhere'] })],
+      ['package.json', (v: Record<string, unknown>) => ({ ...v, overrides: {} })],
+      ['putnami.lock.json', (v: Record<string, unknown>) => ({ ...v, extensions: { x: 1 } })],
+    ] as const) {
+      const path = join(dir, file);
+      const original = readFileSync(path, 'utf8');
+      writeFileSync(path, JSON.stringify(edit(JSON.parse(original))));
+      expect(workspaceIntegrity(dir, sources)).not.toBe(before);
+      writeFileSync(path, original);
+    }
+    expect(workspaceIntegrity(dir, sources)).toBe(before);
   });
 });

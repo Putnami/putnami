@@ -27,6 +27,7 @@ import {
   PROJECT,
   pinGoToolchain,
   resolveCli,
+  workspaceIntegrity,
 } from './workspace';
 
 /** A workspace a runner created: its directory, its one project and the environment of its steps. */
@@ -72,7 +73,11 @@ export interface Runner {
   test(workspace: Workspace): Promise<RunResult>;
   /** Facts of the workspace once installed, recorded per round, such as the Bun its lock pins. */
   facts(workspace: Workspace): Record<string, string | null>;
-  /** A digest of the files the runner put in the workspace that no project step may change. */
+  /**
+   * A digest of what the workspace loads its tooling and framework from, which
+   * no step of a run may change: the checker's own steps would run what an
+   * agent put there.
+   */
   integrity(workspace: Workspace): string;
 }
 
@@ -155,8 +160,8 @@ export class CliRunner implements Runner {
     return { workspaceBun: lockedBunVersion(workspace.dir) ?? null };
   }
 
-  integrity(_workspace: Workspace): string {
-    return extensionDigest(this.sources);
+  integrity(workspace: Workspace): string {
+    return workspaceIntegrity(workspace.dir, this.sources);
   }
 
   private step(workspace: Workspace, args: string[]): Promise<RunResult> {

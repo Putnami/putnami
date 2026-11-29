@@ -5,6 +5,7 @@
  * server. Nothing a step starts outlives the step.
  */
 import { type ChildProcess, spawn } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 
 /** What a child process did, and how long it took. */
 export interface RunResult {
@@ -44,10 +45,75 @@ export function signalGroup(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
+/**
+ * The processes of the session `sid` leads. A step starts as the leader of a
+ * new session as well as of a new group, and the CLI starts each job in a
+ * process group of its own within that session, so the session is what holds
+ * everything a step started. Linux lists sessions in /proc; elsewhere the
+ * step's own group is all there is to end.
+ */
+export function sessionMembers(sid: number): number[] {
+  let entries: string[];
+  try {
+    entries = readdirSync('/proc');
+  } catch {
+    return [];
+  }
+  const members: number[] = [];
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) {
+      continue;
+    }
+    try {
+      const stat = readFileSync(`/proc/${entry}/stat`, 'utf8');
+      // pid (comm) state ppid pgrp session ...: comm may hold spaces, so read after its closing parenthesis.
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      if (fields[0] !== 'Z' && Number(fields[3]) === sid && Number(entry) !== process.pid) {
+        members.push(Number(entry));
+      }
+    } catch {
+      // The process ended while it was read.
+    }
+  }
+  return members;
+}
+
+/**
+ * Ends what a step started: SIGTERM to its group and to every process of its
+ * session, so a supervisor such as `putnami serve` stops its own job groups,
+ * then SIGKILL to whatever is left once `graceMs` has passed.
+ */
+export async function endStep(pid: number, graceMs = GRACE_MS): Promise<void> {
+  signalGroup(pid, 'SIGTERM');
+  for (const member of sessionMembers(pid)) {
+    signalProcess(member, 'SIGTERM');
+  }
+  const deadline = performance.now() + graceMs;
+  while (sessionMembers(pid).length > 0 && performance.now() < deadline) {
+    await Bun.sleep(50);
+  }
+  signalGroup(pid, 'SIGKILL');
+  for (const member of sessionMembers(pid)) {
+    signalProcess(member, 'SIGKILL');
+  }
+  liveGroups.delete(pid);
+}
+
+function signalProcess(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(pid, signal);
+  } catch {
+    // The process is already gone.
+  }
+}
+
 /** Ends every process group a step started and has not ended yet. */
 export function killLiveGroups(): void {
   for (const pid of liveGroups) {
     signalGroup(pid, 'SIGKILL');
+    for (const member of sessionMembers(pid)) {
+      signalProcess(member, 'SIGKILL');
+    }
   }
   liveGroups.clear();
 }
@@ -122,7 +188,7 @@ function start(cmd: string[], options: { cwd: string; env: Record<string, string
 /**
  * Runs `cmd` to completion and times it from spawn to the exit of its leader.
  * At the time limit the whole group gets SIGTERM, then SIGKILL; once the
- * leader exits, whatever it left running in its group is killed.
+ * leader exits, whatever it left running in its session is ended (endStep).
  */
 export async function run(cmd: string[], options: RunOptions): Promise<RunResult> {
   const started = performance.now();
@@ -140,8 +206,7 @@ export async function run(cmd: string[], options: RunOptions): Promise<RunResult
   if (killTimer) {
     clearTimeout(killTimer);
   }
-  signalGroup(proc.pid, 'SIGKILL');
-  liveGroups.delete(proc.pid);
+  await endStep(proc.pid);
   await Promise.race([proc.closed, Bun.sleep(DRAIN_MS)]);
   const stdout = proc.stdout();
   const stderr = proc.stderr();
@@ -174,9 +239,8 @@ export function startService(cmd: string[], options: Omit<RunOptions, 'timeoutMs
         await proc.exit;
         clearTimeout(timer);
       }
-      // The server may have left children in the group behind the supervisor.
-      signalGroup(proc.pid, 'SIGKILL');
-      liveGroups.delete(proc.pid);
+      // The server may have left children behind the supervisor.
+      await endStep(proc.pid, graceMs);
     },
   };
 }

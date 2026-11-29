@@ -112,4 +112,4 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 | `server-secure-endpoint` | 3 of 3 | 742,316 | 15 |
 | `web-page-loader-action` | 2 of 3 | 805,281 | 14 |
 
-Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's load ratio rose to 11 while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load.
+Tokens and iterations are the medians of the runs. The failed run's own test did not type-check. The wall times of this run do not compare: the host's one-minute load average rose to 45 on 4 CPUs (a load ratio above 11) while it ran, because other gates ran on the same machine. Tokens, iterations and success do not depend on the load. This run is of benchmark version 1, before the checks of version 2 (time limit, runner integrity, the `requires` patterns, the migration history); a result of version 2 does not compare with it, and a version 2 run on `main` replaces it.

@@ -4,5 +4,17 @@
   "template": "typescript-web",
   "dependencies": [],
   "protected": [],
+  "requires": [
+    {
+      "describe": "the todos page has a loader",
+      "path": "src/app/todos",
+      "pattern": "\\bloader\\("
+    },
+    {
+      "describe": "the todos page has an action",
+      "path": "src/app/todos",
+      "pattern": "\\baction\\("
+    }
+  ],
   "timeoutMinutes": 30
 }

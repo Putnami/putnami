@@ -47,6 +47,18 @@ describe('run', () => {
     await Bun.sleep(100);
     expect(alive(Number(result.stdout.trim()))).toBe(false);
   });
+
+  it('ends a job the command started in a process group of its own, as the CLI starts its jobs', async () => {
+    // `set -m` gives the background job its own process group, inside the step's session.
+    const result = await run(['sh', '-c', 'set -m; sleep 30 > /dev/null 2>&1 & echo $!'], {
+      cwd,
+      env,
+      timeoutMs: 10_000,
+    });
+    const job = Number(result.stdout.trim());
+    await Bun.sleep(100);
+    expect(alive(job)).toBe(false);
+  });
 });
 
 describe('startService', () => {
