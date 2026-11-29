@@ -36,6 +36,9 @@ const (
 
 const maxHookEventBytes = 16 * 1024 * 1024
 
+// defaultHookTimeout bounds a hook whose manifest names no timeoutMs.
+const defaultHookTimeout = 120 * time.Second
+
 // The states of the version 1 route evaluation a preBuild hook reports as
 // data.httpRoutes in its summary: {"v":1,"state":"complete"} or
 // {"v":1,"state":"unavailable","reason":"<text>"}, with no other member.
@@ -195,6 +198,12 @@ func RunHooks(workspaceRoot, projectPath, projectName, hookKind, mode, bunBin st
 	hooks, unavailable, err := discoverHooks(workspaceRoot, projectPath, hookKind)
 	if err != nil {
 		return nil, err
+	}
+
+	if hookKind == HookPreBuild && len(hooks) > 0 {
+		if runner := locateRunner(workspaceRoot, projectPath, hooks); runner != "" {
+			return runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bunBin, debug, hooks, logs)
+		}
 	}
 
 	result := &Result{
@@ -646,7 +655,7 @@ func invokeHook(workspaceRoot, projectPath, projectName, mode, bunBin string, h 
 	}
 
 	// Determine timeout
-	timeout := 120 * time.Second
+	timeout := defaultHookTimeout
 	if h.hook.TimeoutMs > 0 {
 		timeout = time.Duration(h.hook.TimeoutMs) * time.Millisecond
 	}
