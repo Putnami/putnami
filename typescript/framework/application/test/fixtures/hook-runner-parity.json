@@ -1,0 +1,378 @@
+{
+  "description": "Hook outcomes the CLI's Go hook loop (typescript/extension/internal/hooks/parity_test.go) and the putnami-generate runner (test/bin/putnami-generate.test.ts) must report alike. Each hook is a dependency of the project: it prints stdout and stderr and exits with exitCode (default 0). Optional per hook: order, manifest (the raw putnami.extension.json), missing (declared, not installed), link (a workspace: link), sleepMs with timeoutMs. Optional per case: packageJson (the raw package.json). expect holds the merged result or the error; errorPrefix and unavailablePrefixes compare only the part of a text that does not come from a JSON parser; order lists the hooks in invocation order; context lists members of each hook's context file, which both sides check, and env the variables each hook sees, which only the runner side checks: the Go side mocks exec and cannot read the environment it hands a hook. The Go side also simulates the timeout kill as exec.Run reports it (exit code -1, no output), where the runner side really kills the hook. {project} is the project directory, which is also the workspace root, and {root:<name>} the package directory of a hook.",
+  "cases": [
+    {
+      "name": "merges the exports and assets of every hook, a later asset replacing an earlier one",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"exports\":{\"loader\":\"/out/loader.ts\"},\"assets\":{\"public/a.js\":\"/out/a1.js\"},\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/b",
+          "stdout": "noise that is not JSON\n{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"exports\":{\"loader\":\"/out/./loader.ts\",\"api\":\"/out/api.ts\"},\"assets\":{\"public/a.js\":\"/out/a2.js\"},\"status\":\"fresh\",\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "exports": {
+          "loader": "/out/./loader.ts",
+          "api": "/out/api.ts"
+        },
+        "assets": {
+          "public/a.js": "/out/a2.js"
+        },
+        "statuses": ["", "fresh"],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "refuses one export at two paths",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"exports\":{\"loader\":\"/out/a.ts\"},\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/b",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"exports\":{\"loader\":\"/out/b.ts\"},\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/b: export \"loader\" conflicts with another hook (/out/a.ts != /out/b.ts)"
+      }
+    },
+    {
+      "name": "reports every route evaluation that is not complete",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{}}\n"
+        },
+        {
+          "name": "@fake/b",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":null}}\n"
+        },
+        {
+          "name": "@fake/c",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"unavailable\",\"reason\":\"the entry point did not load\"}}}\n"
+        },
+        {
+          "name": "@fake/d",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\",\"reason\":\"extra\"}}}\n"
+        },
+        {
+          "name": "@fake/e",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":2,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/f",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"unavailable\",\"reason\":\"  \"}}}\n"
+        },
+        {
+          "name": "@fake/g",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\",\"extra\":true}}}\n"
+        }
+      ],
+      "expect": {
+        "exports": {},
+        "assets": {},
+        "statuses": ["", "", "", "", "", "", ""],
+        "unavailable": [
+          "hook @fake/a reported no route evaluation: its summary has no data.httpRoutes; upgrade @fake/a together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
+          "hook @fake/b reported a malformed route evaluation: data.httpRoutes is not an object; upgrade @fake/b together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
+          "hook @fake/c reported its routes unavailable: the entry point did not load",
+          "hook @fake/d reported a malformed route evaluation: data.httpRoutes is complete and has a reason, which only an unavailable evaluation carries; upgrade @fake/d together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
+          "hook @fake/e reported a malformed route evaluation: data.httpRoutes has v 2, and only version 1 is supported; upgrade @fake/e together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
+          "hook @fake/f reported a malformed route evaluation: data.httpRoutes is unavailable without a reason string that is not blank; upgrade @fake/f together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes",
+          "hook @fake/g reported a malformed route evaluation: data.httpRoutes has the member \"extra\", which version 1 does not define; upgrade @fake/g together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes"
+        ]
+      }
+    },
+    {
+      "name": "names a failed hook with its error event and first stack frame",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "exitCode": 1,
+          "stdout": "{\"v\": 1, \"type\": \"error\", \"level\": \"error\", \"message\": \"boom\", \"data\": {\"stack\": \"Error: boom\\n    at run (/src/gen.ts:3:9)\\n    at main\"}}\n",
+          "stderr": "trace\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/a: hook exited with code 1: boom (at at run (/src/gen.ts:3:9)) | stderr: trace"
+      }
+    },
+    {
+      "name": "falls back to stderr when a failed hook emits no error event",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "exitCode": 3,
+          "stdout": "",
+          "stderr": "  crashed  \n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/a: hook exited with code 3: crashed"
+      }
+    },
+    {
+      "name": "refuses a hook that exits successfully without a summary",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\": 1, \"type\": \"log\", \"level\": \"info\", \"message\": \"hi\"}\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/a: parsing hook output: hook exited successfully but emitted no summary event"
+      }
+    },
+    {
+      "name": "refuses a truncated summary",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"data\":{\"exports\":{\"a\":\"/x\"\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/a: parsing hook output: summary event is not valid JSON (hook stdout truncated?): {\"v\":1,\"type\":\"summary\",\"data\":{\"exports\":{\"a\":\"/x\""
+      }
+    },
+    {
+      "name": "runs the hooks by their declared order, then by name, with the context and environment the CLI hands them",
+      "hooks": [
+        {
+          "name": "@fake/a-late",
+          "order": 100,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/b-early",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/c-early",
+          "order": 0,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/d-negative",
+          "order": -5,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "order": ["@fake/d-negative", "@fake/b-early", "@fake/c-early", "@fake/a-late"],
+        "exports": {},
+        "assets": {},
+        "statuses": ["", "", "", ""],
+        "unavailable": [],
+        "context": {
+          "@fake/a-late": {
+            "workspaceRoot": "{project}",
+            "projectRoot": "{project}",
+            "extensionRoot": "{root:@fake/a-late}",
+            "outputRoot": "{project}/.gen",
+            "cacheRoot": "{project}/.putnami/hooks-cache/@fake/a-late",
+            "debug": false,
+            "hook": "preBuild",
+            "extension": "@fake/a-late",
+            "projectName": "app",
+            "mode": "build"
+          },
+          "@fake/b-early": {
+            "workspaceRoot": "{project}",
+            "projectRoot": "{project}",
+            "extensionRoot": "{root:@fake/b-early}",
+            "outputRoot": "{project}/.gen",
+            "cacheRoot": "{project}/.putnami/hooks-cache/@fake/b-early",
+            "debug": false,
+            "hook": "preBuild",
+            "extension": "@fake/b-early",
+            "projectName": "app",
+            "mode": "build"
+          }
+        },
+        "env": {
+          "PUTNAMI_PROJECT_ROOT": "{project}",
+          "PUTNAMI_WORKSPACE_ROOT": "{project}",
+          "PUTNAMI_PREBUILD_CONTEXT": "true"
+        }
+      }
+    },
+    {
+      "name": "runs a workspace: link from the directory it links to",
+      "hooks": [
+        {
+          "name": "@fake/linked",
+          "link": true,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "order": ["@fake/linked"],
+        "exports": {},
+        "assets": {},
+        "statuses": [""],
+        "unavailable": [],
+        "context": {
+          "@fake/linked": {
+            "workspaceRoot": "{project}",
+            "projectRoot": "{project}",
+            "extensionRoot": "{project}/packages/linked",
+            "outputRoot": "{project}/.gen",
+            "cacheRoot": "{project}/.putnami/hooks-cache/@fake/linked",
+            "debug": false,
+            "hook": "preBuild",
+            "extension": "@fake/linked",
+            "projectName": "app",
+            "mode": "build"
+          }
+        }
+      }
+    },
+    {
+      "name": "fails before any hook runs when a declared dependency is not installed",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/gone",
+          "missing": true,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "order": [],
+        "error": "{project} declares @fake/gone, which no node_modules from the project up to the workspace root holds: the dependencies are not installed, so the hooks they contribute cannot run; run `putnami install`"
+      }
+    },
+    {
+      "name": "reports each manifest it cannot use and still runs the others",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/b-null-hooks",
+          "manifest": "{\"hooks\":null}",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/c-not-json",
+          "manifest": "{\"hooks\":",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/d-wrong-type",
+          "manifest": "{\"hooks\":{\"configExtract\":{\"command\":\"bun\",\"args\":\"oops\"}}}",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/e-null-prebuild",
+          "manifest": "{\"hooks\":{\"preBuild\":null}}",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/f-no-hooks",
+          "manifest": "{\"name\":\"f\"}",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        },
+        {
+          "name": "@fake/g-null-arg",
+          "manifest": "{\"hooks\":{\"preBuild\":{\"command\":\"bun\",\"args\":[\"run\",\"{extensionRoot}/bin/generate.ts\",null]}}}",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "order": ["@fake/a", "@fake/g-null-arg"],
+        "exports": {},
+        "assets": {},
+        "statuses": ["", ""],
+        "unavailablePrefixes": [
+          "@fake/b-null-hooks: putnami.extension.json is malformed: hooks is null, not an object",
+          "@fake/c-not-json: putnami.extension.json is malformed: ",
+          "@fake/d-wrong-type: putnami.extension.json is malformed: ",
+          "@fake/e-null-prebuild: putnami.extension.json is malformed: hooks.preBuild is null, not an object"
+        ]
+      }
+    },
+    {
+      "name": "reports a package.json it cannot use as the only cause, and runs no hook",
+      "packageJson": "{\"name\":\"app\",\"dependencies\":null}",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "order": [],
+        "exports": {},
+        "assets": {},
+        "statuses": [],
+        "unavailable": ["package.json is malformed: dependencies is null, not an object"]
+      }
+    },
+    {
+      "name": "kills a hook that outlives its timeout and reports exit code -1",
+      "hooks": [
+        {
+          "name": "@fake/slow",
+          "timeoutMs": 300,
+          "sleepMs": 10000,
+          "stdout": "{\"v\":1,\"type\":\"summary\",\"level\":\"info\",\"message\":\"done\",\"data\":{\"httpRoutes\":{\"v\":1,\"state\":\"complete\"}}}\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/slow: hook exited with code -1: no diagnostic output (hook crashed without emitting an error event — try re-running with debug logging)"
+      }
+    },
+    {
+      "name": "refuses a summary whose data or status the CLI cannot decode",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\": 1, \"type\": \"summary\", \"level\": \"info\", \"message\": \"done\", \"data\": {\"status\": 3}}\n"
+        }
+      ],
+      "expect": {
+        "errorPrefix": "hook @fake/a: parsing hook output: summary event has malformed data: "
+      }
+    },
+    {
+      "name": "refuses a summary without data",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\": 1, \"type\": \"summary\", \"level\": \"info\", \"message\": \"done\"}\n"
+        }
+      ],
+      "expect": {
+        "error": "hook @fake/a: parsing hook output: summary event has malformed data: unexpected end of JSON input"
+      }
+    },
+    {
+      "name": "reads data null as an empty summary",
+      "hooks": [
+        {
+          "name": "@fake/a",
+          "stdout": "{\"v\": 1, \"type\": \"summary\", \"level\": \"info\", \"message\": \"done\", \"data\": null}\n"
+        }
+      ],
+      "expect": {
+        "exports": {},
+        "assets": {},
+        "statuses": [""],
+        "unavailable": [
+          "hook @fake/a reported no route evaluation: its summary has no data.httpRoutes; upgrade @fake/a together with @putnami/typescript to releases that report data.httpRoutes, or adapt a custom hook to return {\"v\":1,\"state\":\"complete\"} as data.httpRoutes once it has evaluated its routes"
+        ]
+      }
+    }
+  ]
+}

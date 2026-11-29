@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -35,6 +36,9 @@ const (
 )
 
 const maxHookEventBytes = 16 * 1024 * 1024
+
+// defaultHookTimeout bounds a hook whose manifest names no timeoutMs.
+const defaultHookTimeout = 120 * time.Second
 
 // The states of the version 1 route evaluation a preBuild hook reports as
 // data.httpRoutes in its summary: {"v":1,"state":"complete"} or
@@ -195,6 +199,20 @@ func RunHooks(workspaceRoot, projectPath, projectName, hookKind, mode, bunBin st
 	hooks, unavailable, err := discoverHooks(workspaceRoot, projectPath, hookKind)
 	if err != nil {
 		return nil, err
+	}
+
+	// The preBuild hooks run through the framework's generate runner, the
+	// command a project without the CLI runs, so both run one hook loop. The
+	// loop below serves a framework release that does not ship the runner,
+	// and says so once.
+	if hookKind == HookPreBuild && len(hooks) > 0 && hookConfig == nil {
+		runner, candidate := locateRunner(hooks)
+		if runner != "" {
+			return runThroughRunner(runner, workspaceRoot, projectPath, projectName, mode, bunBin, debug, hooks, logs)
+		}
+		if logs != nil && slices.ContainsFunc(hooks, func(h discoveredHook) bool { return strings.HasPrefix(h.name, "@putnami/") }) {
+			logs("warn", runnerFallbackNotice(candidate, len(hooks)))
+		}
 	}
 
 	result := &Result{
@@ -646,7 +664,7 @@ func invokeHook(workspaceRoot, projectPath, projectName, mode, bunBin string, h 
 	}
 
 	// Determine timeout
-	timeout := 120 * time.Second
+	timeout := defaultHookTimeout
 	if h.hook.TimeoutMs > 0 {
 		timeout = time.Duration(h.hook.TimeoutMs) * time.Millisecond
 	}

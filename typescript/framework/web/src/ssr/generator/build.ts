@@ -51,8 +51,9 @@ export const buildEntrypoint = async (
     entrypoint,
   ];
 
-  const workspaceRoot = getWorkspaceRoot();
   const projectRoot = getProjectRoot();
+  // A project with no putnami.workspace.json above it bundles from its own root.
+  const workspaceRoot = getWorkspaceRoot(false, projectRoot);
   const extensionRoot = joinPath(import.meta.dir, '..', '..', '..');
   const extensionNodeModules = joinPath(extensionRoot, 'node_modules');
 
