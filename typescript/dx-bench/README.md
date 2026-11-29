@@ -86,4 +86,4 @@ Medians of 3 rounds on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container, 16 GiB, B
 | typescript-server | 427 ms | 1,098 ms | 720 ms | 107 ms | 4,507 ms | 4,178 ms |
 | typescript-web | 469 ms | 2,387 ms | 1,532 ms | 241 ms | 6,935 ms | 6,340 ms |
 
-`coldStart` and `rebuild` come from the warm run. The cold run's `coldStart` reads 1,470 and 2,892 ms: its rounds also start without the cache Bun keeps beside its packages, which then serves no transpiled file either. A gain quoted against this baseline is measured on the same host class, with both runs taken the same way; the agent metrics have no committed baseline, since the harness and the model are the owner's run-time parameters.
+`coldStart` and `rebuild` come from the warm run. The cold run's `coldStart` reads 1,470 and 2,892 ms: each of its rounds starts with an empty Bun cache directory, which serve reads too. A gain quoted against this baseline is measured on the same host class, with both runs taken the same way; the agent metrics have no committed baseline, since the harness and the model are the owner's run-time parameters.
