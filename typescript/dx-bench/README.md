@@ -15,7 +15,7 @@ It prints each metric's medians, its change and a verdict, and refuses, with exi
 - a timing, a token count or an iteration count is `real` only when each side has at least 3 samples, the two [min, max] ranges are apart, and the median moved by more than the larger side's range; with fewer samples it is `inconclusive`, otherwise `within the spread`;
 - a task's success is `real` only when Fisher's exact test, two-sided, on the decided runs of both sides gives p < 0.05, and the p-value is printed; otherwise it is `inconclusive` when the rates differ. At 3 runs a side no success change can be real (the smallest p is 0.1), and at 5 runs a side only a change of four or five successes is; a success claim needs 5 runs a side or more.
 
-A child of #1733 quotes a gain only when `compare.ts` calls it real. With three rounds, about two comparisons in five of two runs of an unchanged tree show at least one `real` timing among their ten metrics; quote a dev gain from runs of 5 rounds or more on each side.
+A change that claims a developer-experience gain quotes it only when `compare.ts` calls it real. With three rounds, about two comparisons in five of two runs of an unchanged tree show at least one `real` timing among their ten metrics; quote a dev gain from runs of 5 rounds or more on each side.
 
 ## Dev metrics
 
@@ -101,13 +101,13 @@ Coverage is off for this project: most of its code drives processes the unit tes
 ./putnamiw test --projects @putnami/typescript-dx-bench  # the benchmark's own unit tests, no measurement
 ```
 
-## Baseline of #1733
+## Baseline of the DX work
 
-The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that commit, are the baseline every child of #1733 quotes its gain against.
+The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that commit, are the baseline every developer-experience change quotes its gain against.
 
 ### Dev metrics
 
-[`baselines/1733-main-dev.json`](baselines/1733-main-dev.json) with a warm package cache and [`baselines/1733-main-dev-cold-install.json`](baselines/1733-main-dev-cold-install.json) with `--cold-install`: medians of 3 rounds with the `cli` runner, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container with 16 GiB, the benchmark and the workspace on Bun 1.4.5, load ratio 0.07 to 0.45.
+[`baselines/main-dev.json`](baselines/main-dev.json) with a warm package cache and [`baselines/main-dev-cold-install.json`](baselines/main-dev-cold-install.json) with `--cold-install`: medians of 3 rounds with the `cli` runner, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container with 16 GiB, the benchmark and the workspace on Bun 1.4.5, load ratio 0.07 to 0.45.
 
 | Template | install | install, cold | coldStart | rebuild | build | typecheck |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 
 ### Agent metrics
 
-[`baselines/1733-main-agent.json`](baselines/1733-main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 3, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4 and the workspaces on Bun 1.4.5, load ratio at most 0.25 throughout. The success rate is 0.917, 11 of 12 runs:
+[`baselines/main-agent.json`](baselines/main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 3, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4 and the workspaces on Bun 1.4.5, load ratio at most 0.25 throughout. The success rate is 0.917, 11 of 12 runs:
 
 | Task | Succeeded | Tokens | Iterations | Wall time |
 |---|---|---|---|---|
@@ -127,4 +127,4 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 | `server-secure-endpoint` | 3 of 3 | 444,830 | 11 | 63.2 s |
 | `web-page-loader-action` | 3 of 3 | 882,384 | 16 | 98.8 s |
 
-Tokens, iterations and wall time are the medians of the runs. The failed run's own test left a response possibly undefined, so the project's `test~types` failed. At 3 runs a task, a later success rate compares with this one only as `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures.
+Tokens, iterations and wall time are the medians of the runs. The failed run's own test left a response possibly undefined, so the project's `test~types` failed. At 3 runs a task, no later success rate compares with this one as `real`: a different rate is `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures.
