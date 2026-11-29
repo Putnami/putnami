@@ -7,9 +7,11 @@
  *
  * - the CLI is the one `./putnamiw` builds from this repository;
  * - the workspace loads the TypeScript extension and the extension it
- *   requires from their source: a private copy of the files Git tracks in
- *   them, at the paths this repository gives them, so the CLI prepares their
- *   runtime from that source, and nothing a run does reaches the repository;
+ *   requires from their source: links, at the paths this repository gives
+ *   them, to the run's private copy of the files Git tracks in them and in
+ *   the local Go modules they replace (copySources), so the CLI prepares
+ *   their runtime from that source, and nothing a run does reaches the
+ *   repository;
  * - the framework packages come from archives `bun pm pack` made of the tree,
  *   which the root package.json names in its catalog and its overrides, so
  *   `bun install` installs them as it would install a release.
@@ -18,7 +20,7 @@
  * the CLI and Bun keep in the user's home.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
@@ -163,14 +165,18 @@ export interface WorkspaceOptions {
   template: string;
   /** The archive of each framework package, by name. */
   archives: ReadonlyMap<string, string>;
+  /** The run's private copy of the source trees (copySources), which the workspace links to. */
+  sources: string;
 }
 
 /** Writes a workspace with one project rendered from the template, ready for `putnami install`. */
 export function createWorkspace(options: WorkspaceOptions): string {
-  const { root, dir, template, archives } = options;
+  const { root, dir, template, archives, sources } = options;
   mkdirSync(dir, { recursive: true });
-  for (const tree of sourceTrees(root)) {
-    copyTracked(root, tree, join(dir, tree));
+  for (const tree of sourceTrees(sources)) {
+    const link = join(dir, tree);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(join(sources, tree), link, 'junction');
   }
   writeFileSync(join(dir, '.gitignore'), GITIGNORE);
   writeJson(join(dir, 'putnami.workspace.json'), {
@@ -200,6 +206,23 @@ export function createWorkspace(options: WorkspaceOptions): string {
     throw new Error(`git init ${dir} failed: ${git.stderr.toString()}`);
   }
   return join(dir, PROJECT);
+}
+
+/**
+ * Writes the run's private copy of the source trees of `root` into `dest`,
+ * replacing whatever is there, and returns its digest. Every workspace of the
+ * run links to this one copy: the links keep one path from round to round, so
+ * the CLI prepares the extensions' runtime once, as it does for a workspace
+ * that keeps its extensions, and nothing a run does through them reaches the
+ * repository. A run that changes the copy fails its integrity check, and the
+ * copy is written again before the next run.
+ */
+export function copySources(root: string, dest: string): string {
+  rmSync(dest, { recursive: true, force: true });
+  for (const tree of sourceTrees(root)) {
+    copyTracked(root, tree, join(dest, tree));
+  }
+  return extensionDigest(dest);
 }
 
 /** Copies the files Git tracks under `path` of `root` to `dest`. */
@@ -257,9 +280,9 @@ export function localReplacements(goMod: string): string[] {
 }
 
 /**
- * The SHA-256 of the source trees of a workspace: every file under them, its
- * path and its content, so a file an agent adds, changes or removes there
- * changes the digest.
+ * The SHA-256 of the source trees under `dir`, the run's copy: every file
+ * under them, its path and its content, so a file an agent adds, changes or
+ * removes there changes the digest.
  */
 export function extensionDigest(dir: string): string {
   const hash = createHash('sha256');

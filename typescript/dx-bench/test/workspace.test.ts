@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findWorkspaceRoot } from '../src/args';
 import {
   addDependencies,
+  copySources,
   createWorkspace,
   extensionDigest,
   localReplacements,
@@ -85,8 +86,11 @@ describe('renderTemplate', () => {
 });
 
 describe('createWorkspace', () => {
-  it('copies the source extensions, names every archive and pins the Go toolchain of the repository', () => {
-    const dir = join(scratch(), 'ws');
+  it('links the run copy of the source extensions, names every archive and pins the Go toolchain of the repository', () => {
+    const base = scratch();
+    const dir = join(base, 'ws');
+    const sources = join(base, 'sources');
+    const digest = copySources(root, sources);
     const archives = new Map([
       ['@putnami/application', '/v/putnami-application-0.0.0.tgz'],
       ['@putnami/runtime', '/v/putnami-runtime-0.0.0.tgz'],
@@ -96,15 +100,19 @@ describe('createWorkspace', () => {
       dir,
       template: join(root, 'typescript', 'templates', 'typescript-server'),
       archives,
+      sources,
     });
     expect(project).toBe(join(dir, PROJECT));
     for (const extension of SOURCE_EXTENSIONS) {
-      expect(lstatSync(join(dir, extension)).isSymbolicLink()).toBe(false);
+      expect(readlinkSync(join(dir, extension))).toBe(join(sources, extension));
       expect(existsSync(join(dir, extension, 'putnami.extension.json'))).toBe(true);
     }
-    const digest = extensionDigest(dir);
+    expect(existsSync(join(dir, 'tooling', 'extension-sdk', 'go.mod'))).toBe(true);
+    expect(extensionDigest(sources)).toBe(digest);
     writeFileSync(join(dir, SOURCE_EXTENSIONS[0] as string, 'planted.ts'), 'export {};');
-    expect(extensionDigest(dir)).not.toBe(digest);
+    expect(extensionDigest(sources)).not.toBe(digest);
+    expect(existsSync(join(root, SOURCE_EXTENSIONS[0] as string, 'planted.ts'))).toBe(false);
+    expect(copySources(root, sources)).toBe(digest);
     const workspace = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
     expect(workspace).toEqual({ name: 'dx-bench', includes: [PROJECT], extensions: [...SOURCE_EXTENSIONS] });
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));

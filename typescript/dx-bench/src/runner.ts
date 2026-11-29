@@ -20,6 +20,7 @@ import { type RunResult, run, type Service, startService, stepEnv } from './proc
 import {
   addDependencies,
   type Cli,
+  copySources,
   createWorkspace,
   extensionDigest,
   lockedBunVersion,
@@ -80,24 +81,30 @@ export interface RunnerContext {
   root: string;
   /** The archive of each framework package of the tree, by name. */
   archives: ReadonlyMap<string, string>;
+  /** A directory of the run the runner may keep its own files in. */
+  runnerDir: string;
 }
 
 const STEP_TIMEOUT_MS = 900_000;
 
 /**
  * The CLI runner: the CLI `./putnamiw` builds from the tree, in a workspace
- * that loads the TypeScript extension and @putnami/dev from a private copy of
- * their source (src/workspace.ts).
+ * that loads the TypeScript extension and @putnami/dev from the run's private
+ * copy of their source (copySources in src/workspace.ts).
  */
 export class CliRunner implements Runner {
   readonly name = 'cli';
   readonly agentCli: string;
+  private readonly sources: string;
+  private readonly sourcesDigest: string;
 
   constructor(
     private readonly context: RunnerContext,
     readonly cli: Cli,
   ) {
     this.agentCli = cli.path;
+    this.sources = join(context.runnerDir, 'sources');
+    this.sourcesDigest = copySources(context.root, this.sources);
   }
 
   describe(): Record<string, string | null> {
@@ -105,11 +112,16 @@ export class CliRunner implements Runner {
   }
 
   create(options: CreateOptions): Workspace {
+    if (extensionDigest(this.sources) !== this.sourcesDigest) {
+      // An earlier run changed the copy, and failed for it: start this one clean.
+      copySources(this.context.root, this.sources);
+    }
     const project = createWorkspace({
       root: this.context.root,
       dir: options.dir,
       template: options.template,
       archives: this.context.archives,
+      sources: this.sources,
     });
     addDependencies(project, options.dependencies ?? []);
     mkdirSync(options.packageCache, { recursive: true });
@@ -143,8 +155,8 @@ export class CliRunner implements Runner {
     return { workspaceBun: lockedBunVersion(workspace.dir) ?? null };
   }
 
-  integrity(workspace: Workspace): string {
-    return extensionDigest(workspace.dir);
+  integrity(_workspace: Workspace): string {
+    return extensionDigest(this.sources);
   }
 
   private step(workspace: Workspace, args: string[]): Promise<RunResult> {
@@ -209,7 +221,7 @@ export function openRunner(name: string, root: string, workDir: string, log: (li
   const cli = resolveCli(root);
   log('packing the framework packages');
   const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
-  return factory({ root, archives }, cli);
+  return factory({ root, archives, runnerDir: join(workDir, 'runner') }, cli);
 }
 
 /** Where a round's workspace and cache go under the run's directory. */
