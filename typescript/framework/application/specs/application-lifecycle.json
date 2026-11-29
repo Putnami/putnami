@@ -23,6 +23,13 @@
       "text": "generate() and postGenerate() run only from build(); postGenerate observes every artifact the generate barrier produced, and start() never invokes generate()."
     },
     {
+      "id": "generate-runner",
+      "text": [
+        "The putnami-generate Bun command runs a project's preBuild hooks without the Putnami CLI or a workspace, in declared order, with the context the CLI hands a hook, and refuses one export at two paths.",
+        "It writes the route inventory the CLI writes, and keeps the committed one when a hook reports its routes unavailable. The CLI runs the hooks through it."
+      ]
+    },
+    {
       "id": "capability-publication",
       "text": "build() invalidates the capability manifest before generation and writes it only after generation succeeds, so a failed build leaves no manifest that appears to describe it."
     },

@@ -43,6 +43,21 @@
           }
         },
         {
+          "id": "generate-runner",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-project-without-a-workspace-generates-its-route-inventory",
+              "an-unavailable-route-evaluation-keeps-the-committed-inventory",
+              "conflicting-exports-fail-the-run",
+              "each-hook-receives-the-context-the-cli-hands-it",
+              "hooks-run-in-their-declared-order"
+            ]
+          }
+        },
+        {
           "id": "capability-publication",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
