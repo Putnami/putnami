@@ -1,0 +1,314 @@
+/**
+ * The putnami-generate command: a project's generate step with Bun alone.
+ *
+ * The fixtures are projects with no putnami.workspace.json above them, whose
+ * dependencies are fake extension packages: each declares a preBuild hook, a
+ * small Bun script that records the context file it receives and answers
+ * with a summary. The last test runs the real framework hooks on a copy of a
+ * sample that holds only its package.json and src/, and compares the route
+ * inventory with the one `putnami build` committed for the sample.
+ */
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect } from 'bun:test';
+import { specTest } from '@putnami/runtime/spectest';
+
+const COMMAND = resolve(import.meta.dir, '../../bin/putnami-generate.ts');
+const SAMPLES = resolve(import.meta.dir, '../../../../samples');
+const SPEC = { feature: 'typescript/application-lifecycle', requirement: 'generate-runner' } as const;
+
+interface Run {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+function run(args: string[], cwd: string, env: Record<string, string | undefined> = {}): Run {
+  const childEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries({ ...process.env, ...env })) {
+    if (value !== undefined && !key.startsWith('PUTNAMI_')) childEnv[key] = value;
+  }
+  for (const [key, value] of Object.entries(env)) if (value !== undefined) childEnv[key] = value;
+  const proc = Bun.spawnSync([process.execPath, COMMAND, ...args], { cwd, env: childEnv });
+  return { exitCode: proc.exitCode ?? -1, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+}
+
+interface FakeHook {
+  order?: number;
+  /** Body of the hook script: it has `context` (the parsed context file) and `emit(summaryData)`. */
+  body: string;
+}
+
+/** The context a fake hook received, as it recorded it. */
+function recorded(project: string, name: string): Record<string, unknown> & { env: Record<string, string> } {
+  return JSON.parse(readFileSync(join(project, `${name.replace('/', '__')}.context.json`), 'utf8'));
+}
+
+const COMPLETE = '{ v: 1, state: "complete" }';
+
+function makeProject(root: string, hooks: Record<string, FakeHook>): string {
+  const project = join(root, 'app');
+  mkdirSync(join(project, 'src'), { recursive: true });
+  writeFileSync(join(project, 'src', 'main.ts'), 'export {};\n');
+  const dependencies: Record<string, string> = {};
+  for (const [name, hook] of Object.entries(hooks)) {
+    dependencies[name] = '1.0.0';
+    const pkg = join(project, 'node_modules', ...name.split('/'));
+    mkdirSync(join(pkg, 'bin'), { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+    writeFileSync(
+      join(pkg, 'putnami.extension.json'),
+      JSON.stringify({
+        hooks: {
+          preBuild: {
+            kind: 'command',
+            command: 'bun',
+            args: ['run', '{extensionRoot}/bin/generate.ts'],
+            cwd: '{projectRoot}',
+            ...(hook.order !== undefined ? { order: hook.order } : {}),
+          },
+        },
+      }),
+    );
+    writeFileSync(
+      join(pkg, 'bin', 'generate.ts'),
+      [
+        "import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';",
+        "import { join } from 'node:path';",
+        "const contextPath = process.argv[process.argv.indexOf('--putnami-context') + 1];",
+        "const context = JSON.parse(readFileSync(contextPath, 'utf8'));",
+        'const env = { PUTNAMI_PROJECT_ROOT: process.env.PUTNAMI_PROJECT_ROOT, PUTNAMI_WORKSPACE_ROOT: process.env.PUTNAMI_WORKSPACE_ROOT, PUTNAMI_PREBUILD_CONTEXT: process.env.PUTNAMI_PREBUILD_CONTEXT };',
+        `writeFileSync(join(context.projectRoot, ${JSON.stringify(`${name.replace('/', '__')}.context.json`)}), JSON.stringify({ ...context, env, cwd: process.cwd() }));`,
+        `appendFileSync(join(context.projectRoot, 'order.log'), ${JSON.stringify(`${name}\n`)});`,
+        'const emit = (data) => console.log(JSON.stringify({ v: 1, type: "summary", level: "info", message: "done", data }));',
+        `console.log(JSON.stringify({ v: 1, type: "log", level: "info", message: ${JSON.stringify(`hello from ${name}`)} }));`,
+        hook.body,
+      ].join('\n'),
+    );
+  }
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: '@example/app', dependencies }, null, 2));
+  return project;
+}
+
+/** A hook body that writes one route fragment and reports its routes complete. */
+function routeHook(fragment: string, path: string): string {
+  return [
+    "mkdirSync(join(context.projectRoot, '.gen', 'http-routes.d'), { recursive: true });",
+    `writeFileSync(join(context.projectRoot, '.gen', 'http-routes.d', ${JSON.stringify(`${fragment}.json`)}), JSON.stringify({ routes: [{ match: 'exact', path: ${JSON.stringify(path)}, methods: ['GET'], publicEdge: true, provenance: { project: context.projectName, package: '@fake/web', sourceKind: 'typed-api', evidencePath: 'src/main.ts' } }] }));`,
+    `emit({ exports: {}, assets: {}, httpRoutes: ${COMPLETE} });`,
+  ].join('\n');
+}
+
+describe('putnami-generate', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'putnami-generate-'));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  specTest(
+    'writes the route inventory of a project that has no workspace',
+    { ...SPEC, check: 'a-project-without-a-workspace-generates-its-route-inventory' },
+    () => {
+      const project = makeProject(root, { '@fake/web': { body: routeHook('web', '/home') } });
+      const result = run([], project);
+      expect(result.stderr).toContain('1 hook(s)');
+      expect(result.exitCode).toBe(0);
+
+      const committed = readFileSync(join(project, 'schema', 'http-routes.json'), 'utf8');
+      const generated = JSON.parse(readFileSync(join(project, '.gen', 'schema', 'http-routes.json'), 'utf8'));
+      expect(generated.routes.map((route: { path: string }) => route.path)).toEqual(['/home']);
+      expect(generated.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(committed).not.toContain('digest');
+      expect(JSON.parse(committed).routes).toEqual(generated.routes);
+      // The project is its own workspace root.
+      expect(recorded(project, '@fake/web')['workspaceRoot']).toBe(project);
+    },
+  );
+
+  specTest(
+    'hands each hook the context and environment the CLI hands it',
+    { ...SPEC, check: 'each-hook-receives-the-context-the-cli-hands-it' },
+    () => {
+      const project = makeProject(root, { '@fake/web': { body: `emit({ httpRoutes: ${COMPLETE} });` } });
+      const result = run(['--mode', 'serve', '--debug', '--project', project], root);
+      expect(result.exitCode).toBe(0);
+
+      const context = recorded(project, '@fake/web');
+      expect(context).toMatchObject({
+        workspaceRoot: project,
+        projectRoot: project,
+        extensionRoot: join(project, 'node_modules', '@fake', 'web'),
+        outputRoot: join(project, '.gen'),
+        cacheRoot: join(project, '.putnami', 'hooks-cache', '@fake/web'),
+        debug: true,
+        hook: 'preBuild',
+        extension: '@fake/web',
+        projectName: '@example/app',
+        mode: 'serve',
+        cwd: project,
+      });
+      expect(context.env).toEqual({
+        PUTNAMI_PROJECT_ROOT: project,
+        PUTNAMI_WORKSPACE_ROOT: project,
+        PUTNAMI_PREBUILD_CONTEXT: 'true',
+      });
+    },
+  );
+
+  specTest(
+    'takes the workspace root and project name the CLI hands it',
+    { ...SPEC, check: 'each-hook-receives-the-context-the-cli-hands-it' },
+    () => {
+      const project = makeProject(root, { '@fake/web': { body: `emit({ httpRoutes: ${COMPLETE} });` } });
+      const result = run(['--hooks-only', '--jsonl'], project, {
+        PUTNAMI_WORKSPACE_ROOT: root,
+        PUTNAMI_PROJECT_NAME: 'app',
+      });
+      expect(result.exitCode).toBe(0);
+      expect(recorded(project, '@fake/web')).toMatchObject({
+        workspaceRoot: root,
+        projectName: 'app',
+        cacheRoot: join(root, '.putnami', 'hooks-cache', '@fake/web'),
+      });
+    },
+  );
+
+  specTest(
+    'runs the hooks in their declared order, then by name',
+    { ...SPEC, check: 'hooks-run-in-their-declared-order' },
+    () => {
+      const complete = `emit({ httpRoutes: ${COMPLETE} });`;
+      const project = makeProject(root, {
+        '@fake/a-late': { order: 100, body: complete },
+        '@fake/b-early': { body: complete },
+        '@fake/c-early': { order: 0, body: complete },
+      });
+      const result = run(['--jsonl', '--hooks-only'], project);
+      expect(result.exitCode).toBe(0);
+      expect(readFileSync(join(project, 'order.log'), 'utf8')).toBe('@fake/b-early\n@fake/c-early\n@fake/a-late\n');
+
+      const events = result.stdout
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(events.filter((e) => e.type === 'log').map((e) => e.message)).toEqual([
+        'hello from @fake/b-early',
+        'hello from @fake/c-early',
+        'hello from @fake/a-late',
+      ]);
+      const summary = events.at(-1);
+      expect(summary.type).toBe('summary');
+      expect(summary.data).toMatchObject({ hookCount: 3, statuses: ['', '', ''], unavailable: [] });
+    },
+  );
+
+  specTest(
+    'refuses two hooks that report one export at two paths',
+    { ...SPEC, check: 'conflicting-exports-fail-the-run' },
+    () => {
+      const project = makeProject(root, {
+        '@fake/a': { body: `emit({ exports: { loader: '/x/a.ts' }, httpRoutes: ${COMPLETE} });` },
+        '@fake/b': { body: `emit({ exports: { loader: '/x/b.ts' }, httpRoutes: ${COMPLETE} });` },
+      });
+      const result = run(['--jsonl', '--hooks-only'], project);
+      expect(result.exitCode).toBe(1);
+      const error = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}');
+      expect(error).toMatchObject({
+        type: 'error',
+        message: 'hook @fake/b: export "loader" conflicts with another hook (/x/a.ts != /x/b.ts)',
+      });
+    },
+  );
+
+  specTest('names the failed hook and its error', { ...SPEC, check: 'conflicting-exports-fail-the-run' }, () => {
+    const project = makeProject(root, {
+      '@fake/a': {
+        body: 'console.log(JSON.stringify({ v: 1, type: "error", level: "error", message: "boom" })); process.exit(1);',
+      },
+    });
+    const result = run([], project);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('putnami-generate: hook @fake/a: hook exited with code 1: boom');
+  });
+
+  specTest(
+    'keeps the committed inventory when a hook reports its routes unavailable',
+    { ...SPEC, check: 'an-unavailable-route-evaluation-keeps-the-committed-inventory' },
+    () => {
+      const project = makeProject(root, {
+        '@fake/a': { body: routeHook('a', '/new') },
+        '@fake/b': {
+          body: "emit({ httpRoutes: { v: 1, state: 'unavailable', reason: 'the entry point did not load' } });",
+        },
+        '@fake/c': { body: 'emit({});' },
+      });
+      mkdirSync(join(project, 'schema'), { recursive: true });
+      writeFileSync(join(project, 'schema', 'http-routes.json'), 'committed\n');
+
+      const result = run([], project);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('cannot tell which routes the project serves');
+      expect(result.stderr).toContain('hook @fake/b reported its routes unavailable: the entry point did not load');
+      expect(result.stderr).toContain('hook @fake/c reported no route evaluation');
+      expect(readFileSync(join(project, 'schema', 'http-routes.json'), 'utf8')).toBe('committed\n');
+      expect(existsSync(join(project, '.gen', 'schema', 'http-routes.json'))).toBe(false);
+
+      // --hooks-only reports the causes and leaves the decision to its caller.
+      const reported = run(['--jsonl', '--hooks-only'], project);
+      expect(reported.exitCode).toBe(0);
+      const summary = JSON.parse(reported.stdout.trim().split('\n').at(-1) ?? '{}');
+      expect(summary.data.unavailable).toHaveLength(2);
+    },
+  );
+
+  specTest(
+    'removes a committed inventory that no hook produces any more',
+    { ...SPEC, check: 'a-project-without-a-workspace-generates-its-route-inventory' },
+    () => {
+      const project = makeProject(root, { '@fake/a': { body: `emit({ httpRoutes: ${COMPLETE} });` } });
+      mkdirSync(join(project, 'schema'), { recursive: true });
+      writeFileSync(join(project, 'schema', 'http-routes.json'), 'stale\n');
+      mkdirSync(join(project, '.gen', 'infra'), { recursive: true });
+      writeFileSync(join(project, '.gen', 'infra', 'old.json'), '{}');
+
+      expect(run([], project).exitCode).toBe(0);
+      expect(existsSync(join(project, 'schema', 'http-routes.json'))).toBe(false);
+      expect(existsSync(join(project, '.gen', 'infra', 'old.json'))).toBe(false);
+    },
+  );
+
+  specTest('reports a usage error', { ...SPEC, check: 'each-hook-receives-the-context-the-cli-hands-it' }, () => {
+    const result = run(['--mode', 'deploy'], root);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('--mode must be one of build, test, serve');
+  });
+
+  specTest(
+    'generates the committed route inventory of a sample from its package.json and src alone',
+    { ...SPEC, check: 'a-project-without-a-workspace-generates-its-route-inventory' },
+    () => {
+      for (const sample of ['01-hello-world', '03-web']) {
+        const source = join(SAMPLES, sample);
+        const project = join(root, sample);
+        mkdirSync(project);
+        cpSync(join(source, 'package.json'), join(project, 'package.json'));
+        cpSync(join(source, 'src'), join(project, 'src'), { recursive: true });
+        symlinkSync(join(source, 'node_modules'), join(project, 'node_modules'));
+
+        const result = run([], project);
+        expect(result.stderr).toContain('hook(s)');
+        expect(result.exitCode).toBe(0);
+        expect(readFileSync(join(project, 'schema', 'http-routes.json'), 'utf8')).toBe(
+          readFileSync(join(source, 'schema', 'http-routes.json'), 'utf8'),
+        );
+      }
+    },
+    120_000,
+  );
+});
