@@ -1,5 +1,5 @@
 import type { ReservedSqlClient, SqlClient, TransactionSqlClient } from '../sql-client';
-import { type LeasedMember, leaseMember, leaseMemberNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
+import { type LeasedMember, leaseMember, memberLeaserNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
 import {
   beginOn,
   type CapturedQuery,
@@ -11,6 +11,7 @@ import {
   RUN_NOW,
   type RunNow,
   reservedClient,
+  templateCall,
 } from './sql-query';
 
 /**
@@ -251,11 +252,13 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
  * itself. Any other case takes the client's own path (see {@link RunNow}).
  */
 function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): RunNow {
+  // The pool's own leaser, read once: the pool of a client never changes.
+  const leaseNow = memberLeaserNow(physical);
   return (strings, values, settle) => {
-    if (closed()) {
+    if (closed() || leaseNow === undefined) {
       return undefined;
     }
-    const leased = leaseMemberNow(physical, wanted);
+    const leased = leaseNow(wanted);
     if (leased === undefined) {
       return undefined;
     }
@@ -267,7 +270,7 @@ function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): R
     }
     let query: { execute(): unknown; cancel(): unknown };
     try {
-      query = (leased.sql as unknown as (...args: unknown[]) => typeof query)(strings, ...values);
+      query = templateCall(leased.sql, strings, values);
       query.execute();
     } catch (error) {
       leased.release();

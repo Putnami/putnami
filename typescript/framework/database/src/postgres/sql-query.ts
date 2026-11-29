@@ -31,7 +31,7 @@ import type {
 export type DriverSql = SQL;
 
 /** The driver's query object, as far as the client drives it. */
-interface DriverQuery extends PromiseLike<unknown> {
+export interface DriverQuery extends PromiseLike<unknown> {
   execute(): DriverQuery;
   values(): DriverQuery;
   raw(): DriverQuery;
@@ -424,6 +424,29 @@ function logStatement(template: QueryTemplate): void {
   });
 }
 
+/**
+ * Calls the driver's template function `conn` with `strings` then each of
+ * `values` as its arguments, as `conn(strings, ...values)` does: up to four
+ * values are passed one by one, which costs no spread.
+ */
+export function templateCall(conn: unknown, strings: TemplateStringsArray, values: readonly unknown[]): DriverQuery {
+  const call = conn as (...args: unknown[]) => DriverQuery;
+  switch (values.length) {
+    case 0:
+      return call(strings);
+    case 1:
+      return call(strings, values[0]);
+    case 2:
+      return call(strings, values[0], values[1]);
+    case 3:
+      return call(strings, values[0], values[1], values[2]);
+    case 4:
+      return call(strings, values[0], values[1], values[2], values[3]);
+    default:
+      return call(strings, ...values);
+  }
+}
+
 /** A query that captures its template and runs, when first awaited or executed, through its client's dispatch. */
 export class CapturedQuery implements SqlQuery {
   #mode: Mode = 'rows';
@@ -512,8 +535,14 @@ export class CapturedQuery implements SqlQuery {
     let query: DriverQuery;
     switch (template.kind) {
       case 'template': {
-        const values = template.values.map((value) => (value instanceof CapturedQuery ? value.build(conn) : value));
-        query = (conn as unknown as (...args: unknown[]) => DriverQuery)(template.strings, ...values);
+        let values = template.values;
+        for (let i = 0; i < values.length; i++) {
+          if (values[i] instanceof CapturedQuery) {
+            values = values.map((value) => (value instanceof CapturedQuery ? value.build(conn) : value));
+            break;
+          }
+        }
+        query = templateCall(conn, template.strings, values);
         break;
       }
       case 'unsafe':

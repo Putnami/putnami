@@ -9,7 +9,8 @@ import { Column, entityHelper, Key, Repository, Table } from '../src/index';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import { createDriverPool, type LeasedMember, leaseMember, leaseMemberNow } from '../src/postgres/driver-pool';
 import { __setPhysicalPoolFactoryForTests, driverOptions } from '../src/postgres/physical-pool';
-import { asDriverRows, clientRows, isDriverResult } from '../src/postgres/sql-query';
+import { createDatasourceClient } from '../src/postgres/datasource-client';
+import { asDriverRows, clientRows, isDriverResult, runNowOf } from '../src/postgres/sql-query';
 import { compiledFind } from '../src/repository/find-statement';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory, poolClientNow, withTransaction } from '../src/transaction';
@@ -153,6 +154,12 @@ function memberIsFree(): boolean {
   }
   lease.release();
   return true;
+}
+
+function memberIsFreeOf(own: SQL): boolean {
+  const lease = leaseMemberNow(own);
+  lease?.release();
+  return lease !== undefined;
 }
 
 beforeEach(() => {
@@ -806,6 +813,43 @@ describe('leaseMemberNow', () => {
     await own.end();
     expect(leaseMemberNow(own, 'app')).toBeUndefined();
     expect(leaseMemberNow((() => undefined) as unknown as SQL, 'app')).toBeUndefined();
+  });
+});
+
+describe('a statement sent at once that the client does not send itself', () => {
+  const settle = {
+    result: () => {
+      throw new Error('settled a statement that was not sent');
+    },
+    error: () => {
+      throw new Error('settled a statement that was not sent');
+    },
+  };
+  const strings = Object.assign(['SELECT 1'], { raw: ['SELECT 1'] }) as unknown as TemplateStringsArray;
+
+  it('returns undefined and sends nothing on a closed client, so the caller takes the client path', async () => {
+    const own = createDriverPool({ max: 1 }, fakeMember);
+    const client = createDatasourceClient(own, { datasource: 'ds', searchPath: undefined, onEnd: async () => {} });
+    const runNow = runNowOf(client);
+    expect(runNow).toBeDefined();
+    expect(runNow?.(strings, [], settle)).toBeUndefined();
+    expect(memberIsFreeOf(own)).toBe(true);
+
+    await client.end();
+    sent = [];
+    expect(runNow?.(strings, [], settle)).toBeUndefined();
+    expect(sent).toEqual([]);
+    expect(memberIsFreeOf(own)).toBe(true);
+    await own.end();
+  });
+
+  it('returns undefined on a client whose physical pool is not a driver pool, which has no member to lease', () => {
+    const foreign = Object.assign(fakeMember(), { reserve: async () => fakeMember() });
+    const client = createDatasourceClient(foreign, { datasource: 'ds', searchPath: undefined, onEnd: async () => {} });
+    const runNow = runNowOf(client);
+    expect(runNow).toBeDefined();
+    expect(runNow?.(strings, [], settle)).toBeUndefined();
+    expect(sent).toEqual([]);
   });
 });
 

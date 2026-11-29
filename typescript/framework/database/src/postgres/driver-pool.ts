@@ -103,8 +103,16 @@ export function leaseMember(pool: SQL, searchPath?: string): LeasedMember | Prom
  * waits.
  */
 export function leaseMemberNow(pool: SQL, searchPath?: string): LeasedMember | undefined {
-  const lease = (pool as unknown as { [LEASE_NOW]?: (searchPath?: string) => LeasedMember | undefined })[LEASE_NOW];
-  return lease?.(searchPath);
+  return memberLeaserNow(pool)?.(searchPath);
+}
+
+/**
+ * memberLeaserNow returns what {@link leaseMemberNow} calls on `pool`, read
+ * once, so a caller that leases from one pool again and again looks it up
+ * once; undefined when `pool` is not a pool {@link createDriverPool} built.
+ */
+export function memberLeaserNow(pool: SQL): ((searchPath?: string) => LeasedMember | undefined) | undefined {
+  return (pool as unknown as { [LEASE_NOW]?: (searchPath?: string) => LeasedMember | undefined })[LEASE_NOW];
 }
 
 /** The lower bound of the lifetime a member draws when the configuration sets none, in seconds. */
@@ -142,10 +150,30 @@ interface Waiter {
   reject(reason: unknown): void;
 }
 
-/** A member handed to one operation, and whether that operation shares it. */
-interface Grant {
-  readonly member: Member;
-  readonly shared: boolean;
+/**
+ * A member handed to one operation, and whether that operation shares it: the
+ * lease the operation holds, released once. One object per lease: no closure.
+ */
+class Grant implements LeasedMember {
+  readonly sql: SQL;
+  readonly session: MemberSession;
+  private released = false;
+
+  constructor(
+    private readonly set: MemberSet,
+    readonly member: Member,
+    readonly shared: boolean,
+  ) {
+    this.sql = member.sql;
+    this.session = member.session;
+  }
+
+  release(): void {
+    if (!this.released) {
+      this.released = true;
+      this.set.release(this);
+    }
+  }
 }
 
 /**
@@ -222,9 +250,7 @@ class MemberSet {
    * a new one while the pool holds fewer than `max`. An idle member past its
    * lifetime retires instead.
    */
-  private takeIdle(searchPath: string | undefined): Member | undefined {
-    // The clock is read only when there is an idle member to check.
-    const at = this.free.length > 0 ? this.now() : 0;
+  private takeIdle(searchPath: string | undefined, at: number): Member | undefined {
     for (let i = this.free.length - 1; i >= 0; i--) {
       const member = this.free[i] as Member;
       if (at >= member.retiresAt) {
@@ -244,8 +270,7 @@ class MemberSet {
    * operation may join: within its lifetime, and with a statement finished,
    * or sharing begun, less than {@link SHARED_STALL_MS} ago.
    */
-  private takeShared(searchPath: string): Member | undefined {
-    const at = this.now();
+  private takeShared(searchPath: string, at: number): Member | undefined {
     let best: Member | undefined;
     for (const member of this.members) {
       if (member.exclusive || member.shared === 0 || member.session.searchPath !== searchPath) continue;
@@ -255,15 +280,21 @@ class MemberSet {
     return best;
   }
 
-  /** Hands `member`, which no operation uses, to one operation: shared when its session holds the path, else alone. */
-  private grant(member: Member, searchPath: string | undefined): Grant {
+  /**
+   * Hands `member`, which no operation uses, to one operation: shared when its
+   * session holds the path, else alone. `at` is the pool clock read in this
+   * turn, or undefined when none was. The `this.now()` fallback is defensive:
+   * with today's callers it never runs, as a member opened in the same turn
+   * is never shared, so every sharing grant comes with a clock reading.
+   */
+  private grant(member: Member, searchPath: string | undefined, at: number | undefined): Grant {
     if (searchPath !== undefined && member.session.searchPath === searchPath) {
-      if (member.shared === 0) member.progressAt = this.now();
+      if (member.shared === 0) member.progressAt = at ?? this.now();
       member.shared++;
-      return { member, shared: true };
+      return new Grant(this, member, true);
     }
     member.exclusive = true;
-    return { member, shared: false };
+    return new Grant(this, member, false);
   }
 
   /**
@@ -274,9 +305,9 @@ class MemberSet {
    * an even share of the waiting operations per member. Without a waiter, it
    * goes back to the idle list.
    */
-  private settle(member: Member): void {
+  private settle(member: Member, at: number): void {
     let next = member;
-    if (this.now() >= member.retiresAt) {
+    if (at >= member.retiresAt) {
       this.retire(member);
       if (this.waiters.length === 0 || this.members.length >= this.max) return;
       next = this.create();
@@ -286,12 +317,12 @@ class MemberSet {
       this.free.push(next);
       return;
     }
-    const first = this.grant(next, waiter.searchPath);
+    const first = this.grant(next, waiter.searchPath, at);
     waiter.resolve(first);
     if (!first.shared) return;
     const share = Math.ceil((this.waiters.length + 1) / Math.max(1, this.members.length));
     while (next.shared < share && this.waiters[0]?.searchPath === next.session.searchPath) {
-      (this.waiters.shift() as Waiter).resolve(this.grant(next, next.session.searchPath as string));
+      (this.waiters.shift() as Waiter).resolve(this.grant(next, next.session.searchPath as string, at));
     }
   }
 
@@ -316,27 +347,32 @@ class MemberSet {
   /** What {@link lease} grants at once, or undefined, with nothing queued, where it would wait. */
   leaseNow(searchPath: string | undefined): Grant | undefined {
     if (this.waiters.length > 0) return undefined;
-    const idle = this.takeIdle(searchPath);
-    if (idle) return this.grant(idle, searchPath);
+    // One clock read per lease, and only when an idle member's lifetime is
+    // to be checked or a shared member's progress: a new member needs none.
+    const at = this.free.length > 0 ? this.now() : undefined;
+    const idle = this.takeIdle(searchPath, at ?? 0);
+    if (idle) return this.grant(idle, searchPath, at);
     if (searchPath !== undefined) {
-      const busy = this.takeShared(searchPath);
+      const busy = this.takeShared(searchPath, at ?? this.now());
       if (busy) {
         busy.shared++;
-        return { member: busy, shared: true };
+        return new Grant(this, busy, true);
       }
     }
     return undefined;
   }
 
-  /** Gives back what one operation held. */
-  release({ member, shared }: Grant): void {
-    if (shared) {
+  /** Gives back what one operation held; the pool clock is read once. */
+  release(grant: Grant): void {
+    const member = grant.member;
+    const at = this.now();
+    if (grant.shared) {
       member.shared--;
-      member.progressAt = this.now();
-      if (member.shared === 0 && !member.exclusive) this.settle(member);
+      member.progressAt = at;
+      if (member.shared === 0 && !member.exclusive) this.settle(member, at);
     } else {
       member.exclusive = false;
-      this.settle(member);
+      this.settle(member, at);
     }
   }
 
@@ -427,34 +463,18 @@ export function createDriverPool(
     }
   };
 
-  const leased = (granted: Grant): LeasedMember => {
-    let released = false;
-    return {
-      sql: granted.member.sql,
-      session: granted.member.session,
-      release: () => {
-        if (!released) {
-          released = true;
-          set.release(granted);
-        }
-      },
-    };
-  };
-
   /** A member for one operation: at once when one is free or shareable, else once one is given back. */
   const leaseForOperation = (searchPath?: string): LeasedMember | Promise<LeasedMember> => {
     if (ending) {
       return Promise.reject(poolClosedError());
     }
-    const granted = set.lease(searchPath);
-    return granted instanceof Promise ? granted.then(leased) : leased(granted);
+    return set.lease(searchPath);
   };
 
   /** A member for one operation when one is free or shareable now; undefined, with nothing queued, otherwise. */
   const leaseNow = (searchPath?: string): LeasedMember | undefined => {
     if (ending) return undefined;
-    const granted = set.leaseNow(searchPath);
-    return granted === undefined ? undefined : leased(granted);
+    return set.leaseNow(searchPath);
   };
 
   const helpers = (): SQL => {
