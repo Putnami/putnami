@@ -53,6 +53,38 @@ describe('a start without generated routes', () => {
   );
 
   specTest(
+    'prepare() succeeds on a scanned API folder without its generated loader',
+    { ...SPEC, check: 'prepare-without-a-generated-loader-succeeds' },
+    async () => {
+      // prepare() alone is the migration CLI path: it serves no route.
+      const root = project();
+      const scanPath = join(root, 'src', 'api');
+      mkdirSync(scanPath, { recursive: true });
+      writeFileSync(join(scanPath, 'get.ts'), 'export default () => ({ ok: true });\n');
+      const app = application()
+        .use(http({ port: 0 }))
+        .use(api({ scanPath }));
+      await app.prepare();
+    },
+  );
+
+  specTest(
+    'starts when the API folder holds no route file',
+    { ...SPEC, check: 'a-route-folder-without-route-files-starts' },
+    async () => {
+      const root = project();
+      const scanPath = join(root, 'src', 'api');
+      mkdirSync(join(scanPath, 'shared'), { recursive: true });
+      writeFileSync(join(scanPath, 'shared', 'schema.ts'), 'export const x = 1;\n');
+      const app = application()
+        .use(http({ port: 0 }))
+        .use(api({ scanPath }));
+      await app.start();
+      await app.stop();
+    },
+  );
+
+  specTest(
     'an application whose route folder does not exist starts',
     { ...SPEC, check: 'an-application-without-a-route-folder-starts' },
     async () => {

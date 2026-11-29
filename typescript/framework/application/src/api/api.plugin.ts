@@ -29,7 +29,7 @@ import { ApiConfig, type ApiConfigExtras } from './api.config';
 import { applyPrefix } from './api.utils';
 import { generateApiLoader, resolveApiModule } from './api-codegen';
 import { generatedLoaderKey, generatedLoaderSlot } from '../bundled/loader-slot';
-import { MissingGeneratedRoutesError } from '../bundled/missing-routes';
+import { API_ROUTE_FILES, holdsRouteFile, MissingGeneratedRoutesError } from '../bundled/missing-routes';
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
 import type { DiscoveredRoute } from './discovered-route.type';
 import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
@@ -104,6 +104,7 @@ export class ApiPlugin implements Plugin {
   private readonly _streamDefs = new Map<string, StreamEndpointDefinition>();
   private readonly _globalThrows: ResponseMeta[] = [];
   private _moduleSecurity?: SecurityOptions;
+  private _missingLoader?: MissingGeneratedRoutesError;
   private readonly _clientContract?: ClientServiceContract;
 
   constructor(
@@ -743,6 +744,11 @@ export class ApiPlugin implements Plugin {
     });
   }
 
+  /** Fails a start whose scanned routes have no generated loader (see warmup()). */
+  start(): void {
+    if (this._missingLoader) throw this._missingLoader;
+  }
+
   /**
    * Warmup: get HttpPlugin reference and load generated routes.
    */
@@ -777,11 +783,14 @@ export class ApiPlugin implements Plugin {
         ? await resolveApiModule(this.preloadedModule, this.apiLoaderPath, this._scanPath, this.loaderKey(app))
         : undefined;
 
-    // A route folder that exists with no loader for it would start and answer
-    // none of its routes: fail now and name the command that writes the loader.
-    if (!routeLoaders && this._scanPath && this.apiLoaderPath && fileExists(this._scanPath)) {
-      throw new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath);
-    }
+    // A route folder whose routes have no loader would start and answer none
+    // of them: start() fails and names the command that writes the loader.
+    // warmup() only records it, since prepare() alone (the migration CLI)
+    // serves no route.
+    this._missingLoader =
+      !routeLoaders && this._scanPath && this.apiLoaderPath && holdsRouteFile(this._scanPath, API_ROUTE_FILES)
+        ? new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath)
+        : undefined;
 
     if (routeLoaders) {
       for (const loadedPlugin of Object.values(routeLoaders)) {

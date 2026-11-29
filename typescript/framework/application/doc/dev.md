@@ -26,26 +26,36 @@ It runs at dev time only. A production request never reaches it.
 
 ## What it does
 
-1. Runs the generate step in `serve` mode, as `putnami serve` does.
+1. Watches `src/`, then runs the generate step in `serve` mode, as
+   `putnami serve` does.
 2. Serves the project's serve entry in a child Bun process,
    `bun run --no-orphans --port=<port> <entry>`, with `NODE_ENV=development`
-   (unless set), `PORT` and `PUTNAMI_PROJECT_ROOT`.
-3. Watches `src/`. A change waits 10 ms for the changes saved with it. A
-   change saved while a cycle runs runs one more cycle afterwards.
+   (unless set), `PORT` and `PUTNAMI_PROJECT_ROOT`. A cycle reports the server
+   started once it accepts connections on the port; a server that exits first,
+   a port another process holds, or no listener within 60 seconds is reported
+   instead.
+3. A change waits 10 ms for the changes saved with it. A change saved while a
+   cycle runs runs one more cycle afterwards. Editor scratch files (Vim swap
+   and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes, `.tmp`)
+   are ignored.
 4. When the change adds, removes or renames a file under `src/`, which changes
    what the generate step scans, the step runs again while the server keeps
    serving; once it succeeds, the server restarts. When it fails, it prints
    the error and the server keeps serving the previous build.
 5. Any other change restarts the server at once, on the generated files it
-   has. The generate step then runs, and the server restarts once more only
-   when the step changed a file under `.gen/`, such as the route inventory or
-   a client bundle. The step is deterministic, so an edit that changes no
-   generated file costs one restart. When it fails, the next change runs the
-   step first again.
-6. A server that exits on its own starts again after the next change.
+   has. Once the server listens, the generate step runs, and the server
+   restarts once more only when the step changed a file under `.gen/`, such as
+   the route inventory or a client bundle. The step is deterministic, so an
+   edit that changes no generated file costs one restart. When it fails, the
+   next change runs the step first again.
+6. A restart stops the server with SIGTERM and kills it after 300 ms: a dev
+   restart does not wait for open streams to drain. A server that exits on its
+   own starts again after the next change, and a cycle that fails for any
+   other reason is printed while the command keeps watching.
 
-The serve entry is the `./serve` export of `package.json` (a path, or a
-condition map read as `bun`, `import`, then `default`), else `src/serve.ts`.
+The serve entry is the one `putnami serve` serves: the `./serve` export of
+`package.json`, a path or a condition map read as `default`, then `bun`, then
+`node`. It needs Bun 1.4 or later, for `--no-orphans`.
 
 ## Options
 
@@ -58,14 +68,17 @@ condition map read as `bun`, `import`, then `default`), else `src/serve.ts`.
 | `-h`, `--help` | Show the help. |
 
 It exits with 0 on SIGINT or SIGTERM, after it stopped the server, 1 when the
-project has no serve entry, and 2 on a usage error.
+project has no serve entry or the Bun is older than 1.4, and 2 on a usage
+error. A stop waits for a generate step that runs to end.
 
 ## A start without generated routes
 
 A scanned `api()` or `react()` route folder needs its generated loader under
-`.gen/`. When the folder exists and neither a preloaded module, a registered
-loader (a packaged workload) nor the generated loader is there, `start()` fails
-with `MissingGeneratedRoutesError`, whose message names the command that
-writes the loader, `bun run putnami-generate`, instead of serving none of
-those routes. `putnami serve`, `putnami build` and `putnami-dev` run the
-generate step first, so they never meet it.
+`.gen/`. When the folder holds a route file (a `get.ts`, `route.ts` and the
+like, or a `page.tsx` or `layout.tsx`) and neither a preloaded module, a
+registered loader (a packaged workload) nor the generated loader is there,
+`start()` fails with `MissingGeneratedRoutesError`, whose message names the
+command that writes the loader, `bun run putnami-generate`, instead of serving
+none of those routes. `prepare()` alone, which the migration command runs,
+serves no route and does not fail. `putnami serve`, `putnami build` and
+`putnami-dev` run the generate step first, so they never meet it.

@@ -21,8 +21,7 @@ Usage:
 Options:
   --project <dir>   Project directory (default: the working directory)
   --port <n>        Port to serve on (default: PORT, else 3000)
-  --entry <file>    Serve entry (default: the "./serve" export of package.json,
-                    else src/serve.ts)
+  --entry <file>    Serve entry (default: the "./serve" export of package.json)
   --debug           Pass debug to every hook and print its debug logs
   -h, --help        Show this help
 `;

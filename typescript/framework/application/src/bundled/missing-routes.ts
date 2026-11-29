@@ -1,4 +1,5 @@
-import { getProjectRoot, relativePath } from '@putnami/utils';
+import { Glob } from 'bun';
+import { fileExists, getProjectRoot, relativePath } from '@putnami/utils';
 
 /** The command that writes a project's generated route loaders without the Putnami CLI. */
 export const GENERATE_COMMAND = 'bun run putnami-generate';
@@ -24,4 +25,16 @@ export class MissingGeneratedRoutesError extends Error {
         `run \`${GENERATE_COMMAND}\` in the project, or serve it with \`bun run putnami-dev\` or \`putnami serve\`, then start again`,
     );
   }
+}
+
+/** The files a scanned API folder registers routes from. */
+export const API_ROUTE_FILES = '**/{get,post,put,patch,delete,route,ws}.ts';
+/** The files a scanned page folder registers routes from. */
+export const PAGE_ROUTE_FILES = '**/{page,layout}.tsx';
+
+/** Whether `dir` exists and holds at least one file `pattern` matches. */
+export function holdsRouteFile(dir: string, pattern: string): boolean {
+  if (!fileExists(dir)) return false;
+  for (const _ of new Glob(pattern).scanSync(dir)) return true;
+  return false;
 }
