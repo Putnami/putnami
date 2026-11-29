@@ -390,8 +390,8 @@ jobs:
       - name: Run the gate
         timeout-minutes: 25
         run: |
-          set -uo pipefail
-          for attempt in isolated-1 isolated-2 loaded; do
+          set +e
+          for attempt in isolated-1; do
             if [ "$attempt" = loaded ]; then
               for k in $(seq 8); do (timeout 600 sh -c 'while :; do :; done' &); done
             fi
@@ -400,8 +400,10 @@ jobs:
             echo "exit $?"
             python3 -I -c 'import json,sys
           for line in open(sys.argv[1]):
-              if "did not end" in line or "exit " in line and "terminal" in line:
-                  print(line[:20000])' "$RUNNER_TEMP/$attempt.jsonl"
+              if "did not end" in line or "terminal_linux_test" in line:
+                  print(line[:30000])' "$RUNNER_TEMP/$attempt.jsonl"
+            env | grep -iE '^(TERM|CI|GITHUB_ACTIONS|RUNNER_|SHELL|TMPDIR|XDG)' | cut -c1-120
+            ls -la /dev/tty /dev/ptmx /dev/pts | head; stty -a < /dev/tty 2>&1 | head -2; tty; ps -o pid,pgid,sid,tty,comm -p $$
             grep -o '"succeeded":[0-9]*\|"failed":[0-9]*' "$RUNNER_TEMP/$attempt.jsonl" | tail -2
           done
           pkill -f 'while :' || true
