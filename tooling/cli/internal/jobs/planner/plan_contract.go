@@ -44,6 +44,41 @@ func validatePlanContract(planned []*jobmodel.ScheduledJob, ws *workspace.Worksp
 	if lines := conflictingEffectLines(planned, maxDAGDiagnosticLines); len(lines) > 0 {
 		return fmt.Errorf("plan contains conflicting task effects:\n%s", strings.Join(lines, "\n"))
 	}
+	// A task that writes source-fixes fixes its project's sources in place, and
+	// the run's readers of those sources run after it: it must write the
+	// sources it fixes, and never reach outside the workspace, or a publish
+	// would run ahead of the run's checks. The resource is write-only: a task
+	// that read it would wait for the fixers it orders after itself, a cycle.
+	var fixes []string
+	for _, job := range planned {
+		for _, ref := range job.JobDef.Reads {
+			if ref.ID == extension.ResourceIDSourceFixes {
+				fixes = append(fixes, fmt.Sprintf("  %s reads %q, which is write-only: a task that reads the fixed sources reads %q", job.Key(), extension.ResourceIDSourceFixes, extension.ResourceIDSources))
+				break
+			}
+		}
+		var fixesSources, writesSources bool
+		for _, ref := range job.JobDef.Writes {
+			fixesSources = fixesSources || ref.ID == extension.ResourceIDSourceFixes
+			writesSources = writesSources || (ref.ID == extension.ResourceIDSources && ref.EffectiveScope() != extension.ResourceScopeWorkspace)
+		}
+		if !fixesSources {
+			continue
+		}
+		if !writesSources {
+			fixes = append(fixes, fmt.Sprintf("  %s writes %q without the project-scoped %q it fixes", job.Key(), extension.ResourceIDSourceFixes, extension.ResourceIDSources))
+		}
+		if declaration := jobmodel.TaskDeclarationOf(job); declaration != nil {
+			for _, effect := range sortedEffects(declaration.Effects) {
+				if effect == extension.EffectCloud || effect == extension.EffectRegistry {
+					fixes = append(fixes, fmt.Sprintf("  %s writes %q and declares the %q effect; a task that fixes sources in place reaches nothing outside the workspace", job.Key(), extension.ResourceIDSourceFixes, effect))
+				}
+			}
+		}
+	}
+	if len(fixes) > 0 {
+		return fmt.Errorf("plan contains invalid source fixers:\n%s", strings.Join(fixes, "\n"))
+	}
 	return nil
 }
 

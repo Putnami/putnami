@@ -279,7 +279,7 @@ func TestBiomeCommands_SkipBiomeWhenEveryFileIsNested(t *testing.T) {
 		run  func() (parse.BiomeReport, bool, error)
 	}{
 		{"format", func() (parse.BiomeReport, bool, error) { return Format("biome", app, config, true) }},
-		{"lint", func() (parse.BiomeReport, bool, error) { return Check("biome", app, config, true, 0, "") }},
+		{"lint", func() (parse.BiomeReport, bool, error) { return Check("biome", app, config, true, false, 0, "") }},
 		{"combined", func() (parse.BiomeReport, bool, error) { return CheckAll("biome", app, config, 0, "") }},
 	}
 	for _, command := range commands {
@@ -337,7 +337,7 @@ func TestBiomeCommands_NeverRewriteANestedProject(t *testing.T) {
 			return err
 		}},
 		{"lint", appOwnFiles, func(bin, workspace string) error {
-			_, _, err := Check(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), true, 0, "")
+			_, _, err := Check(bin, filepath.Join(workspace, "app"), filepath.Join(workspace, "biome.json"), true, false, 0, "")
 			return err
 		}},
 		{"combined", appOwnFiles, func(bin, workspace string) error {
@@ -351,7 +351,7 @@ func TestBiomeCommands_NeverRewriteANestedProject(t *testing.T) {
 		}},
 		{"batch lint", batchOwnFiles, func(bin, workspace string) error {
 			projects := []string{filepath.Join(workspace, "app"), filepath.Join(workspace, "lib")}
-			_, _, err := CheckProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), true, -1, "")
+			_, _, err := CheckProjects(bin, projects, workspace, filepath.Join(workspace, "biome.json"), true, false, -1, "")
 			return err
 		}},
 		{"batch combined", batchOwnFiles, func(bin, workspace string) error {

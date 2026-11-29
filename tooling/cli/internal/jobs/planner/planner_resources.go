@@ -2,6 +2,7 @@ package planner
 
 import (
 	"sort"
+	"strings"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -78,15 +79,16 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 	}
 
 	type group struct {
+		resource  string
 		writers   map[string]bool
 		followers map[string][]string
 		readers   []string
 	}
 	groups := make(map[string]*group)
-	ensure := func(ck string) *group {
+	ensure := func(ck, resource string) *group {
 		g := groups[ck]
 		if g == nil {
-			g = &group{writers: make(map[string]bool), followers: make(map[string][]string)}
+			g = &group{resource: resource, writers: make(map[string]bool), followers: make(map[string][]string)}
 			groups[ck] = g
 		}
 		return g
@@ -107,10 +109,16 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 	projectGroups := make(map[string][]string)
 	type spanningRead struct{ job, resource string }
 	var spanning []spanningRead
+	// fixers holds the jobs that fix their project's sources in place: a
+	// formatter or a lint fix, which writes the source-fixes resource.
+	fixers := make(map[string]bool)
 	for _, job := range jobs {
 		key := job.Key()
 		written := make(map[string]bool)
 		for _, ref := range job.JobDef.Writes {
+			if ref.ID == extension.ResourceIDSourceFixes && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
+				fixers[key] = true
+			}
 			ck := ResourceConflictKey(job.Project.ID, ref)
 			if written[ck] {
 				continue
@@ -120,14 +128,20 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 				projectGroups[ref.ID] = append(projectGroups[ref.ID], ck)
 			}
 			if leader, ok := leaders[key]; ok {
-				ensure(ck).followers[leader] = append(ensure(ck).followers[leader], key)
+				ensure(ck, ref.ID).followers[leader] = append(ensure(ck, ref.ID).followers[leader], key)
 				continue
 			}
-			ensure(ck).writers[key] = true
+			ensure(ck, ref.ID).writers[key] = true
 		}
 		for _, ref := range job.JobDef.Reads {
 			ck := ResourceConflictKey(job.Project.ID, ref)
 			if written[ck] {
+				continue
+			}
+			// source-fixes is write-only: a read of it would wait for the fixers
+			// that the run's source readers already wait behind, a cycle, and
+			// validatePlanContract refuses it naming the task instead.
+			if ref.ID == extension.ResourceIDSourceFixes {
 				continue
 			}
 			if ref.EffectiveScope() != extension.ResourceScopeWorkspace && len(job.SelectedProjects) > 0 {
@@ -137,7 +151,7 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 			if groups[ck] == nil && ref.EffectiveScope() != extension.ResourceScopeWorkspace {
 				projectGroups[ref.ID] = append(projectGroups[ref.ID], ck)
 			}
-			g := ensure(ck)
+			g := ensure(ck, ref.ID)
 			g.readers = append(g.readers, key)
 		}
 	}
@@ -188,7 +202,8 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 
 		// Assign each reader to the writer block it derives from: the writer with
 		// the highest topological position among its functional ancestors. Readers
-		// with no writer ancestor read the pre-existing tree (epoch zero).
+		// with no writer ancestor read the pre-existing tree (epoch zero), except
+		// the readers of the source tree, which read it as its rewriters leave it.
 		blockReaders := make(map[string][]string)
 		var epochZeroReaders []string
 		for _, r := range g.readers {
@@ -197,6 +212,42 @@ func serializeWriteResources(jobs []*jobmodel.ScheduledJob, leaders map[string]s
 			} else {
 				epochZeroReaders = append(epochZeroReaders, r)
 			}
+		}
+		// The readers of a project's source tree that derive from no writer run
+		// after the writers that fix it in place, a lint fix or a formatter
+		// (the writers of source-fixes), so one run checks the tree it leaves:
+		// read before a fix, a type check or a test passes on files the run
+		// then changes, and the run reports a success the tree it leaves does
+		// not hold. Such a reader joins the block of the last writer of the
+		// leading run of fixers that do not derive from it. A writer that waits
+		// for it, such as a fix that runs after the client generation it
+		// depends on, must still find it done, and a writer that does not fix
+		// the sources in place, such as a publish that records its config,
+		// keeps the reader before it, as do the writers after it. The reader
+		// derives from none of those fixers, so a direct edge orders it after
+		// each, and a pass that later removes one of them leaves it ordered.
+		// Only a project's own sources are ordered so: a workspace-scoped
+		// resource of the same id keeps its readers before its writers.
+		if g.resource == extension.ResourceIDSources && strings.HasPrefix(ck, "proj::") {
+			var before []string
+			for _, r := range epochZeroReaders {
+				block := -1
+				for i, w := range writerKeys {
+					if !fixers[w] || functionallyReaches(w, r, functionalDeps) {
+						break
+					}
+					block = i
+				}
+				if block < 0 {
+					before = append(before, r)
+					continue
+				}
+				blockReaders[writerKeys[block]] = append(blockReaders[writerKeys[block]], r)
+				for _, w := range writerKeys[:block+1] {
+					addEdge(w, r)
+				}
+			}
+			epochZeroReaders = before
 		}
 
 		// Serialize the blocks. Each writer waits directly for every access

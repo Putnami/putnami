@@ -142,7 +142,7 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 	configPath := resolveBiomeConfigFn(projectPath, ctx.WorkspaceRoot, ctx.Extension.Root)
 
 	emit.PhaseStart("lint")
-	report, ok, err := lint.Check(biomeBin, projectPath, configPath, fix, maxDiagnostics, diagnosticLevel)
+	report, ok, err := lint.Check(biomeBin, projectPath, configPath, fix, unsafeFixes(ctx.Params), maxDiagnostics, diagnosticLevel)
 	if err != nil {
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
@@ -197,4 +197,14 @@ func join(parts []string, sep string) string {
 		result += p
 	}
 	return result
+}
+
+// unsafeFixesParam is the lint flag that lets the writing pass apply Biome's
+// unsafe fixes as well as its safe ones.
+const unsafeFixesParam = "unsafe-fixes"
+
+// unsafeFixes reports whether the lint applies Biome's unsafe fixes. They can
+// change what the code means, so they apply only when asked for.
+func unsafeFixes(params pctx.Params) bool {
+	return params.Bool(unsafeFixesParam, false, "unsafeFixes")
 }

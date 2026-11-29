@@ -1666,6 +1666,15 @@ func TestOnlyTheGolangciFixTaskMutatesSources(t *testing.T) {
 			t.Errorf("task %q mutatesSources = %t but sources write resource = %t; the two must agree",
 				name, mutates, declaresSourceWrite(task))
 		}
+		// The fix rewrites the sources in place: it writes source-fixes, so in
+		// one run the tasks that read the sources run after it and check the
+		// tree it leaves.
+		fixes := slices.ContainsFunc(task.Writes, func(ref proto.ResourceRef) bool {
+			return ref.ID == proto.ResourceIDSourceFixes && ref.EffectiveScope() == proto.ResourceScopeProject
+		})
+		if fixes != fixTasks[name] {
+			t.Errorf("task %q writes source-fixes = %t, want %t", name, fixes, fixTasks[name])
+		}
 	}
 
 	// The pipeline is what makes the split real: each lint task must be gated on

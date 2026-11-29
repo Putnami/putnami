@@ -892,12 +892,15 @@ func (s *Scheduler) finalizeExecutedJob(
 	s.invalidateWritten(cachekey.DeclaredOutputPaths(s.outputRoots(), job, result))
 
 	// A task that may have rewritten the worktree's sources invalidates the
-	// memoized input digests for every later job. When caching is active,
-	// recompute its keyed project-source digest: only unchanged source bytes
-	// prove that a stored green verdict can be reused without skipping edits.
-	if result.Status == "success" && cachekey.RewritesSourceTree(job) && s.cache != nil {
+	// memoized input digests for every later job, whatever its verdict: a fix
+	// that wrote some files and then failed still moved them, and the readers
+	// the planner orders after it must key the bytes it left. When caching is
+	// active and it succeeded, recompute its keyed project-source digest: only
+	// unchanged source bytes prove that a stored green verdict can be reused
+	// without skipping edits.
+	if cachekey.RewritesSourceTree(job) && s.cache != nil {
 		s.invalidateEverything()
-		if cacheEnabled && cacheHash != "" {
+		if result.Status == "success" && cacheEnabled && cacheHash != "" {
 			afterSourceHash, err := sourceInputDigest(s.ws, job, s.commandParams, s.cache)
 			result.SourceMutated = sourceInputHash == "" || err != nil ||
 				afterSourceHash == "" || afterSourceHash != sourceInputHash

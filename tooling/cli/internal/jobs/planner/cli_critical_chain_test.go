@@ -15,10 +15,11 @@ import (
 // TestCLIValidationLintStaysOffTheTestCriticalChain plans the real CLI project
 // against the real Go extension manifest. The CLI suite is the clean build's
 // long pole, so its default validation cadence deliberately selects the
-// read-only golangci task: a source writer would add test~test as a serialize
-// predecessor and put the full lint tail behind the suite again.
+// read-only golangci task: a source writer runs before the tasks that read
+// the sources, so it would put the lint fix in front of the suite again.
 //
-// An explicit --fix remains authoritative. That second arm is load-bearing:
+// An explicit --fix remains authoritative, and the suite then tests the tree
+// the fix leaves. That second arm is load-bearing:
 // the project default is a cadence choice, not removal of the supported source
 // mutation path.
 func TestCLIValidationLintStaysOffTheTestCriticalChain(t *testing.T) {
@@ -50,8 +51,11 @@ func TestCLIValidationLintStaysOffTheTestCriticalChain(t *testing.T) {
 	if !hasResource(fixJob.JobDef.Writes, extension.ResourceIDSources) {
 		t.Fatalf("explicit --fix task does not declare its project source write: %v", fixJob.JobDef.Writes)
 	}
-	if !containsStr(fixJob.SerializeAfter, fixTestJob.Key()) {
-		t.Fatalf("explicit --fix task serializeAfter = %v, want test reader %s", fixJob.SerializeAfter, fixTestJob.Key())
+	if !containsStr(fixTestJob.SerializeAfter, fixJob.Key()) {
+		t.Fatalf("test reader serializeAfter = %v, want the explicit --fix task %s, so the run tests the tree the fix leaves", fixTestJob.SerializeAfter, fixJob.Key())
+	}
+	if containsStr(fixJob.SerializeAfter, fixTestJob.Key()) {
+		t.Fatalf("explicit --fix task waits for the test reader: %v", fixJob.SerializeAfter)
 	}
 }
 

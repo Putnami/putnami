@@ -176,7 +176,7 @@ func TestBiomeCommandsBindPutnamiCPUBudgetToRayon(t *testing.T) {
 		run  func(string, string) error
 	}{
 		{name: "check", run: func(bin, project string) error {
-			_, _, err := Check(bin, project, "/config", false, 0, "")
+			_, _, err := Check(bin, project, "/config", false, false, 0, "")
 			return err
 		}},
 		{name: "combined check", run: func(bin, project string) error {
@@ -249,7 +249,7 @@ func TestCheck_Success(t *testing.T) {
 	biomeBin := mockBiome(t)
 	projectDir := t.TempDir()
 
-	report, success, err := Check(biomeBin, projectDir, "/config", false, 0, "")
+	report, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestCheck_WithFixFlag(t *testing.T) {
 	biomeBin := mockBiome(t)
 	projectDir := t.TempDir()
 
-	_, success, err := Check(biomeBin, projectDir, "/config", true, 0, "")
+	_, success, err := Check(biomeBin, projectDir, "/config", true, false, 0, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -274,11 +274,50 @@ func TestCheck_WithFixFlag(t *testing.T) {
 	}
 }
 
+// checkArgs runs Check and returns the arguments Biome got.
+func checkArgs(t *testing.T, fix, unsafe bool) []string {
+	t.Helper()
+	var got []string
+	restore := SetExecRunForTesting(func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {
+		got = args
+		return &exec.Result{Success: true, ExitCode: 0, Stdout: emptyBiomeJSON}, nil
+	})
+	defer restore()
+	if _, _, err := Check("biome", t.TempDir(), "/config", fix, unsafe, 0, ""); err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	return got
+}
+
+// Biome's unsafe fixes can change what the code means: the noNonNullAssertion
+// fix turns `x!` into `x?.`, and a test that type-checked no longer does. The
+// default lint writes the safe fixes alone.
+func TestCheck_FixWritesOnlySafeFixesByDefault(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	args := checkArgs(t, true, false)
+	if !containsArg(args, "--write") {
+		t.Errorf("a fixing lint should write its safe fixes, args = %v", args)
+	}
+	if containsArg(args, "--unsafe") {
+		t.Errorf("a default fixing lint should not apply unsafe fixes, args = %v", args)
+	}
+}
+
+func TestCheck_UnsafeFixesApplyOnlyWhenAsked(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
+	if args := checkArgs(t, true, true); !containsArg(args, "--write") || !containsArg(args, "--unsafe") {
+		t.Errorf("a lint asked for unsafe fixes should write them, args = %v", args)
+	}
+	if args := checkArgs(t, false, true); containsArg(args, "--write") || containsArg(args, "--unsafe") {
+		t.Errorf("a lint without fix should write nothing, args = %v", args)
+	}
+}
+
 func TestCheck_FailureWithStderr_ReturnsError(t *testing.T) {
 	biomeBin := mockBiomeFailing(t)
 	projectDir := t.TempDir()
 
-	_, success, err := Check(biomeBin, projectDir, "/config", false, 0, "")
+	_, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
 	if err == nil {
 		t.Fatal("expected error for failing biome with stderr")
 	}
@@ -294,7 +333,7 @@ func TestCheck_FailureWithDiagnostics_NoError(t *testing.T) {
 	biomeBin := mockBiomeWithDiagnostics(t)
 	projectDir := t.TempDir()
 
-	report, success, err := Check(biomeBin, projectDir, "/config", false, 0, "")
+	report, success, err := Check(biomeBin, projectDir, "/config", false, false, 0, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -309,7 +348,7 @@ func TestCheck_FailureWithDiagnostics_NoError(t *testing.T) {
 func TestCheck_InvalidBinary_ReturnsError(t *testing.T) {
 	projectDir := t.TempDir()
 
-	_, _, err := Check("/nonexistent/biome", projectDir, "/config", false, 0, "")
+	_, _, err := Check("/nonexistent/biome", projectDir, "/config", false, false, 0, "")
 	if err == nil {
 		t.Fatal("expected error for invalid binary path")
 	}
@@ -339,7 +378,7 @@ func TestCheck_WritingPassSkipsBiomeTestRules(t *testing.T) {
 	})
 	defer restore()
 
-	if _, _, err := Check("biome", t.TempDir(), "/config", true, 0, ""); err != nil {
+	if _, _, err := Check("biome", t.TempDir(), "/config", true, false, 0, ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for _, want := range []string{"--skip=suspicious/noSkippedTests", "--skip=suspicious/noFocusedTests"} {
@@ -348,7 +387,7 @@ func TestCheck_WritingPassSkipsBiomeTestRules(t *testing.T) {
 		}
 	}
 
-	if _, _, err := Check("biome", t.TempDir(), "/config", false, 0, ""); err != nil {
+	if _, _, err := Check("biome", t.TempDir(), "/config", false, false, 0, ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if containsArg(gotArgs, "--skip=suspicious/noSkippedTests") {
@@ -497,7 +536,7 @@ func TestBiomeRunsPassTheShimArgumentCheck(t *testing.T) {
 	projectDir := t.TempDir()
 	runs := map[string]func() error{
 		"check": func() error {
-			_, _, err := Check("biome.cmd", projectDir, "/config", false, 0, "")
+			_, _, err := Check("biome.cmd", projectDir, "/config", false, false, 0, "")
 			return err
 		},
 		"check all": func() error {
@@ -543,7 +582,7 @@ func TestBiomeRunsStartTheLauncherCommand(t *testing.T) {
 	projectDir := t.TempDir()
 	runs := map[string]func(biome string) error{
 		"lint": func(biome string) error {
-			_, _, err := Check(biome, projectDir, "/config", false, 0, "")
+			_, _, err := Check(biome, projectDir, "/config", false, false, 0, "")
 			return err
 		},
 		"check": func(biome string) error {

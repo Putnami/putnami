@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
@@ -478,5 +479,67 @@ func TestPlan_ChildProjectNamedAfterAVerbOwnsDisjointCommandOutputs(t *testing.T
 		if err := planCommands(t, ws, ext, commands...); err != nil {
 			t.Errorf("plan %v over /a and its verb-named children: %v", commands, err)
 		}
+	}
+}
+
+// A task that writes source-fixes fixes its project's sources in place, and the
+// run's readers of those sources wait for it. The plan refuses one that does
+// not write the sources it fixes, and one that reaches outside the workspace,
+// naming the task.
+func TestPlan_RejectsAnInvalidSourceFixer(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "an-invalid-source-fixer-is-refused")
+	sources := extension.ResourceRef{ID: extension.ResourceIDSources}
+	fixes := extension.ResourceRef{ID: extension.ResourceIDSourceFixes}
+	disabled := false
+	cases := []struct {
+		name string
+		task extension.TaskDefinition
+		want string
+	}{
+		{"without the sources", extension.TaskDefinition{Kind: "command", Command: "true",
+			Writes: []extension.ResourceRef{fixes}}, `without the project-scoped "sources"`},
+		{"read", extension.TaskDefinition{Kind: "command", Command: "true",
+			Reads: []extension.ResourceRef{fixes}}, `reads "source-fixes", which is write-only`},
+		{"with a registry effect", extension.TaskDefinition{Kind: "command", Command: "true",
+			Writes:   []extension.ResourceRef{sources, fixes},
+			Cache:    &extension.TaskCachePolicy{Enabled: &disabled},
+			Declares: &extension.TaskDeclaration{MutatesSources: true, Effects: []string{extension.EffectRegistry}}}, `declares the "registry" effect`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ws, _ := contractWorkspace(t, "@test/decl")
+			ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{"lint": tc.task})
+			err := planCommands(t, ws, ext, "lint")
+			if err == nil {
+				t.Fatal("an invalid source fixer planned cleanly")
+			}
+			for _, want := range []string{"invalid source fixers", "/app:lint~step", tc.want} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not name %q", err, want)
+				}
+			}
+		})
+	}
+
+	// Beside a valid fixer, a reader of source-fixes is named, not reported as
+	// a cycle.
+	ws, _ := contractWorkspace(t, "@test/decl")
+	ext := declaringExtension("@test/decl", map[string]extension.TaskDefinition{
+		"lint": {Kind: "command", Command: "true", Writes: []extension.ResourceRef{sources, fixes},
+			Declares: &extension.TaskDeclaration{MutatesSources: true}},
+		"test": {Kind: "command", Command: "true", Reads: []extension.ResourceRef{sources, fixes}},
+	})
+	err := planCommands(t, ws, ext, "lint", "test")
+	if err == nil || !strings.Contains(err.Error(), `/app:test~step reads "source-fixes", which is write-only`) {
+		t.Fatalf("a reader of source-fixes beside a fixer: err = %v, want it named", err)
+	}
+
+	ws, _ = contractWorkspace(t, "@test/decl")
+	ext = declaringExtension("@test/decl", map[string]extension.TaskDefinition{"lint": {Kind: "command", Command: "true",
+		Writes:   []extension.ResourceRef{sources, fixes},
+		Declares: &extension.TaskDeclaration{MutatesSources: true, Effects: []string{extension.EffectNetwork}}}})
+	if err := planCommands(t, ws, ext, "lint"); err != nil {
+		t.Fatalf("a lint fix that writes its sources plans: %v", err)
 	}
 }

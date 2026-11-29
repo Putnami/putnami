@@ -135,6 +135,7 @@ func runBiomeBatch(
 			ctx.WorkspaceRoot,
 			configPath,
 			ctx.Params.Bool("fix", true),
+			unsafeFixes(ctx.Params),
 			-1,
 			diagnosticLevel,
 		)

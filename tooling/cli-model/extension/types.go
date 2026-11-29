@@ -216,6 +216,7 @@ const (
 	OutputRootWorkspace     = proto.OutputRootWorkspace
 	OutputRootCommandOutput = proto.OutputRootCommandOutput
 	ResourceIDSources       = proto.ResourceIDSources
+	ResourceIDSourceFixes   = proto.ResourceIDSourceFixes
 )
 
 // Declared-output drift policies and the diagnostic code the engine reports a

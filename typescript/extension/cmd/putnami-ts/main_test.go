@@ -904,6 +904,8 @@ func extensionProjectRoot(t *testing.T) string {
 
 func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
 	putnami := spawningPutnami(t)
 	extensionRoot := extensionProjectRoot(t)
 	workspaceRoot := t.TempDir()
@@ -967,15 +969,122 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 		t.Fatalf("Putnami lint rewrote a .gitignore-excluded file: %q", ignoredAfter)
 	}
 
-	writeFreshWorkspaceFile(t, workspaceRoot, "app/src/index.ts", []byte("console.log('must be rejected by the shipped rules');\n"))
+	// The default lint writes the formatter's and the linter's safe fixes, and
+	// leaves a non-null assertion as it is: Biome's unsafe fix turns it into an
+	// optional chain, whose type no longer fits decodeURIComponent.
+	assertion := "const match = /a(b)/.exec('ab');\nlet  decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"
+	writeFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts", []byte(assertion))
 	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache")
-	linted, err := os.ReadFile(filepath.Join(workspaceRoot, "app", "src", "index.ts"))
+	decoded := readFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts")
+	if want := "const match = /a(b)/.exec('ab');\nconst decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"; decoded != want {
+		t.Fatalf("default lint wrote %q, want the formatting and safe fixes alone, %q", decoded, want)
+	}
+
+	// Removing a console call changes what the code does: the default lint
+	// reports it and leaves the file, and --unsafe-fixes removes it.
+	rejected := "console.log('must be rejected by the shipped rules');\n"
+	writeFreshWorkspaceFile(t, workspaceRoot, "app/src/index.ts", []byte(rejected))
+	if output, err := tryPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache"); err == nil {
+		t.Fatalf("Putnami lint did not apply the shipped noConsole rule:\n%s", output)
+	}
+	if linted := readFreshWorkspaceFile(t, workspaceRoot, "app/src/index.ts"); linted != rejected {
+		t.Fatalf("default lint applied an unsafe fix: %q", linted)
+	}
+	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache", "--unsafe-fixes")
+	if linted := readFreshWorkspaceFile(t, workspaceRoot, "app/src/index.ts"); strings.Contains(linted, "console") {
+		t.Fatalf("lint --unsafe-fixes did not remove the console call: %q", linted)
+	}
+	if decoded := readFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts"); !strings.Contains(decoded, "match?.[1]") {
+		t.Fatalf("lint --unsafe-fixes did not apply the non-null assertion fix: %q", decoded)
+	}
+}
+
+// One `putnami lint,test,build` run over a project rendered from the library
+// template, whose test asserts a capture with `x!`, passes and leaves a tree
+// on which `putnami test` alone passes: the lint keeps the assertion (its
+// unsafe fix would turn it into an optional chain that no longer type-checks)
+// and still applies the formatting and the safe fixes. The order of the lint
+// before the readers is pinned by the manifest and planner tests.
+func TestLintTestBuildLeavesTheTreeItChecked(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	putnami := spawningPutnami(t)
+	extensionRoot := extensionProjectRoot(t)
+	workspaceRoot := t.TempDir()
+	assertNoAncestorBiomeConfig(t, workspaceRoot)
+
+	workspaceManifest, err := json.Marshal(map[string]any{
+		"name":       "lint-test-build",
+		"extensions": []string{extensionRoot},
+		"includes":   []string{"libs/demo"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(linted, []byte("console")) {
-		t.Fatalf("Putnami lint did not apply the shipped noConsole rule: %q", linted)
+	writeFreshWorkspaceFile(t, workspaceRoot, "putnami.workspace.json", append(workspaceManifest, '\n'))
+	writeFreshWorkspaceFile(t, workspaceRoot, "package.json", []byte("{\"name\":\"lint-test-build\",\"private\":true,\"workspaces\":[\"libs/*\"],\"packageManager\":\"bun@1.4.5\"}\n"))
+	writeFreshWorkspaceFile(t, workspaceRoot, ".gitignore", []byte(".gen/\n.putnami/\nnode_modules/\n"))
+	if err := os.Mkdir(filepath.Join(workspaceRoot, ".git"), 0755); err != nil {
+		t.Fatal(err)
 	}
+	renderLibraryTemplate(t, filepath.Join(extensionRoot, "..", "templates", "typescript-library"), workspaceRoot, "libs/demo", "@fixture/demo")
+	const decodeTest = "import { expect, test } from 'bun:test';\n\n" +
+		"test('decodes the captured segment', () => {\n" +
+		"  const match = /\\/users\\/([^/]+)/.exec('/users/a%20b');\n" +
+		"  let  decoded = decodeURIComponent(match![1]);\n" +
+		"  expect(decoded).toBe('a b');\n" +
+		"});\n"
+	writeFreshWorkspaceFile(t, workspaceRoot, "libs/demo/test/decode.test.ts", []byte(decodeTest))
+
+	runPutnamiInWorkspace(t, putnami, workspaceRoot, "deps", "install")
+	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint,test,build", "--projects", "@fixture/demo", "--no-cache")
+	left := readFreshWorkspaceFile(t, workspaceRoot, "libs/demo/test/decode.test.ts")
+	if !strings.Contains(left, "const decoded = decodeURIComponent(match![1]);") {
+		t.Fatalf("lint,test,build left %q, want the non-null assertion kept and the safe fixes applied", left)
+	}
+	runPutnamiInWorkspace(t, putnami, workspaceRoot, "test", "--projects", "@fixture/demo", "--no-cache")
+}
+
+// renderLibraryTemplate renders the TypeScript library template into the
+// workspace at projectPath, as a project creation does.
+func renderLibraryTemplate(t *testing.T, templateRoot, workspaceRoot, projectPath, projectName string) {
+	t.Helper()
+	depth := strings.Count(projectPath, "/") + 1
+	relative := strings.TrimSuffix(strings.Repeat("../", depth), "/")
+	err := filepath.WalkDir(templateRoot, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+		rel, err := filepath.Rel(templateRoot, path)
+		if err != nil {
+			return err
+		}
+		name := filepath.ToSlash(rel)
+		switch {
+		case strings.HasSuffix(name, ".template"):
+			name = strings.TrimSuffix(name, ".template")
+		case name == "putnami.json" || name == "putnami.template.json" || strings.HasPrefix(name, "specs") || name == "putnami.features.json":
+			return nil
+		}
+		content, err := os.ReadFile(path) //nolint:gosec // a file of the repository's own template
+		if err != nil {
+			return err
+		}
+		rendered := strings.NewReplacer("<%= projectName %>", projectName, "<%= workspaceRelativePath %>", relative).Replace(string(content))
+		writeFreshWorkspaceFile(t, workspaceRoot, filepath.Join(projectPath, filepath.FromSlash(name)), []byte(rendered))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("render the library template: %v", err)
+	}
+}
+
+func readFreshWorkspaceFile(t *testing.T, workspaceRoot, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(workspaceRoot, filepath.FromSlash(path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 // The Biome release workspace install adds is the exact release the $schema of
@@ -1145,6 +1254,17 @@ func spawningPutnami(t *testing.T) string {
 
 func runPutnamiInWorkspace(t *testing.T, putnami, workspaceRoot string, args ...string) string {
 	t.Helper()
+	output, err := tryPutnamiInWorkspace(t, putnami, workspaceRoot, args...)
+	if err != nil {
+		t.Fatalf("putnami %s failed: %v\n%s", strings.Join(args, " "), err, output)
+	}
+	return output
+}
+
+// tryPutnamiInWorkspace runs putnami in the workspace and returns its output
+// and its error, for a run that may fail.
+func tryPutnamiInWorkspace(t *testing.T, putnami, workspaceRoot string, args ...string) (string, error) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	command := stdexec.CommandContext(ctx, putnami, args...) //nolint:gosec // the exact spawning Putnami the CLI advertises
@@ -1153,10 +1273,7 @@ func runPutnamiInWorkspace(t *testing.T, putnami, workspaceRoot string, args ...
 	if ctx.Err() != nil {
 		t.Fatalf("putnami %s timed out: %v\n%s", strings.Join(args, " "), ctx.Err(), output)
 	}
-	if err != nil {
-		t.Fatalf("putnami %s failed: %v\n%s", strings.Join(args, " "), err, output)
-	}
-	return string(output)
+	return string(output), err
 }
 
 func TestEnsureWorkspaceBiomeConfig_PreservesExistingConfig(t *testing.T) {

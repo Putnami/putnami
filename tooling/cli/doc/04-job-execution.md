@@ -213,6 +213,28 @@ writers it keeps stay ordered. This is how the `build` and `test` runs of
 `generate` on one project stay apart when the `package` run between them is
 dropped.
 
+The project's `sources` are the exception to the rule for readers that derive
+from no writer, against the tasks that fix the sources in place, a lint fix or
+a formatter, which write the write-only `source-fixes` resource beside
+`sources`. A reader of the sources that derives from no writer runs after
+those fixers, so one run checks the tree it leaves. In
+`putnami lint,test,build`, `test~types`, `test~test` and `build~transpile` run
+after `lint~check`; read before it, they would pass on files the fix then
+changes, and the run would report a success the tree does not hold. The reader
+joins the leading run of fixers in the write order. A fixer that functionally
+waits for it, such as one that depends on the client generation, still runs
+after it, and so does every fixer after that one, and every writer from the
+first one that does not fix the sources in place, such as a publish that
+records its config or a sync of the code owners, as before. The plan refuses a
+task that reads `source-fixes`, and one that writes it without the
+project-scoped `sources` or with the `cloud` or `registry` effect. Readers of
+every other resource, and of a workspace-scoped resource named `sources`, read
+the tree before its writers.
+
+The TypeScript and Go lint fixes write `source-fixes`. The Python lint fix
+does not: its `test` declares no source read, so there is nothing to order,
+and Ruff applies only its safe fixes unless asked.
+
 Edges are emitted along a deterministic topological order of the functional
 graph, so they can never introduce a cycle. They are kept separate from
 `DependsOn`: they order execution but are **not** functional dependencies — they

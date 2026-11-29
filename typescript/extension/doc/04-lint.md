@@ -6,7 +6,7 @@ The lint command formats and lints TypeScript code using [Biome](https://biomejs
 
 - Formats code with Biome (consistent style, import ordering)
 - Lints code with Biome (correctness, complexity, performance, security, style rules)
-- Auto-fixes issues by default (`--fix`)
+- Auto-fixes issues by default (`--fix`), with safe fixes only; unsafe fixes take `--unsafe-fixes`
 - Ships a zero-config Biome preset with sensible defaults
 - Supports project-level and workspace-level config overrides
 
@@ -24,6 +24,9 @@ putnami lint .
 ```bash
 # Check only — report issues without fixing
 putnami lint . --fix false
+
+# Also apply Biome's unsafe fixes, which can change what the code means
+putnami lint . --unsafe-fixes
 
 # Show more diagnostics
 putnami lint . --max-diagnostics 100
@@ -105,9 +108,16 @@ the script did.
 separate:
 
 1. **Format** — `biome format --write` applies formatting fixes.
-2. **Check** — `biome lint --write --unsafe` applies safe and unsafe lint fixes.
-   Unsafe fixes include more aggressive transformations that may change
-   semantics (e.g., simplifying control flow, removing unnecessary code).
+2. **Check** — `biome lint --write` applies the safe lint fixes, which never
+   change what the code means. Biome's unsafe fixes can: the one for
+   `noNonNullAssertion` turns `match![1]` into `match?.[1]`, whose type
+   includes `undefined`, and a call that type-checked no longer does. They
+   apply only with `--unsafe-fixes` (`biome lint --write --unsafe`). An ESLint
+   project's `--fix` has no unsafe class and ignores the flag.
+
+In one run, the tasks that read the project's sources, such as `test` and
+`build`, run after this writer path, so `putnami lint,test,build` checks the
+tree it leaves.
 
 The writer path is intentionally kept distinct from the combined no-fix pass
 because `biome check --write` would also apply assist actions (e.g. reorder
@@ -334,6 +344,7 @@ To override the defaults, create a `biome.json` in your project root. It extends
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--fix` | `boolean` | `true` | Auto-fix issues. When `true`, runs the format + lint writer phases; when `false`, runs a single read-only `biome check` pass |
+| `--unsafe-fixes` | `boolean` | `false` | With `--fix`, also apply Biome's unsafe fixes, which can change what the code means |
 | `--max-diagnostics` | `number` | `10` | Maximum number of diagnostics to display |
 | `--diagnostic-level` | `string` | `warn` | Minimum severity to report: `error`, `warn`, or `info` |
 | `--skip-guard` | `boolean` | `true` | Refuse a focused test and a test skip without a guard. See [Skip guard](#skip-guard) |

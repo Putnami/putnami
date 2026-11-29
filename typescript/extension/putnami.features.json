@@ -356,6 +356,20 @@
           }
         },
         {
+          "id": "lint-fixes-are-safe-by-default",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-default-lint-writes-only-safe-fixes",
+              "unsafe-fixes-apply-only-when-asked"
+            ]
+          }
+        },
+        {
           "id": "no-node-on-the-host",
           "stage": "coded",
           "evidenceKinds": [

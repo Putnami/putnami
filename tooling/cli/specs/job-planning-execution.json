@@ -82,6 +82,10 @@
       "text": "Planning builds a deterministic DAG that keeps functional dependencies apart from write-serialization edges, resolves same-session prerequisites across providers, and rejects missing selected commands. A command~step dependency plans the whole command, reads that step and runs after its other leaves. A ^command dependency runs that command across the dependency closure. A captured runner AFTER contract makes every protected write depend on every required gate leaf; missing gates and cycles fail closed."
     },
     {
+      "id": "one-run-checks-the-tree-it-leaves",
+      "text": "In one run, a task that reads a project's sources and derives from no writer of them runs after the run's tasks that fix those sources in place (writers of source-fixes beside sources), so a run that reports success leaves the tree its checks read. A fixer that waits for the reader, and every writer from the first non-fixer on, still run after it. The plan refuses a source-fixes writer without project sources or with a cloud or registry effect. A failed rewriter still drops the digests it may have moved."
+    },
+    {
       "id": "dependents-wait-for-an-output-they-read",
       "text": "A declared output may state readByDependents: the projects that depend on its project read it, such as a generated client they compile. The validate command names each output it refuses. Every planned job of a direct or transitive dependent runs after the writer over an ordering edge that never reaches a cache key. Finalizers and jobs already running before the writer take no edge, so the plan stays a DAG."
     },

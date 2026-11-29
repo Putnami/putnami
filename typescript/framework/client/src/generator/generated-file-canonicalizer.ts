@@ -31,9 +31,16 @@ export class GeneratedFileCanonicalizationError extends Error {
 }
 
 /**
- * Apply the same writer phases as `putnami lint` to generated files before
- * callers expose any bytes on disk. The stdin path is each file's final path,
- * so Biome evaluates overrides and EditorConfig against its real identity.
+ * Apply the writer phases of `putnami lint --unsafe-fixes` to generated files
+ * before callers expose any bytes on disk. The stdin path is each file's final
+ * path, so Biome evaluates overrides and EditorConfig against its real identity.
+ *
+ * Unlike a default `putnami lint`, which writes only Biome's safe fixes, this
+ * also applies the unsafe ones: the emitted bytes must already satisfy the
+ * consumer's rules, including those whose only fix is unsafe (an `Array<T>`
+ * under useConsistentArrayType), since nobody edits generated code by hand.
+ * A safe-only lint then leaves them unchanged, and so does a lint that asks
+ * for the unsafe fixes.
  */
 export function canonicalizeGeneratedFiles(
   projectRoot: string,

@@ -548,12 +548,12 @@ func runsBefore(planned []*scheduler.ScheduledJob) map[string]map[string]bool {
 }
 
 // A kept job keeps the jobs it depends on and none it is only serialized
-// after. The planner serializes a source writer such as a fixing linter after
-// every job that reads the sources, so a scope that names the lint steps runs
-// them without the build and the test. A kept job's ordering edge to a dropped
-// job becomes edges to the kept jobs that dropped job waits for, here none, and
-// the narrowed plan validates. The manifest goes through the loader and the
-// planner a run uses, so the edges are the ones a run plans.
+// after. The planner serializes the jobs that read the sources after a source
+// writer such as a fixing linter, so a scope that names the lint steps runs
+// them without the build and the test, and a scope that names the compile
+// keeps its edge to the fix only when it keeps the fix. The narrowed plan
+// validates. The manifest goes through the loader and the planner a run uses,
+// so the edges are the ones a run plans.
 func TestNarrowToTaskScopes_AKeptJobKeepsNoJobItIsOnlySerializedAfter(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "impacted-closure", "a-scope-keeps-functional-predecessors-only")
@@ -564,19 +564,36 @@ func TestNarrowToTaskScopes_AKeptJobKeepsNoJobItIsOnlySerializedAfter(t *testing
 		`"tasks":{`+
 		`"compile":{"kind":"command","command":"fixture","cache":false,"reads":["sources"]},`+
 		`"test":{"kind":"command","command":"fixture","cache":false,"reads":["sources"]},`+
-		`"fix":{"kind":"command","command":"fixture","cache":false,"writes":["sources"]},`+
+		`"fix":{"kind":"command","command":"fixture","cache":false,"writes":["sources","source-fixes"]},`+
 		`"check":{"kind":"command","command":"fixture","cache":false,"reads":["sources"]}}}`)
-	// The planner orders the source writer after both readers that precede it.
-	if got := jobByKey(t, plan(), "/lib:lint~fix").SerializeAfter; !slices.Equal(got, []string{"/lib:build~compile", "/lib:test~test"}) {
-		t.Fatalf("lint~fix is serialized after %v, want the compile and the test that read the sources", got)
+	// The planner orders both readers of the sources after the source fixer.
+	full := plan()
+	for _, reader := range []string{"/lib:build~compile", "/lib:test~test"} {
+		if got := jobByKey(t, full, reader).SerializeAfter; !slices.Equal(got, []string{"/lib:lint~fix"}) {
+			t.Fatalf("%s is serialized after %v, want the fix that rewrites the sources it reads", reader, got)
+		}
+	}
+	if got := jobByKey(t, full, "/lib:lint~fix").SerializeAfter; len(got) != 0 {
+		t.Fatalf("lint~fix is serialized after %v, want no reader before it", got)
 	}
 
 	narrowed := narrowToTaskScopes(ws, plan(), map[string][]string{"/lib": {"lint~fix", "lint~check"}}, nil)
 	if got, want := sortedJobKeys(narrowed), []string{"/lib:lint~check", "/lib:lint~fix"}; !slices.Equal(got, want) {
-		t.Fatalf("narrowed = %v, want %v: lint is only serialized after the compile and the test", got, want)
+		t.Fatalf("narrowed = %v, want %v: lint waits for neither the compile nor the test", got, want)
 	}
 	if got := jobByKey(t, narrowed, "/lib:lint~fix").SerializeAfter; len(got) != 0 {
-		t.Errorf("lint~fix is serialized after %v, which the narrowed plan dropped", got)
+		t.Errorf("lint~fix is serialized after %v, want nothing", got)
+	}
+	if err := planner.ValidatePlanDAG(narrowed); err != nil {
+		t.Errorf("the narrowed plan does not validate: %v", err)
+	}
+
+	narrowed = narrowToTaskScopes(ws, plan(), map[string][]string{"/lib": {"build~compile"}}, nil)
+	if got, want := sortedJobKeys(narrowed), []string{"/lib:build~compile"}; !slices.Equal(got, want) {
+		t.Fatalf("narrowed = %v, want %v: the compile is only serialized after the fix", got, want)
+	}
+	if got := jobByKey(t, narrowed, "/lib:build~compile").SerializeAfter; len(got) != 0 {
+		t.Errorf("build~compile is serialized after %v, which the narrowed plan dropped", got)
 	}
 	if err := planner.ValidatePlanDAG(narrowed); err != nil {
 		t.Errorf("the narrowed plan does not validate: %v", err)
@@ -586,8 +603,8 @@ func TestNarrowToTaskScopes_AKeptJobKeepsNoJobItIsOnlySerializedAfter(t *testing
 	if got, want := sortedJobKeys(narrowed), []string{"/lib:build~compile", "/lib:lint~fix"}; !slices.Equal(got, want) {
 		t.Fatalf("narrowed = %v, want %v", got, want)
 	}
-	if got := jobByKey(t, narrowed, "/lib:lint~fix").SerializeAfter; !slices.Equal(got, []string{"/lib:build~compile"}) {
-		t.Errorf("lint~fix is serialized after %v, want the compile the plan kept and not the test it dropped", got)
+	if got := jobByKey(t, narrowed, "/lib:build~compile").SerializeAfter; !slices.Equal(got, []string{"/lib:lint~fix"}) {
+		t.Errorf("build~compile is serialized after %v, want the fix the plan kept", got)
 	}
 	if err := planner.ValidatePlanDAG(narrowed); err != nil {
 		t.Errorf("the narrowed plan does not validate: %v", err)

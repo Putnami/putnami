@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
@@ -184,5 +185,33 @@ func TestProjectConfigKeyFollowsHowTheTaskReadsIt(t *testing.T) {
 		if edited[3] != formatted[3] {
 			t.Errorf("%s moved the key of %s; it reads the config as configuration", edit.what, reader.JobDef.Name)
 		}
+	}
+}
+
+// A source rewriter that fails may still have written files. The digests
+// memoized before it ran are dropped all the same, so a reader the run orders
+// after it keys the bytes it left, not the tree before it.
+func TestAFailedSourceRewriterInvalidatesTheMemoizedDigests(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-failed-rewriter-drops-the-digests-it-may-have-moved")
+	rewriter := formatterJob()
+	f := newCaptureFixture(t, rewriter)
+	source := filepath.Join(f.ws.Root, captureTestProject, wsproto.ConfigFilename)
+	writeFileAt(t, source, expandedManifest)
+	before, err := sourceInputDigest(f.ws, rewriter, nil, f.cache)
+	if err != nil || before == "" {
+		t.Fatalf("compute digest before the rewrite: %q (err=%v)", before, err)
+	}
+
+	writeFileAt(t, source, collapsedManifest)
+	var mu sync.Mutex
+	f.sched.finalizeExecutedJob(t.Context(), rewriter, &JobResult{Status: "failed"},
+		true, "", before, nil, &mu, map[string]string{})
+
+	after, err := sourceInputDigest(f.ws, rewriter, nil, f.cache)
+	if err != nil || after == "" {
+		t.Fatalf("compute digest after the rewrite: %q (err=%v)", after, err)
+	}
+	if after == before {
+		t.Fatal("a failed source rewriter left the digest of the tree before its rewrite memoized")
 	}
 }

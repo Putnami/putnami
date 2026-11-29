@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	jobmodel "go.putnami.dev/cli/model/jobs"
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -227,21 +228,122 @@ func TestSerializeWriteResources_ReadOnlyTasksNotSerialized(t *testing.T) {
 	}
 }
 
-func TestSerializeWriteResources_SourceFixWriterSerializesReaders(t *testing.T) {
+func TestSerializeWriteResources_SourceReadersRunAfterTheSourceRewriter(t *testing.T) {
 	t.Parallel()
-	lintFix := resourceJob("/p", "lint~format", nil, proj("sources"), nil)
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-runs-after-a-rewriter-of-its-run")
+	lintFix := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
 	build := resourceJob("/p", "build~compile", nil, nil, proj("sources"))
 	test := resourceJob("/p", "test~test", nil, nil, proj("sources"))
 
 	serializeWriteResources([]*jobmodel.ScheduledJob{lintFix, build, test}, nil, nil)
 
-	for _, want := range []string{build.Key(), test.Key()} {
-		if !containsStr(lintFix.SerializeAfter, want) {
-			t.Errorf("lint fix should serialize after source reader %s, got %v", want, lintFix.SerializeAfter)
+	for _, reader := range []*jobmodel.ScheduledJob{build, test} {
+		if !reflect.DeepEqual(reader.SerializeAfter, []string{lintFix.Key()}) {
+			t.Errorf("source reader %s should run after the rewriter, got %v", reader.Key(), reader.SerializeAfter)
 		}
 	}
-	if len(build.SerializeAfter) != 0 || len(test.SerializeAfter) != 0 {
-		t.Errorf("source readers should stay parallel with each other: build=%v test=%v", build.SerializeAfter, test.SerializeAfter)
+	if len(lintFix.SerializeAfter) != 0 {
+		t.Errorf("the rewriter should wait for no reader, got %v", lintFix.SerializeAfter)
+	}
+}
+
+func TestSerializeWriteResources_SourceReadersRunAfterTheLastRewriter(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-runs-after-a-rewriter-of-its-run")
+	format := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
+	check := resourceJob("/p", "lint~check", []string{format.Key()}, proj("sources", "source-fixes"), nil)
+	types := resourceJob("/p", "test~types", nil, nil, proj("sources"))
+
+	serializeWriteResources([]*jobmodel.ScheduledJob{types, check, format}, nil, nil)
+
+	if !containsStr(types.SerializeAfter, check.Key()) {
+		t.Errorf("the reader should run after the last rewriter, got %v", types.SerializeAfter)
+	}
+	if len(format.SerializeAfter) != 0 || containsStr(check.SerializeAfter, types.Key()) {
+		t.Errorf("no rewriter should wait for the reader: format=%v check=%v", format.SerializeAfter, check.SerializeAfter)
+	}
+	if err := ValidatePlanDAG([]*jobmodel.ScheduledJob{types, check, format}); err != nil {
+		t.Fatalf("plan should stay acyclic: %v", err)
+	}
+}
+
+func TestSerializeWriteResources_ASourceReaderARewriterDerivesFromRunsFirst(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-source-reader-a-rewriter-waits-for-runs-before-it")
+	generate := resourceJob("/p", "client-generate~generate", nil, nil, proj("sources"))
+	format := resourceJob("/p", "lint~format", nil, proj("sources", "source-fixes"), nil)
+	check := resourceJob("/p", "lint~check", []string{format.Key(), generate.Key()}, proj("sources", "source-fixes"), nil)
+	types := resourceJob("/p", "test~types", nil, nil, proj("sources"))
+	plan := []*jobmodel.ScheduledJob{generate, format, check, types}
+
+	serializeWriteResources(plan, nil, nil)
+
+	if !reflect.DeepEqual(generate.SerializeAfter, []string{format.Key()}) {
+		t.Errorf("a reader the last rewriter waits for should run after the rewriters before it, got %v", generate.SerializeAfter)
+	}
+	if containsStr(format.SerializeAfter, generate.Key()) || containsStr(check.SerializeAfter, types.Key()) {
+		t.Errorf("no rewriter should wait for a reader it does not derive from: format=%v check=%v", format.SerializeAfter, check.SerializeAfter)
+	}
+	if !containsStr(types.SerializeAfter, check.Key()) {
+		t.Errorf("an independent reader should run after the last rewriter, got %v", types.SerializeAfter)
+	}
+	if err := ValidatePlanDAG(plan); err != nil {
+		t.Fatalf("plan should stay acyclic: %v", err)
+	}
+}
+
+// A writer of the sources that does not fix them in place, a publish that
+// records its config or a sync of the code owners, keeps the order the run
+// had before: its readers read the tree before it, and a reader is never
+// ordered after it through a fixer that follows it.
+func TestSerializeWriteResources_ASourceWriterThatDoesNotFixKeepsItsReadersFirst(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "one-run-checks-the-tree-it-leaves", "a-writer-that-does-not-fix-sources-keeps-its-readers-first")
+	for _, name := range []string{"publish~cloud-publish-config", "validate-workspace~codeowners-sync"} {
+		writer := resourceJob("/p", name, nil, proj("sources"), nil)
+		test := resourceJob("/p", "test~test", nil, nil, proj("sources"))
+		serializeWriteResources([]*jobmodel.ScheduledJob{writer, test}, nil, nil)
+		if !reflect.DeepEqual(writer.SerializeAfter, []string{test.Key()}) || len(test.SerializeAfter) != 0 {
+			t.Errorf("%s: the reader should run before the writer: writer=%v reader=%v", name, writer.SerializeAfter, test.SerializeAfter)
+		}
+
+		// The writer sorts before the fix: the reader stays before both.
+		early := resourceJob("/p", "a~"+name, nil, proj("sources"), nil)
+		fix := resourceJob("/p", "lint~check", nil, proj("sources", "source-fixes"), nil)
+		reader := resourceJob("/p", "test~types", nil, nil, proj("sources"))
+		plan := []*jobmodel.ScheduledJob{early, fix, reader}
+		serializeWriteResources(plan, nil, nil)
+		if len(reader.SerializeAfter) != 0 || !containsStr(early.SerializeAfter, reader.Key()) {
+			t.Errorf("%s ahead of a fix: the reader should stay before both: writer=%v reader=%v", name, early.SerializeAfter, reader.SerializeAfter)
+		}
+		if err := ValidatePlanDAG(plan); err != nil {
+			t.Fatalf("%s: plan should stay acyclic: %v", name, err)
+		}
+
+		// The fix sorts before the writer: the reader runs between them.
+		fix = resourceJob("/p", "a~lint-check", nil, proj("sources", "source-fixes"), nil)
+		late := resourceJob("/p", "z~"+name, nil, proj("sources"), nil)
+		reader = resourceJob("/p", "test~types", nil, nil, proj("sources"))
+		plan = []*jobmodel.ScheduledJob{fix, late, reader}
+		serializeWriteResources(plan, nil, nil)
+		if !reflect.DeepEqual(reader.SerializeAfter, []string{fix.Key()}) || !containsStr(late.SerializeAfter, reader.Key()) {
+			t.Errorf("%s after a fix: the reader should run after the fix and before the writer: writer=%v reader=%v", name, late.SerializeAfter, reader.SerializeAfter)
+		}
+		if err := ValidatePlanDAG(plan); err != nil {
+			t.Fatalf("%s: plan should stay acyclic: %v", name, err)
+		}
+	}
+}
+
+func TestSerializeWriteResources_OtherResourcesKeepTheirEpochZeroReaders(t *testing.T) {
+	t.Parallel()
+	writer := resourceJob("/p", "build~generate", nil, proj("gen"), nil)
+	reader := resourceJob("/p", "lint~check", nil, nil, proj("gen"))
+
+	serializeWriteResources([]*jobmodel.ScheduledJob{writer, reader}, nil, nil)
+
+	if !reflect.DeepEqual(writer.SerializeAfter, []string{reader.Key()}) || len(reader.SerializeAfter) != 0 {
+		t.Errorf("a reader of another resource should read the tree before its writer: writer=%v reader=%v", writer.SerializeAfter, reader.SerializeAfter)
 	}
 }
 

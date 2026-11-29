@@ -106,6 +106,10 @@
       "text": "ESLint lint runs the nearest node_modules/.bin/eslint, from the project up to the workspace, with the Node on PATH, over . from the project directory, outside nested projects; the lint script's arguments are not run, and lint warns naming them. Each message becomes a diagnostic with file, line, column and rule; --fix applies fixes, --fix false only reports. Configuration and ignore files and the file types ESLint plugins lint are cache inputs. A missing eslint or node fails naming it."
     },
     {
+      "id": "lint-fixes-are-safe-by-default",
+      "text": "A fixing lint, the default, formats the code and writes Biome's safe fixes, which never change what the code means. Biome's unsafe fixes, which can (the noNonNullAssertion fix turns x! into x?. and changes the expression's type), apply only with --unsafe-fixes; --fix false writes nothing. ESLint's --fix has no unsafe class and is unchanged."
+    },
+    {
       "id": "no-node-on-the-host",
       "text": "Build, the serve of a project on the Bun runtime, a test run by Bun and a lint run by Biome need Bun and no node program on the host. Lint starts the native Biome executable of the host's platform package, @biomejs/cli-<os>-<arch> or its -musl variant on a musl host, on every operating system and in a hoisted or an isolated install. Without that package, lint starts Biome's JavaScript launcher with the task's Bun, never with a node from PATH."
     },

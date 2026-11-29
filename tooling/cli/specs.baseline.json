@@ -250,6 +250,7 @@
     "cli/job-planning-execution#job-flags-follow-job-commands",
     "cli/job-planning-execution#lazy-invocation-setup",
     "cli/job-planning-execution#no-core-development-verb",
+    "cli/job-planning-execution#one-run-checks-the-tree-it-leaves",
     "cli/job-planning-execution#planned-write-reach",
     "cli/job-planning-execution#preview-no-effects",
     "cli/job-planning-execution#private-selected-publication-handoff",

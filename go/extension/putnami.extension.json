@@ -1445,7 +1445,7 @@
       "outputs": {
         "data": { "description": "Lint result with diagnostics" }
       },
-      "writes": ["sources"],
+      "writes": ["sources", "source-fixes"],
       "cache": {
         "noOutput": true,
         "enabled": true

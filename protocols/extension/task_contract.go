@@ -248,6 +248,19 @@ var externalTaskEffects = []string{
 // serializes conflicting jobs on.
 const ResourceIDSources = "sources"
 
+// ResourceIDSourceFixes is the conventional write resource id of a task that
+// fixes a project's sources in place: a formatter or a lint fix, which rewrites
+// the sources it checks into the form its check requires. Such a task writes
+// it beside ResourceIDSources. In one run, the planner orders the tasks that
+// read the project's sources, and derive from no writer of them, after the
+// writers of this resource, so the run checks the tree it leaves. Other
+// writers of the sources (a publish that records its config, a sync of the
+// repository's metadata) do not write it and keep their readers before them.
+// It is write-only and project-scoped: the planner refuses a task that reads
+// it, a task that writes it without writing ResourceIDSources, and a task that
+// writes it and declares the cloud or registry effect.
+const ResourceIDSourceFixes = "source-fixes"
+
 // TaskDeclaration is the v3 task contract block (`tasks.<name>.declares`).
 //
 // Its presence is what makes a task a v3 task: consumers switch from inferred

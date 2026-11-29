@@ -793,7 +793,12 @@
         "fix": {
           "type": "boolean",
           "default": true,
-          "description": "Auto-fix issues"
+          "description": "Auto-fix issues: format the code and apply the linter's safe fixes, which never change what the code means"
+        },
+        "unsafe-fixes": {
+          "type": "boolean",
+          "default": false,
+          "description": "With fix, also apply Biome's unsafe fixes, which can change what the code means (the noNonNullAssertion fix turns x! into x?., which changes the expression's type). ESLint has no unsafe fixes: its --fix applies the same fixes either way"
         },
         "max-diagnostics": {
           "type": "number",
@@ -2278,7 +2283,8 @@
         }
       },
       "writes": [
-        "sources"
+        "sources",
+        "source-fixes"
       ],
       "batchable": {
         "tool": "biome",
@@ -2425,6 +2431,9 @@
         "fix": {
           "from": "params"
         },
+        "unsafe-fixes": {
+          "from": "params"
+        },
         "max-diagnostics": {
           "from": "params"
         },
@@ -2474,7 +2483,8 @@
         }
       },
       "writes": [
-        "sources"
+        "sources",
+        "source-fixes"
       ],
       "batchable": {
         "tool": "biome",

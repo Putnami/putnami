@@ -36,7 +36,7 @@ const lockPath = joinPath(projectRoot, 'content.lock.json');
 const cacheDir = joinPath(workspaceRoot, '.putnami', 'site-content', 'blobs');
 
 // CLI progress goes through stdout directly: the repo lints with
-// noConsole:error, and `lint --fix` strips console.* calls outright.
+// noConsole:error, and `lint --unsafe-fixes` strips console.* calls outright.
 const report = (message: string) => process.stdout.write(`${message}\n`);
 
 const lock = readContentLock(lockPath);

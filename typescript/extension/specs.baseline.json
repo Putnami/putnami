@@ -31,6 +31,7 @@
     "typescript/typescript-project-toolchain#library-output-has-no-lazy-chunk-loads",
     "typescript/typescript-project-toolchain#lint-chooses-the-linter",
     "typescript/typescript-project-toolchain#lint-covers-the-project",
+    "typescript/typescript-project-toolchain#lint-fixes-are-safe-by-default",
     "typescript/typescript-project-toolchain#lint-runs-eslint",
     "typescript/typescript-project-toolchain#managed-publication-packs-only",
     "typescript/typescript-project-toolchain#managed-publication-retries-transient-failures",

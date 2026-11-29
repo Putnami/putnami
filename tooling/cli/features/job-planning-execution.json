@@ -253,6 +253,23 @@
         }
       },
       {
+        "id": "one-run-checks-the-tree-it-leaves",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-source-reader-runs-after-a-rewriter-of-its-run",
+            "a-source-reader-a-rewriter-waits-for-runs-before-it",
+            "a-writer-that-does-not-fix-sources-keeps-its-readers-first",
+            "an-invalid-source-fixer-is-refused",
+            "a-failed-rewriter-drops-the-digests-it-may-have-moved"
+          ]
+        }
+      },
+      {
         "id": "dependents-wait-for-an-output-they-read",
         "stage": "coded",
         "evidenceKinds": [

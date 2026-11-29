@@ -56,6 +56,10 @@ single task serves both pipelines read-only. None of the three produces output
 files. That declaration is what lets the planner and the cache know *before* a
 job runs that its inputs may not survive it.
 
+The fixing task also writes `source-fixes`: it fixes the sources in place, so
+in one run the tasks that read the project's sources, such as `test` and
+`build`, run after it and check the tree it leaves.
+
 After a successful fixing pass, Putnami recomputes its keyed project-source
 digest. An already clean tree keeps the same digest and its status can be reused
 on the next lint; a pass that changed keyed sources is marked non-restorable,

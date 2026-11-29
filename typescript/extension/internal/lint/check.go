@@ -8,8 +8,8 @@ import (
 )
 
 // Check runs biome lint on the project.
-func Check(biomeBin, projectPath, configPath string, fix bool, maxDiagnostics int, diagnosticLevel string) (parse.BiomeReport, bool, error) {
-	return CheckProjects(biomeBin, []string{projectPath}, "", configPath, fix, maxDiagnostics, diagnosticLevel)
+func Check(biomeBin, projectPath, configPath string, fix, unsafe bool, maxDiagnostics int, diagnosticLevel string) (parse.BiomeReport, bool, error) {
+	return CheckProjects(biomeBin, []string{projectPath}, "", configPath, fix, unsafe, maxDiagnostics, diagnosticLevel)
 }
 
 // testRuleSkips keeps the writing pass from running Biome's test rules. Their
@@ -20,18 +20,25 @@ func Check(biomeBin, projectPath, configPath string, fix bool, maxDiagnostics in
 // noFocusedTests on by itself in a workspace that depends on a test framework.
 var testRuleSkips = []string{"--skip=suspicious/noSkippedTests", "--skip=suspicious/noFocusedTests"}
 
-// CheckProjects runs one Biome lint invocation over all selected roots.
+// CheckProjects runs one Biome lint invocation over all selected roots. With
+// fix, Biome writes its safe fixes, which never change what the code means.
+// Its unsafe fixes can: the one for noNonNullAssertion turns `x!` into `x?.`,
+// which changes the type of the expression and can break the type check of a
+// file the lint reports as fixed. They apply only with unsafe as well.
 func CheckProjects(
 	biomeBin string,
 	projectPaths []string,
 	workspaceRoot, configPath string,
-	fix bool,
+	fix, unsafe bool,
 	maxDiagnostics int,
 	diagnosticLevel string,
 ) (parse.BiomeReport, bool, error) {
 	args := []string{"lint", "--reporter=json", "--config-path=" + configPath}
 	if fix {
-		args = append(args, "--write", "--unsafe")
+		args = append(args, "--write")
+		if unsafe {
+			args = append(args, "--unsafe")
+		}
 		args = append(args, testRuleSkips...)
 	}
 	if maxDiagnostics < 0 {

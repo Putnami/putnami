@@ -99,6 +99,7 @@ const (
 	OutputRootWorkspace     = model.OutputRootWorkspace
 	OutputRootCommandOutput = model.OutputRootCommandOutput
 	ResourceIDSources       = model.ResourceIDSources
+	ResourceIDSourceFixes   = model.ResourceIDSourceFixes
 )
 
 // The command kinds the spec gate, the task-scope narrowing and the session

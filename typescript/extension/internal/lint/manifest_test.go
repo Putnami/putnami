@@ -114,3 +114,64 @@ func TestLintTasksKeyESLintConfigurationAndIgnoreFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestLintFixesAreSafeByDefault keeps the default lint a fixing one, so the
+// formatter and the linter's safe fixes still apply, and keeps Biome's unsafe
+// fixes behind an explicit flag the writing pass reads.
+func TestLintFixesAreSafeByDefault(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
+	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))
+	if err != nil {
+		t.Fatalf("read extension manifest: %v", err)
+	}
+	var manifest struct {
+		Commands map[string]struct {
+			Flags map[string]struct {
+				Type    string `json:"type"`
+				Default any    `json:"default"`
+			} `json:"flags"`
+			Run []struct {
+				ID   string `json:"id"`
+				Task string `json:"task"`
+				If   string `json:"if"`
+			} `json:"run"`
+		} `json:"commands"`
+		Tasks map[string]struct {
+			Inputs map[string]struct {
+				From string `json:"from"`
+			} `json:"inputs"`
+			Writes []string `json:"writes"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("parse extension manifest: %v", err)
+	}
+	lint := manifest.Commands["lint"]
+	if flag := lint.Flags["fix"]; flag.Type != "boolean" || flag.Default != true {
+		t.Errorf("lint fix flag = %+v, want a boolean that defaults to true", flag)
+	}
+	if flag := lint.Flags["unsafe-fixes"]; flag.Type != "boolean" || flag.Default != false {
+		t.Errorf("lint unsafe-fixes flag = %+v, want a boolean that defaults to false", flag)
+	}
+	steps := map[string]string{}
+	for _, step := range lint.Run {
+		steps[step.Task] = step.If
+	}
+	for _, task := range []string{"lint-format", "lint-check"} {
+		if cond, ok := steps[task]; !ok || cond != "params.fix" {
+			t.Errorf("lint step %s runs if %q, want it planned by the default fix", task, cond)
+		}
+	}
+	// The writing pass fixes the sources in place: it writes source-fixes beside
+	// sources, so in one run the type check, the tests and the build that read
+	// the sources run after it and check the tree it leaves.
+	for _, task := range []string{"lint-format", "lint-check"} {
+		if writes := manifest.Tasks[task].Writes; !slices.Contains(writes, "sources") || !slices.Contains(writes, "source-fixes") {
+			t.Errorf("%s writes %v, want sources and source-fixes", task, writes)
+		}
+	}
+	if from := manifest.Tasks["lint-check"].Inputs["unsafe-fixes"].From; from != "params" {
+		t.Errorf("lint-check unsafe-fixes input from = %q, want params, so the flag reaches the writing pass and its cache key", from)
+	}
+}
