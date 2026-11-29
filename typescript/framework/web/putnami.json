@@ -25,7 +25,14 @@
         "../../../protocols/i18n/fixtures/**",
         "../../../protocols/i18n/schemas/**",
         "../../../protocols/http-routes/putnami.features.json",
-        "../../../protocols/http-routes/specs/**"
+        "../../../protocols/http-routes/specs/**",
+        "../../samples/03-web/src/**",
+        "../../samples/03-web/package.json",
+        "../../samples/03-web/putnami.json",
+        "../../samples/03-web/tsconfig.json",
+        "../../samples/03-web/web-manifest.baseline.json",
+        "../analytics/src/**",
+        "../analytics/package.json"
       ]
     },
     "agent-artifact": {

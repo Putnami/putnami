@@ -4,6 +4,7 @@ import { delimiter as pathDelimiter } from 'node:path';
 import { PutnamiConfig } from '@putnami/application';
 import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
+import { type BunMetafile, bundleModules } from './bundle-modules';
 
 export type CompilationResult = {
   route: string;
@@ -21,6 +22,12 @@ export const buildEntrypoint = async (
 
   rmSync(outdir, { recursive: true, force: true });
   mkdirSync(outdir, { recursive: true });
+
+  // The record of what the bundle includes sits outside the public folder: it is never served.
+  const modulesDir = joinPath(getProjectRoot(), '.gen', 'putnami-web-bundles');
+  mkdirSync(modulesDir, { recursive: true });
+  const metafilePath = joinPath(modulesDir, `${subdir}.metafile.json`);
+  rmSync(metafilePath, { force: true });
 
   const bunPath = process.env['BUN_PATH'] || 'bun';
 
@@ -40,6 +47,7 @@ export const buildEntrypoint = async (
     '--chunk-naming=chunk.[hash].js',
     '--external=bun',
     '--conditions=browser',
+    `--metafile=${metafilePath}`,
     entrypoint,
   ];
 
@@ -61,6 +69,9 @@ export const buildEntrypoint = async (
     env: {
       ...process.env,
       NODE_PATH: nodePaths,
+      // `--production` inlines the builder's NODE_ENV when one is set: under `development` or
+      // `test` a production bundle would keep the development code its guards hold.
+      NODE_ENV: 'production',
     },
     stderr: 'pipe',
     stdout: 'pipe',
@@ -84,6 +95,10 @@ export const buildEntrypoint = async (
     const out = await new Response(proc.stdout).text();
     throw new Error(`React build failed (exit code ${proc.exitCode}):\nstderr: ${err}\nstdout: ${out}`);
   }
+
+  const metafile = JSON.parse(await file(metafilePath).text()) as BunMetafile;
+  rmSync(metafilePath);
+  await write(joinPath(modulesDir, `${subdir}.json`), `${JSON.stringify(bundleModules(subdir, metafile), null, 2)}\n`);
 
   const generatedFiles = readdirSync(outdir)
     .filter((f) => f.endsWith('.js'))

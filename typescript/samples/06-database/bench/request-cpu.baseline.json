@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "method": "Server CPU time per request (user + system, /proc/<pid>/stat), median of the rounds; route order rotated each round; keep-alive load from a separate process; server pinned to CPU 0 and load to the others when the host allows; NODE_ENV=production.",
+  "recorded": {
+    "commit": "d856c2b0ad",
+    "date": "2026-11-29",
+    "bun": "1.4.5",
+    "postgres": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+    "cpus": 4,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "pinned": true,
+    "load1": 3.85
+  },
+  "settings": {
+    "rounds": 3,
+    "seconds": 10,
+    "warmup": 3,
+    "connections": 64
+  },
+  "cpuUsPerRequest": {
+    "health": 11.9,
+    "get": 41.8,
+    "list": 107.2,
+    "insert": 47.7
+  },
+  "rounds": {
+    "health": [12.3, 11.4, 11.9],
+    "get": [44.2, 41.5, 41.8],
+    "list": [115, 105.5, 107.2],
+    "insert": [47.7, 47.9, 47.1]
+  }
+}

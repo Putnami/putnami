@@ -189,6 +189,18 @@
           }
         },
         {
+          "id": "dev-aids-stay-out-of-production",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-development-only-module-in-a-client-bundle-is-reported",
+              "the-client-build-records-the-modules-each-bundle-includes"
+            ]
+          }
+        },
+        {
           "id": "page-proves",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

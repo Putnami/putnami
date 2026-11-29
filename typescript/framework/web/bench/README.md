@@ -190,17 +190,27 @@ manifest (`.gen/putnami-web-manifest.json`). Byte sizes are deterministic build
 outputs, so a committed baseline plus a growth tolerance is a stable,
 machine-independent regression gate.
 
-The gate lives in `bin/manifest-budget.ts` (exposed as the
-`putnami-web-manifest-budget` bin) and is wired into the `ts-build` CI job. It
-compares a freshly built manifest against a committed baseline and fails when any
-route's client JS grows past the threshold or breaches an absolute cap.
+The gate runs in the `@putnami/web` tests
+(`test/ssr/sample-client-bundles.test.ts`), which every
+`putnami lint,test,build,validate` run reaching this package selects; the
+samples carry the `e2e` tag, which the default selection leaves out. The test
+copies the `03-web` sample into a consumer project, runs the web build hook
+on it, and compares the manifest it writes with the sample's committed
+`web-manifest.baseline.json`: it fails when any route's client JS grows more
+than 5 % over its baseline or reaches 150 KiB gzipped, and its message names
+the command that refreshes the baseline. The same test fails when a
+production bundle of the sample includes a development-only module.
+
+The same check is a command, `bin/manifest-budget.ts` (exposed as the
+`putnami-web-manifest-budget` bin), for an application outside this
+repository:
 
 ```bash
 # Compare a build's manifest against the committed baseline (the 03-web sample).
 bun typescript/framework/web/bin/manifest-budget.ts \
   typescript/samples/03-web/.gen/putnami-web-manifest.json \
   --baseline typescript/samples/03-web/web-manifest.baseline.json \
-  --max-growth-percent 10 \
+  --max-growth-percent 5 \
   --max-bytes 153600
 ```
 
@@ -215,8 +225,9 @@ bun typescript/framework/web/bin/manifest-budget.ts \
 
 ### Refreshing the baseline
 
-When a client-JS change is intentional, rebuild the sample and re-commit the
-baseline so the gate tracks the new floor:
+When a client-JS change is intentional, rebuild the sample and commit the new
+baseline in the same change, so the gate tracks the new floor and review sees
+the growth:
 
 ```bash
 ./putnamiw build --projects @example/03-web
@@ -229,7 +240,7 @@ cp typescript/samples/03-web/.gen/putnami-web-manifest.json \
 Done:
 - [x] SSR render-throughput bench (`bench.ts`) + captured baseline (above)
 - [x] Per-route client-JS budget gate (`bin/manifest-budget.ts`) + committed baseline
-- [x] CI regression gate with a configurable threshold (`ts-build` job, mirroring the coverage gate)
+- [x] Gate on the per-route budget of `03-web`, in the `@putnami/web` tests (`test/ssr/sample-client-bundles.test.ts`)
 - [x] Bun 1.4 re-baseline + `--react-compiler` / `optimizeImports` A/B
   (`build-ab.ts`, verdicts above)
 
