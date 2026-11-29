@@ -2,27 +2,34 @@
  * The dev server: a project served in development with Bun alone.
  *
  * It runs the generate runner and serves the project's serve entry in a child
- * Bun process. A change that adds, removes or renames a file under `src/` runs
- * the generate runner again, then restarts the child, so a new route file
- * answers without a manual restart; the previous child keeps serving while the
- * runner works, and when it fails. Any other change is Bun's: the child runs
- * under `--watch` and restarts itself, as under `putnami serve`, while the
- * runner runs beside it; the child restarts once more only when the runner
- * changed a generated file. It runs at dev time only: a production request
- * never reaches this module.
+ * Bun process under `--watch`. After each change under `src/` it runs the
+ * runner again, so a new route file answers without a manual restart. Bun's
+ * watch restarts the server in place when a module it loaded changes, the
+ * edited source or a generated route loader the runner rewrote; the dev
+ * server stops and starts the child itself only when the runner changed what
+ * Bun's watch cannot see, or the child is not running. It runs at dev time
+ * only: a production request never reaches this module.
  */
 import { existsSync, type FSWatcher, readdirSync, readFileSync, realpathSync, watch } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../generate/runner';
 
 /** How long a change waits for the changes saved with it before a cycle starts. */
-export const DEV_SETTLE_MS = 2;
+export const DEV_SETTLE_MS = 30;
 /** How long a stopped child has to exit on SIGTERM before it is killed: a dev restart does not drain. */
 export const DEV_STOP_GRACE_MS = 300;
 /** How long a started child has to listen on its port before the cycle reports it as not started. */
 export const DEV_LISTEN_TIMEOUT_MS = 60_000;
 /** The oldest Bun the child runs on: `--no-orphans` came with Bun 1.4. */
 export const DEV_MIN_BUN = '1.4.0';
+
+/**
+ * The generated route loaders a running application imports: the API, page
+ * and static loaders. Bun's watch reloads the server when one of them changes,
+ * and a reload starts the whole application again, so it rereads every other
+ * generated file it reads at start too.
+ */
+const RUNTIME_LOADER = /(^|\/)\.(api-application|react-application|static(-\d+)?)\.gen\.tsx?$/;
 
 export interface DevServerOptions {
   /** The project directory. */
@@ -41,14 +48,24 @@ export interface DevServerOptions {
 
 /** What one cycle did and reported, for the caller and the tests. */
 export interface DevCycle {
-  /** The generate step succeeded, when it ran, and the server listens. */
+  /**
+   * The generate step succeeded and the server runs on what it generated:
+   * it listens, or Bun's watch reloads it. False when the step failed, the
+   * server did not start, or a newer change ended the wait for it.
+   */
   ok: boolean;
   /**
-   * `generate`: generated, then restarted; `restart`: Bun's watch restarted
-   * the server and the generate step changed nothing; `restart-regenerated`:
-   * the generate step changed a generated file, and the server restarted.
+   * `structural`: the change added, removed or renamed a file under `src/`,
+   * or the cycle is the first; `edit`: it changed the content of known files.
    */
-  kind: 'generate' | 'restart' | 'restart-regenerated';
+  kind: 'structural' | 'edit';
+  /**
+   * Who restarts the server for this cycle: `none`, nobody, the generated
+   * files did not change (an edit's own reload is Bun's); `watch`, Bun's
+   * watch, on a route loader the step rewrote; `process`, the dev server,
+   * which stopped and started the child.
+   */
+  restart: 'none' | 'watch' | 'process';
   durationMs: number;
   error?: string;
 }
@@ -104,6 +121,18 @@ export function isScratchFile(path: string): boolean {
   );
 }
 
+/**
+ * Whether Bun's watch restarts a server for these changed generated files:
+ * one is a route loader the server already imported, which existed before the
+ * step. A loader the step created was never imported, so the dev server
+ * restarts the child itself.
+ */
+export function reloadsItself(changed: readonly string[], before: ReadonlyMap<string, string>): boolean {
+  return changed.some((file) => RUNTIME_LOADER.test(file.replaceAll('\\', '/')) && before.has(file));
+}
+
+type Listening = 'listening' | 'failed' | 'superseded';
+
 export class DevServer {
   private readonly projectRoot: string;
   private readonly entry: string;
@@ -115,8 +144,10 @@ export class DevServer {
   private running: Promise<void> | undefined;
   /** The files under `src/` at the last cycle. */
   private files: Set<string> | undefined;
-  /** The digest of `.gen/` after the last successful generate step; none after a failed one. */
-  private generated: string | undefined;
+  /** The paths changed since the last cycle started, absolute. */
+  private readonly changed = new Set<string>();
+  /** The digest of each file under `.gen/` after the last successful generate step; none after a failed one. */
+  private generated: Map<string, string> | undefined;
   private pending = false;
   private stopped = false;
   private readonly cycleListeners: Array<(cycle: DevCycle) => void> = [];
@@ -138,7 +169,8 @@ export class DevServer {
     const sources = join(this.projectRoot, 'src');
     if (existsSync(sources)) {
       this.watcher = watch(sources, { recursive: true }, (_event, name) => {
-        if (!name || !isScratchFile(name)) this.schedule();
+        if (name && isScratchFile(name)) return;
+        this.schedule(name ? join(sources, name) : sources);
       });
       this.watcher.on('error', (error) => this.log(`putnami-dev: watching src/ failed: ${error.message}`));
     }
@@ -160,11 +192,19 @@ export class DevServer {
     await this.stopChild();
   }
 
-  private schedule(): void {
+  private schedule(path: string): void {
     if (this.stopped) return;
+    this.changed.add(path);
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
+      // A file that came and went before the cycle (a tool's temporary file)
+      // is no change.
+      const known = this.files;
+      for (const file of this.changed) {
+        if (!existsSync(file) && !known?.has(file) && file !== join(this.projectRoot, 'src')) this.changed.delete(file);
+      }
+      if (this.changed.size === 0) return;
       if (this.running) {
         // A change saved while a cycle runs runs one more afterwards.
         this.pending = true;
@@ -179,6 +219,7 @@ export class DevServer {
     const run = (async () => {
       do {
         this.pending = false;
+        this.changed.clear();
         const started = Date.now();
         try {
           cycle = await this.runOnce();
@@ -188,7 +229,7 @@ export class DevServer {
           const message = error instanceof Error ? error.message : String(error);
           this.generated = undefined;
           this.log(`putnami-dev: the cycle failed: ${message}`);
-          cycle = { ok: false, kind: 'generate', durationMs: Date.now() - started, error: message };
+          cycle = { ok: false, kind: 'structural', restart: 'none', durationMs: Date.now() - started, error: message };
         }
         for (const listener of this.cycleListeners) listener(cycle);
       } while (this.pending && !this.stopped);
@@ -203,61 +244,52 @@ export class DevServer {
   }
 
   /**
-   * One cycle. A change that adds, removes or renames a file under `src/`
-   * changes what the generate step scans: it generates, then restarts. A
-   * change to the content of known files is Bun's: its watch restarts the
-   * server in place, as under `putnami serve`. The generate step runs beside
-   * it, and the server restarts once more only when the step changed a
-   * generated file, such as the route inventory or a client bundle.
+   * One cycle: run the generate step, then make the server run on what it
+   * generated. A change to the content of known files was already reloaded by
+   * Bun's watch; a change that adds, removes or renames a file is not loaded
+   * until the step rewrites the route loader that imports it.
    */
   private async runOnce(): Promise<DevCycle> {
+    const started = Date.now();
     const files = listFiles(join(this.projectRoot, 'src'));
     const known = this.files;
     this.files = files;
-    const structural = !known || !sameFiles(known, files) || !this.generated || !this.child;
-    if (structural) {
-      return this.generateAndRestart();
-    }
-    // Bun's own watch restarts the server on the edit, as under `putnami
-    // serve`; the generate step runs beside it.
-    const started = Date.now();
+    const kind: DevCycle['kind'] = known && sameFiles(known, files) ? 'edit' : 'structural';
+    const before = this.generated;
     const generated = await this.runGenerate();
     if (!generated.ok) {
-      this.log(`putnami-dev: generate failed: ${generated.error}`);
-      return { ok: false, kind: 'restart', durationMs: Date.now() - started, error: generated.error };
-    }
-    if (!generated.changed || this.stopped) {
-      return { ok: true, kind: 'restart', durationMs: Date.now() - started };
-    }
-    const again = await this.restart();
-    const durationMs = Date.now() - started;
-    if (again) this.log(`putnami-dev: generated files changed, restarted again after ${durationMs}ms`);
-    return { ok: again, kind: 'restart-regenerated', durationMs };
-  }
-
-  private async generateAndRestart(): Promise<DevCycle> {
-    const started = Date.now();
-    const generated = await this.runGenerate();
-    if (!generated.ok) {
+      // The step may have rewritten part of .gen/ before it failed, and Bun's
+      // watch reloads a module it rewrote: say what the dev server did, not
+      // what the server serves.
       this.log(
-        `putnami-dev: generate failed: ${generated.error}${this.child ? '; the server keeps serving the previous build' : ''}`,
+        `putnami-dev: generate failed: ${generated.error}; the dev server did not restart the server (Bun's watch reloads a module the step rewrote before it failed)`,
       );
-      return { ok: false, kind: 'generate', durationMs: Date.now() - started, error: generated.error };
+      return { ok: false, kind, restart: 'none', durationMs: Date.now() - started, error: generated.error };
     }
-    if (this.stopped) return { ok: true, kind: 'generate', durationMs: Date.now() - started };
+    if (this.stopped) return { ok: true, kind, restart: 'none', durationMs: Date.now() - started };
+    const changed = generated.changed;
+    if (this.child && before && changed.length === 0) {
+      return { ok: true, kind, restart: 'none', durationMs: Date.now() - started };
+    }
+    if (this.child && before && reloadsItself(changed, before)) {
+      this.log(`putnami-dev: generated in ${Date.now() - started}ms; Bun's watch reloads the server`);
+      return { ok: true, kind, restart: 'watch', durationMs: Date.now() - started };
+    }
     const restarting = this.child !== undefined;
     const listening = await this.restart();
     const durationMs = Date.now() - started;
-    if (listening) {
+    if (listening === 'listening') {
       this.log(
         `putnami-dev: generated in ${durationMs}ms, ${restarting ? 'restarted' : 'serving'} on port ${this.options.port}`,
       );
     }
-    return { ok: listening, kind: 'generate', durationMs };
+    // A child that failed reported why: it exited, the port is in use, or it
+    // did not listen in time. A superseded wait is reported by the next cycle.
+    return { ok: listening === 'listening', kind, restart: 'process', durationMs };
   }
 
-  /** Runs the generate step and reports whether it changed a file under `.gen/`. */
-  private async runGenerate(): Promise<{ ok: boolean; changed: boolean; error?: string }> {
+  /** Runs the generate step and reports which files under `.gen/` it changed. */
+  private async runGenerate(): Promise<{ ok: boolean; changed: string[]; error?: string }> {
     const onLog = (event: HookLogEvent): void => {
       if (event.level === 'warn' || event.level === 'error' || (event.level === 'debug' && this.options.debug)) {
         this.log(`${event.extension}: ${event.message}`);
@@ -274,43 +306,44 @@ export class DevServer {
       });
     } catch (error) {
       this.generated = undefined;
-      return { ok: false, changed: false, error: (error as Error).message };
+      return { ok: false, changed: [], error: (error as Error).message };
     }
     // The step is deterministic: the same inputs write the same bytes, so an
     // unchanged digest means the server already runs on what it generated.
-    const digest = digestTree(join(this.projectRoot, '.gen'));
-    const changed = digest !== this.generated;
-    this.generated = digest;
+    const before = this.generated ?? new Map<string, string>();
+    const after = digestFiles(join(this.projectRoot, '.gen'));
+    const changed = [...after].filter(([file, digest]) => before.get(file) !== digest).map(([file]) => file);
+    for (const file of before.keys()) if (!after.has(file)) changed.push(file);
+    this.generated = after;
     return { ok: true, changed };
   }
 
   /**
-   * Stops the child, starts a new one and resolves whether it listens on the
-   * port. A wait a new change or a stop ends resolves true: the next cycle
-   * reports, and a stop reports nothing.
+   * Stops the child, starts a new one and resolves once it listens on the
+   * port, fails (it exits first, the port is in use, or it does not listen in
+   * time), or a new change or a stop ends the wait.
    */
-  private async restart(): Promise<boolean> {
+  private async restart(): Promise<Listening> {
     // Only a first start checks the port: a restart frees it by stopping its
     // own server, and checking again would delay every edit.
     const first = this.child === undefined;
     await this.stopChild();
     if (first && (await listensOn(this.options.port))) {
       this.log(`putnami-dev: port ${this.options.port} is in use by another process; pass --port or free it`);
-      return false;
+      return 'failed';
     }
     const child = this.startChild();
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null || child.signalCode !== null) return false;
-      if (await listensOn(this.options.port)) return this.child === child;
+      if (child.exitCode !== null || child.signalCode !== null) return 'failed';
+      if (await listensOn(this.options.port)) return this.child === child ? 'listening' : 'failed';
       // Under Bun's watch, a server whose modules throw keeps watching
-      // instead of exiting: a new change or a stop ends the wait, and the
-      // next cycle reports again.
-      if (this.stopped || this.pending || this.timer) return true;
+      // instead of exiting: a new change or a stop ends the wait.
+      if (this.stopped || this.pending || this.timer) return 'superseded';
       await Bun.sleep(10);
     }
     this.log(`putnami-dev: the server did not listen on port ${this.options.port} within ${DEV_LISTEN_TIMEOUT_MS}ms`);
-    return false;
+    return 'failed';
   }
 
   private startChild(): ReturnType<typeof Bun.spawn> {
@@ -322,9 +355,9 @@ export class DevServer {
     env['PORT'] = String(this.options.port);
     env['PUTNAMI_PROJECT_ROOT'] = this.projectRoot;
     // --no-orphans: whatever the served project spawns dies with it, so a
-    // restart never leaves a process holding the port.
-    // --watch: Bun restarts the server itself on an edit of a module it
-    // loaded, in place, which is faster than a new process.
+    // restart never leaves a process holding the port. --watch: Bun restarts
+    // the server in place when a module it loaded changes, as under
+    // `putnami serve`, which is faster than a new process.
     const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${this.options.port}`, this.entry], {
       cwd: this.projectRoot,
       env,
@@ -386,15 +419,14 @@ function sameFiles(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
-/** A digest of the paths and bytes of every file under `dir`. */
-function digestTree(dir: string): string {
-  const hasher = new Bun.CryptoHasher('sha1');
-  if (!existsSync(dir)) return hasher.digest('hex');
-  const entries = readdirSync(dir, { recursive: true, withFileTypes: true });
-  const files = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
-  for (const file of files.sort()) {
-    hasher.update(file);
-    hasher.update(readFileSync(file));
+/** The digest of each file under `dir`, by absolute path. */
+function digestFiles(dir: string): Map<string, string> {
+  const digests = new Map<string, string>();
+  if (!existsSync(dir)) return digests;
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = join(entry.parentPath, entry.name);
+    digests.set(file, new Bun.CryptoHasher('sha1').update(readFileSync(file)).digest('hex'));
   }
-  return hasher.digest('hex');
+  return digests;
 }

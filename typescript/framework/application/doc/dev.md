@@ -2,9 +2,9 @@
 
 `putnami-dev` serves a project in development with Bun alone. It runs the
 generate step (`putnami-generate`, see [generate](generate.md)), serves the
-project, and regenerates when a file under `src/` is added, removed or
-renamed, so a new route file answers without a manual restart. An edit to an
-existing file restarts the server as fast as `putnami serve` does. It needs
+project under Bun's watch, and generates again after each change under `src/`,
+so a new route file answers without a manual restart. An edit to an existing
+file reloads as it does under `putnami serve`, through Bun's watch. It needs
 neither the Putnami CLI nor a `putnami.workspace.json`.
 
 It ships with `@putnami/application`, and the `typescript-server` and
@@ -35,21 +35,29 @@ It runs at dev time only. A production request never reaches it.
    a port another process holds at the first start, or no listener within 60
    seconds is reported instead. A server whose modules throw keeps watching
    under Bun's watch: the next change ends the wait and runs a cycle.
-3. A change waits 2 ms for the changes saved with it. A change saved while a
-   cycle runs runs one more cycle afterwards. Editor scratch files (Vim swap
-   and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes, `.tmp`)
-   are ignored.
-4. When the change adds, removes or renames a file under `src/`, which changes
-   what the generate step scans, the step runs again while the server keeps
-   serving; once it succeeds, the server restarts. When it fails, it prints
-   the error and the server keeps serving the previous build.
-5. Any other change is Bun's: its watch restarts the server in place, on the
-   generated files it has, as under `putnami serve`. The generate step runs
-   beside it, and the server restarts once more only when the step changed a
-   file under `.gen/`, such as the route inventory or a client bundle. The
-   step is deterministic, so an edit that changes no generated file costs one
-   restart. When it fails, the next change runs the step first again.
-6. A restart stops the server with SIGTERM and kills it after 300 ms: a dev
+3. A change waits 30 ms for the changes saved with it, and a file that came and
+   went in that time (a tool's temporary file) is no change. A change saved
+   while a cycle runs runs one more cycle afterwards. Editor scratch files
+   (Vim swap and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes,
+   `.tmp`) are ignored.
+4. Bun's watch reloads the server in place when a module it loaded changes,
+   as under `putnami serve`: an edited source, or a generated route loader
+   (`.api-application.gen.ts`, `.react-application.gen.tsx`,
+   `.static.gen.ts`). A reload starts the whole application again, so it
+   rereads every generated file it reads at start too.
+5. Each change runs the generate step again while the server keeps running.
+   When the step changed no file under `.gen/`, or changed a route loader the
+   server already loaded (a new route file, a page whose bundle changed), Bun's
+   watch serves the result, and the dev server restarts nothing. When the step
+   changed only files Bun's watch cannot see, such as the route inventory, or
+   created a loader the server never loaded, the dev server stops the server
+   and starts it again. The step is deterministic, so an edit that changes no
+   generated file costs Bun's one reload.
+6. When the step fails, it prints the error and the dev server restarts
+   nothing; Bun's watch still reloads a module the step rewrote before it
+   failed. The next change runs the step again, and restarts the server once
+   it succeeds.
+7. A restart stops the server with SIGTERM and kills it after 300 ms: a dev
    restart does not wait for open streams to drain. A server that exits on its
    own starts again after the next change, and a cycle that fails for any
    other reason is printed while the command keeps watching.
@@ -78,7 +86,8 @@ A scanned `api()` or `react()` route folder needs its generated loader under
 `.gen/`. When the folder holds a route file (a `get.ts`, `route.ts` and the
 like, or a `page.tsx` or `layout.tsx`) and neither a preloaded module, a
 registered loader (a packaged workload) nor the generated loader is there,
-`start()` fails with `MissingGeneratedRoutesError`, whose message names the
+`start()` fails once the plugins have warmed up, before migrations run or any
+plugin starts, with `MissingGeneratedRoutesError`, whose message names the
 command that writes the loader, `bun run putnami-generate`, instead of serving
 none of those routes. `prepare()` alone, which the migration command runs,
 serves no route and does not fail. `putnami serve`, `putnami build` and

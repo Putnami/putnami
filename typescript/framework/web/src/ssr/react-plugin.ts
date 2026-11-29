@@ -72,9 +72,12 @@ export class ReactPlugin implements Plugin {
     this.preloadedModule = config.preloadedModule;
   }
 
-  /** Fails a start whose pages have no generated loader (see warmup()). */
-  start(): void {
-    if (this.missingLoader) throw this.missingLoader;
+  /**
+   * Set by warmup() when the page folder holds pages and no loader serves
+   * them; Application.start() fails on it.
+   */
+  get missingGeneratedRoutes(): MissingGeneratedRoutesError | undefined {
+    return this.missingLoader;
   }
 
   async warmup(app: Module) {
@@ -105,9 +108,9 @@ export class ReactPlugin implements Plugin {
         routeLoaders = await import(importPath);
       } else if (this.scanDir && holdsRouteFile(this.scanDir, PAGE_ROUTE_FILES)) {
         // A page folder whose pages have no generated loader would start and
-        // answer none of them: start() fails and names the command that writes
-        // the loader. warmup() only records it, since prepare() alone (the
-        // migration CLI) serves no page.
+        // answer none of them: Application.start() fails and names the
+        // command that writes the loader. warmup() only records it, since
+        // prepare() alone (the migration CLI) serves no page.
         this.missingLoader = new MissingGeneratedRoutesError('react', this.scanDir, this.reactApplicationPath);
       } else {
         log?.('ReactPlugin.warmup: No reactApplicationPath or file does not exist, skipping');

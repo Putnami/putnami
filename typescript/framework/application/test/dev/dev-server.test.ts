@@ -11,7 +11,14 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
-import { type DevCycle, DevServer, isScratchFile, resolveServeEntry, unsupportedBun } from '../../src/dev/dev-server';
+import {
+  type DevCycle,
+  DevServer,
+  isScratchFile,
+  reloadsItself,
+  resolveServeEntry,
+  unsupportedBun,
+} from '../../src/dev/dev-server';
 
 // Each test spawns Bun processes and runs the generate hook: size the timeout
 // for a loaded CI host.
@@ -191,13 +198,14 @@ describe('DevServer', () => {
       writeFileSync(join(project, 'src', 'api', 'broken', 'get.ts'), 'export default endpoint(\n');
       const cycle = await failed;
       expect(cycle.ok).toBe(false);
-      expect(lines.some((line) => line.includes('the server keeps serving the previous build'))).toBe(true);
+      expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
+      expect(cycle).toMatchObject({ ok: false, kind: 'structural', restart: 'none' });
       expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
     },
   );
 
   specTest(
-    'restarts at once on a content edit, without generating first',
+    'a content edit is reloaded by Bun, and the dev server does not restart it',
     { ...SPEC, check: 'a-content-edit-restarts-before-generating' },
     async () => {
       const project = makeProject();
@@ -212,7 +220,7 @@ describe('DevServer', () => {
       const edited = nextCycle(server);
       writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), routeModule("{ hello: 'edited' }"));
       const cycle = await edited;
-      expect(cycle).toMatchObject({ ok: true, kind: 'restart' });
+      expect(cycle).toMatchObject({ ok: true, kind: 'edit', restart: 'none' });
       const res = await waitFor(async () => {
         const got = await answer(`http://127.0.0.1:${port}/hello`);
         return got?.text.includes('edited') ? got : undefined;
@@ -221,7 +229,7 @@ describe('DevServer', () => {
     },
   );
 
-  it('restarts once more when a content edit changes a generated file', async () => {
+  it('restarts the child when generation changes a file Bun does not watch', async () => {
     const project = makeProject();
     mkdirSync(join(project, 'src', 'api', 'items'));
     const items = join(project, 'src', 'api', 'items', 'route.ts');
@@ -241,7 +249,8 @@ describe('DevServer', () => {
       items,
       `import { endpoint } from '@putnami/application';\n${get}export const POST = endpoint(() => ({ created: true }));\n`,
     );
-    expect(await edited).toMatchObject({ ok: true, kind: 'restart-regenerated' });
+    // No route loader changed, so Bun's watch cannot see it: the dev server restarts.
+    expect(await edited).toMatchObject({ ok: true, kind: 'edit', restart: 'process' });
     await waitFor(async () => {
       try {
         const res = await fetch(`http://127.0.0.1:${port}/items`, {
@@ -255,7 +264,7 @@ describe('DevServer', () => {
     }, 'the added method');
   });
 
-  it('generates first again after a content edit whose generation failed', async () => {
+  it('restarts the server itself after a content edit whose generation failed', async () => {
     const project = makeProject();
     const port = await freePort();
     const lines: string[] = [];
@@ -269,19 +278,19 @@ describe('DevServer', () => {
     const hello = join(project, 'src', 'api', 'hello', 'get.ts');
     const broken = nextCycle(server);
     writeFileSync(hello, 'export default endpoint(\n');
-    expect(await broken).toMatchObject({ ok: false, kind: 'restart' });
+    expect(await broken).toMatchObject({ ok: false, kind: 'edit', restart: 'none' });
     expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
 
     const fixed = nextCycle(server);
     writeFileSync(hello, routeModule("{ hello: 'fixed' }"));
-    expect(await fixed).toMatchObject({ ok: true, kind: 'generate' });
+    expect(await fixed).toMatchObject({ ok: true, kind: 'edit', restart: 'process' });
     await waitFor(async () => {
       const got = await answer(`http://127.0.0.1:${port}/hello`);
       return got?.text.includes('fixed') ? true : undefined;
     }, 'the fixed answer');
   });
 
-  it('reports an entry that fails, and generates first once it is fixed', async () => {
+  it('reports an entry that fails, and restarts once it is fixed', async () => {
     const project = makeProject();
     const port = await freePort();
     const lines: string[] = [];
@@ -297,7 +306,7 @@ describe('DevServer', () => {
     const main = join(project, 'src', 'main.ts');
     const broken = nextCycle(server);
     writeFileSync(main, "throw new Error('broken main');\n");
-    expect(await broken).toMatchObject({ ok: false, kind: 'restart' });
+    expect(await broken).toMatchObject({ ok: false, kind: 'edit' });
     expect(lines.some((line) => line.startsWith('putnami-dev: generate failed:'))).toBe(true);
 
     const fixed = nextCycle(server);
@@ -305,7 +314,7 @@ describe('DevServer', () => {
       main,
       "import { api, application, http } from '@putnami/application';\nexport const app = () => application().use(http()).use(api());\n",
     );
-    expect(await fixed).toMatchObject({ ok: true, kind: 'generate' });
+    expect(await fixed).toMatchObject({ ok: true, restart: 'process' });
     expect((await answer(`http://127.0.0.1:${port}/hello`))?.status).toBe(200);
   });
 
@@ -315,7 +324,7 @@ describe('DevServer', () => {
     const lines: string[] = [];
     server = new DevServer({ projectRoot: project, port: await freePort(), log: (line) => lines.push(line) });
     const first = await server.start();
-    expect(first).toMatchObject({ ok: false, kind: 'generate' });
+    expect(first).toMatchObject({ ok: false, kind: 'structural', restart: 'process' });
     expect(lines).toContain('putnami-dev: the server exited (3); it starts again after the next change');
     expect(lines.some((line) => line.includes('serving on port'))).toBe(false);
   });
@@ -330,7 +339,7 @@ describe('DevServer', () => {
         log: (line) => lines.push(line),
       });
       const first = await server.start();
-      expect(first).toMatchObject({ ok: false, kind: 'generate' });
+      expect(first).toMatchObject({ ok: false, kind: 'structural' });
       expect(lines.some((line) => line.includes(`port ${holder.port} is in use by another process`))).toBe(true);
     } finally {
       await holder.stop(true);
@@ -388,6 +397,50 @@ describe('DevServer', () => {
     expect(cycles.every((cycle) => cycle.ok)).toBe(true);
   });
 
+  it('lets Bun reload a route loader it rewrote, without restarting the child', async () => {
+    const project = makeProject();
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    await waitFor(
+      async () => ((await answer(`http://127.0.0.1:${port}/hello`))?.status === 200 ? true : undefined),
+      'the first answer',
+    );
+    const added = nextCycle(server);
+    mkdirSync(join(project, 'src', 'api', 'more'));
+    writeFileSync(join(project, 'src', 'api', 'more', 'get.ts'), routeModule('{ more: true }'));
+    expect(await added).toMatchObject({ ok: true, kind: 'structural', restart: 'watch' });
+  });
+
+  it('reports a wait that a newer change ends as not ok', async () => {
+    const project = makeProject();
+    // The server's module throws: under Bun's watch it waits for a change
+    // instead of exiting, and never listens.
+    writeFileSync(join(project, 'src', 'serve.ts'), "throw new Error('never listens');\n");
+    const port = await freePort();
+    const lines: string[] = [];
+    server = new DevServer({ projectRoot: project, port, log: (line) => lines.push(line) });
+    const first = server.start();
+    await Bun.sleep(500);
+    writeFileSync(join(project, 'src', 'note.ts'), 'export const note = 1;\n');
+    expect(await first).toMatchObject({ ok: false, restart: 'process' });
+    expect(lines.some((line) => line.includes('serving on port'))).toBe(false);
+  });
+
+  it('runs no cycle for a file that comes and goes before the cycle', async () => {
+    const project = makeProject();
+    const port = await freePort();
+    const cycles: DevCycle[] = [];
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server.onCycle((cycle) => cycles.push(cycle));
+    await server.start();
+    const temporary = join(project, 'src', 'api', 'sedXk3Lq9');
+    writeFileSync(temporary, 'scratch');
+    rmSync(temporary);
+    await Bun.sleep(300);
+    expect(cycles).toHaveLength(1);
+  });
+
   it('reports a failed first generation and serves nothing', async () => {
     const project = makeProject();
     writeFileSync(join(project, 'src', 'api', 'hello', 'get.ts'), 'export default endpoint(\n');
@@ -436,6 +489,24 @@ describe('unsupportedBun', () => {
     expect(unsupportedBun('1.3.9')).toBe(
       'putnami-dev needs Bun 1.4.0 or later, which serves with --no-orphans; this is Bun 1.3.9',
     );
+  });
+});
+
+describe('reloadsItself', () => {
+  it('is true only for a route loader that existed before the step', () => {
+    const loader = '/p/.gen/src/app/.react-application.gen.tsx';
+    const api = '/p/.gen/src/api/.api-application.gen.ts';
+    const bundle = '/p/.gen/public/react/hydrate.main.x.js.gz';
+    const before = new Map([
+      [loader, 'a'],
+      [bundle, 'b'],
+    ]);
+    expect(reloadsItself([loader, bundle], before)).toBe(true);
+    expect(reloadsItself([bundle], before)).toBe(false);
+    expect(reloadsItself([api], before)).toBe(false);
+    expect(
+      reloadsItself(['/p/.gen/src/static/.static-1.gen.ts'], new Map([['/p/.gen/src/static/.static-1.gen.ts', 'c']])),
+    ).toBe(true);
   });
 });
 

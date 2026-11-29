@@ -12,6 +12,7 @@ import {
   toPosixPath,
 } from '@putnami/utils';
 import type { GenerateResult } from '../application';
+import { API_ROUTE_FILES } from '../bundled/missing-routes';
 import { loadRegisteredModule } from '../bundled/module-registry';
 import type { HttpMethod } from '../http/http-method.type';
 import { applyPrefix, asRoute } from './api.utils';
@@ -77,7 +78,7 @@ export async function generateApiLoader(
   generator.append(`export default new ApiPlugin(${JSON.stringify(genOptions)}${contractArgument})`);
 
   const relativeGenScanDir = relativePath(genDirPath, scanPath);
-  const apiScanner = new Glob('**/{get,post,put,patch,delete,route,ws}.ts');
+  const apiScanner = new Glob(API_ROUTE_FILES);
   const httpRoutes: GeneratedHttpRoute[] = [];
 
   for (const scanned of apiScanner.scanSync(scanPath)) {

@@ -38,3 +38,24 @@ export function holdsRouteFile(dir: string, pattern: string): boolean {
   for (const _ of new Glob(pattern).scanSync(dir)) return true;
   return false;
 }
+
+/** A plugin that knows, after warmup, that its scanned routes have no generated loader. */
+export interface GeneratedRoutesOwner {
+  readonly missingGeneratedRoutes?: MissingGeneratedRoutesError;
+}
+
+/**
+ * The start guard of generated routes: throws the first plugin's
+ * {@link MissingGeneratedRoutesError}. {@link Application.start} runs it once
+ * prepare() has warmed the plugins up and before migrations run or any plugin
+ * starts, so a start bound to fail has no side effect first. prepare() alone,
+ * which serves no route, never runs it.
+ *
+ * @internal Called by Application.start().
+ */
+export function assertGeneratedRoutes(app: { collectPlugins(): Array<{ plugin: unknown }> }): void {
+  for (const { plugin } of app.collectPlugins()) {
+    const missing = (plugin as GeneratedRoutesOwner | undefined)?.missingGeneratedRoutes;
+    if (missing instanceof Error) throw missing;
+  }
+}

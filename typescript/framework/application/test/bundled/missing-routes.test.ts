@@ -3,7 +3,7 @@
  * not fails, and names the command that writes the loader, instead of serving
  * none of those routes.
  */
-import { afterAll, afterEach, describe, expect } from 'bun:test';
+import { afterAll, afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -83,6 +83,27 @@ describe('a start without generated routes', () => {
       await app.stop();
     },
   );
+
+  it('fails before migrations run or any plugin starts', async () => {
+    const root = project();
+    const scanPath = join(root, 'src', 'api');
+    mkdirSync(scanPath, { recursive: true });
+    writeFileSync(join(scanPath, 'get.ts'), 'export default () => ({ ok: true });\n');
+    const reached: string[] = [];
+    const app = application()
+      .use(http({ port: 0 }))
+      .use(api({ scanPath }))
+      .use({
+        migrate: () => {
+          reached.push('migrate');
+        },
+        start: () => {
+          reached.push('start');
+        },
+      });
+    await expect(app.start()).rejects.toBeInstanceOf(MissingGeneratedRoutesError);
+    expect(reached).toEqual([]);
+  });
 
   specTest(
     'an application whose route folder does not exist starts',

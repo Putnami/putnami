@@ -744,9 +744,12 @@ export class ApiPlugin implements Plugin {
     });
   }
 
-  /** Fails a start whose scanned routes have no generated loader (see warmup()). */
-  start(): void {
-    if (this._missingLoader) throw this._missingLoader;
+  /**
+   * Set by warmup() when the scanned folder holds route files and no loader
+   * serves them; Application.start() fails on it (assertGeneratedRoutes).
+   */
+  get missingGeneratedRoutes(): MissingGeneratedRoutesError | undefined {
+    return this._missingLoader;
   }
 
   /**
@@ -784,9 +787,9 @@ export class ApiPlugin implements Plugin {
         : undefined;
 
     // A route folder whose routes have no loader would start and answer none
-    // of them: start() fails and names the command that writes the loader.
-    // warmup() only records it, since prepare() alone (the migration CLI)
-    // serves no route.
+    // of them: Application.start() fails and names the command that writes
+    // the loader. warmup() only records it, since prepare() alone (the
+    // migration CLI) serves no route.
     this._missingLoader =
       !routeLoaders && this._scanPath && this.apiLoaderPath && holdsRouteFile(this._scanPath, API_ROUTE_FILES)
         ? new MissingGeneratedRoutesError('api', this._scanPath, this.apiLoaderPath)
