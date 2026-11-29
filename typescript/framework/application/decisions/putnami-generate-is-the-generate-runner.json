@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "putnami-generate-is-the-generate-runner",
+  "statement": "@putnami/application ships the generate runner as the putnami-generate bin (flags --project, --mode, --clear, --debug, --jsonl, --hooks-only; summary protocol 1); the CLI runs the preBuild hooks through it",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}
