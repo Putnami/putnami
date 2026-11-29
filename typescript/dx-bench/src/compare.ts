@@ -7,14 +7,19 @@
  *   at least `MIN_SAMPLES` samples, the two [min, max] ranges are apart, and
  *   the median moved by more than the larger side's range; with fewer
  *   samples it is `inconclusive`, otherwise `within the spread`;
- * - a success rate is `real` only when the success counts of two equal run
- *   counts differ by more than one run, which one run flipping cannot
- *   explain; a difference of one run is `inconclusive`.
+ * - a task's success is `real` only when Fisher's exact test, two-sided, on
+ *   the decided runs of both sides gives p < 0.05; otherwise it is
+ *   `inconclusive` when the counts differ and `within the spread` when they
+ *   do not. At 3 runs a side no success change can be real (the smallest p
+ *   is 0.1), and at 5 only an almost total one is.
  */
 import type { Summary } from './stats';
 
 /** The fewest samples per side a timing or token verdict rests on. */
 export const MIN_SAMPLES = 3;
+
+/** The significance level of a success verdict. */
+export const ALPHA = 0.05;
 
 export type Verdict = 'real' | 'within the spread' | 'inconclusive';
 
@@ -26,6 +31,8 @@ export interface Delta {
   /** (head - base) / base, as a fraction, for a measure; head - base for a success rate. */
   change: number;
   verdict: Verdict;
+  /** For a success, the two-sided p-value of Fisher's exact test on the decided runs. */
+  p?: number;
 }
 
 interface ResultLike {
@@ -84,24 +91,52 @@ export function delta(name: string, base: Summary, head: Summary): Delta {
   return { ...result, verdict: apart && moved > spread ? 'real' : 'within the spread' };
 }
 
-/** The delta of a task's success: real only when one run flipping cannot explain it. */
+/**
+ * The two-sided p-value of Fisher's exact test on a 2x2 table: `a` successes
+ * of `n` runs on one side, `b` of `m` on the other. It sums the probability
+ * of every table with the same margins that is no more likely than this one.
+ */
+export function fisherExact(a: number, n: number, b: number, m: number): number {
+  const successes = a + b;
+  const logChoose = (k: number, r: number) => logFactorial(k) - logFactorial(r) - logFactorial(k - r);
+  const probability = (x: number) =>
+    Math.exp(logChoose(n, x) + logChoose(m, successes - x) - logChoose(n + m, successes));
+  const observed = probability(a);
+  let p = 0;
+  for (let x = Math.max(0, successes - m); x <= Math.min(n, successes); x++) {
+    const px = probability(x);
+    if (px <= observed * (1 + 1e-7)) {
+      p += px;
+    }
+  }
+  return Math.min(1, p);
+}
+
+function logFactorial(k: number): number {
+  let sum = 0;
+  for (let i = 2; i <= k; i++) {
+    sum += Math.log(i);
+  }
+  return sum;
+}
+
+/** The delta of a task's success: real only when Fisher's exact test rejects no change at ALPHA. */
 export function successDelta(
   name: string,
   base: { successes: number; decided: number },
   head: { successes: number; decided: number },
 ): Delta {
   const rate = (s: { successes: number; decided: number }) => (s.decided === 0 ? 0 : s.successes / s.decided);
-  const result = {
+  const p = Math.round(fisherExact(base.successes, base.decided, head.successes, head.decided) * 10_000) / 10_000;
+  const differ = rate(base) !== rate(head);
+  return {
     name,
     base: Math.round(rate(base) * 1000) / 1000,
     head: Math.round(rate(head) * 1000) / 1000,
     change: Math.round((rate(head) - rate(base)) * 1000) / 1000,
+    verdict: p < ALPHA ? 'real' : differ ? 'inconclusive' : 'within the spread',
+    p,
   };
-  if (base.decided !== head.decided || base.decided < MIN_SAMPLES) {
-    return { ...result, verdict: 'inconclusive' };
-  }
-  const flipped = Math.abs(head.successes - base.successes);
-  return { ...result, verdict: flipped === 0 ? 'within the spread' : flipped > 1 ? 'real' : 'inconclusive' };
 }
 
 interface DevLike extends ResultLike {

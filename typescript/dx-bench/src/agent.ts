@@ -125,6 +125,8 @@ export interface AgentResult {
 export interface AgentOptions {
   /** The repository the benchmark measures. */
   root: string;
+  /** The checkout the benchmark runs from, when it is another one; the harness learns neither path. */
+  benchRoot?: string;
   runner: Runner;
   corpusDir: string;
   workDir: string;
@@ -410,7 +412,34 @@ function harnessEnv(
       writeShim(join(bin, name), `echo "sh: ${name}: command not found" >&2\nexit 127`);
     }
   }
-  return { ...workspace.env, ...extra, PATH: `${bin}${delimiter}${workspace.env['PATH'] ?? ''}` };
+  const env = scrubEnv(workspace.env, [options.root, ...(options.benchRoot ? [options.benchRoot] : [])]);
+  return { ...env, ...extra, PATH: `${bin}${delimiter}${env['PATH'] ?? ''}` };
+}
+
+/**
+ * The environment without what names the checkouts the benchmark runs from
+ * or measures: a project a user creates has no monorepo beside it, and a
+ * harness must not find the corpus through a path it inherits. It drops
+ * every `npm_*` variable a package script sets, every other variable whose
+ * value holds a checkout's path, and every PATH entry under one.
+ */
+export function scrubEnv(env: Record<string, string>, checkouts: readonly string[]): Record<string, string> {
+  const roots = checkouts.map((root) => root.replace(/[\\/]+$/, ''));
+  const under = (value: string) => roots.some((root) => value === root || value.startsWith(`${root}/`));
+  const scrubbed: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith('npm_') || (key !== 'PATH' && roots.some((root) => value.includes(root)))) {
+      continue;
+    }
+    scrubbed[key] =
+      key === 'PATH'
+        ? value
+            .split(delimiter)
+            .filter((entry) => entry !== '' && !under(entry))
+            .join(delimiter)
+        : value;
+  }
+  return scrubbed;
 }
 
 function writeShim(path: string, body: string): void {

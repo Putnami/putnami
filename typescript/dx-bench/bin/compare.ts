@@ -27,5 +27,6 @@ if (reasons.length > 0) {
 for (const d of compareResults(base, head)) {
   const sign = d.change > 0 ? '+' : '';
   const change = d.name.endsWith(' success') ? `${sign}${d.change}` : `${sign}${Math.round(d.change * 1000) / 10} %`;
-  process.stdout.write(`${d.name}: ${d.base} → ${d.head} (${change}) ${d.verdict}\n`);
+  const p = d.p === undefined ? '' : `, p = ${d.p}`;
+  process.stdout.write(`${d.name}: ${d.base} → ${d.head} (${change}${p}) ${d.verdict}\n`);
 }

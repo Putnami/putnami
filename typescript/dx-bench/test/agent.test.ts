@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type AgentRun, findPattern, hashFiles, summarizeRuns } from '../src/agent';
+import { type AgentRun, findPattern, hashFiles, scrubEnv, summarizeRuns } from '../src/agent';
 import { findWorkspaceRoot } from '../src/args';
 import {
   CHECK_DIR,
@@ -182,6 +182,29 @@ describe('readUsage', () => {
   it('keeps tokens unknown when the result has no usage', () => {
     expect(readUsage('result-json', '{"num_turns": 4}', '')).toEqual({ tokens: null, iterations: 4 });
     expect(lastJsonObject('no json here')).toBeUndefined();
+  });
+});
+
+describe('scrubEnv', () => {
+  it('leaves the harness no variable and no PATH entry that names a checkout', () => {
+    const env = scrubEnv(
+      {
+        PATH: ['/repo/node_modules/.bin', '/usr/bin', '/bench/node_modules/.bin', '/repository-other/bin'].join(':'),
+        npm_config_local_prefix: '/repo',
+        npm_package_json: '/repo/package.json',
+        npm_lifecycle_event: 'bench',
+        INIT_CWD: '/bench/typescript/dx-bench',
+        BUN_INSTALL_CACHE_DIR: '/tmp/run/caches/shared',
+        HOME: '/root',
+      },
+      ['/repo', '/bench/'],
+    );
+    expect(env).toEqual({
+      PATH: ['/usr/bin', '/repository-other/bin'].join(':'),
+      BUN_INSTALL_CACHE_DIR: '/tmp/run/caches/shared',
+      HOME: '/root',
+    });
+    expect(JSON.stringify(env)).not.toContain('/repo/');
   });
 });
 

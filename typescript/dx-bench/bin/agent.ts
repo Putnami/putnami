@@ -103,9 +103,9 @@ cleanUpOnInterrupt(() => {
 try {
   const log = (line: string) => process.stderr.write(`${line}\n`);
   // The run judges every task with a snapshot of the corpus whose digest each
-  // run checks. It lies outside the run's directory, so no workspace reaches
-  // it by a relative path, and holds the reference solutions only for a
-  // self-check, which has no harness.
+  // run checks. It lies outside the run's directory and holds the reference
+  // solutions only for a self-check, which has no harness. The harness is not
+  // sandboxed: it can still read the snapshot's hidden checks by their path.
   const corpusDir = join(corpusRoot, 'corpus');
   snapshotCorpus(liveCorpus, corpusDir, selfCheck);
   const snapshot = loadCorpus(corpusDir, { solutions: selfCheck });
@@ -113,6 +113,7 @@ try {
   const runner = openRunner(values.runner, root, workDir, log);
   const base: Omit<AgentOptions, 'agent'> = {
     root,
+    benchRoot,
     runner,
     corpusDir,
     workDir,

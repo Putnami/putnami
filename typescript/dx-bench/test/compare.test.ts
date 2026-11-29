@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { compareResults, delta, incomparable, successDelta } from '../src/compare';
+import { compareResults, delta, fisherExact, incomparable, successDelta } from '../src/compare';
 import { summarize } from '../src/stats';
 
 const host = { cpuModel: 'cpu', cpus: 4 };
@@ -38,17 +38,36 @@ describe('delta', () => {
 });
 
 describe('successDelta', () => {
-  it('calls one run flipping inconclusive and a larger difference real', () => {
-    expect(successDelta('s', { successes: 2, decided: 3 }, { successes: 3, decided: 3 }).verdict).toBe('inconclusive');
-    expect(successDelta('s', { successes: 1, decided: 3 }, { successes: 3, decided: 3 }).verdict).toBe('real');
+  it('computes the two-sided p of the Fisher exact test', () => {
+    expect(fisherExact(1, 3, 3, 3)).toBeCloseTo(0.4, 6);
+    expect(fisherExact(0, 3, 3, 3)).toBeCloseTo(0.1, 6);
+    expect(fisherExact(6, 10, 8, 10)).toBeCloseTo(0.6285, 3);
+    expect(fisherExact(0, 5, 5, 5)).toBeCloseTo(0.0079, 3);
+    expect(fisherExact(3, 3, 3, 3)).toBe(1);
+  });
+
+  it('calls no success change real at 3 runs a side', () => {
+    for (const [a, b] of [
+      [0, 3],
+      [1, 3],
+      [2, 3],
+    ]) {
+      const d = successDelta('s', { successes: a as number, decided: 3 }, { successes: b as number, decided: 3 });
+      expect(d.verdict).toBe('inconclusive');
+    }
+  });
+
+  it('calls a change real only at p < 0.05, whatever the run count', () => {
+    expect(successDelta('s', { successes: 6, decided: 10 }, { successes: 8, decided: 10 }).verdict).toBe(
+      'inconclusive',
+    );
+    expect(successDelta('s', { successes: 3, decided: 5 }, { successes: 5, decided: 5 }).verdict).toBe('inconclusive');
+    const big = successDelta('s', { successes: 0, decided: 5 }, { successes: 5, decided: 5 });
+    expect(big.verdict).toBe('real');
+    expect(big.p).toBeLessThan(0.05);
     expect(successDelta('s', { successes: 3, decided: 3 }, { successes: 3, decided: 3 }).verdict).toBe(
       'within the spread',
     );
-  });
-
-  it('gives no verdict on different or too few decided runs', () => {
-    expect(successDelta('s', { successes: 0, decided: 3 }, { successes: 2, decided: 2 }).verdict).toBe('inconclusive');
-    expect(successDelta('s', { successes: 0, decided: 2 }, { successes: 2, decided: 2 }).verdict).toBe('inconclusive');
   });
 });
 
