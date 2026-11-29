@@ -1,0 +1,8 @@
+{
+  "id": "server-secure-endpoint",
+  "title": "An endpoint behind .secure()",
+  "template": "typescript-server",
+  "dependencies": [],
+  "protected": [],
+  "timeoutMinutes": 30
+}

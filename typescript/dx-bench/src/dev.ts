@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { type Host, type Load, type Source, describeHost, describeSource, sampleLoad } from './host';
 import { type RunResult, run, startService, stepEnv, waitUntil } from './process';
 import { type Summary, summarize } from './stats';
-import { type Cli, createWorkspace, PROJECT, pinGoToolchain } from './workspace';
+import { type Cli, createWorkspace, lockedBunVersion, PROJECT, pinGoToolchain } from './workspace';
 
 /** A template the dev metrics measure: where its first page is and which edit a rebuild makes. */
 export interface DevTemplate {
@@ -52,6 +52,8 @@ export type DevMetric = (typeof DEV_METRICS)[number];
 export interface DevRound {
   metrics: Record<DevMetric, number>;
   load: Load;
+  /** The Bun the workspace's lock pins after the install, which runs serve, build and typecheck. */
+  workspaceBun: string | null;
 }
 
 export interface DevResult {
@@ -135,6 +137,7 @@ async function measureRound(options: DevOptions, template: DevTemplate, round: n
     const load = sampleLoad();
     const install = expectSuccess('putnami install', await cli(['install']));
     pinGoToolchain(options.root, dir);
+    const workspaceBun = lockedBunVersion(dir) ?? null;
     const { coldStart, rebuild } = await measureServe(options.cli, dir, env, project, template);
     const build = expectSuccess('putnami build', await cli(['build', PROJECT, '--no-cache', '--output=jsonl']));
     return {
@@ -146,6 +149,7 @@ async function measureRound(options: DevOptions, template: DevTemplate, round: n
         typecheck: taskDuration(build.output, 'build-types'),
       },
       load,
+      workspaceBun,
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });

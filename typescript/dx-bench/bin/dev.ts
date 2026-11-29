@@ -2,10 +2,12 @@
  * Runs the dev metrics on the TypeScript templates and writes one JSON result.
  *
  *   bun run typescript/dx-bench/bin/dev.ts [--rounds 3] [--templates typescript-server,typescript-web]
- *                                          [--cold-install] [--out <file>]
+ *                                          [--cold-install] [--root <checkout>] [--out <file>]
  *
- * The result lands in .putnami/dx-bench/ at the workspace root unless --out
- * names a file. Timings depend on the machine and its load: compare two runs
+ * --root measures another checkout of this repository, such as a worktree of
+ * main, with this benchmark: its CLI, its extensions, its framework and its
+ * templates. The result lands in .putnami/dx-bench/ at the workspace root
+ * unless --out names a file. Timings depend on the machine and its load: compare two runs
  * of one host only, and read the load the result records.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,11 +25,13 @@ const { values } = parseArgs({
     templates: { type: 'string' },
     'cold-install': { type: 'boolean', default: false },
     out: { type: 'string' },
+    root: { type: 'string' },
   },
   strict: true,
 });
 
-const root = findWorkspaceRoot(import.meta.dir);
+const benchRoot = findWorkspaceRoot(import.meta.dir);
+const root = values.root ? findWorkspaceRoot(resolve(values.root)) : benchRoot;
 const rounds = positiveInteger('--rounds', values.rounds);
 const names = values.templates?.split(',').map((name) => name.trim()) ?? DEV_TEMPLATES.map((t) => t.name);
 const templates = names.map((name) => {
@@ -37,7 +41,7 @@ const templates = names.map((name) => {
   }
   return template;
 });
-const out = resolve(values.out ?? join(root, '.putnami', 'dx-bench', `dev-${timestamp()}.json`));
+const out = resolve(values.out ?? join(benchRoot, '.putnami', 'dx-bench', `dev-${timestamp()}.json`));
 
 const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-bench-'));
 try {

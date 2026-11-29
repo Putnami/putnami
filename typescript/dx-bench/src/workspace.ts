@@ -205,6 +205,14 @@ export function pinGoToolchain(root: string, dir: string): void {
   writeJson(path, lock);
 }
 
+/** The Bun version a workspace's lock pins, which the CLI runs its TypeScript tasks with. */
+export function lockedBunVersion(dir: string): string | undefined {
+  const lock = JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8')) as {
+    toolchains?: Record<string, { version?: string }>;
+  };
+  return lock.toolchains?.['bun']?.version;
+}
+
 export function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }

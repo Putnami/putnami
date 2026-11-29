@@ -1,0 +1,146 @@
+/**
+ * Runs the agent corpus for one harness, one model and a run count, and writes
+ * success, tokens, iterations and time per task as one JSON result.
+ *
+ *   bun run typescript/dx-bench/bin/agent.ts --harness '<command>' --model <model>
+ *        [--runs 3] [--tasks <id>,<id>] [--mode cli|bun] [--usage file|result-json] [--keep] [--root <checkout>] [--out <file>]
+ *
+ *   bun run typescript/dx-bench/bin/agent.ts --self-check [--tasks <id>,<id>]
+ *
+ * The harness is a shell command run in each task's workspace. It gets the
+ * prompt on its standard input and in $DX_BENCH_PROMPT_FILE, the model in
+ * $DX_BENCH_MODEL, and reports its usage as --usage says (src/usage.ts). The
+ * harness and the model are run-time parameters: nothing here names one.
+ *
+ * --root runs the corpus of this benchmark against another checkout of this
+ * repository, such as a worktree of main: its CLI, extensions, framework and
+ * templates.
+ *
+ * --self-check needs neither: it proves each checker accepts the task's
+ * reference solution and refuses the unsolved task, and exits 1 otherwise.
+ *
+ * Agent runs are on demand, never in CI.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { type Agent, type AgentOptions, runCorpus } from '../src/agent';
+import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
+import { loadCorpus, type Mode } from '../src/corpus';
+import { listFrameworkPackages, packFramework } from '../src/framework';
+import { USAGE_READERS, type UsageReader } from '../src/usage';
+import { resolveCli } from '../src/workspace';
+
+const { values } = parseArgs({
+  options: {
+    harness: { type: 'string' },
+    model: { type: 'string' },
+    runs: { type: 'string', default: '3' },
+    tasks: { type: 'string' },
+    mode: { type: 'string', default: 'cli' },
+    usage: { type: 'string', default: 'file' },
+    'self-check': { type: 'boolean', default: false },
+    keep: { type: 'boolean', default: false },
+    out: { type: 'string' },
+    root: { type: 'string' },
+  },
+  strict: true,
+});
+
+const benchRoot = findWorkspaceRoot(import.meta.dir);
+const root = values.root ? findWorkspaceRoot(resolve(values.root)) : benchRoot;
+const corpusDir = join(import.meta.dir, '..', 'fixtures', 'corpus');
+const corpus = loadCorpus(corpusDir);
+const ids = values.tasks?.split(',').map((id) => id.trim());
+const tasks = ids
+  ? ids.map((id) => {
+      const task = corpus.find((t) => t.id === id);
+      if (!task) {
+        throw new Error(`unknown task ${id}: the corpus holds ${corpus.map((t) => t.id).join(', ')}`);
+      }
+      return task;
+    })
+  : corpus;
+const mode = values.mode as Mode;
+if (mode !== 'cli' && mode !== 'bun') {
+  throw new Error(`--mode is cli or bun, not ${values.mode}`);
+}
+const selfCheck = values['self-check'];
+let agent: Agent | undefined;
+if (!selfCheck) {
+  if (!values.harness || !values.model) {
+    throw new Error('--harness and --model are required, or --self-check');
+  }
+  if (!USAGE_READERS.includes(values.usage as UsageReader)) {
+    throw new Error(`--usage is one of ${USAGE_READERS.join(', ')}, not ${values.usage}`);
+  }
+  agent = { kind: 'harness', command: values.harness, model: values.model, usage: values.usage as UsageReader };
+}
+const runs = selfCheck ? 1 : positiveInteger('--runs', values.runs);
+const stamp = timestamp();
+const out = resolve(
+  values.out ?? join(benchRoot, '.putnami', 'dx-bench', `${selfCheck ? 'self-check' : 'agent'}-${stamp}.json`),
+);
+
+const workDir = mkdtempSync(join(tmpdir(), 'putnami-dx-agent-'));
+try {
+  const log = (line: string) => process.stderr.write(`${line}\n`);
+  log('building the CLI of the tree');
+  const cli = resolveCli(root);
+  log('packing the framework packages');
+  const archives = packFramework(listFrameworkPackages(root), join(workDir, 'framework'));
+  const base: Omit<AgentOptions, 'agent'> = {
+    root,
+    cli,
+    archives,
+    corpusDir,
+    workDir,
+    tasks,
+    runs,
+    mode,
+    keep: values.keep,
+    log,
+    ...(selfCheck ? {} : { transcriptDir: out.replace(/\.json$/, '') }),
+  };
+  mkdirSync(dirname(out), { recursive: true });
+  if (agent) {
+    const result = await runCorpus({ ...base, agent });
+    writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+    for (const [id, { summary }] of Object.entries(result.tasks)) {
+      const tokens = summary.tokens ? `${summary.tokens.median} tokens` : 'tokens unknown';
+      const turns = summary.iterations ? `${summary.iterations.median} iterations` : 'iterations unknown';
+      process.stdout.write(
+        `${id}: ${summary.successes}/${summary.runs} succeeded, ${tokens}, ${turns}, ${summary.wallMs.median} ms\n`,
+      );
+    }
+    process.stdout.write(`success rate ${result.successRate}; result: ${out}\n`);
+  } else {
+    const solved = await runCorpus({ ...base, agent: { kind: 'solution' } });
+    const unsolved = await runCorpus({ ...base, agent: { kind: 'nothing' } });
+    const verdicts = tasks.map((task) => {
+      const accepts = solved.tasks[task.id]?.summary.successes === 1;
+      const refuses = unsolved.tasks[task.id]?.summary.successes === 0;
+      return { task: task.id, acceptsSolution: accepts, refusesUnsolved: refuses };
+    });
+    writeFileSync(
+      out,
+      `${JSON.stringify({ kind: 'dx-bench/self-check', version: 1, verdicts, solved, unsolved }, null, 2)}\n`,
+    );
+    for (const v of verdicts) {
+      process.stdout.write(
+        `${v.task}: accepts its solution ${v.acceptsSolution}, refuses the unsolved task ${v.refusesUnsolved}\n`,
+      );
+    }
+    process.stdout.write(`result: ${out}\n`);
+    if (verdicts.some((v) => !v.acceptsSolution || !v.refusesUnsolved)) {
+      process.exitCode = 1;
+    }
+  }
+} finally {
+  if (values.keep) {
+    process.stderr.write(`workspaces kept under ${workDir}\n`);
+  } else {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+}

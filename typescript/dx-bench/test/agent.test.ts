@@ -1,0 +1,205 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { type AgentRun, addDependencies, hashFiles, summarizeRuns, withoutPutnami } from '../src/agent';
+import { findWorkspaceRoot } from '../src/args';
+import { CHECK_DIR, CHECK_HARNESS, CHECK_SUFFIX, composePrompt, loadCorpus, loadTask } from '../src/corpus';
+import { lastJsonObject, readUsage } from '../src/usage';
+
+const root = findWorkspaceRoot(import.meta.dir);
+const corpusDir = join(import.meta.dir, '..', 'fixtures', 'corpus');
+
+const dirs: string[] = [];
+function scratch(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'dx-bench-agent-'));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('the corpus', () => {
+  const corpus = loadCorpus(corpusDir);
+
+  it('covers the four tasks of the issue, in id order', () => {
+    expect(corpus.map((task) => task.id)).toEqual([
+      'server-endpoint-table',
+      'server-repair-test',
+      'server-secure-endpoint',
+      'web-page-loader-action',
+    ]);
+  });
+
+  for (const task of corpus) {
+    it(`${task.id} names framework packages, a hidden check and protected files that exist`, () => {
+      const frameworkNames = new Set(
+        ['analytics', 'application', 'database', 'migration', 'runtime', 'ui', 'web'].map((n) => `@putnami/${n}`),
+      );
+      for (const dep of task.dependencies) {
+        expect(frameworkNames.has(dep)).toBe(true);
+      }
+      const check = readFileSync(task.check, 'utf8');
+      expect(check).toContain(`checks('${task.id}'`);
+      expect(check).toContain(`from './${CHECK_HARNESS.replace(/\.ts$/, '')}'`);
+      for (const file of task.protected) {
+        const inSetup = existsSync(join(task.dir, 'setup', file));
+        const inTemplate = existsSync(join(root, 'typescript', 'templates', task.template, `${file}.template`));
+        expect(inSetup || inTemplate || existsSync(join(root, 'typescript', 'templates', task.template, file))).toBe(
+          true,
+        );
+      }
+    });
+  }
+
+  it('refuses a task whose id is not its directory name', () => {
+    const dir = join(scratch(), 'renamed');
+    mkdirSync(join(dir, 'check'), { recursive: true });
+    writeFileSync(
+      join(dir, 'task.json'),
+      JSON.stringify({
+        id: 'other',
+        title: 't',
+        template: 'typescript-server',
+        dependencies: [],
+        protected: [],
+        timeoutMinutes: 1,
+      }),
+    );
+    expect(() => loadTask(dir)).toThrow('corpus task renamed: its id "other" is not its directory name');
+  });
+
+  it('refuses a task without a hidden check or a reference solution', () => {
+    const corpus = scratch();
+    const dir = join(corpus, 'bare');
+    mkdirSync(join(corpus, CHECK_DIR), { recursive: true });
+    mkdirSync(dir);
+    writeFileSync(
+      join(dir, 'task.json'),
+      JSON.stringify({
+        id: 'bare',
+        title: 't',
+        template: 'typescript-web',
+        dependencies: [],
+        protected: [],
+        timeoutMinutes: 1,
+      }),
+    );
+    writeFileSync(join(dir, 'prompt.md'), 'Do it.');
+    expect(() => loadTask(dir)).toThrow(`the corpus has no ${CHECK_DIR}/bare${CHECK_SUFFIX}`);
+    writeFileSync(join(corpus, CHECK_DIR, `bare${CHECK_SUFFIX}`), '');
+    expect(() => loadTask(dir)).toThrow('it has no solution/');
+  });
+});
+
+describe('composePrompt', () => {
+  it('tells a CLI run that putnami is on PATH, and a Bun run that it is not', () => {
+    const task = { prompt: 'Add an endpoint.' };
+    expect(composePrompt(task, 'cli')).toContain('The `putnami` command is on PATH.');
+    expect(composePrompt(task, 'bun')).toContain('There is no `putnami` command');
+    for (const mode of ['cli', 'bun'] as const) {
+      expect(composePrompt(task, mode).endsWith('Add an endpoint.\n')).toBe(true);
+    }
+  });
+});
+
+describe('readUsage', () => {
+  it('reads the usage file a harness wrote', () => {
+    const file = join(scratch(), 'usage.json');
+    writeFileSync(file, JSON.stringify({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 100, iterations: 3 }));
+    expect(readUsage('file', '', file)).toEqual({
+      tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0, total: 115 },
+      iterations: 3,
+    });
+  });
+
+  it('leaves tokens and iterations unknown when the harness wrote no usage', () => {
+    expect(readUsage('file', '', join(scratch(), 'missing.json'))).toEqual({ tokens: null, iterations: null });
+  });
+
+  it('reads the last result object of the standard output', () => {
+    const stdout = [
+      'working...',
+      JSON.stringify({ type: 'progress' }),
+      JSON.stringify({
+        type: 'result',
+        num_turns: 7,
+        usage: { input_tokens: 20, output_tokens: 8, cache_read_input_tokens: 300, cache_creation_input_tokens: 40 },
+      }),
+    ].join('\n');
+    expect(readUsage('result-json', stdout, '')).toEqual({
+      tokens: { input: 20, output: 8, cacheRead: 300, cacheWrite: 40, total: 368 },
+      iterations: 7,
+    });
+  });
+
+  it('reads a result printed as one pretty JSON document', () => {
+    const stdout = JSON.stringify({ num_turns: 2, usage: { input_tokens: 1, output_tokens: 1 } }, null, 2);
+    expect(readUsage('result-json', stdout, '').iterations).toBe(2);
+  });
+
+  it('keeps tokens unknown when the result has no usage', () => {
+    expect(readUsage('result-json', '{"num_turns": 4}', '')).toEqual({ tokens: null, iterations: 4 });
+    expect(lastJsonObject('no json here')).toBeUndefined();
+  });
+});
+
+describe('runner helpers', () => {
+  it('drops every PATH directory that holds a putnami executable', () => {
+    const withCli = scratch();
+    const withWrapper = scratch();
+    const plain = scratch();
+    for (const [dir, name] of [
+      [withCli, 'putnami'],
+      [withWrapper, 'putnamiw'],
+    ] as const) {
+      writeFileSync(join(dir, name), '#!/bin/sh\n');
+      chmodSync(join(dir, name), 0o755);
+    }
+    expect(withoutPutnami([withCli, plain, withWrapper].join(delimiter))).toBe(plain);
+  });
+
+  it('declares framework packages from the workspace catalog, in name order', () => {
+    const project = scratch();
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app', dependencies: { react: '^19' } }));
+    addDependencies(project, ['@putnami/migration', '@putnami/database']);
+    const pkg = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
+    expect(Object.keys(pkg.dependencies)).toEqual(['@putnami/database', '@putnami/migration', 'react']);
+    expect(pkg.dependencies['@putnami/database']).toBe('catalog:');
+  });
+
+  it('hashes protected files, a missing one as undefined', () => {
+    const base = scratch();
+    writeFileSync(join(base, 'a.ts'), 'a');
+    const hashes = hashFiles(base, ['a.ts', 'gone.ts']);
+    expect(hashes.get('a.ts')).toHaveLength(64);
+    expect(hashes.get('gone.ts')).toBeUndefined();
+  });
+
+  it('summarizes runs, with tokens only when every run reported them', () => {
+    const base: Omit<AgentRun, 'run' | 'success' | 'tokens' | 'iterations' | 'wallMs'> = {
+      task: 't',
+      checks: [],
+      exitCode: 0,
+      timedOut: false,
+      filesChanged: 1,
+      load: { avg1: 0, avg5: 0, avg15: 0, ratio: 0 },
+    };
+    const tokens = (total: number) => ({ input: total, output: 0, cacheRead: 0, cacheWrite: 0, total });
+    const runs: AgentRun[] = [
+      { ...base, run: 1, success: true, tokens: tokens(100), iterations: 4, wallMs: 1000 },
+      { ...base, run: 2, success: false, tokens: tokens(300), iterations: 8, wallMs: 3000 },
+      { ...base, run: 3, success: true, tokens: tokens(200), iterations: 6, wallMs: 2000 },
+    ];
+    const summary = summarizeRuns(runs);
+    expect(summary.successes).toBe(2);
+    expect(summary.successRate).toBe(0.667);
+    expect(summary.tokens?.median).toBe(200);
+    expect(summary.iterations?.median).toBe(6);
+    expect(summary.wallMs.median).toBe(2000);
+    expect(summarizeRuns([{ ...runs[0], tokens: null } as AgentRun, runs[1] as AgentRun]).tokens).toBeNull();
+  });
+});

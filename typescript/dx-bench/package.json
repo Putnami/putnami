@@ -3,5 +3,13 @@
   "version": "0.0.0",
   "description": "Measures what a developer and a coding agent pay to ship a Putnami TypeScript app",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/database": "workspace:*",
+    "@putnami/migration": "workspace:*",
+    "@putnami/web": "workspace:*",
+    "@types/react": "catalog:",
+    "react": "catalog:"
+  }
 }

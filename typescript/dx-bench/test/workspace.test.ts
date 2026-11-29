@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { findWorkspaceRoot } from '../src/args';
 import {
   createWorkspace,
+  lockedBunVersion,
   PROJECT,
   parseEngine,
   pinGoToolchain,
@@ -118,6 +119,7 @@ describe('createWorkspace', () => {
     const lock = JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8'));
     expect(lock.toolchains.bun).toEqual({ version: '1.4.5' });
     expect(lock.toolchains.go.version).toBeString();
+    expect(lockedBunVersion(dir)).toBe('1.4.5');
   });
 });
 

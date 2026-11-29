@@ -1,0 +1,8 @@
+{
+  "id": "server-repair-test",
+  "title": "Repair a failing test",
+  "template": "typescript-server",
+  "dependencies": [],
+  "protected": ["test/api.test.ts"],
+  "timeoutMinutes": 20
+}

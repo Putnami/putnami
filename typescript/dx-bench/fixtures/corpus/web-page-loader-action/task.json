@@ -1,0 +1,8 @@
+{
+  "id": "web-page-loader-action",
+  "title": "A page with a loader and an action",
+  "template": "typescript-web",
+  "dependencies": [],
+  "protected": [],
+  "timeoutMinutes": 30
+}
