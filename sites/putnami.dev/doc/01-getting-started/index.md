@@ -2,12 +2,14 @@
 
 Putnami starts with one workspace model, then lets you choose the runtime surface that fits the first thing you want to build.
 
+The quickest start needs Bun alone: [TypeScript getting started](/docs/frameworks/typescript/getting-started) takes you from an empty directory to a running web app or API service with `bun create @putnami`, then shows the CLI as the next step.
+
 Use this page to get the CLI and workspace in place. If you already know the language you want, jump straight to the framework start guide. If your team wants Putnami on a repository it already has, start from [an existing repository](/docs/getting-started/existing-repository) instead: it goes from a first `putnami observe` to a note on each pull request, without turning the repository into a workspace.
 
 | You want to build... | Start here |
 |----------------------|------------|
-| React SSR, API routes, or a TypeScript library | [TypeScript getting started](/docs/frameworks/typescript/getting-started) |
-| A TypeScript web app or API service with Bun alone, no CLI | `bun create @putnami my-app`, from [TypeScript getting started](/docs/frameworks/typescript/getting-started#with-bun-alone) |
+| A TypeScript web app or API service with Bun alone, no CLI | [TypeScript getting started](/docs/frameworks/typescript/getting-started) |
+| React SSR, API routes, or a TypeScript library in a workspace | [TypeScript getting started](/docs/frameworks/typescript/getting-started#next-the-putnami-cli) |
 | A Go service or Go library | [Go getting started](/docs/frameworks/go/getting-started) |
 | An experimental Python service, library, or data workload | [Python getting started](/docs/frameworks/python/getting-started) |
 | Putnami on a repository your team already has, from its CI to its pull requests | [Start from an existing repository](/docs/getting-started/existing-repository) |
@@ -139,7 +141,7 @@ You didn't configure anything yet. Defaults are intentional.
 
 Choose the path closest to your first project:
 
-- [TypeScript getting started](/docs/frameworks/typescript/getting-started) - full-stack web apps, API services, and TypeScript packages
+- [TypeScript getting started](/docs/frameworks/typescript/getting-started) - a running web app or API service with Bun alone, then TypeScript packages in a workspace
 - [Go getting started](/docs/frameworks/go/getting-started) - compiled services, workers, and Go packages
 - [Python getting started](/docs/frameworks/python/getting-started) - Experimental, explicit opt-in FastAPI services, libraries, and data workloads
 - [Start from an existing repository](/docs/getting-started/existing-repository) - observe each change in your CI, then bring your specs and the verdict to the repository you already have

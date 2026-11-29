@@ -1,8 +1,9 @@
 /**
  * Every Bun command a created project is told to run exists in it: the bin's
- * output, each template's README and AGENTS.md, this package's README and
- * AI.md, and the getting-started page name only Bun built-ins and scripts of
- * the rendered package.json.
+ * output, each template's README and AGENTS.md, and this package's README and
+ * AI.md name only Bun built-ins and scripts of the rendered package.json. The
+ * getting-started page, which also runs bins, has its own proof in
+ * getting-started.test.ts.
  */
 import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -30,7 +31,6 @@ const BUILTINS = new Set([
 ]);
 
 const projectDir = join(import.meta.dir, '..');
-const gettingStarted = join(projectDir, '..', 'doc', 'framework', '00-getting-started.md');
 
 /** The script each `bun <name>` or `bun run <name>` in `text` runs; built-ins name none. */
 export function scriptsNamed(text: string): string[] {
@@ -88,7 +88,6 @@ describe('the Bun commands a created project is told to run', () => {
         'the bin output': binOutput(),
         'typescript/create/README.md': readFileSync(join(projectDir, 'README.md'), 'utf8'),
         'typescript/create/AI.md': readFileSync(join(projectDir, 'AI.md'), 'utf8'),
-        'typescript/doc/framework/00-getting-started.md': readFileSync(gettingStarted, 'utf8'),
       };
       // Every source with a missing script, so one run names them all.
       const missing: Record<string, string[]> = {};

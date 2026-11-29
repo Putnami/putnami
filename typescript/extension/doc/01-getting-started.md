@@ -10,6 +10,10 @@
 - Serves applications with hot-reload and structured log forwarding
 - Packages npm tarballs and Docker images for deployment
 
+To start a web app or an API service with Bun alone, without the CLI or a
+workspace, follow [TypeScript getting started](/docs/frameworks/typescript/getting-started):
+this page covers the extension that runs the same projects inside a workspace.
+
 ## Prerequisites
 
 - A Putnami workspace (created with `putnami init`)

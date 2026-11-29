@@ -1,5 +1,9 @@
 # Getting Started
 
+To start from a running app created with `bun create @putnami`, follow
+[TypeScript getting started](/docs/frameworks/typescript/getting-started). This
+guide builds the same pieces by hand, to explain each one.
+
 This guide will help you set up your first application with `@putnami/application` and understand the core concepts.
 
 ## Prerequisites

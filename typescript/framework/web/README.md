@@ -2,6 +2,17 @@
 
 React integration with SSR support, client-side hydration, and routing utilities built on [React Router](https://reactrouter.com/).
 
+## Getting started
+
+Start from a running app with Bun alone, no Putnami CLI:
+
+```bash
+bun create @putnami my-app
+```
+
+[TypeScript getting started](https://putnami.dev/docs/frameworks/typescript/getting-started) takes it from there to a server-rendered React app that runs,
+tests and builds, then shows the Putnami CLI as the next step.
+
 ## Installation
 
 ```bash
@@ -22,6 +33,7 @@ putnami deps add @putnami/web
 
 ## Table of Contents
 
+- [Getting started](#getting-started)
 - [Quick Start](#quick-start)
 - [Architecture](#architecture)
 - [Documentation](#documentation)

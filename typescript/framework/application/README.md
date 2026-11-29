@@ -2,6 +2,17 @@
 
 A Bun-native application framework with plugin architecture for building HTTP services, APIs, and static file servers.
 
+## Getting started
+
+Start from a running app with Bun alone, no Putnami CLI:
+
+```bash
+bun create @putnami my-app --template server
+```
+
+[TypeScript getting started](https://putnami.dev/docs/frameworks/typescript/getting-started) takes it from there to an HTTP API service that runs,
+tests and builds, then shows the Putnami CLI as the next step.
+
 ## Installation
 
 ```bash
@@ -21,6 +32,7 @@ putnami deps add @putnami/application
 
 ## Table of Contents
 
+- [Getting started](#getting-started)
 - [Quick Start](#quick-start)
 - [Core Concepts](#core-concepts)
 - [Documentation](#documentation)
