@@ -2,6 +2,7 @@ package inject
 
 import (
 	"context"
+	"fmt"
 )
 
 // scopeKey is the context key for storing the scoped container.
@@ -10,6 +11,31 @@ type scopeKey struct{}
 // withScope attaches a scope to a context.Context.
 func withScope(ctx context.Context, scope *DetachedScope) context.Context {
 	return context.WithValue(ctx, scopeKey{}, scope)
+}
+
+// scopeContext is a context that carries a scope, as withScope's does, held
+// inside the scope itself.
+type scopeContext struct {
+	context.Context
+	scope *DetachedScope
+}
+
+// Value returns the scope for the scope key and the parent's value for any
+// other key.
+func (c *scopeContext) Value(key any) any {
+	if _, ok := key.(scopeKey); ok {
+		return c.scope
+	}
+	return c.Context.Value(key)
+}
+
+// String names the context after its parent, by the parent's String or else
+// its type, as the standard library's contexts do, without the scope.
+func (c *scopeContext) String() string {
+	if s, ok := c.Context.(fmt.Stringer); ok {
+		return s.String() + ".WithScope"
+	}
+	return fmt.Sprintf("%T", c.Context) + ".WithScope"
 }
 
 // ScopeFrom retrieves the scoped container from a context.Context, creating

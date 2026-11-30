@@ -41,6 +41,10 @@ type DetachedScope struct {
 	container atomic.Pointer[Container]
 	mu        sync.Mutex
 	closed    bool
+	// ctx is the context the first Context call returns, held in the scope's
+	// own allocation; a later call allocates its own.
+	ctx     scopeContext
+	ctxUsed atomic.Bool
 }
 
 // newDetachedScope returns a scope whose container will be a child of parent.
@@ -113,6 +117,10 @@ func (s *DetachedScope) Close() error {
 
 // Context returns a context.Context with this scope attached.
 func (s *DetachedScope) Context(parent context.Context) context.Context {
+	if parent != nil && s.ctxUsed.CompareAndSwap(false, true) {
+		s.ctx = scopeContext{Context: parent, scope: s}
+		return &s.ctx
+	}
 	return withScope(parent, s)
 }
 
