@@ -21,9 +21,7 @@ type Router[T any] struct {
 // NewRouter creates a new empty router.
 func NewRouter[T any]() *Router[T] {
 	return &Router[T]{
-		root: &trieNode[T]{
-			children: make(map[byte]*trieNode[T]),
-		},
+		root:   &trieNode[T]{},
 		static: make(map[string]*trieNode[T]),
 	}
 }
@@ -49,24 +47,7 @@ func (r *Router[T]) Add(pattern string, handler T) {
 	node := r.root
 	parts := splitPath(pattern)
 
-	for idx, part := range parts {
-		// Cross an explicit '/' boundary node between segments. Static segments
-		// are otherwise stored character-by-character, so without this marker
-		// the trie for "/health" (one segment) is byte-identical to "/hea/lth"
-		// (two segments) — a route collision and a path-confusion match. The
-		// '/' byte can never appear inside a segment (splitPath splits on it),
-		// so it is a safe, unambiguous separator.
-		if idx > 0 {
-			sep, ok := node.children['/']
-			if !ok {
-				sep = &trieNode[T]{
-					children: make(map[byte]*trieNode[T]),
-				}
-				node.children['/'] = sep
-			}
-			node = sep
-		}
-
+	for _, part := range parts {
 		if part == "*" {
 			panic("anonymous wildcard removed; use {name...}")
 		}
@@ -79,10 +60,7 @@ func (r *Router[T]) Add(pattern string, handler T) {
 					panic(fmt.Sprintf("http.Router: catch-all param requires a name in pattern %q", pattern))
 				}
 				if node.catchAllChild == nil {
-					node.catchAllChild = &trieNode[T]{
-						children:  make(map[byte]*trieNode[T]),
-						paramName: paramName,
-					}
+					node.catchAllChild = &trieNode[T]{paramName: paramName}
 				} else if node.catchAllChild.paramName != paramName {
 					panic(fmt.Sprintf("http.Router: conflicting catch-all param names %q and %q at the same position", node.catchAllChild.paramName, paramName))
 				}
@@ -90,27 +68,23 @@ func (r *Router[T]) Add(pattern string, handler T) {
 				continue
 			}
 			if node.paramChild == nil {
-				node.paramChild = &trieNode[T]{
-					children:  make(map[byte]*trieNode[T]),
-					paramName: paramName,
-				}
+				node.paramChild = &trieNode[T]{paramName: paramName}
 			}
 			node = node.paramChild
 			continue
 		}
 
-		// Static segment — insert character by character
-		for i := 0; i < len(part); i++ {
-			ch := part[i]
-			child, ok := node.children[ch]
-			if !ok {
-				child = &trieNode[T]{
-					children: make(map[byte]*trieNode[T]),
-				}
-				node.children[ch] = child
+		// A static segment is one child, keyed by the whole segment: "/health"
+		// (one segment) and "/hea/lth" (two) never share a node.
+		child, ok := node.children[part]
+		if !ok {
+			if node.children == nil {
+				node.children = make(map[string]*trieNode[T])
 			}
-			node = child
+			child = &trieNode[T]{}
+			node.children[part] = child
 		}
+		node = child
 	}
 
 	if len(node.handlers) > 0 {
@@ -138,8 +112,14 @@ func (r *Router[T]) find(path string) (routeMatch[T], bool) {
 	if node, ok := r.static[path]; ok {
 		return routeMatch[T]{Handlers: node.handlers, Pattern: node.pattern}, true
 	}
+	// "//" is the root with a trailing slash: an empty first segment stands
+	// for the root itself, so the root's own handlers answer it first.
+	if path == "//" && len(r.root.handlers) > 0 {
+		return routeMatch[T]{Handlers: r.root.handlers, Pattern: r.root.pattern}, true
+	}
 	var params map[string]string
-	node := r.match(r.root, splitPath(path), &params)
+	var segments [8]string
+	node := r.match(r.root, appendSegments(segments[:0], path), &params)
 	if node == nil || len(node.handlers) == 0 {
 		return routeMatch[T]{}, false
 	}
@@ -172,7 +152,8 @@ type routeMatch[T any] struct {
 // --- trie implementation ---
 
 type trieNode[T any] struct {
-	children      map[byte]*trieNode[T]
+	// children holds the static segments that follow this node, by segment.
+	children      map[string]*trieNode[T]
 	paramChild    *trieNode[T]
 	catchAllChild *trieNode[T]
 	handlers      []T
@@ -222,18 +203,8 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 	remaining := parts[1:]
 
 	// Try exact static match first
-	current := node
-	matched := true
-	for i := 0; i < len(part); i++ {
-		child, ok := current.children[part[i]]
-		if !ok {
-			matched = false
-			break
-		}
-		current = child
-	}
-	if matched {
-		if result := r.matchRemaining(current, remaining, params); result != nil {
+	if child, ok := node.children[part]; ok {
+		if result := r.matchRemaining(child, remaining, params); result != nil {
 			return result
 		}
 	}
@@ -274,7 +245,7 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 		}
 		// full == strings.Join(all[:take], "/") for take == len(all).
 		full := strings.Join(all, "/")
-		if sep, ok := node.catchAllChild.children['/']; ok {
+		if node.catchAllChild.hasSuffix() {
 			joined := full
 			for take := len(all) - 1; take >= 1; take-- {
 				// Drop the last segment (and its leading "/") to derive this
@@ -282,8 +253,8 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 				joined = joined[:len(joined)-len(all[take])-1]
 				(*params)[paramName] = joined
 				// The catch-all consumed all[:take]; match the fixed suffix
-				// all[take:] from the '/' boundary node placed by Add.
-				if result := r.match(sep, all[take:], params); result != nil {
+				// all[take:] from the catch-all's own children.
+				if result := r.match(node.catchAllChild, all[take:], params); result != nil {
 					return result
 				}
 			}
@@ -299,10 +270,9 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 }
 
 // matchRemaining continues from the node reached at the end of the current
-// segment (end). When more segments follow, it crosses the explicit '/'
-// boundary node inserted by Add; a path with a different segmentation but
-// identical bytes (e.g. "/hea/lth") therefore cannot reach a handler
-// registered for another segmentation ("/health").
+// segment (end). Static children are keyed by whole segments, so a path with
+// a different segmentation but identical bytes (e.g. "/hea/lth") cannot reach
+// a handler registered for another segmentation ("/health").
 func (r *Router[T]) matchRemaining(end *trieNode[T], remaining []string, params *map[string]string) *trieNode[T] {
 	if len(remaining) == 0 {
 		return r.match(end, remaining, params)
@@ -312,7 +282,7 @@ func (r *Router[T]) matchRemaining(end *trieNode[T], remaining []string, params 
 	// optional so "/v2/" reaches a handler registered for "/v2" — the
 	// conventional trailing-slash tolerance every OCI/Docker client and most
 	// HTTP routers assume (the OCI Distribution base endpoint is literally
-	// "/v2/"). This does not weaken the '/'-boundary guard against path
+	// "/v2/"). This does not weaken the segmentation guard against path
 	// confusion: that guard only concerns interior segments that carry
 	// bytes, never a trailing empty one.
 	if len(remaining) == 1 && remaining[0] == "" {
@@ -320,46 +290,34 @@ func (r *Router[T]) matchRemaining(end *trieNode[T], remaining []string, params 
 			return result
 		}
 	}
-	sep, ok := end.children['/']
-	if !ok {
-		return nil
-	}
-	return r.match(sep, remaining, params)
+	return r.match(end, remaining, params)
 }
 
-// splitPath splits a URL path into segments without heap-allocating for
-// paths with up to 8 segments (covers the vast majority of real routes).
+// hasSuffix reports whether a route continues past n, so a catch-all at n
+// must try the splits that leave a suffix for it.
+func (n *trieNode[T]) hasSuffix() bool {
+	return len(n.children) > 0 || n.paramChild != nil || n.catchAllChild != nil
+}
+
+// splitPath splits a URL path into its segments, without its leading "/".
 func splitPath(path string) []string {
+	return appendSegments(nil, path)
+}
+
+// appendSegments appends the "/"-separated segments of path, without its
+// leading "/", to dst. A caller that passes a stack array's slice splits a
+// path of up to that many segments without allocating.
+func appendSegments(dst []string, path string) []string {
 	path = strings.TrimPrefix(path, "/")
 	if path == "" {
-		return nil
+		return dst
 	}
-
-	// Count segments to size the result.
-	n := 1
-	for i := range len(path) {
-		if path[i] == '/' {
-			n++
-		}
-	}
-
-	// Use a stack-allocated backing array for common cases (≤8 segments).
-	var buf [8]string
-	var parts []string
-	if n <= len(buf) {
-		parts = buf[:0]
-	} else {
-		parts = make([]string, 0, n)
-	}
-
 	for {
 		idx := strings.IndexByte(path, '/')
 		if idx < 0 {
-			parts = append(parts, path)
-			break
+			return append(dst, path)
 		}
-		parts = append(parts, path[:idx])
+		dst = append(dst, path[:idx])
 		path = path[idx+1:]
 	}
-	return parts
 }
