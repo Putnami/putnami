@@ -136,13 +136,14 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 
 ### Agent metrics
 
-[`baselines/main-agent.json`](baselines/main-agent.json): 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 3, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4 and the workspaces on Bun 1.4.5, load ratio at most 0.25 throughout. The success rate is 0.917, 11 of 12 runs:
+[`baselines/main-agent.json`](baselines/main-agent.json): main at c4c1b744, 3 runs per task in `cli` mode with the run-time harness and model labeled `reference`, agent benchmark version 3, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4, load at most 1.26 (4 vCPU) throughout. It records a digest per task, so a later result compares with it task by task. The success rate is 1, 15 of 15 runs:
 
 | Task | Succeeded | Tokens | Iterations | Wall time |
 |---|---|---|---|---|
-| `server-endpoint-table` | 2 of 3 | 2,015,404 | 29 | 166.8 s |
-| `server-repair-test` | 3 of 3 | 164,645 | 4 | 20.8 s |
-| `server-secure-endpoint` | 3 of 3 | 444,830 | 11 | 63.2 s |
-| `web-page-loader-action` | 3 of 3 | 882,384 | 16 | 98.8 s |
+| `server-endpoint-table` | 3 of 3 | 1,830,720 | 29 | 199.4 s |
+| `server-repair-test` | 3 of 3 | 165,268 | 5 | 19.3 s |
+| `server-secure-endpoint` | 3 of 3 | 739,616 | 14 | 57.8 s |
+| `web-page-loader-action` | 3 of 3 | 765,155 | 16 | 72.4 s |
+| `web-style-a-page` | 3 of 3 | 562,147 | 12 | 49.1 s |
 
-Tokens, iterations and wall time are the medians of the runs. The failed run's own test left a response possibly undefined, so the project's `test~types` failed. It records no digest per task and predates the fifth task, so no later result compares with it; the next baseline, taken with digests per task, compares task by task. At 3 runs a task, no later success rate compares with this one as `real`: a different rate is `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures.
+Tokens, iterations and wall time are the medians of the runs. At 3 runs a task, no later success rate compares with this one as `real`: a different rate is `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures. A result from another CPU model does not compare with it: re-run both sides on one machine.

@@ -354,6 +354,10 @@ describe('activity summaries', () => {
 
   it('prints the committed baseline beside a result with activities, and calls nothing real', () => {
     const base = JSON.parse(readFileSync(baseline, 'utf8'));
+    // The side without activities: a result recorded before transcripts were read.
+    for (const task of Object.values(base.tasks) as { summary: Record<string, unknown> }[]) {
+      delete task.summary['activity'];
+    }
     const workspace = fixtureWorkspace();
     const activity = summarizeActivities([summarizeTranscript(fixtureText(workspace), workspace)]);
     const head = structuredClone(base);
