@@ -148,6 +148,7 @@ Comprehensive guides to help you build applications:
 - **[HTTP Server](doc/http-server.md)** - Routing, middleware, and request handling
 - **[File-based Routing](doc/file-based-routing.md)** - Automatic route discovery
 - **[Sessions](doc/sessions.md)** - Session management with multiple storage backends
+- **[Scheduled Jobs](doc/scheduled-jobs.md)** - Recurring cron jobs that run once across replicas
 - **[OAuth](doc/oauth.md)** - OAuth2 authentication flows
 - **[Static Files](doc/static-files.md)** - Serving static files with caching
 - **[WebSockets](doc/websockets.md)** - Real-time communication

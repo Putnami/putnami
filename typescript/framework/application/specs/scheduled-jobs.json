@@ -1,0 +1,72 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/scheduled-jobs",
+  "outcomes": [
+    "An application declares a recurring job by a five-field cron expression and a time zone, and runs it at each occurrence while it runs",
+    "With several replicas, each occurrence of a job runs once, unless its declaration states that it runs on every replica",
+    "A declaration that cannot run fails before the application serves anything, with a message that names it"
+  ],
+  "nonGoals": [
+    "Running an occurrence missed while no replica was running, or retrying a failed run",
+    "Persisting a history of runs or exposing a schedule over HTTP",
+    "Seconds or year fields, and the L, W and # extensions of some cron dialects"
+  ],
+  "requirements": [
+    {
+      "id": "cron-expression",
+      "text": [
+        "A cron expression has five fields, minute, hour, day of month, month and day of week; each field accepts *, a value, a range, a list and a step over * or a range, and month and day-of-week names in any case, with 0 and 7 both Sunday.",
+        "@yearly, @annually, @monthly, @weekly, @daily, @midnight and @hourly stand for their five fields.",
+        "When the day of month and the day of week are both restricted, a day that matches either one matches."
+      ]
+    },
+    {
+      "id": "time-zone-occurrence",
+      "text": [
+        "The next occurrence is the first wall-clock minute after the current one that matches the expression in the declared IANA time zone, UTC by default.",
+        "A local time that a daylight-saving change skips does not run, and a local time it repeats runs once, at its first instant."
+      ]
+    },
+    {
+      "id": "invalid-declaration",
+      "text": [
+        "schedule() refuses, when it is declared, an expression it cannot parse, an expression that never occurs, an unknown time zone, a job without a name and a name another job already holds.",
+        "The error names the job and the expression, and for a parse error the field and the text it refused."
+      ]
+    },
+    {
+      "id": "occurrence-runs",
+      "text": [
+        "Once every plugin started and the application logged its ready record, a scheduled job runs at each occurrence of its expression; it never runs before.",
+        "An occurrence that comes while the previous run of the same job still runs in this process is skipped, with a warning, and a run that fails is logged and leaves the schedule running.",
+        "An occurrence this process reaches later than the skew tolerance after it, by a late timer or a slow lease, is skipped with a warning."
+      ]
+    },
+    {
+      "id": "single-run-across-replicas",
+      "text": [
+        "A job declared with replicas 'once', the default, runs an occurrence only on the replica that obtains its lease from the ScheduleLock the application provides; a replica that does not obtain it skips that occurrence.",
+        "The lease is held until the run ends and at least until the occurrence plus the skew tolerance, 30 seconds or half the gap to the next occurrence when shorter, so a replica whose clock lags by less than that does not run it again."
+      ]
+    },
+    {
+      "id": "stated-per-replica-run",
+      "text": [
+        "start() fails, before migrations run, when a job declared with replicas 'once' finds no ScheduleLock, and the error names the job and the replicas 'each' option.",
+        "A job declared with replicas 'each' runs on every replica and takes no lease."
+      ]
+    },
+    {
+      "id": "run-context",
+      "text": "Each run resolves dependencies from a DI scope of its own, runs in a span named after the job, and logs its start, its end with its duration, or its failure, with the job name and the occurrence."
+    },
+    {
+      "id": "stop-drain",
+      "text": "stop() fires no further occurrence, aborts the signal each running job receives, and waits for those runs to end, at most 5 seconds, before it runs shutdown hooks and stops plugins; a run still going then is logged by name and no longer awaited."
+    }
+  ],
+  "decisions": [
+    "typescript/framework/application/doc/adr/0011-a-scheduled-job-runs-once-through-a-lease-the-application-provides.md"
+  ]
+}

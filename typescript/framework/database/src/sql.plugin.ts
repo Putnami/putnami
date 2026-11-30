@@ -11,6 +11,7 @@ import type {
 } from '@putnami/application';
 import {
   designDataSchemaNode,
+  ScheduleLock,
   designServiceNode,
   hasRegisteredModules,
   loadRegisteredModule,
@@ -33,6 +34,7 @@ import { buildInfraRequirements, collectTableDefinitions, DATABASE_ENGINE, type 
 import { SQLRunner } from './migrations';
 import { normalizeDatasource, type PrimaryDatasource, setPrimaryDatasource } from './primary-datasource';
 import { declaredRepositoryToken } from './repository/repository-di';
+import { PostgresScheduleLock } from './schedule-lock';
 import type { TableDefinition } from './table';
 import { UnitOfWork } from './unit-of-work';
 
@@ -329,6 +331,13 @@ export function sql(
         owner.provide(UnitOfWork, () => new UnitOfWork({ timeoutMs: config.unitOfWorkTimeoutMs }), { scope: 'scoped' });
       }
 
+      // A scheduled job declared to run once across replicas takes its lease
+      // from this lock, on the primary datasource, unless the application
+      // provides its own.
+      if (!providesScheduleLock(owner)) {
+        owner.provide(ScheduleLock, () => new PostgresScheduleLock({ datasource: primary?.name }));
+      }
+
       // Resolve the per-app MigrationRegistry from the application root.
       // Warmup runs before the DI container is built, so `context.get` is not
       // available; the Application exposes its registry via
@@ -376,6 +385,14 @@ export function sql(
  * fragments into committed `infra/requirements.json`.
  */
 const SIDECAR_SLUG = 'database';
+
+/** Whether the module or its root already registers a {@link ScheduleLock}. */
+function providesScheduleLock(owner: Module): boolean {
+  const modules = new Set([owner, owner.getRoot()]);
+  return [...modules].some((module) =>
+    module.getRegistrations().some((registration) => registration.provider.token === ScheduleLock),
+  );
+}
 
 /** Per-producer infra scratch-fragment path, relative to the project root. */
 function infraSidecarPath(projectPath: string): string {

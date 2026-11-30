@@ -30,6 +30,7 @@ export * from './openapi';
 export * from './platform';
 export * from './proto';
 export * from './security';
+export * from './schedule';
 export * from './session';
 export * from './static';
 export * from './bundled';

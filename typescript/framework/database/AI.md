@@ -45,6 +45,7 @@ Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
 | `provideRepository(T)`, `repositoryToken(T)` | Register and inject a repository |
+| `PostgresScheduleLock` | The `ScheduleLock` `sql()` provides: a scheduled job of `@putnami/application` runs an occurrence once across replicas through a session advisory lock |
 | `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, with no injected binding, it reads `DATABASE_URL` |
 | `sqlBundleContributions(sources)` | Migration-bundle operations, identical to Go's |
 
@@ -162,6 +163,7 @@ Datasources of one database share one pool. See `doc/connections.md`.
 | The test database provider, `provision()` | `doc/test-database.md` |
 | Query logging and metrics | `doc/observability.md` |
 | Database-backed sessions | `doc/session-store.md` |
+| Scheduled jobs that run once across replicas | `@putnami/application` `doc/scheduled-jobs.md` |
 
 ## Maintained contract
 

@@ -47,6 +47,7 @@ export * from './postgres/config';
 export * from './repository/query-builder';
 export * from './repository/repository';
 export { declaredRepositoryToken, provideRepository, repositoryToken } from './repository/repository-di';
+export { PostgresScheduleLock, scheduleLockKey } from './schedule-lock';
 export * from './session';
 export type {
   ReservedSqlClient,

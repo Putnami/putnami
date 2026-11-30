@@ -7,6 +7,7 @@
     "typescript/relational-persistence#declared-infrastructure",
     "typescript/relational-persistence#lazy-transaction",
     "typescript/relational-persistence#partial-commit-is-an-error",
+    "typescript/relational-persistence#schedule-lock",
     "typescript/relational-persistence#secret-free-telemetry",
     "typescript/relational-persistence#single-committer",
     "typescript/relational-persistence#timeout-rollback",

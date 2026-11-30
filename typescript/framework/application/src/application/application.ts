@@ -39,6 +39,7 @@ import { closeContainerContext, runShutdownHooks, stopPlugins } from './app-shut
 import { installSignalHandlers } from './app-signals';
 import { attachLogSinkFromEnvironment, type LogSinkHold } from '../telemetry/telemetry.logs';
 import { TelemetryPlugin, telemetryFromEnvironment } from '../telemetry/telemetry.plugin';
+import { type ScheduledJob, type ScheduleOptions, Scheduler } from '../schedule/scheduler';
 import { type BuildOptions, type GenerateResult, Module, type Plugin } from './module';
 
 export {
@@ -135,6 +136,15 @@ function startedMarker(plugins: Array<{ plugin: Plugin }>, durationMs: number): 
  *
  * await job.start(); // Exits when done
  * ```
+ *
+ * @example Scheduled job
+ * ```typescript
+ * const app = application()
+ *   .use(sql())
+ *   .schedule('0 * * * *', async function purgeSessions() {
+ *     await sessions.purgeExpired();
+ *   });
+ * ```
  */
 export class Application extends Module {
   private runner?: () => Promise<void>;
@@ -147,6 +157,9 @@ export class Application extends Module {
   /** Stops the logger.level watcher start() runs; see ADR 0002 of go.putnami.dev/logger. */
   private _stopLevelWatch?: () => void;
   private _migrationRegistry = new MigrationRegistry();
+  private _scheduler?: Scheduler;
+  /** Set once start() binds the scheduled jobs, until stop(): schedule() refuses a job then. */
+  private _schedulingClosed = false;
 
   constructor(options: ContainerContextOptions = {}) {
     super('app');
@@ -225,6 +238,37 @@ export class Application extends Module {
    */
   run(runner: () => Promise<void>): this {
     this.runner = runner;
+    return this;
+  }
+
+  /**
+   * Run a job at each occurrence of a five-field cron expression, from the
+   * moment start() completes until stop().
+   *
+   * By default (`replicas: 'once'`) each occurrence runs on the one replica
+   * that obtains the job's lease from the application's `ScheduleLock`, which
+   * `sql()` from `@putnami/database` provides; start() fails without one.
+   * `replicas: 'each'` runs the job on every replica. Each run resolves
+   * dependencies from a DI scope of its own, runs in a span named after the
+   * job, and receives a signal that aborts when the application stops; stop()
+   * waits for it.
+   *
+   * @param expression minute, hour, day of month, month and day of week, such
+   *   as `'0 * * * *'`, or a macro such as `'@daily'`
+   * @param job the job; its function name is its name unless `options.name` is set
+   * @throws {CronExpressionError} when the expression, the time zone or the name
+   *   cannot be scheduled, naming the job and the expression
+   *
+   * @example
+   * ```typescript
+   * application()
+   *   .use(sql())
+   *   .schedule('30 2 * * MON-FRI', sendDigest, { timeZone: 'Europe/Paris' });
+   * ```
+   */
+  schedule(expression: string, job: ScheduledJob, options?: ScheduleOptions): this {
+    this._scheduler ??= new Scheduler();
+    this._scheduler.add(expression, job, options, this._schedulingClosed || this.running);
     return this;
   }
 
@@ -459,6 +503,9 @@ export class Application extends Module {
       // A scanned route folder with no generated loader fails here, before
       // migrations run or any plugin starts.
       assertGeneratedRoutes(this);
+      // A job that cannot run fails here too, before migrations run.
+      this._schedulingClosed = true;
+      this._scheduler?.bind(this._context);
 
       logger.debug(`🔥 warmed up`, { durationMs: Date.now() - startedAt });
 
@@ -523,6 +570,8 @@ export class Application extends Module {
       this._stopLevelWatch?.();
       this._stopLevelWatch = watchLogLevel(getLoggerConfig().refreshSeconds);
 
+      this._scheduler?.start();
+
       // Execute the runner if defined
       if (this.runner) {
         await this.runner();
@@ -549,9 +598,10 @@ export class Application extends Module {
 
   /**
    * Graceful shutdown:
-   * 1. Run shutdown hooks in reverse order (from all modules)
-   * 2. Stop plugins in reverse tree order
-   * 3. Close the DI container context
+   * 1. Fire no further scheduled occurrence and wait for the running jobs
+   * 2. Run shutdown hooks in reverse order (from all modules)
+   * 3. Stop plugins in reverse tree order
+   * 4. Close the DI container context
    */
   async stop(): Promise<void> {
     if (!this.running) {
@@ -569,7 +619,10 @@ export class Application extends Module {
     this._removeExceptionHandler?.();
     this._removeExceptionHandler = undefined;
 
-    // Run shutdown hooks (reverse), then stop plugins (reverse tree order).
+    // Drain the scheduled jobs while their dependencies still run, then run
+    // shutdown hooks (reverse) and stop plugins (reverse tree order).
+    await this._scheduler?.stop();
+    this._schedulingClosed = false;
     await runShutdownHooks(this.collectShutdownHooks(), logger);
     await stopPlugins(this.collectPlugins(), logger);
 
@@ -623,6 +676,9 @@ export class Application extends Module {
       await this.stop();
       return;
     }
+
+    this._schedulingClosed = false;
+    await this._scheduler?.stop();
 
     this._removeSignalHandlers?.();
     this._removeSignalHandlers = undefined;

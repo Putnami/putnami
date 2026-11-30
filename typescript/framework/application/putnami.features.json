@@ -1773,6 +1773,118 @@
           }
         }
       ]
+    },
+    {
+      "id": "typescript/scheduled-jobs",
+      "type": "feature",
+      "name": "TypeScript scheduled jobs",
+      "outcome": "A TypeScript application runs a recurring job at each occurrence of a cron expression in a time zone, once across its replicas unless it declares otherwise, and drains it on stop",
+      "owner": "typescript",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "cron-expression",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-field-accepts-wildcards-values-ranges-lists-and-steps",
+              "month-and-weekday-names-and-sunday-as-seven-are-accepted",
+              "a-macro-stands-for-its-five-fields",
+              "a-restricted-day-of-month-or-day-of-week-matches"
+            ]
+          }
+        },
+        {
+          "id": "time-zone-occurrence",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-next-occurrence-follows-the-declared-time-zone",
+              "a-local-time-skipped-by-daylight-saving-does-not-run",
+              "a-local-time-repeated-by-daylight-saving-runs-once"
+            ]
+          }
+        },
+        {
+          "id": "invalid-declaration",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-invalid-expression-names-the-job-the-expression-and-its-field",
+              "an-expression-that-never-occurs-is-refused",
+              "an-unknown-time-zone-is-refused",
+              "a-job-without-a-name-or-with-a-taken-name-is-refused"
+            ]
+          }
+        },
+        {
+          "id": "occurrence-runs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-started-application-runs-the-job-at-each-occurrence",
+              "no-occurrence-runs-before-the-application-is-ready",
+              "an-occurrence-is-skipped-while-the-previous-run-still-runs",
+              "a-failed-run-keeps-the-schedule",
+              "an-occurrence-reached-past-the-skew-tolerance-is-skipped"
+            ]
+          }
+        },
+        {
+          "id": "single-run-across-replicas",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "two-replicas-sharing-a-lock-run-an-occurrence-once",
+              "the-lease-outlives-a-short-run-by-the-skew-tolerance"
+            ]
+          }
+        },
+        {
+          "id": "stated-per-replica-run",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-once-job-without-a-schedule-lock-fails-start", "an-each-replica-job-runs-without-a-lock"]
+          }
+        },
+        {
+          "id": "run-context",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-run-resolves-scoped-dependencies-from-its-own-scope",
+              "a-run-is-traced-and-logged-with-its-job-and-occurrence"
+            ]
+          }
+        },
+        {
+          "id": "stop-drain",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "stop-waits-for-a-running-job-and-aborts-its-signal",
+              "stop-stops-waiting-for-a-job-that-ignores-its-signal",
+              "no-occurrence-fires-after-stop"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

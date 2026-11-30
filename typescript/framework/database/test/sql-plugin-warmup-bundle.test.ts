@@ -39,7 +39,8 @@ function owner() {
   const runners: unknown[] = [];
   const registry = { registerRunner: (runner: unknown) => runners.push(runner) };
   const module = {
-    getRoot: () => ({ getMigrationRegistry: () => registry }),
+    getRoot: () => ({ getMigrationRegistry: () => registry, getRegistrations: () => [] }),
+    getRegistrations: () => [],
     provide: () => undefined,
   };
   return { module, runners };

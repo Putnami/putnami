@@ -98,6 +98,22 @@
             "kind": "acceptance",
             "checks": ["a-connection-url-configures-the-datasource", "a-malformed-url-names-its-origin-never-its-value"]
           }
+        },
+        {
+          "id": "schedule-lock",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "sql-provides-the-schedule-lock",
+              "sql-keeps-a-provided-schedule-lock",
+              "leases-share-one-connection",
+              "a-lease-holds-a-session-advisory-lock-on-the-job-key",
+              "a-held-lock-yields-no-lease-and-returns-the-connection",
+              "releasing-a-lease-unlocks-and-returns-the-connection"
+            ]
+          }
         }
       ]
     },

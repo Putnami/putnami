@@ -62,6 +62,13 @@
         "Each part the URL carries replaces the matching structured key; the section's tuning keys still apply.",
         "A URL that does not parse fails naming where it came from, never repeating its value."
       ]
+    },
+    {
+      "id": "schedule-lock",
+      "text": [
+        "sql() provides the application's ScheduleLock on its primary datasource, unless the application already provides one.",
+        "A lease takes pg_try_advisory_lock on hashtext('putnami.schedule:' || datasource || ':' || job) on the one connection the lock reserves while it holds any lease; a key held elsewhere or by this lock yields no lease, and releasing the last lease returns the connection."
+      ]
     }
   ],
   "decisions": ["typescript/framework/database/doc/adr/0001-the-request-is-the-transaction-boundary.md"]

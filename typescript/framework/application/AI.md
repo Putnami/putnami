@@ -15,7 +15,7 @@ endpoints, DI and plugin lifecycle.
 | `.feature(definition, composition?)` | Declare the product outcome the module implements (`doc/features.md`) |
 | `.register(registration)` | Register a prepared provider, such as `provideRepository(T)` of `@putnami/database` |
 | `.onStop(hook)` | Run a cleanup hook on shutdown |
-| `.start()` / `.stop()` | Run the lifecycle (applications only) |
+| `.start()` / `.stop()` / `.schedule()` | Lifecycle, cron jobs (`doc/scheduled-jobs.md`); applications only |
 
 | `endpoint()` | Purpose |
 |--------|---------|
@@ -148,9 +148,9 @@ class AuthService {}
 class TokenValidator {}
 
 const authModule = module('auth')
-  .require(Database)                                    // the parent provides it
-  .provide(AuthService, { deps: [Database] })           // public by default
-  .provide(TokenValidator, { visibility: 'private' });  // module-internal
+  .require(Database) // the parent provides it
+  .provide(AuthService, { deps: [Database] }) // public by default
+  .provide(TokenValidator, { visibility: 'private' }); // module-internal
 
 application().provide(Database).use(authModule);
 
