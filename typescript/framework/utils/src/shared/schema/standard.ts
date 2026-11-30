@@ -1,4 +1,4 @@
-import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
+import type { StandardJSONSchemaV1, StandardSchemaV1 } from './standard-spec';
 import type { ValidationError } from './validate';
 
 export type { StandardJSONSchemaV1, StandardSchemaV1 };

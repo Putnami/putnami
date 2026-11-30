@@ -627,8 +627,10 @@ const results = await Promise.all([
 
 The helpers `@putnami/application` uses to accept a
 [Standard Schema](https://standardschema.dev) validator (Zod,
-Valibot, …) beside the native schemas. The `@standard-schema/spec` dependency is
-types only: nothing of it loads at runtime.
+Valibot, …) beside the native schemas. The `StandardSchemaV1` and
+`StandardJSONSchemaV1` interfaces are copied from the specification into the
+package, so it depends on no third-party package; any validator that
+implements version 1 of the specification matches them.
 
 ### `isStandardSchema(value)`
 

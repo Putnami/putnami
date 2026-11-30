@@ -112,8 +112,8 @@ safe-integer range, publishes as `int64`, which a generated client reads as a
 
 ## Cost
 
-`@standard-schema/spec` is a types-only dependency, and the framework imports
-no validator library: an application loads Zod or Valibot only when its own
+The framework carries the Standard Schema interfaces as its own types, with no
+dependency, and imports no validator library: an application loads Zod or Valibot only when its own
 code imports it. The framework's own Standard Schema modules load with the
 package, but the request path of an endpoint that declares no validator runs
 nothing new and keeps the compiled native validation. An endpoint that

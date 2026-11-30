@@ -21,7 +21,7 @@ Import from `@putnami/utils`:
 
 - String/object utilities
 - Type guards and assertion helpers
-- Schema validation helpers, and the Standard Schema ones: `isStandardSchema(value)`, `hasStandardJsonSchema(validator)`, `validateStandard(validator, value, label)` and the `StandardSchemaV1` types (types only, from `@standard-schema/spec`)
+- Schema validation helpers, and the Standard Schema ones: `isStandardSchema(value)`, `hasStandardJsonSchema(validator)`, `validateStandard(validator, value, label)` and the `StandardSchemaV1` and `StandardJSONSchemaV1` types (copied from the specification, no dependency)
 - Browser/server conditional exports (auto-resolved by bundler)
 
 Import from `@putnami/utils/hooks` (server only):

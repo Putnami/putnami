@@ -58,3 +58,8 @@ request path.
   reaches the endpoint; the documentation says so.
 - Params and query keep one parameter per property: their JSON Schema must
   be an object with named properties.
+- 2026-11-30: `@putnami/utils` no longer depends on `@standard-schema/spec`.
+  It carries its own copy of the Standard Schema and Standard JSON Schema
+  interfaces, as
+  [`framework-packages-carry-no-third-party-runtime-dependency`](../../../../../decisions/framework-packages-carry-no-third-party-runtime-dependency.json)
+  requires. The interfaces, and this decision, are unchanged.
