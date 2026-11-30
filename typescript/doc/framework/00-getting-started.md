@@ -150,8 +150,9 @@ bun run putnami-generate
 A page, a layout or a component of a web app styles itself by importing CSS: a
 plain stylesheet such as the template's `src/app/styles.css`, a CSS Module
 (`*.module.css`), or Tailwind. The build compiles them into hashed static
-files, and `bun dev` rebuilds them when a `.css` file changes. The styling
-guide ships with the package, at `node_modules/@putnami/web/doc/styling.md`.
+files, and `bun dev` rebuilds them when a `.css` file changes. See
+[Styling](/docs/frameworks/typescript/web#styling); the full guide ships with
+the package, at `node_modules/@putnami/web/doc/styling.md`.
 
 ## Try the canary
 

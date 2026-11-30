@@ -196,6 +196,8 @@ The same schema types are used for:
 - **Configuration** (`useConfig`) — validated at startup
 - **Domain models** — shared type definitions with runtime checks
 
+An endpoint slot can also take a Standard Schema validator, such as a Zod or Valibot schema, in place of a native schema: see [Standard Schema validators](/docs/frameworks/typescript/api#standard-schema-validators-zod-valibot) in the API guide. Configuration and domain models take native schemas.
+
 ## Support and compatibility
 
 The schema vocabulary is owned by `@putnami/utils` and re-exported by

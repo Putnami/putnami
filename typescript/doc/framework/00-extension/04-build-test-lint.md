@@ -66,7 +66,10 @@ Lint uses Biome for format and static checks.
 ```bash
 putnami lint .
 putnami lint . --fix false
+putnami lint . --unsafe-fixes
 ```
+
+`putnami lint .` fixes what it can by default, with safe fixes only: they never change what the code means. Biome's unsafe fixes can, so they apply only with `--unsafe-fixes`; an ESLint project has no unsafe class and ignores the flag. `--fix false` only reports, the canonical CI target. The phases are in the [lint reference](https://github.com/putnami/putnami/blob/main/typescript/extension/doc/04-lint.md).
 
 Config resolution:
 

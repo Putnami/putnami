@@ -110,6 +110,31 @@ export default endpoint((ctx) => {
 });
 ```
 
+## Typed error answers
+
+An endpoint that declares an error status with a schema answers it with `ctx.error(status, body)`, typed by that schema; see [Typed error answers](/docs/frameworks/typescript/api#typed-error-answers) in the API guide.
+
+## Problem details (RFC 9457)
+
+`http({ problemDetails: true })` answers every error of the app as `application/problem+json`: exceptions, unexpected failures, unmatched routes and the framework's own refusals. One endpoint opts in alone with `.problemDetails()`. It is off by default.
+
+```ts
+import { endpoint, http, Int } from '@putnami/application';
+
+// For the whole app, in its entry point:
+http({ problemDetails: true });
+
+// Or for one endpoint:
+export default endpoint()
+  .throws(409, 'Overdrawn', { balance: Int })
+  .problemDetails()
+  .handle((ctx) => ctx.error(409, { balance: -3 }));
+// → 409 application/problem+json
+//   { "type": "about:blank", "title": "Conflict", "balance": -3, "status": 409 }
+```
+
+For another exception, the status phrase is the `title` and the message the `detail`. What keeps its own format (responses the app builds, Connect, gRPC, streams, HTML error pages) is listed in the [HTTP server guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/http-server.md#problem-details-rfc-9457).
+
 ## Response factories
 
 ### Creating responses
@@ -414,6 +439,38 @@ throw new NotImplementedException('Feature not available');
 // 503 Service Unavailable
 throw new ServiceUnavailableException('Service temporarily unavailable');
 ```
+
+## Framework mistakes
+
+A mistake in using the framework, caught at composition, build or dev time, raises an error that names the change that fixes it and the page that explains it. A schema field that is not a schema type fails when the endpoint is declared, outside production and at generation:
+
+```ts nocheck
+import { endpoint } from '@putnami/application';
+export default endpoint()
+  .body({ name: 'string' }) // a string, not the String constructor
+  .handle(async (ctx) => ({ ok: true }));
+```
+
+```
+endpoint schema field body.name is the string 'string', which is not a schema type, so it accepts any value
+  File: src/api/users/post.ts:3
+  Fix: write the constructor String instead of the string 'string'
+  Docs: https://putnami.dev/docs/frameworks/typescript/schema#primitives
+```
+
+A route file whose name no route serves (`src/api/items/Post.ts`) is reported the same way, as a warning that keeps the build green. The error carries these facts as one structured value that `mistakeOf` from `@putnami/runtime` reads, for a terminal or another tool:
+
+```ts
+import { formatMistake, mistakeOf, type FrameworkMistake } from '@putnami/runtime';
+
+declare const error: unknown;
+
+const mistake: FrameworkMistake | undefined = mistakeOf(error);
+// { code: 'application.invalid-schema-field', message, fix, docs, file?, line?, also? }
+if (mistake) console.error(formatMistake(mistake));
+```
+
+A served request runs none of these checks. Every code and where it is raised are in the [error handling guide](https://github.com/putnami/putnami/blob/main/typescript/framework/runtime/doc/error-handling.md#framework-mistakes); the DI errors are in [Dependency Injection](/docs/frameworks/typescript/dependency-injection#error-messages).
 
 ## Related guides
 

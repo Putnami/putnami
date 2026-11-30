@@ -269,6 +269,25 @@ export default endpoint()
 
 In non-production environments, the framework validates handler responses against the primary schema and logs warnings on mismatches — without breaking the request. This catches contract drift early during development.
 
+#### Standard Schema validators (Zod, Valibot)
+
+`.params()`, `.query()`, `.body()` and `.returns()` also take a [Standard Schema](https://standardschema.dev) validator in place of a native schema. The validator types the handler's context, validates the request (a rejected input answers 400, like a native schema), and publishes its JSON Schema in the OpenAPI document and the generated client. Params and query reach it as strings, so coerce them in the validator:
+
+```ts
+import { endpoint } from '@putnami/application';
+import { z } from 'zod';
+
+export default endpoint()
+  .params(z.object({ id: z.coerce.number().int() }))
+  .body(z.object({ name: z.string().min(1) }))
+  .handle(async (ctx) => {
+    const { name } = await ctx.body(); // string
+    return { id: ctx.params.id, name }; // ctx.params.id: number
+  });
+```
+
+A slot holds one schema, native or validator, and slots mix freely. Zod 4 and Valibot 1 are tested. What each slot passes to the validator, how a Valibot schema publishes its JSON Schema, and the limits (streams, `.headers()`, gRPC) are in the [Standard Schema validators guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/standard-schema.md).
+
 #### `.mayThrow(...codes)` and `.throws(status, description, schema?)`
 
 OpenAPI automatically documents the framework-guaranteed `400` validation response and
@@ -308,7 +327,8 @@ export default endpoint()
 ```
 
 Use `.throws()` for custom descriptions or schemas. Explicit `.throws()` entries override
-auto-generated responses for the same status. Metadata only — does not affect runtime.
+auto-generated responses for the same status. Declaring a status changes no answer by itself;
+an inline `.throws()` also types [`ctx.error()`](#typed-error-answers).
 
 ```ts
 export default endpoint()
@@ -324,6 +344,39 @@ api({ autoScan: false })
   .throws(401, 'Unauthorized', { message: String })
   .throws(500, 'Internal error')
 ```
+
+#### Typed error answers
+
+A handler answers a status declared inline with `.throws()` through `ctx.error`, with the body that status's schema types. A status the endpoint did not declare, or a body of another shape, does not type-check; a status declared without a schema takes an optional message.
+
+```ts
+export default endpoint()
+  .params({ id: String })
+  .returns({ id: String })
+  .throws(404, 'No such account', { id: String, reason: String })
+  .throws(403, 'Frozen')
+  .handle((ctx) => {
+    if (ctx.params.id === 'closed') return ctx.error(404, { id: ctx.params.id, reason: 'closed' });
+    if (ctx.params.id === 'frozen') return ctx.error(403, 'frozen by support');
+    return { id: ctx.params.id };
+  });
+```
+
+The 404 answers `{ "id": "closed", "reason": "closed" }` in place of the default `{ statusCode, message, error }` envelope, which the 403 keeps. `ctx.error` throws, so middleware sees it as any `HttpException`. A client generated from a provider without a first-party contract narrows a caught error by status and types its body:
+
+```ts nocheck
+import { isGetAccountsIdError } from '@myorg/accounts-client';
+
+try {
+  await accounts.getAccounts_id({ id: 'closed' });
+} catch (error: unknown) {
+  if (isGetAccountsIdError(error) && error.status === 404) {
+    error.responseBody.reason; // string, from the 404 schema
+  }
+}
+```
+
+Under a first-party client contract (`api({ client })`), the answer keeps the `{ code, error, message, details }` envelope with the body as `details`. The rules are in the [endpoint builder guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/endpoint-builder.md#typed-error-answers-ctxerrorstatus-body) and the [client code generation guide](https://github.com/putnami/putnami/blob/main/typescript/framework/client/doc/02-code-generation.md#declared-error-statuses). To answer errors as RFC 9457 problem details, see [Errors & Responses](/docs/frameworks/typescript/errors-and-responses#problem-details-rfc-9457).
 
 #### `.description(text)`
 

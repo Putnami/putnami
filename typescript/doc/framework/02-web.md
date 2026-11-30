@@ -419,6 +419,32 @@ export default function Page() {
 }
 ```
 
+## Styling
+
+A page, a layout or a component styles itself by importing CSS: a plain stylesheet, a CSS Module (`*.module.css`), or Tailwind. The build compiles each stylesheet into a hashed static file, and the server links the ones a page needs in its `<head>`, so a page never shows unstyled and a request does no styling work.
+
+```tsx
+// src/app/layout.tsx
+import { layout, Outlet } from '@putnami/web';
+import './styles.css';
+
+export default layout().render(function RootLayout() {
+  return <Outlet />;
+});
+```
+
+```tsx
+// src/app/pricing/page.tsx
+import { page } from '@putnami/web';
+import styles from './pricing.module.css';
+
+export default page().render(function PricingPage() {
+  return <section className={styles.card}>Pro</section>;
+});
+```
+
+A CSS Module's class names are scoped and the same on the server and in the browser, so hydration matches. For Tailwind v4, install `tailwindcss` and `bun-plugin-tailwind` as dev dependencies and put `@import "tailwindcss";` in a stylesheet the root layout imports: the client build loads the plugin whenever the project installs it. What the build writes, how client navigation loads a route's stylesheets, and how to narrow Tailwind's scan are in the [styling guide](https://github.com/putnami/putnami/blob/main/typescript/framework/web/doc/styling.md).
+
 ## Client hooks
 
 ### Navigation hooks
@@ -733,6 +759,20 @@ Default page-cache keys include a stable authenticated-user fingerprint and the
 query string; default loader keys include query parameters. Redirect responses
 are not cached. A custom key is an escape hatch and must preserve every input
 that changes returned data or HTML.
+
+## Hot updates in development
+
+Under `bun dev` (`putnami-dev`), an edit reaches the open page without a reload:
+
+| Edit | What the open page does |
+|---|---|
+| A component, page or layout module | React Fast Refresh applies it and keeps the state. |
+| A loader, an action, an `api()` handler, any server module | The server restarts, then the page revalidates its loaders. |
+| A new or removed route file | The page reloads. |
+| A stylesheet | The page swaps that stylesheet's link alone. |
+| A module that does not build, or a server that fails to start | The page shows the error with its file and line and, for a [framework mistake](/docs/frameworks/typescript/errors-and-responses#framework-mistakes), its fix. |
+
+Keeping a page's or a layout's state needs `react-refresh` in the project's dev dependencies, which the `typescript-web` template declares. The production build carries none of it. `putnami serve` reloads the server through Bun's watch without these updates. The full table and the Content Security Policy in development are in the [hot updates guide](https://github.com/putnami/putnami/blob/main/typescript/framework/web/doc/hot-updates.md), the dev server and its events channel in the [`putnami-dev` guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md#a-development-client-with-hot-updates).
 
 ## Security defaults
 

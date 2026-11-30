@@ -252,7 +252,7 @@ keyed by status and a guard; after the guard, checking `status` types
 import { AccountsClient, isGetAccountsIdError } from '@myorg/accounts-client';
 
 try {
-  await accounts.getAccountsId({ id: 'gone' });
+  await accounts.getAccounts_id({ id: 'gone' });
 } catch (error: unknown) {
   if (isGetAccountsIdError(error) && error.status === 404) {
     console.log(error.responseBody.reason); // typed from the 404 schema

@@ -32,6 +32,18 @@ putnami serve . --entrypoint src/server.ts
 | `--no-services` | Disable multi-service discovery |
 | `--inspect`, `--inspect-wait`, `--inspect-brk` | Enable Bun inspector modes |
 
+## Without the CLI
+
+A project the `typescript-server` and `typescript-web` templates create runs with Bun alone, without the Putnami CLI or a `putnami.workspace.json`. `@putnami/application` ships the commands its scripts call:
+
+```bash
+bun dev          # putnami-dev: generate, serve under Bun's watch, generate again on each change
+bun test         # createTestApp runs the generate step when an output is missing or stale
+bun run build    # putnami-build: the production executable, --image for the container build context
+```
+
+`putnami serve` reloads the server through Bun's watch. `bun dev` also pushes edits to the open browser without a reload: see [Hot updates in development](/docs/frameworks/typescript/web#hot-updates-in-development). The details are in the [`putnami-dev`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md) and [`putnami-build`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/build.md) guides; tests are in [Testing](/docs/frameworks/typescript/testing#tests-without-the-cli).
+
 ## Multi-service mode
 
 Declare runtime service dependencies in `package.json`:

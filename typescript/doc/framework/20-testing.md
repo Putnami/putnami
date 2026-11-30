@@ -20,6 +20,24 @@ putnami test my-project
 putnami test . --watch
 ```
 
+### Tests without the CLI
+
+`bun test` alone runs a project's tests, a web app's included. When the test app reads a generated output (the route modules `react()` serves) that is missing or stale, `createTestApp` runs the generate step in process before the build; under `putnami test` the CLI has already run it. The first run can take longer than Bun's 5-second hook timeout, so give the `beforeAll` that creates the app a larger one:
+
+```ts
+import { beforeAll } from 'bun:test';
+import { createTestApp, type TestApp } from '@putnami/application/testing';
+import { react } from '@putnami/web';
+
+let app: TestApp;
+
+beforeAll(async () => {
+  app = await createTestApp({ plugins: [react()] });
+}, 120_000);
+```
+
+What counts as stale, the lock concurrent runs share and `generate: false` are in the [testing guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/testing.md#tests-without-the-cli).
+
 ### Test file patterns
 
 Tests are discovered by these patterns:
