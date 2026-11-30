@@ -602,6 +602,153 @@
           "qualify run"
         ]
       }
+    },
+    {
+      "id": "tooling/serve-addresses",
+      "type": "feature",
+      "name": "Serve addresses",
+      "outcome": "Each member of a system putnami serve starts keeps a stable 127.0.0.1 address derived from its project id, and a person reaches it by a name derived from its workspace path through one front proxy per worktree, with no port or name declared and no central list",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "one-record-per-worktree",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-record-is-versioned-and-keyed-by-the-worktree-root"
+            ]
+          }
+        },
+        {
+          "id": "the-primary-run-allocates-under-the-machine-lock",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-second-run-of-a-worktree-is-secondary",
+              "the-allocation-writes-its-record-under-the-machine-lock"
+            ]
+          }
+        },
+        {
+          "id": "member-ports-derive-from-the-project-id",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-preferred-port-derives-from-the-project-id",
+              "the-search-skips-held-given-and-busy-ports"
+            ]
+          }
+        },
+        {
+          "id": "a-remembered-port-is-kept-while-free",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-remembered-port-is-kept-while-free",
+              "an-exhausted-range-fails-with-no-free-port"
+            ]
+          }
+        },
+        {
+          "id": "the-front-port-is-chosen-once-and-remembered",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-front-port-starts-at-3000-and-is-remembered"
+            ]
+          }
+        },
+        {
+          "id": "stale-records-are-collected",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-record-without-its-root-frees-its-ports",
+              "a-stale-record-is-collected-under-its-worktree-lock"
+            ]
+          }
+        },
+        {
+          "id": "a-member-listener-answers-unavailable-until-bound",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-member-listener-answers-unavailable-then-forwards"
+            ]
+          }
+        },
+        {
+          "id": "one-front-proxy-routes-by-host",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-front-proxy-routes-by-host",
+              "the-front-proxy-answers-the-index"
+            ]
+          }
+        },
+        {
+          "id": "names-derive-from-the-workspace-path",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-full-name-reverses-the-path",
+              "colliding-full-names-are-withheld",
+              "a-short-name-is-unique-among-serveable-projects"
+            ]
+          }
+        },
+        {
+          "id": "the-proxy-package-stands-alone",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-proxy-package-imports-no-supervisor"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "tooling/serve-addresses",
+  "outcomes": [
+    "Every member of a served system keeps the same address on a developer machine from one run to the next, without any project declaring a port",
+    "A person reaches each member of a worktree's system by name through one front port, and reads an index of the members at its root",
+    "Adding a project never changes another project's files, ports or names, and never fails anyone's start",
+    "A deleted worktree leaves nothing reserved on the machine once another worktree serves"
+  ],
+  "nonGoals": [
+    "Supervising members, provisioning databases or writing CONFIG_DATA: the serve supervisor does it with this package",
+    "One proxy per machine on a fixed port, or a proxy in the machine process",
+    "Names for traffic between services: services use the stable addresses"
+  ],
+  "requirements": [
+    {
+      "id": "one-record-per-worktree",
+      "text": [
+        "The Putnami home holds serve/worktrees/<worktree>.json for each worktree that served, where <worktree> is the first eight hexadecimal digits of the SHA-256 of the worktree's root.",
+        "A record carries version 1, the worktree root, the front port, the member ports by project id and the kept databases."
+      ]
+    },
+    {
+      "id": "the-primary-run-allocates-under-the-machine-lock",
+      "text": [
+        "The run that holds serve/worktrees/<worktree>.lock, an exclusive lock the operating system releases when the process ends, is the worktree's primary run; a run that cannot take it is a secondary run.",
+        "The primary run reads every record, chooses its ports and writes its own record, replaced atomically, in one step under serve/allocate.lock."
+      ]
+    },
+    {
+      "id": "member-ports-derive-from-the-project-id",
+      "text": [
+        "A member's preferred port is 20000 + (n mod 10000), where n is the first four bytes of the SHA-256 of its project id read as a big-endian unsigned integer.",
+        "The allocation takes the first port, from the preferred one and wrapping around the range once, that no record holds, this worktree's included, that the same allocation has not just given, and that is free."
+      ]
+    },
+    {
+      "id": "a-remembered-port-is-kept-while-free",
+      "text": [
+        "A remembered port is kept while it is free; one found busy is replaced by the same search and recorded.",
+        "A range with no port left fails with serve.no_free_port."
+      ]
+    },
+    {
+      "id": "the-front-port-is-chosen-once-and-remembered",
+      "text": "The front port is chosen by the same allocation, from 3000 up to 19999, at the worktree's first run, and remembered by its record while it is free."
+    },
+    {
+      "id": "stale-records-are-collected",
+      "text": [
+        "In the allocation step, a record whose worktree root no longer exists is marked stale, and its ports are free again.",
+        "After the step, out of the allocation lock and within a bounded time, the run collects each stale record while it holds that worktree's lock: it hands the record's kept databases to the caller to drop, then, under the allocation lock, deletes the record if it is still stale and its root still absent."
+      ]
+    },
+    {
+      "id": "a-member-listener-answers-unavailable-until-bound",
+      "text": "Each member is reached at http://127.0.0.1:<member port>, a listener that forwards to the port the member's serve step bound and answers 503 with the readiness envelope while none is bound or the bound one does not answer."
+    },
+    {
+      "id": "one-front-proxy-routes-by-host",
+      "text": [
+        "One listener on 127.0.0.1 per worktree routes by Host: <name>.localhost:<front port> reaches the member that carries the name, through its address.",
+        "localhost:<front port>/ answers an index of the members, their names, their addresses, their states and, for an excluded project, the command that starts it on its address; an unknown name answers 404 with that index."
+      ]
+    },
+    {
+      "id": "names-derive-from-the-workspace-path",
+      "text": [
+        "The full name is the project's workspace path segments in reverse order joined by a dot, each lowercased with every byte outside [a-z0-9-] replaced by a hyphen and cut to 63 bytes; a member whose full name passes 253 bytes has none.",
+        "When two members of one run get the same full name, neither gets it and the index says why.",
+        "The short name is the last segment alone, given only when no other serveable project of the workspace has the same last segment; the index lists the projects that share one."
+      ]
+    },
+    {
+      "id": "the-proxy-package-stands-alone",
+      "text": "The proxy package takes no dependency on the serve supervisor, so another host can run it."
+    }
+  ],
+  "decisions": [
+    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md"
+  ]
+}

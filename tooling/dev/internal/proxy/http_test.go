@@ -1,0 +1,258 @@
+package proxy
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"go/parser"
+	"go/token"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"go.putnami.dev/protocol/features/spectest"
+)
+
+func get(t *testing.T, url, host, accept string) (int, string, http.Header) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host != "" {
+		req.Host = host
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(body), resp.Header
+}
+
+func backendPort(t *testing.T, server *httptest.Server) int {
+	t.Helper()
+	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := strconv.Atoi(port)
+	return n
+}
+
+func TestMemberListenerAnswersUnavailableThenForwards(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "a-member-listener-answers-unavailable-until-bound", "the-member-listener-answers-unavailable-then-forwards")
+	member, err := ListenMember("app", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = member.Close(context.Background()) }()
+	if !strings.HasPrefix(member.Address(), "http://127.0.0.1:") || member.ProjectID() != "app" {
+		t.Fatalf("address %q", member.Address())
+	}
+
+	status, body, header := get(t, member.Address()+"/health", "", "")
+	if status != http.StatusServiceUnavailable || body != BackendNotReadyBody || header.Get("Content-Type") != "application/json" {
+		t.Fatalf("before bind: %d %q", status, body)
+	}
+
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Host+" "+r.URL.Path)
+	}))
+	member.SetBackend(backendPort(t, backend))
+	if member.Backend() != backendPort(t, backend) {
+		t.Fatal("Backend")
+	}
+	status, body, _ = get(t, member.Address()+"/hello", "app.localhost:3000", "")
+	if status != http.StatusOK || body != "app.localhost:3000 /hello" {
+		t.Fatalf("bound: %d %q", status, body)
+	}
+
+	backend.Close()
+	status, body, _ = get(t, member.Address()+"/hello", "", "")
+	if status != http.StatusServiceUnavailable || body != BackendUnreachableBody {
+		t.Fatalf("backend gone: %d %q", status, body)
+	}
+	member.SetBackend(0)
+	if status, body, _ = get(t, member.Address(), "", ""); body != BackendNotReadyBody {
+		t.Fatalf("unbound again: %d %q", status, body)
+	}
+}
+
+func TestAMemberPortInUseFailsTheListen(t *testing.T) {
+	t.Parallel()
+	first, err := ListenMember("a", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = first.Close(context.Background()) }()
+	if PortFree(first.Port()) {
+		t.Fatal("PortFree reports a bound port free")
+	}
+	_, err = ListenMember("b", first.Port())
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Code != CodeProxyFailed {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func startFront(t *testing.T) (*Front, *Member, *httptest.Server) {
+	t.Helper()
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "app "+r.Host+" "+r.URL.Path)
+	}))
+	t.Cleanup(backend.Close)
+	member, err := ListenMember("go-app", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = member.Close(context.Background()) })
+	member.SetBackend(backendPort(t, backend))
+
+	serveable := []Project{
+		{ID: "go-app", Path: "/go/samples/application"},
+		{ID: "ts-app", Path: "/typescript/samples/application"},
+		{ID: "api", Path: "/cloud/api"},
+	}
+	names := DeriveNames(serveable, serveable)
+	front, err := ListenFront(0, []Entry{
+		{ProjectID: "go-app", Path: serveable[0].Path, Names: names["go-app"], Address: member.Address(), State: StateReady},
+		{ProjectID: "api", Path: serveable[2].Path, Names: names["api"], Address: "http://127.0.0.1:1", State: StateExcluded,
+			Command: "putnami serve api --port 21234"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = front.Close(context.Background()) })
+	return front, member, backend
+}
+
+func TestFrontProxyRoutesByHost(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "one-front-proxy-routes-by-host", "the-front-proxy-routes-by-host")
+	front, _, _ := startFront(t)
+	port := strconv.Itoa(front.Port())
+	base := "http://127.0.0.1:" + port
+
+	status, body, _ := get(t, base+"/x", "Application.Samples.Go.localhost:"+port, "")
+	if status != http.StatusOK || body != "app Application.Samples.Go.localhost:"+port+" /x" {
+		t.Fatalf("full name: %d %q", status, body)
+	}
+	// The short name is shared with ts-app, so it routes nowhere.
+	if status, _, _ = get(t, base+"/", "application.localhost:"+port, ""); status != http.StatusNotFound {
+		t.Fatalf("shared short name: %d", status)
+	}
+	if status, body, _ = get(t, base+"/", "api.localhost:"+port, ""); status != http.StatusServiceUnavailable || body != BackendUnreachableBody {
+		t.Fatalf("excluded project not running: %d %q", status, body)
+	}
+	status, body, _ = get(t, base+"/", "nope.localhost:"+port, "application/json")
+	if status != http.StatusNotFound {
+		t.Fatalf("unknown: %d", status)
+	}
+	var index Index
+	if err := json.Unmarshal([]byte(body), &index); err != nil || index.Unknown != "nope" || len(index.Members) != 2 {
+		t.Fatalf("unknown index %q: %v", body, err)
+	}
+	status, body, _ = get(t, base+"/", "example.com", "application/json")
+	if status != http.StatusMisdirectedRequest || strings.Contains(body, "go-app") {
+		t.Fatalf("foreign host: %d %q", status, body)
+	}
+}
+
+func TestFrontProxyAnswersTheIndex(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "one-front-proxy-routes-by-host", "the-front-proxy-answers-the-index")
+	front, member, _ := startFront(t)
+	port := strconv.Itoa(front.Port())
+	if front.URL() != "http://localhost:"+port+"/" {
+		t.Fatalf("URL %q", front.URL())
+	}
+	front.SetState("go-app", StateDown)
+
+	status, body, _ := get(t, "http://127.0.0.1:"+port+"/", "localhost:"+port, "application/json")
+	if status != http.StatusOK {
+		t.Fatalf("index %d", status)
+	}
+	var index Index
+	if err := json.Unmarshal([]byte(body), &index); err != nil {
+		t.Fatal(err)
+	}
+	if len(index.Members) != 2 {
+		t.Fatalf("members %+v", index.Members)
+	}
+	api, app := index.Members[0], index.Members[1]
+	if app.ProjectID != "go-app" || app.State != StateDown || app.Address != member.Address() ||
+		len(app.URLs) != 1 || app.URLs[0] != "http://application.samples.go.localhost:"+port+"/" ||
+		len(app.Names.ShortSharedWith) != 1 {
+		t.Fatalf("go-app row %+v", app)
+	}
+	if api.ProjectID != "api" || api.State != StateExcluded || api.Command == "" || len(api.URLs) != 2 {
+		t.Fatalf("api row %+v", api)
+	}
+
+	status, page, header := get(t, "http://127.0.0.1:"+port+"/", "localhost:"+port, "text/html")
+	if status != http.StatusOK || !strings.HasPrefix(header.Get("Content-Type"), "text/html") ||
+		!strings.Contains(page, "application.samples.go.localhost") || !strings.Contains(page, "putnami serve api --port 21234") ||
+		!strings.Contains(page, "shared with ts-app") {
+		t.Fatalf("html index %d %q", status, page)
+	}
+}
+
+func TestProxyPackageImportsNoSupervisor(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, feature, "the-proxy-package-stands-alone", "the-proxy-package-imports-no-supervisor")
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := parser.ParseFile(fset, file, source, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range parsed.Imports {
+			path, _ := strconv.Unquote(spec.Path.Value)
+			if strings.HasPrefix(path, "go.putnami.dev/tooling/dev/") {
+				t.Fatalf("%s imports %s", file, path)
+			}
+		}
+	}
+}
+
+func TestPortFreeSeesAnAcceptingListener(t *testing.T) {
+	t.Parallel()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	if PortFree(port) {
+		t.Fatal("PortFree reports an accepting port free")
+	}
+	_ = listener.Close()
+	if !PortFree(port) {
+		t.Fatal("PortFree reports a released port busy")
+	}
+}
