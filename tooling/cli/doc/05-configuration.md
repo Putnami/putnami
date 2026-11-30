@@ -221,6 +221,7 @@ Workspace hooks run under the same contract as extension hooks
 | Timeout | `timeoutMs` for the group, defaulting to **120 000 ms**. A hook that outruns it is killed and fails the run. |
 | Environment | The CLI's environment plus `PUTNAMI_WORKSPACE_ROOT` and `PUTNAMI_HOOK`. |
 | Streams | stdin, stdout and stderr are inherited. |
+| Terminal | The hook runs in a process group of its own, in the background of the CLI's terminal. On Linux (amd64 and arm64) it starts, as a job that is not interactive does, with SIGTTOU and SIGTTIN ignored: it can change the terminal's settings and write to it, and a read of the terminal fails with EIO. A process of the hook that restores those signals and is stopped by job control anyway is found within about two seconds: the hook is killed and fails the run as stopped by job control, with the process and its signal, not as timed out. See [A Job and the Run's Terminal](04-job-execution.md#a-job-and-the-runs-terminal). |
 
 `PUTNAMI_HOOK` is the config path that declared the command —
 `hooks.cli.before`, `hooks.commands.build.after` — so one script can serve

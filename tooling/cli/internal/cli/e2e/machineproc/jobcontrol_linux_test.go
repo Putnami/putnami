@@ -166,15 +166,15 @@ func checkReports(t *testing.T, root, want string) {
 	}
 }
 
-// runInAWorker runs the fixture of mode at a pseudo-terminal through a
-// worker, and returns the run's exit code, the terminal's output and the
-// fixture's root.
-func runInAWorker(t *testing.T, mode string) (int, string, string) {
+// runInAWorker runs the fixture that fixture writes for mode at a
+// pseudo-terminal through a worker, and returns the run's exit code, the
+// terminal's output and the fixture's root.
+func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode string) (int, string, string) {
 	t.Helper()
 	clitest.RequireShell(t)
 	defaultStopSignals(t)
 	clitest.UnsetHostRunEnvironment(t)
-	root := terminalUseFixture(t, mode)
+	root := fixture(t, mode)
 	startSupervisor(t)
 	t.Setenv(machineproc.Env, "on")
 	term := openTerminal(t, 40, 120)
@@ -197,16 +197,16 @@ func runInAWorker(t *testing.T, mode string) (int, string, string) {
 	return got, out, root
 }
 
-// runInItsOwnProcess runs the fixture of mode from a CLI in a process of its
-// own, the session leader of a pseudo-terminal it holds in the foreground, as
-// a person's shell starts it, and returns the run's exit code, the
-// terminal's output and the fixture's root.
-func runInItsOwnProcess(t *testing.T, mode string) (int, string, string) {
+// runInItsOwnProcess runs the fixture that fixture writes for mode from a CLI
+// in a process of its own, the session leader of a pseudo-terminal it holds
+// in the foreground, as a person's shell starts it, and returns the run's
+// exit code, the terminal's output and the fixture's root.
+func runInItsOwnProcess(t *testing.T, fixture func(*testing.T, string) string, mode string) (int, string, string) {
 	t.Helper()
 	clitest.RequireShell(t)
 	defaultStopSignals(t)
 	clitest.UnsetHostRunEnvironment(t)
-	root := terminalUseFixture(t, mode)
+	root := fixture(t, mode)
 	home, err := os.MkdirTemp("", "pm")
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func runInItsOwnProcess(t *testing.T, mode string) (int, string, string) {
 func TestAJobThatSetsTheTerminalAttributesEndsInAWorker(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-job-that-sets-the-terminal-ends-in-a-worker-and-in-its-own-process")
-	code, out, root := runInAWorker(t, "set")
+	code, out, root := runInAWorker(t, terminalUseFixture, "set")
 	if code != 0 {
 		t.Fatalf("exit %d at the terminal\n%s", code, out)
 	}
@@ -265,7 +265,7 @@ func TestAJobThatSetsTheTerminalAttributesEndsInAWorker(t *testing.T) {
 func TestAJobThatSetsTheTerminalAttributesEndsInItsOwnProcess(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-job-that-sets-the-terminal-ends-in-a-worker-and-in-its-own-process")
-	code, out, root := runInItsOwnProcess(t, "set")
+	code, out, root := runInItsOwnProcess(t, terminalUseFixture, "set")
 	if code != 0 {
 		t.Fatalf("exit %d at the terminal\n%s", code, out)
 	}
@@ -275,7 +275,7 @@ func TestAJobThatSetsTheTerminalAttributesEndsInItsOwnProcess(t *testing.T) {
 func TestAJobThatReadsTheTerminalFailsToReadItInsteadOfStopping(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-job-that-reads-the-terminal-gets-eio")
-	code, out, root := runInItsOwnProcess(t, "read")
+	code, out, root := runInItsOwnProcess(t, terminalUseFixture, "read")
 	if code != 0 {
 		t.Fatalf("exit %d at the terminal\n%s", code, out)
 	}
@@ -298,13 +298,13 @@ func checkStoppedJobReported(t *testing.T, code int, out string) {
 func TestAJobWhoseProcessRestoresTheStopSignalsIsReportedInAWorker(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-process-stopped-by-job-control-is-reported-and-ended")
-	code, out, _ := runInAWorker(t, "set-default")
+	code, out, _ := runInAWorker(t, terminalUseFixture, "set-default")
 	checkStoppedJobReported(t, code, out)
 }
 
 func TestAJobWhoseProcessRestoresTheStopSignalsIsReportedInItsOwnProcess(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-process-stopped-by-job-control-is-reported-and-ended")
-	code, out, _ := runInItsOwnProcess(t, "set-default")
+	code, out, _ := runInItsOwnProcess(t, terminalUseFixture, "set-default")
 	checkStoppedJobReported(t, code, out)
 }

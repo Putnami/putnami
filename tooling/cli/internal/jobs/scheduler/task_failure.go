@@ -1,10 +1,12 @@
 package scheduler
 
 import (
+	"fmt"
 	"log/slog"
 	"time"
 
 	extensionproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/tooling/cli/internal/jobcontrol"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -211,9 +213,18 @@ func (s *Scheduler) recordExecutedOutcome(job *ScheduledJob, result *JobResult, 
 
 // jobControlStopCode marks the failure of a job the run ended because job
 // control stopped one of its processes in the background of the run's
-// terminal (jobstop_linux.go). It describes the terminal the run had, which
+// terminal (jobcontrol.WatchStops). It describes the terminal the run had, which
 // the key does not.
 const jobControlStopCode = "job-control-stopped"
+
+// jobControlStopMessage is what the run reports for a job that one of its
+// processes, stopped by job control, would have held for good.
+func jobControlStopMessage(p jobcontrol.Stopped) string {
+	return fmt.Sprintf("job control stopped process %d (%s) with %s: it used the run's terminal from the background, "+
+		"where nothing would resume it, so the job was ended. Keep the command from using the terminal: "+
+		"redirect its standard input from /dev/null and leave the terminal's settings alone.",
+		p.PID, p.Command, p.Signal)
+}
 
 // recordableFailure applies the correctness carve-outs: only a failure the
 // task's own logic produced, and never one a deadline produced.

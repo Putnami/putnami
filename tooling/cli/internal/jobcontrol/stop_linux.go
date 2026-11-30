@@ -1,10 +1,9 @@
 //go:build linux
 
-package scheduler
+package jobcontrol
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"strconv"
 	"sync"
@@ -12,14 +11,14 @@ import (
 	"time"
 )
 
-// jobStopPollInterval is how often the watch looks for a job's process that
-// job control stopped. A process counts as stopped when two looks in a row
+// pollInterval is how often the watch looks for a process that job control
+// stopped. A process counts as stopped when two looks in a row
 // find it so.
-var jobStopPollInterval = time.Second
+var pollInterval = time.Second
 
-// stoppedProcess is a process of a job that job control stopped in the
-// background of its terminal.
-type stoppedProcess struct {
+// Stopped is a process that job control stopped in the background of its
+// terminal.
+type Stopped struct {
 	PID     int
 	Command string
 	// Signal is SIGTTOU, SIGTTIN, or both names when the call the process
@@ -27,18 +26,9 @@ type stoppedProcess struct {
 	Signal string
 }
 
-// message is what the run reports for a job that one of its processes,
-// stopped by job control, would have held for good.
-func (p stoppedProcess) message() string {
-	return fmt.Sprintf("job control stopped process %d (%s) with %s: it used the run's terminal from the background, "+
-		"where nothing would resume it, so the job was ended. Keep the command from using the terminal: "+
-		"redirect its standard input from /dev/null and leave the terminal's settings alone.",
-		p.PID, p.Command, p.Signal)
-}
-
-// stopWatch is the watch of one job's process group.
+// stopWatch is the watch of one process group.
 type stopWatch struct {
-	report  func(stoppedProcess)
+	report  func(Stopped)
 	stopped map[int]bool // the members the last look found stopped
 }
 
@@ -50,15 +40,15 @@ var stopWatches struct {
 	looking bool
 }
 
-// watchJobControlStops watches the process group id, the tree of a job that
-// is not interactive, until the returned function is called. When a member
-// stays stopped in the background of its controlling terminal across two
-// looks, it calls report once, from the watch's goroutine, and stops
+// WatchStops watches the process group id, the tree of a job that is not
+// interactive or of a workspace hook, until the returned function is called.
+// When a member stays stopped in the background of its controlling terminal
+// across two looks, it calls report once, from the watch's goroutine, and stops
 // watching. A job started with the job-control signals ignored is never
 // stopped this way, but a process it starts may restore them: Node and Bun
 // reset every signal of the processes they spawn.
-func watchJobControlStops(id int, report func(stoppedProcess)) (unwatch func()) {
-	// Without a controlling terminal, as in CI, no process of the job can be
+func WatchStops(id int, report func(Stopped)) (unwatch func()) {
+	// Without a controlling terminal, as in CI, no process of the group can be
 	// in the background of one.
 	if id <= 0 || !hasControllingTerminal() {
 		return func() {}
@@ -85,7 +75,7 @@ func watchJobControlStops(id int, report func(stoppedProcess)) (unwatch func()) 
 
 func lookForStoppedJobs() {
 	for {
-		time.Sleep(jobStopPollInterval)
+		time.Sleep(pollInterval)
 		stopWatches.Lock()
 		if len(stopWatches.groups) == 0 {
 			stopWatches.looking = false
@@ -122,7 +112,7 @@ func lookForStoppedJobs() {
 }
 
 // hasControllingTerminal reports whether this process has a controlling
-// terminal, which its jobs share. A worker takes one for each run.
+// terminal, which its jobs and hooks share. A worker takes one for each run.
 func hasControllingTerminal() bool {
 	data, err := os.ReadFile("/proc/self/stat")
 	if err != nil {
@@ -139,12 +129,12 @@ func hasControllingTerminal() bool {
 // stoppedInTheBackground returns, by process group, the processes stopped in
 // the background of their controlling terminal: state T, a terminal, and a
 // foreground group of that terminal that is not theirs.
-func stoppedInTheBackground() map[int][]stoppedProcess {
+func stoppedInTheBackground() map[int][]Stopped {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
 	}
-	found := map[int][]stoppedProcess{}
+	found := map[int][]Stopped{}
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil {
@@ -169,7 +159,7 @@ func stoppedInTheBackground() map[int][]stoppedProcess {
 		if tty == 0 || tpgid <= 0 || tpgid == pgrp {
 			continue
 		}
-		found[pgrp] = append(found[pgrp], stoppedProcess{PID: pid, Command: string(data[open+1 : end])})
+		found[pgrp] = append(found[pgrp], Stopped{PID: pid, Command: string(data[open+1 : end])})
 	}
 	return found
 }
@@ -192,9 +182,9 @@ func stopSignal(pid int) string {
 	return "SIGTTOU or SIGTTIN"
 }
 
-// endStoppedGroup asks every process of the group id to exit, and continues
+// EndGroup asks every process of the group id to exit, and continues
 // the stopped ones so that they receive the request.
-func endStoppedGroup(id int) {
+func EndGroup(id int) {
 	if id <= 0 {
 		return
 	}

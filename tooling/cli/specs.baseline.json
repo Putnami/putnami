@@ -210,6 +210,7 @@
     "cli/job-planning-execution#a-step-reads-the-changed-files",
     "cli/job-planning-execution#a-task-only-a-dependent-runs-claims-no-step-of-the-project",
     "cli/job-planning-execution#a-verdict-policy-is-no-build-input",
+    "cli/job-planning-execution#a-workspace-hook-is-never-held-by-its-terminal",
     "cli/job-planning-execution#a-workspace-once-command-plans-one-job",
     "cli/job-planning-execution#an-extension-manifest-names-its-extension",
     "cli/job-planning-execution#an-interactive-command-stops-on-its-own-terms",

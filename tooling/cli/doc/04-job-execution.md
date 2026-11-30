@@ -882,10 +882,18 @@ redirecting its standard input from `/dev/null` and leaving the terminal's
 settings alone. That failure, error code `job-control-stopped`, is never
 recorded in the failure cache: it depends on the run's terminal.
 
+A workspace hook runs in the background of the terminal too, and is handled
+alike. On Linux, on amd64 and arm64, it starts with the signals ignored. On
+Linux, one of its processes found stopped anyway ends the hook at once with
+SIGKILL, the way a hook's timeout does, and the hook fails as stopped by job
+control, with the process and its signal, rather than timed out
+([Workspace Hooks](05-configuration.md#workspace-hooks)).
+
 An interactive job is not concerned: it shares the CLI's process group, in
 the terminal's foreground, with the CLI's own signal dispositions. On macOS and
 other systems the runner does neither, and a job stopped this way still holds
-the run.
+the run; a hook stopped this way waits out its timeout and is reported as
+timed out.
 
 ### Process Teardown
 

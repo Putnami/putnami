@@ -450,6 +450,10 @@
     {
       "id": "a-background-job-is-never-held-by-its-terminal",
       "text": "On Linux, a job that is not interactive starts with SIGTTOU and SIGTTIN ignored, so it sets the attributes of the run's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the job restores them and job control stops it anyway, the run finds it within two seconds, ends the job and fails it with the process, its signal and what to do. An interactive job starts with the CLI's own dispositions, in its foreground group."
+    },
+    {
+      "id": "a-workspace-hook-is-never-held-by-its-terminal",
+      "text": "On Linux, a workspace hook starts as a job that is not interactive does: with SIGTTOU and SIGTTIN ignored, in a process group of its own, so it sets the attributes of the CLI's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the hook restores them and job control stops it anyway, the CLI finds it within two seconds, ends the hook and fails it as stopped, with the hook, the process, its signal and what to do, not as timed out."
     }
   ],
   "decisions": [

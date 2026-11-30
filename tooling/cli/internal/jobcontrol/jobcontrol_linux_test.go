@@ -1,6 +1,6 @@
 //go:build linux && (amd64 || arm64)
 
-package scheduler
+package jobcontrol
 
 import (
 	"bytes"
@@ -68,14 +68,14 @@ func TestAJobThatIsNotInteractiveStartsWithTheStopSignalsIgnored(t *testing.T) {
 	if got := ignoredSignals(t, direct); got&stopSignalsMask != 0 {
 		t.Fatalf("a process this test starts ignores %#x before any job starts", got)
 	}
-	if got := ignoredSignals(t, startOutsideJobControl); got&stopSignalsMask != stopSignalsMask {
+	if got := ignoredSignals(t, StartInTheBackground); got&stopSignalsMask != stopSignalsMask {
 		t.Errorf("a job that is not interactive ignores %#x, want SIGTTOU and SIGTTIN", got)
 	}
 	// This process gets its own dispositions back once the job started.
 	if got := ignoredSignals(t, direct); got&stopSignalsMask != 0 {
 		t.Errorf("a process started after the job ignores %#x, want neither SIGTTOU nor SIGTTIN", got)
 	}
-	if got := ignoredSignals(t, startInTheForeground); got&stopSignalsMask != 0 {
+	if got := ignoredSignals(t, StartInTheForeground); got&stopSignalsMask != 0 {
 		t.Errorf("an interactive job ignores %#x, want neither SIGTTOU nor SIGTTIN", got)
 	}
 }
@@ -90,7 +90,7 @@ func TestAnInteractiveJobNeverInheritsTheStopSignalsOfConcurrentStarts(t *testin
 		go func() {
 			defer wg.Done()
 			for range 5 {
-				got, err := readIgnoredSignals(startOutsideJobControl)
+				got, err := readIgnoredSignals(StartInTheBackground)
 				if err != nil {
 					t.Error(err)
 					return
@@ -102,7 +102,7 @@ func TestAnInteractiveJobNeverInheritsTheStopSignalsOfConcurrentStarts(t *testin
 		}()
 	}
 	for range 10 {
-		if got := ignoredSignals(t, startInTheForeground); got&stopSignalsMask != 0 {
+		if got := ignoredSignals(t, StartInTheForeground); got&stopSignalsMask != 0 {
 			t.Errorf("an interactive job ignores %#x", got)
 		}
 	}

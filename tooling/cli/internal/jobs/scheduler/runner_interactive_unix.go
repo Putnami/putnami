@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"go.putnami.dev/sdk/extension/procstat"
+	"go.putnami.dev/tooling/cli/internal/jobcontrol"
 )
 
 // runInteractive runs cmd, an interactive job that shares the CLI's terminal,
@@ -45,7 +46,7 @@ func runInteractive(cmd *exec.Cmd, startJob func(start func() error) error) (for
 	// It starts with this process's own signal dispositions: never while a
 	// job that is not interactive starts with the job-control signals ignored.
 	if err := startJob(func() error {
-		return startInTheForeground(func() error { return hold.start(cmd.Start) })
+		return jobcontrol.StartInTheForeground(func() error { return hold.start(cmd.Start) })
 	}); err != nil {
 		return false, err
 	}

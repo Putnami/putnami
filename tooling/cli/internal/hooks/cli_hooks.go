@@ -8,12 +8,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/sdk/extension/proctree"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobcontrol"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -246,7 +248,7 @@ func runShellCommand(ctx context.Context, hook workspaceHook, root string, verbo
 
 	// A hosted run hands its credential to no process started after this one.
 	runcredential.MarkRepositoryCodeStarted("hook " + hook.source)
-	runErr := tree.Run()
+	stopped, runErr := runHookTree(tree, cmd)
 	procstat.Record(cmd)
 	if err := runErr; err != nil {
 		switch {
@@ -255,6 +257,11 @@ func runShellCommand(ctx context.Context, hook workspaceHook, root string, verbo
 			// budget). Reporting the per-hook timeout here would name a bound
 			// that never fired.
 			return fmt.Errorf("hook %s stopped before it finished: %s", hook.source, hook.command)
+		case stopped != nil:
+			return fmt.Errorf("hook %s was stopped by job control: process %d (%s) received %s for using the terminal "+
+				"from the background, where nothing would resume it, so the hook was ended. Keep the command from "+
+				"using the terminal: redirect its standard input from /dev/null and leave the terminal's settings alone: %s",
+				hook.source, stopped.PID, stopped.Command, stopped.Signal, hook.command)
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
 			return fmt.Errorf("hook %s timed out after %dms: %s", hook.source, timeoutMs, hook.command)
 		default:
@@ -262,6 +269,30 @@ func runShellCommand(ctx context.Context, hook workspaceHook, root string, verbo
 		}
 	}
 	return nil
+}
+
+// runHookTree starts the hook's tree in the background of the CLI's terminal,
+// waits for its root to exit and closes the tree. The hook's process group is
+// not the terminal's foreground group: it starts with the job-control signals
+// ignored, as a job that is not interactive does, so setting the terminal's
+// attributes goes through and a read of it fails with EIO. A process of the
+// hook that restores them and is stopped anyway would hold the hook until its
+// timeout: the watch kills the tree, and runHookTree returns that process.
+func runHookTree(tree *proctree.Tree, cmd *exec.Cmd) (*jobcontrol.Stopped, error) {
+	if err := jobcontrol.StartInTheBackground(tree.Start); err != nil {
+		return nil, err
+	}
+	var stopped atomic.Pointer[jobcontrol.Stopped]
+	unwatch := jobcontrol.WatchStops(tree.ID(), func(p jobcontrol.Stopped) {
+		stopped.Store(&p)
+		// A kill ends a stopped process too, and a hook's cancellation is
+		// already a kill of its tree.
+		_ = tree.Kill()
+	})
+	err := cmd.Wait()
+	unwatch()
+	_ = tree.Close()
+	return stopped.Load(), err
 }
 
 // configureShellCancellation starts the shell as the root of its own process
