@@ -236,6 +236,56 @@ await app.context.scope(() => {
 
 The proxy is transparent: method calls, property access, `in` operator, `Object.keys()`, and prototype checks all delegate to the current scope's instance. Outside a scope, accessing the proxy throws an error.
 
+### Request-scoped context
+
+Data a handler needs from its request, such as the tenant or the caller's feature set, is a scoped provider computed from the request. Its factory runs inside the request, where `useContext<HttpRequestContext>()` reads it, and the handler names the provider in `.inject()` and reads it, typed, on `ctx.deps`:
+
+```ts
+import { api, application, endpoint, http, type HttpRequestContext } from '@putnami/application';
+import { useContext } from '@putnami/runtime';
+
+class Tenant {
+  constructor(readonly id: string) {}
+}
+
+async function loadFlags(tenant: string): Promise<ReadonlySet<string>> {
+  return new Set(tenant === 'acme' ? ['reports'] : []);
+}
+
+// The factory is synchronous; the I/O runs on first use, once per request.
+class Features {
+  private flags?: Promise<ReadonlySet<string>>;
+
+  constructor(private readonly tenant: Tenant) {}
+
+  async has(flag: string): Promise<boolean> {
+    this.flags ??= loadFlags(this.tenant.id);
+    return (await this.flags).has(flag);
+  }
+}
+
+export const app = () =>
+  application()
+    .use(http())
+    .use(api())
+    .provide(Tenant, () => new Tenant(useContext<HttpRequestContext>().req.headers.get('x-tenant') ?? 'public'), {
+      scope: 'scoped',
+    })
+    .provide(Features, { scope: 'scoped', deps: [Tenant] });
+
+// src/api/reports/get.ts
+export default endpoint()
+  .inject({ tenant: Tenant, features: Features })
+  .handle(async (ctx) => ({ tenant: ctx.deps.tenant.id, reports: await ctx.deps.features.has('reports') }));
+```
+
+- The factory runs lazily, once per request, on the first resolution in that request: an `.inject()`, a provider that depends on it, or a singleton's scope proxy (see above). A factory that reads `useContext<HttpRequestContext>()` runs only inside an HTTP request.
+- The factory is synchronous: the container resolves an async factory only during `start()`, so an `async` scoped factory fails every request. Data that needs I/O is a synchronous provider whose method loads it once and keeps the promise, as `Features` does.
+- Every `.inject()` of the request gets the same instance; the next request computes its own.
+- Application middleware does not add typed members to `ctx`; `ctx.user` is the framework's own, set by its identity resolver. A value the handler reads is a provider, typed where it is declared. Options several routes share are an [endpoint preset](/docs/frameworks/typescript/api#endpoint-presets).
+
+[ADR 0012](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md) of `@putnami/application` settles both ways of extending an endpoint.
+
 ## Modules
 
 Group related providers into modules with explicit requirements:

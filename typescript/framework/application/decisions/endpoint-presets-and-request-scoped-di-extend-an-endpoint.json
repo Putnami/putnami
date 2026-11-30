@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "endpoint-presets-and-request-scoped-di-extend-an-endpoint",
+  "statement": "endpoint options are extended by presets, functions returning an endpoint() builder, and per-request data by synchronous request-scoped providers read with .inject(); application middleware adds no typed member to ctx beyond the framework's ctx.user",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md",
+  "reviewOnly": true
+}

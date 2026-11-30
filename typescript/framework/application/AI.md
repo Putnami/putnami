@@ -80,12 +80,10 @@ A handler with nothing to declare is `endpoint((ctx) => ({ status: 'ok' }))`.
 
 ## Handler context
 
-Without `.inject()`: `endpoint().handle((ctx) => ...)`
-With `.inject()`: `endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)`
-
-An endpoint handler has this one shape: the resolved deps live on `ctx.deps`.
-A `loader()` or `action()` handler of `@putnami/web` instead takes the deps
-first: `loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
+An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
+`endpoint().inject({ users: UserService }).handle((ctx) => ctx.deps.users)`. A
+`loader()` or `action()` of `@putnami/web` takes the deps first:
+`loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
 
 | Member | Value |
 |--------|-------|
@@ -103,12 +101,10 @@ first: `loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
 
 - An object or array: 200, serialized for the `Accept` header (JSON by default).
 - A string: 200 `text/plain`. An `HttpResponse`: sent as is.
-- `undefined`: 204 No Content, or the status set on `ctx.statusCode` when it
-  is not 200.
+- `undefined`: 204 No Content, or `ctx.statusCode` when set to another status.
 - A thrown `HttpException` (`NotFoundException`, …): its status and message.
-- A JSON body that does not parse: 400 Bad Request, as soon as the handler or
-  `.body()` validation reads it.
-- An `Accept` type the endpoint cannot serialize: 406 Not Acceptable.
+- A JSON body that does not parse: 400, once the handler or `.body()` reads it.
+- An `Accept` type it cannot serialize: 406 Not Acceptable.
 
 A raw `http()` route (`httpPlugin.get(...)`) differs: `undefined` lets the next
 matching route answer, and 404 when none does.
@@ -158,17 +154,31 @@ application().provide(Database).use(authModule);
 export const auth = composeModules([authModule], { name: 'auth.server' });
 ```
 
-| Provider option | Default | Description |
-|--------|---------|-------------|
-| `deps` | `[]` | Constructor dependencies |
-| `scope` | `'singleton'` | `'singleton'` or `'scoped'` (per request) |
-| `visibility` | `'public'` | `'public'` or `'private'` (module-internal) |
-| `tags` | `[]` | Tags for multi-resolution with `list()` |
-| `onClose` | — | Cleanup hook on shutdown |
-| `lazy` | `false` | Defer instantiation until first access |
-| `dynamic` | `false` | Allow runtime refresh with `context.refresh()` |
-
+Provider options: `deps`, `scope` (default `'singleton'`, or `'scoped'`: one per
+request), `visibility` (`'public'`, or `'private'` to the module), `tags` (for
+`list()`), `onClose`, `lazy` and `dynamic` (`@putnami/runtime`).
 A factory registers a value: `.provide(DbUrl, () => process.env.DB_URL)`.
+
+## Presets and request context
+
+A preset, a function returning a fresh builder (one records each call), shares
+options; a scoped provider with a synchronous factory, read by `.inject()`,
+carries request data. App middleware types no `ctx` member beyond
+`ctx.user` (ADR 0012).
+
+```ts
+import { application, endpoint, type HttpRequestContext } from '@putnami/application';
+import { useContext } from '@putnami/runtime';
+
+class Tenant {
+  constructor(readonly id: string) {}
+}
+const tenantOf = () => new Tenant(useContext<HttpRequestContext>().req.headers.get('x-tenant') ?? '');
+export const app = () => application().provide(Tenant, tenantOf, { scope: 'scoped' });
+
+const authed = () => endpoint().secure().inject({ tenant: Tenant });
+export default authed().handle((ctx) => ctx.deps.tenant.id);
+```
 
 ## Configuration
 
@@ -183,15 +193,13 @@ package's `doc/configuration.md`.
 ## Lifecycle and plugins
 
 `generate()` → `postGenerate()` → `warmup()` → `migrate()` → `start()` →
-`startupCompleted()` → `stop()`. Every hook is optional on a plugin.
+`startupCompleted()` → `stop()`. Every hook is optional.
 
-Once every plugin `start()` resolved, the application calls each
-`startupCompleted()`, then logs `🤖 ready` with its `putnami.ready` readiness
-claim; `/readyz` answers ready only after that. A rejected `start()` stops what
-it started and re-throws. Keep `app()` evaluable without deploy-time values: the
+Once every `start()` resolved, each `startupCompleted()` runs, then `🤖 ready` logs
+its `putnami.ready` claim and `/readyz` turns ready. A rejected `start()` stops
+what it started and re-throws. Keep `app()` evaluable without deploy-time values: the
 build evaluates it to find the routes, so read a secret through a `Config`
-block and require it when the application starts, for example in a plugin
-`warmup`.
+block and require it when the application starts, e.g. in a plugin `warmup`.
 
 Built-in plugins: `http()`, `api()`, `logger()`, `config()`, `openapi()`,
 `grpc()`, `proto()`, `platform()`, `oAuth2()`, `telemetry()`. With `OTEL_EXPORTER_OTLP_ENDPOINT`
@@ -200,19 +208,9 @@ off); see `doc/telemetry.md`.
 
 ## Testing
 
-```ts
-import { expect } from 'bun:test';
-import { api } from '@putnami/application';
-import { createTestApp } from '@putnami/application/testing';
-
-class UserService {}
-
-const app = await createTestApp({
-  configure: (application) => application.provide(UserService).use(api()),
-});
-const res = await app.fetch('/users');
-expect(res.status).toBe(200);
-```
+`await createTestApp({ configure: (a) => a.provide(UserService).use(api()) })`,
+from `@putnami/application/testing`, starts it on a free port; call its
+`fetch('/users')`, then `stop()`.
 
 ## Where the rest is
 
@@ -229,8 +227,7 @@ expect(res.status).toBe(200);
 | Sessions, OAuth2 | `doc/sessions.md`, `doc/oauth.md` |
 | Plugin lifecycle and custom plugins | `doc/plugins.md` |
 | Telemetry | `doc/telemetry.md` |
-| Test utilities | `doc/testing.md` |
-| `bun test` without the CLI: `createTestApp` generates stale pages, the lock | `doc/testing.md` |
+| Test utilities; `bun test` without the CLI: `createTestApp` generates stale pages, the lock | `doc/testing.md` |
 | `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
 | `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI | `doc/dev.md` |
 | `putnami-build`: the production executable and its image with Bun alone | `doc/build.md` |

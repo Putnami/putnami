@@ -528,6 +528,8 @@ const authMiddleware: HttpMiddleware = async (ctx, next) => {
 httpPlugin.use(authMiddleware);
 ```
 
+`ctx.user` is the framework's identity member, which its identity resolver (the `oAuth2()` plugin's, or `authenticate()` with its strategies) sets before `.secure()` checks it ([Security](security.md)); a middleware that writes it by hand, as this sketch does, stands in for that resolver. Per-request data of your own is a request-scoped provider read with `.inject()` ([ADR 0012](adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md)).
+
 #### CORS Middleware
 
 ```typescript

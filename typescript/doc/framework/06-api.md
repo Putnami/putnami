@@ -490,6 +490,47 @@ export default endpoint()
 
 See [WebSockets & Streaming](/docs/frameworks/typescript/websockets) for protocol negotiation, SSE, and advanced patterns.
 
+### Endpoint presets
+
+Routes that share options, such as the same guard, the same injected services or the same rate limit, share a preset: a function that returns a configured `endpoint()` builder. A route calls the preset and goes on with the builder, which keeps every type the preset declared.
+
+```ts
+import { endpoint, type InjectMap, Uuid } from '@putnami/application';
+
+class AuditLog {
+  record(event: string, subject: string) {
+    console.log(event, subject);
+  }
+}
+
+class UserStore {
+  async remove(id: string) {
+    return id;
+  }
+}
+
+// src/presets.ts: the options every admin route shares
+export const adminOnly = <M extends InjectMap>(tokens: M) =>
+  endpoint()
+    .secure({ roles: ['admin'] })
+    .rateLimit({ max: 30, windowMs: 60_000 })
+    .inject({ audit: AuditLog, ...tokens });
+
+// src/api/users/[id]/delete.ts: the route starts from the preset
+export default adminOnly({ users: UserStore })
+  .params({ id: Uuid })
+  .handle(async (ctx) => {
+    await ctx.deps.users.remove(ctx.params.id);
+    ctx.deps.audit.record('user.removed', ctx.params.id);
+  });
+```
+
+- A preset is a function, never a shared builder value: `endpoint()` records each call on itself, so one builder shared by two routes would carry the options of both.
+- A second `.inject()` replaces the first one's tokens: a preset that injects takes the route's own tokens as its argument, as `adminOnly` does. A preset that injects nothing is just `() => endpoint().secure()`.
+- Data computed from the request, such as the tenant or the caller's feature set, is not a preset's job, and no application middleware adds typed members to `ctx` beyond the framework's `ctx.user`, which its identity resolver sets: declare it as a [request-scoped provider](/docs/frameworks/typescript/dependency-injection#request-scoped-context) and read it with `.inject()`.
+
+[ADR 0012](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md) of `@putnami/application` settles both ways of extending an endpoint.
+
 ## Schema validation
 
 ### Primitive types

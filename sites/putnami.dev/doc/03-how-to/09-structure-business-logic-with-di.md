@@ -111,6 +111,31 @@ export const app = () =>
 
 Scoped providers are automatically resolved per request when injected into endpoints.
 
+Data computed from the request, such as the caller's tenant, is a scoped provider too: its factory reads the request, and the handler reads the value, typed, on `ctx.deps`:
+
+```ts
+import { application, endpoint, type HttpRequestContext } from '@putnami/application';
+import { useContext } from '@putnami/runtime';
+
+class Tenant {
+  constructor(readonly id: string) {}
+}
+
+export const app = () =>
+  application().provide(
+    Tenant,
+    () => new Tenant(useContext<HttpRequestContext>().req.headers.get('x-tenant') ?? 'public'),
+    { scope: 'scoped' },
+  );
+
+// src/api/whoami/get.ts
+export default endpoint()
+  .inject({ tenant: Tenant })
+  .handle((ctx) => ({ tenant: ctx.deps.tenant.id }));
+```
+
+The factory is synchronous, and no application middleware adds typed members to `ctx` beyond the framework's `ctx.user`; see [Request-scoped context](/docs/frameworks/typescript/dependency-injection#request-scoped-context). Options several routes share, such as a guard and the services they inject, are an [endpoint preset](/docs/frameworks/typescript/api#endpoint-presets).
+
 ### 6) Test with fork
 
 Fork the DI context and override providers for test isolation:
