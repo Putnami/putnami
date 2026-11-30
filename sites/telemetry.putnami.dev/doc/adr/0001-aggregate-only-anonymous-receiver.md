@@ -1,6 +1,6 @@
 # ADR 0001 — The receiver is anonymous on ingest and aggregate-only on read
 
-- **Status**: accepted
+- **Status**: superseded by [ADR 0002](0002-the-receiver-counts-in-platform-metrics.md)
 - **Scope**: `telemetry.putnami.dev` (`sites/telemetry.putnami.dev`)
 
 ## Context

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-feature.json",
+  "protocolVersion": 2,
+  "namespace": "cli",
+  "feature": {
+    "id": "cli/usage-telemetry",
+    "type": "feature",
+    "name": "Anonymous CLI usage telemetry",
+    "outcome": "Putnami counts how its CLI runs, by people, in CI and under coding agents, while no identifier leaves the machine and every run can opt out",
+    "owner": "tooling",
+    "target": "coded",
+    "requirements": [
+      {
+        "id": "collects-by-default",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-ci-run-collects-by-default",
+            "every-opt-out-still-disables"
+          ]
+        }
+      },
+      {
+        "id": "the-first-eligible-run-prints-the-notice",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-non-interactive-first-run-prints-the-notice",
+            "a-later-run-prints-no-notice"
+          ]
+        }
+      },
+      {
+        "id": "ci-and-agent-are-closed-values",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "each-ci-provider-is-detected-from-its-variable",
+            "each-agent-is-detected-from-its-variable",
+            "a-generic-variable-is-other"
+          ]
+        }
+      },
+      {
+        "id": "no-identifier-leaves-the-machine",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "only-the-first-run-of-a-week-or-a-month-says-so",
+            "a-previous-identifier-is-forgotten"
+          ]
+        }
+      },
+      {
+        "id": "ci-and-agent-runs-deliver-before-exit",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-ci-run-delivers-its-own-events",
+            "an-interactive-run-leaves-its-events-for-the-next-run"
+          ]
+        }
+      }
+    ]
+  }
+}

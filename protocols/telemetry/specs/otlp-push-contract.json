@@ -134,8 +134,15 @@
     {
       "id": "cli-usage-vocabulary-is-closed",
       "text": [
-        "cliusage pins the closed vocabulary of CLI usage records: the event names, the attributes each event allows and requires with their value kinds, the error categories and the command names.",
+        "cliusage pins the closed vocabulary of CLI usage records: the event names, the attributes each event allows and requires with their value kinds, the error categories, the command names, the CI providers and the coding agents.",
         "A conforming record validates, a record outside the vocabulary is refused, a request from another service is refused, and every required attribute is also allowed."
+      ]
+    },
+    {
+      "id": "cli-usage-carries-no-identifier",
+      "text": [
+        "No CLI usage attribute identifies a machine, a user or a workspace: a record says whether its run is the machine's first eligible run of the UTC week and of the UTC month, and carries no identifier.",
+        "A record that carries device.id is refused."
       ]
     },
     {

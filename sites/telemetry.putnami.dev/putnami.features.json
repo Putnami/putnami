@@ -7,7 +7,7 @@
       "id": "telemetry-putnami-dev/cli-usage-receiver",
       "type": "feature",
       "name": "Anonymous CLI-usage telemetry receiver",
-      "outcome": "Putnami maintainers see aggregate CLI usage without the receiver ever retaining a raw event, a caller address, or anything that identifies a user, and a CLI run is never affected by whether the receiver answers",
+      "outcome": "Putnami maintainers read CLI usage, CI and coding-agent runs included, as platform metrics without the receiver ever keeping an event, a caller address, or an identifier, and a CLI run is never affected by whether the receiver answers",
       "owner": "telemetry.putnami.dev",
       "target": "coded",
       "requirements": [
@@ -26,22 +26,6 @@
           }
         },
         {
-          "id": "aggregate-read-fails-closed",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "an-unconfigured-issuer-or-audience-denies-every-request",
-              "a-pinned-identity-is-required",
-              "the-caller-allowlist-must-be-satisfied",
-              "the-trailing-slash-form-authenticates-like-the-declared-path"
-            ]
-          }
-        },
-        {
           "id": "caller-address-is-not-retained",
           "stage": "coded",
           "evidenceKinds": [
@@ -50,10 +34,9 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "no-caller-address-reaches-an-emitted-event",
+              "no-caller-address-reaches-a-counter",
               "the-caller-address-is-derived-only-for-request-limits",
-              "the-caller-address-is-used-to-apply-a-per-caller-limit",
-              "no-caller-address-reaches-an-aggregate"
+              "the-caller-address-is-used-to-apply-a-per-caller-limit"
             ]
           }
         },
@@ -90,36 +73,21 @@
           }
         },
         {
-          "id": "small-groups-are-withheld",
-          "stage": "coded",
-          "evidenceKinds": [
-            "attestation"
-          ],
-          "verification": {
-            "kind": "acceptance",
-            "checks": [
-              "a-group-below-the-contributor-threshold-is-withheld",
-              "repeating-an-event-does-not-raise-the-contributor-count",
-              "the-write-side-counts-distinct-contributors-not-events"
-            ]
-          }
-        },
-        {
           "id": "sent-fields-are-aggregated",
           "stage": "coded",
           "evidenceKinds": [
-            "attestation",
-            "capability"
+            "attestation"
           ],
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "run-shape-fields-are-folded-into-fixed-ranges"
+              "run-shape-fields-are-folded-into-fixed-ranges",
+              "every-sent-field-reaches-a-counter"
             ]
           }
         },
         {
-          "id": "exhausted-dimension-is-reported-unavailable",
+          "id": "ci-and-agent-runs-are-counted",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -127,23 +95,36 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "an-exhausted-dimension-is-unavailable-not-a-partial-count",
-              "unaffected-dimensions-stay-available",
-              "the-read-side-detects-overflow-instead-of-truncating"
+              "a-ci-run-and-an-agent-run-reach-the-collector",
+              "a-record-without-ci-or-agent-is-still-counted",
+              "active-machines-come-from-the-first-run-values"
             ]
           }
         },
         {
-          "id": "expiry-runs-without-the-service",
+          "id": "counters-are-bounded",
           "stage": "coded",
           "evidenceKinds": [
-            "attestation",
-            "capability"
+            "attestation"
           ],
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "retention-expiry-is-scheduled-in-the-database"
+              "a-set-past-the-bound-adds-to-the-overflow-set"
+            ]
+          }
+        },
+        {
+          "id": "the-receiver-keeps-no-database",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-infra-requirements-declare-no-database",
+              "the-application-composes-no-database"
             ]
           }
         },
