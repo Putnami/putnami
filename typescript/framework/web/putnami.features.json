@@ -137,6 +137,20 @@
           }
         },
         {
+          "id": "static-route-middleware",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-secure-layout-refuses-an-anonymous-request-to-a-static-page",
+              "a-static-etag-is-computed-once-per-document",
+              "an-isr-page-sends-its-cache-headers-and-answers-304",
+              "an-ssg-page-sends-its-cache-headers-and-answers-304"
+            ]
+          }
+        },
+        {
           "id": "hydration-containment",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

@@ -53,6 +53,7 @@ import { ReactStaticServer } from './react-static-server';
 import { PutnamiReactConfig, type PutnamiReactConfigExtras } from './react-ssr.config';
 import { RouteMiddlewareResolver } from './route-middleware-resolver';
 import { applyMiddlewareSource, type MiddlewareSource } from './route-middleware.utils';
+import { type StaticEtagSource, withStaticEtag } from './static-etag';
 import { resolveLayoutOrDefinition, resolvePageComponent, resolvePageOrDefinition } from './route-module.utils';
 import {
   createLazyPageRenderer,
@@ -440,6 +441,9 @@ export class ReactApplication {
     // shared by the page renderer, loader, and action, resolved at the first
     // request so a layout that registers after this page still wraps it.
     let pageMiddleware: MiddlewareSource;
+    // The ETag option the page declares with `.cache()`; a static route stamps
+    // that ETag once per served document.
+    let pageEtag: StaticEtagSource;
 
     if (isLazyPage) {
       const lazyPage = options.page as LazyPageModule;
@@ -447,6 +451,9 @@ export class ReactApplication {
       // ancestor layout chain (lazy layouts included) with the page's own.
       pageMiddleware = async () =>
         (await resolveLazyPageData(this.cache, composePageMiddleware, route, lazyPage, notFoundMiddleware)).middleware;
+      pageEtag = async () =>
+        (await resolveLazyPageData(this.cache, composePageMiddleware, route, lazyPage, notFoundMiddleware)).pageDef
+          ?.cache?.etag;
 
       const LazyPageComponent = React.lazy(async () => {
         const pageModule = await this.cache.loadModule(`page:${route}`, lazyPage);
@@ -483,6 +490,7 @@ export class ReactApplication {
       // Resolved at the first request, after every layout registered: an
       // ancestor layout that registers after this page still secures it.
       pageMiddleware = () => this.middlewareResolver.resolvePageMiddleware(route, pageDef, notFoundMiddleware);
+      pageEtag = () => pageDef?.cache?.etag;
 
       if (pageElement) {
         pageNode.element = pageElement;
@@ -520,7 +528,16 @@ export class ReactApplication {
       }
       const httpRoute = localizedHttpRoute(prefix, localeRoute);
       if (staticMeta) {
-        this.registerPageGet(httpRoute, this.statics.buildStaticServe(route, staticMeta), statusCode);
+        // A static page runs the middleware an SSR page runs: its layouts'
+        // `.secure()` and its own `.cache()`, `.use()`, `.rateLimit()`...
+        this.registerPageGet(
+          httpRoute,
+          applyMiddlewareSource(
+            withStaticEtag(this.statics.buildStaticServe(route, staticMeta), pageEtag),
+            pageMiddleware,
+          ),
+          statusCode,
+        );
       }
 
       if (options.loader) {

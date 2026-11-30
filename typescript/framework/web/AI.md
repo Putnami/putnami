@@ -215,7 +215,10 @@ export default loader().static().handle(async () => ({ posts: await listPosts() 
 
 A `.static()` route that touches request data fails the build
 (`StaticRenderViolation`). `revalidateTag('posts')` re-renders the affected ISR
-pages. Every build emits `.gen/putnami-web-manifest.json`;
+pages. A static page runs its layouts' and its own middleware (`.secure()`,
+`.use()`, `.cache()`), and sends no Cache-Control unless it or a layout above
+it declares `.cache()`.
+Every build emits `.gen/putnami-web-manifest.json`;
 `putnami-web-manifest-diff <a> <b>` gates rendering changes in CI. See
 `doc/rendering-modes.md`.
 

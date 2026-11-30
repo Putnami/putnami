@@ -30,6 +30,7 @@
     "typescript/web-application-delivery#ssr-streaming",
     "typescript/web-application-delivery#static-build-version",
     "typescript/web-application-delivery#static-loader-status",
+    "typescript/web-application-delivery#static-route-middleware",
     "typescript/web-application-delivery#stylesheets-compile-at-build-time",
     "typescript/web-localization#agent-translation",
     "typescript/web-localization#alternate-links",

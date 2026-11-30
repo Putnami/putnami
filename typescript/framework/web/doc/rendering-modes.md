@@ -121,6 +121,55 @@ export default action().handle(async (ctx) => {
 The build output seeds the cache; once the TTL lapses or a tag is revalidated,
 the next request re-renders fresh static HTML.
 
+### Middleware and HTTP caching of static pages
+
+A static page is served through the same middleware as an SSR page: its
+layouts' `.secure()`, `.use()`, `.rateLimit()` and `.cors()`, then its own. A
+`.secure()` layout above a static page refuses an unauthorized request before
+the pre-rendered HTML is read.
+
+A static page sends no `Cache-Control` of its own. Declare it with `.cache()`
+on the page or on a layout above it, as on any page, so a CDN or a browser may
+keep the page. A long `s-maxage` suits SSG, which changes only with a deploy:
+
+```tsx
+// src/app/about/page.tsx
+import { page } from '@putnami/web';
+
+function About() {
+  return <main><h1>About us</h1></main>;
+}
+
+// A shared cache keeps the page for a year; a deploy must purge it.
+export default page().static().cache({ sMaxAge: 31536000, etag: true }).render(About);
+```
+
+An ISR page matches its `revalidate`:
+
+```tsx
+// src/app/news/page.tsx
+import { page } from '@putnami/web';
+
+function News() {
+  return <main><h1>News</h1></main>;
+}
+
+// A shared cache keeps the page as long as the server does, then serves it
+// stale while it fetches the next one.
+export default page()
+  .static({ revalidate: 60 })
+  .cache({ sMaxAge: 60, staleWhileRevalidate: 300, etag: true })
+  .render(News);
+```
+
+With `etag` on the page, the response carries an ETag computed once per served
+document, not per request, and a request whose `If-None-Match` matches answers
+304. The ETag hashes the document the route serves: a `.use()` declared after
+`.cache()` that rewrites the body does not change it. The framework adds no
+default: a shared cache must never keep a page a `.secure()` layout guards, and
+only the application knows how its CDN is purged. Keep `.cache()` off a guarded
+static page, or give it `privateMaxAge`.
+
 ## Axis 2 — WHAT hydrates (Islands)
 
 A static page ships **zero JavaScript by default**. Interactivity comes from

@@ -109,6 +109,10 @@
       "text": "When a pre-rendered page shows a build version that ends with its commit suffix, static prerender records that version beside the static HTML, and serving the SSG or ISR page at its route replaces it with the running build's version, so a page restored from the build cache or deployed under another release id shows the running version."
     },
     {
+      "id": "static-route-middleware",
+      "text": "An SSG or ISR page is served through the middleware its layouts and the page declare, as an SSR page is: a `.secure()` layout above it refuses an unauthorized request, and its `.cache()` sets the Cache-Control and ETag of the static response and answers a matching If-None-Match with 304. The ETag of a static document is computed once per served document, not per request. A static page that declares no `.cache()` sends no Cache-Control of its own."
+    },
+    {
       "id": "island-hydration",
       "text": "A static page ships no full-page hydration bundle, serializes script-safe island props into named boundaries, and hydrates each island only by its declared load, idle, visible, or media strategy with a safe immediate fallback when the requested browser observer is unavailable."
     },
