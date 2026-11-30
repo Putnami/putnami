@@ -534,26 +534,37 @@ the telemetry producer.
 ## Telemetry
 
 Putnami collects a minimal, anonymous usage record to improve the CLI. It never
-collects code, paths, project names, environment variables, error text, or user
-identity. The public disclosure and rights information live at
-[`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
+collects code, paths, project names, environment variables, error text, user
+identity, or any identifier. The public disclosure and rights information live
+at [`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
+[ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
+records why.
 
 ### Enablement and opt-out
 
+<<<<<<< HEAD
 Telemetry is eligible by default for interactive CLI use. The first eligible
 interactive job, or the first interactive `putnami init`, prints a one-line
 notice and records its timestamp locally. That notice run records events locally
 but never sends a buffer. It is not a consent
 prompt: the documented basis is legitimate interest, and users can object at any
 time.
+=======
+Telemetry is on by default for every job run: interactive, scripted, in CI, or
+under a coding agent. The first run that records on a machine prints a one-line
+notice on stderr, whether stderr is a terminal or not, so a CI log or an agent
+transcript shows it, and records its timestamp locally. It is not a consent
+prompt: the documented basis is legitimate interest, and users can object at
+any time.
+>>>>>>> 4f96da53 (feat(cli): telemetry counts CI and agent runs and sends no identifier)
 
 The effective state is resolved in this order:
 
 1. An explicit `putnami telemetry on` or `putnami telemetry off` setting.
 2. `DO_NOT_TRACK=1` or `PUTNAMI_TELEMETRY=off|0|false` to disable; `PUTNAMI_TELEMETRY=on` to enable.
-3. A set `CI` environment variable disables telemetry.
-4. Otherwise, telemetry is enabled by default.
+3. Otherwise, telemetry is enabled by default.
 
+<<<<<<< HEAD
 `putnami telemetry status` prints the effective state and the rule that decided
 it. `putnami telemetry off` deletes buffered events (including a temporary
 delivery handoff), the random device ID, and the armed first runs. `putnami telemetry on` records an
@@ -564,11 +575,18 @@ Non-TTY runs (including agents, scripts, and other automation) never print the
 notice. They collect only after the same machine has completed an interactive
 notice run, and their events carry `interactive=false`. CI is disabled unless an
 explicit `telemetry on` setting wins the precedence order.
+=======
+`putnami telemetry status` prints the effective state, the rule that decided
+it, and the `ci` and `agent` values of the current environment.
+`putnami telemetry off` deletes buffered events (including a temporary
+delivery handoff) and the week and month markers.
+>>>>>>> 4f96da53 (feat(cli): telemetry counts CI and agent runs and sends no identifier)
 
 ### What is collected
 
 | Event | Closed, collected fields |
 |-------|--------------------------|
+<<<<<<< HEAD
 | `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive` |
 | `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure` |
 | `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success` |
@@ -595,10 +613,50 @@ next job run. A
 failure, an init outcome, and the outcome of a notice run leave the machine
 with the drain of its next job run; a machine that runs no job after them
 sends nothing.
+=======
+| `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive`; `ci`; `agent` |
+| `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure`; `ci`; `agent`; `firstOfWeek`; `firstOfMonth` |
+>>>>>>> 4f96da53 (feat(cli): telemetry counts CI and agent runs and sends no identifier)
 
-The OTLP representation adds the event name, CLI version, OS, architecture, and
-a monthly-rotating random device ID. Every attribute is checked against a
-compiled-in closed vocabulary before it is written or exported.
+The OTLP representation adds the event name, CLI version, OS, and
+architecture. Every attribute is checked against a compiled-in closed
+vocabulary before it is written or exported. No event carries an identifier.
+
+`ci` names the CI provider whose documented variable is set:
+
+| Variable | `ci` |
+|----------|------|
+| `GITHUB_ACTIONS` | `github-actions` |
+| `GITLAB_CI` | `gitlab` |
+| `CIRCLECI` | `circleci` |
+| `BUILDKITE` | `buildkite` |
+| `JENKINS_URL` | `jenkins` |
+| `TF_BUILD` | `azure-pipelines` |
+| `TEAMCITY_VERSION` | `teamcity` |
+| `CODEBUILD_BUILD_ID` | `codebuild` |
+| `BITBUCKET_BUILD_NUMBER` | `bitbucket` |
+| `CI` or `BUILD_ID`, and none of the above | `other` |
+| none of these | `none` |
+
+`agent` names the coding agent whose documented variable is set:
+
+| Variable | `agent` |
+|----------|---------|
+| `CLAUDECODE` | `claude-code` |
+| `GEMINI_CLI` | `gemini-cli` |
+| `CURSOR_AGENT` | `cursor` |
+| `AGENT`, and none of the above | `other` |
+| none of these | `none` |
+
+A variable set to an empty, `0`, `false`, `no`, or `off` value counts as unset.
+An agent that documents no variable of its own is `other` when it sets the
+cross-tool `AGENT` variable, and `none` otherwise.
+
+`firstOfWeek` and `firstOfMonth` say whether a session end belongs to the
+machine's first recording run of the UTC ISO week and of the UTC month. The CLI
+keeps the week and the month of its last recording run in its configuration;
+they never leave the machine. Counting the session ends that say `true` counts
+active machines per week and per month without an identifier.
 
 The command vocabulary (`cliusage.Commands` in `protocols/telemetry`) lists the
 eleven development verbs `@putnami/dev` declares and every public command that
@@ -626,19 +684,23 @@ Telemetry configuration and recorded events are stored in the user's home
 directory:
 
 ```
+<<<<<<< HEAD
 ~/.putnami-telemetry.json         # explicit state, notice timestamp, device-ID month, and armed first runs
 ~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting a drain
+=======
+~/.putnami-telemetry.json         # explicit state, notice timestamp, and the week and month of the last recording run
+~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting delivery
+>>>>>>> 4f96da53 (feat(cli): telemetry counts CI and agent runs and sends no identifier)
 ```
 
-Existing buffers from the prior opt-in-only implementation are deleted when the
-first notice is recorded; they are never sent under the new model. Each event
-retains the ID created in its UTC month, avoiding a relabel of old events when a
-later drain occurs.
+A buffer left from before any notice on the machine is deleted when the first
+notice is recorded. A device identifier that an earlier CLI stored in the
+configuration is removed by the next run, enabled or not, and never sent.
 
-The CLI sends eligible buffered events to the managed receiver at
+The CLI sends buffered events to the managed receiver at
 `https://telemetry.putnami.dev`. `PUTNAMI_TELEMETRY_ENDPOINT` remains an
 explicit override for controlled testing. Delivery is fail-silent, uses one
-OTLP/JSON request with a two-second limit, and never delays the CLI result. It
+OTLP/JSON request with a two-second limit, and never changes the CLI result. It
 uses **at-most-once delivery**: immediately before dispatch, the CLI atomically
 hands the exact buffered batch off by removing it from local storage while
 preserving events appended concurrently by the active run. This prevents a
@@ -646,11 +708,16 @@ receiver-accepted batch from being replayed after a fast CLI exit. The explicit
 trade-off is bounded loss (at most the 1000-event local buffer) if the process
 or transport fails after handoff and before the receiver accepts the request;
 the CLI never retries that handed-off batch.
-Sanitized raw events are stored in a dedicated Google Cloud Logging bucket in
-`europe-west1` (Belgium) with 1-day retention. Cloud SQL retains aggregate
-product counts plus a 35-day privacy-control membership projection keyed by
-monthly rotating device ID. That projection exists only to count distinct
-contributors; it contains no raw events and is never exposed by the read API.
+
+When the request is sent depends on the run. A run whose `ci` or `agent` is not
+`none` sends its buffer, its own events included, before it exits, within the
+two-second limit: its machine may be reclaimed once it exits. Any other run
+sends the previous buffer in the background once its plan exists, never waits
+for it, and leaves its own events for the next run.
+
+The receiver adds each accepted record to OTel counters and keeps no event and
+no database; see
+[`sites/telemetry.putnami.dev`](../../../sites/telemetry.putnami.dev/README.md).
 
 ### Inspecting telemetry
 
@@ -664,6 +731,7 @@ putnami telemetry off
 With `--output=jsonl`, `telemetry show` puts the buffered events under `data`
 as an array at every count: `[]` when none is buffered.
 
+<<<<<<< HEAD
 ### Aggregate ownership and the private read contract
 
 Aggregation belongs to the receiver workload, not to the CLI and not to the
@@ -720,6 +788,8 @@ To roll back the reader, first deploy telemetry configuration with all three
 That incomplete configuration keeps the route mounted but returns `401` to every
 caller; it neither fails open nor changes anonymous `POST /v1/logs`.
 
+=======
+>>>>>>> 4f96da53 (feat(cli): telemetry counts CI and agent runs and sends no identifier)
 The [Legitimate Interests Assessment](cli-telemetry-lia.md) records the purpose,
 necessity, and balancing tests for this field set. It must be reviewed whenever
 the allowlisted telemetry vocabulary changes.

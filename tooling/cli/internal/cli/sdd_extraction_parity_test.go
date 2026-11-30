@@ -420,6 +420,9 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)
+	// No test records or sends usage telemetry, nor prints its notice, unless
+	// it turns telemetry on itself, as the telemetry session tests do.
+	os.Setenv("DO_NOT_TRACK", "1")
 	// No test starts the host's CLI to resolve a registry credential.
 	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	fixtureproc.QuietRaceExit()

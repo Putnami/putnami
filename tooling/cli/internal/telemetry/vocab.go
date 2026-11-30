@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/telemetry/cliusage"
@@ -87,11 +88,15 @@ type SessionEnd struct {
 	Interactive bool
 }
 
-// TrackSessionStart records the fixed session-start telemetry shape.
+// TrackSessionStart records the fixed session-start telemetry shape, with the
+// run context of the client.
 func (c *Client) TrackSessionStart(session SessionStart) {
+	runContext := c.runContext.orNone()
 	c.track(Event{
 		Name: cliusage.EventSessionStart,
 		Data: map[string]any{
+			cliusage.AttrCI:           runContext.CI,
+			cliusage.AttrAgent:        runContext.Agent,
 			cliusage.AttrCommands:     recordedCommands(session),
 			cliusage.AttrProjects:     session.Projects,
 			cliusage.AttrJobs:         session.Jobs,
@@ -106,12 +111,27 @@ func (c *Client) TrackSessionStart(session SessionStart) {
 	})
 }
 
-// TrackSessionEnd records the fixed session-end telemetry shape.
+// TrackSessionEnd records the fixed session-end telemetry shape, with the run
+// context of the client and whether this session end is the machine's first of
+// its UTC ISO week and of its UTC month.
 func (c *Client) TrackSessionEnd(session SessionEnd) {
+	c.trackSessionEndAt(session, time.Now().UTC())
+}
+
+func (c *Client) trackSessionEndAt(session SessionEnd, now time.Time) {
+	if !c.CanCollect() {
+		return
+	}
+	firstOfWeek, firstOfMonth := c.claimRunPeriods(now)
+	runContext := c.runContext.orNone()
 	data := map[string]any{
-		cliusage.AttrSuccess:     session.ExitCode == protocolcli.ExitSuccess,
-		cliusage.AttrDuration:    session.DurationMS,
-		cliusage.AttrInteractive: session.Interactive,
+		cliusage.AttrSuccess:      session.ExitCode == protocolcli.ExitSuccess,
+		cliusage.AttrDuration:     session.DurationMS,
+		cliusage.AttrInteractive:  session.Interactive,
+		cliusage.AttrCI:           runContext.CI,
+		cliusage.AttrAgent:        runContext.Agent,
+		cliusage.AttrFirstOfWeek:  firstOfWeek,
+		cliusage.AttrFirstOfMonth: firstOfMonth,
 	}
 	if category, failed := errorCategoryForExitCode(session.ExitCode); failed {
 		data[cliusage.AttrErrorCategory] = category
@@ -211,6 +231,14 @@ func validateEventVocabulary(event Event) error {
 			}
 			if !cliusage.IsErrorCategory(category) {
 				return fmt.Errorf("telemetry error category %q is not in the vocabulary", category)
+			}
+		case cliusage.AttrCI, cliusage.AttrAgent:
+			text, ok := value.(string)
+			if !ok {
+				return fmt.Errorf("telemetry attribute %q must be string, got %T", key, value)
+			}
+			if !cliusage.IsStringAttributeValue(key, text) {
+				return fmt.Errorf("telemetry %s %q is not in the vocabulary", key, text)
 			}
 		case cliusage.AttrProjects, cliusage.AttrJobs:
 			if _, ok := value.(int); !ok {

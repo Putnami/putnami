@@ -844,13 +844,14 @@ func projectPathsForRoot(wsRoot string) []string {
 }
 
 // runTerminalSession owns the once-per-process telemetry session around a job
-// command: the consent notice, the run gates, the single session:end, and the
-// failure report of a first serve that ended before any step was ready.
+// command: the notice, the run gates, the single session:end, the failure
+// report of a first serve that ended before any step was ready, and, in CI or
+// under a coding agent, the delivery of the buffer before the run returns.
 func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parsed *ParsedArgs, wsRoot string, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) (exitCode int) {
 	telemetryStartedAt := time.Now()
 	tc := telemetry.NewClient()
 	interactive := stderrIsTTY()
-	if tc.PrepareRun(interactive) {
+	if tc.PrepareRun() {
 		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)
 	}
 	defer func() {
@@ -872,6 +873,11 @@ func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parse
 			Interactive: interactive,
 		})
 		_ = tc.Flush()
+		// A CI or agent machine may be reclaimed once the run exits: send the
+		// buffer now, within the sender's two-second limit.
+		if tc.DeliversBeforeExit() {
+			drainTelemetry(ctx)
+		}
 	}()
 
 	return a.runJobCommands(ctx, parsed, cfg, wsRoot, tc, interactive, hostedCache, hostedReporters, extensions...)

@@ -406,12 +406,12 @@ func cmdInit(env *CommandEnv) error {
 	return workspaceInit(env)
 }
 
-// workspaceInit runs `putnami init` as a telemetry first run: an interactive
-// init on a machine that has not seen the telemetry notice shows it, and the
-// machine's first init reports whether it exited 0.
+// workspaceInit runs `putnami init` as a telemetry first run: an init on a
+// machine that has not seen the telemetry notice shows it, and the machine's
+// first init reports whether it exited 0.
 func workspaceInit(env *CommandEnv) error {
 	tc := telemetry.NewClient()
-	if tc.PrepareRun(stderrIsTTY()) {
+	if tc.PrepareRun() {
 		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)
 	}
 	err := lifecycle.WorkspaceInit(env.Ctx, env.WsRoot, env.Args, lifecycleEnv(env))

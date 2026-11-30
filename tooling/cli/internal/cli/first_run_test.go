@@ -132,7 +132,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 			t.Fatal("a serve run does not report the first serve")
 		}
 		tc := telemetry.NewClient()
-		tc.PrepareRun(false)
+		tc.PrepareRun()
 		observer := newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed))
 		observer.ServeReady(context.Background())
 		select {
@@ -198,7 +198,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 		armedTelemetryHome(t)
 		drains := stubTelemetryDrain(t)
 		tc := telemetry.NewClient()
-		tc.PrepareRun(false)
+		tc.PrepareRun()
 		newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed)).ServeReady(context.Background())
 		// The drain goroutine reads the stub, so the stub stays until it ran.
 		select {
@@ -219,7 +219,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 				t.Fatalf("%v reports the first serve", args)
 			}
 			tc := telemetry.NewClient()
-			tc.PrepareRun(false)
+			tc.PrepareRun()
 			newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed)).ServeReady(context.Background())
 		}
 		if got := firstRunOutcomes(t); len(got) != 0 {

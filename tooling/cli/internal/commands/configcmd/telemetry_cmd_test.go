@@ -9,6 +9,7 @@ import (
 
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
 	"go.putnami.dev/tooling/cli/internal/hometest"
+	"go.putnami.dev/tooling/cli/internal/telemetry"
 )
 
 // telemetryHome points HOME at a temp dir so telemetry config/buffer files are
@@ -30,15 +31,14 @@ func TestTelemetryOn_EnablesAndPrints(t *testing.T) {
 	if !strings.Contains(out, "Telemetry enabled.") {
 		t.Errorf("output = %q, want enabled message", out)
 	}
-	if !strings.Contains(out, "never code, paths, or personal details") {
+	if !strings.Contains(out, "never code, paths, identifiers, or personal details") {
 		t.Errorf("output = %q, want data-minimization disclaimer", out)
 	}
 	if !strings.Contains(out, "https://putnami.dev/docs/concepts/cli-telemetry") {
 		t.Errorf("output = %q, want public disclosure link", out)
 	}
 
-	// Config file should record an explicit opt-in without creating an ID before
-	// an eligible run records an event.
+	// The config file records an explicit opt-in and holds no identifier.
 	data, readErr := os.ReadFile(filepath.Join(home, ".putnami-telemetry.json"))
 	if readErr != nil {
 		t.Fatalf("read config: %v", readErr)
@@ -54,7 +54,7 @@ func TestTelemetryOn_EnablesAndPrints(t *testing.T) {
 		t.Error("expected enabled=true in config")
 	}
 	if cfg.DeviceID != "" {
-		t.Error("device ID should remain lazy before an eligible run")
+		t.Error("the config holds a device ID")
 	}
 }
 
@@ -95,6 +95,11 @@ func TestTelemetryStatus_Enabled(t *testing.T) {
 		[]byte(`{"enabled":true,"noticeShownAt":"2026-01-01T00:00:00Z","deviceIdMonth":"2026-01"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	for _, variable := range telemetry.RunContextVariables() {
+		t.Setenv(variable, "")
+	}
+	t.Setenv("BUILDKITE", "true")
+	t.Setenv("GEMINI_CLI", "1")
 
 	out, err := sharedtest.CaptureStdout(t, TelemetryStatus)
 	if err != nil {
@@ -103,8 +108,11 @@ func TestTelemetryStatus_Enabled(t *testing.T) {
 	if !strings.Contains(out, "Telemetry: enabled") {
 		t.Errorf("output = %q, want enabled status", out)
 	}
-	if !strings.Contains(out, "Effective rule: config") || !strings.Contains(out, "Device ID month: 2026-01") {
-		t.Errorf("output = %q, want config rule and device ID month", out)
+	if !strings.Contains(out, "Effective rule: config") || !strings.Contains(out, "This run: ci=buildkite, agent=gemini-cli") {
+		t.Errorf("output = %q, want config rule and the run context", out)
+	}
+	if strings.Contains(out, "Device") {
+		t.Errorf("output = %q, names a device identifier", out)
 	}
 }
 

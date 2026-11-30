@@ -15,9 +15,9 @@ func TelemetryOn() error {
 		return err
 	}
 	iox.Fprintln(os.Stdout, "  Telemetry enabled.")
-	iox.Fprintln(os.Stdout, "  Minimal anonymous usage data is recorded after the first-run notice.")
-	iox.Fprintln(os.Stdout, "  It includes command names, counts, durations, and a rotating random ID;")
-	iox.Fprintln(os.Stdout, "  never code, paths, or personal details.")
+	iox.Fprintln(os.Stdout, "  Anonymous usage data is recorded after the first-run notice.")
+	iox.Fprintln(os.Stdout, "  It includes command names, counts, durations, and whether a run is in CI")
+	iox.Fprintln(os.Stdout, "  or under a coding agent; never code, paths, identifiers, or personal details.")
 	iox.Fprintln(os.Stdout, "  Inspect them with 'putnami telemetry show'.")
 	iox.Fprintln(os.Stdout, "  Details and your rights: https://putnami.dev/docs/concepts/cli-telemetry")
 	return nil
@@ -43,11 +43,8 @@ func TelemetryStatus() error {
 		iox.Fprintln(os.Stdout, "  Telemetry: disabled")
 	}
 	iox.Fprintf(os.Stdout, "  Effective rule: %s\n", state.Decision)
-	if cfg.DeviceIDMonth != "" {
-		iox.Fprintf(os.Stdout, "  Device ID month: %s\n", cfg.DeviceIDMonth)
-	} else {
-		iox.Fprintln(os.Stdout, "  Device ID month: not created yet")
-	}
+	runContext := telemetry.DetectRunContext()
+	iox.Fprintf(os.Stdout, "  This run: ci=%s, agent=%s\n", runContext.CI, runContext.Agent)
 	if cfg.NoticeShownAt != "" {
 		iox.Fprintf(os.Stdout, "  Notice shown: %s\n", cfg.NoticeShownAt)
 	}

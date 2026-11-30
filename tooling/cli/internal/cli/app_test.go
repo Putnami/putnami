@@ -3,13 +3,19 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
 	"go.putnami.dev/tooling/cli/internal/engine"
@@ -18,6 +24,16 @@ import (
 	"go.putnami.dev/tooling/cli/internal/lockfile"
 	"go.putnami.dev/tooling/cli/internal/telemetry"
 )
+
+// attendedTelemetryRun clears every CI and agent variable for the rest of t,
+// so the run this test starts drains nothing before it exits, whatever CI or
+// agent runs the test.
+func attendedTelemetryRun(t *testing.T) {
+	t.Helper()
+	for _, variable := range telemetry.RunContextVariables() {
+		t.Setenv(variable, "")
+	}
+}
 
 func markTelemetryNoticeShown(t *testing.T, home string) {
 	t.Helper()
@@ -192,6 +208,7 @@ func TestAppRun_ReportsEmptyCommandListParseError(t *testing.T) {
 
 func TestRunWithConfigHooks_BeforeFailureRecordsTelemetryEnd(t *testing.T) {
 	home := hometest.Temp(t)
+	attendedTelemetryRun(t)
 	if err := telemetry.Enable(); err != nil {
 		t.Fatalf("enable telemetry: %v", err)
 	}
@@ -222,6 +239,7 @@ func TestRunWithConfigHooks_BeforeFailureRecordsTelemetryEnd(t *testing.T) {
 
 func TestRunWithConfigHooks_HookOptOutDiscardsTelemetry(t *testing.T) {
 	home := hometest.Temp(t)
+	attendedTelemetryRun(t)
 	if err := telemetry.Enable(); err != nil {
 		t.Fatalf("enable telemetry: %v", err)
 	}
@@ -248,35 +266,132 @@ func TestRunWithConfigHooks_HookOptOutDiscardsTelemetry(t *testing.T) {
 	}
 }
 
-func TestRunWithConfigHooks_InteractiveNoticeAppearsOnce(t *testing.T) {
-	hometest.Temp(t)
-	if err := telemetry.Enable(); err != nil {
-		t.Fatalf("enable telemetry: %v", err)
+func TestRunWithConfigHooks_NoticeAppearsOnceInAnyMode(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "the-first-eligible-run-prints-the-notice", "a-non-interactive-first-run-prints-the-notice")
+	spectest.Proves(t, "cli/usage-telemetry", "the-first-eligible-run-prints-the-notice", "a-later-run-prints-no-notice")
+	for name, tty := range map[string]bool{"interactive": true, "non-interactive": false} {
+		t.Run(name, func(t *testing.T) {
+			hometest.Temp(t)
+			attendedTelemetryRun(t)
+			t.Setenv("DO_NOT_TRACK", "")
+			t.Setenv("PUTNAMI_TELEMETRY", "")
+			originalTTY := stderrIsTTY
+			stderrIsTTY = func() bool { return tty }
+			t.Cleanup(func() { stderrIsTTY = originalTTY })
+			parsed := ParseArgs([]string{"build"}, nil, nil)
+			cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
+				CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
+			}}
+
+			first := captureStderr(t, func() {
+				if code := (&App{}).runTerminalSession(context.Background(), cfg, parsed, t.TempDir(), nil, nil); code != ExitError {
+					t.Fatalf("first run exit code = %d, want %d", code, ExitError)
+				}
+			})
+			if !strings.Contains(first, telemetry.FirstRunNotice) {
+				t.Fatalf("first %s run did not print notice: %q", name, first)
+			}
+
+			second := captureStderr(t, func() {
+				if code := (&App{}).runTerminalSession(context.Background(), cfg, parsed, t.TempDir(), nil, nil); code != ExitError {
+					t.Fatalf("second run exit code = %d, want %d", code, ExitError)
+				}
+			})
+			if strings.Contains(second, telemetry.FirstRunNotice) {
+				t.Fatalf("second %s run repeated notice: %q", name, second)
+			}
+		})
 	}
-	originalTTY := stderrIsTTY
-	stderrIsTTY = func() bool { return true }
-	t.Cleanup(func() { stderrIsTTY = originalTTY })
+}
+
+// TestRunTerminalSession_CIRunDeliversItsOwnEvents runs a first CI run on a
+// fresh machine against a stub receiver: the run sends its own session:end,
+// with its ci value, before runTerminalSession returns.
+func TestRunTerminalSession_CIRunDeliversItsOwnEvents(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "ci-and-agent-runs-deliver-before-exit", "a-ci-run-delivers-its-own-events")
+	home := hometest.Temp(t)
+	attendedTelemetryRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	t.Setenv("CI", "true")
+	t.Setenv("GITLAB_CI", "true")
+	var mu sync.Mutex
+	var bodies []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		bodies = append(bodies, string(body))
+		mu.Unlock()
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+	t.Setenv("PUTNAMI_TELEMETRY_ENDPOINT", server.URL)
+
 	parsed := ParseArgs([]string{"build"}, nil, nil)
 	cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
 		CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
 	}}
-
-	first := captureStderr(t, func() {
+	stderr := captureStderr(t, func() {
 		if code := (&App{}).runTerminalSession(context.Background(), cfg, parsed, t.TempDir(), nil, nil); code != ExitError {
-			t.Fatalf("first run exit code = %d, want %d", code, ExitError)
+			t.Fatalf("runTerminalSession exit code = %d, want %d", code, ExitError)
 		}
 	})
-	if !strings.Contains(first, telemetry.FirstRunNotice) {
-		t.Fatalf("first interactive run did not print notice: %q", first)
+	if !strings.Contains(stderr, telemetry.FirstRunNotice) {
+		t.Fatalf("the first CI run did not print the notice: %q", stderr)
 	}
 
-	second := captureStderr(t, func() {
-		if code := (&App{}).runTerminalSession(context.Background(), cfg, parsed, t.TempDir(), nil, nil); code != ExitError {
-			t.Fatalf("second run exit code = %d, want %d", code, ExitError)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(bodies) != 1 {
+		t.Fatalf("requests before the run returned = %d, want 1", len(bodies))
+	}
+	for _, want := range []string{`"session:end"`, `"gitlab"`, `"firstOfWeek","value":{"boolValue":true}`} {
+		if !strings.Contains(bodies[0], want) {
+			t.Errorf("delivered request lacks %s: %s", want, bodies[0])
 		}
-	})
-	if strings.Contains(second, telemetry.FirstRunNotice) {
-		t.Fatalf("second interactive run repeated notice: %q", second)
+	}
+	if strings.Contains(bodies[0], "device") {
+		t.Errorf("delivered request names a device: %s", bodies[0])
+	}
+	if data, _ := os.ReadFile(filepath.Join(home, ".putnami-telemetry-buffer.jsonl")); len(strings.TrimSpace(string(data))) != 0 {
+		t.Errorf("buffer after delivery = %q, want empty", data)
+	}
+}
+
+// TestRunTerminalSession_InteractiveRunLeavesItsEvents runs an attended run:
+// it sends nothing before it returns and keeps its session:end for the next
+// run's background drain.
+func TestRunTerminalSession_InteractiveRunLeavesItsEvents(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "ci-and-agent-runs-deliver-before-exit", "an-interactive-run-leaves-its-events-for-the-next-run")
+	home := hometest.Temp(t)
+	attendedTelemetryRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	markTelemetryNoticeShown(t, home)
+	original := drainTelemetry
+	t.Cleanup(func() { drainTelemetry = original })
+	var drains atomic.Int32
+	drainTelemetry = func(context.Context) { drains.Add(1) }
+
+	parsed := ParseArgs([]string{"build"}, nil, nil)
+	cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
+		CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
+	}}
+	if code := (&App{}).runTerminalSession(context.Background(), cfg, parsed, t.TempDir(), nil, nil); code != ExitError {
+		t.Fatalf("runTerminalSession exit code = %d, want %d", code, ExitError)
+	}
+	if got := drains.Load(); got != 0 {
+		t.Fatalf("an attended run drained %d times before it returned, want 0", got)
+	}
+	events, err := telemetry.Show()
+	if err != nil {
+		t.Fatalf("show telemetry: %v", err)
+	}
+	if len(events) != 1 || events[0].Name != "session:end" {
+		t.Fatalf("buffered events = %#v, want the run's session:end", events)
+	}
+	if got := events[0].Data["ci"]; got != "none" {
+		t.Errorf("session:end ci = %v, want none", got)
 	}
 }
 
