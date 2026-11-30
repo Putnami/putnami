@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
-import { startTelemetrySpan } from '../../src/telemetry/client-telemetry';
+import { startTelemetrySpan, type TelemetryTraceContext } from '../../src/telemetry/client-telemetry';
 import { TelemetryCollector } from '../../src/telemetry/telemetry.collector';
 import { clearCollector, setCollector } from '../../src/telemetry/telemetry.utils';
 
@@ -43,16 +43,19 @@ describe('span IDs and timestamps', () => {
     const window = (fill: number, start: number, length: number): string =>
       Array.from({ length }, (_, i) => ((start + i + 7 * fill) & 0xff).toString(16).padStart(2, '0')).join('');
     try {
-      // A root span draws 16 bytes for its trace ID, then 8 for its span ID. Reach a known state: draw roots until the
-      // pool refills, which happens inside the trace ID of the last one drawn.
-      let first = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true }).context;
-      for (let i = 0; i < 171 && random.mock.calls.length === 0; i++) {
-        first = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true }).context;
+      // A root span draws 16 bytes for its trace ID, then 8 for its span ID. The pool is shared by every test of this
+      // process, so its offset depends on what ran before. Reach a known state: draw roots until a refill happens
+      // inside a trace ID. A refill can also happen inside a span ID, when a root starts 16 bytes before the end of the
+      // pool; the roots after it then reach a refill inside a trace ID within one more pool.
+      let first: TelemetryTraceContext | undefined;
+      for (let i = 0; i < 3 * 171 && !first; i++) {
+        const before = random.mock.calls.length;
+        const { context } = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true });
+        if (random.mock.calls.length > before && context.traceId === window(before, 0, 16)) first = context;
       }
-      expect(random.mock.calls.length).toBe(1);
-      expect(random.mock.calls[0][0]).toHaveLength(4096);
-      const fill = 0;
-      expect(first.traceId).toBe(window(fill, 0, 16));
+      if (!first) throw new Error('no refill happened inside a trace ID');
+      const fill = random.mock.calls.length - 1;
+      expect(random.mock.calls[fill][0]).toHaveLength(4096);
       expect(first.spanId).toBe(window(fill, 16, 8));
 
       // Roots 2 to 170 take the windows 24 bytes apart, and none of them refills the pool.
@@ -61,21 +64,32 @@ describe('span IDs and timestamps', () => {
         expect(context.traceId).toBe(window(fill, root * 24, 16));
         expect(context.spanId).toBe(window(fill, root * 24 + 16, 8));
       }
-      expect(random.mock.calls.length).toBe(1);
+      expect(random.mock.calls.length).toBe(fill + 1);
 
       // The 171st root starts at byte 4080: its trace ID takes the last 16 bytes, its span ID needs 8 more and refills.
       const last = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true }).context;
-      expect(random.mock.calls.length).toBe(2);
+      expect(random.mock.calls.length).toBe(fill + 2);
       expect(last.traceId).toBe(window(fill, 4080, 16));
-      expect(last.spanId).toBe(window(1, 0, 8));
+      expect(last.spanId).toBe(window(fill + 1, 0, 8));
 
       // The next root continues right after the span ID, in the new fill.
       const next = startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true }).context;
-      expect(random.mock.calls.length).toBe(2);
-      expect(next.traceId).toBe(window(1, 8, 16));
-      expect(next.spanId).toBe(window(1, 24, 8));
+      expect(random.mock.calls.length).toBe(fill + 2);
+      expect(next.traceId).toBe(window(fill + 1, 8, 16));
+      expect(next.spanId).toBe(window(fill + 1, 24, 8));
     } finally {
       random.mockRestore();
+      // The pool still holds the deterministic fill, whose bytes repeat every 256: draw roots until a real refill, so
+      // the tests that run after this one in the same process draw random IDs.
+      const real = spyOn(crypto, 'getRandomValues');
+      try {
+        for (let i = 0; i < 171 && real.mock.calls.length === 0; i++) {
+          startTelemetrySpan({ name: 'root', kind: 'internal', newRoot: true });
+        }
+        expect(real.mock.calls.length).toBe(1);
+      } finally {
+        real.mockRestore();
+      }
     }
   });
 
