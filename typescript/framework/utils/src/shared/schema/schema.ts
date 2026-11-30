@@ -226,7 +226,7 @@ export function isStreamSchema(value: unknown): value is StreamSchema {
  * and the nil UUID all validate. Tightening this to v4-only would reject
  * legitimate UUIDs — notably v7 (time-ordered) — so the broad shape is intentional.
  */
-export const Uuid: SchemaDescriptor<string> = descriptor<string>('string', {
+export const Uuid: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
   constraints: [
     {
       name: 'uuid',
@@ -238,7 +238,7 @@ export const Uuid: SchemaDescriptor<string> = descriptor<string>('string', {
 });
 
 /** Email string */
-export const Email: SchemaDescriptor<string> = descriptor<string>('string', {
+export const Email: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
   constraints: [
     {
       name: 'email',
@@ -249,7 +249,7 @@ export const Email: SchemaDescriptor<string> = descriptor<string>('string', {
 });
 
 /** Integer number */
-export const Int: SchemaDescriptor<number> = descriptor<number>('number', {
+export const Int: SchemaDescriptor<number> = /* @__PURE__ */ descriptor<number>('number', {
   constraints: [
     {
       name: 'integer',
@@ -260,7 +260,7 @@ export const Int: SchemaDescriptor<number> = descriptor<number>('number', {
 });
 
 /** URL string */
-export const Url: SchemaDescriptor<string> = descriptor<string>('string', {
+export const Url: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
   constraints: [
     {
       name: 'url',
@@ -279,7 +279,7 @@ export const Url: SchemaDescriptor<string> = descriptor<string>('string', {
 });
 
 /** ISO 8601 date string (e.g. "2024-01-15" or "2024-01-15T10:30:00Z") */
-export const DateIso: SchemaDescriptor<string> = descriptor<string>('string', {
+export const DateIso: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
   constraints: [
     {
       name: 'dateIso',

@@ -1,8 +1,8 @@
-import { getHttpStatusText } from '@putnami/runtime';
 import { data, generatePath } from 'react-router';
 import { LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } from '../../shared/client-redirect';
 import { clientFetchTimeoutMs } from './fetch-timeout';
 import { routerRedirect } from './follow-redirect';
+import { httpStatusText } from './status-text';
 
 type LoaderHandlerArgs = {
   request: Request;
@@ -115,6 +115,8 @@ async function loaderHandler(opt: {
  * `{ statusCode, error, message }`, which the client keeps as it came. Any
  * other answer, such as a proxy's 502 page or an unexpected error's 500, gets
  * the status and its text from the status table: HTTP/2 answers carry none.
+ * The table is the client's own (`status-text.ts`), which keeps the runtime's
+ * error barrel out of the client bundles.
  */
 async function loaderError(res: Response) {
   let body: unknown;
@@ -126,7 +128,7 @@ async function loaderError(res: Response) {
   if (isLoaderErrorData(body, res.status)) {
     return data(body, { status: res.status, statusText: body.error });
   }
-  const statusText = getHttpStatusText(res.status) ?? (res.statusText || 'Error');
+  const statusText = httpStatusText(res.status) ?? (res.statusText || 'Error');
   return data({ statusCode: res.status, error: statusText, message: statusText }, { status: res.status, statusText });
 }
 
@@ -143,7 +145,7 @@ async function thrownError(res: Response) {
   } catch {
     // An unreadable body answers its status alone.
   }
-  return data(body, { status: res.status, statusText: getHttpStatusText(res.status) ?? 'Error' });
+  return data(body, { status: res.status, statusText: httpStatusText(res.status) ?? 'Error' });
 }
 
 /** Whether `body` is the error projection the server answers for `status`. */

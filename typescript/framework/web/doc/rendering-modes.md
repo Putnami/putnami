@@ -218,12 +218,12 @@ Every build writes `.gen/putnami-web-manifest.json` describing each route:
 {
   "version": 1,
   "routes": [
-    { "route": "/", "mode": "ssg", "hydration": "islands", "clientJsBytes": 76787, "diProvenStatic": true },
-    { "route": "/tasks", "mode": "ssr", "hydration": "full", "clientJsBytes": 99029 }
+    { "route": "/", "mode": "ssg", "hydration": "islands", "clientJsBytes": 68834, "diProvenStatic": true },
+    { "route": "/tasks", "mode": "ssr", "hydration": "full", "clientJsBytes": 110867 }
   ],
   "islands": [{ "id": "Counter", "strategy": "visible" }],
-  "bundles": { "hydrateBytes": 99029, "islandsBytes": 76787 },
-  "totals": { "routes": 2, "ssr": 1, "ssg": 1, "isr": 0, "islands": 1, "maxClientJsBytes": 99029 }
+  "bundles": { "hydrateBytes": 110867, "islandsBytes": 68834 },
+  "totals": { "routes": 2, "ssr": 1, "ssg": 1, "isr": 0, "islands": 1, "maxClientJsBytes": 110867 }
 }
 ```
 
@@ -237,8 +237,8 @@ A build-log table summarises the same data:
 ```
 Route    Mode  Hydration  Client JS
 -------  ----  ---------  ---------
-/        SSG   islands    75.0 KB
-/tasks   SSR   full       96.7 KB
+/        SSG   islands    67.2 KB
+/tasks   SSR   full       108.3 KB
 ```
 
 ### Diffing in CI

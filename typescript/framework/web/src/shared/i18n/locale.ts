@@ -33,7 +33,21 @@ export function localeCookie(locale: string, secure: boolean): string {
   return `${LOCALE_COOKIE}=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
-const RTL_LANGUAGES = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'ks', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']);
+const RTL_LANGUAGES = /* @__PURE__ */ new Set([
+  'ar',
+  'arc',
+  'ckb',
+  'dv',
+  'fa',
+  'he',
+  'ks',
+  'ku',
+  'ps',
+  'sd',
+  'ug',
+  'ur',
+  'yi',
+]);
 
 export class LocaleSettingsError extends Error {
   constructor(message: string) {
@@ -277,7 +291,7 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
-const patternCache = new Map<string, RegExp>();
+const patternCache = /* @__PURE__ */ new Map<string, RegExp>();
 
 /**
  * Whether a locale-free path or route pattern exists in every locale. Route

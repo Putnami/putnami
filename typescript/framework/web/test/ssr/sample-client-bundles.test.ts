@@ -48,6 +48,12 @@ const REFRESH_COMMAND =
  */
 const KNOWN_DEVELOPMENT_BUILDS = [/\/react-router\/dist\/development\//];
 
+/**
+ * The error barrel of `@putnami/runtime`, which client code reaches through the package's root
+ * import: its sources in this workspace, or the package once installed.
+ */
+const RUNTIME_ERROR_BARREL = /(typescript\/framework\/runtime|@putnami\/runtime)\/src\/error\//;
+
 function generateSample(): void {
   rmSync(projectRoot, { recursive: true, force: true });
   mkdirSync(projectRoot, { recursive: true });
@@ -132,6 +138,10 @@ describe('the 03-web client-JS budget', () => {
 });
 
 describe('the 03-web production client bundles', () => {
+  const BUNDLES = ['react', 'react-islands'];
+  const readBundle = (name: string) =>
+    readJson<BundleModules>(join(projectRoot, '.gen', 'putnami-web-bundles', `${name}.json`));
+
   specTest(
     'record the modules each bundle includes, with no development-only module',
     {
@@ -140,29 +150,56 @@ describe('the 03-web production client bundles', () => {
       check: 'the-client-build-records-the-modules-each-bundle-includes',
     },
     () => {
-      for (const name of ['react', 'react-islands']) {
-        const bundle = readJson<BundleModules>(join(projectRoot, '.gen', 'putnami-web-bundles', `${name}.json`));
+      const bundles = BUNDLES.map(readBundle);
+      for (const known of KNOWN_DEVELOPMENT_BUILDS) {
+        if (!bundles.some((bundle) => bundle.developmentOnly.some((module) => known.test(module)))) {
+          throw new Error(`${known} no longer matches a module of any bundle: remove it from the exceptions.`);
+        }
+      }
+      for (const bundle of bundles) {
         // React's production client is in the bundle: the record reflects what was built.
         expect(bundle.modules.some((module) => module.endsWith('react-dom/cjs/react-dom-client.production.js'))).toBe(
           true,
         );
-        for (const known of KNOWN_DEVELOPMENT_BUILDS) {
-          if (!bundle.developmentOnly.some((module) => known.test(module))) {
-            throw new Error(
-              `${known} no longer matches a module of the ${name} bundle: remove it from the exceptions.`,
-            );
-          }
-        }
         const leaked = bundle.developmentOnly.filter(
           (module) => !KNOWN_DEVELOPMENT_BUILDS.some((known) => known.test(module)),
         );
         if (leaked.length > 0) {
           throw new Error(
-            `The ${name} production bundle includes development-only modules:\n  ${leaked.join('\n  ')}\n` +
+            `The ${bundle.bundle} production bundle includes development-only modules:\n  ${leaked.join('\n  ')}\n` +
               'Guard each one with process.env.NODE_ENV !== "production" where it is used, so the production build drops it.',
           );
         }
       }
     },
   );
+
+  it('include no module of the @putnami/runtime error barrel', () => {
+    // The barrel's exception classes and status table stay out of the client bundles: a client
+    // module names an error status from its own table (src/client/form/status-text.ts).
+    for (const bundle of BUNDLES.map(readBundle)) {
+      // The record names framework modules in the path form the pattern reads.
+      expect(bundle.modules.some((module) => /(typescript\/framework|@putnami)\/web\/src\//.test(module))).toBe(true);
+      const errors = bundle.modules.filter((module) => RUNTIME_ERROR_BARREL.test(module));
+      if (errors.length > 0) {
+        throw new Error(
+          `The ${bundle.bundle} production bundle includes modules of the @putnami/runtime error barrel:\n  ${errors.join('\n  ')}\n` +
+            'A client module imports @putnami/runtime: give it what it needs from a client module instead.',
+        );
+      }
+    }
+  });
+
+  it('leave React Router out of the islands bundle when no island renders a link', () => {
+    // The sample's one island, a counter, renders no link, so no router component reaches the
+    // islands bundle: components are created in pure expressions, with no top-level statement on them.
+    const routerModules = readBundle('react-islands').modules.filter((module) => module.includes('/react-router/'));
+    if (routerModules.length > 0) {
+      throw new Error(
+        `The react-islands production bundle includes React Router:\n  ${routerModules.join('\n  ')}\n` +
+          'A module the islands entry reaches keeps a router component alive: create components in pure expressions ' +
+          '(/* @__PURE__ */), with no top-level statement on them.',
+      );
+    }
+  });
 });

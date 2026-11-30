@@ -155,6 +155,22 @@ describe('Client Form Handlers', () => {
       });
     });
 
+    it('names the status of a loader endpoint that answered no JSON and no status text', async () => {
+      // HTTP/2 answers carry no status text: the client's table names it.
+      fetchMock.mockImplementationOnce(async () => new Response('unavailable', { status: 503 }));
+
+      const thrown = await pageLoaderHandler()({
+        request: new Request('http://localhost/tasks'),
+        params: {},
+        context: undefined,
+      }).catch((error: unknown) => error);
+
+      expect(thrown).toMatchObject({
+        data: { statusCode: 503, error: 'Service Unavailable', message: 'Service Unavailable' },
+        init: { status: 503, statusText: 'Service Unavailable' },
+      });
+    });
+
     it('keeps the query string after the JSON suffix', async () => {
       await pageLoaderHandler()({
         request: new Request('http://localhost/tasks?page=2&sort=name'),
