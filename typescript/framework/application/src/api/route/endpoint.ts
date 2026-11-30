@@ -192,6 +192,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _returnsBytes = false;
   private _subprotocol?: string;
   private _middleware: HttpMiddleware[] = [];
+  /** The middlewares `.use()` declared, also in {@link _middleware}: a raw WebSocket upgrade runs only these. */
+  private _useMiddleware: HttpMiddleware[] = [];
   private _inject?: InjectMap;
   private _additionalReturns: ResponseMeta[] = [];
   private _errorCodes: ErrorResponseCode[] = [];
@@ -695,6 +697,49 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { inject: M }>>;
   }
 
+  /**
+   * Run one or more middlewares on this endpoint's route only, such as a
+   * tenant guard or a webhook signature check, with no application-wide
+   * middleware that tests the path.
+   *
+   * A request runs the application's middlewares first, then the endpoint's
+   * own in the order the builder declares them, `.use()`, `.cors()`,
+   * `.cache()`, `.rateLimit()` and `.secure()` alike, the first declared
+   * outermost, then input validation and the handler. A middleware that
+   * returns a response without calling `next()` answers the request, and the
+   * handler does not run.
+   *
+   * Built-in middlewares such as `.secure()` run where the builder declares
+   * them relative to `.use()`: `.use(guard).secure()` runs the guard before
+   * authentication.
+   *
+   * On a stream endpoint the middlewares only admit or refuse the stream: they
+   * run on the SSE request, on the upgrade of a provider-owned WebSocket, on
+   * the `init` frame of a first-party WebSocket and on a Connect or gRPC call.
+   * The raw WebSocket upgrade of a stream with no first-party client contract
+   * runs the `.use()` middlewares alone, in order, and none of the built-in
+   * ones; the socket opens when `next()` returns, so a refusal must come
+   * before it.
+   *
+   * An endpoint that declares no middleware keeps its handler unwrapped.
+   *
+   * @example
+   * ```ts
+   * const tenantGuard: HttpMiddleware = async (ctx, next) =>
+   *   ctx.headers.get('x-tenant') ? next() : HttpResponse.json({ error: 'tenant required' }, { status: 400 });
+   *
+   * export default endpoint()
+   *   .secure()
+   *   .use(tenantGuard)
+   *   .handle(() => ({ ok: true }));
+   * ```
+   */
+  use(...middleware: HttpMiddleware[]): this {
+    this._middleware.push(...middleware);
+    this._useMiddleware.push(...middleware);
+    return this;
+  }
+
   /** Apply HTTP cache headers (Cache-Control, ETag) to this endpoint. */
   cache(options: HttpCacheOptions = {}): this {
     this._middleware.push(CacheMiddleware(options));
@@ -937,7 +982,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
               throws: hasStreamThrows ? this._throws : undefined,
             }
           : undefined;
-      const streamMeta = Object.keys(this._meta).length > 0 ? this._meta : undefined;
+      const streamMeta = Object.keys(this._meta).length > 0 ? { ...this._meta } : undefined;
       const streamHandler = this._inject
         ? wrapWithInjection(handler as unknown as Parameters<typeof wrapWithInjection>[0], this._inject)
         : (handler as unknown as Parameters<typeof buildStreamDefinition>[1]);
@@ -953,8 +998,9 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         },
         streamResponses,
         streamMeta as EndpointMeta | undefined,
-        this._middleware,
+        [...this._middleware],
         wire,
+        [...this._useMiddleware],
       ) as DefinitionForState<S>;
     }
 
@@ -977,7 +1023,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
           }
         : undefined;
 
-    const meta = Object.keys(this._meta).length > 0 ? (this._meta as EndpointMeta) : undefined;
+    // A copy, as the middleware list: an option the builder adds after `.handle()` does not reach this definition.
+    const meta = Object.keys(this._meta).length > 0 ? ({ ...this._meta } as EndpointMeta) : undefined;
 
     return buildDefinition(
       finalHandler,
@@ -994,7 +1041,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         returnsBinary: this._returnsBinary,
         ...(this._standard ? { standard: { ...this._standard } } : {}),
       },
-      this._middleware,
+      // A copy: a middleware the builder adds after `.handle()` does not reach this definition.
+      [...this._middleware],
       responses,
       meta,
       this._minimal,

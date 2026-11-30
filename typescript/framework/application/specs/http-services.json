@@ -93,6 +93,15 @@
       ]
     },
     {
+      "id": "endpoint-middleware",
+      "text": [
+        "An endpoint's .use() middlewares run for its route only, after the application's, in builder order with .cors(), .cache(), .rateLimit() and .secure(), first declared outermost, before validation and the handler.",
+        "One can answer without next, and the handler does not run, or call next and change the answer.",
+        "A raw WebSocket upgrade runs the .use() middlewares alone.",
+        "A route that declares none keeps its unwrapped handler, compiled validators and chain-free compiled path."
+      ]
+    },
+    {
       "id": "cross-origin",
       "text": [
         "The CORS middleware answers a preflight with 204 and the allowed methods, and adds Access-Control-Allow-Origin to an actual response: * by default, or the request origin with Vary: Origin when the configured list or predicate allows it, and nothing for any other origin.",

@@ -1329,6 +1329,22 @@
           }
         },
         {
+          "id": "endpoint-middleware",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-route-middleware-runs-for-its-route-only",
+              "route-middlewares-run-in-declaration-order-after-the-application-ones",
+              "a-route-middleware-answers-or-calls-next",
+              "a-preset-adds-a-route-middleware",
+              "a-raw-websocket-upgrade-runs-the-use-middleware",
+              "a-route-without-route-middleware-keeps-its-compiled-path"
+            ]
+          }
+        },
+        {
           "id": "cross-origin",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

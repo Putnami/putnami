@@ -432,22 +432,79 @@ If you register an explicit `HEAD`, `OPTIONS`, or `TRACE` route with `httpPlugin
 
 ## Route-level middleware
 
-Apply middleware to specific routes in file-based routing:
+An endpoint runs middleware of its own with `.use()`, such as a tenant guard or a webhook signature check, without a global middleware that tests the path:
 
 ```ts
-// src/app/api/admin/get.ts
-import { endpoint } from '@putnami/application';
-import type { HttpMiddleware } from '@putnami/application';
+// src/api/webhooks/post.ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { endpoint, HttpResponse, type HttpMiddleware } from '@putnami/application';
 
-export const middleware: HttpMiddleware[] = [
-  requireAuth,
-  requireAdmin,
-];
+const secret = process.env.WEBHOOK_SECRET;
+if (!secret) throw new Error('WEBHOOK_SECRET is required');
+const MAX_BYTES = 64 * 1024;
 
-export default endpoint(() => {
-  return { admin: true };
-});
+/**
+ * The request body, or `undefined` past `max` bytes: an unsigned body is never
+ * read whole. It reads a clone, so the handler can still read the body.
+ */
+async function readAtMost(req: Request, max: number): Promise<Uint8Array | undefined> {
+  const declared = Number(req.headers.get('content-length') ?? 0);
+  if (!Number.isInteger(declared) || declared > max) return undefined;
+  const body = req.clone().body;
+  if (!body) return new Uint8Array(0);
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    size += value.byteLength;
+    if (size > max) {
+      // Not awaited: the cancel of a cloned body can wait on the branch nobody reads.
+      void reader.cancel().catch(() => {});
+      return undefined;
+    }
+    chunks.push(value);
+  }
+}
+
+const verifySignature: HttpMiddleware = async (ctx, next) => {
+  const body = await readAtMost(ctx.req, MAX_BYTES);
+  if (!body) return HttpResponse.json({ error: 'body too large' }, { status: 413 });
+  const expected = createHmac('sha256', secret).update(body).digest();
+  const given = Buffer.from(ctx.headers.get('x-signature') ?? '', 'hex');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return HttpResponse.json({ error: 'bad signature' }, { status: 401 });
+  }
+  return next();
+};
+
+export default endpoint()
+  .csrfExempt()
+  .use(verifySignature)
+  .handle(async (ctx) => ({ received: (await ctx.req.text()).length }));
 ```
+
+A request runs the application's middleware first, then the endpoint's own in the order the builder declares them, `.use()`, `.cors()`, `.cache()`, `.rateLimit()` and `.secure()` alike, the first declared outermost, then input validation and the handler. Built-in middleware takes its place in that order too: `.use(guard).secure()` runs the guard before authentication, `.secure().use(guard)` after it, with `ctx.user` set on an HTTP or SSE request. A middleware that returns a response without calling `next()` answers the request, and the handler does not run; one that returns nothing lets the router try the next route. A validation error passes through the endpoint's middleware as a thrown `HttpException`.
+
+`.use()` takes one or more middlewares and can be called several times. A preset, a function that returns a configured builder, adds one like any other option:
+
+```ts
+import { endpoint, HttpResponse, type HttpMiddleware } from '@putnami/application';
+
+const tenantGuard: HttpMiddleware = async (ctx, next) =>
+  ctx.headers.get('x-tenant') ? next() : HttpResponse.json({ error: 'tenant required' }, { status: 400 });
+
+const tenantScoped = () => endpoint().secure().use(tenantGuard);
+
+export const GET = tenantScoped().handle(() => ({ items: [] }));
+```
+
+On a stream endpoint, the endpoint's middleware only admits or refuses the stream. It runs on the SSE request, on the upgrade of a provider-owned WebSocket, on the `init` frame of a first-party WebSocket, against the request that frame rebuilds, and on a Connect or gRPC call, where a refusal becomes an error status that keeps the body's message. The raw WebSocket upgrade of a stream with no first-party client contract (an `external` operation included) runs the `.use()` middleware alone, in order, and none of the built-in ones such as `.secure()`. There the socket opens when `next()` returns, so a middleware must refuse before it calls `next()`: a refusal after `next()` arrives too late.
+
+A few edges follow from where the middleware runs. A refusal on a first-party WebSocket `init` frame reaches the client as `unauthorized`, without its message. On a Connect call the middleware sees a request rebuilt with no body, so a check of the body's signature refuses every call. And a preset must be a function: one builder object shared by two routes shares its middleware and its declared errors between them.
+
+A route Bun matches stays on its compiled path, with or without `.use()`: the endpoint's middleware runs inside its handler. An endpoint that declares none keeps its handler unwrapped and the validators the build compiles for it.
 
 ## Request context
 

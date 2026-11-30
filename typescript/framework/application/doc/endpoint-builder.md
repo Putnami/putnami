@@ -443,6 +443,24 @@ export default endpoint()
   .handle(() => ({ ok: true }));
 ```
 
+### `.use(...middleware)`
+
+Run one or more middlewares on this endpoint's route only, such as a tenant guard or a webhook signature check.
+
+```typescript
+import { endpoint, HttpResponse, type HttpMiddleware } from '@putnami/application';
+
+const tenantGuard: HttpMiddleware = async (ctx, next) =>
+  ctx.headers.get('x-tenant') ? next() : HttpResponse.json({ error: 'tenant required' }, { status: 400 });
+
+export default endpoint()
+  .secure()
+  .use(tenantGuard)
+  .handle(() => ({ ok: true }));
+```
+
+The application's middlewares run first, then the endpoint's own in the order the builder declares them, `.use()`, `.cors()`, `.cache()`, `.rateLimit()` and `.secure()` alike, the first declared outermost, then input validation and the handler. A middleware that returns a response without calling `next()` answers the request, and the handler does not run. A preset, a function that returns a configured builder such as `const tenantScoped = () => endpoint().use(tenantGuard)`, carries its middleware to every endpoint it starts. `.use(guard).secure()` runs the guard before authentication. On a stream endpoint the middleware only admits or refuses the stream, and the raw WebSocket upgrade of a stream with no first-party client contract runs the `.use()` middleware alone: see [Route-level middleware](/docs/frameworks/typescript/http-and-middleware#route-level-middleware). A route Bun matches stays on its compiled path either way; an endpoint that declares no middleware also keeps its handler unwrapped and its build-compiled validators.
+
 ### `.secure(optionsOrGuard?)`
 
 Require authentication and enforce access rules at the route level.

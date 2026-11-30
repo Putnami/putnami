@@ -38,7 +38,7 @@ endpoints, DI and plugin lifecycle.
 | `.description(text)` | OpenAPI operation description |
 | `.secure(options \| guard)` | Authentication and authorization (`roles`, `scopes`, `optional`, …) |
 | `.client(policy)` | Generated-client policy of the operation ([client contract](doc/client-contract.md)) |
-| `.cors(options)` / `.rateLimit(options)` / `.cache(options)` | CORS, rate limiting, response caching |
+| `.cors()` / `.rateLimit()` / `.cache()` / `.use(...mw)` | CORS, rate limit, caching; route-only middleware, in order |
 | `.inject(tokens)` | DI injection, resolved on `ctx.deps` |
 | `.subprotocol(token)` | A provider-owned WebSocket wire on a bidirectional stream ([WebSockets](doc/websockets.md)) |
 | `.minimal()` / `.csrfExempt(exempt?)` | Fast lane without the default middleware / CSRF exemption for token-authenticated routes |

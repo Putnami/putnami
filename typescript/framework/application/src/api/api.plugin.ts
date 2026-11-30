@@ -316,8 +316,13 @@ export class ApiPlugin implements Plugin {
           }),
         )
       : resolveStreamHandlers(def);
+    // A raw upgrade runs none of the route's built-in middlewares, but the
+    // endpoint's own `.use()` list admits it, as it admits the SSE request.
+    const rawUpgrade = def.useMiddleware?.length
+      ? buildDefinition((context) => upgradeToWebSocket(context), undefined, [...def.useMiddleware]).handler
+      : upgradeToWebSocket;
     const upgrade = (context: HttpRequestContext) => {
-      if (!contract) return upgradeToWebSocket(context);
+      if (!contract) return rawUpgrade(context);
       const negotiated = negotiateFirstPartySubprotocol(context.req.headers.get('sec-websocket-protocol'));
       if (negotiated.refused) {
         throw new BadRequestException('websocket subprotocol is not one this route speaks');

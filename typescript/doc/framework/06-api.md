@@ -409,6 +409,23 @@ export default endpoint()
   .handle(() => ({ ok: true }));
 ```
 
+#### `.use(...middleware)`
+
+Run middleware on this route only, such as a tenant guard or a webhook signature check.
+
+```ts
+import { endpoint, HttpResponse, type HttpMiddleware } from '@putnami/application';
+
+const tenantGuard: HttpMiddleware = async (ctx, next) =>
+  ctx.headers.get('x-tenant') ? next() : HttpResponse.json({ error: 'tenant required' }, { status: 400 });
+
+export default endpoint()
+  .use(tenantGuard)
+  .handle(() => ({ ok: true }));
+```
+
+The application's middleware runs first, then the endpoint's own in declaration order, `.use()`, `.cors()`, `.cache()`, `.rateLimit()` and `.secure()` alike, then validation and the handler. A middleware that returns a response without calling `next()` answers the request. See [Route-level middleware](/docs/frameworks/typescript/http-and-middleware#route-level-middleware).
+
 #### `.secure(optionsOrGuard?)`
 
 Require authentication and enforce access rules.
