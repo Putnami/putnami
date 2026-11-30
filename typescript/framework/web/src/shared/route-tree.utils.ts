@@ -133,9 +133,14 @@ export class RouteTreeHelper<T extends BaseRouteNode> {
       }
       siblings.splice(siblings.indexOf(child), 1);
       const remainingPath = tail.join('/');
+      // An id derived from the page's position follows it; one given otherwise, such as a
+      // not-found catch-all's (see notFoundCatchAll), stays.
+      const derivedId = child.id === generatePageId(parent.id || 'root', child.path);
       child.path = remainingPath;
       child.index = remainingPath === '';
-      child.id = generatePageId(node.id || 'root', remainingPath);
+      if (derivedId) {
+        child.id = generatePageId(node.id || 'root', remainingPath);
+      }
       if (child.index && child.action !== undefined) {
         node.action = child.action;
       }
@@ -205,4 +210,23 @@ export function generatePageId(layoutId: string, remainingPath: string): string 
     .replace(/^-|-$/g, '');
 
   return pathForId ? `${pageIdBase}-${pathForId}-page` : `${pageIdBase}-page`;
+}
+
+/**
+ * Where the catch-all page of a nested not-found page sits in a route tree, and its id. The
+ * server registers the not-found page of `/docs` at `/docs*`; in the route tree it sits at
+ * `/docs/*`, under the nearest layout of `/docs`, so the server and the client match a nested
+ * unknown URL to the same routes whatever layouts exist. Its id does not depend on the layouts:
+ * `root-docs*-page`, unlike a `docs/[...path]` page's `root-docs-*-page`.
+ *
+ * @param route - The catch-all route, `${notFoundRoute}*` (e.g. '/docs*')
+ * @returns undefined for a route that is not a nested not-found catch-all
+ */
+export function notFoundCatchAll(route: string): { treeRoute: string; id: string } | undefined {
+  if (!route.endsWith('*') || route.endsWith('/*')) {
+    return undefined;
+  }
+  const base = route.slice(0, -1);
+  const segments = filterRouteGroups(parseRouteSegments(base)).map(convertBracketToParam);
+  return { treeRoute: `${base}/*`, id: generatePageId('root', `${segments.join('/')}*`) };
 }

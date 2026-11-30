@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from 'react';
 import type { LoaderFunction, RouteObject } from 'react-router';
 import { ACTION_REQUEST_HEADER } from '../shared/client-redirect';
-import { generatePageId, type RouteTreeHelper } from '../shared/route-tree.utils';
+import { generatePageId, notFoundCatchAll, type RouteTreeHelper } from '../shared/route-tree.utils';
 import type { ActionDefinition } from './action';
 import RootHtml from './default.html';
 import { followableRedirects } from './followable-redirect';
@@ -63,13 +63,33 @@ export interface ReactPageOptions {
  * Find or create a page route node within the nearest layout for `route`.
  */
 export function ensurePageNode(routeHelper: RouteTreeHelper<RouteObject>, route: string): RouteObject {
+  const catchAll = notFoundCatchAll(route);
+  if (catchAll) {
+    // A nested not-found catch-all sits where the client route table places it (see
+    // ReactClientGenerator.addNotFound), apart from any page at the same path.
+    const { layout, remainingPath } = routeHelper.findNearestLayout(catchAll.treeRoute);
+    layout.children ||= [];
+    const existing = layout.children.find((c: RouteObject) => c.id === catchAll.id && c.path === remainingPath);
+    if (existing) return existing;
+    const node: RouteObject = { path: remainingPath, id: catchAll.id, index: false };
+    layout.children.push(node);
+    return node;
+  }
+
   const { layout, remainingPath } = routeHelper.findNearestLayout(route);
   layout.children ||= [];
 
   const pageId = generatePageId(layout.id || 'root', remainingPath);
   const isIndex = remainingPath === '';
 
-  const existingNode = layout.children.find((c: RouteObject) => c.path === remainingPath && !c.id?.endsWith('-layout'));
+  // A not-found catch-all at the same path stays a node of its own: its id is not the one its
+  // position derives.
+  const existingNode = layout.children.find(
+    (c: RouteObject) =>
+      c.path === remainingPath &&
+      !c.id?.endsWith('-layout') &&
+      (c.id === undefined || c.id === generatePageId(layout.id || 'root', remainingPath)),
+  );
 
   if (existingNode) {
     existingNode.id = pageId;

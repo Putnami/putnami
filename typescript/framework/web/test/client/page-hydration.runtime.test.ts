@@ -38,6 +38,8 @@ const scenarios: Scenario[] = [
   { name: 'a page definition', path: '/about', httpRoute: '/about', text: 'About', status: 200 },
   { name: 'a page React streams after the shell', path: '/long', httpRoute: '/long', text: 'Long', status: 200 },
   { name: 'the not-found page', path: '/missing', httpRoute: '/*', text: 'Not found', status: 404 },
+  // The nearest not-found page of an unknown URL under a nested layout renders inside that layout.
+  { name: 'a nested not-found page', path: '/docs/a/b', httpRoute: '/docs*', text: 'Docs not found', status: 404 },
 ];
 
 /** The document the server sends for a page, and the nonce its policy allows. */
@@ -58,7 +60,9 @@ async function renderOnServer({ path, httpRoute, status }: Scenario): Promise<Se
     .reactPage('/', { page: () => import(resolve(appDir, 'page.tsx')) })
     .reactPage('/about', { page: () => import(resolve(appDir, 'about/page.tsx')) })
     .reactPage('/long', { page: () => import(resolve(appDir, 'long/page.tsx')) })
-    .reactNotFound('/', { notFound: await import(resolve(appDir, 'not-found.tsx')) });
+    .reactLayout('/docs', { layout: await import(resolve(appDir, 'docs/layout.tsx')) })
+    .reactNotFound('/', { notFound: await import(resolve(appDir, 'not-found.tsx')) })
+    .reactNotFound('/docs', { notFound: await import(resolve(appDir, 'docs/not-found.tsx')) });
 
   const pageCall = httpPlugin.get.mock.calls.find((call: unknown[]) => call[0] === httpRoute);
   if (!pageCall) {
@@ -89,10 +93,12 @@ function generateClientEntry(): void {
   const options = { scannedDir: appDir, relativeGenDir: relative(genDir, appDir) };
   const generator = new ReactClientGenerator(clientEntry, options.relativeGenDir, appDir);
   generator.addLayout('layout.tsx', options);
+  generator.addLayout('docs/layout.tsx', options);
   generator.addPage('page.tsx', options);
   generator.addPage('about/page.tsx', options);
   generator.addPage('long/page.tsx', options);
   generator.addNotFound('not-found.tsx', options);
+  generator.addNotFound('docs/not-found.tsx', options);
   generator.write();
 }
 
@@ -150,6 +156,9 @@ describe('server page hydration', () => {
         const report = await hydrate(scenario);
 
         expect(report.serverHtml).toContain(`>${scenario.text}</section>`);
+        if (scenario.path.startsWith('/docs/')) {
+          expect(report.serverHtml).toContain(`data-testid="docs-layout"`);
+        }
         // `hydratePage` reports every error React hands it, `onRecoverableError`
         // included, through console.error; React logs a mismatch there too.
         expect({ page: scenario.name, errors: report.errors }).toEqual({ page: scenario.name, errors: [] });
@@ -182,9 +191,9 @@ describe('server page hydration', () => {
     async () => {
       const markers = async (scenario: Scenario) => countMarkers((await renderOnServer(scenario)).html);
 
-      // A page carries the page boundary; the not-found page is a plain element
+      // A page carries the page boundary; a not-found page is a plain element
       // on both sides.
-      expect(await Promise.all(scenarios.map(markers))).toEqual([1, 1, 1, 0]);
+      expect(await Promise.all(scenarios.map(markers))).toEqual([1, 1, 1, 0, 0]);
     },
   );
 });
