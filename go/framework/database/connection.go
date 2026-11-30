@@ -277,6 +277,13 @@ type Pool struct {
 	// closed logical pool stops serving even while the shared physical pool
 	// stays open for the others.
 	closed atomic.Bool
+	// view is the PGXPool view of this pool, built once: it holds the pool
+	// and nothing else, so every query can share it.
+	view PGXPool
+	// searchPath is this datasource's search_path request, boxed once so that
+	// marking a query's context allocates only the context. It is built from
+	// cfg.SearchPath, which nothing changes after newLogicalPool.
+	searchPath any
 }
 
 // buildPoolConfig resolves the connection and renders the *pgxpool.Config the
@@ -467,18 +474,24 @@ func connectPhysical(ctx context.Context, cfg PoolConfig) (*pgxpool.Pool, error)
 // newLogicalPool binds cfg's datasource to the physical pool pp, whose reference
 // the caller has already taken (newPhysicalPool or physicalPool.retain).
 func newLogicalPool(pp *physicalPool, cfg PoolConfig) *Pool {
-	return &Pool{
+	p := &Pool{
 		physical: pp,
 		log:      databaseLoggerFrom(logger.Default()),
 		cfg:      cfg,
 	}
+	p.view.pool = p
+	p.searchPath = acquireSearchPath{path: strings.TrimSpace(cfg.SearchPath)}
+	return p
 }
 
 // acquireContext marks ctx with this datasource's search_path request. Every
 // path that acquires a connection from the physical pool on behalf of this pool
 // goes through it, so PrepareConn always finds the request.
 func (p *Pool) acquireContext(ctx context.Context) context.Context {
-	return withSearchPath(ctx, p.cfg.SearchPath)
+	if p.searchPath == nil {
+		return withSearchPath(ctx, p.cfg.SearchPath)
+	}
+	return context.WithValue(ctx, acquireSearchPathKey{}, p.searchPath)
 }
 
 // PGXPool returns the datasource-bound view of the physical pool for advanced
@@ -487,10 +500,14 @@ func (p *Pool) acquireContext(ctx context.Context) context.Context {
 // raw *pgxpool.Pool, which may be shared with other datasources and would hand
 // out connections under whichever search_path they last served. The view is
 // nil when the pool is not open, so `pool.PGXPool() != nil` keeps meaning
-// "open".
+// "open". Every call on one pool returns the same view: read it, call its
+// methods, never assign through it.
 func (p *Pool) PGXPool() *PGXPool {
 	if p.physical == nil || p.physical.pool == nil || p.closed.Load() {
 		return nil
+	}
+	if p.view.pool == p {
+		return &p.view
 	}
 	return &PGXPool{pool: p}
 }
@@ -515,7 +532,8 @@ func errPoolNotOpen() error { return errors.Newf(CodeConnection, "pool is not op
 // so the connection is prepared for this datasource's search_path first. It
 // satisfies Querier. It has no Close: the logical *Pool owns its handle on the
 // physical pool. A method and a type may share a name, so the view is named
-// after the accessor.
+// after the accessor. A pool hands the same view to every caller: assigning a
+// value through the pointer would change it for all of them.
 //
 // The nil view — what Pool.PGXPool returns once the pool is closed or before it
 // opened — is safe to call: every method reports a db.connection "pool is not
