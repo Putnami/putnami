@@ -5,6 +5,8 @@
   and the `build` skill
 - **Extends**: [ADR 0003](0003-build-publishes-its-proposal-by-default.md),
   on what a ready publication does
+- **Amended**: 2026-11-30, §2 and §3: a ready partial delivery turns
+  auto-merge on too; only a draft sends no request
 
 ## Context
 
@@ -21,12 +23,14 @@ gate verified.
 1. The repository policy takes `publication.autoMerge`: `"squash"` or
    `false`, `false` by default. Any other value stops the run before any
    write.
-2. With `"squash"`, a ready `change finalize` of a complete outcome asks the
-   bound proposals provider to turn auto-merge on, once, after the ready
-   upsert, the gate, the verification comment and the task's delivered
-   transition. The request names the published head.
-3. `--draft`, a policy `publication.draft: true` and `--partial-delivery` send
-   no request.
+2. With `"squash"`, a ready `change finalize` asks the bound proposals
+   provider to turn auto-merge on, once, after the ready upsert, the gate, the
+   verification comment and, for a complete outcome, the task's delivered
+   transition. The request names the published head. A partial delivery
+   requests it too: partial means the task is not finished, not that the code
+   is not ready to integrate. It keeps its non-closing task reference and
+   leaves the task's state alone.
+3. `--draft` and a policy `publication.draft: true` send no request.
 4. The request goes through a new optional operation of the proposals
    contract, `proposals.automerge`. It joins collaboration v1 as an optional
    capability, as ADR 0006 of the collaboration protocol allows, and
@@ -46,6 +50,13 @@ gate verified.
   never lands commits the gate did not see.
 - A provider without the operation keeps working: the run reports that it
   sent no request.
+- A ready partial delivery merges without a person on the publication gate
+  alone, even when its native proof is missing, and its task stays open.
+  `epic status` reads an issue as `merged` when its proposal is, so an epic
+  issue whose merged proposal was partial reads `merged` while its task
+  remains open: the epic session checks that task before it launches a
+  dependent from the base, and reports it as still open. Telling a merged
+  partial apart in `epic status` itself is left to a follow-up.
 
 ## Alternatives rejected
 
@@ -53,6 +64,11 @@ gate verified.
   repository, and a flag lets each run decide differently.
 - Calling the code host's client from the skill: it bypasses the provider,
   its readback and its reconcile rules, and works on one code host only.
+- Excluding a partial delivery, as this ADR first did: a ready partial
+  delivery passes the same publication gate as a complete one, and skips only
+  the checks that its task is complete; the exclusion left it waiting for a
+  manual merge. The draft is the publication that is not ready; partial is
+  about the task.
 - Failing the run on a refusal: the delivery is complete and published; a
   missing auto-merge is one person's click, not a failed delivery.
 - Adding a member to `proposals.merge`: v1 is frozen, and a new member needs

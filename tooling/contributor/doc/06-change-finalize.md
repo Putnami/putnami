@@ -78,9 +78,11 @@ merges the proposal, or enters it into the merge queue, once the repository's
 rules allow; the command merges nothing. For `@putnami/github-collaboration`,
 this is what `gh pr merge --auto --squash <number>` does.
 
-The command sends no request for `--draft`, for a policy with
-`publication.draft: true`, for `--partial-delivery`, or for a proposal the
-branch already merged. The value is `"squash"` or `false`, and `false` by
+A ready `--partial-delivery` sends the request too: it keeps its non-closing
+task reference and leaves the task's state alone, but its code is as ready to
+merge as a complete outcome's. The command sends no request for `--draft`, for
+a policy with `publication.draft: true`, or for a proposal the branch already
+merged. The value is `"squash"` or `false`, and `false` by
 default; any other value stops the run before any write. The setting grants no
 authority: the run publishes only because the user authorized it, and
 auto-merge follows from that publication.

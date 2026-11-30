@@ -106,17 +106,14 @@ func TestFinalizerSendsNoAutoMergeWithoutTheSetting(t *testing.T) {
 	}
 }
 
-func TestFinalizerSendsNoAutoMergeForADraftOrAPartial(t *testing.T) {
-	spectest.Proves(t, autoMergeFeature, "authorized-auto-merge", "no-auto-merge-for-a-draft-or-a-partial")
+func TestFinalizerSendsNoAutoMergeForADraft(t *testing.T) {
+	spectest.Proves(t, autoMergeFeature, "authorized-auto-merge", "no-auto-merge-for-a-draft")
 	cases := map[string]func(*testing.T, Finalizer, *Options){
 		"publication.draft": func(t *testing.T, f Finalizer, _ *Options) {
 			withPublication(t, f, `{"taskReference":"Closes {url}","draft":true,"autoMerge":"squash"}`)
 		},
 		"--draft": func(_ *testing.T, _ Finalizer, opts *Options) {
 			opts.Draft, opts.VerificationFile = true, ""
-		},
-		"--partial-delivery": func(t *testing.T, _ Finalizer, opts *Options) {
-			opts.PartialDelivery = true
 		},
 	}
 	for name, setup := range cases {
@@ -131,6 +128,32 @@ func TestFinalizerSendsNoAutoMergeForADraftOrAPartial(t *testing.T) {
 				t.Fatalf("auto-merge requests %d, report %+v, upserts %d", len(provider.autoMerges), result.AutoMerge, provider.upserts)
 			}
 		})
+	}
+}
+
+func TestFinalizerTurnsAutoMergeOnForAReadyPartialDelivery(t *testing.T) {
+	spectest.Proves(t, autoMergeFeature, "authorized-auto-merge", "a-ready-partial-delivery-turns-auto-merge-on")
+	f, git, provider, opts := autoMergeFixture(t)
+	opts.PartialDelivery = true
+	if err := os.WriteFile(opts.BodyFile, []byte("Explain the change.\n\nRefs #420"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state := provider.task.State
+	result, err := f.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(provider.autoMerges) != 1 || provider.autoMerges[0].ExpectedHeadCommit != git.head || provider.autoMerges[0].Method != collab.MergeMethodSquash {
+		t.Fatalf("auto-merge requests %+v at %s", provider.autoMerges, git.head)
+	}
+	if result.AutoMerge == nil || !result.AutoMerge.Enabled || result.AutoMerge.Refusal != "" {
+		t.Fatalf("auto-merge report %+v", result.AutoMerge)
+	}
+	if provider.transitions != 0 || provider.task.State != state {
+		t.Fatalf("a partial delivery moved its task: transitions %d, state %s, was %s", provider.transitions, provider.task.State, state)
+	}
+	if !strings.Contains(provider.proposal.Body, "Refs https://github.com/acme/app/issues/42") || strings.Contains(provider.proposal.Body, "Closes") {
+		t.Fatalf("a partial delivery lost its non-closing reference: %s", provider.proposal.Body)
 	}
 }
 

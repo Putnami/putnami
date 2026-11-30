@@ -91,8 +91,9 @@ How the pieces combine for one delivery:
   as awaiting a review. A person applies `status/needs-review` and
   `status/needs-design`; the workflow never does. A `status/needs-design`
   added during the build is removed when `change finalize` moves the issue
-  to `in_progress`. The merge closes the issue through `Closes {url}`, which
-  is not a transition, so its state label stays on the closed issue.
+  to `in_progress`. The merge of a complete outcome closes the issue through
+  `Closes {url}`, which is not a transition, so its state label stays on the
+  closed issue; a partial delivery merges too and leaves the issue open.
 - `@putnami/cloud` writes each pull request through Putnami Source and the
   Putnami GitHub App, under the signed-in session of `putnami cloud login`
   in a workspace `putnami cloud setup` linked, so publishing needs no GitHub
@@ -126,12 +127,12 @@ How the pieces combine for one delivery:
 - Every authorized proposal opens as a draft when work starts (`putnami change finalize --draft`).
   Putnami CI holds runs on a draft, so checkpoint pushes cost no runner time.
 - `publication.autoMerge` is `"squash"`: `change finalize` asks the proposals
-  provider to turn auto-merge on once a ready, complete-outcome
-  publication passed its gate. On a branch that merges through a queue, that
+  provider to turn auto-merge on once a ready publication, complete or
+  partial, passed its gate. On a branch that merges through a queue, that
   is the request to enter the queue. The setting grants no authority: only a
-  run the user authorized to publish sends it, never for a draft or a partial
-  delivery, and the repository's own rules (required reviews and checks)
-  still decide when the proposal merges. A refusal, for example a repository
+  run the user authorized to publish sends it, never for a draft, and the
+  repository's own rules (required reviews and checks) still decide when the
+  proposal merges. A refusal, for example a repository
   that does not allow auto-merge, is reported and leaves the proposal ready.
 - The block sets no `estimate`, so `putnami change estimate` sizes plans with
   the contributor's default table

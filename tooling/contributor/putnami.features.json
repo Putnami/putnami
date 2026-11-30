@@ -112,7 +112,8 @@
               "the-policy-takes-squash-or-false",
               "auto-merge-follows-the-ready-publication",
               "no-auto-merge-without-the-setting",
-              "no-auto-merge-for-a-draft-or-a-partial",
+              "no-auto-merge-for-a-draft",
+              "a-ready-partial-delivery-turns-auto-merge-on",
               "a-refused-auto-merge-is-reported-and-the-delivery-stands",
               "change-finalize-reports-auto-merge"
             ]

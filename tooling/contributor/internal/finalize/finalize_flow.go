@@ -585,7 +585,7 @@ func (f Finalizer) publish(ctx context.Context, c *publicationCandidate) (Result
 			return result, err
 		}
 	}
-	if !draft && !c.opts.PartialDelivery && c.policy.Publication.AutoMerge != "" {
+	if !draft && c.policy.Publication.AutoMerge != "" {
 		result.AutoMerge = f.requestAutoMerge(ctx, c, result)
 	}
 	return result, nil

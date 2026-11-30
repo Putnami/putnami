@@ -149,9 +149,11 @@ merged, or exactly one dependency is not merged, its proposal is ready, and
 it started from the epic's base: the issue then starts from that parent's
 branch, and a stack is never two levels deep. Nothing launches once the
 children's tokens reach the envelope, nor beyond the envelope's sessions at
-once. A session counts when it works, waits or was handed back, so a ready
-issue whose session still runs counts, and one whose sessions ended or failed
-does not and shows `no live session`; a launched issue with no session yet
+once. A merged partial delivery counts as `merged` though its task stays
+open: the epic session checks a dependency's task before it launches a
+dependent from the base. A session counts when it works, waits or was
+handed back, so a ready issue whose session still runs counts, and one whose
+sessions ended or failed does not and shows `no live session`; a launched issue with no session yet
 counts too. When no mission could be read, every launched, in-progress or
 ready issue counts. A stacked issue whose parent merged gets its rebase,
 `git rebase --onto <base> <parent's last head>`, with the head commit

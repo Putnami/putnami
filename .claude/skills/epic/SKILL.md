@@ -87,6 +87,10 @@ lists each issue that may start, and the branch it starts from:
   epic's base. A stack is never two levels deep. With two or more unmerged
   dependencies, the issue waits for their merges.
 
+A dependency whose merged proposal was a partial delivery reads `merged`
+while its task stays open: read that task before you launch a dependent from
+the base, and hold the dependent while it needs the remaining work.
+
 For each issue it lists, in plan order:
 
 1. Name the child branch `epic-<epic>/<key>` and record the launch in
@@ -174,6 +178,7 @@ you never code, and never commit to the child's branch.
    publish its new head from step 1. Remove the worktree once the proposal
    is merged or closed.
 
-The epic ends when every issue is merged or closed. Report each issue with
-its state, its proposal and its tokens, the tokens spent against the
-envelope, and anything still open.
+The epic ends when every issue is merged or closed. A partial delivery
+can merge, by auto-merge or by hand, and leaves its task open: report that
+task as still open. Report each issue with its state, its proposal and its tokens,
+the tokens spent against the envelope, and anything still open.

@@ -156,7 +156,8 @@ func TestQueueGatePromotesNoUnit(t *testing.T) {
 		t.Fatalf("an incomplete parent reached a queue publication: %v", err)
 	}
 
-	// A partial delivery publishes with no unit, no transition and no request.
+	// A partial delivery publishes with no unit and no transition, and its
+	// auto-merge request enters it into the queue.
 	f, _, provider, opts3 := queueFixture(t)
 	opts3.TaskSource, opts3.TaskID, opts3.WorkflowFile, opts3.PartialDelivery = opts.TaskSource, opts.TaskID, opts.WorkflowFile, true
 	f.Workflow = func(_ context.Context, request HostedWorkflowRequest) (HostedWorkflowResult, error) {
@@ -167,7 +168,7 @@ func TestQueueGatePromotesNoUnit(t *testing.T) {
 	}
 	result, err = f.Run(context.Background(), opts3)
 	if err != nil || provider.transitions != 0 || len(result.ReadyUnits) != 0 || result.HostedWorkflowReceipt != nil ||
-		result.AutoMerge != nil || result.Gate != "merge queue of main" {
+		result.AutoMerge == nil || !result.AutoMerge.Enabled || result.Gate != "merge queue of main" {
 		t.Fatalf("queue partial: err=%v transitions=%d result=%+v", err, provider.transitions, result)
 	}
 }
