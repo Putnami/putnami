@@ -160,7 +160,7 @@ func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T)
 	term := openTerminal(t, 40, 120)
 
 	code := term.run(t, root, "lint,test,build", "--all")
-	busyWorker(t)
+	worker := busyWorker(t)
 	// A resize while the jobs wait: the jobs read the new size.
 	term.resize(t, 50, 100)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGWINCH); err != nil {
@@ -172,7 +172,7 @@ func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T)
 			t.Fatalf("exit %d at the terminal\n%s", got, term.output())
 		}
 	case <-time.After(2 * time.Minute):
-		t.Fatalf("the run did not end\n%s", term.output())
+		t.Fatalf("the run did not end: %s", stuckRun(worker, root, term.output()))
 	}
 	out := term.output()
 	if strings.Contains(out, "running it again") {
