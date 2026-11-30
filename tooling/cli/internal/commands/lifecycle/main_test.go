@@ -17,6 +17,9 @@ import (
 // The toolchain fixtures are fixtureproc programs; the process removes the
 // helper build they are copies of once every test ran.
 func TestMain(m *testing.M) {
+	// No CLI a test runs in process records or sends usage telemetry, nor
+	// prints its notice.
+	os.Setenv("DO_NOT_TRACK", "1")
 	// No test starts the host's CLI to resolve a registry credential.
 	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)

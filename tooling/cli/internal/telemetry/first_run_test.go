@@ -104,6 +104,26 @@ func TestEachFirstRunIsReportedOnce(t *testing.T) {
 	}
 }
 
+func TestAFirstRunCarriesItsRunContext(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "ci-and-agent-are-closed-values", "each-agent-is-detected-from-its-variable")
+	telemetryHome(t, armedConfig())
+	for _, variable := range RunContextVariables() {
+		t.Setenv(variable, "")
+	}
+	t.Setenv("CIRCLECI", "true")
+	t.Setenv("CURSOR_AGENT", "1")
+
+	NewClient().ReportFirstRun(FirstRun{Command: FirstRunInit, Success: true})
+	firstRuns := bufferedFirstRuns(t)
+	if len(firstRuns) != 1 {
+		t.Fatalf("first-run events = %#v, want one", firstRuns)
+	}
+	data := firstRuns[0].Data
+	if data[cliusage.AttrCI] != cliusage.CICircleCI || data[cliusage.AttrAgent] != cliusage.AgentCursor {
+		t.Fatalf("first-run ci and agent = %v, %v, want circleci and cursor", data[cliusage.AttrCI], data[cliusage.AttrAgent])
+	}
+}
+
 func TestMachineNoticedBeforeReportsNoFirstRun(t *testing.T) {
 	spectest.Proves(t, "cli/first-use-path", "first-runs-are-reported", "a-machine-noticed-before-reports-no-first-run")
 	telemetryHome(t, &Config{Enabled: boolPtr(true), NoticeShownAt: "2026-01-01T00:00:00Z"})

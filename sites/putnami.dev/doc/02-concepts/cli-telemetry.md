@@ -46,9 +46,9 @@ identity, any identifier, or caller IP addresses.
 
 No event carries an identifier of your machine, of you, or of a workspace. To
 count active machines, the CLI keeps the UTC week and the UTC month of its last
-`session:end` in its local configuration, and a `session:end` says only whether
-it is the first of the week (`firstOfWeek`) and of the month (`firstOfMonth`)
-on this machine. A device identifier that an earlier CLI
+`session:end` in a local file, and a `session:end` says only whether it is the
+first of the week (`firstOfWeek`) and of the month (`firstOfMonth`) on this
+machine. A device identifier that an earlier CLI
 version stored is removed by the next run and never sent.
 
 The local JSONL buffer holds at most 1,000 events. You can inspect it with
