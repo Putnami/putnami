@@ -17,11 +17,24 @@ describe('the request deadline and the answer of a request', () => {
   let signals: AbortSignal[];
   let closed: number;
   let handlerEnded: boolean;
+  /** Whether the slow handler had ended, each time a request scope closed. */
+  let closedAfterHandler: boolean[];
+  /** Lets the slow handler end: until then it holds its request, whatever the load. */
+  let releaseHandler: () => void;
+  let scopeClosed: Promise<void>;
 
   beforeEach(async () => {
     signals = [];
     closed = 0;
     handlerEnded = false;
+    closedAfterHandler = [];
+    const handlerReleased = new Promise<void>((done) => {
+      releaseHandler = done;
+    });
+    let scopeClosing: () => void = () => {};
+    scopeClosed = new Promise<void>((done) => {
+      scopeClosing = done;
+    });
     plugin = http({ port: 0, requestTimeoutMs: 300 });
     plugin.get('/fast/[n]', (ctx) => {
       signals.push(ctx.signal as AbortSignal);
@@ -34,7 +47,7 @@ describe('the request deadline and the answer of a request', () => {
     });
     plugin.get('/scoped-slow', async () => {
       resolve(RequestResource);
-      await sleep(450);
+      await handlerReleased;
       handlerEnded = true;
       return { late: true };
     });
@@ -52,8 +65,10 @@ describe('the request deadline and the answer of a request', () => {
       .provide(RequestResource, () => new RequestResource(), {
         scope: 'scoped',
         onClose: async () => {
+          closedAfterHandler.push(handlerEnded);
           await sleep(20);
           closed++;
+          scopeClosing();
         },
       })
       .use(plugin);
@@ -62,6 +77,7 @@ describe('the request deadline and the answer of a request', () => {
   });
 
   afterEach(async () => {
+    releaseHandler();
     await app.stop();
   });
 
@@ -102,8 +118,12 @@ describe('the request deadline and the answer of a request', () => {
     expect(await res.json()).toEqual({ error: 'Request Timeout', statusCode: 408 });
     expect(handlerEnded).toBe(false);
     expect(closed).toBe(0);
-    await sleep(400);
+    // Wait on events, not delays: the handler ends when the test lets it,
+    // and the scope closes after it, never at the deadline.
+    releaseHandler();
+    await scopeClosed;
     expect(handlerEnded).toBe(true);
+    expect(closedAfterHandler).toEqual([true]);
     expect(closed).toBe(1);
   });
 });

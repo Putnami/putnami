@@ -27,6 +27,11 @@ describe('the abort hooks of a request', () => {
   let script: Script;
   let calls: string[];
   let held: RequestAbortHooks | undefined;
+  /** What the handler awaits once its script ran, before it answers. */
+  let hold: () => Promise<unknown>;
+  /** Ends a handler that awaits {@link handlerReleased}. */
+  let releaseHandler: () => void;
+  let handlerReleased: Promise<void>;
 
   /** Serves `/hooks` with a request deadline of `timeoutMs`; the handler runs the test's script. */
   async function serve(timeoutMs: number): Promise<void> {
@@ -36,7 +41,7 @@ describe('the abort hooks of a request', () => {
       if (hooks === undefined) throw new Error('no hooks');
       held = hooks;
       script(hooks, calls, ctx.req);
-      await sleep(400);
+      await hold();
       return { done: true };
     });
     app = application().use(plugin);
@@ -48,20 +53,28 @@ describe('the abort hooks of a request', () => {
     calls = [];
     held = undefined;
     script = () => {};
+    hold = () => sleep(400);
+    handlerReleased = new Promise<void>((done) => {
+      releaseHandler = done;
+    });
     await serve(150);
   });
 
   afterEach(async () => {
+    releaseHandler();
     await app.stop();
   });
 
-  /** Counts the abort listeners added to `req.signal` from now on. */
-  function countSignalListeners(req: Request): { added: number } {
+  /** Counts the abort listeners added to `req.signal` from now on, and tells `onAdded` of each. */
+  function countSignalListeners(req: Request, onAdded: () => void = () => {}): { added: number } {
     const count = { added: 0 };
     const signal = req.signal;
     const add = signal.addEventListener.bind(signal);
     signal.addEventListener = ((type: string, ...rest: unknown[]) => {
-      if (type === 'abort') count.added++;
+      if (type === 'abort') {
+        count.added++;
+        onAdded();
+      }
       return (add as (...args: unknown[]) => void)(type, ...rest);
     }) as typeof signal.addEventListener;
     return count;
@@ -256,14 +269,24 @@ describe('the abort hooks of a request', () => {
     const leaving = new Promise<void>((done) => {
       left = done;
     });
+    let listened: () => void = () => {};
+    const listening = new Promise<void>((done) => {
+      listened = done;
+    });
     script = (hooks, _calls, req) => {
-      count = countSignalListeners(req);
+      count = countSignalListeners(req, listened);
       hooksHeld = hooks;
       hooks.onAbort(listener('first', () => calls));
     };
+    // The handler holds its request until the test ends, whatever the load:
+    // the client leaves while it runs.
+    hold = () => handlerReleased;
     const controller = new AbortController();
     const pending = fetch(`${baseUrl}/hooks`, { signal: controller.signal }).catch(() => undefined);
-    for (let turn = 0; turn < 50 && hooksHeld === undefined; turn++) await sleep(5);
+    // Wait on events, not delays: the sweep hands the request to a listener
+    // on its client's signal once the listener outlived a sweep interval.
+    await listening;
+    // A few more intervals: the request still listens once only.
     await sleep(CLIENT_SWEEP_INTERVAL_MS * 4);
     expect(count.added).toBe(1);
     expect(clientSweep.size).toBe(0);
@@ -275,7 +298,7 @@ describe('the abort hooks of a request', () => {
     expect(clientSweep.size).toBe(0);
     controller.abort();
     await pending;
-    await Promise.race([leaving, sleep(1000)]);
+    await leaving;
     expect(calls).toEqual(['first', 'second']);
     expect(count.added).toBe(1);
   });
