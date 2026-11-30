@@ -1360,6 +1360,21 @@
           }
         },
         {
+          "id": "stream-upgrade-admission",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-raw-websocket-upgrade-refuses-what-secure-refuses",
+              "a-raw-websocket-upgrade-runs-admission-in-builder-order",
+              "a-raw-websocket-upgrade-counts-against-the-rate-limit",
+              "a-raw-websocket-upgrade-runs-no-cors-or-cache",
+              "a-stream-without-admission-upgrades-with-no-chain"
+            ]
+          }
+        },
+        {
           "id": "cross-origin",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

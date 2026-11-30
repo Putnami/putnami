@@ -193,8 +193,12 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _returnsBytes = false;
   private _subprotocol?: string;
   private _middleware: HttpMiddleware[] = [];
-  /** The middlewares `.use()` declared, also in {@link _middleware}: a raw WebSocket upgrade runs only these. */
-  private _useMiddleware: HttpMiddleware[] = [];
+  /**
+   * The admission middlewares, `.use()`, `.secure()` and `.rateLimit()`, in
+   * builder order, also in {@link _middleware}: a raw WebSocket upgrade runs
+   * only these.
+   */
+  private _upgradeMiddleware: HttpMiddleware[] = [];
   private _inject?: InjectMap;
   private _additionalReturns: ResponseMeta[] = [];
   private _errorCodes: ErrorResponseCode[] = [];
@@ -742,9 +746,9 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * run on the SSE request, on the upgrade of a provider-owned WebSocket, on
    * the `init` frame of a first-party WebSocket and on a Connect or gRPC call.
    * The raw WebSocket upgrade of a stream with no first-party client contract
-   * runs the `.use()` middlewares alone, in order, and none of the built-in
-   * ones; the socket opens when `next()` returns, so a refusal must come
-   * before it.
+   * runs the `.use()`, `.secure()` and `.rateLimit()` middlewares, in order,
+   * and not `.cors()` or `.cache()`; the socket opens when `next()` returns,
+   * so a refusal must come before it.
    *
    * An endpoint that declares no middleware keeps its handler unwrapped.
    *
@@ -761,7 +765,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    */
   use(...middleware: HttpMiddleware[]): this {
     this._middleware.push(...middleware);
-    this._useMiddleware.push(...middleware);
+    this._upgradeMiddleware.push(...middleware);
     return this;
   }
 
@@ -781,7 +785,9 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
 
   /** Apply rate limiting to this endpoint. */
   rateLimit(options: RateLimitOptions = {}): this {
-    this._middleware.push(RateLimitMiddleware(options));
+    const rateLimit = RateLimitMiddleware(options);
+    this._middleware.push(rateLimit);
+    this._upgradeMiddleware.push(rateLimit);
     this._meta.rateLimit = { windowMs: options.windowMs, max: options.max };
     return this;
   }
@@ -805,7 +811,9 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    * ```
    */
   secure(optionsOrGuard?: SecurityOptions | SecurityGuard): this {
-    this._middleware.push(SecurityMiddleware(optionsOrGuard ?? {}));
+    const security = SecurityMiddleware(optionsOrGuard ?? {});
+    this._middleware.push(security);
+    this._upgradeMiddleware.push(security);
     if (typeof optionsOrGuard === 'function') {
       this._meta.security = {};
       this._meta.customSecurityGuard = true;
@@ -1025,7 +1033,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         streamMeta as EndpointMeta | undefined,
         [...this._middleware],
         wire,
-        [...this._useMiddleware],
+        [...this._upgradeMiddleware],
       ) as DefinitionForState<S>;
     }
 

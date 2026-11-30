@@ -316,10 +316,11 @@ export class ApiPlugin implements Plugin {
           }),
         )
       : resolveStreamHandlers(def);
-    // A raw upgrade runs none of the route's built-in middlewares, but the
-    // endpoint's own `.use()` list admits it, as it admits the SSE request.
-    const rawUpgrade = def.useMiddleware?.length
-      ? buildDefinition((context) => upgradeToWebSocket(context), undefined, [...def.useMiddleware]).handler
+    // A raw upgrade runs the endpoint's admission middlewares, `.use()`,
+    // `.secure()` and `.rateLimit()` in builder order, and refuses where the
+    // SSE request is refused. A stream that declares none upgrades bare.
+    const rawUpgrade = def.upgradeMiddleware?.length
+      ? buildDefinition((context) => upgradeToWebSocket(context), undefined, [...def.upgradeMiddleware]).handler
       : upgradeToWebSocket;
     const upgrade = (context: HttpRequestContext) => {
       if (!contract) return rawUpgrade(context);

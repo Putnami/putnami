@@ -26,11 +26,12 @@ export interface StreamEndpointDefinition {
   readonly meta?: EndpointMeta;
   readonly middleware?: readonly HttpMiddleware[];
   /**
-   * The middlewares the endpoint declared with `.use()`, in order, a subset of
-   * {@link middleware}. A raw WebSocket upgrade, which runs none of the
-   * built-in route middlewares, runs these.
+   * The admission middlewares the endpoint declared with `.use()`,
+   * `.secure()` and `.rateLimit()`, in builder order, a subset of
+   * {@link middleware}. A raw WebSocket upgrade runs these, and not `.cors()`
+   * or `.cache()`, which refuse no request.
    */
-  readonly useMiddleware?: readonly HttpMiddleware[];
+  readonly upgradeMiddleware?: readonly HttpMiddleware[];
   /**
    * A provider-owned WebSocket wire: raw octets, or JSON values of the
    * declared messages under the provider's own subprotocol. The upgrade is its
@@ -104,7 +105,7 @@ export function buildStreamDefinition(
   meta?: EndpointMeta,
   middleware?: readonly HttpMiddleware[],
   wire?: ProviderWire,
-  useMiddleware?: readonly HttpMiddleware[],
+  upgradeMiddleware?: readonly HttpMiddleware[],
 ): StreamEndpointDefinition {
   return {
     __streamEndpoint: STREAM_ENDPOINT_MARKER,
@@ -115,6 +116,6 @@ export function buildStreamDefinition(
     ...(meta ? { meta } : {}),
     ...(middleware?.length ? { middleware } : {}),
     ...(wire ? { wire } : {}),
-    ...(useMiddleware?.length ? { useMiddleware } : {}),
+    ...(upgradeMiddleware?.length ? { upgradeMiddleware } : {}),
   };
 }

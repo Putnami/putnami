@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-raw-websocket-upgrade-runs-the-endpoint-admission-middleware",
+  "statement": "a raw WebSocket upgrade of a stream without a first-party contract runs its .use(), .secure() and .rateLimit() in builder order and answers a refusal before the socket opens; .cors() and .cache() do not run on it",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0013-a-raw-websocket-upgrade-runs-the-endpoint-admission-middleware.md",
+  "reviewOnly": true
+}

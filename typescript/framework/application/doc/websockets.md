@@ -136,6 +136,14 @@ source.onmessage = (e) => console.log(JSON.parse(e.data));
 
 Client-stream and bidirectional endpoints are WebSocket-only.
 
+Without a first-party client contract, the WebSocket upgrade admits as the SSE
+request does: the endpoint's `.use()`, `.secure()` and `.rateLimit()`
+middlewares run on it in builder order, and a refusal made before `next()`
+answers the upgrade with its status (401 or 403 from `.secure()`, 429 from
+`.rateLimit()`, or the status a `.use()` middleware chose) before any socket
+opens. `.cors()` and `.cache()` do not run on an upgrade
+([ADR 0013](adr/0013-a-raw-websocket-upgrade-runs-the-endpoint-admission-middleware.md)).
+
 ## Manual Registration
 
 Register stream endpoints manually with `register()` — the same method used for HTTP routes. Stream endpoints are auto-detected from the `Stream()` combinator:

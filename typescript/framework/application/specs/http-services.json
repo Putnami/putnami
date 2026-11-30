@@ -97,8 +97,17 @@
       "text": [
         "An endpoint's .use() middlewares run for its route only, after the application's, in builder order with .cors(), .cache(), .rateLimit() and .secure(), first declared outermost, before validation and the handler.",
         "One can answer without next, and the handler does not run, or call next and change the answer.",
-        "A raw WebSocket upgrade runs the .use() middlewares alone.",
+        "A raw WebSocket upgrade runs the .use() middlewares too, as stream-upgrade-admission states.",
         "A route that declares none keeps its unwrapped handler, compiled validators and chain-free compiled path."
+      ]
+    },
+    {
+      "id": "stream-upgrade-admission",
+      "text": [
+        "The raw WebSocket upgrade of a stream without a first-party client contract runs the endpoint's .use(), .secure() and .rateLimit() in builder order, first declared outermost.",
+        "A refusal made before next() answers the upgrade with its status, such as 401 or 403 from .secure() or 429 from .rateLimit(), before any socket opens, wherever the SSE request is refused.",
+        ".cors() and .cache() do not run on it, since neither refuses a request.",
+        "A stream that declares none of the three upgrades with no middleware chain."
       ]
     },
     {
