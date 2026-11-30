@@ -225,7 +225,7 @@ func TestInit_OnACandidateChannelHandsTheTypeScriptInstallerTheChannelAndItsRegi
 	})
 	t.Setenv("PUTNAMI_CHANNEL", candidateChannel)
 
-	code, output := clitest.RunGateArgs(t, h.root, "init", "--project", "webapp", "--extension", "ts")
+	code, output := clitest.RunGateArgs(t, h.root, "init", "--project", "webapp", "--extension", "ts", "--template", "server")
 	if code != 0 {
 		t.Fatalf("putnami init --extension ts on %s exited %d:\n%s", candidateChannel, code, output)
 	}

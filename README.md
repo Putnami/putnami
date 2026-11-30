@@ -25,26 +25,20 @@ On macOS or Linux, on `amd64` or `arm64`, from an empty directory:
 ```bash
 curl -fsSL https://putnami.dev/install.sh | bash
 export PATH="$HOME/.putnami/bin:$PATH"
-putnami init --project webapp --extension ts --template typescript-web
+putnami init webapp
 putnami serve webapp
 ```
 
-Putnami does not support Windows for now: Windows support is suspended since
-2026-11-26, and no Windows build is published.
+Open the URL that `putnami serve` prints: a React web app, rendered on the
+server, answers. You do not install Bun: Putnami installs Bun under
+`~/.putnami` when the machine holds none that fits. The installer verifies
+each download and never asks for `sudo`. Putnami does not support Windows for
+now.
 
-Open the local URL that `putnami serve` prints. You are running the full system
-locally.
-
-You do not install Bun: Putnami installs Bun under `~/.putnami` for the
-TypeScript starter when the machine holds none that fits. The installer verifies each
-download against the digest the registry advertises, refuses what it cannot
-verify, and never asks for `sudo` or administrator rights. `putnami upgrade
---global` updates the CLI later.
-
-Every prerequisite, the `PATH` rules, and the state of Windows support are in
-[Installing the CLI](tooling/cli/doc/22-installing-the-cli.md). The
-[getting-started guide](https://putnami.dev/docs/getting-started) covers the
-rest of the first run.
+The [getting-started guide](https://putnami.dev/docs/getting-started) covers
+the prerequisites and the next steps;
+[Installing the CLI](tooling/cli/doc/22-installing-the-cli.md) covers every
+install option.
 
 ## What Putnami Is
 

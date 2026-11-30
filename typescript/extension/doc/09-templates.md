@@ -71,8 +71,7 @@ my-api/
 **package.json:** Exports `./serve` pointing to `src/serve.ts`. Depends on `@putnami/application`.
 `putnami serve`, the compiled binary and the image all run `src/serve.ts`.
 
-`putnami init --project <name>` creates a `typescript-server` project: it is
-the default starter of a new TypeScript workspace.
+`putnami init <name> --template server` creates a `typescript-server` project.
 
 **Use case:** JSON APIs, backend services, microservices.
 

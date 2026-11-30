@@ -568,7 +568,12 @@
           "type": "value"
         }
       ],
-      "positionals": []
+      "positionals": [
+        {
+          "name": "project",
+          "required": false
+        }
+      ]
     },
     {
       "path": "install",
@@ -1110,7 +1115,12 @@
           "type": "value"
         }
       ],
-      "positionals": []
+      "positionals": [
+        {
+          "name": "project",
+          "required": false
+        }
+      ]
     }
   ]
 }

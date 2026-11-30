@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"syscall"
@@ -108,7 +109,7 @@ func stopHandoverMarker() string {
 // print it.
 const firstUseBlock = "curl -fsSL https://putnami.dev/install.sh | bash\n" +
 	"export PATH=\"$HOME/.putnami/bin:$PATH\"\n" +
-	"putnami init --project webapp --extension ts --template typescript-web\n" +
+	"putnami init webapp\n" +
 	"putnami serve webapp\n"
 
 func firstUseScriptPath(t *testing.T) string {
@@ -211,7 +212,7 @@ var bareTools = []string{"bun", "git", "node", "go"}
 // runFirstUseOnHost runs the legs in host mode against a registry that serves
 // the real installer and the stub CLI. The legs see the system tools and none
 // of the bare tools, so every check of the home leg applies.
-func runFirstUseOnHost(t *testing.T, scenario, channel string) result {
+func runFirstUseOnHost(t *testing.T, scenario, channel string, env ...string) result {
 	t.Helper()
 	requireBash(t)
 	body := firstUseStub(t, scenario, channel)
@@ -220,14 +221,14 @@ func runFirstUseOnHost(t *testing.T, scenario, channel string) result {
 		integrity: "sha256:" + sha256Hex(body),
 		resolved:  stubVersion,
 	})
-	return runFirstUse(t, []string{
+	return runFirstUse(t, append([]string{
 		"SMOKE_FIRST_USE_MODE=host",
 		"SMOKE_FIRST_USE_PATH=" + systemPathWithout(t, bareTools...),
 		"SMOKE_FIRST_USE_PAGE=" + firstUsePage(t, firstUseBlock),
 		"SMOKE_INSTALL_URL=" + server.URL + "/install.sh",
 		"PUTNAMI_REGISTRY_URL=" + server.URL,
 		"SMOKE_STARTUP_TIMEOUT=60",
-	}, channel)
+	}, env...), channel)
 }
 
 // TestFirstUseCLIHelperProcess is re-executed through the installed stub. It
@@ -337,21 +338,30 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 	switch strings.Join(args, "\x00") {
 	case "--version":
 		_, _ = os.Stdout.WriteString("Putnami   " + stubVersion + "\n")
-	case "init\x00--project\x00webapp\x00--extension\x00ts\x00--template\x00typescript-web":
+	case "init\x00webapp":
 		directory := inDirectory("first-use")
 		entries, err := os.ReadDir(directory)
 		if err != nil || len(entries) != 0 {
 			refuse("init ran in a directory that is not empty: %v %v", entries, err)
 		}
 		failWhen("init-fails")
+		if scenario == "slow-init" {
+			time.Sleep(2 * time.Second)
+		}
 		if err := os.WriteFile("putnami.workspace.json", []byte("{}\n"), 0o644); err != nil {
 			refuse("%v", err)
 		}
+		// The line the real init prints last, which the budget leg reads as
+		// the end of init.
+		_, _ = os.Stdout.WriteString("  ✓ Workspace ready: first-use\n")
 		switch scenario {
 		case "bun-outside-home":
 			touchExecutable(filepath.Join(home, ".bun", "bin", "bun"))
 			touchExecutable(filepath.Join(home, ".putnami", "toolchains", "bun", "bun-1.4.2", "bin", "bun"))
 		case "no-bun-under-home":
+		case "bun-archive-layout":
+			// The layout of the vendor's archive, which the CLI provisions.
+			touchExecutable(filepath.Join(home, ".putnami", "toolchains", "bun", "bun-1.4.2", "bun-linux-x64", "bun"))
 		default:
 			touchExecutable(filepath.Join(home, ".putnami", "toolchains", "bun", "bun-1.4.2", "bin", "bun"))
 		}
@@ -507,7 +517,7 @@ func TestFirstUseSmokeRunsTheDocumentedBlockThenTheChecksAndTheGoPath(t *testing
 	}
 	for _, want := range []string{
 		"smoke:   export PATH=\"$HOME/.putnami/bin:$PATH\"",
-		"smoke:   putnami init --project webapp --extension ts --template typescript-web",
+		"smoke:   putnami init webapp",
 		"smoke:   putnami serve webapp",
 		"/ answered 200",
 		"/about answered 200",
@@ -526,6 +536,51 @@ func TestFirstUseSmokeRunsTheDocumentedBlockThenTheChecksAndTheGoPath(t *testing
 		if !res.contains(want) {
 			t.Fatalf("first-use smoke did not report %q:\n%s", want, res.output)
 		}
+	}
+}
+
+// The smoke reports how long the installer, init and serve each took, and
+// fails the block that reaches its served starter past the budget.
+func TestFirstUseSmokeTimesTheBlockAgainstItsBudget(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "first-use-smoke-budget", "the-smoke-times-each-step-of-the-block")
+	spectest.Proves(t, "cli/first-use-path", "first-use-smoke-budget", "the-smoke-fails-a-block-over-its-budget")
+	res := runFirstUseOnHost(t, "", "latest")
+	if res.exitCode != 0 {
+		t.Fatalf("first-use smoke failed (exit %d):\n%s", res.exitCode, res.output)
+	}
+	for _, step := range []string{"installer", "init", "serve until every page answered"} {
+		if !regexp.MustCompile(`(?m)^smoke: ` + step + ` took [0-9]+s$`).MatchString(res.output) {
+			t.Fatalf("first-use smoke did not report how long %s took:\n%s", step, res.output)
+		}
+	}
+	if res.contains("took an unknown time") || !res.contains("until its starter answered; the budget is 300s") {
+		t.Fatalf("first-use smoke did not time every step against the budget:\n%s", res.output)
+	}
+
+	res = runFirstUseOnHost(t, "slow-init", "latest", "SMOKE_FIRST_USE_BUDGET=1")
+	if res.exitCode == 0 || res.contains("smoke: OK") {
+		t.Fatalf("first-use smoke passed a block over its budget:\n%s", res.output)
+	}
+	if want := "::error::budget leg: the block took "; !res.contains(want) {
+		t.Fatalf("first-use smoke did not report %q:\n%s", want, res.output)
+	}
+
+	res = runFirstUse(t, []string{"SMOKE_FIRST_USE_BUDGET=five"})
+	if res.exitCode == 0 || !res.contains("SMOKE_FIRST_USE_BUDGET must be a non-negative integer") {
+		t.Fatalf("first-use smoke accepted a budget that is not a number (exit %d):\n%s", res.exitCode, res.output)
+	}
+}
+
+// The CLI provisions Bun in the layout of the vendor's archive,
+// bun-<version>/bun-<target>/bun; the home leg finds it there as at bin/bun.
+func TestFirstUseSmokeFindsBunInTheLayoutOfTheVendorArchive(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "first-use-smoke-legs", "the-smoke-runs-the-documented-block-then-the-checks-and-the-go-path")
+	res := runFirstUseOnHost(t, "bun-archive-layout", "latest")
+	if res.exitCode != 0 {
+		t.Fatalf("first-use smoke failed on a Bun in the archive layout (exit %d):\n%s", res.exitCode, res.output)
+	}
+	if want := "toolchains/bun/bun-1.4.2/bun-linux-x64/bun is installed under the Putnami home"; !res.contains(want) {
+		t.Fatalf("first-use smoke did not report %q:\n%s", want, res.output)
 	}
 }
 
@@ -666,11 +721,11 @@ func TestFirstUseSmokeReadsTheFirstBashBlockOfThePage(t *testing.T) {
 			want: "::error::block leg: ",
 		},
 		"no installer": {
-			page: firstUsePage(t, "putnami init --project webapp --extension ts --template typescript-web\nputnami serve webapp\n"),
+			page: firstUsePage(t, "putnami init webapp\nputnami serve webapp\n"),
 			want: "does not install with 'curl -fsSL https://putnami.dev/install.sh | bash'",
 		},
 		"no serve at the end": {
-			page: firstUsePage(t, "curl -fsSL https://putnami.dev/install.sh | bash\nputnami init --project webapp --extension ts --template typescript-web\n"),
+			page: firstUsePage(t, "curl -fsSL https://putnami.dev/install.sh | bash\nputnami init webapp\n"),
 			want: "does not end with 'putnami serve <project>'",
 		},
 		"missing page": {

@@ -23,7 +23,7 @@ The gated first use is exactly:
 ```bash
 curl -fsSL https://putnami.dev/install.sh | bash
 export PATH="$HOME/.putnami/bin:$PATH"
-putnami init --project webapp --extension ts --template typescript-web
+putnami init webapp
 putnami serve webapp
 ```
 
@@ -494,8 +494,8 @@ The installer tries three things in order, then reports what actually resolves.
    your dotfiles.
 
    The same line is the first command under `Next:` at the end of the output,
-   before `putnami --help`. In the two other cases `Next:` carries no `PATH`
-   line.
+   before the commands that create and serve the starter. In the two other
+   cases `Next:` carries no `PATH` line.
 
 Whatever happened, the last thing the installer says about discovery is what
 `putnami` resolves to right now, compared by inode so a versioned symlink counts:
@@ -893,6 +893,7 @@ shell that stops at the first command that fails.
 | `block` | The page has a `bash` block that installs with the documented line and ends with `putnami serve <project>`. Run as printed, it reaches the typed ready event. |
 | `bare` | The machine holds Bash, `curl`, `tar` and a SHA-256 tool. The image holds no `bun`, `git`, `node` or `go`, the user is not root, and no `PATH` directory is writable. |
 | `pages` + `stop` | `/`, `/about` and `/guestbook` each answer HTTP 200 with a body. One `TERM` stops the starter within 20 seconds, and no process whose command line names the smoke workdir or the Putnami home, or whose working directory is below either, still runs. An answer on the freed port does not fail the leg: an unrelated listener can take it. The answer is reported. |
+| `budget` | The block reaches a starter whose pages answer within `SMOKE_FIRST_USE_BUDGET` seconds. The smoke prints how long the installer, `init` and `serve` each took. |
 | `check` | `putnami lint,test,build <project>` exits 0, in a shell that holds only the `export` lines of the block. |
 | `go-init`, `go-serve`, `go-pages`, `go-stop`, `go-check` | In a second directory, `putnami init --project api --extension go` and `putnami lint,test,build api` exit 0, and `/` of `putnami serve api` answers HTTP 200. |
 | `home` | `~/.bun` does not exist. Bun and Go are under `~/.putnami/toolchains`. No workspace holds a copy of Go. |
@@ -909,6 +910,7 @@ failure prints `::error::<leg> leg: …` with the last 200 lines of the leg's lo
 | `SMOKE_FIRST_USE_PATH` | `/usr/bin:/bin:/usr/sbin:/sbin` | `PATH` of the legs in host mode. |
 | `SMOKE_INSTALL_URL` | unset | Replaces the documented installer URL in the block. |
 | `SMOKE_STARTUP_TIMEOUT` | 900 | Seconds to wait for each ready event. |
+| `SMOKE_FIRST_USE_BUDGET` | 300 | Seconds the block may take until every page of its starter answers. |
 | `PUTNAMI_REGISTRY_URL` | `https://put.putnami.dev` | Point at a local registry. |
 
 The smoke does not run on Windows, and it does not repeat the trust checks of
@@ -1051,7 +1053,8 @@ map is served the same way: removing an entry is a pull request against
 | `--no-agent-hosts` and `PUTNAMI_NO_AGENT_HOSTS` skip every host call and still install the CLI | `TestInstallSkipsAgentHostsWhenDeclined` |
 | A reformatted Codex answer is still recognized as Putnami's own definition | `TestInstallRecognizesAReformattedCodexDefinitionAsItsOwn` |
 | The three discovery routes, missing user-path creation, and the idempotent profile append | `TestInstallLinksIntoAWritablePathDirectoryWithoutSudo`, `TestInstallCreatesMissingUserPathDirectoryForSameShellDiscovery`, `TestInstallPrintsAndRecordsThePathLineWhenNothingIsLinkable`, `TestInstallReportsAnInstallDirectoryAlreadyOnPath` |
-| `Next:` starts with the `PATH` line when the shell does not reach the command, and carries none when it does | `TestInstallFooterStartsWithThePathLineOnlyWhenTheCommandIsNotReachable` |
+| `Next:` starts with the `PATH` line when the shell does not reach the command, and carries none when it does; it then names the commands of the first-use block | `TestInstallFooterStartsWithThePathLineOnlyWhenTheCommandIsNotReachable` |
+| The installer's `Next:` commands are the getting-started block's after its `PATH` line | `tooling/repository-checks/first_use_block_test.go` — `TestTheInstallerFooterNamesTheCommandsOfTheFirstUseBlock` |
 | `README.md` and the getting-started page print the same first-use block, and it carries the `PATH` line | `sites/putnami.dev/test/docs-sources.test.ts` (`keeps the root and public getting-started commands identical`) |
 | `--variant` and an exact `--version` still produce the versioned layout | `TestInstallHonorsVariantAndExactVersion` |
 | The script runs when piped into `bash -s --` | `TestInstallRunsWhenPipedIntoBash` |
@@ -1068,6 +1071,9 @@ map is served the same way: removing an entry is a pull request against
 | A binary that cannot report its version still fails the release *by name*, rather than killing the smoke silently through `pipefail` | `TestSmokeNamesTheStampLegWhenTheBinaryCannotReportItsVersion` |
 | The first-use smoke runs the documented block as printed, then the checks and the Go path, and requires the toolchains under the Putnami home | `tooling/install-scripts/first_use_smoke_test.go` — `TestFirstUseSmokeRunsTheDocumentedBlockThenTheChecksAndTheGoPath`, `TestFirstUseSmokeSelectsACandidateChannelThroughTheEnvironment` |
 | The first-use smoke fails under the leg that broke: a failed command of the block, a page that is not 200, a failed check, a failed Go command, a toolchain outside the Putnami home | `TestFirstUseSmokeFailsUnderTheLegThatBroke` |
+| The first-use smoke times the installer, `init` and `serve`, fails a block over its budget, and refuses a budget that is not a number | `TestFirstUseSmokeTimesTheBlockAgainstItsBudget` |
+| The marks the budget leg reads are lines the installer and `init` print | `tooling/repository-checks/first_use_block_test.go` — `TestTheFirstUseBudgetMarksAreLinesTheInstallerAndInitPrint` |
+| The home leg finds Bun in the layout of the vendor's archive as at `bin/bun` | `TestFirstUseSmokeFindsBunInTheLayoutOfTheVendorArchive` |
 | The first-use smoke reads the first `bash` block of the page and refuses a page whose block does not install and then serve | `TestFirstUseSmokeReadsTheFirstBashBlockOfThePage` |
 | The bare image adds only `curl` and its certificates, runs as a non-root user and shares no host state; an image that holds `bun`, `git`, `node` or `go`, or a writable `PATH` directory, is refused | `TestFirstUseSmokeBuildsAnImageThatHoldsOnlyWhatTheInstallerNeeds`, `TestFirstUseSmokeRefusesAnImageThatIsNotBare` |
 | The README and the getting-started page print the block the first-use smoke runs | `tooling/repository-checks/first_use_block_test.go` — `TestTheFirstUseSmokeRunsTheBlockTheReadmeAndTheGettingStartedPagePrint` |

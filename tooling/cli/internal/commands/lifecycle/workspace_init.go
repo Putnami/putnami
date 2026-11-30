@@ -183,6 +183,9 @@ type initFlags struct {
 	// the flag was given.
 	imports   []string
 	importSet bool
+	// positionals are the arguments that are no flag: the first is the name
+	// of the project to create, as --project gives it.
+	positionals []string
 	// template is the value of --template, and templateSet reports that the
 	// flag was given.
 	template    string
@@ -272,6 +275,10 @@ func parseInitFlags(args []string) initFlags {
 			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
 				f.imports = append(f.imports, splitImportFlag(args[i+1])...)
 				i++
+			}
+		default:
+			if !strings.HasPrefix(args[i], "-") {
+				f.positionals = append(f.positionals, args[i])
 			}
 		}
 	}
@@ -454,7 +461,7 @@ func resolveInitRequest(flags initFlags) (initPlan, initChannel, error) {
 		}
 		value := flags.extension
 		if !flags.extensionSet {
-			value = initDefaultLanguage
+			value = initTemplateLanguage(flags.template)
 		}
 		languages, err := parseInitLanguages(value)
 		if err != nil {
@@ -477,13 +484,29 @@ func resolveInitRequest(flags initFlags) (initPlan, initChannel, error) {
 		return initPlan{}, initChannel{}, cmderr.Usagef("--project-path requires --project")
 	}
 	if flags.templateSet && flags.project == "" {
-		return initPlan{}, initChannel{}, cmderr.Usagef("--template requires --project: it names the template of the initial project")
+		return initPlan{}, initChannel{}, cmderr.Usagef("--template names the template of the project init creates: give its name, as in putnami init my-app --template %s", flags.template)
 	}
 	channel, err := resolveInitChannel(flags, os.Getenv, runningCLIName())
 	if err != nil {
 		return initPlan{}, initChannel{}, err
 	}
 	return plan, channel, nil
+}
+
+// withInitProjectArgument reads the project name given without --project:
+// `putnami init webapp` is `putnami init --project webapp`. Init takes one such
+// name, and the same name when --project also gives one.
+func withInitProjectArgument(flags initFlags) (initFlags, error) {
+	switch {
+	case len(flags.positionals) == 0:
+		return flags, nil
+	case len(flags.positionals) > 1:
+		return flags, cmderr.Usagef("init creates one project, and %q name several: give one name", strings.Join(flags.positionals, " "))
+	case flags.project != "" && flags.project != flags.positionals[0]:
+		return flags, cmderr.Usagef("init was given two project names, %q and --project %q: give one", flags.positionals[0], flags.project)
+	}
+	flags.project = flags.positionals[0]
+	return flags, nil
 }
 
 // initProposes reports whether init chooses the languages itself: no
@@ -509,7 +532,10 @@ func printInitChannel(channel initChannel) {
 // records the exact versions the channel resolved, and no later command reads
 // the channel back.
 func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env LifecycleEnv) error {
-	flags := parseInitFlags(args)
+	flags, err := withInitProjectArgument(parseInitFlags(args))
+	if err != nil {
+		return err
+	}
 
 	plan, channel, err := resolveInitRequest(flags)
 	if err != nil {
@@ -810,7 +836,9 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 
 // initNextSteps returns the commands init's summary names next: for the
 // requested project, for the projects the sync recorded, for a starter
-// template, or for a workspace that holds no project yet. Its gate tasks are
+// template, or for a workspace that holds no project yet. A workspace created
+// with no project names the project to create and the command that serves it,
+// the path a new user follows from an empty directory. Its gate tasks are
 // the ones the generated guidance names (agentctx.GateTasks), so each command
 // it names is one the workspace's extensions declare. A library project, which
 // putnami serve cannot run, gets the gate alone.
@@ -824,7 +852,7 @@ func initNextSteps(cwd, project string, library, synced bool, template, marker s
 	case synced:
 		return []string{"putnami projects list", "putnami " + gate + " --impacted"}
 	case template != "":
-		return []string{"putnami projects create my-app --template " + template, "putnami build --all"}
+		return []string{"putnami projects create my-app --template " + template, "putnami serve my-app"}
 	default:
 		return []string{"putnami projects sync    # once the repository holds a " + marker, "putnami " + gate + " --impacted"}
 	}
@@ -859,7 +887,9 @@ func installInitWorkspace(ctx context.Context, cwd string, cfg *wsproto.Config, 
 	if pins.Written {
 		iox.Fprintln(os.Stdout, "  ✓ Toolchain pins recorded")
 	}
-	if err := installInitDependencies(ctx, cwd, cfg, "", "", env); err != nil {
+	// Init runs this install for the user, who asked for none: a workspace with
+	// nothing to install yet says nothing about it.
+	if err := installInitDependencies(shared.WithImplicitInstall(ctx), cwd, cfg, "", "", env); err != nil {
 		return protocolcli.WithNext(fmt.Errorf("install workspace dependencies: %w", err), "putnami deps install")
 	}
 	return nil

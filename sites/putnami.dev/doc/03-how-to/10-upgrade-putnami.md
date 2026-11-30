@@ -230,7 +230,7 @@ extensions, templates, and dependencies — still run, exactly like a plain
 completions only (no workspace required). The release selectors (`--channel`,
 `--version`) work the same as for a workspace upgrade. You only
 need `install.sh` for the first install on a machine — what it verifies and how
-it reaches your `PATH` is in [Getting Started](/docs/getting-started). An
+it reaches your `PATH` is in the [CLI reference](/docs/tooling-&-workspace/cli). An
 explicit `--channel` requires a workspace release-set provider only when the
 run includes dependencies; `--release` is dependency-only. The unqualified
 global upgrade keeps the provider-optional compatibility path.

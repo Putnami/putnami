@@ -15,6 +15,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/commands/shared"
 	"go.putnami.dev/tooling/cli/internal/hometest"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchainpins"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -841,5 +842,29 @@ func TestWorkspaceInitForceKeepsTheDeclaredRegistries(t *testing.T) {
 	}
 	if len(got) != len(want) || got["npm"] != want["npm"] || got["oci"] != want["oci"] {
 		t.Fatalf("registries = %v, want the declared entries kept whole: %v", got, want)
+	}
+}
+
+// Init runs its first dependency install, before its project exists, as an
+// implicit install, so a workspace with nothing to install yet prints nothing;
+// the install after the project is created stays explicit.
+func TestWorkspaceInitRunsItsFirstInstallImplicitly(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "an-empty-workspace-names-its-first-project", "init-prints-no-install-line-before-its-project")
+	dir := t.TempDir()
+	stubWorkspaceInitStages(t, "", 0)
+	t.Chdir(dir)
+	var implicit []bool
+	installInitDependencies = func(ctx context.Context, _ string, _ *wsproto.Config, _, _ string, _ LifecycleEnv) error {
+		implicit = append(implicit, shared.IsImplicitInstall(ctx))
+		return nil
+	}
+	createInitProject = func(context.Context, string, *wsproto.Config, []string, LifecycleEnv) error { return nil }
+	if _, err := captureStdout(t, func() error {
+		return WorkspaceInit(context.Background(), "", []string{"--workspace", "test-ws", "--project", "my-app", "--extension", "go"}, LifecycleEnv{CLIVersion: "1.2.3"})
+	}); err != nil {
+		t.Fatalf("WorkspaceInit: %v", err)
+	}
+	if want := []bool{true, false}; !slices.Equal(implicit, want) {
+		t.Errorf("init's installs ran implicitly %v, want %v (the first before the project, the second after)", implicit, want)
 	}
 }

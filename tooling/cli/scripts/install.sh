@@ -1230,9 +1230,13 @@ print_footer() {
     if [[ -n "$PATH_LINE_TO_RUN" ]]; then
         printf '  %b%s%b\n' "$CYAN" "$PATH_LINE_TO_RUN" "$NC"
     fi
-    echo -e "  ${CYAN}putnami --help${NC}"
-    echo -e "  ${CYAN}putnami init${NC}"
+    # The commands of the getting-started block, after its PATH line: a bare
+    # `putnami init` creates a workspace with no project, which `putnami
+    # serve` cannot run.
+    echo -e "  ${CYAN}putnami init webapp${NC}"
+    echo -e "  ${CYAN}putnami serve webapp${NC}"
     echo ""
+    echo -e "${DIM}Run them from an empty directory: init creates the workspace where it runs.${NC}"
     echo -e "${DIM}Docs:   putnami.dev${NC}"
     echo -e "${DIM}GitHub: github.com/putnami/putnami${NC}"
     echo ""

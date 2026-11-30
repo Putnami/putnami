@@ -224,7 +224,7 @@ func TestInitTemplateHelpListsTheStarterTemplates(t *testing.T) {
 }
 
 // --template renders that template of the first language instead of its
-// default; without it TypeScript renders typescript-server.
+// default; without it TypeScript renders typescript-web.
 func TestInitTemplateRendersThatTemplateOfTheFirstLanguage(t *testing.T) {
 	spectest.Proves(t, initLanguageFeature, "init-takes-a-template", "template-renders-that-template-of-the-first-language")
 	for _, tc := range []struct {
@@ -232,8 +232,8 @@ func TestInitTemplateRendersThatTemplateOfTheFirstLanguage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"the TypeScript default", []string{"--project", "api"}, "typescript-server"},
-		{"a TypeScript web app", []string{"--project", "api", "--template", "typescript-web"}, "typescript-web"},
+		{"the TypeScript default", []string{"--project", "api"}, "typescript-web"},
+		{"a TypeScript server", []string{"--project", "api", "--template", "typescript-server"}, "typescript-server"},
 		{"a Go library", []string{"--extension", "go", "--project", "api", "--template=go-library"}, "go-library"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,11 +271,11 @@ func TestInitRefusesAnUnknownTemplate(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"another language's template", []string{"--project", "api", "--template", "go-server"},
+		{"another language's template", []string{"--extension", "ts", "--project", "api", "--template", "go-server"},
 			`--template "go-server" is a go template, and the first --extension language is typescript: give --extension go`},
 		{"no template", []string{"--project", "api", "--template", "typescript-cli"},
-			`--template "typescript-cli" is no typescript template (choose: typescript-server, typescript-web, typescript-library)`},
-		{"no project", []string{"--extension", "go", "--template", "go-library"}, "--template requires --project"},
+			`--template "typescript-cli" is no typescript template (choose: typescript-web, typescript-server, typescript-library)`},
+		{"no project", []string{"--extension", "go", "--template", "go-library"}, "--template names the template of the project init creates: give its name, as in putnami init my-app --template go-library"},
 		{"from a monorepo tool", []string{"--from", "nx", "--template", "typescript-web"}, "does not combine with --project, --project-path, --template or --extension"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -727,5 +727,102 @@ func TestInitCreateReportsTheSetupInstallers(t *testing.T) {
 	}
 	if err := initCreateError(createdProject{name: "api"}, nil); err != nil {
 		t.Errorf("create succeeded: err = %v, want nil", err)
+	}
+}
+
+// A workspace init created without a project names the project to create from
+// the language's default template, then the command that serves it: the path a
+// new user follows from an empty directory ends on a served project.
+func TestInitNextStepsOfAWorkspaceWithoutAProjectServeIt(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "an-empty-workspace-names-its-first-project", "bare-init-names-a-project-and-serve")
+	got := initNextSteps(t.TempDir(), "", false, false, "typescript-server", "")
+	want := []string{"putnami projects create my-app --template typescript-server", "putnami serve my-app"}
+	if !slices.Equal(got, want) {
+		t.Errorf("next steps of a workspace without a project = %q, want %q", got, want)
+	}
+}
+
+// putnami init <project> names the project as --project does, and renders the
+// language's default starter; the same name given both ways is one project.
+func TestInitTakesTheProjectAsAnArgument(t *testing.T) {
+	spectest.Proves(t, initLanguageFeature, "project-needs-a-starter", "an-argument-names-the-project")
+	for _, args := range [][]string{{"webapp"}, {"webapp", "--project", "webapp"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			stubInitFrom(t, false, "")
+			var created []string
+			installInitTemplate = func(context.Context, string, *wsproto.Config, []string, string) error { return nil }
+			createInitProject = func(_ context.Context, _ string, _ *wsproto.Config, args []string, _ LifecycleEnv) error {
+				created = args
+				return nil
+			}
+			out, err := runInit(t, args...)
+			if err != nil {
+				t.Fatalf("WorkspaceInit: %v\n%s", err, out)
+			}
+			if want := []string{"webapp", "--template", "typescript-web"}; !slices.Equal(created, want) {
+				t.Errorf("created %v, want %v", created, want)
+			}
+			if !strings.Contains(out, "putnami serve webapp") {
+				t.Errorf("init does not name putnami serve webapp next:\n%s", out)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"api", "web"}, `init creates one project, and "api web" name several`},
+		{[]string{"api", "--project", "web"}, `init was given two project names, "api" and --project "web"`},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			stubInitFrom(t, false, "")
+			if _, err := runInit(t, tc.args...); err == nil || !errors.Is(err, protocolcli.ErrUsage) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want a usage error with %q", err, tc.want)
+			}
+			assertNothingWritten(t, dir)
+		})
+	}
+}
+
+// A full template name declares its language without --extension, and a short
+// name names the template of that kind of the first language.
+func TestInitTemplateNameDeclaresItsLanguage(t *testing.T) {
+	spectest.Proves(t, initLanguageFeature, "init-takes-a-template", "a-template-name-declares-its-language")
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		template  string
+		extension string
+	}{
+		{"a full Go name", []string{"api", "--template", "go-server"}, "go-server", "@putnami/go"},
+		{"a short TypeScript name", []string{"api", "--template", "server"}, "typescript-server", "@putnami/typescript"},
+		{"a short name of the first language", []string{"--extension", "go", "api", "--template", "library"}, "go-library", "@putnami/go"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			calls := stubInitFrom(t, false, "")
+			var created []string
+			installInitTemplate = func(context.Context, string, *wsproto.Config, []string, string) error { return nil }
+			createInitProject = func(_ context.Context, _ string, _ *wsproto.Config, args []string, _ LifecycleEnv) error {
+				created = args
+				return nil
+			}
+			out, err := runInit(t, tc.args...)
+			if err != nil {
+				t.Fatalf("WorkspaceInit: %v\n%s", err, out)
+			}
+			if want := []string{"api", "--template", tc.template}; !slices.Equal(created, want) {
+				t.Errorf("created %v, want %v", created, want)
+			}
+			if want := []string{tc.extension}; !slices.Equal(calls.installed, want) {
+				t.Errorf("installed %v, want %v", calls.installed, want)
+			}
+		})
 	}
 }

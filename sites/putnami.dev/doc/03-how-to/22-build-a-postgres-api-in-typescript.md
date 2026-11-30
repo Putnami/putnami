@@ -17,10 +17,10 @@ Steps 2 to 5 are the persistence quick start of `@putnami/database`: a table, it
 
 ```bash
 mkdir shop && cd shop
-putnami init --project api
+putnami init api --template server
 ```
 
-The `typescript-server` template, the TypeScript default, creates the project in `api/`: `src/main.ts` composes the application, `src/api/` holds one file per route, and `test/api.test.ts` tests them. `putnami serve api` runs it.
+The `typescript-server` template creates the project in `api/`: `src/main.ts` composes the application, `src/api/` holds one file per route, and `test/api.test.ts` tests them. `putnami serve api` runs it.
 
 ### 2) Add the database package
 

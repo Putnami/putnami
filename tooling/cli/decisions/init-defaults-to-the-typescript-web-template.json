@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "init-defaults-to-the-typescript-web-template",
+  "statement": "putnami init <project> renders typescript-web for TypeScript, go-server and python-server for Go and Python; --template names another template by full or short name. Replaces init-defaults-to-a-server-template",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0086-init-declares-the-languages-a-repository-holds.md",
+  "reviewOnly": true
+}

@@ -19,7 +19,8 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
-            "the-footer-starts-with-the-path-line-only-when-the-command-is-not-reachable"
+            "the-footer-starts-with-the-path-line-only-when-the-command-is-not-reachable",
+            "the-footer-names-the-commands-of-the-block"
           ]
         }
       },
@@ -50,6 +51,20 @@
             "the-smoke-runs-the-documented-block-then-the-checks-and-the-go-path",
             "a-candidate-channel-is-selected-through-the-environment",
             "the-smoke-fails-under-the-leg-that-broke"
+          ]
+        }
+      },
+      {
+        "id": "first-use-smoke-budget",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-smoke-times-each-step-of-the-block",
+            "the-smoke-fails-a-block-over-its-budget"
           ]
         }
       },
@@ -124,6 +139,21 @@
           "checks": [
             "a-no-state-subcommand-runs-no-bootstrap",
             "every-other-command-keeps-the-bootstrap"
+          ]
+        }
+      },
+      {
+        "id": "an-empty-workspace-names-its-first-project",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "bare-init-names-a-project-and-serve",
+            "a-run-over-a-workspace-without-projects-names-projects-create",
+            "init-prints-no-install-line-before-its-project"
           ]
         }
       }

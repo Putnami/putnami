@@ -233,7 +233,8 @@ func (e LifecycleEnv) fetchBeforeRepositoryCode(ctx context.Context, wsRoot stri
 // A workspace where no extension provides "workspace-install", and every
 // extension it needs loaded, has nothing to install: DepsInstall succeeds and
 // prints one line saying so, unless ctx marks an implicit install
-// (shared.WithImplicitInstall). When an extension did not load, the runner
+// (shared.WithImplicitInstall); so does a workspace whose projects match no
+// install job. When an extension did not load, the runner
 // fails the run instead, since that extension may have been the provider.
 func DepsInstall(ctx context.Context, wsRoot string, cfg *wsproto.Config, filterTag, excludeTag string, env LifecycleEnv) error {
 	if err := env.fetchBeforeRepositoryCode(ctx, wsRoot, cfg, filterTag, excludeTag); err != nil {
@@ -261,7 +262,11 @@ func DepsInstall(ctx context.Context, wsRoot string, cfg *wsproto.Config, filter
 		}
 		return nil
 	case WorkspaceJobNoMatches:
-		iox.Fprintln(env.out(), "  No jobs matched for deps install.")
+		// No project needs an install yet, as in a workspace init just created.
+		// An implicit install stays silent here too.
+		if !shared.IsImplicitInstall(ctx) {
+			iox.Fprintln(env.out(), "  No jobs matched for deps install.")
+		}
 		return nil
 	case WorkspaceJobFailed:
 		return fmt.Errorf("deps install failed")

@@ -153,7 +153,7 @@ describe('public install to serve golden path', () => {
   const commands = [
     'curl -fsSL https://putnami.dev/install.sh | bash',
     'export PATH="$HOME/.putnami/bin:$PATH"',
-    'putnami init --project webapp --extension ts --template typescript-web',
+    'putnami init webapp',
     'putnami serve webapp',
   ].join('\n');
 
@@ -175,8 +175,6 @@ describe('public install to serve golden path', () => {
     }
     expect(gettingStarted).toContain('~/.putnami/toolchains/bun/bun-<version>/');
     expect(gettingStarted).toContain('https://npm.putnami.dev');
-    expect(gettingStarted).toContain('.npmrc');
-    expect(gettingStarted).toContain('This guarantee is deliberately narrow');
   });
 
   it('shows the same init and serve argv in the homepage and web-app guide', () => {

@@ -13,6 +13,10 @@
 #   putnami serve api                           / answers 200
 #   putnami lint,test,build api                 exit status 0
 #
+# The block must reach a served starter within the first-use budget, five
+# minutes by default: the smoke prints how long the installer, init and serve
+# each took, and fails past the budget.
+#
 # Everything Putnami installs for itself must be under the Putnami home
 # (~/.putnami): the smoke fails when ~/.bun exists, when a toolchain is missing
 # under ~/.putnami/toolchains, or when a workspace holds a copy of Go.
@@ -35,6 +39,8 @@
 #   SMOKE_INSTALL_URL      installer URL that replaces the documented one in the
 #                          block (default: unset, the block runs unchanged)
 #   SMOKE_STARTUP_TIMEOUT  seconds to wait for each server's ready event (default 900)
+#   SMOKE_FIRST_USE_BUDGET seconds the block may take until its starter answers
+#                          (default 300)
 #   SMOKE_FIRST_USE_MODE   image | host (default image)
 #   SMOKE_FIRST_USE_PAGE   page the block is read from (default: the
 #                          getting-started page of this repository)
@@ -77,6 +83,7 @@ base="${PUTNAMI_REGISTRY_URL:-$default_registry}"
 base="${base%/}"
 installer_url="${SMOKE_INSTALL_URL:-}"
 startup_timeout="${SMOKE_STARTUP_TIMEOUT:-900}"
+first_use_budget="${SMOKE_FIRST_USE_BUDGET:-300}"
 mode="${SMOKE_FIRST_USE_MODE:-image}"
 base_image="${SMOKE_FIRST_USE_IMAGE:-ubuntu:24.04}"
 host_path="${SMOKE_FIRST_USE_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
@@ -102,6 +109,9 @@ remove_tree() {
 
 case "$startup_timeout" in
   '' | *[!0-9]*) fail "SMOKE_STARTUP_TIMEOUT must be a non-negative integer, got '${startup_timeout}'" ;;
+esac
+case "$first_use_budget" in
+  '' | *[!0-9]*) fail "SMOKE_FIRST_USE_BUDGET must be a non-negative integer, got '${first_use_budget}'" ;;
 esac
 case "$mode" in
   image | host) ;;
@@ -171,6 +181,7 @@ if [ -z "$inside" ]; then
       SMOKE_FIRST_USE_INSIDE=host \
       SMOKE_FIRST_USE_PAGE="$outer_workdir/page.md" \
       SMOKE_STARTUP_TIMEOUT="$startup_timeout" \
+      SMOKE_FIRST_USE_BUDGET="$first_use_budget" \
       SMOKE_INSTALL_URL="$installer_url" \
       PUTNAMI_REGISTRY_URL="$base" \
       "${BASH:-bash}" "$script_file" "$channel"
@@ -205,6 +216,7 @@ EOF
     -e SMOKE_FIRST_USE_INSIDE=image \
     -e SMOKE_FIRST_USE_PAGE=/smoke/page.md \
     -e SMOKE_STARTUP_TIMEOUT="$startup_timeout" \
+    -e SMOKE_FIRST_USE_BUDGET="$first_use_budget" \
     -e SMOKE_INSTALL_URL="$installer_url" \
     -e PUTNAMI_REGISTRY_URL="$base" \
     "$image_id" bash /smoke/smoke-first-use.sh "$channel"
@@ -330,12 +342,24 @@ fi
 # order, so "port" comes before "type" on the line: select the ready line first,
 # then read its port.
 ready_port=""
+installer_done_at=""
+init_done_at=""
 wait_for_ready() {
   leg="$1"
   log="$2"
   ready_port=""
   deadline=$((SECONDS + startup_timeout))
   while [ -z "$ready_port" ]; do
+    # The block leg notes when the installer and init finished: the line each
+    # prints last. A mark the output does not carry stays unknown.
+    if [ "$leg" = "block" ]; then
+      if [ -z "$installer_done_at" ] && grep -Fq "GitHub: github.com/putnami/putnami" "$log"; then
+        installer_done_at=$SECONDS
+      fi
+      if [ -z "$init_done_at" ] && grep -Fq "Workspace ready" "$log"; then
+        init_done_at=$SECONDS
+      fi
+    fi
     ready_port="$(sed -n '/"type":"ready"/s/.*"port":\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)"
     if [ -n "$ready_port" ]; then
       return 0
@@ -506,6 +530,7 @@ block_log="$workdir/block.log"
 : >"$block_log"
 echo "smoke: running the documented block from ${first_use_dir}:"
 printf '%s\n' "$block" | sed 's/^/smoke:   /'
+block_started_at=$SECONDS
 set -m
 (
   cd "$first_use_dir"
@@ -520,6 +545,29 @@ if ! command -v "$HOME/.putnami/bin/putnami" >/dev/null 2>&1; then
 fi
 # shellcheck disable=SC2086 # starter_pages is a list of paths.
 require_pages pages "$block_log" $starter_pages
+block_seconds=$((SECONDS - block_started_at))
+
+# ── Leg: budget ──────────────────────────────────────────────────────────────
+#
+# Each step is measured from the end of the one before; a step whose end the
+# output does not mark is reported as unknown and folded into the next one.
+step_from=$block_started_at
+step_line() {
+  if [ -n "$2" ]; then
+    echo "smoke: ${1} took $(($2 - step_from))s"
+    step_from=$2
+  else
+    echo "smoke: ${1} took an unknown time; the next step counts it"
+  fi
+}
+step_line installer "$installer_done_at"
+step_line init "$init_done_at"
+step_line "serve until every page answered" "$SECONDS"
+echo "smoke: the block took ${block_seconds}s until its starter answered; the budget is ${first_use_budget}s"
+if [ "$block_seconds" -gt "$first_use_budget" ]; then
+  fail_with_log "budget leg: the block took ${block_seconds}s until its starter answered, over the ${first_use_budget}s budget" "$block_log"
+fi
+
 require_stop stop "$block_log"
 echo "smoke: the documented block installed, initialized and served ${project}; the starter stopped cleanly"
 
@@ -605,7 +653,9 @@ installed_under_home() {
 case " ${held} " in
   *" bun "*) ;;
   *)
-    installed_under_home "bun/bun-*/bin/bun" ||
+    # The vendor's archive layout (bun-<target>/bun), or bin/bun: the
+    # TypeScript extension runs either.
+    installed_under_home "bun/bun-*/bun-*/bun" || installed_under_home "bun/bun-*/bin/bun" ||
       fail "home leg: no Bun under ${putnami_home}/toolchains/bun after the TypeScript path ran without one on PATH"
     ;;
 esac

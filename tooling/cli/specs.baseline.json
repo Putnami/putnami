@@ -137,6 +137,8 @@
     "cli/extension-dependencies#what-satisfies-a-dependency",
     "cli/first-use-path#a-fresh-worktree-restores-generated-clients",
     "cli/first-use-path#a-subcommand-that-reads-no-workspace-state-skips-the-bootstrap",
+    "cli/first-use-path#an-empty-workspace-names-its-first-project",
+    "cli/first-use-path#first-use-smoke-budget",
     "cli/first-use-path#first-use-smoke-legs",
     "cli/first-use-path#first-use-smoke-machine",
     "cli/first-use-path#first-use-smoke-stop",

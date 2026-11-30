@@ -72,13 +72,14 @@ var starterNPMRegistries = map[string]json.RawMessage{
 // the template --project renders by default, the templates --template may
 // name instead, and the registries their dependencies install from. Which
 // template greets a new user is init's choice, not language knowledge, so it
-// lives here. A server is the default of every language: an API is what a new
-// workspace most often starts with (decision init-defaults-to-a-server-template).
+// lives here. TypeScript greets with its web application, which a new user
+// sees answer in a browser; Go and Python with their server (decision
+// init-defaults-to-the-typescript-web-template).
 // TestInitStartersNameTheirExtension holds each one to its language's extension
 // and templates.
 var initStarters = map[string]initExtensionConfig{
-	"typescript": {packageName: "@putnami/typescript", template: "typescript-server",
-		templates: []string{"typescript-server", "typescript-web", "typescript-library"}, registries: starterNPMRegistries},
+	"typescript": {packageName: "@putnami/typescript", template: "typescript-web",
+		templates: []string{"typescript-web", "typescript-server", "typescript-library"}, registries: starterNPMRegistries},
 	"go":     {packageName: "@putnami/go", template: "go-server", templates: []string{"go-server", "go-library"}},
 	"python": {packageName: "@putnami/python", template: "python-server", templates: []string{"python-server", "python-library"}},
 }
@@ -97,13 +98,17 @@ func initTemplateHelp() string {
 		starter := initStarters[name]
 		parts[i] = name + ": " + starter.template + " (default), " + strings.Join(starter.templates[1:], ", ")
 	}
-	return "With --project, the template of that project instead of the language's default; " + strings.Join(parts, "; ")
+	return "The template of the project init creates, instead of the language's default; a short name such as web or library names the template of that kind, and a full name declares its language without --extension; " + strings.Join(parts, "; ")
 }
 
 // withInitTemplate is the starter with template in place of its default. A
 // template the starter does not offer is a usage error that lists the ones it
 // does.
 func withInitTemplate(starter initExtensionConfig, language, template string) (initExtensionConfig, error) {
+	// A short name, such as web, names the language's template of that kind.
+	if short := language + "-" + template; !slices.Contains(starter.templates, template) && slices.Contains(starter.templates, short) {
+		template = short
+	}
 	if !slices.Contains(starter.templates, template) {
 		for name, other := range initStarters {
 			if slices.Contains(other.templates, template) {
@@ -115,6 +120,18 @@ func withInitTemplate(starter initExtensionConfig, language, template string) (i
 	}
 	starter.template = template
 	return starter, nil
+}
+
+// initTemplateLanguage is the language init declares without --extension: the
+// language whose starter ships the template --template names in full, such as
+// go for go-server, else the default language.
+func initTemplateLanguage(template string) string {
+	for name, starter := range initStarters {
+		if slices.Contains(starter.templates, template) {
+			return name
+		}
+	}
+	return initDefaultLanguage
 }
 
 // findInitLanguage returns the language of the index a --extension item names:

@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -840,10 +841,20 @@ func nextLines(output string) []string {
 	return lines
 }
 
+// firstUseNext is what the footer names after its PATH line: the commands of
+// the getting-started block that follow the block's own PATH line.
+var firstUseNext = []string{
+	"putnami init webapp",
+	"putnami serve webapp",
+}
+
 // A shell that cannot reach the command reads the PATH line as its first next
-// step; a shell that already reaches it reads no PATH line at all.
+// step; a shell that already reaches it reads no PATH line at all. Either way
+// the footer then names the commands of the getting-started block, not a bare
+// `putnami init`, whose workspace holds no project to serve.
 func TestInstallFooterStartsWithThePathLineOnlyWhenTheCommandIsNotReachable(t *testing.T) {
 	spectest.Proves(t, "cli/first-use-path", "pasted-block-reaches-the-command", "the-footer-starts-with-the-path-line-only-when-the-command-is-not-reachable")
+	spectest.Proves(t, "cli/first-use-path", "pasted-block-reaches-the-command", "the-footer-names-the-commands-of-the-block")
 	requireBash(t)
 	server, _ := defaultRegistry(t)
 
@@ -854,8 +865,8 @@ func TestInstallFooterStartsWithThePathLineOnlyWhenTheCommandIsNotReachable(t *t
 	}
 	exportLine := fmt.Sprintf("export PATH=\"%s:$PATH\"", unreachable.installDir)
 	next := nextLines(res.output)
-	if len(next) < 2 || next[0] != exportLine || next[1] != "putnami --help" {
-		t.Fatalf("Next: lines = %q, want %q then %q first:\n%s", next, exportLine, "putnami --help", res.output)
+	if want := append([]string{exportLine}, firstUseNext...); !slices.Equal(next, want) {
+		t.Fatalf("Next: lines = %q, want %q:\n%s", next, want, res.output)
 	}
 
 	reachable := newEnv(t).set("PUTNAMI_REGISTRY_URL", server.URL)
@@ -868,13 +879,13 @@ func TestInstallFooterStartsWithThePathLineOnlyWhenTheCommandIsNotReachable(t *t
 		t.Fatalf("install failed (exit %d):\n%s", res.exitCode, res.output)
 	}
 	next = nextLines(res.output)
-	if len(next) == 0 || next[0] != "putnami --help" {
-		t.Fatalf("Next: lines = %q, want %q first:\n%s", next, "putnami --help", res.output)
+	if !slices.Equal(next, firstUseNext) {
+		t.Fatalf("Next: lines = %q, want %q:\n%s", next, firstUseNext, res.output)
 	}
-	for _, line := range next {
-		if strings.Contains(line, "PATH") {
-			t.Fatalf("Next: gives a PATH line to a shell that already reaches the command: %q", line)
-		}
+	// init creates the workspace where it runs, so the footer says where to run
+	// it; the line sits past the commands, outside the Next: list.
+	if !strings.Contains(res.output, "\nRun them from an empty directory: init creates the workspace where it runs.\n") {
+		t.Fatalf("the footer does not say to run the commands from an empty directory:\n%s", res.output)
 	}
 }
 

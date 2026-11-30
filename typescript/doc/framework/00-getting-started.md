@@ -221,8 +221,9 @@ putnami deps install
 putnami serve web
 ```
 
-`putnami init --project <name>` also creates a first project from the
-`typescript-server` template; `putnami init --help` lists every template. The
+`putnami init <name>` also creates a first project from the `typescript-web`
+template, and `--template server` from `typescript-server`; `putnami init --help`
+lists every template. The
 daily loop:
 
 ```bash

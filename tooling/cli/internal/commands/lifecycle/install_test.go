@@ -462,3 +462,27 @@ func TestInstall_AFailedInstallRecordsNoInstallMarker(t *testing.T) {
 		t.Errorf("install marker after failed installs = %v, %v, want none", st, err)
 	}
 }
+
+// A workspace whose projects match no install job, as the one init creates
+// before its project, has nothing to install: an explicit deps install says so
+// once, and the install init or the bootstrap runs for the user says nothing.
+func TestDepsInstall_NoMatchingJobIsSilentWhenImplicit(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "an-empty-workspace-names-its-first-project", "init-prints-no-install-line-before-its-project")
+	hometest.Temp(t)
+	dir := t.TempDir()
+	writeWorkspaceWithoutExtensions(t, dir)
+
+	var explicit, implicit strings.Builder
+	if err := DepsInstall(context.Background(), dir, wsproto.Load(dir), "", "", installTestEnv(&explicit, WorkspaceJobNoMatches)); err != nil {
+		t.Fatalf("explicit DepsInstall = %v", err)
+	}
+	if want := "  No jobs matched for deps install.\n"; explicit.String() != want {
+		t.Errorf("explicit deps install printed %q, want %q", explicit.String(), want)
+	}
+	if err := DepsInstall(shared.WithImplicitInstall(context.Background()), dir, wsproto.Load(dir), "", "", installTestEnv(&implicit, WorkspaceJobNoMatches)); err != nil {
+		t.Fatalf("implicit DepsInstall = %v", err)
+	}
+	if implicit.String() != "" {
+		t.Errorf("implicit deps install printed %q, want nothing", implicit.String())
+	}
+}

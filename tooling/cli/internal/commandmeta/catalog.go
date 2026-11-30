@@ -367,6 +367,10 @@ type Command struct {
 	DetailFrom string
 	// StructuredOutput reports whether this exact path emits --output=json|jsonl.
 	StructuredOutput bool
+	// OwnsPositional marks a root whose first bare argument is its own
+	// positional although it emits no structured output: `putnami init webapp`
+	// names the project. See PositionalLeaf.
+	OwnsPositional bool
 	// Workspace states when the command needs a workspace root.
 	Workspace WorkspaceNeed
 	// Recovery marks a command that must stay reachable when the workspace
@@ -467,7 +471,9 @@ func IsStructuredRoot(name string) bool {
 
 // PositionalLeaf reports whether root is a structured command whose first bare
 // argument is its own positional rather than a subcommand: it declares
-// positionals, emits structured output, and no catalog path extends it.
+// positionals (its own or those of the entry it shares help with), emits
+// structured output or says it owns that argument, and no catalog path
+// extends it.
 //
 // The parser otherwise moves that argument into the subcommand slot, and the
 // invocation path becomes "<root> <argument>" — a path no catalog entry has — so
@@ -477,7 +483,10 @@ func IsStructuredRoot(name string) bool {
 // keep reading that argument as their subcommand, as their handlers expect.
 func PositionalLeaf(root string) bool {
 	command, ok := Lookup(root)
-	if !ok || command.Kind != KindStructured || !command.StructuredOutput || len(command.Positionals) == 0 {
+	if !ok || command.Kind != KindStructured || !(command.StructuredOutput || command.OwnsPositional) {
+		return false
+	}
+	if detail, ok := Detail(root); !ok || len(detail.Positionals) == 0 {
 		return false
 	}
 	for _, other := range catalog {

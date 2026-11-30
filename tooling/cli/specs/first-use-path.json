@@ -16,9 +16,8 @@
     {
       "id": "pasted-block-reaches-the-command",
       "text": [
-        "The documented block is the installer line, export PATH=\"$HOME/.putnami/bin:$PATH\", putnami init --project webapp --extension ts --template typescript-web and putnami serve webapp.",
-        "When the shell that ran install.sh cannot reach putnami, the installer's footer prints the export PATH line for its install directory as the first line under Next, before putnami --help.",
-        "When that shell reaches putnami, the footer prints no PATH line."
+        "The documented block is the installer line, export PATH=\"$HOME/.putnami/bin:$PATH\", putnami init webapp and putnami serve webapp.",
+        "The installer's footer prints, under Next, the export PATH line for its install directory only when the shell cannot reach putnami, then the block's commands after its PATH line, in order."
       ]
     },
     {
@@ -39,6 +38,13 @@
         "It fails when ~/.bun exists, when Bun or Go is missing under the Putnami home, or when a workspace holds a copy of Go.",
         "A channel other than latest is passed as PUTNAMI_VERSION.",
         "Every failure names its leg and exits non-zero."
+      ]
+    },
+    {
+      "id": "first-use-smoke-budget",
+      "text": [
+        "The smoke reports how long the installer, init and serve each took in the block, and the time from the start of the block until every page of the starter answered.",
+        "It fails under the budget leg when that time exceeds SMOKE_FIRST_USE_BUDGET seconds, 300 by default."
       ]
     },
     {
@@ -76,6 +82,14 @@
       "text": [
         "A command-group subcommand that declares workspaceState none runs without the implicit first-use install and without the generated-client restore, even in a fresh worktree.",
         "Every other command keeps the bootstrap."
+      ]
+    },
+    {
+      "id": "an-empty-workspace-names-its-first-project",
+      "text": [
+        "A bare putnami init in a directory with no marker names next putnami projects create of the default template and putnami serve of that project.",
+        "A job command over a workspace without projects fails and names putnami projects create on stderr.",
+        "Init's first install, before its project exists, is implicit and prints no install line."
       ]
     }
   ],

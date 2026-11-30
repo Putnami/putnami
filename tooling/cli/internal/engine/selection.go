@@ -276,6 +276,11 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 		// output format — the channel every other engine failure already uses.
 		iox.Fprintf(os.Stderr, "putnami: no project matched %s; the workspace resolved %d project(s)\n",
 			describeProjectSelection(req.Global), len(ws.Projects))
+		// A workspace that holds no project yet is where a bare `putnami init`
+		// leaves a new user: name the command that adds the first one.
+		if len(ws.Projects) == 0 {
+			iox.Fprintln(os.Stderr, "putnami: this workspace holds no project yet; add one with putnami projects create <name> --template <template>; putnami init --help names the templates of each language")
+		}
 		return nil, ExitUsage
 	}
 	if autoNote.enabled {

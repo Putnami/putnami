@@ -31,10 +31,9 @@
     {
       "id": "init-takes-a-template",
       "text": [
-        "putnami init --project <name> --template <template> renders that template of the first --extension language instead of its default, such as typescript-web or go-library.",
-        "A template the language does not ship, --template without --project, and --template with --from are usage errors raised before anything is written.",
-        "putnami init --help lists the templates of each language that ships a starter, its default first.",
-        "A library project's next step names no putnami serve."
+        "--template renders that template instead of the default: a full name such as go-server, which declares its language without --extension, or a short name such as server, of the first language.",
+        "A template the language does not ship, --template without a project, and --template with --from are usage errors raised before anything is written.",
+        "init --help lists each starter's templates, default first; a library names no putnami serve."
       ]
     },
     {
@@ -47,7 +46,8 @@
     {
       "id": "project-needs-a-starter",
       "text": [
-        "--project renders the starter of the first language of --extension: typescript-server, go-server or python-server.",
+        "putnami init <project>, as --project <project>, renders the starter of the first language: typescript-web, go-server or python-server.",
+        "A second name, or a name other than --project's, is a usage error.",
         "A first language without a starter is a usage error, raised before anything is written, that names the languages that have one."
       ]
     },

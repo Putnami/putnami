@@ -77,7 +77,10 @@ dependencies need: `typescript-server` with the `@putnami` npm scope,
 template, and `--template <name>` renders another template of the same
 language, such as `typescript-web` (decision
 `init-defaults-to-a-server-template`, 2026-11-22, which replaced the
-`typescript-web` default). Which template greets a new user is a product
+`typescript-web` default). Amended 2026-11-30: TypeScript's default is
+`typescript-web` again, the demo a new user sees answer in a browser, and
+`init <project>` names the project as `--project` does (decision
+`init-defaults-to-the-typescript-web-template`). Which template greets a new user is a product
 choice of `init`, not language knowledge, so the starters stay in the CLI,
 keyed by language. The drift test checks that each starter's template exists
 next to its language extension and that the template manifest names that
