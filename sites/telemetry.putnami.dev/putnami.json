@@ -43,9 +43,6 @@
         "specs": "enforce"
       }
     },
-    "@putnami/cloud:publish-migration": {
-      "namespace": "putnami"
-    },
     "@putnami/cloud:publish-config": {
       "namespace": "putnami"
     }

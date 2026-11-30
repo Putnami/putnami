@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	diag "go.putnami.dev/protocol/diagnostic"
@@ -18,6 +19,19 @@ import (
 )
 
 const hostRPCWorkspaceProbe = "host-rpc-workspace-probe"
+
+// writeProbeExecutable writes content as an executable at path while this
+// process holds off its forks: a child that a parallel test forks meanwhile
+// would inherit the descriptor until it execs, and Linux refuses to start a
+// program that a process holds open for writing (ETXTBSY).
+func writeProbeExecutable(t *testing.T, path, content string) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // probeFixtureExtension is a user-scope extension whose workspace probe is a
 // shell script: it marks every directory that holds marker, and its probe
@@ -31,9 +45,7 @@ func probeFixtureExtension(t *testing.T, name, marker, answer string) *extension
 		script += "cat <<'EOF'\n" + answer + "\nEOF\n"
 	}
 	executable := filepath.Join(t.TempDir(), "probe")
-	if err := os.WriteFile(executable, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeProbeExecutable(t, executable, script)
 	return &extension.ExtensionDescription{
 		Name:              name,
 		Path:              filepath.Dir(executable),
@@ -199,9 +211,7 @@ func TestHostRPC_WorkspaceProbeAsksAboutTheCallersDirectoryItself(t *testing.T) 
 	script := "#!/bin/sh\ncase \"$(cat)\" in *'\"paths\":[\".\"]'*) exec " + module.RuntimeExecutable + " </dev/null ;; esac\n" +
 		"echo 'the request names no root candidate' >&2\nexit 4\n"
 	gate := filepath.Join(t.TempDir(), "probe")
-	if err := os.WriteFile(gate, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeProbeExecutable(t, gate, script)
 	module.RuntimeExecutable = gate
 	result, err := dialHostRPC(t, userScopeProbeBinding(t, callerDir, module)).WorkspaceProbe(t.Context())
 	if err != nil {
