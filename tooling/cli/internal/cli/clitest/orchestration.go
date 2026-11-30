@@ -114,6 +114,7 @@ func UnsetHostRunEnvironment(t *testing.T) {
 	// sends usage telemetry.
 	t.Setenv(machineproc.Env, "off")
 	t.Setenv(TelemetryOffEnv, "1")
+	t.Setenv(TelemetryEndpointEnv, RefusingEndpoint)
 }
 
 // RunCounts drives one invocation of the real CLI in the workspace at wsRoot

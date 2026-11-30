@@ -18,8 +18,10 @@ import (
 // helper build they are copies of once every test ran.
 func TestMain(m *testing.M) {
 	// No CLI a test runs in process records or sends usage telemetry, nor
-	// prints its notice.
+	// prints its notice; the endpoint refuses, so even a home whose
+	// configuration turns telemetry on reaches no receiver.
 	os.Setenv("DO_NOT_TRACK", "1")
+	os.Setenv("PUTNAMI_TELEMETRY_ENDPOINT", "http://127.0.0.1:1")
 	// No test starts the host's CLI to resolve a registry credential.
 	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }
 	os.Unsetenv(extension.PrivatePutRegistryURLEnv)
