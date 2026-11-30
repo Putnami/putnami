@@ -51,6 +51,13 @@ describe.skipIf(!available)('scheduled job across two replicas (live)', () => {
 
   beforeAll(async () => {
     if (dockerAvailable) await ensurePostgresContainer('sql-test');
+    // ensurePostgresContainer probes through the `sql-test` datasource, which
+    // conf/.env.test.yaml tunes with maxLifetime 5, and leaves its pool open, as
+    // may an earlier suite in this process. `scheduling` reaches the same
+    // database with the default tuning, and a shared physical pool takes one
+    // tuning: end those pools so the binding below opens its own.
+    await closeAllDatabases();
+    setPrimaryDatasource(undefined);
     previousOverride = setDatabaseBindingOverride(BINDING);
     setRootLogger(new MemoryLogger());
   }, POSTGRES_SETUP_TIMEOUT_MS);
