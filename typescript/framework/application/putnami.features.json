@@ -27,6 +27,15 @@
           }
         },
         {
+          "id": "build-config-guard",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-project-without-the-cli-asserts-its-config-definitions-at-start"]
+          }
+        },
+        {
           "id": "build-only-generation",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

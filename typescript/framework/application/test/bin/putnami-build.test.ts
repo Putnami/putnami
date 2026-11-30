@@ -181,7 +181,7 @@ describe('putnami-build', () => {
     expect(first.exitCode).toBe(0);
     const fresh = readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8');
     expect(fresh).toContain('assertRegisteredConfigDefinitions([]);');
-    expect(first.stderr).toContain('no capability manifest without the CLI');
+    expect(first.stderr).toContain('0 config definition(s) asserted at start');
     expect(first.stderr).not.toContain('removed .gen/version.json');
 
     // The stamp a CLI build writes: with it, the generate hook would publish a
@@ -201,6 +201,48 @@ describe('putnami-build', () => {
     expect(existsSync(join(project, '.gen', 'schema', 'capabilities.json'))).toBe(false);
     expect(readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8')).toBe(fresh);
   });
+
+  specTest(
+    'asserts at start the config definitions the generate step registered, as the CLI build does',
+    {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'build-config-guard',
+      check: 'a-project-without-the-cli-asserts-its-config-definitions-at-start',
+    },
+    async () => {
+      const project = makeServer(root);
+      // A definition registered only while the generate step runs: the
+      // executable does not register it, so its start guard must refuse it.
+      writeFileSync(
+        join(project, 'src', 'main.ts'),
+        "import { application, api, http } from '@putnami/application';\n" +
+          "import { Config, configToken, Optional } from '@putnami/runtime';\n" +
+          "if (process.env.REGISTER_GREETING === '1') configToken(Config('greeting', { text: Optional(String) }));\n" +
+          'export const app = () => application().use(http()).use(api());\n',
+      );
+      const result = run([], project, { REGISTER_GREETING: '1' });
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toContain('1 config definition(s) asserted at start');
+      expect(readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8')).toContain(
+        'assertRegisteredConfigDefinitions(["greeting"]);',
+      );
+
+      const binary = join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`);
+      const server = Bun.spawn([binary], {
+        cwd: root,
+        env: childEnv({ PORT: String(await freePort()), NODE_ENV: 'production' }),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      const timer = setTimeout(() => server.kill(), 30_000);
+      const exitCode = await server.exited;
+      clearTimeout(timer);
+      const output = `${await new Response(server.stdout).text()}${await new Response(server.stderr).text()}`;
+      expect(exitCode).not.toBe(0);
+      expect(output).toContain('capability manifest config definitions were not activated');
+      expect(output).toContain('greeting');
+    },
+  );
 
   specTest(
     'fails a type error with the compiler diagnostic before it compiles, and builds once it is fixed',

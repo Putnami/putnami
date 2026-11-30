@@ -63,6 +63,10 @@
       ]
     },
     {
+      "id": "build-config-guard",
+      "text": "Without the CLI's build stamp, the generate step writes the config definition paths the capability manifest declares from the project's plugin tree and config registry, and the putnami-build binary's start guard asserts them: it refuses to start on the same missing one as the binary putnami build compiles. A definition the CLI merges from a dependency's capability manifest is not asserted."
+    },
+    {
       "id": "capability-publication",
       "text": "build() invalidates the capability manifest before generation and writes it only after generation succeeds, so a failed build leaves no manifest that appears to describe it."
     },

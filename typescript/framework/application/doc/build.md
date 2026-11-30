@@ -80,21 +80,23 @@ byte-identical. Bun's bundle names each module by its path relative to the
 directory the compile runs from, so another output directory changes those
 comments, not the code.
 
-The activation is the one difference. `putnami build` reads the generated
+The activation comes from another source. `putnami build` reads the generated
 server modules and the config definitions from the capability manifest,
 `.gen/schema/capabilities.json`, which `@putnami/application` publishes only
 from the CLI's build stamp, `.gen/version.json`. `putnami-build` writes no
 stamp, and removes one a previous `putnami build` left in `.gen`: that stamp
 describes the tree of that build, and the generate hooks would publish a
 manifest from it. So a build without the CLI publishes no manifest, whatever
-ran before it in the same `.gen`. The entry registers the server modules the
-generate step exported, which are the ones the CLI's manifest names, and its
-start guard asserts no config definition; the command prints a line that says
-so. For a project whose manifest declares config definitions (`03-web`
-declares `analytics`), the two entries differ in that one list, and so do the
-two executables. The Bun-only executable then skips that start check: where
-the CLI's executable refuses to start when a declared config definition is not
-registered, it starts, and the missing definition fails at its first use.
+ran before it in the same `.gen`. In its place, the generate step writes the
+paths of the config definitions the manifest would declare to
+`.gen/config-definitions.json`, collected at the same point and by the same
+walk. The entry registers the server modules the generate step exported,
+which are the ones the CLI's manifest names, and its start guard asserts those
+config definitions: like the CLI's executable, the Bun-only executable refuses
+to start when one of them is not registered. The command prints how many it
+asserts. These are the definitions of the project's own plugin tree and config
+registry: a definition the CLI merges from a dependency's capability manifest
+is not asserted unless the project registers it too.
 
 The image is the one `putnami package --docker` assembles: the pinned
 `gcr.io/distroless/cc-debian12:nonroot` base, the executable at

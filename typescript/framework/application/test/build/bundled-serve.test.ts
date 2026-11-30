@@ -9,6 +9,12 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import {
+  CONFIG_DEFINITIONS_PATH,
+  readConfigDefinitionPaths,
+  removeConfigDefinitionPaths,
+  writeConfigDefinitionPaths,
+} from '../../src/build/config-definitions';
+import {
   activationFromGenerate,
   embeddedConfigFiles,
   isImportableServerLoader,
@@ -118,7 +124,7 @@ describe('bundled serve entry', () => {
     expect([...embeddedConfigFiles(project).keys()].sort()).toEqual(['', 'staging']);
   });
 
-  it('activates the server loaders the generate step exported, and asserts no config definition', () => {
+  it('activates the server loaders the generate step exported, and asserts no config definition without a file', () => {
     const activation = activationFromGenerate(project, {
       'api-loader': join(project, '.gen/src/api/.api.gen.ts'),
       'react-client-loader': '.gen/src/app/.react-client.gen.tsx',
@@ -133,6 +139,18 @@ describe('bundled serve entry', () => {
       ],
       configPaths: [],
     });
+  });
+
+  it('asserts the config definitions the generate step wrote, and refuses a malformed file', () => {
+    writeConfigDefinitionPaths(project, ['b.path', 'a.path', 'b.path']);
+    expect(readFileSync(join(project, CONFIG_DEFINITIONS_PATH), 'utf8')).toBe('[\n  "a.path",\n  "b.path"\n]\n');
+    expect(activationFromGenerate(project, {}).configPaths).toEqual(['a.path', 'b.path']);
+    for (const text of ['{', '{"a":1}', '[""]', '[1]']) {
+      writeFileSync(join(project, CONFIG_DEFINITIONS_PATH), text);
+      expect(() => readConfigDefinitionPaths(project)).toThrow(/invalid config definitions/);
+    }
+    removeConfigDefinitionPaths(project);
+    expect(readConfigDefinitionPaths(project)).toEqual([]);
   });
 
   it('treats only a non-client *-loader module as a server loader', () => {

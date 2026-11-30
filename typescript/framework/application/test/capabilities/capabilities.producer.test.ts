@@ -8,6 +8,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import { application } from '../../src/application';
 import { runGenerate, runPostGenerate } from '../../src/application/app-build';
 import type { Plugin } from '../../src/application/module.types';
+import { CONFIG_DEFINITIONS_PATH, readConfigDefinitionPaths } from '../../src/build/config-definitions';
 import {
   type CapabilitiesProducerOptions,
   createCapabilitiesProducer,
@@ -241,6 +242,26 @@ describe('capabilities producer', () => {
 
     await expect(producer.postGenerate?.(app, {})).rejects.toThrow(/duplicate config path "duplicate\.path"/);
     expect(existsSync(finalPath)).toBe(false);
+  });
+
+  it('writes the config definition paths alone without a stamp, and removes them when a stamp publishes', async () => {
+    const root = projectRoot('unstamped-config');
+    const contributed = Config('unstamped.zeta', { value: String });
+    const registered = Config('unstamped.alpha', { value: String });
+    const plugin: Plugin & ConfigContributor = { configDefinitions: () => [contributed] };
+    const app = application().use(plugin);
+    const unstamped = createCapabilitiesProducer({
+      projectRoot: root,
+      registeredConfigDefinitions: () => [registered, contributed],
+    });
+    expect(await unstamped.postGenerate?.(app, {})).toEqual({});
+    expect(existsSync(manifestPath(root))).toBe(false);
+    expect(readConfigDefinitionPaths(root)).toEqual(['unstamped.alpha', 'unstamped.zeta']);
+
+    const stamped = sourceBoundProducer(root, 'unstamped-config', { registeredConfigDefinitions: () => [] });
+    await stamped.postGenerate?.(application(), {});
+    expect(existsSync(manifestPath(root))).toBe(true);
+    expect(existsSync(join(root, CONFIG_DEFINITIONS_PATH))).toBe(false);
   });
 
   it('omits static OpenAPI/proto inventory when the concrete artifact is missing', async () => {

@@ -24,6 +24,7 @@
     "typescript/api-contracts#typed-error-statuses",
     "typescript/api-contracts#websocket-wire-conformance",
     "typescript/application-lifecycle#bootstrap-guard",
+    "typescript/application-lifecycle#build-config-guard",
     "typescript/application-lifecycle#build-only-generation",
     "typescript/application-lifecycle#build-runner",
     "typescript/application-lifecycle#capability-publication",

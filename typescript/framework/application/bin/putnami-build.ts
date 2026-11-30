@@ -17,6 +17,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { activationFromGenerate, BUNDLED_SERVE_ENTRY, writeBundledServe } from '../src/build/bundled-serve';
+import { removeConfigDefinitionPaths } from '../src/build/config-definitions';
 import { compile, DEFAULT_IMAGE_PLATFORM, hostCompileTarget, imageCompileTarget } from '../src/build/compile';
 import { assertImageOutdir, writeImageContext } from '../src/build/image';
 import { resolveRuntime } from '../src/build/runtime';
@@ -148,6 +149,9 @@ async function main(): Promise<number> {
       rmSync(stamp, { force: true });
       log('removed .gen/version.json, the build stamp of a previous putnami build');
     }
+    // The config definitions are the ones this generate step writes, never a
+    // previous run's: a project whose Application is gone declares none.
+    removeConfigDefinitionPaths(projectRoot);
     // The generate hooks see the shell's environment, as under `putnami
     // build`; each production bundle and the compile set NODE_ENV themselves.
     const generated = await generate({
@@ -168,9 +172,7 @@ async function main(): Promise<number> {
       throw new Error('the project has no app entrypoint: package.json main, else src/main.ts');
     }
     log(`generated (${generated.hookCount} hook(s)), ${activation.loaders.length} module loader(s)`);
-    log(
-      'no capability manifest without the CLI: the executable registers the exported server modules, and its start guard asserts no config definition',
-    );
+    log(`${activation.configPaths.length} config definition(s) asserted at start`);
     // After the generate step and the bundled entry, so the check reads the
     // .gen sources this build wrote, never those of an earlier build; before
     // the compile, so a type error leaves no executable.

@@ -20,6 +20,7 @@ import { robustRemoveSync, robustRenameSync } from '@putnami/runtime/robustio';
 import { getCurrentProject, getProjectRoot, joinPath, relativePath } from '@putnami/utils';
 import type { Module } from '../application/module';
 import type { GenerateResult, Plugin } from '../application/module.types';
+import { removeConfigDefinitionPaths, writeConfigDefinitionPaths } from '../build/config-definitions';
 import { extractConfigBlock } from '../config/config-schema-extract';
 import { isHealthChecker, isReadinessChecker } from '../platform/checker';
 import { isDomainAccessContributor } from './domain-access';
@@ -189,11 +190,19 @@ function emitCapabilityManifest(
   // than silently leaving a stale manifest behind.
   const project = options.project ?? version.name ?? getCurrentProject().name;
   const schedulerPackages = options.capabilityPackages ?? version.capabilityPackages;
-  // Non-scheduler callers have no exact source state to bind. Match the Go
-  // producer by publishing nothing instead of inventing v2 provenance.
-  if (schedulerPackages === undefined) return undefined;
-
   const plugins = owner.getRoot().collectPlugins();
+  const registeredDefinitions = options.registeredConfigDefinitions?.() ?? getRegisteredConfigDefinitions();
+  // Non-scheduler callers have no exact source state to bind. Match the Go
+  // producer by publishing nothing instead of inventing v2 provenance. The
+  // config definition paths the manifest would carry are written alone, so a
+  // build without the CLI asserts the same definitions at start.
+  if (schedulerPackages === undefined) {
+    const paths: string[] = [];
+    walkConfigDefinitions(plugins, registeredDefinitions, (def) => paths.push(def.path));
+    writeConfigDefinitionPaths(projectRoot, paths);
+    return undefined;
+  }
+
   // Hosted CI can compile this framework with the previous scheduler while a
   // CLI rollout is in flight. That scheduler carries enough provenance for the
   // v1 activation contract but not enough to make v2 source-binding claims.
@@ -206,11 +215,7 @@ function emitCapabilityManifest(
   const migrations = collectMigrations(plugins, inventory);
   const generatedInventory = collectGeneratedCapabilities(generated, projectRoot, inventory);
   const staticInventory = collectStaticCapabilities(plugins, projectRoot, inventory);
-  const configDefinitions = collectConfig(
-    plugins,
-    inventory,
-    options.registeredConfigDefinitions?.() ?? getRegisteredConfigDefinitions(),
-  );
+  const configDefinitions = collectConfig(plugins, inventory, registeredDefinitions);
   const input: CapabilityManifestInput = {
     // The existing collectors use the frozen v1 structural types as an
     // internal runtime-validation projection. No v1 bytes are published.
@@ -816,18 +821,7 @@ function collectConfig(
   registeredDefinitions: RuntimeConfigDefinition[],
 ): ConfigDefinition[] {
   const defs: ConfigDefinition[] = [];
-  const seen = new Map<string, RuntimeConfigDefinition>();
-
-  const append = (def: RuntimeConfigDefinition, provenance: Provenance): void => {
-    const existing = seen.get(def.path);
-    if (existing) {
-      if (existing !== def) {
-        throw new Error(`duplicate config path ${JSON.stringify(def.path)} contributed by multiple sources`);
-      }
-      return;
-    }
-    seen.set(def.path, def);
-
+  walkConfigDefinitions(plugins, registeredDefinitions, (def, plugin) => {
     const block = extractConfigBlock(def);
     // Only top-level fields are modeled by the flat ConfigField shape, matching
     // the Go emitter; nested field trees are not flattened into the manifest.
@@ -836,7 +830,32 @@ function collectConfig(
       type: f.type || undefined,
       sensitive: f.sensitive ? true : undefined,
     }));
-    defs.push({ path: block.path, fields, provenance });
+    defs.push({ path: block.path, fields, provenance: frameworkProvenance(inventory, plugin) });
+  });
+  return defs;
+}
+
+/**
+ * Visit each config definition the manifest declares, once per path: the
+ * plugin tree's ConfigContributors first, then the registry. The visitor gets
+ * the contributing plugin, or none for a registered definition.
+ */
+function walkConfigDefinitions(
+  plugins: PluginEntry[],
+  registeredDefinitions: RuntimeConfigDefinition[],
+  visit: (def: RuntimeConfigDefinition, plugin?: Plugin) => void,
+): void {
+  const seen = new Map<string, RuntimeConfigDefinition>();
+  const append = (def: RuntimeConfigDefinition, plugin?: Plugin): void => {
+    const existing = seen.get(def.path);
+    if (existing) {
+      if (existing !== def) {
+        throw new Error(`duplicate config path ${JSON.stringify(def.path)} contributed by multiple sources`);
+      }
+      return;
+    }
+    seen.set(def.path, def);
+    visit(def, plugin);
   };
 
   // Dependency-owned config stays on the plugin tree; collect it first so an
@@ -847,13 +866,12 @@ function collectConfig(
       continue;
     }
     for (const def of plugin.configDefinitions()) {
-      append(def, frameworkProvenance(inventory, plugin));
+      append(def, plugin);
     }
   }
   for (const def of registeredDefinitions) {
-    append(def, frameworkProvenance(inventory));
+    append(def);
   }
-  return defs;
 }
 
 interface CollectedMigrations {
@@ -1637,6 +1655,7 @@ function writeCapabilityArtifacts(
 
 /** Remove TypeScript-owned publishable artifacts before a build attempt. */
 export function invalidateCapabilityManifest(projectRoot = getProjectRoot()): void {
+  removeConfigDefinitionPaths(projectRoot);
   robustRemoveSync(joinPath(projectRoot, EMIT_DIR, MANIFEST_FILENAME));
   robustRemoveSync(joinPath(projectRoot, EMIT_DIR, 'feature-evidence', FEATURE_EVIDENCE_FILENAME));
 }

@@ -9,6 +9,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { readConfigDefinitionPaths } from './config-definitions';
 
 /** The packages the bundled serve entry imports. */
 const APPLICATION = '@putnami/application';
@@ -366,9 +367,9 @@ export function isImportableServerLoader(name: string, path: string): boolean {
 
 /**
  * The activation of a build without the CLI: the generated server modules the
- * generate step exported, and no config definition. The config definitions
- * come from the capability manifest, which `@putnami/application` publishes
- * only from the CLI's build stamp; putnami-build writes none.
+ * generate step exported, and the config definitions it wrote in place of the
+ * capability manifest, which `@putnami/application` publishes only from the
+ * CLI's build stamp: `.gen/config-definitions.json`.
  */
 export function activationFromGenerate(
   projectRoot: string,
@@ -377,5 +378,5 @@ export function activationFromGenerate(
   const loaders = Object.entries(exports)
     .filter(([name, path]) => isImportableServerLoader(name, path))
     .map(([key, path]) => ({ key, path: isAbsolute(path) ? path : join(projectRoot, path) }));
-  return { loaders, configPaths: [] };
+  return { loaders, configPaths: readConfigDefinitionPaths(projectRoot) };
 }
