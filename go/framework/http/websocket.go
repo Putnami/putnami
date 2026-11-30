@@ -284,8 +284,8 @@ func webSocketAcceptToken(key string) string {
 }
 
 func isWebSocketRequest(r *http.Request) bool {
-	return strings.EqualFold(r.Header.Get("Upgrade"), "websocket") &&
-		headerContainsToken(r.Header.Get("Connection"), "upgrade")
+	return strings.EqualFold(firstHeaderValue(r.Header, "Upgrade"), "websocket") &&
+		headerContainsToken(firstHeaderValue(r.Header, "Connection"), "upgrade")
 }
 
 func headerContainsToken(header, token string) bool {

@@ -69,7 +69,7 @@ func ForwardedBearerTokenFromContext(ctx context.Context) (string, bool) {
 // NewContext creates a request context from an HTTP request.
 func NewContext(w http.ResponseWriter, r *http.Request) *Context {
 	ctx := r.Context()
-	authorization := strings.TrimSpace(r.Header.Get("Authorization"))
+	authorization := strings.TrimSpace(firstHeaderValue(r.Header, "Authorization"))
 	if scheme, token, ok := strings.Cut(authorization, " "); ok && strings.EqualFold(scheme, "Bearer") && strings.TrimSpace(token) != "" {
 		ctx = ContextWithForwardedBearer(ctx, token)
 	}
@@ -188,7 +188,7 @@ func (c *Context) bodyLimit() int64 {
 
 // ContentType returns the Content-Type header of the request.
 func (c *Context) ContentType() string {
-	ct := c.Request.Header.Get("Content-Type")
+	ct := firstHeaderValue(c.Request.Header, "Content-Type")
 	if idx := strings.IndexByte(ct, ';'); idx != -1 {
 		ct = ct[:idx]
 	}
@@ -197,7 +197,7 @@ func (c *Context) ContentType() string {
 
 // Accept returns the Accept header of the request.
 func (c *Context) Accept() string {
-	return c.Request.Header.Get("Accept")
+	return firstHeaderValue(c.Request.Header, "Accept")
 }
 
 // IsSecured returns true if the user has been authenticated.

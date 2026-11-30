@@ -391,7 +391,7 @@ func writeSSEEvent(writer http.ResponseWriter, flusher http.Flusher, armWriteDea
 }
 
 func acceptsEventStream(r *http.Request) bool {
-	accept := r.Header.Get("Accept")
+	accept := firstHeaderValue(r.Header, "Accept")
 	for accept != "" {
 		var part string
 		part, accept, _ = strings.Cut(accept, ",")

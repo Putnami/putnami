@@ -48,7 +48,7 @@ func NewResponse(status int) *Response {
 func JSON(data any) *Response {
 	r := NewResponse(http.StatusOK)
 	r.body = data
-	r.Headers.Set("Content-Type", "application/json")
+	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
@@ -56,7 +56,7 @@ func JSON(data any) *Response {
 func JSONStatus(status int, data any) *Response {
 	r := NewResponse(status)
 	r.body = data
-	r.Headers.Set("Content-Type", "application/json")
+	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
@@ -67,7 +67,7 @@ func JSONStatus(status int, data any) *Response {
 func JSONBytes(data []byte) *Response {
 	r := NewResponse(http.StatusOK)
 	r.raw = data
-	r.Headers.Set("Content-Type", "application/json")
+	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
@@ -78,7 +78,7 @@ func JSONBytes(data []byte) *Response {
 func Bytes(status int, mediaType string, data []byte) *Response {
 	r := NewResponse(status)
 	r.raw = data
-	r.Headers.Set("Content-Type", mediaType)
+	r.Headers["Content-Type"] = []string{mediaType}
 	return r
 }
 
@@ -91,7 +91,7 @@ func Stream(status int, mediaType string, source io.Reader) *Response {
 		source = http.NoBody
 	}
 	r.stream = &responseStream{Reader: source}
-	r.Headers.Set("Content-Type", mediaType)
+	r.Headers["Content-Type"] = []string{mediaType}
 	return r
 }
 
@@ -99,7 +99,7 @@ func Stream(status int, mediaType string, source io.Reader) *Response {
 func Text(text string) *Response {
 	r := NewResponse(http.StatusOK)
 	r.raw = []byte(text)
-	r.Headers.Set("Content-Type", "text/plain; charset=utf-8")
+	r.Headers["Content-Type"] = []string{"text/plain; charset=utf-8"}
 	return r
 }
 

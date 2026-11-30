@@ -46,7 +46,7 @@ func longLivedRequest(r *http.Request) bool {
 	if isWebSocketRequest(r) || acceptsEventStream(r) {
 		return true
 	}
-	contentType := r.Header.Get("Content-Type")
+	contentType := firstHeaderValue(r.Header, "Content-Type")
 	return hasPrefixFold(contentType, "application/grpc") ||
 		hasPrefixFold(contentType, "application/connect+")
 }
