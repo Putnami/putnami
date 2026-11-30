@@ -230,6 +230,13 @@ func (generator *strictClientGen) emitMethod(output *strings.Builder, methodName
 		}
 		bodyRequired = method.Request.Required
 		for i := range method.Request.Content {
+			if isMultipartMediaType(method.Request.Content[i].MediaType) {
+				return errors.Newf(CodeClientGenUnsupportedSemantic,
+					"api: operation %s declares a multipart/form-data body; the Go client does not send multipart bodies, so list it in omitOperations or call it through the TypeScript client",
+					method.OperationID)
+			}
+		}
+		for i := range method.Request.Content {
 			if method.Request.Content[i].MediaType == "application/json" {
 				bodySchema = method.Request.Content[i].Schema
 			}

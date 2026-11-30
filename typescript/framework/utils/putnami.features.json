@@ -95,6 +95,21 @@
             "kind": "acceptance",
             "checks": ["hooks-live-only-on-the-dedicated-subpath"]
           }
+        },
+        {
+          "id": "file-fields",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-file-within-its-bound-is-accepted",
+              "a-file-past-its-bound-or-not-a-blob-is-a-field-error",
+              "common-formats-are-detected-from-their-leading-bytes",
+              "a-declared-detector-extends-detection",
+              "an-undetectable-declared-type-is-refused"
+            ]
+          }
         }
       ]
     }

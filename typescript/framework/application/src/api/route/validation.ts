@@ -3,7 +3,14 @@ import { PayloadTooLargeException, UnsupportedMediaTypeException } from '@putnam
 import type { HttpRequestContext } from '../../http/http-context.type';
 import { baseMediaType, type BinaryBody, type BinaryMeta, isConcreteBinaryContentType } from './binary';
 import type { BodyContentType } from './endpoint.types';
-import { validateSchema } from './validate';
+import {
+  checkUploadedFileTypes,
+  isFormContentType,
+  shapeFormInput,
+  type UploadPlan,
+  uploadPlanOf,
+} from './uploaded-files';
+import { validateSchema, validationFailure } from './validate';
 
 /**
  * Shared, AOT-capable input validation — used by the API endpoint, web
@@ -40,6 +47,17 @@ export function runValidator(
 /** The options of the params and query validators: one object each, which no one changes. */
 const PARAMS_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'params' });
 const QUERY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'query' });
+const BODY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: false, label: 'body' });
+const FORM_BODY_OPTIONS: { coerce: boolean; label: string } = Object.freeze({ coerce: true, label: 'body' });
+
+/** The upload plan of each body schema, `null` for one with no list and no file: computed once per schema. */
+const uploadPlans = new WeakMap<object, UploadPlan | null>();
+
+function planUploads(schema: SchemaDefinition): UploadPlan | null {
+  const plan = uploadPlanOf(schema) ?? null;
+  uploadPlans.set(schema, plan);
+  return plan;
+}
 
 /**
  * Validate and replace `ctx.params` / `ctx.queryParams` / `ctx.body` in place,
@@ -89,13 +107,26 @@ export function applyInputValidation(
     }
   } else if (schemas?.body) {
     const bodySchema = schemas.body;
-    const coerceBody = schemas.bodyContentType === 'application/x-www-form-urlencoded';
+    const options = isFormContentType(schemas.bodyContentType) ? FORM_BODY_OPTIONS : BODY_OPTIONS;
+    // Read from the schema, not the content type: a web action parses its
+    // form without declaring one, and its files are checked all the same.
+    const cached = uploadPlans.get(bodySchema);
+    const plan = cached === undefined ? planUploads(bodySchema) : cached;
     const aotBody = aot?.body;
     const originalBody = ctx.body;
-    ctx.body = (async () => {
-      const raw = await originalBody();
-      return runValidator(bodySchema, raw ?? {}, { coerce: coerceBody, label: 'body' }, aotBody);
-    }) as HttpRequestContext['body'];
+    ctx.body = (
+      plan === null
+        ? async () => runValidator(bodySchema, (await originalBody()) ?? {}, options, aotBody)
+        : async () => {
+            const input = shapeFormInput(plan, await originalBody());
+            const data = runValidator(bodySchema, input ?? {}, options, aotBody);
+            if (plan.files.length > 0) {
+              const errors = await checkUploadedFileTypes(plan.files, data);
+              if (errors.length > 0) throw validationFailure(errors);
+            }
+            return data;
+          }
+    ) as HttpRequestContext['body'];
   }
 
   if (schemas?.headers) {

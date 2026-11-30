@@ -138,6 +138,10 @@
       "text": "The strict reader preserves a raw octet representation's media type and declared bound and refuses format: binary everywhere a JSON document reaches. The emitted client takes a bounded source, refuses an oversized one before draining it, sends the octets under the declared media type with no JSON or base64 hop, and refuses a transport that cannot carry them unchanged."
     },
     {
+      "id": "multipart-bodies",
+      "text": "The strict reader accepts a multipart/form-data request whose properties are scalars, format: binary files or lists of them, and refuses a nested object in it. The emitted client types each file as a Blob and sends the body as FormData, every list item as its own part."
+    },
+    {
       "id": "stream-call-telemetry",
       "text": "A generated stream is one call measurement per opened session, and its span is the parent the provider receives: it is injected before the transport reads the request, so the SSE or Connect request head and the WebSocket init frame carry it. The measurement is labelled with the transport that carried the session, which after a declared fallback is not the first declared one, and with the status the provider admitted it with."
     },

@@ -99,6 +99,9 @@ export function generateProto(routes: DiscoveredRoute[], options: ProtoOptions):
   // schema/api.proto is byte-identical on every machine.
   const orderedRoutes = routes
     .filter((route) => !isExternalClientPolicy(route.meta?.client))
+    // A multipart upload is form parts and files, which no protobuf message
+    // carries: it has no RPC and is served on REST alone.
+    .filter((route) => route.schemas?.bodyContentType !== 'multipart/form-data')
     .sort((a, b) => compareCodeUnits(a.path, b.path) || compareCodeUnits(a.method, b.method));
   const serviceMap = groupRoutesIntoServices(orderedRoutes);
 

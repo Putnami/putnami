@@ -295,6 +295,40 @@ export default endpoint()
 
 The `contentType` option also affects OpenAPI spec generation — the request body schema uses the specified content type instead of `application/json`.
 
+#### Uploaded Files
+
+`File({ type, maxBytes })` declares an uploaded file, and `ArrayOf(File(...))` a list of them, every part sent under the same name. A body with a `File` field is parsed as `multipart/form-data` without a `contentType` option; its other fields are coerced from strings like a form-encoded body. The handler receives each file as the platform's `File`.
+
+```typescript
+// src/api/photos/post.ts
+import { ArrayOf, endpoint, File, Optional } from '@putnami/application';
+
+export default endpoint()
+  .body({
+    caption: String,
+    photo: File({ type: ['image/png', 'image/jpeg'], maxBytes: 500_000 }),
+    scans: Optional(ArrayOf(File({ type: 'application/pdf', maxBytes: 200_000 }))),
+  })
+  .handle(async (ctx) => {
+    const { caption, photo, scans } = await ctx.body();
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    return { caption, name: photo.name, size: bytes.byteLength, scans: scans?.length ?? 0 };
+  });
+```
+
+A file past `maxBytes`, or whose leading bytes match none of its `type`s, answers 400 with the field's path, such as `body.photo` or `body.scans[1]`. The type is read from the file's content, never from the content type its sender wrote. The built-in detector names common binary formats (PNG, JPEG, GIF, WebP, AVIF, HEIC, TIFF, BMP, ICO, PDF, ZIP, gzip, WASM, MP3, WAV, Ogg, FLAC, MP4, WebM) and accepts `image/*` style wildcards. A format with no signature, such as CSV or JSON, needs a `detect` function: it receives the first 64 bytes and returns a media type or `undefined`. `File()` refuses a type that no detector can name, since no upload could match it.
+
+```typescript
+const looksLikeCsv = (head: Uint8Array) => (new TextDecoder().decode(head).includes(',') ? 'text/csv' : undefined);
+const table = File({ type: 'text/csv', maxBytes: 500_000, detect: looksLikeCsv });
+```
+
+An empty part with no file name, which a browser sends for a file input left empty, counts as no file; a named zero-byte file is kept. A single-file field sent twice answers 400. A `File` field, or a list of them, cannot be declared in `.params()`, `.query()`, `.headers()`, `.cookies()`, `.returns()` or `.response()`, nor beside a nested object or a map in the body: each has no multipart representation and is refused where it is declared.
+
+Importing `File` from `@putnami/application` shadows the platform `File` class in that module; reach the platform one as `globalThis.File`, or import the schema helper under another name (`import { File as FileField }`).
+
+The whole request is still bounded by the server's `maxBodySizeBytes` (1 MiB by default), which answers 413 before any part is read: raise it for larger uploads. OpenAPI publishes the body as `multipart/form-data`, each file as `type: string, format: binary`, and its types as the part's `encoding.contentType`; the generated TypeScript client sends it as `FormData`.
+
 ### `.returns(schema)` and `.response(status, ...)`
 
 Declare success response shapes. `.returns(schema)` sets the primary success type — used for TypeScript inference, dev-mode response validation, and the default 200 OpenAPI entry. `.response(status, ...)` adds additional status-specific entries to the OpenAPI spec.

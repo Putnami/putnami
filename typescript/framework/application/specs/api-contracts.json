@@ -173,6 +173,14 @@
       ]
     },
     {
+      "id": "uploaded-files",
+      "text": [
+        "A multipart body declares File({ type, maxBytes }) or ArrayOf(File(...)) fields, typed File in the handler; a File field makes the body multipart.",
+        "A file past its bound, or whose leading bytes match none of its types, answers 400 with the field path; the part's own content type is not trusted.",
+        "OpenAPI publishes a multipart/form-data body, each file as format: binary with its types as the part's encoding."
+      ]
+    },
+    {
       "id": "typed-error-statuses",
       "text": [
         "A handler answers a status declared with .throws(status, description, schema) through ctx.error(status, body), typed by that schema: an undeclared status or a body of another shape does not type-check.",

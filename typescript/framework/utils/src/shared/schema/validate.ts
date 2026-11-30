@@ -367,6 +367,7 @@ function checkBaseType(value: unknown, expected: string): boolean {
   if (expected === 'boolean') return typeof value === 'boolean';
   if (expected === 'array') return Array.isArray(value);
   if (expected === 'map') return typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (expected === 'file') return typeof Blob !== 'undefined' && value instanceof Blob;
   return true;
 }
 

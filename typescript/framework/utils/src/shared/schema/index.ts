@@ -20,6 +20,7 @@ export {
   Sensitive,
   ProductionUnsafeDefault,
   Desc,
+  File,
   schema,
   Stream,
   isStreamSchema,
@@ -28,6 +29,8 @@ export {
   baseTypeName,
 } from './schema';
 export type {
+  FileMeta,
+  FileOptions,
   SchemaDescriptor,
   SchemaConstraint,
   SchemaPrimitive,
@@ -37,6 +40,8 @@ export type {
   InferPrimitive,
   InferSchema,
 } from './schema';
+export { DETECTED_FILE_TYPES, detectFileType, FILE_HEAD_BYTES, matchesFileType } from './file-type';
+export type { FileTypeDetector } from './file-type';
 export { compileAcceptedInput, validateSchema } from './validate';
 export type { AcceptedInput, ValidationError, ValidateOptions, ValidateResult } from './validate';
 export { compileSchemaValidator } from './validator-codegen';

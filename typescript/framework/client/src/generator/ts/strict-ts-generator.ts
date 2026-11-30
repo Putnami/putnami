@@ -501,7 +501,7 @@ function generateStrictService(service: ServiceIR, spec: SpecIR): string {
     '',
     // The canonicalizer prunes what a service does not use, so this line names
     // every symbol the emitter can reach rather than tracking which it did.
-    `import { BaseClient, bindServiceClient, encodeHttpParameter, readBoundedBody, registerServiceClient, type ByteStream, type ClientConfig, type DuplexStream, type FrameStream, type GeneratedClientDesign, type GeneratedServiceDescriptor, type ServiceBinding, type ServiceClientBindingTarget, type StreamObserver } from '@putnami/client';`,
+    `import { BaseClient, bindServiceClient, encodeHttpParameter, multipartBody, readBoundedBody, registerServiceClient, type ByteStream, type ClientConfig, type DuplexStream, type FrameStream, type GeneratedClientDesign, type GeneratedServiceDescriptor, type ServiceBinding, type ServiceClientBindingTarget, type StreamObserver } from '@putnami/client';`,
     ...(capabilities.length ? ["import { requireClientRuntimeCapabilities } from '@putnami/client';"] : []),
     `import type { ${[...typeImports].sort().join(', ')} } from './types';`,
     '',
@@ -623,6 +623,7 @@ function renderMethod(method: MethodIR, spec: SpecIR): string[] {
     requestParts.push(`      headers: ${renderHeaderValues(method, groups.header)},`);
   const request = requestContent(method, spec);
   if (request?.binary) requestParts.push(...binaryRequestParts(request.binary));
+  else if (request?.multipart) requestParts.push('      body: multipartBody(input.body),');
   else if (request) {
     requestParts.push('      body: input.body,');
     if (request.schema) requestParts.push(`      requestSchema: ${JSON.stringify(request.schema)},`);
@@ -805,7 +806,8 @@ function schemaType(schema: ClientSchema, spec: SpecIR, field: string): string {
   let type: string;
   switch (schema.type) {
     case 'string':
-      type = schema.format === 'byte' || schema.format === 'binary' ? 'Uint8Array' : 'string';
+      // A binary string stands only as a part of a multipart body, which sends a Blob.
+      type = schema.format === 'binary' ? 'Blob' : schema.format === 'byte' ? 'Uint8Array' : 'string';
       break;
     case 'integer':
       // D0.2: an integer's width is declared, never inferred. Choosing `number`
@@ -890,14 +892,24 @@ function enumLiteral(value: string | number | boolean | { $number: string }, sch
 function requestContent(
   method: MethodIR,
   spec: SpecIR,
-): { required: boolean; schema?: ClientSchema; binary?: ContentIR } | undefined {
+): { required: boolean; schema?: ClientSchema; binary?: ContentIR; multipart?: true } | undefined {
   if (!method.request) return undefined;
   const octets = binaryRequest(method);
   if (octets) return { required: method.request.required, binary: octets };
-  if (method.request.content.length !== 1 || method.request.content[0].mediaType !== 'application/json') {
+  const only = method.request.content.length === 1 ? method.request.content[0] : undefined;
+  if (only?.mediaType.toLowerCase() === 'multipart/form-data') {
+    // The reader admitted only scalars, files and lists of them, so every part
+    // has a form encoding; a multipart body travels on the REST wire alone.
+    const transport = method.client?.transports[0];
+    if ((method.client && method.client.stream !== 'unary') || (transport && transport.protocol !== 'rest-json'))
+      throw unsupported(method, 'a multipart body outside a unary rest-json call');
+    if (only.schema) schemaType(only.schema, spec, `${method.operationId}.request`);
+    return { required: method.request.required, schema: only.schema, multipart: true };
+  }
+  if (only?.mediaType !== 'application/json') {
     throw unsupported(method, 'request content types other than one application/json representation');
   }
-  const content = method.request.content[0];
+  const content = only;
   if (content.schema) schemaType(content.schema, spec, `${method.operationId}.request`);
   return { required: method.request.required, schema: content.schema };
 }

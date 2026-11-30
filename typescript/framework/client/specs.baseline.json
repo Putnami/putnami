@@ -22,6 +22,7 @@
     "typescript/service-clients#declared-transport-preference",
     "typescript/service-clients#external-contract-operations",
     "typescript/service-clients#generated-parity",
+    "typescript/service-clients#multipart-bodies",
     "typescript/service-clients#opaque-json",
     "typescript/service-clients#per-call-endpoint",
     "typescript/service-clients#provider-owned-websocket-wires",

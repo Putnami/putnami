@@ -83,7 +83,11 @@ export class HttpTransport implements Transport {
     }
 
     if (request.body !== undefined && request.method !== 'GET') {
-      if (request.requestMediaType) {
+      if (request.body instanceof FormData) {
+        // fetch writes the multipart content type with the boundary it chose,
+        // so the transport sets none of its own.
+        init.body = request.body;
+      } else if (request.requestMediaType) {
         // The payload is already octets. Encoding it as JSON — or as base64
         // inside JSON — is exactly the silent re-wrapping a raw octet
         // declaration exists to refuse.

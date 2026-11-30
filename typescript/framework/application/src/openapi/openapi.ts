@@ -56,6 +56,7 @@ import {
   toScreamingSnakeCase,
 } from '../proto/proto';
 import type { StandardSchemas } from '../api/route/endpoint.types';
+import { fileFieldsOf } from '../api/route/uploaded-files';
 import { standardJsonSchema } from './standard-json-schema';
 
 // ---------------------------------------------------------------------------
@@ -146,6 +147,8 @@ interface OpenApiParameter {
  */
 interface OpenApiMediaType {
   schema: OpenApiSchema;
+  /** The content types of each file part of a multipart body, by field name. */
+  encoding?: Record<string, { contentType: string }>;
   'x-putnami-max-bytes'?: number;
   'x-putnami-streamed'?: true;
 }
@@ -410,6 +413,7 @@ function buildOperation(
     operation.requestBody = { required: true, content: binaryContent(route.schemas.bodyBinary) };
   } else if ((route.schemas?.body || route.schemas?.standard?.body) && !streamsItsBody) {
     const bodyContentType = route.schemas.bodyContentType ?? 'application/json';
+    const encoding = route.schemas.body ? fileEncoding(route.schemas.body) : undefined;
     operation.requestBody = {
       required: true,
       content: {
@@ -417,6 +421,7 @@ function buildOperation(
           schema: route.schemas.body
             ? definitionToSchema(route.schemas.body, projection)
             : (standardSlotSchema(route, 'body', projection.strict) as OpenApiSchema),
+          ...(encoding ? { encoding } : {}),
         },
       },
     };
@@ -542,7 +547,12 @@ function clientTransports(
   // encoded message, so the octets would cross re-encoded — the re-wrapping a
   // binary declaration refuses. The Go projection announces no Connect for such
   // a route either.
-  const binary = route.schemas?.bodyBinary !== undefined || route.schemas?.returnsBinary !== undefined;
+  // A multipart body is form parts, files among them: no protobuf message
+  // carries it either, so it travels on REST alone too.
+  const binary =
+    route.schemas?.bodyBinary !== undefined ||
+    route.schemas?.returnsBinary !== undefined ||
+    route.schemas?.bodyContentType === 'multipart/form-data';
   if (connect && !binary && (stream === 'unary' || stream === 'server')) {
     const service = protoServiceName(route.path);
     const rpc = protoRpcName(route.method, route.path);
@@ -1094,6 +1104,9 @@ function validateClientCachePolicy(
   if (route.schemas?.bodyBinary?.streamed || route.schemas?.returnsBinary?.streamed) {
     throw clientContractError(route, 'resilience.cache cannot store or replay a raw HTTP stream');
   }
+  if (route.schemas?.bodyContentType === 'multipart/form-data') {
+    throw clientContractError(route, 'resilience.cache cannot key a multipart upload by its files');
+  }
   if (operation.stream !== 'unary') {
     throw clientContractError(
       route,
@@ -1578,6 +1591,15 @@ function primitiveToSchema(prop: SchemaPrimitive, contractProjection: ContractPr
 }
 
 function descriptorToSchema(desc: SchemaDescriptor, contractProjection: ContractProjection): OpenApiSchema {
+  // An uploaded file is a part of its own: its octets are the part's body.
+  // Its bound and types are the provider's to enforce, and the types travel
+  // as the part's encoding, so the property is the bare binary string.
+  if (desc.file) {
+    const schema: OpenApiSchema = { type: 'string', format: 'binary' };
+    if (desc.description) schema.description = desc.description;
+    return schema;
+  }
+
   contractProjection.validateDescriptor(desc);
 
   // Array type
@@ -1707,6 +1729,13 @@ function applyIntegerWidth(schema: OpenApiSchema, width: IntegerWidth, strict: b
   if (!natural) return;
   schema.minimum ??= natural.min;
   schema.maximum ??= natural.max;
+}
+
+/** The declared types of each typed file part of a multipart body, as its OpenAPI encoding. */
+function fileEncoding(body: SchemaDefinition): Record<string, { contentType: string }> | undefined {
+  const typed = fileFieldsOf(body).filter((field) => field.file.types.length > 0);
+  if (typed.length === 0) return undefined;
+  return Object.fromEntries(typed.map((field) => [field.key, { contentType: field.file.types.join(', ') }]));
 }
 
 /**

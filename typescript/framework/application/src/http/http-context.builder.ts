@@ -668,6 +668,13 @@ export function closeRequestScope(ctx: HttpRequestContext): Promise<void> | void
   return (ctx as unknown as HttpContext).closeScope();
 }
 
+/**
+ * The form a parsed form body came from, kept on the parsed record without
+ * being one of its fields: the record holds the last value of each name, and
+ * a list field reads every value of its name from the form.
+ */
+export const FORM_DATA = Symbol.for('putnami.request.formData');
+
 const parseBody =
   (req: Request, maxBodySizeBytes?: number) =>
   async <T>(): Promise<T | undefined> => {
@@ -676,11 +683,21 @@ const parseBody =
     const contentTypeHeader = req.headers.get('Content-Type');
     const contentType = contentTypeHeader?.split(';')[0]?.trim().toLowerCase() ?? '';
     if (contentType === 'application/x-www-form-urlencoded' || contentType === 'multipart/form-data') {
-      const form = await req.formData();
+      let form: FormData;
+      try {
+        form = await req.formData();
+      } catch (error) {
+        // A body cut before its closing boundary, or a multipart content type
+        // with no boundary, is the caller's malformed request; a refusal the
+        // size guard raised keeps its own status.
+        if (error instanceof HttpAbortException) throw error;
+        throw new BadRequestException('Malformed form body');
+      }
       const data = {} as Record<string, string | File>;
       form.forEach((value, key) => {
         data[key] = value;
       });
+      Object.defineProperty(data, FORM_DATA, { value: form });
 
       return data as T;
     }

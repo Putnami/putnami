@@ -14,6 +14,7 @@ import { extractResponseBody } from './response-body';
 import { validatingStandardSchemas } from './standard-validation';
 import { validatingCookies } from './typed-cookies';
 import { applyInputValidation } from './validation';
+import { isFormContentType } from './uploaded-files';
 import { isConcreteBinaryContentType } from './binary';
 
 export function buildDefinition(
@@ -112,7 +113,7 @@ function compileInputValidators(schemas: EndpointDefinition['schemas']): AotVali
   const query = compileInputValidator(schemas?.query, true);
   const body = schemas?.bodyBinary
     ? undefined
-    : compileInputValidator(schemas?.body, schemas?.bodyContentType === 'application/x-www-form-urlencoded');
+    : compileInputValidator(schemas?.body, isFormContentType(schemas?.bodyContentType));
   if (!params && !query && !body) return undefined;
   return { params, query, body };
 }

@@ -641,6 +641,9 @@ export function responseCacheKey(operationId: string, request: ClientRequest): s
  */
 function canonicalRequestBody(request: ClientRequest): string | undefined | null {
   if (request.body === undefined) return undefined;
+  // A multipart body carries files a JSON rendering would reduce to `{}`: two
+  // different uploads would share one key, so such a call is never cached.
+  if (request.body instanceof FormData) return null;
   if (request.requestMediaType) {
     const body = request.body;
     const bytes = body instanceof Uint8Array ? body : body instanceof ArrayBuffer ? new Uint8Array(body) : undefined;

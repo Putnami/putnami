@@ -45,6 +45,7 @@ import {
 } from './byte-stream';
 import { buildDefinition, wrapWithInjection } from './endpoint-helpers';
 import { assertCookieName } from './typed-cookies';
+import { assertNoFile, resolveBodyContentType } from './uploaded-files';
 
 export type { BodyContentType, BodyOptions, EndpointDefinition, EndpointRequestContext } from './endpoint.types';
 export { isEndpointDefinition } from './endpoint.types';
@@ -257,6 +258,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   params(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
     const standard = isStandardSchema(schema) ? schema : undefined;
     this._params = standard ? undefined : (schema as SchemaDefinition);
+    assertNoFile(this._params, '.params()');
     this.standardSlot('params', standard);
     return this;
   }
@@ -274,6 +276,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   query(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
     const standard = isStandardSchema(schema) ? schema : undefined;
     this._query = standard ? undefined : (schema as SchemaDefinition);
+    assertNoFile(this._query, '.query()');
     this.standardSlot('query', standard);
     return this;
   }
@@ -307,6 +310,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   headers(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
     const standard = isStandardSchema(schema) ? schema : undefined;
     this._headers = standard ? undefined : (schema as SchemaDefinition);
+    assertNoFile(this._headers, '.headers()');
     this.standardSlot('headers', standard);
     return this;
   }
@@ -363,6 +367,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
       }
     }
     this._cookies = standard ? undefined : (schema as SchemaDefinition);
+    assertNoFile(this._cookies, '.cookies()');
     this._signedCookies = signed.length > 0 ? signed : undefined;
     this.standardSlot('cookies', standard);
     return this;
@@ -386,6 +391,16 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    *   .body({ grant_type: String, code: Optional(String) }, { contentType: 'application/x-www-form-urlencoded' })
    *   .handle(async (ctx) => {
    *     const body = await ctx.body();
+   *   });
+   * ```
+   *
+   * @example Uploaded files: a `File()` field makes the body `multipart/form-data`; the server's
+   * body limit (1 MiB by default) still bounds the whole request
+   * ```ts
+   * endpoint()
+   *   .body({ title: String, image: File({ type: ['image/png', 'image/jpeg'], maxBytes: 500_000 }) })
+   *   .handle(async (ctx) => {
+   *     const { image } = await ctx.body(); // File, its type checked from its leading bytes
    *   });
    * ```
    */
@@ -430,6 +445,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
       this._bodyContentType = undefined;
     } else if (isStreamSchema(schema)) {
       this._body = schema.schema;
+      assertNoFile(this._body, 'a Stream() body');
       this._bodyStream = true;
     } else if (isBinarySchema(schema)) {
       validateBinaryMeta(schema);
@@ -446,7 +462,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     } else {
       this._body = schema as SchemaDefinition;
       this._bodyStream = false;
-      this._bodyContentType = options?.contentType;
+      this._bodyContentType = resolveBodyContentType(schema as SchemaDefinition, options?.contentType);
     }
     return this;
   }
@@ -501,6 +517,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
       this._returnsBytes = true;
     } else if (isStreamSchema(schema)) {
       this._returns = schema.schema;
+      assertNoFile(this._returns, '.returns()');
       this._returnsStream = true;
     } else if (isBinarySchema(schema)) {
       validateBinaryMeta(schema);
@@ -513,6 +530,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
       };
     } else {
       this._returns = schema as SchemaDefinition;
+      assertNoFile(this._returns, '.returns()');
       this._returnsStream = false;
     }
     return this;
@@ -545,6 +563,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     } else {
       schema = descriptionOrSchema as SchemaDefinition | undefined;
     }
+    assertNoFile(schema, '.response()');
     this._additionalReturns.push({ status, description, schema });
     return this;
   }
@@ -605,6 +624,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         `endpoint.mayThrowDetails: ${JSON.stringify(code)} (${stable}) is a framework-owned implicit error whose response the framework writes (request validation answers it); declare a code of your own`,
       );
     }
+    assertNoFile(schema, '.mayThrowDetails()');
     this._errorCodes.push(code);
     this._errorDetails[code] = schema;
     return this;
@@ -665,6 +685,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     ...rest: ResponseMeta[]
   ): EndpointBuilder<any> {
     if (typeof statusOrFirstSpec === 'number') {
+      assertNoFile(schemaOrNextSpec as SchemaDefinition | undefined, '.throws()');
       this._throws.push({
         status: statusOrFirstSpec,
         description: descriptionOrNextSpec as string,
@@ -675,6 +696,10 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
     const args = [statusOrFirstSpec, descriptionOrNextSpec, schemaOrNextSpec, ...rest].filter(
       (a): a is ResponseMeta => a !== undefined,
     );
+    for (const spec of args) {
+      if (typeof spec.schema === 'object' && spec.schema !== null)
+        assertNoFile(spec.schema as SchemaDefinition, '.throws()');
+    }
     this._throws.push(...args);
     return this;
   }

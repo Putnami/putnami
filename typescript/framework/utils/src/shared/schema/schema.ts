@@ -1,3 +1,5 @@
+import { DETECTED_FILE_TYPES, type FileTypeDetector, matchesFileType } from './file-type';
+
 const SCHEMA_MARKER = 'putnami:schema' as const;
 
 /**
@@ -41,6 +43,8 @@ export interface SchemaDescriptor<T = unknown> {
    * when present and `baseType === 'object'`.
    */
   readonly schema?: NestedSchema;
+  /** An uploaded file's declared types and bound — set by File() */
+  readonly file?: FileMeta;
   /** Phantom type for inference — never use at runtime */
   readonly _t?: T;
 }
@@ -483,4 +487,76 @@ export function ProductionUnsafeDefault<P extends SchemaPrimitive>(type: P): Sch
  */
 export function Desc<P extends SchemaPrimitive>(description: string, type: P): SchemaDescriptor<InferPrimitive<P>> {
   return { ...descriptorFor(type), description } as SchemaDescriptor<InferPrimitive<P>>;
+}
+
+// ---------------------------------------------------------------------------
+// Uploaded files
+// ---------------------------------------------------------------------------
+
+/** What `File()` declares about an uploaded file. */
+export interface FileMeta {
+  /** The media types the file's leading bytes must match; empty accepts any content. */
+  readonly types: readonly string[];
+  /** The largest file accepted, in bytes. */
+  readonly maxBytes: number;
+  /** A detector tried before the built-in one, for a format it does not know. */
+  readonly detect?: FileTypeDetector;
+}
+
+/** The options of {@link File}. */
+export interface FileOptions {
+  /** A media type, an `image/*` style wildcard, or a list of them, matched against the file's content. */
+  readonly type?: string | readonly string[];
+  /** The largest file accepted, in bytes: a strictly positive integer. */
+  readonly maxBytes: number;
+  /** Names the media type of leading bytes the built-in detector does not know, such as a text format. */
+  readonly detect?: FileTypeDetector;
+}
+
+/**
+ * An uploaded file in a multipart body, received as the platform's `File`.
+ *
+ * The size is checked with the rest of the body. The type is checked from the
+ * file's leading bytes, never from the content type its sender wrote: the
+ * built-in detector names common binary formats, and `detect` adds others.
+ * A declared type that no detector can name is refused here, since no upload
+ * could ever match it. `ArrayOf(File(...))` declares a list of parts. A server
+ * still bounds the whole request body (1 MiB by default in `@putnami/application`).
+ *
+ * @example
+ * ```typescript
+ * const UploadSchema = {
+ *   avatar: File({ type: ['image/png', 'image/jpeg'], maxBytes: 500_000 }),
+ *   attachments: ArrayOf(File({ type: 'application/pdf', maxBytes: 200_000 })),
+ * };
+ * ```
+ */
+export function File(options: FileOptions): SchemaDescriptor<File> {
+  const { maxBytes, detect } = options;
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+    throw new Error(`File needs a strictly positive byte bound, got ${maxBytes}`);
+  }
+  const types = options.type === undefined ? [] : typeof options.type === 'string' ? [options.type] : [...options.type];
+  for (const type of types) {
+    if (type !== '*/*' && !/^[\w.+-]+\/(?:[\w.+-]+|\*)$/.test(type)) {
+      throw new Error(`File type ${JSON.stringify(type)} is not a media type`);
+    }
+    if (!detect && type !== '*/*' && !DETECTED_FILE_TYPES.some((known) => matchesFileType(known, [type]))) {
+      throw new Error(
+        `File type ${JSON.stringify(type)} cannot be detected from a file's leading bytes; pass a detect function that names it`,
+      );
+    }
+  }
+  const file: FileMeta = { types: Object.freeze(types), maxBytes, ...(detect ? { detect } : {}) };
+  return descriptor<File>('file', {
+    file,
+    constraints: [
+      {
+        name: 'maxBytes',
+        value: maxBytes,
+        validate: (value) => (value as Blob).size <= maxBytes,
+        message: `must be at most ${maxBytes} bytes`,
+      },
+    ],
+  });
 }

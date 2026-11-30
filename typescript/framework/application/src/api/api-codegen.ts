@@ -22,6 +22,7 @@ import { applyPrefix, asRoute } from './api.utils';
 import type { ClientServiceContract } from './client-contract';
 import { type EndpointDefinition, isEndpointDefinition } from './route/endpoint.types';
 import { checkingSchemaFields } from './route/schema-mistakes';
+import { isFormContentType } from './route/uploaded-files';
 import { isStreamEndpointDefinition } from './route/stream-endpoint';
 import {
   exportedNames,
@@ -293,7 +294,7 @@ function compileAotValidators(def: unknown): string | undefined {
   const parts: string[] = [];
   appendValidator(parts, 'params', schemas.params, true);
   appendValidator(parts, 'query', schemas.query, true);
-  appendValidator(parts, 'body', schemas.body, schemas.bodyContentType === 'application/x-www-form-urlencoded');
+  appendValidator(parts, 'body', schemas.body, isFormContentType(schemas.bodyContentType));
 
   return parts.length > 0 ? `{ ${parts.join(', ')} }` : undefined;
 }

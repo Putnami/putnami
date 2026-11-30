@@ -24,6 +24,10 @@ export {
   Sensitive,
   ProductionUnsafeDefault,
   Desc,
+  File,
+  detectFileType,
+  matchesFileType,
+  FILE_HEAD_BYTES,
   schema,
   Stream,
   isStreamSchema,
@@ -34,6 +38,9 @@ export {
   compileSchemaValidator,
 } from '@putnami/utils';
 export type {
+  FileMeta,
+  FileOptions,
+  FileTypeDetector,
   SchemaDescriptor,
   SchemaConstraint,
   SchemaPrimitive,

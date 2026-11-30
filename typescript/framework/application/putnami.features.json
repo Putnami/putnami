@@ -668,6 +668,21 @@
           }
         },
         {
+          "id": "uploaded-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-declared-file-is-validated-and-typed",
+              "a-list-of-files-receives-every-part",
+              "a-file-outside-its-bounds-answers-400-with-its-path",
+              "the-type-is-detected-from-the-leading-bytes",
+              "the-contract-publishes-a-multipart-body"
+            ]
+          }
+        },
+        {
           "id": "typed-error-statuses",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

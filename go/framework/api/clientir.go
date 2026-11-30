@@ -944,6 +944,12 @@ func validateFirstPartyContent(scope string, raw json.RawMessage) error {
 		return err
 	}
 	for _, mediaType := range sortedKeys(content) {
+		// A multipart body is a set of form parts, files among them. The Go
+		// emitter refuses it by name once omitted operations are left out, so
+		// the reader keeps it rather than refusing its binary parts as JSON.
+		if isMultipartMediaType(mediaType) {
+			continue
+		}
 		var object map[string]json.RawMessage
 		if err := json.Unmarshal(content[mediaType], &object); err != nil {
 			return err
@@ -1001,6 +1007,9 @@ func validateClientSchemaReferences(spec SpecIR) error {
 	// it is checked as a whole — media type, schema and bound together — instead
 	// of letting the schema walk see a `format: binary` it must refuse.
 	checkContent := func(scope string, content *ContentIR) error {
+		if isMultipartMediaType(content.MediaType) {
+			return nil
+		}
 		if content.IsBinary() {
 			return checkBinaryRepresentation(scope, *content)
 		}
@@ -1106,6 +1115,12 @@ func walkClientSchema(scope string, schema *clientcontract.Schema, visit func(st
 		}
 	}
 	return nil
+}
+
+// isMultipartMediaType reports a multipart/form-data body, whose parts the Go
+// client does not send.
+func isMultipartMediaType(mediaType string) bool {
+	return strings.EqualFold(mediaType, "multipart/form-data")
 }
 
 // binaryMaxBytesKey is the media-type extension that carries a raw octet

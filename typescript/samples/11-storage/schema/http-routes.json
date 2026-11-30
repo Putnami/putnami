@@ -73,6 +73,20 @@
         "sourceKind": "typed-api",
         "evidencePath": "src/api/files/[id]/get.ts"
       }
+    },
+    {
+      "match": "exact",
+      "path": "/photos",
+      "methods": [
+        "POST"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "@example/11-storage",
+        "package": "@putnami/application",
+        "sourceKind": "typed-api",
+        "evidencePath": "src/api/photos/post.ts"
+      }
     }
   ]
 }

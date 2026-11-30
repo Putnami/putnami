@@ -513,6 +513,19 @@
           }
         },
         {
+          "id": "multipart-bodies",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-reader-accepts-a-multipart-body-of-files-and-scalars",
+              "a-nested-object-in-a-multipart-body-is-refused",
+              "the-emitted-client-sends-form-data"
+            ]
+          }
+        },
+        {
           "id": "stream-call-telemetry",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

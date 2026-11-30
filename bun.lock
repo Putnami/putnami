@@ -416,6 +416,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@putnami/application": "workspace:*",
+        "@putnami/client": "workspace:*",
         "@putnami/runtime": "workspace:*",
         "@putnami/storage": "workspace:*",
       },

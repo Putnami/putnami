@@ -682,6 +682,8 @@ function readContent(
   return entries.map(([mediaType, entry]) => {
     if (!mediaType.trim()) unsupported('media type must not be empty', context, field);
     const media = object(entry, context, `${field}.${mediaType}`);
+    if (mediaType.toLowerCase() === MULTIPART_MEDIA_TYPE)
+      return readMultipartContent(media, mediaType, doc, context, `${field}.${mediaType}`);
     assertKnownKeys(media, ['schema', BINARY_MAX_BYTES_KEY, BINARY_STREAMED_KEY], context, `${field}.${mediaType}`);
     if (media.schema === undefined) {
       if (media[BINARY_STREAMED_KEY] !== undefined || media[BINARY_MAX_BYTES_KEY] !== undefined)
@@ -716,6 +718,74 @@ function readContent(
     }
     return { mediaType, schema, maxBytes: readOctetBound(media, mediaType, context, `${field}.${mediaType}`) };
   });
+}
+
+const MULTIPART_MEDIA_TYPE = 'multipart/form-data';
+
+/**
+ * Read a multipart body: an inline object whose properties are form parts.
+ * A part is a scalar, a file (`format: binary`, the one place a binary string
+ * stands inside a schema) or a list of either, sent as repeated parts; a
+ * nested object has no form encoding and is refused. `encoding` names the
+ * content types the provider checks, which a client does not need, so it is
+ * validated and not carried.
+ */
+function readMultipartContent(
+  media: StrictObject,
+  mediaType: string,
+  doc: OpenApiDocument,
+  context: OperationContext,
+  field: string,
+): ContentIR {
+  assertKnownKeys(media, ['schema', 'encoding'], context, field);
+  const schema = object(media.schema, context, `${field}.schema`);
+  assertKnownKeys(
+    schema,
+    ['type', 'properties', 'required', 'additionalProperties', 'title', 'description'],
+    context,
+    `${field}.schema`,
+  );
+  if (schema.type !== 'object' || schema.properties === undefined)
+    unsupported('a multipart body is an inline object of named parts', context, `${field}.schema`);
+  if (schema.additionalProperties !== undefined && schema.additionalProperties !== false)
+    unsupported('a multipart body declares each of its parts', context, `${field}.schema.additionalProperties`);
+  const properties = object(schema.properties, context, `${field}.schema.properties`);
+  for (const [name, part] of Object.entries(properties)) {
+    const partField = `${field}.schema.properties.${name}`;
+    const node = object(part, context, partField);
+    const items = node.type === 'array' && typeof node.items === 'object' ? (node.items as StrictObject) : undefined;
+    if (isBinarySchemaObject(node)) validateOctetSchema({ schema: node } as StrictObject, context, partField);
+    else if (items && isBinarySchemaObject(items)) {
+      assertKnownKeys(node, ['type', 'items', 'title', 'description'], context, partField);
+      validateOctetSchema({ schema: items } as StrictObject, context, `${partField}.items`);
+    } else {
+      const shape = items ?? node;
+      if (shape.$ref !== undefined || shape.type === 'object' || shape.oneOf !== undefined || shape.type === 'array')
+        unsupported(
+          'a multipart part is a scalar, a file or a list of them; a nested object has no form encoding',
+          context,
+          partField,
+        );
+      readSchema(node, doc, context, partField);
+    }
+  }
+  if (schema.required !== undefined) {
+    const required = strings(schema.required, context, `${field}.schema.required`);
+    unique(required, context, `${field}.schema.required`);
+    for (const name of required)
+      if (!(name in properties))
+        unsupported(`required property ${JSON.stringify(name)} is not declared`, context, `${field}.schema.required`);
+  }
+  if (media.encoding !== undefined) {
+    for (const [name, entry] of Object.entries(object(media.encoding, context, `${field}.encoding`))) {
+      if (!(name in properties))
+        unsupported(`encoding names ${JSON.stringify(name)}, which is not a part`, context, `${field}.encoding`);
+      const encoding = object(entry, context, `${field}.encoding.${name}`);
+      assertKnownKeys(encoding, ['contentType'], context, `${field}.encoding.${name}`);
+      string(encoding['contentType'], context, `${field}.encoding.${name}.contentType`);
+    }
+  }
+  return { mediaType, schema: cloneContractValue(schema) as ClientSchema };
 }
 
 /** The media-type extension carrying a raw octet payload's declared bound. */

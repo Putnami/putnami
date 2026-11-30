@@ -9,6 +9,7 @@ Object storage with file uploads, downloads, and listing — powered by `@putnam
 - Memory backend for tests
 - Upload, download, list, and delete files
 - Prefix filtering on list
+- A multipart upload whose files are checked by size and by their leading bytes, and a generated TypeScript client that sends it (`test/photos.test.ts`)
 
 ## Routes
 
@@ -16,6 +17,7 @@ Object storage with file uploads, downloads, and listing — powered by `@putnam
 |--------|------|-------------|
 | GET | `/files` | List files (optional `?prefix=` filter) |
 | POST | `/files` | Upload a file |
+| POST | `/photos` | Upload a photo and PDF scans as `multipart/form-data`, typed with `File()` |
 | GET | `/files/[id]` | Download a file |
 | DELETE | `/files/[id]` | Delete a file |
 | GET | `/healthz` | Aggregate health check |
@@ -48,6 +50,16 @@ Expected response (HTTP 201):
   "contentType": "text/plain"
 }
 ```
+
+**Upload a photo as multipart/form-data:**
+
+```bash
+curl -X POST http://localhost:3911/photos \
+  -F caption=Lighthouse \
+  -F photo=@lighthouse.png
+```
+
+The photo must be a PNG or JPEG by its content, whatever its file name says, and at most 512 KiB; otherwise the answer is 400 and names `body.photo`.
 
 **2. List all files:**
 

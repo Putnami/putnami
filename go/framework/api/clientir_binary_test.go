@@ -123,3 +123,41 @@ func TestReadOpenAPISpec_KeepsBase64BytesInsideJSON(t *testing.T) {
 		t.Fatalf("base64 bytes inside a JSON document were refused: %v", err)
 	}
 }
+
+// TestGenerateClient_RefusesAMultipartBodyByName keeps the Go refusal of a
+// multipart upload readable and local: the emitter names the media type and
+// omitOperations, and omitting the upload keeps the rest of the client.
+func TestGenerateClient_RefusesAMultipartBodyByName(t *testing.T) {
+	upload := `"/photos":{"post":{
+    "operationId":"postPhotos",
+    "x-putnami-client":{
+      "stream":"unary",
+      "transports":[{"protocol":"rest-json","path":"/photos","encoding":"json"}],
+      "security":{"alternatives":[{"allOf":[]}]},
+      "errors":[],
+      "idempotency":{"kind":"non-idempotent"}
+    },
+    "requestBody":{"required":true,"content":{"multipart/form-data":{
+      "schema":{"type":"object","properties":{"photo":{"type":"string","format":"binary"}},"required":["photo"],"additionalProperties":false},
+      "encoding":{"photo":{"contentType":"image/png"}}
+    }}},
+    "responses":{"204":{"description":"stored"}}
+  }},
+  "/blobs":`
+	document := strings.Replace(binaryDocument, `"/blobs":`, upload, 1)
+	spec, err := ReadOpenAPISpec([]byte(document))
+	if err != nil {
+		t.Fatalf("ReadOpenAPISpec: %v", err)
+	}
+	_, err = GenerateClientFromIR(spec, ClientGenOptions{PackageName: "xclient", ClientName: "XClient"})
+	if err == nil || !strings.Contains(err.Error(), "operation postPhotos declares a multipart/form-data body; the Go client does not send multipart bodies, so list it in omitOperations") {
+		t.Fatalf("GenerateClientFromIR error = %v, want the multipart refusal", err)
+	}
+	source, err := GenerateClientFromIR(spec, ClientGenOptions{PackageName: "xclient", ClientName: "XClient", OmitOperations: []string{"postPhotos"}})
+	if err != nil {
+		t.Fatalf("GenerateClientFromIR with the upload omitted: %v", err)
+	}
+	if !strings.Contains(source, "ListBlobs(") || strings.Contains(source, "PostPhotos") {
+		t.Fatalf("omitting the upload must keep the other operations only:\n%s", source)
+	}
+}

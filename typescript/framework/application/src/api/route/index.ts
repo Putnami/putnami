@@ -56,12 +56,15 @@ export {
   Resolve,
   Sensitive,
   Desc,
+  File,
   schema,
   isSchemaDescriptor,
   isNestedSchema,
   baseTypeName,
 } from '@putnami/runtime';
 export type {
+  FileOptions,
+  FileTypeDetector,
   SchemaDescriptor,
   SchemaConstraint,
   SchemaPrimitive,

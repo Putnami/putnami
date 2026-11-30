@@ -7,6 +7,7 @@ export {
   circuitBreakerInterceptor,
 } from './circuit-breaker';
 export { type BinaryPayload, type BinarySource, type StreamedBinaryPayload, readBoundedBody } from './binary';
+export { type MultipartValue, multipartBody } from './multipart';
 export { ClientBuilder } from './client-builder';
 export {
   ENVELOPE_FLAG_COMPRESSED,

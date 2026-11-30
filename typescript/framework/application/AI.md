@@ -23,7 +23,7 @@ endpoints, DI and plugin lifecycle.
 | `.headers(schema)` | Typed request headers |
 | `.cookies(schema, { signed? })` | Typed, optionally signed cookies |
 | `.query(schema)` | Query string parameters, coerced from strings |
-| `.body(schema, options?)` | Request body: JSON by default, form-encoded with `{ contentType: 'application/x-www-form-urlencoded' }` |
+| `.body(schema, options?)` | Request body: JSON, form-encoded, or multipart with `File()` fields (`doc/endpoint-builder.md`) |
 | `.body(Binary({ mediaType?, maxBytes }))` | Raw bounded bytes; `await ctx.body()` returns a `Uint8Array` |
 | `.body(BinaryStream({ maxBytes }))` | Raw bounded upload; `await ctx.body()` returns a `ReadableStream<Uint8Array>` |
 | `.returns(schema)` | Success schema: OpenAPI 200 and dev-mode validation; `Stream(T)` for a stream |

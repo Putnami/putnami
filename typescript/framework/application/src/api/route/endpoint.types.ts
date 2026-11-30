@@ -12,11 +12,14 @@ import type { EndpointMeta, ResponseDeclarations } from './response-meta';
 // ---------------------------------------------------------------------------
 
 /** Supported content types for request body parsing. */
-export type BodyContentType = 'application/json' | 'application/x-www-form-urlencoded';
+export type BodyContentType = 'application/json' | 'application/x-www-form-urlencoded' | 'multipart/form-data';
 
 /** Options for `.body()` schema declaration. */
 export interface BodyOptions {
-  /** Content type for the request body. Defaults to `'application/json'`. */
+  /**
+   * Content type for the request body. Defaults to `'application/json'`, or to
+   * `'multipart/form-data'` when the schema declares a `File()` field.
+   */
   readonly contentType?: BodyContentType;
 }
 
@@ -98,7 +101,10 @@ export interface EndpointDefinition {
     readonly params?: SchemaDefinition;
     readonly query?: SchemaDefinition;
     readonly body?: SchemaDefinition;
-    /** Content type for the request body. Defaults to `'application/json'`. */
+    /**
+     * Content type for the request body. Defaults to `'application/json'`, or to
+     * `'multipart/form-data'` when the schema declares a `File()` field.
+     */
     readonly bodyContentType?: BodyContentType;
     /** Raw octet request payload: its media type and its byte bound. */
     readonly bodyBinary?: BinaryMeta;
