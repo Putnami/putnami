@@ -66,6 +66,9 @@ func noDevFixture(t *testing.T) string {
     }
   }
 }`)
+	// Git ignores the state a run writes under .putnami, as in a workspace
+	// putnami init makes, so impact-plan finds the worktree clean.
+	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami/\n")
 	clitest.InitGitRepo(t, root)
 	return root
 }

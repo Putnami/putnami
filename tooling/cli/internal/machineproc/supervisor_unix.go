@@ -133,7 +133,7 @@ func Supervise() int {
 		dir: dir, exe: exe, started: time.Now(), listener: listener,
 		cpu: newCPULedger(), workers: map[string]*worker{}, pids: map[int]bool{}, lastUsed: time.Now(), stopped: make(chan struct{}),
 	}
-	liveWorkers = s.workerPIDs
+	trackWorkers(s.workerPIDs)
 	reapOnExit()
 	s.describe()
 	fmt.Fprintf(os.Stderr, "machine: supervisor %d listening, protocol %d\n", os.Getpid(), ProtocolVersion)

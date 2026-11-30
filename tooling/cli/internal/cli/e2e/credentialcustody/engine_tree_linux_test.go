@@ -10,6 +10,13 @@ import (
 	"time"
 )
 
+// treeProcess is one process of a hung engine's tree, as /proc describes it.
+type treeProcess struct {
+	pid, ppid          int
+	state, wchan, role string
+	args               string
+}
+
 // engineTree is the process tree rooted at pid: pid and every live
 // descendant, parents before children, each with its state, kernel wait
 // channel and command line, read from /proc.

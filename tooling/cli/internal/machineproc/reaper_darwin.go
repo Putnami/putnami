@@ -11,4 +11,5 @@ func reapOrphans() {}
 
 func reapOnExit() {}
 
-var liveWorkers = func() map[int]bool { return nil }
+// trackWorkers keeps nothing: with no orphans to reap, no worker pid is read.
+func trackWorkers(func() map[int]bool) {}

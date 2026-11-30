@@ -41,13 +41,6 @@ func runBound(deadline time.Time, hasDeadline bool, now time.Time, ceiling time.
 // dumps before it is killed.
 const engineDumpGrace = 10 * time.Second
 
-// treeProcess is one process of a hung engine's tree.
-type treeProcess struct {
-	pid, ppid          int
-	state, wchan, role string
-	args               string
-}
-
 // engineDumpPause is how long the engine's descendants get to write their
 // dumps through it before the engine is asked for its own.
 const engineDumpPause = time.Second

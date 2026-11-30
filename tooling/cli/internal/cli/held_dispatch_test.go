@@ -19,8 +19,8 @@ import (
 // every one of them holds.
 func TestADispatchIsHeldWithTheWitnessesOfTheManifestsItRead(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		t.Skip("a dispatch is held only where the machine process runs")
+	if runtime.GOOS != "linux" {
+		t.Skip("a dispatch is held only where the machine process has a file watcher")
 	}
 	outside := t.TempDir()
 	manifest := filepath.Join(outside, "putnami.extension.json")

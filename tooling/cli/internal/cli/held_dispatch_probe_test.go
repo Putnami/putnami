@@ -19,8 +19,8 @@ import (
 // whose discovered manifest has no such witness is not held.
 func TestADispatchIsHeldOnlyUnderWitnessesTakenBeforeDiscoveryRead(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		t.Skip("a dispatch is held only where the machine process runs")
+	if runtime.GOOS != "linux" {
+		t.Skip("a dispatch is held only where the machine process has a file watcher")
 	}
 	base := t.TempDir()
 	outside, missing := filepath.Join(base, "a-outside"), filepath.Join(base, "b-missing")

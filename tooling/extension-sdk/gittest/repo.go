@@ -24,7 +24,9 @@ var repo template
 
 // Repo returns a new directory that holds a repository with one commit on
 // DefaultBranch: RepoFile with RepoContent, committed as RepoMessage by Name
-// and Email. Its configuration names the same identity and signs no commit.
+// and Email. Its configuration names the same identity, signs no commit, and
+// sets core.ignoreCase and core.precomposeUnicode to false on every host:
+// git init sets both from the file system it runs on.
 //
 // The test binary builds that repository once, under Env, and keeps its files
 // in memory; each call writes a copy into a directory of t.TempDir. A test
@@ -52,6 +54,8 @@ func buildRepo(dir string) error {
 		{"config", "user.email", Email},
 		{"config", "user.name", Name},
 		{"config", "commit.gpgsign", "false"},
+		{"config", "core.ignoreCase", "false"},
+		{"config", "core.precomposeUnicode", "false"},
 		{"checkout", "-b", DefaultBranch},
 	} {
 		if err := runIn(dir, args...); err != nil {

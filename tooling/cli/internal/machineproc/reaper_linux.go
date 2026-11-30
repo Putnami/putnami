@@ -64,6 +64,9 @@ func orphans(workers func() map[int]bool) []int {
 // liveWorkers is the set of worker pids, read by orphans.
 var liveWorkers = func() map[int]bool { return nil }
 
+// trackWorkers makes pids the set of worker pids that orphans leaves alone.
+func trackWorkers(pids func() map[int]bool) { liveWorkers = pids }
+
 // endOrphans kills every orphan and its process group, and reaps it.
 func endOrphans() {
 	for _, pid := range orphans(liveWorkers) {

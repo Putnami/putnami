@@ -2,12 +2,14 @@ package git
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -183,7 +185,11 @@ func TestTheCutReadInProcessIsTheCutGitLists(t *testing.T) {
 	sameCut(t, root, "modes, intent-to-add, deleted, renamed and linked paths", true)
 
 	write(t, filepath.Join(root, "odd", "new\nline.txt"), "x\n")
-	write(t, filepath.Join(root, "odd", "latin\xe9.txt"), "x\n")
+	// A file system that keeps names in UTF-8, as APFS does, refuses a name
+	// that is not.
+	if err := os.WriteFile(filepath.Join(root, "odd", "latin\xe9.txt"), []byte("x\n"), 0o644); err != nil && !errors.Is(err, syscall.EILSEQ) {
+		t.Fatal(err)
+	}
 	write(t, filepath.Join(root, "odd", "tracked\nname.txt"), "x\n")
 	runGit(t, root, "add", "odd/tracked\nname.txt")
 	sameCut(t, root, "newline and non-UTF-8 names", true)

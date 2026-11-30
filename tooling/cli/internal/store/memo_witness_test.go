@@ -92,8 +92,10 @@ func TestAWriteDropsAWitnessedDigestOnlyWhenItCanSelectTheWrite(t *testing.T) {
 			}
 			cm.InvalidateFileHashesUnder(tc.write(t, dir))
 			_, _, kept := cm.fileHashes.lookup(memoKey(dir, patterns))
-			if kept != tc.keeps {
-				t.Fatalf("kept its entry = %v, want %v", kept, tc.keeps)
+			// Where the file system folds case, names decide nothing
+			// (foldsCase): every write the region reaches drops the digest.
+			if keeps := tc.keeps && !foldsCase(dir); kept != keeps {
+				t.Fatalf("kept its entry = %v, want %v", kept, keeps)
 			}
 			after, err := cm.HashFiles(dir, patterns, nil, ProjectConfigScope{})
 			if err != nil {
@@ -235,9 +237,21 @@ func TestAWitnessedMemoNeverAnswersAStaleDigest(t *testing.T) {
 
 // witnessTree writes a small workspace: two project configs, a feature, a
 // generated tree and a distribution directory.
+// realTempDir is a test directory with its symbolic links resolved, as the
+// cache resolves the directory it hashes: on macOS, /var is a link to
+// /private/var.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func witnessTree(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	writeRegionFile(t, filepath.Join(dir, "putnami.workspace.json"), "{}")
 	writeRegionFile(t, filepath.Join(dir, "app", "putnami.json"), `{"name":"app"}`)
 	writeRegionFile(t, filepath.Join(dir, "app", "features", "login.json"), "{}")
@@ -298,7 +312,7 @@ func TestAPendingCandidateDigestIsTheFreshDigest(t *testing.T) {
 	for seed := int64(1); seed <= 40; seed++ {
 		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) {
 			rng := rand.New(rand.NewSource(seed))
-			dir := t.TempDir()
+			dir := realTempDir(t)
 			randomPath := func() string {
 				parts := []string{dir}
 				for range 1 + rng.Intn(3) {
@@ -541,7 +555,7 @@ func TestAWitnessMovesWithTheShapesItOnceMissed(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := realTempDir(t)
 			writeRegionFile(t, filepath.Join(dir, "docs", "a.md"), "tracked")
 			writeRegionFile(t, filepath.Join(dir, "keep.txt"), "kept")
 			writeRegionFile(t, filepath.Join(dir, "src", "old.ts"), "export {}")

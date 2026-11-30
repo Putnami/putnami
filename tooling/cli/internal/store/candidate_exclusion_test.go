@@ -13,7 +13,7 @@ import (
 // exclusion answers no (tooling/cli ADR 0106, ADR 0109).
 func TestAWriteWhereGitListsNoCandidateKeepsTheCandidateDigests(t *testing.T) {
 	for _, excluded := range []bool{true, false} {
-		dir := t.TempDir()
+		dir := realTempDir(t)
 		notes := filepath.Join(dir, "notes.txt")
 		writeRegionFile(t, notes, "v1")
 		writeRegionFile(t, filepath.Join(dir, "src", "main.ts"), "export {}\n")
@@ -54,9 +54,11 @@ func TestAWriteWhereGitListsNoCandidateKeepsTheCandidateDigests(t *testing.T) {
 		cm.InvalidateFileHashesUnder([]string{written})
 
 		// Every digest here listed its candidates from the cut, so the cut
-		// read after the write decides, and the exclusion is not asked.
-		if len(asked) != 0 {
-			t.Fatalf("the exclusion was asked %v, want never", asked)
+		// read after the write decides, and the exclusion is not asked. Where
+		// the file system folds case, names decide nothing (foldsCase): the
+		// exclusion answers, once.
+		if wantAsked := foldsCase(dir); (len(asked) == 1) != wantAsked || len(asked) > 1 {
+			t.Fatalf("the exclusion was asked %v, want it asked = %v", asked, wantAsked)
 		}
 		for _, check := range []struct {
 			name  string
@@ -66,7 +68,8 @@ func TestAWriteWhereGitListsNoCandidateKeepsTheCandidateDigests(t *testing.T) {
 		}{
 			{"a digest of Git candidates only", digest("git:**"), candidates, excluded},
 			{"a digest whose other files lie elsewhere", digest("git:**", "src/**"), apart, excluded},
-			{"a digest whose recursive walk skips .putnami", digest("git:**", "**/*.txt"), skipped, excluded},
+			// Only the names say that the walk skips .putnami.
+			{"a digest whose recursive walk skips .putnami", digest("git:**", "**/*.txt"), skipped, excluded && !foldsCase(dir)},
 			{"a digest whose other patterns select the written file", digest("git:**", ".putnami/out/app/*.txt"), mixed, false},
 		} {
 			if kept := check.got == check.was; kept != check.keeps {

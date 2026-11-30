@@ -1,9 +1,9 @@
 package machineproc
 
 import (
-	"bytes"
+	"errors"
+	"fmt"
 	"os"
-	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -14,33 +14,42 @@ const (
 )
 
 // openPTY opens a pseudo-terminal: its master and its slave, both
-// close-on-exec.
+// close-on-exec. The slave of the master of minor n is /dev/ttys<n>, n on at
+// least three digits; the slave opened must carry that minor.
 func openPTY() (master, slave *os.File, err error) {
 	mfd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, nil, err
 	}
 	master = os.NewFile(uintptr(mfd), "pty-master")
-	fail := func(err error) (*os.File, *os.File, error) {
+	sfd, err := openPTYSlave(mfd)
+	if err != nil {
 		_ = master.Close()
 		return nil, nil, err
 	}
-	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(mfd), unix.TIOCPTYGRANT, 0); errno != 0 {
-		return fail(errno)
-	}
-	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(mfd), unix.TIOCPTYUNLK, 0); errno != 0 {
-		return fail(errno)
-	}
-	name := make([]byte, 128)
-	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(mfd), unix.TIOCPTYGNAME, uintptr(unsafe.Pointer(&name[0]))); errno != 0 {
-		return fail(errno)
-	}
-	if i := bytes.IndexByte(name, 0); i >= 0 {
-		name = name[:i]
-	}
-	sfd, err := unix.Open(string(name), unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return fail(err)
-	}
 	return master, os.NewFile(uintptr(sfd), "pty-slave"), nil
+}
+
+// openPTYSlave grants and unlocks the slave of the master mfd, and opens it.
+func openPTYSlave(mfd int) (int, error) {
+	if err := unix.IoctlSetInt(mfd, unix.TIOCPTYGRANT, 0); err != nil {
+		return -1, err
+	}
+	if err := unix.IoctlSetInt(mfd, unix.TIOCPTYUNLK, 0); err != nil {
+		return -1, err
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(mfd, &st); err != nil {
+		return -1, err
+	}
+	minor := unix.Minor(uint64(st.Rdev))
+	sfd, err := unix.Open(fmt.Sprintf("/dev/ttys%03d", minor), unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, err
+	}
+	if err := unix.Fstat(sfd, &st); err != nil || unix.Minor(uint64(st.Rdev)) != minor {
+		_ = unix.Close(sfd)
+		return -1, errors.Join(errors.New("pty: the slave opened is not the master's"), err)
+	}
+	return sfd, nil
 }

@@ -40,8 +40,10 @@ func TestRepoCopyIsTheBuiltRepository(t *testing.T) {
 	if got := Run(t, copied, "status", "--porcelain"); got != "" {
 		t.Fatalf("a fresh copy is not clean:\n%s", got)
 	}
-	if got := Run(t, copied, "config", "commit.gpgsign"); got != "false" {
-		t.Fatalf("commit.gpgsign = %q, want false", got)
+	for _, key := range []string{"commit.gpgsign", "core.ignoreCase", "core.precomposeUnicode"} {
+		if got := Run(t, copied, "config", key); got != "false" {
+			t.Fatalf("%s = %q, want false", key, got)
+		}
 	}
 	data, err := os.ReadFile(filepath.Join(copied, RepoFile))
 	if err != nil || string(data) != RepoContent {
