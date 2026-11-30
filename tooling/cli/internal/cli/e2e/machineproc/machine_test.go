@@ -52,6 +52,9 @@ func TestMain(m *testing.M) {
 			}))
 		}
 	}
+	if len(os.Args) == 3 && os.Args[1] == terminalSizeArg {
+		os.Exit(writeTerminalSize(os.Args[2]))
+	}
 	os.Exit(clitest.Main(m))
 }
 

@@ -108,9 +108,19 @@ func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int 
 
 // slowTerminalFixture is the fixture whose tasks wait, then write the size of
 // their controlling terminal to their report: a job reads the run's terminal
-// as it would read a person's.
+// as it would read a person's. The test binary reads the size
+// (writeTerminalSize): `stty size` sets the terminal's attributes where stty
+// is uutils coreutils, as on Ubuntu 26.04, and a job, which runs in the
+// background of the terminal, is then stopped for good.
 func slowTerminalFixture(t *testing.T, wait string) string {
 	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(exe, `'"\`) {
+		t.Fatalf("the test binary's path %q cannot be quoted in the task command", exe)
+	}
 	root := clitest.WritingCountsFixture(t, 1)
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
 	manifestPath := filepath.Join(root, "extension", "putnami.extension.json")
@@ -119,7 +129,7 @@ func slowTerminalFixture(t *testing.T, wait string) string {
 		t.Fatal(err)
 	}
 	slow := strings.ReplaceAll(string(manifest), `printf '%s\\n' \"$0\" \u003e \"$1\"`,
-		`sleep `+wait+`; stty size \u003c /dev/tty \u003e \"$1\"`)
+		`sleep `+wait+`; '`+exe+`' `+terminalSizeArg+` \"$1\"`)
 	if slow == string(manifest) {
 		t.Fatalf("the fixture's task command was not found in %s", manifest)
 	}
