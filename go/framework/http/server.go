@@ -359,10 +359,7 @@ func (p *ServerPlugin) Start(_ context.Context, owner *app.Module) error {
 	// Pre-compose the middleware chain with all registered route handlers.
 	p.wrapRoutesOnce()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", p.buildHandler())
-
-	addr, server := p.buildServer(mux)
+	addr, server := p.buildServer(rootHandler(p.buildHandler()))
 	p.mu.Lock()
 	p.server = server
 	p.mu.Unlock()
@@ -457,6 +454,47 @@ func (p *ServerPlugin) wrapRoutesOnce() {
 func (p *ServerPlugin) Handler() http.Handler {
 	p.wrapRoutesOnce()
 	return p.buildHandler()
+}
+
+// rootHandler serves every request with handler, as a ServeMux that mounts it
+// on "/" does, without the mux's pattern match on the common request: one
+// whose path is already clean, in origin or absolute form. It sets the
+// request's Pattern to "/", as the mux does. A CONNECT, an asterisk-form
+// request or a path the mux would clean or redirect goes through the mux.
+func rootHandler(handler http.HandlerFunc) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", handler)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect && r.RequestURI != "*" && isCleanPath(r.URL.Path) {
+			r.Pattern = "/"
+			handler(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// isCleanPath reports whether ServeMux would serve path as it is: absolute,
+// with no empty, "." or ".." segment.
+func isCleanPath(path string) bool {
+	if path == "" || path[0] != '/' {
+		return false
+	}
+	for i := 1; i < len(path); i++ {
+		if path[i] != '/' && path[i] != '.' {
+			continue
+		}
+		if path[i] == '/' && path[i-1] == '/' {
+			return false
+		}
+		if path[i] == '.' && path[i-1] == '/' {
+			rest := path[i:]
+			if rest == "." || rest == ".." || strings.HasPrefix(rest, "./") || strings.HasPrefix(rest, "../") {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (p *ServerPlugin) buildHandler() http.HandlerFunc {
