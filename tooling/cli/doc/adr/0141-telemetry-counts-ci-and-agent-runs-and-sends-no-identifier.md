@@ -24,16 +24,20 @@ The receiver kept it only to count distinct machines.
 2. The first run that records on a machine prints the one-line notice on
    stderr, whether stderr is a terminal or not, so a CI log or an agent
    transcript shows it. That run may send.
-3. Each session event carries `ci` and `agent`, closed values detected from the
-   environment variables each CI provider and coding agent documents, then
-   `other` and `none`.
+3. Each session event and each first-run outcome carries `ci` and `agent`,
+   closed values detected from the environment variables each CI provider and
+   coding agent documents, then `other` and `none`. A first-run outcome of a
+   fresh CI or agent machine is reported like any other, and reads apart by
+   these two values.
 4. No identifier leaves the machine. The CLI keeps the UTC ISO week and the
-   UTC month of its last session end in its configuration, and a session end
-   says whether it is the machine's first of its week and of its month. An
-   identifier an earlier CLI stored is removed.
+   UTC month of its last session end in a file of their own,
+   `~/.putnami-telemetry-periods.json`, which a released CLI never rewrites,
+   and a session end says whether it is the machine's first of its week and
+   of its month. An identifier an earlier CLI stored is removed.
 5. A run whose `ci` or `agent` is not `none` sends its buffer, its own events
-   included, before it exits, within the two-second limit: its machine may be
-   reclaimed once it exits, as ADR 0115 decides for session reports. Any other
+   included, before it exits, within the two-second limit, even when a signal
+   ended it: its machine may be reclaimed once it exits, as ADR 0115 decides
+   for session reports. Any other
    run keeps sending the previous buffer in the background and leaves its own
    events for the next run.
 

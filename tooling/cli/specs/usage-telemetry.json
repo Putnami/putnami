@@ -27,7 +27,7 @@
     {
       "id": "ci-and-agent-are-closed-values",
       "text": [
-        "Each session event carries ci and agent.",
+        "Each session event and each first-run outcome carries ci and agent.",
         "ci names the CI provider whose documented variable is set, else other when CI or BUILD_ID is set, else none; agent names the coding agent whose documented variable is set, else other when AGENT is set, else none.",
         "A variable set to an empty, 0, false, no or off value is unset."
       ]
@@ -35,14 +35,14 @@
     {
       "id": "no-identifier-leaves-the-machine",
       "text": [
-        "A session end carries firstOfWeek and firstOfMonth: whether it is the machine's first session end of the UTC ISO week and of the UTC month, from markers the CLI keeps in its local configuration.",
+        "A session end carries firstOfWeek and firstOfMonth: whether it is the machine's first session end of the UTC ISO week and of the UTC month, from markers the CLI keeps in a local file of their own, which no released CLI rewrites.",
         "No event carries an identifier, and an identifier a previous CLI stored is removed from the configuration and never sent."
       ]
     },
     {
       "id": "ci-and-agent-runs-deliver-before-exit",
       "text": [
-        "A run whose ci or agent is not none sends its buffered events, its own included, before it exits, within the two-second limit, because its machine may be reclaimed once it exits.",
+        "A run whose ci or agent is not none sends its buffered events, its own included, before it exits, within the two-second limit, even when a signal ended it, because its machine may be reclaimed once it exits.",
         "Another run sends the previous buffer in the background and leaves its own events for the next run."
       ]
     }

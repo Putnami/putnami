@@ -27,17 +27,23 @@ Each accepted record adds to OTel counters through `go.putnami.dev/telemetry`,
 which push to the platform's collector. A counter is fed by one event, and a
 multi-valued field, such as the commands of a session or its flags, gets a
 counter of its own, so no attribute set is a product of lists. Every attribute
-is a closed value: a vocabulary entry, a boolean, or a fixed range. Project
-counts, job counts and durations are ranges, never exact values.
+is a closed value: a vocabulary entry, a boolean, a fixed range, or the CLI
+version reduced to its release number, with any prerelease or build suffix
+replaced by one marker. Project counts, job counts and durations are ranges,
+never exact values.
 
-No identifier reaches the receiver. The CLI sends whether a run is the
-machine's first eligible run of the UTC week and of the UTC month; the count of
-session ends that say so is the count of active machines. The CLI also sends
-the CI provider and the coding agent it detects, as closed values.
+No identifier reaches the receiver. A session end says whether it is the
+machine's first of the UTC week and of the UTC month; a dedicated counter of
+active machines, by period, CI provider, coding agent and interactivity, adds
+one for each that says so. The CLI also sends the CI provider and the coding
+agent it detects, as closed values, on its first-run outcomes too.
 
-Each counter keeps at most a fixed number of attribute sets. A set past the
-bound adds to one overflow set, `otel.metric.overflow=true`, so a sender cannot
-grow the number of series without limit.
+Each counter keeps at most a fixed number of attribute sets, at least every
+combination of its closed values, so real use never reaches the bound; only
+the counter that carries the CLI version can. A set past the bound adds to one
+overflow set, `otel.metric.overflow=true`, so a sender cannot grow the number
+of series without limit. The bound holds for the life of an instance, because
+the counters are cumulative.
 
 The receiver no longer re-emits the records as logs: the counters are its only
 output.
@@ -66,3 +72,11 @@ output.
   sanitizer drops the identifier with the other unknown fields.
 - The public documentation page, the legitimate interests assessment and this
   workload change together.
+- The `telemetry` database of an earlier receiver holds daily aggregates and
+  rows keyed by rotating device identifiers. Its retention job runs in the
+  database and deletes those rows after 35 days, whether or not a receiver
+  runs. The owner drops the database once a receiver that declares none is
+  deployed.
+- A receiver that understands this vocabulary is deployed before a CLI that
+  sends it: an earlier receiver requires `device.id` and drops every record
+  without it.
