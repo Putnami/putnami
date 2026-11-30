@@ -3,6 +3,7 @@ package machineproc_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -108,9 +109,22 @@ func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int 
 
 // slowTerminalFixture is the fixture whose tasks wait, then write the size of
 // their controlling terminal to their report: a job reads the run's terminal
-// as it would read a person's.
+// as it would read a person's. The test binary reads the size
+// (writeTerminalSize), and only reads it. A job that is not interactive runs
+// in a process group of its own, in the background of the run's terminal,
+// where a command that sets the terminal's attributes is stopped by SIGTTOU:
+// `stty size` does where stty is uutils coreutils, as on Ubuntu 26.04.
 func slowTerminalFixture(t *testing.T, wait string) string {
 	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The command quotes the path for the shell, then for the manifest.
+	command, err := json.Marshal(`sleep ` + wait + `; '` + strings.ReplaceAll(exe, `'`, `'\''`) + `' ` + terminalSizeArg + ` "$1"`)
+	if err != nil {
+		t.Fatal(err)
+	}
 	root := clitest.WritingCountsFixture(t, 1)
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
 	manifestPath := filepath.Join(root, "extension", "putnami.extension.json")
@@ -119,7 +133,7 @@ func slowTerminalFixture(t *testing.T, wait string) string {
 		t.Fatal(err)
 	}
 	slow := strings.ReplaceAll(string(manifest), `printf '%s\\n' \"$0\" \u003e \"$1\"`,
-		`sleep `+wait+`; stty size \u003c /dev/tty \u003e \"$1\"`)
+		string(command[1:len(command)-1]))
 	if slow == string(manifest) {
 		t.Fatalf("the fixture's task command was not found in %s", manifest)
 	}
@@ -160,7 +174,7 @@ func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T)
 	term := openTerminal(t, 40, 120)
 
 	code := term.run(t, root, "lint,test,build", "--all")
-	busyWorker(t)
+	worker := busyWorker(t)
 	// A resize while the jobs wait: the jobs read the new size.
 	term.resize(t, 50, 100)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGWINCH); err != nil {
@@ -172,7 +186,7 @@ func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T)
 			t.Fatalf("exit %d at the terminal\n%s", got, term.output())
 		}
 	case <-time.After(2 * time.Minute):
-		t.Fatalf("the run did not end\n%s", term.output())
+		reportStuckRun(t, worker, root, term.output())
 	}
 	out := term.output()
 	if strings.Contains(out, "running it again") {
