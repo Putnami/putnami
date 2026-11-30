@@ -1854,6 +1854,54 @@ The flag changes no cache key and no run marker: every task receives the
 arguments of the same invocation without it. Without the flag and without
 `--providers install`, the CLI behaves exactly as before.
 
+### A verb's supervisor: `putnami serve`
+
+A verb whose declarer names a `supervisor` hands the verb typed alone to that
+command ([extension protocol ADR 0023](../../../protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md)).
+`@putnami/dev`'s `serve` verb names `serve-up`, so `putnami serve`, with its
+flags and its selection, runs `serve-up` once instead of planning the selected
+projects' serve steps:
+
+```bash
+putnami serve                     # the serveable projects of the workspace
+putnami serve web --inspect       # web, with the serve flag it declares
+putnami serve --tag journey       # the projects that carry the tag
+```
+
+The CLI runs the supervisor as it runs an interactive subcommand of a group:
+in the workspace root, uncached, inheriting the terminal, with the job context
+of an interactive launch. Its flags are the supervisor's own and those of every
+job of the verb; any other flag is a usage error. The preview flags follow the
+interactive rules: `--plan` is refused, and `--dry-run` reaches the supervisor
+only when its own command declares a `dry-run` flag, whatever the verb's jobs
+declare. `--impacted` is refused whatever the
+preview flags, since a running system is not a diff, and so are `--where`
+off this machine and a selection that matches no project, in the engine's
+words. The
+resolved deployment profile, `dev` unless `--profile` names another, reaches
+the supervisor as the `profile` param, so the member runs it starts apply it.
+The supervisor's environment carries `PUTNAMI_SUPERVISOR`, the verb, which no
+planned job receives, and a run of the verb that inherits it without
+`--serve-env` is refused, so a supervisor never starts itself again. The job context also carries
+`supervisor`, three sets of project ids the CLI resolves from the whole
+workspace, whatever directory the command was typed in:
+
+| Set | Projects |
+| --- | --- |
+| `serveable` | Those for which the CLI plans a step of the verb when the project is named directly, whatever the workspace's default tag exclusions. |
+| `selected` | With no selector, those `putnami serve --all` plans a step for under the same `--tag`, `--exclude-tag` and `--exclude`; with `--projects` or a positional, what the selector resolves to under the same flags. |
+| `excluded` | Those `--exclude` names. |
+
+Each generated client among the context's `workspaceProjects` names the
+project it is bound to, `boundProvider`: the one project whose committed
+contract declares its service.
+
+Every other invocation plans the verb through the engine, as a workspace whose
+vocabulary names no supervisor does: the verb combined with other commands
+(`putnami build,serve`), a supervised member run (`--serve-env`), and a
+workspace that disables the declaring extension or the supervisor's command.
+The member runs a supervisor starts are such runs.
+
 ### Supervised serve run: `--serve-env`
 
 `--serve-env -` reads the process environment of a run's serve steps from

@@ -44,45 +44,11 @@ func Plan(
 	// computed once per Plan invocation.
 	cache := newPlanCache(ws)
 	cache.ownedChangedFiles = workspace.OwnedChangedFiles(ws, changedFiles)
-	recordEffectiveCommand := func(key, command string, params extension.ParamMap) {
-		if cache.effectiveCommands[key] == nil {
-			cache.effectiveCommands[key] = make(map[string]bool)
-		}
-		cache.effectiveCommands[key][command] = true
-		if cache.effectiveCommandParams[key] == nil {
-			cache.effectiveCommandParams[key] = make(map[string]extension.ParamMap)
-		}
-		cache.effectiveCommandParams[key][command] = params
-	}
-
 	// Resolve command availability and params before expanding any pipeline so
 	// conditions are independent of command order. Scope the facts by provider
 	// and selected project: a disabled or unmatched test, another provider's
 	// test, and an unselected dependency are not replacement evidence.
-	workspaceProject := WorkspaceOnceProject(ws)
-	for _, cmdName := range commands {
-		for _, jobDef := range matchWorkspaceOnceJobs(cmdName, jobMap, disabledJobSet, disabledExtSet) {
-			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
-			if ext == nil {
-				continue
-			}
-			key := workspaceProject.ID + "\x00" + jobDef.ExtensionName
-			params := mergeCommandParams(ws, workspaceProject, ext, cmdName, jobDef, commandParams)
-			recordEffectiveCommand(key, cmdName, params)
-		}
-		for _, proj := range projects {
-			jobDefs := matchJobs(cmdName, proj, jobMap, disabledJobSet, disabledExtSet, ws.Root, cache)
-			for _, jobDef := range excludeWorkspaceOnceJobs(jobDefs) {
-				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
-				if ext == nil {
-					continue
-				}
-				key := proj.ID + "\x00" + jobDef.ExtensionName
-				params := mergeCommandParams(ws, proj, ext, cmdName, jobDef, commandParams)
-				recordEffectiveCommand(key, cmdName, params)
-			}
-		}
-	}
+	primeEffectiveCommands(ws, commands, projects, extensions, jobMap, disabledJobSet, disabledExtSet, commandParams, cache)
 
 	var allJobs []*jobmodel.ScheduledJob
 
@@ -258,6 +224,55 @@ func AttachRunSelection(planned []*jobmodel.ScheduledJob, selection *protocoljob
 	for _, job := range planned {
 		if job != nil {
 			job.Selection = selection
+		}
+	}
+}
+
+// primeEffectiveCommands records, before any pipeline expands, which of
+// commands each project and the workspace run with each provider, and with
+// what params, so a step condition that reads another command's availability
+// answers the same whatever the order of commands. The facts are keyed by
+// project and provider: a disabled or unmatched job, another provider's job
+// and an unlisted project are not evidence.
+func primeEffectiveCommands(
+	ws *workspace.Workspace,
+	commands []string,
+	projects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	jobMap map[string][]*extension.JobDefinition,
+	disabledJobSet, disabledExtSet map[string]bool,
+	commandParams extension.ParamMap,
+	cache *planCache,
+) {
+	record := func(key, command string, params extension.ParamMap) {
+		if cache.effectiveCommands[key] == nil {
+			cache.effectiveCommands[key] = make(map[string]bool)
+		}
+		cache.effectiveCommands[key][command] = true
+		if cache.effectiveCommandParams[key] == nil {
+			cache.effectiveCommandParams[key] = make(map[string]extension.ParamMap)
+		}
+		cache.effectiveCommandParams[key][command] = params
+	}
+	workspaceProject := WorkspaceOnceProject(ws)
+	for _, cmdName := range commands {
+		for _, jobDef := range matchWorkspaceOnceJobs(cmdName, jobMap, disabledJobSet, disabledExtSet) {
+			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			if ext == nil {
+				continue
+			}
+			record(workspaceProject.ID+"\x00"+jobDef.ExtensionName, cmdName,
+				mergeCommandParams(ws, workspaceProject, ext, cmdName, jobDef, commandParams))
+		}
+		for _, proj := range projects {
+			for _, jobDef := range excludeWorkspaceOnceJobs(matchJobs(cmdName, proj, jobMap, disabledJobSet, disabledExtSet, ws.Root, cache)) {
+				ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+				if ext == nil {
+					continue
+				}
+				record(proj.ID+"\x00"+jobDef.ExtensionName, cmdName,
+					mergeCommandParams(ws, proj, ext, cmdName, jobDef, commandParams))
+			}
 		}
 	}
 }

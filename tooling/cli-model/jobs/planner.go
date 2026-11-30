@@ -56,6 +56,14 @@ type ScheduledJob struct {
 	// It is run state, not task identity: nothing derived from it may reach a
 	// cache key or a session record.
 	WorkspaceWarnings []protocolcli.WorkspaceWarning
+	// Supervisor is what the interactive launch of a verb's supervisor
+	// supervises: the verb and the serveable, selected and excluded projects
+	// the CLI resolved for the invocation it handed over. Only that launch sets
+	// it; a planned job never does.
+	//
+	// It is run state, not task identity: nothing derived from it may reach a
+	// cache key or a session record.
+	Supervisor *protocoljob.Supervisor
 	// SessionPrerequisiteNoopGates records dependent-owned gate commands that
 	// the planner proved have zero contributors across this prerequisite's
 	// active selection. It is an execution-only authorization fact, stamped on

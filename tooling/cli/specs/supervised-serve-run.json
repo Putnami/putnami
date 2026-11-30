@@ -67,6 +67,14 @@
         "Once the run plans, a write to a stdout or stderr whose reader is gone fails instead of ending it.",
         "On Windows, putnami's Job Object ends the supervisor's tree, the run included."
       ]
+    },
+    {
+      "id": "the-bare-verb-runs-its-supervisor",
+      "text": [
+        "A verb whose loaded vocabulary names a supervisor, typed alone without --serve-env, runs the supervisor once as an interactive command, uncached, with the flags typed and a job context naming its serveable, selected and excluded projects.",
+        "Combined with other commands, under --serve-env, or with no supervisor named, the verb plans through the engine as before.",
+        "--impacted, --plan, --where, an undeclared --dry-run or flag, an empty selection and a relaunch from inside the supervisor are refused first."
+      ]
     }
   ]
 }

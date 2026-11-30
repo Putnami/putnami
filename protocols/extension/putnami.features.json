@@ -359,7 +359,9 @@
               "selection-free-tasks-require-contract-30",
               "selection-free-tasks-below-contract-30-do-not-load",
               "artifact-inputs-require-contract-32",
-              "artifact-inputs-below-contract-32-do-not-load"
+              "artifact-inputs-below-contract-32-do-not-load",
+              "a-verb-supervisor-requires-contract-33",
+              "a-verb-supervisor-below-contract-33-does-not-load"
             ]
           }
         },
@@ -473,6 +475,22 @@
             "checks": [
               "a-probe-self-is-validated",
               "a-probe-self-raises-no-contract-floor"
+            ]
+          }
+        },
+        {
+          "id": "a-verb-names-its-supervisor",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-supervisor-names-a-command-of-the-manifest",
+              "a-supervisor-below-contract-33-does-not-load",
+              "no-supervisor-keeps-the-stamp",
+              "supervisor-rules-report-their-codes"
             ]
           }
         }

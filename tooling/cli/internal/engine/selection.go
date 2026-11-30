@@ -275,7 +275,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 		// from a crash. A failure names its cause on stderr in every
 		// output format — the channel every other engine failure already uses.
 		iox.Fprintf(os.Stderr, "putnami: no project matched %s; the workspace resolved %d project(s)\n",
-			describeProjectSelection(req.Global), len(ws.Projects))
+			DescribeProjectSelection(req.Global), len(ws.Projects))
 		// A workspace that holds no project yet is where a bare `putnami init`
 		// leaves a new user: name the command that adds the first one.
 		if len(ws.Projects) == 0 {
@@ -613,7 +613,7 @@ func hasProjectSelectionFilters(g GlobalFlags) bool {
 	return g.FilterTag != "" || g.ExcludeTag != "" || g.Exclude != ""
 }
 
-// describeProjectSelection renders what the run ASKED FOR, for a diagnostic
+// DescribeProjectSelection renders what the run ASKED FOR, for a diagnostic
 // that has to be actionable from a log alone. It quotes the flags rather than
 // the resolved project list because an empty outcome is a question about the
 // request: "--projects "/a,/b" matched nothing" says where to look, "0 projects
@@ -622,7 +622,10 @@ func hasProjectSelectionFilters(g GlobalFlags) bool {
 // It reads the request, so callers must use it BEFORE --impacted rewrites
 // Projects into a concrete id list — or, as the empty-selection guard does,
 // only on a branch --impacted never reaches.
-func describeProjectSelection(g GlobalFlags) string {
+//
+// It is exported for an adapter that refuses an empty selection in the
+// engine's words without planning, such as the launch of a verb's supervisor.
+func DescribeProjectSelection(g GlobalFlags) string {
 	var described string
 	selector := strings.TrimSpace(g.Projects)
 	switch {

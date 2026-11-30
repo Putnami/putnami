@@ -355,6 +355,14 @@ func buildJobInvocation(
 	// its result cannot depend on a call its cache key does not cover. An
 	// inherited value would name the channel of an outer launch, and a
 	// manifest's names none, so both go before this launch's is restated.
+	// The supervisor marker is a fact about the spawn too: only the launch of
+	// a verb's supervisor names it, in extraEnv. A planned job, such as a
+	// member's serve step and the application it serves, never inherits it,
+	// and a manifest cannot restate it.
+	env = removeEnvKey(env, SupervisorEnv)
+	if envHasKey(extraEnv, SupervisorEnv) {
+		env = append(env, SupervisorEnv+"="+envLastValue(extraEnv, SupervisorEnv))
+	}
 	for _, key := range []string{hostrpcproto.SocketEnv, hostrpcproto.TokenEnv} {
 		env = removeEnvKey(env, key)
 		if envHasKey(extraEnv, key) {

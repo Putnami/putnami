@@ -124,6 +124,21 @@
               "the-cli-context-passes-the-strict-reader-as-version-2"
             ]
           }
+        },
+        {
+          "id": "a-supervisor-launch-names-what-it-supervises",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-supervisor-sets-are-read-as-written",
+              "only-a-supervisor-launch-carries-the-member",
+              "the-cli-writes-the-supervisor-sets"
+            ]
+          }
         }
       ]
     }

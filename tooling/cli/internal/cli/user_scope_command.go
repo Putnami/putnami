@@ -122,7 +122,7 @@ func (a *App) runUserScopeSubcommand(
 	// workspace methods refuse, except workspace.probe, which runs the user
 	// scope's probes on the caller's directory.
 	binding := hostRPCBinding{extensions: extensions, callerDir: callerDir, userScope: ws}
-	return runInteractiveExtensionCommand(ctx, ws, job, group+" "+sub, commandParams, nil, binding, stdin, stdout, stderr)
+	return runInteractiveExtensionCommand(ctx, ws, job, group+" "+sub, commandParams, nil, binding, nil, stdin, stdout, stderr)
 }
 
 // userScopeSelectionFlags names the project-selection flags present in global,

@@ -88,6 +88,7 @@ func parseContextPresence(data []byte) (contextPresence, error) {
 	_, invocationDir := root["invocationDir"]
 	_, workspaceWarnings := root["workspaceWarnings"]
 	_, tree := root["tree"]
+	_, supervisor := root["supervisor"]
 	return contextPresence{
 		workspaceOptions:         nestedHas("workspace", "options"),
 		workspaceProjects:        workspaceProjects,
@@ -103,6 +104,12 @@ func parseContextPresence(data []byte) (contextPresence, error) {
 		userScope:                userScope,
 		invocationDir:            invocationDir,
 		workspaceWarnings:        workspaceWarnings,
+		supervisor:               supervisor,
+		supervisorSets: [3]bool{
+			nestedHas("supervisor", "serveable"),
+			nestedHas("supervisor", "selected"),
+			nestedHas("supervisor", "excluded"),
+		},
 		tree:                     tree,
 		treeTrackedFiles:         nestedHas("tree", "trackedFiles"),
 		treeIgnoredDirectories:   nestedHas("tree", "ignoredDirectories"),

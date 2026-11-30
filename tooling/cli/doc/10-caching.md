@@ -547,8 +547,11 @@ key computation. Ordinary patterns keep their existing behavior; adding
 
 A task that declares a `git:` input, from the project, the workspace or the
 dependency closure, also keys on the workspace membership its job context
-carries: each project's identity, path, configuration, extensions and
-dependency edges, without the line's base version or the absolute path. Such a
+carries: each project's identity, path, configuration, extensions, type,
+`runsWith` list, dependency edges and, for a generated client, its bound
+provider (`boundProvider`), without the line's base version or the absolute
+path. The release that added `boundProvider` re-keyed such tasks once, in a
+workspace with a client bound to a provider. Such a
 task judges the workspace from that membership, and user config or a scope
 manifest Git ignores can change it without changing a candidate.
 

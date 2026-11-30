@@ -280,3 +280,38 @@ func TestResolve_CopiesTheVocabulary(t *testing.T) {
 		t.Fatalf("verbs = %v, want %v", got, verbs)
 	}
 }
+
+// A verb's supervisor is its declarer's: the first vocabulary that declares
+// the verb names it, and a later vocabulary's supervisor for the same verb
+// never applies.
+func TestMergeVocabulary_TheVerbsDeclarerNamesItsSupervisor(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "the-declarer-names-the-supervisor")
+	t.Parallel()
+	zeta := vocabularyExtension("@acme/zeta",
+		VerbDefinition{Name: "serve", Description: "Zeta serve.", Supervisor: "zeta-up"},
+		VerbDefinition{Name: "run", Description: "Run.", Supervisor: "run-up"},
+	)
+	alpha := vocabularyExtension("@acme/alpha",
+		VerbDefinition{Name: "serve", Description: "Alpha serve.", Supervisor: "serve-up"},
+		VerbDefinition{Name: "build", Description: "Build."},
+	)
+	vocabulary := MergeVocabulary([]*ExtensionDescription{zeta, alpha}, nil)
+	for _, tc := range []struct {
+		verb, extension, command string
+		ok                       bool
+	}{
+		{"serve", "@acme/alpha", "serve-up", true},
+		{"run", "@acme/zeta", "run-up", true},
+		{"build", "", "", false},
+		{"deploy", "", "", false},
+	} {
+		extension, command, ok := vocabulary.Supervisor(tc.verb)
+		if extension != tc.extension || command != tc.command || ok != tc.ok {
+			t.Errorf("Supervisor(%q) = %q, %q, %v; want %q, %q, %v",
+				tc.verb, extension, command, ok, tc.extension, tc.command, tc.ok)
+		}
+	}
+	if _, _, ok := (Vocabulary{}).Supervisor("serve"); ok {
+		t.Error("an empty vocabulary names a supervisor")
+	}
+}

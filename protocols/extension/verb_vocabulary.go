@@ -32,6 +32,14 @@ type VerbDefinition struct {
 	Traits *CommandTraits `json:"traits,omitempty"`
 	// Related are the commands `putnami help <verb>` suggests, in order.
 	Related []string `json:"related,omitempty"`
+	// Supervisor names a command of the same manifest, other than the verb
+	// itself, that runs the verb's invocation (ADR 0023). The CLI runs it once,
+	// as an interactive command, when the verb is typed alone outside a
+	// supervised run, and hands it the projects it supervises in its job
+	// context. The verb combined with other commands plans as before. Empty
+	// means the verb has no supervisor. Declaring it requires
+	// protocolcli.VerbSupervisorContract.
+	Supervisor string `json:"supervisor,omitempty"`
 }
 
 // DeclaresVerbs reports whether the manifest declares a verb vocabulary. The
@@ -39,6 +47,20 @@ type VerbDefinition struct {
 // that declares it requires protocolcli.VerbVocabularyContract.
 func (m *Manifest) DeclaresVerbs() bool {
 	return m != nil && m.Verbs != nil
+}
+
+// DeclaresVerbSupervisor reports whether a verb of the manifest's vocabulary
+// names a supervisor, which requires protocolcli.VerbSupervisorContract.
+func DeclaresVerbSupervisor(m *Manifest) bool {
+	if m == nil {
+		return false
+	}
+	for _, verb := range m.Verbs {
+		if verb.Supervisor != "" {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -111,6 +133,7 @@ func ValidateVerbs(m *Manifest) []diag.Diagnostic {
 					"sideEffects %q must be %q or %q", verb.Traits.SideEffects, SideEffectsRegistry, SideEffectsCloud))
 			}
 		}
+		diags = append(diags, validateVerbSupervisor(m, verb, field+".supervisor")...)
 		related := make(map[string]bool, len(verb.Related))
 		for j, command := range verb.Related {
 			relatedField := fmt.Sprintf("%s.related[%d]", field, j)
@@ -130,4 +153,24 @@ func ValidateVerbs(m *Manifest) []diag.Diagnostic {
 		}
 	}
 	return diags
+}
+
+// validateVerbSupervisor checks a verb's supervisor: a command name of the
+// manifest other than the verb itself. A verb with no supervisor passes.
+func validateVerbSupervisor(m *Manifest, verb VerbDefinition, field string) []diag.Diagnostic {
+	switch {
+	case verb.Supervisor == "":
+		return nil
+	case !verbNameFormat.MatchString(verb.Supervisor):
+		return []diag.Diagnostic{diag.Errorf("invalid-verb-supervisor", field,
+			"supervisor %q must be a command name: lowercase letters, digits and hyphens, starting with a letter", verb.Supervisor)}
+	case verb.Supervisor == verb.Name:
+		return []diag.Diagnostic{diag.Errorf("unknown-verb-supervisor", field,
+			"verb %q cannot be its own supervisor: name another command of this manifest", verb.Name)}
+	}
+	if _, ok := m.Commands[verb.Supervisor]; !ok {
+		return []diag.Diagnostic{diag.Errorf("unknown-verb-supervisor", field,
+			"supervisor %q of verb %q names no command of this manifest", verb.Supervisor, verb.Name)}
+	}
+	return nil
 }

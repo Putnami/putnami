@@ -45,6 +45,13 @@ package cli
 // downgrade. An additive increment needs none: a manifest that does not use
 // its vocabulary keeps the stamp it already carries.
 //
+//	33: ADDITIVE — a verb that names its `supervisor`, a command of the same
+//	   manifest. From 33 on, the verb typed alone, outside a `--serve-env`
+//	   run, runs that command once as an interactive command whose job
+//	   context names the projects it supervises; the verb combined with other
+//	   commands plans as before. A reader below 33 would plan the verb's
+//	   steps itself, so a manifest whose verb names one is stamped 33 from
+//	   every origin.
 //	32: ADDITIVE — a task input port that declares `fold`, and a task output
 //	   port that declares `artifactExcludes`. From 32 on, a `from: "task"`
 //	   port with `fold: "artifact"` folds into the consumer's cache key the
@@ -445,7 +452,14 @@ const ModuleGraphEdgesContract = 31
 // the binding, so it refuses the stamp instead.
 const ArtifactInputsContract = 32
 
+// VerbSupervisorContract is required by a manifest whose verb vocabulary names
+// a supervisor: a command of the same manifest that runs the verb's
+// invocation. A reader at this contract hands the verb typed alone to that
+// command, with the projects it supervises in its job context. An older reader
+// would plan the verb's steps itself, so it refuses the stamp instead.
+const VerbSupervisorContract = 33
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = ArtifactInputsContract
+const LatestContract = VerbSupervisorContract

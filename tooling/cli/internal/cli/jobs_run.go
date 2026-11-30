@@ -36,6 +36,13 @@ var drainTelemetry = telemetry.DrainContext
 // hostedReporters, which the first-use bootstrap may have started before its
 // first repository code. extensions are the dispatch extensions.
 func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) int {
+	// A verb typed alone whose declarer names a supervisor runs that
+	// supervisor, which starts each member as a run of the verb through the
+	// engine (extension protocol ADR 0023).
+	if supervisor := supervisorOf(parsed, cfg, extensions); supervisor != nil {
+		return a.runVerbSupervisor(ctx, parsed, cfg, wsRoot, supervisor, tc, interactive, extensions,
+			os.Stdin, os.Stdout, os.Stderr)
+	}
 	req := terminalRequest(parsed, cfg, wsRoot, tc, interactive, extensions...)
 	// --serve-env - reads the serve steps' environment from the process's
 	// stdin, here and not in terminalRequest, which stays a pure mapping of the

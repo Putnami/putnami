@@ -173,7 +173,7 @@
     {
       "id": "later-rungs-raise-the-contract-floor",
       "text": [
-        "A step gate or binding on the run's changed files requires contract 16, a hostHooks member contract 17, a ^command dependency contract 22, an async or UserPromptSubmit hook contract 25, an emptied task file output contract 27, a projectTypes or anyOf activation contract 28, runtime entries, compiled inputs or a runtimeEntry contract 29, a task with selection none contract 30, and an artifact input contract 32, each only when used.",
+        "A rung binds only a manifest that uses its vocabulary: a step gate or binding on the changed files 16, hostHooks 17, a ^command dependency 22, an async or UserPromptSubmit hook 25, an emptied task file output 27, a projectTypes or anyOf activation 28, runtime entries, compiled inputs or a runtimeEntry 29, a task with selection none 30, an artifact input 32, and a verb that names its supervisor 33.",
         "A manifest stamped below the rung its vocabulary requires does not load."
       ]
     },
@@ -224,6 +224,13 @@
       "text": [
         "A runtime toolchain's probe may declare `self`: one to sixteen `args` of a second probe whose answer is an absolute path, and an optional relative `path` below it. Validation refuses an empty or longer `args`, and a `path` that is absolute, has an empty or `..` segment, or holds a token.",
         "The member is contract 26 and raises no floor: RequiredCLIContract keeps the stamp the manifest's other vocabulary requires, since a reader below 26 drops the member and probes the binary once per run."
+      ]
+    },
+    {
+      "id": "a-verb-names-its-supervisor",
+      "text": [
+        "A verb may declare supervisor, a command of the same manifest other than the verb itself, that runs the verb invocation; strict validation refuses a supervisor that is not a command name with invalid-verb-supervisor, and one that names the verb or no command of the manifest with unknown-verb-supervisor.",
+        "A manifest whose verb names a supervisor requires contract 33 from every origin; a manifest whose vocabulary names none keeps its stamp."
       ]
     }
   ],

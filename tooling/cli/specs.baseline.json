@@ -341,6 +341,7 @@
     "cli/supervised-serve-run#an-ephemeral-port-waits-on-the-announced-port",
     "cli/supervised-serve-run#ready-claims-are-never-elided",
     "cli/supervised-serve-run#serve-env-reaches-only-serve-steps",
+    "cli/supervised-serve-run#the-bare-verb-runs-its-supervisor",
     "cli/toolchain-lock#extensions-answer-pins",
     "cli/toolchain-lock#failed-answers-stop-the-install",
     "cli/toolchain-lock#hosted-runs-write-no-pins",

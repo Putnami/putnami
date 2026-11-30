@@ -47,7 +47,7 @@ both, and the v1 corpus is unchanged.
 | Version | Members | Corpus |
 | --- | --- | --- |
 | 1 | everything above | `fixtures/{valid,invalid}` |
-| 2 | v1 plus `identity`, `staging`, `extension.runtimePath`, `extension.cacheRoot`, `project.metadata`, `project.type`, `project.dependencyClosure`, `project.tags`, `project.generatedFrom`, `invocation`, `selection`, `workspaceProjects`, `userScope`, `workspaceWarnings`, `tree`, `ProjectRef.config`, `ProjectRef.extensions`, `ProjectRef.type`, `ProjectRef.runsWith` and `ProjectRef.moduleGraphDependencies` | `fixtures/v2/{valid,invalid}` |
+| 2 | v1 plus `identity`, `staging`, `extension.runtimePath`, `extension.cacheRoot`, `project.metadata`, `project.type`, `project.dependencyClosure`, `project.tags`, `project.generatedFrom`, `invocation`, `selection`, `workspaceProjects`, `userScope`, `workspaceWarnings`, `supervisor`, `tree`, `ProjectRef.config`, `ProjectRef.extensions`, `ProjectRef.type`, `ProjectRef.runsWith`, `ProjectRef.moduleGraphDependencies` and `ProjectRef.boundProvider` | `fixtures/v2/{valid,invalid}` |
 
 **Putnami's orchestrator produces v2 only.** The CLI requires an extension
 contract whose SDK reads v2, so a subprocess that reaches this context is
@@ -295,6 +295,24 @@ defaults are) is the language extension's, the graph is core's.
   a non-empty array (`job.invalid_value`) whose entries each carry a non-empty
   `code` and `message` (`job.missing_field`).
 
+- **`supervisor`** (v2 only) — what the launch of a verb's supervisor
+  supervises ([extension protocol ADR 0023](../extension/doc/adr/0023-a-verb-may-name-its-supervisor.md)):
+  `verb`, the verb whose invocation the supervisor runs, and three sets of
+  project ids. `serveable` holds the projects for which the orchestrator plans
+  a step of the verb when the project is named directly, whatever the
+  workspace's default tag exclusions. `selected` holds what the invocation
+  selects, from the whole workspace whatever `invocationDir` is: with no
+  selector, the projects the verb with `--all` plans a step for, under the same
+  `--tag`, `--exclude-tag` and `--exclude`; with `--projects` or a positional,
+  what the selector resolves to under the same flags, serveable or not.
+  `excluded` holds the projects `--exclude` names. The orchestrator sets it on
+  that interactive launch only, never on a planned job, so it cannot reach a
+  cache key. Each set is present, sorted, free of duplicates and holds no blank
+  id (`job.missing_field`, `job.invalid_value`); an empty set is an answer; no
+  selected project is excluded (`job.invalid_value`). `verb` is a command name
+  (`job.missing_field`). A null member or set is rejected, not read as absent,
+  and a v1 document carrying it is rejected (`job.unexpected_field`).
+
 - **`tree`** (v2 only) — the tree facts the task declares as runtime inputs,
   each the value its cache key holds
   ([ADR 0002](doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md)):
@@ -447,7 +465,21 @@ them:
   populated inside `workspaceProjects`, and a v1 document carrying it is
   rejected (`job.unexpected_field`). An entry without it names none.
 
-All nine are omitempty, so a producer that has nothing to say emits none,
+- **`boundProvider`** (v2 only) — for a generated client, the id of the
+  project the orchestrator binds it to: the one project whose committed
+  contract (`schema/openapi.json`) declares the service the client's
+  `generatedFrom` names, the provider whose contract the client's cache key
+  folds. A supervisor reads it to start a client's provider with the workloads
+  that call it, without reading a contract. It is populated inside
+  `workspaceProjects`, where it names another member
+  (`job.invalid_value`); an entry without it is no client, or a client that
+  no project, or several, declares the service of, which `config` tells
+  apart. A v1 document carrying it is rejected (`job.unexpected_field`). It
+  enters the membership key of a task that reads the Git candidate cut, as
+  `runsWith` does, so the release that added it invalidated each such result
+  once, in a workspace with a bound client.
+
+All ten are omitempty, so a producer that has nothing to say emits none,
 except that a `workspaceProjects` entry always carries `type`.
 
 ## Environment variable mirror

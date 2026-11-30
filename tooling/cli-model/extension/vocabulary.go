@@ -20,6 +20,9 @@ type Vocabulary struct {
 	// Warnings name, in merge order, each declaration the merge set aside: a
 	// verb another vocabulary declared first.
 	Warnings []string
+	// owners maps each merged verb to the extension whose vocabulary declared
+	// it first: its declarer.
+	owners map[string]string
 }
 
 // VerbAlias is one alias of a merged vocabulary.
@@ -49,8 +52,8 @@ func MergeVocabulary(extensions []*ExtensionDescription, reserved func(string) b
 	}
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Name < ordered[j].Name })
 
-	var vocabulary Vocabulary
 	owners := make(map[string]string)
+	vocabulary := Vocabulary{owners: owners}
 	for _, ext := range ordered {
 		for _, verb := range ext.Verbs {
 			if verb.Name == "" {
@@ -103,6 +106,19 @@ func (v Vocabulary) Verb(name string) (VerbDefinition, bool) {
 		}
 	}
 	return VerbDefinition{}, false
+}
+
+// Supervisor returns the supervisor of the merged verb named name: the
+// extension that declares the verb and the command of that extension the verb
+// names to run its invocation (extension protocol ADR 0023). ok is false when
+// no vocabulary declares the verb or its declaration names no supervisor: a
+// later vocabulary's supervisor for the same verb never applies.
+func (v Vocabulary) Supervisor(name string) (extension, command string, ok bool) {
+	verb, found := v.Verb(name)
+	if !found || verb.Supervisor == "" {
+		return "", "", false
+	}
+	return v.owners[name], verb.Supervisor, true
 }
 
 // VerbNames returns the names of the merged verbs, in merge order, or nil when
