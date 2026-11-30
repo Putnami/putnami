@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "the-local-proxy-runs-in-serve",
+  "statement": "the local ports and proxy run in putnami serve: member ports derived from the project id, one record per worktree outside Git, one front proxy per worktree; the machine process does not host them for now",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0005-putnami-serve-starts-the-whole-system.md",
+  "reviewOnly": true
+}
