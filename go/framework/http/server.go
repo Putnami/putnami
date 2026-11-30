@@ -550,6 +550,9 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 			}
 		}
 
+		// One clock read per routed request, shared by the request deadline
+		// and the access record; a refusal above reads none.
+		startedAt := time.Now()
 		route := routeKey(matchedMethod, match.Pattern)
 		if !longLivedRequest(r) {
 			deadline := requestDeadline
@@ -558,16 +561,17 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 				// the server armed from WriteTimeout. A writer that does not
 				// expose its deadline, such as a recorder, keeps the bound its
 				// host set.
-				_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout)) //nolint:errcheck
+				_ = http.NewResponseController(w).SetWriteDeadline(startedAt.Add(timeout)) //nolint:errcheck
 				deadline = deadlineWithin(timeout)
 			}
 			if deadline > 0 {
-				reqCtx := newRequestContext(r.Context(), deadline)
+				reqCtx := newRequestContextAt(r.Context(), deadline, startedAt)
 				defer reqCtx.cancel()
 				r = r.WithContext(reqCtx)
 			}
 		}
 		ctx := NewContext(w, r)
+		ctx.startedAt = startedAt
 		ctx.Route = match.Pattern
 		ctx.Params = match.Params
 		bodyLimit := maxBody

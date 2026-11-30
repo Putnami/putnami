@@ -148,6 +148,9 @@ type LoggerOptions struct {
 }
 
 // Logging middleware logs each request with method, path, status, and duration.
+// The duration (durationMs) counts from the instant the server started handling
+// the request, after routing, the instant its request deadline counts from; a
+// Context built outside the server counts from the middleware.
 // The status is the one written to the wire: a status the handler writes to
 // ctx.Writer wins over the response it returns, and the record's level and
 // outcome follow that status: a failure logs at error, any other request at
@@ -182,9 +185,13 @@ func Logging(opts LoggerOptions) Middleware {
 		writer, written := newStatusWriter(ctx.Writer)
 		ctx.Writer = writer
 
-		start := time.Now()
+		// The record counts from the server's start of the request; a Context
+		// built outside a server counts from here.
+		start := ctx.startedAt
+		if start.IsZero() {
+			start = time.Now()
+		}
 		resp := next()
-		durationMs := time.Since(start).Milliseconds()
 
 		// The logged status is the one on the wire: a status the handler wrote
 		// to ctx.Writer is final, and otherwise the server writes resp.
@@ -210,6 +217,8 @@ func Logging(opts LoggerOptions) Middleware {
 		if outcome != "failure" && log.Skip(logger.LevelDebug) {
 			return resp
 		}
+
+		durationMs := time.Since(start).Milliseconds()
 
 		routePath := ctx.Route
 		if routePath == "" {

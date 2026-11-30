@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"go.putnami.dev/errors"
 )
@@ -48,6 +49,10 @@ type Context struct {
 	// maxBodySize is the request-body limit the server applied to this
 	// request's route. Zero means the Context was built outside a server.
 	maxBodySize int64
+	// startedAt is when the server routed the request, read once and shared by
+	// the request deadline and the access record. Zero means the Context was
+	// built outside a server.
+	startedAt time.Time
 }
 
 type forwardedBearerContextKey struct{}
