@@ -6,6 +6,7 @@ import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { type BunMetafile, bundleModules } from './bundle-modules';
 import type { ClientBuildReport, ClientBuildRequest } from './client-build.worker';
+import { findWebPackage } from './web-package';
 
 export type CompilationResult = {
   route: string;
@@ -71,8 +72,9 @@ export const buildClientBundle = async (
   const projectRoot = getProjectRoot();
   // A project with no putnami.workspace.json above it bundles from its own root.
   const workspaceRoot = getWorkspaceRoot(false, projectRoot);
-  const extensionRoot = joinPath(import.meta.dir, '..', '..', '..');
-  const extensionNodeModules = joinPath(extensionRoot, 'node_modules');
+  // The package this module belongs to, from its source or from the bundle the npm package job emits.
+  const webPackage = findWebPackage(import.meta.dir);
+  const extensionNodeModules = joinPath(webPackage.root, 'node_modules');
 
   // Build NODE_PATH to help resolve packages from both workspace and project node_modules
   // This is needed in fresh workspaces and isolated linkers where dependencies may
@@ -84,7 +86,7 @@ export const buildClientBundle = async (
   const request: ClientBuildRequest = { entrypoint, outdir, entryNaming, reportPath, projectRoot };
   const requestPath = joinPath(modulesDir, `${subdir}.request.json`);
   await write(requestPath, JSON.stringify(request));
-  const args = [bunPath, joinPath(import.meta.dir, 'client-build.worker.ts'), requestPath];
+  const args = [bunPath, webPackage.clientBuildWorker, requestPath];
 
   const proc = spawn(args, {
     // Use workspace root so Bun can resolve dependencies from workspace node_modules

@@ -160,7 +160,7 @@
     },
     {
       "id": "stylesheets-compile-at-build-time",
-      "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript."
+      "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript. The package installed from npm compiles them the same way in a project outside any workspace."
     }
   ],
   "decisions": [

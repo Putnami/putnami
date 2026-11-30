@@ -297,6 +297,7 @@
       "version": "0.0.0",
       "bin": {
         "putnami-react-generate": "./bin/generate.ts",
+        "putnami-web-client-build": "./bin/client-build.ts",
         "putnami-web-manifest-diff": "./bin/manifest-diff.ts",
         "putnami-web-manifest-budget": "./bin/manifest-budget.ts",
       },

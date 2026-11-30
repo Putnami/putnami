@@ -13,7 +13,9 @@
  * so the class names of the bundle and of the report agree only when both
  * builds run from the same directory, which this process guarantees.
  *
- * Usage: bun client-build.worker.ts <request.json>
+ * The package ships it as the `putnami-web-client-build` bin
+ * (`bin/client-build.ts`), so the published package holds it as an entry of
+ * its own: `putnami-web-client-build <request.json>`.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -219,16 +221,22 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
   };
 }
 
-if (import.meta.main) {
-  const requestPath = process.argv[2];
+/**
+ * Run the client build the request file describes and write its report: the
+ * `putnami-web-client-build` command. It answers the exit code: 0 once the
+ * report is written, 1 when the build fails, with its messages on stderr, and 2
+ * without a request.
+ */
+export async function clientBuildCommand(requestPath: string | undefined): Promise<number> {
   if (!requestPath) {
-    process.stderr.write('usage: bun client-build.worker.ts <request.json>\n');
-    process.exit(2);
+    process.stderr.write('usage: putnami-web-client-build <request.json>\n');
+    return 2;
   }
   const request = JSON.parse(readFileSync(requestPath, 'utf8')) as ClientBuildRequest;
   try {
     const report = await runClientBuild(request);
     writeFileSync(request.reportPath, JSON.stringify(report));
+    return 0;
   } catch (error) {
     // Bun.build throws its messages as an AggregateError: keep each one's location.
     const text =
@@ -238,6 +246,6 @@ if (import.meta.main) {
           ? error.message
           : String(error);
     process.stderr.write(`${text}\n`);
-    process.exit(1);
+    return 1;
   }
 }
