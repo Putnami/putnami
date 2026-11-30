@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'bun';
@@ -14,6 +14,7 @@ import {
   readGenerated,
   type ServedStylesheetApp,
   serveStylesheetApp,
+  workspaceRoot,
 } from './stylesheet-app';
 
 // Each project is built by the web build hook in a child process, and served by another.
@@ -342,6 +343,21 @@ function standaloneCopy(name: string): string {
   const dir = mkdtempSync(join(tmpdir(), `putnami-${name}-`));
   for (const entry of ['src', 'node_modules', 'putnami.json', 'tsconfig.json']) {
     cpSync(join(projectRoot, entry), join(dir, entry), { recursive: true, verbatimSymlinks: true });
+  }
+  // The type check putnami-build runs before it compiles needs the compiler and the Bun types, as an install leaves them.
+  mkdirSync(join(dir, 'node_modules', '@types'), { recursive: true });
+  symlinkSync(join(workspaceRoot, 'node_modules', 'typescript'), join(dir, 'node_modules', 'typescript'), 'junction');
+  symlinkSync(
+    join(workspaceRoot, 'node_modules', '@types', 'bun'),
+    join(dir, 'node_modules', '@types', 'bun'),
+    'junction',
+  );
+  for (const name of ['react', 'react-dom']) {
+    symlinkSync(
+      join(packageRoot, 'node_modules', '@types', name),
+      join(dir, 'node_modules', '@types', name),
+      'junction',
+    );
   }
   writeFileSync(
     join(dir, 'package.json'),

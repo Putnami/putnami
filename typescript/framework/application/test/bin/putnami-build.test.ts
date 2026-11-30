@@ -5,10 +5,20 @@
  * runs, the bundled serve entry is written, and the executable is compiled
  * and started.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { hostCompileTarget, targetSuffix } from '../../src/build/compile';
@@ -70,6 +80,26 @@ function makeServer(root: string): string {
     join(PACKAGE, 'node_modules', '@putnami', 'runtime'),
     join(project, 'node_modules', '@putnami', 'runtime'),
   );
+  return project;
+}
+
+/** The TypeScript extension's tsconfig, which `bun create @putnami` writes into a project of its own. */
+const STANDALONE_TSCONFIG = join(PACKAGE, '../../extension/config/tsconfig.json');
+
+/**
+ * Makes the server a project that type-checks as `bun create @putnami` makes
+ * one: the standalone tsconfig, and typescript and @types/bun installed
+ * (linked here from this workspace, unless withTypeScript is false).
+ */
+function makeTypedServer(root: string, withTypeScript = true): string {
+  const project = makeServer(root);
+  writeFileSync(join(project, 'tsconfig.json'), readFileSync(STANDALONE_TSCONFIG));
+  if (withTypeScript) {
+    const require = createRequire(import.meta.url);
+    symlinkSync(dirname(require.resolve('typescript/package.json')), join(project, 'node_modules', 'typescript'));
+    mkdirSync(join(project, 'node_modules', '@types'), { recursive: true });
+    symlinkSync(dirname(require.resolve('@types/bun/package.json')), join(project, 'node_modules', '@types', 'bun'));
+  }
   return project;
 }
 
@@ -170,6 +200,70 @@ describe('putnami-build', () => {
     expect(existsSync(join(project, '.gen', 'version.json'))).toBe(false);
     expect(existsSync(join(project, '.gen', 'schema', 'capabilities.json'))).toBe(false);
     expect(readFileSync(join(project, '.gen/src/serve.bundled.loaders.ts'), 'utf8')).toBe(fresh);
+  });
+
+  specTest(
+    'fails a type error with the compiler diagnostic before it compiles, and builds once it is fixed',
+    { ...SPEC, check: 'a-type-error-fails-the-build-before-it-compiles' },
+    () => {
+      const project = makeTypedServer(root);
+      // What a Bun-only agent writes: Bun runs it, the project's tsconfig refuses it.
+      const source = join(project, 'src', 'tokens.ts');
+      writeFileSync(source, "export const tokens = process.env.API_TOKENS ?? '';\n");
+      const failed = run([], project);
+      expect(failed.exitCode).toBe(1);
+      expect(failed.stderr).toContain('src/tokens.ts');
+      expect(failed.stderr).toContain('TS4111');
+      expect(failed.stderr).toContain('the project does not type-check');
+      expect(existsSync(join(project, 'dist'))).toBe(false);
+
+      writeFileSync(source, "export const tokens = process.env['API_TOKENS'] ?? '';\n");
+      const fixed = run([], project);
+      expect(fixed.stderr).toContain('type-checked in ');
+      expect(fixed.exitCode).toBe(0);
+      expect(existsSync(join(project, 'dist', `serve.bundled${targetSuffix(hostCompileTarget())}`))).toBe(true);
+    },
+  );
+
+  it('leaves the tests and a project without a tsconfig out of the type check', () => {
+    const project = makeTypedServer(root);
+    mkdirSync(join(project, 'test'));
+    writeFileSync(join(project, 'test', 'tokens.test.ts'), 'export const token: string = process.env.X;\n');
+    const result = run([], project);
+    expect(result.stderr).toContain('type-checked in ');
+    expect(result.exitCode).toBe(0);
+
+    const bare = makeServer(join(root, 'bare'));
+    const skipped = run([], bare);
+    expect(skipped.stderr).toContain('type check skipped: no tsconfig.json');
+    expect(skipped.exitCode).toBe(0);
+  });
+
+  it('checks the bundled entry this build writes, not the one an earlier build left', () => {
+    const project = makeTypedServer(root);
+    const first = run([], project);
+    expect(first.exitCode).toBe(0);
+    expect(readFileSync(join(project, '.gen/src/serve.bundled.ts'), 'utf8')).toContain('/src/main');
+
+    // The app entry moves: the earlier bundled entry still imports src/main.
+    renameSync(join(project, 'src', 'main.ts'), join(project, 'src', 'app.ts'));
+    const manifest = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8'));
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ ...manifest, main: 'src/app.ts' }));
+    const serve = join(project, 'src', 'serve.ts');
+    writeFileSync(serve, readFileSync(serve, 'utf8').replace("'./main'", "'./app'"));
+    const second = run([], project);
+    expect(second.stderr).toContain('type-checked in ');
+    expect(second.exitCode).toBe(0);
+    expect(readFileSync(join(project, '.gen/src/serve.bundled.ts'), 'utf8')).toContain('/src/app');
+  });
+
+  it('names the fix when typescript does not resolve from a project that has a tsconfig', () => {
+    const project = makeTypedServer(root, false);
+    const result = run([], project);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('add it to the devDependencies (bun add --dev typescript)');
+
+    expect(existsSync(join(project, 'dist'))).toBe(false);
   });
 
   it('refuses a project that runs on Node, and an image output directory over the project .gen', () => {

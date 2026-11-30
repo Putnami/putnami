@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/create-package#a-create-never-overwrites",
+    "typescript/create-package#a-created-project-type-checks",
     "typescript/create-package#a-registry-scopes-the-framework-packages",
     "typescript/create-package#pins-the-framework-it-ships-with",
     "typescript/create-package#renders-the-template-sources",

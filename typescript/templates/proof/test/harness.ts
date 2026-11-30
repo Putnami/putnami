@@ -122,6 +122,7 @@ export interface StepResult {
 
 interface PackageJson {
   name?: string;
+  scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 }
@@ -518,6 +519,29 @@ export async function typeCheck(rendered: RenderedProject): Promise<StepResult> 
     tsconfigPath,
   ];
   return run([process.execPath, ...args], { cwd: project, env: childEnv(rendered), timeoutMs: 300_000 });
+}
+
+/**
+ * Runs the `typecheck` script of the rendered project, `tsc --noEmit`, as
+ * `bun run typecheck` does: the TypeScript the workspace root links, from the
+ * project directory, so the project's own tsconfig decides what it checks. A
+ * script that is not that command fails the step.
+ */
+export function runTypecheckScript(rendered: RenderedProject): Promise<StepResult> {
+  const { project, workspace } = rendered;
+  const script = (readPackageJson(project) as { scripts?: Record<string, string> }).scripts?.['typecheck'];
+  if (script !== 'tsc --noEmit') {
+    return Promise.resolve({
+      exitCode: 1,
+      output: `the typecheck script is ${JSON.stringify(script)}, not "tsc --noEmit"`,
+    });
+  }
+  const tsc = join(workspace, 'node_modules', 'typescript', 'bin', 'tsc');
+  return run([process.execPath, tsc, '--noEmit', '--pretty', 'false'], {
+    cwd: project,
+    env: childEnv(rendered),
+    timeoutMs: 300_000,
+  });
 }
 
 /**

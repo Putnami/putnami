@@ -29,6 +29,10 @@
       "text": "The command refuses a target directory that exists and is not empty, and a project name that is not a valid npm package name, and names the fix; it writes nothing in either case."
     },
     {
+      "id": "a-created-project-type-checks",
+      "text": "A project rendered from typescript-server or typescript-web declares typescript and a typecheck script that runs tsc --noEmit, and its build script refuses a project that does not type-check, so with Bun alone a type error that Bun runs, such as a dot access the tsconfig forbids on process.env, fails bun run typecheck and bun run build with the compiler's diagnostic and passes once it is fixed."
+    },
+    {
       "id": "a-registry-scopes-the-framework-packages",
       "text": "With --registry <url>, the project receives a bunfig.toml that resolves the @putnami scope from that registry, so a project created from a canary installs the same channel; without it, the project resolves @putnami from the default registry."
     }

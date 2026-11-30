@@ -2,11 +2,12 @@
 /**
  * putnami-build: build a project's production executable with Bun alone.
  *
- * Runs the generate step (putnami-generate), writes the bundled serve entry
- * `putnami build` writes, and compiles it into one executable with
- * NODE_ENV=production. With --image, it stages beside the executable the
- * Dockerfile of the distroless image `putnami package --docker` builds. It
- * needs neither the Putnami CLI nor a `putnami.workspace.json`.
+ * Runs the generate step (putnami-generate), type-checks the project as
+ * `putnami build` does (a type error fails the build before it compiles),
+ * writes the bundled serve entry `putnami build` writes, and compiles it into
+ * one executable with NODE_ENV=production. With --image, it stages beside the
+ * executable the Dockerfile of the distroless image `putnami package --docker`
+ * builds. It needs neither the Putnami CLI nor a `putnami.workspace.json`.
  *
  * Usage:
  *   bun run putnami-build [--project <dir>] [--outdir <dir>] [--target <bun-target>]
@@ -19,6 +20,7 @@ import { activationFromGenerate, BUNDLED_SERVE_ENTRY, writeBundledServe } from '
 import { compile, DEFAULT_IMAGE_PLATFORM, hostCompileTarget, imageCompileTarget } from '../src/build/compile';
 import { assertImageOutdir, writeImageContext } from '../src/build/image';
 import { resolveRuntime } from '../src/build/runtime';
+import { typeCheck } from '../src/build/typecheck';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../src/generate/runner';
 
 const USAGE = `putnami-build - build a project's production executable with Bun alone
@@ -169,6 +171,21 @@ async function main(): Promise<number> {
     log(
       'no capability manifest without the CLI: the executable registers the exported server modules, and its start guard asserts no config definition',
     );
+    // After the generate step and the bundled entry, so the check reads the
+    // .gen sources this build wrote, never those of an earlier build; before
+    // the compile, so a type error leaves no executable.
+    const checkStarted = Date.now();
+    const checked = typeCheck(projectRoot, workspaceRoot);
+    if (checked.kind === 'skipped') {
+      log(`type check skipped: ${checked.reason}`);
+    } else if (checked.kind === 'failed') {
+      process.stderr.write(`${checked.diagnostics}\n`);
+      throw new Error(
+        `the project does not type-check (${relative(process.cwd(), checked.tsconfig) || checked.tsconfig}): fix the errors above, nothing was compiled`,
+      );
+    } else {
+      log(`type-checked in ${Date.now() - checkStarted}ms`);
+    }
     const binary = await compile({ projectRoot, entrypoint: BUNDLED_SERVE_ENTRY, outdir, target });
     log(`compiled ${relative(process.cwd(), binary) || binary} [${target}]`);
     if (flags.image) {

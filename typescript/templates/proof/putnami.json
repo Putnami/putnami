@@ -21,6 +21,7 @@
         "../typescript-web/**",
         "../../extension/config/biome.json",
         "../../extension/config/tsconfig.json",
+        "../../extension/putnami.extension.json",
         "../../framework/application/bin/**",
         "../../framework/application/package.json",
         "../../framework/application/putnami.extension.json",

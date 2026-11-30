@@ -30,18 +30,33 @@ It runs at build time only. A running application never calls it.
 1. Runs the generate step, as [`putnami-generate`](generate.md) does: the API
    loaders, OpenAPI, React routes and client bundles, the analytics tracker
    and the route inventory.
-2. Writes the bundled serve entry `.gen/src/serve.bundled.ts` and the two
+2. Type-checks the project, as `putnami build` does in its `build~types` step:
+   `tsc --noEmit` on the project's tsconfig (`tsconfig.app.json`,
+   `tsconfig.lib.json`, `tsconfig.json`, else the workspace root's), over `src`,
+   `bin` and `.gen` without the tests, with the compiler options `putnami build`
+   passes. Bun transpiles without checking types, so this is the step that
+   refuses a type error: it prints the compiler's diagnostics and exits 1
+   before anything compiles. The `typescript` it runs is the project's
+   (`node_modules/typescript` at or above it); without one the build fails and
+   names the fix, `bun add --dev typescript`; a `typescript` that `package.json`
+   declares and `bun install --production` leaves out fails the build earlier,
+   in the generate step. A project with no tsconfig skips the check and says so. The check costs a few seconds, about
+   4 to 9 on the templates and the samples, and runs with `--image` too. The
+   templates declare `typescript` and a `typecheck` script, `tsc --noEmit`,
+   that also checks the tests. The header of `src/build/typecheck.ts` lists
+   where the check differs from `build~types`.
+3. Writes the bundled serve entry `.gen/src/serve.bundled.ts` and the two
    modules beside it, `serve.bundled.config.ts` and `serve.bundled.loaders.ts`.
    The entry embeds the project's `conf/.env.yaml` and `conf/.env.<env>.yaml`
    files (never `conf/.env.local.yaml`, `conf/.env.prod.yaml` or a secrets
    file), imports the app entrypoint (package.json `main`, else `src/main.ts`),
    registers the generated server modules and runs the project's serve entry
    (the `./serve` export, else `src/serve.ts`), or starts the app itself.
-3. Compiles the entry into one executable with `bun build --compile
+4. Compiles the entry into one executable with `bun build --compile
    --env=disable`, and `--bytecode --format=esm` from Bun 1.4.5 on, from a
    directory of its own under the output directory. The project's
    `bunfig.toml`, when it has one, is passed with `--config`.
-4. With `--image`, stages beside the executable `.gen/public` (the client
+5. With `--image`, stages beside the executable `.gen/public` (the client
    assets), `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
 
 ## Production, whatever the shell exports

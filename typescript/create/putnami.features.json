@@ -61,6 +61,15 @@
           }
         },
         {
+          "id": "a-created-project-type-checks",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-type-error-fails-typecheck-and-build"]
+          }
+        },
+        {
           "id": "a-registry-scopes-the-framework-packages",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

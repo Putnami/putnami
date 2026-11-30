@@ -28,6 +28,7 @@ import {
   readPackageJson,
   runPreBuildHooks,
   runTests,
+  runTypecheckScript,
   type StepResult,
   TEMPLATE_PROTOCOL_SOURCE,
   TEMPLATE_ROOT_EXCLUSIONS,
@@ -44,6 +45,9 @@ const templates = discoverTemplates(templatesDir, TYPESCRIPT_EXTENSION);
 
 /** A step can compile the whole framework from source on a loaded host. */
 const STEP_TIMEOUT_MS = 300_000;
+
+/** The templates a project runs with Bun alone, which declare typescript and a typecheck script. */
+const BUN_ONLY_TEMPLATES = new Set(['typescript-server', 'typescript-web']);
 
 /** A check of a template's feature, which one step observes. */
 interface StepCheck {
@@ -165,6 +169,21 @@ describe('the proof keeps its cache key complete', () => {
     }
   });
 
+  test('the typescript a template declares is the version the extension installs in a workspace', () => {
+    const extension = JSON.parse(
+      readFileSync(join(root, 'typescript', 'extension', 'putnami.extension.json'), 'utf8'),
+    ) as { workspaceDevDependencies?: Record<string, string> };
+    for (const template of templates.filter((candidate) => BUN_ONLY_TEMPLATES.has(candidate.name))) {
+      const templatePackage = JSON.parse(readFileSync(join(template.dir, 'package.json.template'), 'utf8'));
+      const declared = declaredDependencies(templatePackage)['typescript'] ?? '';
+      const installed = extension.workspaceDevDependencies?.['typescript'] ?? '';
+      expect({ template: template.name, typescript: declared }).toEqual({
+        template: template.name,
+        typescript: installed,
+      });
+    }
+  });
+
   test('the framework files a rendered project reads are declared inputs', () => {
     for (const [name, specifier] of Object.entries(declaredDependencies(proofPackage))) {
       if (!specifier.startsWith('workspace:')) {
@@ -252,6 +271,15 @@ for (const template of templates) {
     step(template, 'type-checks the way build~types does', STEPS.types, async () => {
       expectSuccess('the type-check', await typeCheck(current()));
     });
+
+    // Plain test: the script is the project's, and the workspace root's own include must not leak into it.
+    test.skipIf(!BUN_ONLY_TEMPLATES.has(template.name))(
+      'its typecheck script checks the project alone and passes',
+      async () => {
+        expectSuccess('bun run typecheck', await runTypecheckScript(current()));
+      },
+      STEP_TIMEOUT_MS,
+    );
 
     step(template, 'passes the tests it ships', STEPS.tests, async () => {
       expectSuccess('bun test', await runTests(current()));

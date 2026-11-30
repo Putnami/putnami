@@ -29,9 +29,12 @@ The project holds the files of the `typescript-web` or `typescript-server`
 template, the templates `putnami projects create` renders, and a `.gitignore`.
 Its `tsconfig.json` holds the compiler options a Putnami workspace's root
 would give it, since the project has no workspace to extend.
-Its `package.json` names each `@putnami/*` package at the exact version this
-`@putnami/create` was released with, so a project created from a release runs
-the framework of that release.
+Its `package.json` declares `typescript`, a `typecheck` script that runs
+`tsc --noEmit`, and a `build` script that type-checks the project before it
+builds it, so `bun run typecheck` and `bun run build` refuse a type error that
+`bun test` does not see. It names each `@putnami/*` package at the exact
+version this `@putnami/create` was released with, so a project created from a
+release runs the framework of that release.
 
 ## The canary channel
 

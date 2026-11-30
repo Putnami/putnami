@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "putnami-dev",
-    "build": "putnami-build"
+    "build": "putnami-build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@putnami/application": "catalog:",
@@ -22,6 +23,7 @@
     "@types/bun": "^1.4.0",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "react-refresh": "^0.18.0"
+    "react-refresh": "^0.18.0",
+    "typescript": "^6.0.2"
   }
 }

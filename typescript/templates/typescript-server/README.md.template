@@ -6,10 +6,11 @@ A TypeScript HTTP server with API routes, created from Putnami's
 ## Commands
 
 ```bash
-bun install      # install it
-bun dev          # serve it, restarting on a change under src/
-bun test         # run its tests
-bun run build    # build it
+bun install        # install it
+bun dev            # serve it, restarting on a change under src/
+bun test           # run its tests
+bun run typecheck  # type-check it, tests included: Bun runs a type error, tsc reports it
+bun run build      # type-check it, then build it
 ```
 
 Inside a Putnami workspace:

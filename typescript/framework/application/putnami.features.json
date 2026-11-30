@@ -80,6 +80,7 @@
             "checks": [
               "a-development-shell-builds-production-bundles",
               "a-project-without-the-cli-compiles-a-binary-that-serves",
+              "a-type-error-fails-the-build-before-it-compiles",
               "the-bundled-entry-matches-the-cli-entry",
               "the-dockerfile-builds-the-cli-image"
             ]

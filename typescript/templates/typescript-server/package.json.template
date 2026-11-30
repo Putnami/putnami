@@ -7,13 +7,15 @@
   },
   "scripts": {
     "dev": "putnami-dev",
-    "build": "putnami-build"
+    "build": "putnami-build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@putnami/application": "catalog:",
     "@putnami/runtime": "catalog:"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.0"
+    "@types/bun": "^1.4.0",
+    "typescript": "^6.0.2"
   }
 }

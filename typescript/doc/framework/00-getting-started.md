@@ -112,15 +112,30 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/app bun test
 See [Testing](/docs/frameworks/typescript/testing) for the test app, and
 [Persistence](/docs/frameworks/typescript/persistence) for the database.
 
+Bun runs TypeScript without checking its types, so `bun test` passes a test
+over code the project's `tsconfig.json` refuses, such as `process.env.PORT`
+where the strict config asks for `process.env['PORT']`. Check the types on
+their own with:
+
+```bash
+bun run typecheck
+```
+
+It runs `tsc --noEmit` with the `typescript` the project installs, and prints
+the compiler's diagnostics.
+
 ## Build it
 
 ```bash
 bun run build
 ```
 
-`bun run build` generates the routes, bundles the app, and compiles it into one
-production executable, `dist/serve.bundled-<os>-<arch>` (for instance
-`dist/serve.bundled-linux-x64`). Run it from the project directory:
+`bun run build` generates the routes, bundles the app, type-checks the project,
+and compiles it into one production executable, `dist/serve.bundled-<os>-<arch>`
+(for instance `dist/serve.bundled-linux-x64`). A type error prints the
+compiler's diagnostics and stops the build before it compiles anything, as
+`putnami build` does; `bun run typecheck` checks the same sources and the
+tests, without building. Run the executable from the project directory:
 
 ```bash
 PORT=8080 ./dist/serve.bundled-linux-x64
