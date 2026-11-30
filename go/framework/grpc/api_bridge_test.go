@@ -105,8 +105,8 @@ func TestApiBridge_ForwardsBodyAndPathParams(t *testing.T) {
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
 			body, _ := phttp.BodyAs[bridgeCreateBody](ctx)
 			captured = &body
-			capturedID = ctx.Params["id"]
-			return phttp.JSON(bridgeUser{ID: ctx.Params["id"], Name: body.Name, Email: body.Email})
+			capturedID = ctx.Param("id")
+			return phttp.JSON(bridgeUser{ID: ctx.Param("id"), Name: body.Name, Email: body.Email})
 		}))
 
 	bridge := NewApiBridge(apiPlugin, server, WithPackage("test.v1"))
@@ -160,7 +160,7 @@ func TestApiBridge_PreservesLargeNumericParamText(t *testing.T) {
 	apiPlugin.Register(api.Endpoint("GET", "/large/{id}").
 		Params(api.Type[bridgePlainIDParams]()).
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
-			capturedID = ctx.Params["id"]
+			capturedID = ctx.Param("id")
 			return phttp.JSON(bridgeUser{ID: capturedID})
 		}))
 

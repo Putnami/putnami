@@ -93,15 +93,15 @@ func newConnectBridgeFixture(t *testing.T) *connectBridgeFixture {
 		Returns(api.Type[connectWidget]()).
 		MayThrow(perrors.CodeNotFound).
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
-			if ctx.Params["id"] == "missing" {
+			if ctx.Param("id") == "missing" {
 				return phttp.ErrorResponse(perrors.NotFound("no such widget"))
 			}
-			if ctx.Params["id"] == "slow" {
+			if ctx.Param("id") == "slow" {
 				<-ctx.Request.Context().Done()
 				return phttp.ErrorResponse(perrors.New(perrors.CodeTimeout, "the caller's deadline expired"))
 			}
 			return phttp.JSON(connectWidget{
-				ID: ctx.Params["id"], Count: 18446744073709551615,
+				ID: ctx.Param("id"), Count: 18446744073709551615,
 				Tags: []string{"a", "b"}, Meta: map[string]string{"k": "v"},
 			})
 		}))

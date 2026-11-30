@@ -28,7 +28,7 @@
     },
     {
       "id": "routing",
-      "text": "A single-segment parameter captures exactly one segment and never matches a slash, a catch-all parameter captures one or more joined segments and may sit before a literal suffix, and registering the same method and pattern twice is a registration-time failure rather than a silent override."
+      "text": "A single-segment parameter captures exactly one segment and never matches a slash, a catch-all parameter captures one or more joined segments and may sit before a literal suffix, and registering the same method and pattern twice is a registration-time failure rather than a silent override. A handler reads a captured parameter by name, and every captured parameter in the order the pattern names them."
     },
     {
       "id": "method-fallbacks",

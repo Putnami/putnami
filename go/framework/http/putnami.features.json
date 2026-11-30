@@ -147,6 +147,7 @@
             "checks": [
               "catch-all-captures-joined-segments",
               "catch-all-may-precede-a-literal-suffix",
+              "captured-parameters-read-by-name-and-in-pattern-order",
               "catch-all-requires-at-least-one-segment",
               "duplicate-method-and-pattern-fails-registration",
               "single-segment-param-never-matches-a-slash"

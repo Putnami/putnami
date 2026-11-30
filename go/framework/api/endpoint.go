@@ -668,8 +668,8 @@ func (b *EndpointBuilder) validateParams(ctx *phttp.Context, ectx *phttp.Endpoin
 	if b.paramsSchema == nil {
 		return nil
 	}
-	paramsMap := make(map[string]any, len(ctx.Params))
-	for k, v := range ctx.Params {
+	paramsMap := make(map[string]any)
+	for k, v := range ctx.Params() {
 		paramsMap[k] = v
 	}
 	result := schema.Validate(b.paramsSchema, paramsMap, schema.WithCoerce(), schema.WithLabel("params"))

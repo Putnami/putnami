@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"iter"
 	"math"
 	"net/http"
 	"net/url"
@@ -31,8 +32,6 @@ type Context struct {
 	Path string
 	// Route is the matched route pattern (e.g., "/users/{id}").
 	Route string
-	// Params holds extracted path parameters.
-	Params map[string]string
 	// User holds authenticated user claims (set by identity middleware).
 	User *Claims
 	// RequestID is the correlation ID for this request, set by the RequestID
@@ -56,6 +55,9 @@ type Context struct {
 	// state is the storage the server allocated this Context in. Nil means the
 	// Context was built outside a server.
 	state *requestState
+	// params are the route's path parameters, held in paramBuf while they fit.
+	params   []routeParam
+	paramBuf [2]routeParam
 }
 
 type forwardedBearerContextKey struct{}
@@ -107,10 +109,13 @@ func (c *Context) SetContext(ctx context.Context) {
 	c.ctx = ctx
 }
 
-// WithContext returns a copy with a new context.Context.
+// WithContext returns a copy with a new context.Context. The copy holds its
+// own path parameters: SetParam on one leaves the other's as they are.
 func (c *Context) WithContext(ctx context.Context) *Context {
 	c2 := *c
 	c2.ctx = ctx
+	c2.params = nil
+	c2.setParams(c.params)
 	return &c2
 }
 
@@ -128,12 +133,44 @@ func (c *Context) Query(key string) string {
 	return c.QueryParams().Get(key)
 }
 
-// Param returns a path parameter value.
-func (c *Context) Param(key string) string {
-	if c.Params == nil {
-		return ""
+// Param returns the value of the path parameter name, or "" when the route
+// has no parameter by that name.
+func (c *Context) Param(name string) string {
+	return paramValue(c.params, name)
+}
+
+// Params yields the route's path parameters, name and value, in the order the
+// route's pattern names them, then the ones SetParam added, in the order it
+// added them.
+func (c *Context) Params() iter.Seq2[string, string] {
+	return func(yield func(string, string) bool) {
+		for _, param := range c.params {
+			if !yield(param.name, param.value) {
+				return
+			}
+		}
 	}
-	return c.Params[key]
+}
+
+// SetParam sets the path parameter name to value: it replaces the value Param
+// answers for name, or adds the parameter after the others.
+func (c *Context) SetParam(name, value string) {
+	for i := len(c.params) - 1; i >= 0; i-- {
+		if c.params[i].name == name {
+			c.params[i].value = value
+			return
+		}
+	}
+	if c.params == nil {
+		c.params = c.paramBuf[:0]
+	}
+	c.params = append(c.params, routeParam{name: name, value: value})
+}
+
+// setParams sets c's path parameters to a copy of params, held in c's own
+// buffer while they fit.
+func (c *Context) setParams(params []routeParam) {
+	c.params = append(c.paramBuf[:0], params...)
 }
 
 // Header returns a request header value.

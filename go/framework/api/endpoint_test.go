@@ -736,14 +736,13 @@ func TestEndpoint_ParamsValidation(t *testing.T) {
 
 	req := httptest.NewRequest("GET", "/users/42", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"id": "42"}
+	ctx.SetParam("id", "42")
 	if got := handler(ctx).Status; got != 200 {
 		t.Errorf("valid params → got %d, want 200", got)
 	}
 
 	req = httptest.NewRequest("GET", "/users/", nil)
 	ctx = phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{}
 	if got := handler(ctx).Status; got != 400 {
 		t.Errorf("missing params → got %d, want 400", got)
 	}
@@ -817,7 +816,7 @@ func TestEndpoint_CatchAllParamAtEnd(t *testing.T) {
 	handler := ep.BuildHandler()
 	req := httptest.NewRequest("GET", "/files/docs/readme.txt", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"path": "docs/readme.txt"}
+	ctx.SetParam("path", "docs/readme.txt")
 	resp := handler(ctx)
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
@@ -835,7 +834,7 @@ func TestEndpoint_CatchAllParamInMiddle(t *testing.T) {
 	handler := ep.BuildHandler()
 	req := httptest.NewRequest("POST", "/go.putnami.dev/protocol/diagnostic/-/blobs/upload", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"module": "go.putnami.dev/protocol/diagnostic"}
+	ctx.SetParam("module", "go.putnami.dev/protocol/diagnostic")
 	resp := handler(ctx)
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
@@ -852,7 +851,8 @@ func TestEndpoint_CatchAllParamInMiddleWithTrailingParam(t *testing.T) {
 	handler := ep.BuildHandler()
 	req := httptest.NewRequest("GET", "/go.putnami.dev/protocol/diagnostic/@v/v0.0.0.info", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"module": "go.putnami.dev/protocol/diagnostic", "versionfile": "v0.0.0.info"}
+	ctx.SetParam("module", "go.putnami.dev/protocol/diagnostic")
+	ctx.SetParam("versionfile", "v0.0.0.info")
 	resp := handler(ctx)
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
@@ -919,7 +919,7 @@ func TestEndpoint_ValidationRunsParamsThenQueryThenBody(t *testing.T) {
 	req := httptest.NewRequest("POST", "/users/not-a-uuid", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"id": "not-a-uuid"}
+	ctx.SetParam("id", "not-a-uuid")
 
 	resp := handler(ctx)
 	if resp.Status != 400 {

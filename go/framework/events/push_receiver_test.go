@@ -43,7 +43,7 @@ func pushBody(t *testing.T, env Envelope) []byte {
 func pushContext(body []byte) *phttp.Context {
 	req := httptest.NewRequest("POST", "/_putnami/events/s", bytes.NewReader(body))
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	ctx.Params = map[string]string{"subscription": "s"}
+	ctx.SetParam("subscription", "s")
 	return ctx
 }
 

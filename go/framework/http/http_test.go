@@ -86,7 +86,7 @@ func TestRouterTrailingSlash(t *testing.T) {
 	// Tolerance also applies through a path-parameter segment.
 	rp := NewRouter[string]()
 	rp.Add("/users/{id}", "get-user")
-	if m := rp.lookup("/users/123/"); m == nil || m.Params["id"] != "123" {
+	if m := rp.lookup("/users/123/"); m == nil || m.param("id") != "123" {
 		t.Errorf("/users/123/ must match /users/{id} with id=123, got %v", m)
 	}
 
@@ -108,8 +108,8 @@ func TestRouterParamMatch(t *testing.T) {
 	if match == nil {
 		t.Fatal("expected match")
 	}
-	if match.Params["id"] != "123" {
-		t.Errorf("expected id='123', got %q", match.Params["id"])
+	if match.param("id") != "123" {
+		t.Errorf("expected id='123', got %q", match.param("id"))
 	}
 }
 
@@ -121,11 +121,11 @@ func TestRouterMultipleParams(t *testing.T) {
 	if match == nil {
 		t.Fatal("expected match")
 	}
-	if match.Params["userId"] != "42" {
-		t.Errorf("expected userId='42', got %q", match.Params["userId"])
+	if match.param("userId") != "42" {
+		t.Errorf("expected userId='42', got %q", match.param("userId"))
 	}
-	if match.Params["postId"] != "99" {
-		t.Errorf("expected postId='99', got %q", match.Params["postId"])
+	if match.param("postId") != "99" {
+		t.Errorf("expected postId='99', got %q", match.param("postId"))
 	}
 }
 
@@ -149,8 +149,8 @@ func TestRouterCatchAllTrailing(t *testing.T) {
 	if match == nil {
 		t.Fatal("expected match")
 	}
-	if match.Params["path"] != "docs/readme.txt" {
-		t.Errorf("expected path='docs/readme.txt', got %q", match.Params["path"])
+	if match.param("path") != "docs/readme.txt" {
+		t.Errorf("expected path='docs/readme.txt', got %q", match.param("path"))
 	}
 
 	// Single-segment under a catch-all should still match.
@@ -158,8 +158,8 @@ func TestRouterCatchAllTrailing(t *testing.T) {
 	if match == nil {
 		t.Fatal("expected single-segment catch-all match")
 	}
-	if match.Params["path"] != "readme.txt" {
-		t.Errorf("expected path='readme.txt', got %q", match.Params["path"])
+	if match.param("path") != "readme.txt" {
+		t.Errorf("expected path='readme.txt', got %q", match.param("path"))
 	}
 }
 
@@ -199,11 +199,11 @@ func TestRouterCatchAllMiddle(t *testing.T) {
 		if match.Pattern != tc.wantPattern {
 			t.Errorf("path %q: pattern = %q, want %q", tc.path, match.Pattern, tc.wantPattern)
 		}
-		if match.Params["module"] != tc.wantModule {
-			t.Errorf("path %q: module = %q, want %q", tc.path, match.Params["module"], tc.wantModule)
+		if match.param("module") != tc.wantModule {
+			t.Errorf("path %q: module = %q, want %q", tc.path, match.param("module"), tc.wantModule)
 		}
-		if tc.wantVersion != "" && match.Params["versionfile"] != tc.wantVersion {
-			t.Errorf("path %q: versionfile = %q, want %q", tc.path, match.Params["versionfile"], tc.wantVersion)
+		if tc.wantVersion != "" && match.param("versionfile") != tc.wantVersion {
+			t.Errorf("path %q: versionfile = %q, want %q", tc.path, match.param("versionfile"), tc.wantVersion)
 		}
 	}
 }
@@ -248,8 +248,8 @@ func TestRouterCatchAllSuffixPrecedence(t *testing.T) {
 		if len(match.Handlers) != 1 || match.Handlers[0] != tc.wantHandler {
 			t.Errorf("path %q: handlers = %v, want [%q]", tc.path, match.Handlers, tc.wantHandler)
 		}
-		if match.Params["module"] != tc.wantModule {
-			t.Errorf("path %q: module = %q, want %q", tc.path, match.Params["module"], tc.wantModule)
+		if match.param("module") != tc.wantModule {
+			t.Errorf("path %q: module = %q, want %q", tc.path, match.param("module"), tc.wantModule)
 		}
 	}
 }
@@ -290,15 +290,15 @@ func TestRouterCatchAllLongPath(t *testing.T) {
 	if match.Pattern != "/{module...}/-/blobs/upload" {
 		t.Errorf("pattern = %q, want /{module...}/-/blobs/upload", match.Pattern)
 	}
-	if match.Params["module"] != wantModule {
-		t.Errorf("module capture mismatch (len got %d want %d)", len(match.Params["module"]), len(wantModule))
+	if match.param("module") != wantModule {
+		t.Errorf("module capture mismatch (len got %d want %d)", len(match.param("module")), len(wantModule))
 	}
 
 	// Back-off must also find a shorter, non-maximal capture: a path whose
 	// suffix matches only after consuming fewer-than-all leading segments.
 	// "/a/b/-/blobs/upload" forces take=2 (module="a/b") after the maximal
 	// take=5 capture fails to match the suffix subtree.
-	if m := r.lookup("/a/b/-/blobs/upload"); m == nil || m.Params["module"] != "a/b" {
+	if m := r.lookup("/a/b/-/blobs/upload"); m == nil || m.param("module") != "a/b" {
 		t.Errorf("back-off capture = %+v, want module=a/b", m)
 	}
 
@@ -339,7 +339,7 @@ func TestRouterSingleParamRejectsSlashes(t *testing.T) {
 
 	// /users/a/b shouldn't be captured by {id} since {id} captures exactly one segment.
 	if match := r.lookup("/users/a/b"); match != nil {
-		t.Errorf("single-segment param should not match multi-segment path, got params=%v", match.Params)
+		t.Errorf("single-segment param should not match multi-segment path, got params=%v", match.params())
 	}
 }
 
@@ -488,7 +488,8 @@ func TestContextQueryParams(t *testing.T) {
 }
 
 func TestContextParam(t *testing.T) {
-	ctx := &Context{Params: map[string]string{"id": "42"}}
+	ctx := &Context{}
+	ctx.SetParam("id", "42")
 	if ctx.Param("id") != "42" {
 		t.Error("expected '42'")
 	}
@@ -1330,7 +1331,7 @@ func TestServerPluginIntegration(t *testing.T) {
 			return
 		}
 		ctx.Route = match.Pattern
-		ctx.Params = match.Params
+		ctx.setParams(match.params())
 		handler := chain(match.Handlers[0])
 		resp := handler(ctx)
 		if resp != nil {
@@ -1726,8 +1727,8 @@ func TestRouterStaticPatternMatchesLikeTheTrie(t *testing.T) {
 			t.Fatalf("lookup(%q) = %v, want %q", path, match, want)
 		}
 	}
-	if match := r.lookup("/users/me"); match.Params != nil {
-		t.Fatalf("a static match carries params %v", match.Params)
+	if match := r.lookup("/users/me"); len(match.params()) != 0 {
+		t.Fatalf("a static match carries params %v", match.params())
 	}
 	if match := r.lookup("/hea/lth"); match != nil {
 		t.Fatalf("lookup(/hea/lth) = %v, want no match", match)

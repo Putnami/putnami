@@ -118,11 +118,11 @@ func interopProvider(t *testing.T) (string, api.SpecIR, *interopHeaders) {
 			return next(ctx)
 		}).
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
-			if ctx.Params["id"] == "missing" {
+			if ctx.Param("id") == "missing" {
 				return phttp.ErrorResponse(perrors.NotFound("no such item"))
 			}
 			return phttp.JSON(interopItem{
-				ID: ctx.Params["id"], Count: 18446744073709551615,
+				ID: ctx.Param("id"), Count: 18446744073709551615,
 				Tags: []string{"a", "b"}, Labels: map[string]string{"k": "v"},
 				Payload: []byte{0x00, 0x01, 0xff},
 			})
@@ -147,7 +147,7 @@ func interopProvider(t *testing.T) (string, api.SpecIR, *interopHeaders) {
 		Client(secured).
 		Secure(rule).
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
-			return phttp.JSON(interopNullable{ID: ctx.Params["id"]})
+			return phttp.JSON(interopNullable{ID: ctx.Param("id")})
 		}))
 
 	protoPlugin := proto.NewPlugin(proto.PluginOptions{PackageName: "interop.v1"}).From(apiPlugin)

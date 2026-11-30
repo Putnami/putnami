@@ -48,7 +48,7 @@ A HEAD request with no HEAD route runs the GET route. A HEAD request answers the
 
 ```go
 func handler(ctx *http.Context) *http.Response {
-    id := ctx.Param("id")              // path parameter
+    id := ctx.Param("id")              // path parameter; ctx.Params() yields them all
     q := ctx.Query("search")           // query parameter
     auth := ctx.Header("Authorization")
 

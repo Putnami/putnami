@@ -285,7 +285,7 @@ func (b *ApiBridge) Stop(_ context.Context, _ *app.Module) error { return nil }
 //     `{"params": {...}, "query": {...}, "body": {...}}` — keeping the three sections
 //     namespaced so colliding field names (e.g. PUT /users/{id} with a body field
 //     "id") no longer fight for the same key.
-//  2. Maps each section onto the wrapped Context: path params populate ctx.Params,
+//  2. Maps each section onto the wrapped Context: path params populate the Context's path parameters,
 //     query fields rebuild the URL's RawQuery, body is re-encoded as JSON for the
 //     endpoint's validateBody pipeline.
 //  3. Calls the wrapped endpoint handler and returns its response unchanged.
@@ -323,10 +323,6 @@ func applyBridgeEnvelope(ctx *phttp.Context, def api.EndpointDefinition, path st
 		}
 	}
 
-	params := map[string]string{}
-	for k, v := range envelope.Params {
-		params[k] = bridgeValueToString(v)
-	}
 	query := url.Values{}
 	for k, v := range envelope.Query {
 		query.Set(k, bridgeValueToString(v))
@@ -335,7 +331,14 @@ func applyBridgeEnvelope(ctx *phttp.Context, def api.EndpointDefinition, path st
 	ctx.Method = def.Method()
 	ctx.Path = path
 	ctx.Route = path
-	ctx.Params = params
+	names := make([]string, 0, len(envelope.Params))
+	for name := range envelope.Params {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		ctx.SetParam(name, bridgeValueToString(envelope.Params[name]))
+	}
 
 	// Replace the request URL's RawQuery so QueryParams() returns the bridged values.
 	if ctx.Request.URL != nil {

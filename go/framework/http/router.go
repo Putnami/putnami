@@ -11,18 +11,21 @@ import (
 // Router is a trie-based HTTP route matcher with support for path parameters,
 // named catch-alls, and content negotiation.
 type Router[T any] struct {
-	root *trieNode[T]
+	root *trieNode
 	// static holds the node of every pattern without a parameter or a
 	// trailing slash, by pattern: a path equal to such a pattern reaches that
 	// node through the trie too, since the trie tries static segments first.
-	static map[string]*trieNode[T]
+	static map[string]*trieNode
+	// handlers holds the handlers of each route, by its node's route number
+	// minus one.
+	handlers [][]T
 }
 
 // NewRouter creates a new empty router.
 func NewRouter[T any]() *Router[T] {
 	return &Router[T]{
-		root:   &trieNode[T]{},
-		static: make(map[string]*trieNode[T]),
+		root:   &trieNode{},
+		static: make(map[string]*trieNode),
 	}
 }
 
@@ -60,7 +63,7 @@ func (r *Router[T]) Add(pattern string, handler T) {
 					panic(fmt.Sprintf("http.Router: catch-all param requires a name in pattern %q", pattern))
 				}
 				if node.catchAllChild == nil {
-					node.catchAllChild = &trieNode[T]{paramName: paramName}
+					node.catchAllChild = &trieNode{paramName: paramName}
 				} else if node.catchAllChild.paramName != paramName {
 					panic(fmt.Sprintf("http.Router: conflicting catch-all param names %q and %q at the same position", node.catchAllChild.paramName, paramName))
 				}
@@ -68,7 +71,7 @@ func (r *Router[T]) Add(pattern string, handler T) {
 				continue
 			}
 			if node.paramChild == nil {
-				node.paramChild = &trieNode[T]{paramName: paramName}
+				node.paramChild = &trieNode{paramName: paramName}
 			}
 			node = node.paramChild
 			continue
@@ -79,18 +82,19 @@ func (r *Router[T]) Add(pattern string, handler T) {
 		child, ok := node.children[part]
 		if !ok {
 			if node.children == nil {
-				node.children = make(map[string]*trieNode[T])
+				node.children = make(map[string]*trieNode)
 			}
-			child = &trieNode[T]{}
+			child = &trieNode{}
 			node.children[part] = child
 		}
 		node = child
 	}
 
-	if len(node.handlers) > 0 {
+	if node.route != 0 {
 		panic(fmt.Sprintf("http.Router: duplicate route registration for pattern %q", pattern))
 	}
-	node.handlers = append(node.handlers, handler)
+	r.handlers = append(r.handlers, []T{handler})
+	node.route = len(r.handlers)
 	node.pattern = pattern
 	if !strings.Contains(pattern, "{") && !strings.HasSuffix(pattern, "/") {
 		r.static[pattern] = node
@@ -107,27 +111,26 @@ func (r *Router[T]) lookup(path string) *routeMatch[T] {
 	return &match
 }
 
-// find matches path like lookup, and returns the match by value.
+// find matches path like lookup, and returns the match by value, its first
+// parameters held in the match itself.
 func (r *Router[T]) find(path string) (routeMatch[T], bool) {
 	if node, ok := r.static[path]; ok {
-		return routeMatch[T]{Handlers: node.handlers, Pattern: node.pattern}, true
+		return routeMatch[T]{Handlers: r.handlers[node.route-1], Pattern: node.pattern}, true
 	}
 	// "//" is the root with a trailing slash: an empty first segment stands
 	// for the root itself, so the root's own handlers answer it first.
-	if path == "//" && len(r.root.handlers) > 0 {
-		return routeMatch[T]{Handlers: r.root.handlers, Pattern: r.root.pattern}, true
+	if path == "//" && r.root.route != 0 {
+		return routeMatch[T]{Handlers: r.handlers[r.root.route-1], Pattern: r.root.pattern}, true
 	}
-	var params map[string]string
 	var segments [8]string
-	node := r.match(r.root, appendSegments(segments[:0], path), &params)
-	if node == nil || len(node.handlers) == 0 {
+	var m routeMatch[T]
+	node := matchNode(r.root, appendSegments(segments[:0], path), &m.captured)
+	if node == nil {
 		return routeMatch[T]{}, false
 	}
-	return routeMatch[T]{
-		Handlers: node.handlers,
-		Params:   params,
-		Pattern:  node.pattern,
-	}, true
+	m.Handlers = r.handlers[node.route-1]
+	m.Pattern = node.pattern
+	return m, true
 }
 
 // Routes returns all registered route patterns.
@@ -139,45 +142,107 @@ func (r *Router[T]) Routes() []string {
 
 // wrapAll applies a transformation function to all registered handlers in-place.
 func (r *Router[T]) wrapAll(fn func(T) T) {
-	r.root.wrapHandlers(fn)
+	for _, handlers := range r.handlers {
+		for i, h := range handlers {
+			handlers[i] = fn(h)
+		}
+	}
 }
 
 // routeMatch holds the result of a successful route match.
 type routeMatch[T any] struct {
 	Handlers []T
-	Params   map[string]string
 	Pattern  string
+	captured paramStack
+}
+
+// params returns the parameters the match captured.
+func (m *routeMatch[T]) params() []routeParam {
+	return m.captured.params()
+}
+
+// param returns the value the match captured for the parameter name, or ""
+// when it captured none.
+func (m *routeMatch[T]) param(name string) string {
+	return paramValue(m.params(), name)
+}
+
+// paramStack holds the parameters a match captures, in pattern order: the
+// first ones in the stack itself, all of them on the heap once they do not
+// fit. A match that backs off truncates it.
+type paramStack struct {
+	inline [2]routeParam
+	more   []routeParam
+	n      int
+}
+
+// push adds a parameter after the n the stack holds.
+func (s *paramStack) push(name, value string) {
+	if s.more == nil && s.n < len(s.inline) {
+		s.inline[s.n] = routeParam{name: name, value: value}
+		s.n++
+		return
+	}
+	if s.more == nil {
+		s.more = append(make([]routeParam, 0, 2*len(s.inline)), s.inline[:s.n]...)
+	}
+	s.more = append(s.more[:s.n], routeParam{name: name, value: value})
+	s.n++
+}
+
+// setValue sets the value of the parameter at index i.
+func (s *paramStack) setValue(i int, value string) {
+	if s.more != nil {
+		s.more[i].value = value
+		return
+	}
+	s.inline[i].value = value
+}
+
+// params returns the parameters the stack holds.
+func (s *paramStack) params() []routeParam {
+	if s.more != nil {
+		return s.more[:s.n]
+	}
+	return s.inline[:s.n]
+}
+
+// routeParam is a path parameter a match captured: its name in the pattern and
+// its value in the path.
+type routeParam struct {
+	name  string
+	value string
+}
+
+// paramValue returns the value of the last parameter named name in params, or
+// "" when params has none by that name: a pattern that names a parameter twice
+// answers the value it captured last.
+func paramValue(params []routeParam, name string) string {
+	for i := len(params) - 1; i >= 0; i-- {
+		if params[i].name == name {
+			return params[i].value
+		}
+	}
+	return ""
 }
 
 // --- trie implementation ---
 
-type trieNode[T any] struct {
+// trieNode is a node of the route trie. Its route numbers the handlers of the
+// pattern that ends at it in Router.handlers, from 1; 0 means no pattern ends
+// at it.
+type trieNode struct {
 	// children holds the static segments that follow this node, by segment.
-	children      map[string]*trieNode[T]
-	paramChild    *trieNode[T]
-	catchAllChild *trieNode[T]
-	handlers      []T
+	children      map[string]*trieNode
+	paramChild    *trieNode
+	catchAllChild *trieNode
+	route         int
 	pattern       string
 	paramName     string
 }
 
-func (n *trieNode[T]) wrapHandlers(fn func(T) T) {
-	for i, h := range n.handlers {
-		n.handlers[i] = fn(h)
-	}
-	for _, child := range n.children {
-		child.wrapHandlers(fn)
-	}
-	if n.paramChild != nil {
-		n.paramChild.wrapHandlers(fn)
-	}
-	if n.catchAllChild != nil {
-		n.catchAllChild.wrapHandlers(fn)
-	}
-}
-
-func (n *trieNode[T]) collectRoutes(routes *[]string) {
-	if n.pattern != "" && len(n.handlers) > 0 {
+func (n *trieNode) collectRoutes(routes *[]string) {
+	if n.pattern != "" && n.route != 0 {
 		*routes = append(*routes, n.pattern)
 	}
 	for _, child := range n.children {
@@ -191,9 +256,12 @@ func (n *trieNode[T]) collectRoutes(routes *[]string) {
 	}
 }
 
-func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]string) *trieNode[T] {
+// matchNode matches parts from node and returns the node a pattern ends at,
+// or nil. It pushes the parameters it captures on params, and leaves params as
+// it found them when it returns nil.
+func matchNode(node *trieNode, parts []string, params *paramStack) *trieNode {
 	if len(parts) == 0 {
-		if len(node.handlers) > 0 {
+		if node.route != 0 {
 			return node
 		}
 		return nil
@@ -204,21 +272,19 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 
 	// Try exact static match first
 	if child, ok := node.children[part]; ok {
-		if result := r.matchRemaining(child, remaining, params); result != nil {
+		if result := matchRemaining(child, remaining, params); result != nil {
 			return result
 		}
 	}
 
 	// Try parameter match
 	if node.paramChild != nil {
-		if *params == nil {
-			*params = make(map[string]string)
-		}
-		(*params)[node.paramChild.paramName] = part
-		if result := r.matchRemaining(node.paramChild, remaining, params); result != nil {
+		at := params.n
+		params.push(node.paramChild.paramName, part)
+		if result := matchRemaining(node.paramChild, remaining, params); result != nil {
 			return result
 		}
-		delete(*params, node.paramChild.paramName)
+		params.n = at
 	}
 
 	// Try catch-all match. The catch-all greedily consumes one or more segments,
@@ -239,10 +305,8 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 	// the captured value byte-identical to strings.Join(all[:take], "/").
 	if node.catchAllChild != nil {
 		all := parts
-		paramName := node.catchAllChild.paramName
-		if *params == nil {
-			*params = make(map[string]string)
-		}
+		at := params.n
+		params.push(node.catchAllChild.paramName, "")
 		// full == strings.Join(all[:take], "/") for take == len(all).
 		full := strings.Join(all, "/")
 		if node.catchAllChild.hasSuffix() {
@@ -251,19 +315,19 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 				// Drop the last segment (and its leading "/") to derive this
 				// take's capture from the previous one.
 				joined = joined[:len(joined)-len(all[take])-1]
-				(*params)[paramName] = joined
+				params.setValue(at, joined)
 				// The catch-all consumed all[:take]; match the fixed suffix
 				// all[take:] from the catch-all's own children.
-				if result := r.match(node.catchAllChild, all[take:], params); result != nil {
+				if result := matchNode(node.catchAllChild, all[take:], params); result != nil {
 					return result
 				}
 			}
 		}
-		(*params)[paramName] = full
-		if result := r.match(node.catchAllChild, nil, params); result != nil {
+		params.setValue(at, full)
+		if result := matchNode(node.catchAllChild, nil, params); result != nil {
 			return result
 		}
-		delete(*params, paramName)
+		params.n = at
 	}
 
 	return nil
@@ -273,9 +337,9 @@ func (r *Router[T]) match(node *trieNode[T], parts []string, params *map[string]
 // segment (end). Static children are keyed by whole segments, so a path with
 // a different segmentation but identical bytes (e.g. "/hea/lth") cannot reach
 // a handler registered for another segmentation ("/health").
-func (r *Router[T]) matchRemaining(end *trieNode[T], remaining []string, params *map[string]string) *trieNode[T] {
+func matchRemaining(end *trieNode, remaining []string, params *paramStack) *trieNode {
 	if len(remaining) == 0 {
-		return r.match(end, remaining, params)
+		return matchNode(end, remaining, params)
 	}
 	// A single trailing empty segment means the request path ended in "/"
 	// (splitPath("/v2/") == {"v2", ""}). Treat that trailing slash as
@@ -286,16 +350,16 @@ func (r *Router[T]) matchRemaining(end *trieNode[T], remaining []string, params 
 	// confusion: that guard only concerns interior segments that carry
 	// bytes, never a trailing empty one.
 	if len(remaining) == 1 && remaining[0] == "" {
-		if result := r.match(end, remaining[1:], params); result != nil {
+		if result := matchNode(end, remaining[1:], params); result != nil {
 			return result
 		}
 	}
-	return r.match(end, remaining, params)
+	return matchNode(end, remaining, params)
 }
 
 // hasSuffix reports whether a route continues past n, so a catch-all at n
 // must try the splits that leave a suffix for it.
-func (n *trieNode[T]) hasSuffix() bool {
+func (n *trieNode) hasSuffix() bool {
 	return len(n.children) > 0 || n.paramChild != nil || n.catchAllChild != nil
 }
 

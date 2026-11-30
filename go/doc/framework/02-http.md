@@ -156,7 +156,6 @@ func handler(ctx *fhttp.Context) *fhttp.Response {
     ctx.Method      // HTTP method string
     ctx.Path        // URL path
     ctx.Route       // Matched route pattern (e.g., "/users/{id}")
-    ctx.Params      // map[string]string of path parameters
     ctx.User        // *fhttp.Claims of the authenticated user
     ctx.StatusCode  // Response status code (modifiable)
 }
@@ -196,6 +195,10 @@ func handler(ctx *fhttp.Context) *fhttp.Response {
     goCtx := ctx.Context()
 }
 ```
+
+`ctx.Params()` yields every path parameter, name and value, in the order the
+route's pattern names them; `maps.Collect(ctx.Params())` makes a map of them.
+`ctx.SetParam(name, value)` sets one, for code that routes a request itself.
 
 ## Response helpers
 

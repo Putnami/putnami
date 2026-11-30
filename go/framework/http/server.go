@@ -577,7 +577,7 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		ctx.state = state
 		ctx.startedAt = startedAt
 		ctx.Route = match.Pattern
-		ctx.Params = match.Params
+		ctx.setParams(match.params())
 		bodyLimit := maxBody
 		if routeLimit := p.routeBodyLimits[route]; routeLimit > 0 {
 			bodyLimit = routeLimit
