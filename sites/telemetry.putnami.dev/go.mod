@@ -3,20 +3,19 @@ module telemetry.putnami.dev
 go 1.26.1
 
 require (
+	go.opentelemetry.io/otel v1.43.0
+	go.opentelemetry.io/otel/metric v1.43.0
+	go.opentelemetry.io/otel/sdk/metric v1.43.0
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/config v0.1.0-405dcd542
-	go.putnami.dev/database v0.0.0
 	go.putnami.dev/http v0.0.1
-	go.putnami.dev/inject v0.1.0-405dcd542
 	go.putnami.dev/logger v0.0.1
-	go.putnami.dev/migration v0.0.0
 	go.putnami.dev/protocol/architecture v0.0.0
 	go.putnami.dev/protocol/capabilities v0.0.0
 	go.putnami.dev/protocol/diagnostic v0.0.0
 	go.putnami.dev/protocol/features v0.0.0
 	go.putnami.dev/protocol/http-routes v0.0.0
 	go.putnami.dev/protocol/telemetry v0.0.0
-	go.putnami.dev/security v0.0.1
 	go.putnami.dev/telemetry v0.0.0
 )
 
@@ -26,21 +25,16 @@ require (
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/jackc/pgpassfile v1.0.0 // indirect
-	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/pgx/v5 v5.9.1 // indirect
-	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
-	go.opentelemetry.io/otel v1.43.0 // indirect
-	go.opentelemetry.io/otel/metric v1.43.0 // indirect
 	go.opentelemetry.io/otel/sdk v1.43.0 // indirect
-	go.opentelemetry.io/otel/sdk/metric v1.43.0 // indirect
 	go.opentelemetry.io/otel/trace v1.43.0 // indirect
 	go.putnami.dev/cache v0.0.1 // indirect
 	go.putnami.dev/client v0.0.1 // indirect
 	go.putnami.dev/ctxutil v0.0.0 // indirect
 	go.putnami.dev/errors v0.1.0-405dcd542 // indirect
 	go.putnami.dev/events v0.0.1 // indirect
+	go.putnami.dev/inject v0.0.1 // indirect
+	go.putnami.dev/migration v0.0.0 // indirect
 	go.putnami.dev/protocol/clientcontract v0.0.0 // indirect
 	go.putnami.dev/protocol/config v0.0.0 // indirect
 	go.putnami.dev/protocol/database v0.0.0 // indirect
@@ -51,11 +45,9 @@ require (
 	go.putnami.dev/protocol/migration v0.0.0 // indirect
 	go.putnami.dev/protocol/runtime v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
-	go.putnami.dev/protocol/transaction v0.0.0 // indirect
+	go.putnami.dev/security v0.0.1 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
-	golang.org/x/sync v0.20.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
-	golang.org/x/text v0.37.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

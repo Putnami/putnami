@@ -180,7 +180,7 @@ func authoredObservabilityDomain() *arch.Builder {
 		).
 		Owns(
 			arch.Concept("observability.cli-usage-aggregates", archproto.OwnershipModel,
-				"Daily anonymous CLI-usage aggregates. No command argument, device id, or IP is ever reflected; retention and bucketing policy are local authority."),
+				"Anonymous CLI-usage counters. No command argument, identifier, or IP is ever reflected; fixed ranges and counter bounds are local authority."),
 		).
 		Export(archproto.Export{
 			ID:          "observability.usage-ingest.v1",
@@ -199,15 +199,11 @@ func authoredObservabilityDomain() *arch.Builder {
 				arch.As("observability.application-runtime"),
 				arch.Status(archproto.StatusActive),
 				arch.Facts("go_application_runtime_api"),
-				arch.Justification("The telemetry receiver is an ordinary Putnami Go application: it boots on the app lifecycle, serves its ingest over the framework HTTP runtime, stores aggregates through the framework database and migration runtime, and reports itself through the framework telemetry runtime. It consumes the public go.putnami.dev API exactly as a tenant workload does and reaches into no framework internal."),
+				arch.Justification("The telemetry receiver is an ordinary Putnami Go application: it boots on the app lifecycle, serves its ingest over the framework HTTP runtime, and counts what it accepts and reports itself through the framework telemetry runtime. It consumes the public go.putnami.dev API exactly as a tenant workload does and reaches into no framework internal."),
 				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/app"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/config"),
-				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/database"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/http"),
-				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/inject"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/logger"),
-				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/migration"),
-				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/security"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/go/framework/telemetry"),
 			),
 			arch.Reference("observability.protocol-contracts.v1", 1, arch.From("protocols", "protocols.wire-contracts.v1"),
@@ -217,7 +213,6 @@ func authoredObservabilityDomain() *arch.Builder {
 				arch.Justification("The telemetry workload is an ordinary Putnami Go application; it consumes the shared strict contract packages like any tenant, never a private parse."),
 				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/architecture"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/capabilities"),
-				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/database"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/diagnostic"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/features"),
 				arch.Bind("/sites/telemetry.putnami.dev", "/protocols/http-routes"),

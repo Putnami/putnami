@@ -236,18 +236,15 @@ func request(t *testing.T, baseURL, method, path string, headers map[string]stri
 
 // undeclaredProbes are the requests the contract does not declare, so the edge
 // must reject all of them. They cover the wrong OTLP signals, wrong methods on
-// both declared paths, the trailing-slash forms, the framework health path, the
-// host root, and browser preflights on both routes.
+// the declared path, its trailing-slash form, the framework health path, the
+// host root, a removed route, and a browser preflight.
 //
 // workloadStatus is what the workload answers today, with no edge in front. It
 // is the exact measure of what enforcement changes: a 404 changes nothing, and
 // anything else is a behavior this repository is deliberately giving up.
 var undeclaredProbes = []struct {
-	method string
-	path   string
-	// bearer sends the aggregate caller's valid token, so a rejection is proven
-	// to be the route contract rather than the authentication result.
-	bearer         bool
+	method         string
+	path           string
 	workloadStatus int
 	note           string
 }{
@@ -257,20 +254,16 @@ var undeclaredProbes = []struct {
 		note: "a method a declared path does not route answers 405 with an Allow header"},
 	{method: http.MethodDelete, path: telemetry.PathLogs, workloadStatus: http.StatusMethodNotAllowed,
 		note: "a method a declared path does not route answers 405 with an Allow header"},
-	{method: http.MethodPost, path: aggregatePath, bearer: true, workloadStatus: http.StatusMethodNotAllowed,
-		note: "a method a declared path does not route answers 405 with an Allow header"},
+	{method: http.MethodGet, path: removedAggregatePath, workloadStatus: http.StatusNotFound,
+		note: "the aggregate read route is removed: the receiver serves no read API"},
 	{method: http.MethodGet, path: "/_/health", workloadStatus: http.StatusNotFound,
 		note: "the workload composes no health plugin, so no health route exists to declare"},
 	{method: http.MethodGet, path: "/", workloadStatus: http.StatusNotFound},
 
 	// The framework synthesizes a preflight answer for a known path with no
-	// OPTIONS route. On the anonymous route it answers 204; on the authenticated
-	// route the scoped auth chain still runs first, so an anonymous preflight is
-	// refused rather than leaking the route's Allow header.
+	// OPTIONS route: 204 with an Allow header.
 	{method: http.MethodOptions, path: telemetry.PathLogs, workloadStatus: http.StatusNoContent,
 		note: "synthesized preflight; carries no Access-Control-* header because no CORS policy is installed"},
-	{method: http.MethodOptions, path: aggregatePath, workloadStatus: http.StatusUnauthorized,
-		note: "synthesized preflight, refused by the route-scoped auth chain"},
 
 	// putnami.http-routes.v1 exact matching is byte-for-byte, so a trailing slash
 	// is a distinct path the contract does not declare. The Go router splits it
@@ -278,9 +271,11 @@ var undeclaredProbes = []struct {
 	// the workload answers these today; no production client emits them.
 	{method: http.MethodPost, path: telemetry.PathLogs + "/", workloadStatus: http.StatusAccepted,
 		note: "trailing-slash form of the declared ingest route"},
-	{method: http.MethodGet, path: aggregatePath + "/", bearer: true, workloadStatus: http.StatusOK,
-		note: "trailing-slash form of the declared aggregate route"},
 }
+
+// removedAggregatePath is the private aggregate read route an earlier receiver
+// served. It is gone: the receiver keeps no database to read.
+const removedAggregatePath = "/v1/cli-usage/aggregate"
 
 // --- the artifact is complete, canonical, and workload-owned ---
 
@@ -290,7 +285,7 @@ var undeclaredProbes = []struct {
 // after enforcement, silently unreachable in production.
 func TestCommittedRouteArtifactMatchesServedRoutes(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "declared-surface-is-complete", "the-committed-artifact-matches-what-the-server-describes")
-	described := describedRouteArtifact(t, newServer(permissiveConfig(), &fakeEmitter{}, nil))
+	described := describedRouteArtifact(t, newServer(permissiveConfig(), &fakeEmitter{}))
 	if committed := readRouteArtifact(t); !bytes.Equal(committed, described) {
 		t.Fatalf("%s is stale.\ncommitted:\n%s\ndescribed:\n%s", routeArtifactPath, committed, described)
 	}
@@ -298,28 +293,20 @@ func TestCommittedRouteArtifactMatchesServedRoutes(t *testing.T) {
 
 // TestRouteArtifactIsIndependentOfDeployTimeConfig proves the described contract
 // is a property of the code, not of how the workload happens to be configured:
-// admission limits, a collector endpoint, and a fully configured (or absent)
-// aggregate reader all describe the same bytes. Without this, a deploy could
-// publish a manifest narrower than the routes the instance actually serves.
+// any admission limits and trusted proxies describe the same bytes. Without
+// this, a deploy could publish a manifest narrower than the routes the instance
+// actually serves.
 func TestRouteArtifactIsIndependentOfDeployTimeConfig(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "declared-surface-is-complete", "the-artifact-is-independent-of-deploy-time-configuration")
-	issuer := newFakeIssuer(t)
 	configured := receiverConfig{
-		port:              9090,
-		collectorEndpoint: "https://collector.example",
-		trustedProxies:    []string{"10.0.0.0/8"},
-		perIPPerMinute:    7,
-		globalQPS:         3,
-		aggregateAuth: aggregateAuth{
-			Audience: testAudience,
-			Issuer:   issuer.url,
-			Callers:  []string{testCaller},
-		},
+		port:           9090,
+		trustedProxies: []string{"10.0.0.0/8"},
+		perIPPerMinute: 7,
+		globalQPS:      3,
 	}
 	servers := map[string]*phttp.ServerPlugin{
-		"defaults, no aggregate reader": newServer(permissiveConfig(), &fakeEmitter{}, nil),
-		"configured, secured reader": newServer(configured, &fakeEmitter{},
-			secureEndpoint(t, issuer, &stubSource{report: sampleReport()})),
+		"defaults":   newServer(permissiveConfig(), &fakeEmitter{}),
+		"configured": newServer(configured, &fakeEmitter{}),
 	}
 
 	committed := readRouteArtifact(t)
@@ -412,19 +399,16 @@ func TestCommittedRouteArtifactIsWorkloadOwned(t *testing.T) {
 // --- declared routes carry real traffic ---
 
 // TestDeclaredRoutesCarryRealTraffic exercises every declared (path, method)
-// pair through the enforced edge with a real telemetry payload or a real signed
-// caller token, and fails if the contract declares a pair no probe covers. That
-// coupling is what keeps this evidence honest as the contract evolves.
+// pair through the enforced edge with a real telemetry payload, and fails if
+// the contract declares a pair no probe covers. That coupling is what keeps
+// this evidence honest as the contract evolves.
 func TestDeclaredRoutesCarryRealTraffic(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "declared-surface-is-complete", "every-declared-path-and-method-carries-real-traffic")
-	issuer := newFakeIssuer(t)
 	emitter := &fakeEmitter{}
-	source := &stubSource{report: sampleReport()}
-	workload := newServer(permissiveConfig(), emitter, secureEndpoint(t, issuer, source)).TestServer()
+	workload := newServer(permissiveConfig(), emitter).TestServer()
 	defer workload.Close()
 	edge := newEnforcedEdge(t, workload)
 
-	bearer := map[string]string{"Authorization": "Bearer " + issuer.token(t, nil)}
 	otlp := map[string]string{"Content-Type": telemetry.ContentType}
 	covered := make(map[string]bool)
 	probe := func(method, path string, headers map[string]string, body []byte, want int) []byte {
@@ -444,21 +428,6 @@ func TestDeclaredRoutesCarryRealTraffic(t *testing.T) {
 		t.Fatalf("emitted resource logs = %d, want 1: the accepted payload did not reach the emitter", got)
 	}
 
-	// The authenticated Cloud reader flow, including the one query parameter the
-	// contract accepts. The edge matches on path only, so the parameter rides the
-	// same declared rule.
-	body := probe(http.MethodGet, aggregatePath, bearer, nil, http.StatusOK)
-	var report map[string]any
-	if err := json.Unmarshal(body, &report); err != nil {
-		t.Fatalf("aggregate response is not JSON: %v (%s)", err, body)
-	}
-	probe(http.MethodGet, aggregatePath+"?window=7d", bearer, nil, http.StatusOK)
-
-	// HEAD is declared because the Go server answers it from the GET handler.
-	if headBody := probe(http.MethodHead, aggregatePath, bearer, nil, http.StatusOK); len(headBody) != 0 {
-		t.Fatalf("HEAD %s returned a body: %s", aggregatePath, headBody)
-	}
-
 	for path, methods := range declaredRoutes(t) {
 		for method := range methods {
 			if !covered[method+" "+path] {
@@ -475,19 +444,13 @@ func TestDeclaredRoutesCarryRealTraffic(t *testing.T) {
 // invokes the workload.
 func TestUndeclaredRequestsNeverReachTheWorkload(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "undeclared-requests-are-rejected", "an-undeclared-request-never-reaches-workload-logic")
-	issuer := newFakeIssuer(t)
-	workload := newServer(permissiveConfig(), &fakeEmitter{},
-		secureEndpoint(t, issuer, &stubSource{report: sampleReport()})).TestServer()
+	workload := newServer(permissiveConfig(), &fakeEmitter{}).TestServer()
 	defer workload.Close()
 	edge := newEnforcedEdge(t, workload)
 
-	token := issuer.token(t, nil)
 	for _, tc := range undeclaredProbes {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			headers := map[string]string{"Content-Type": telemetry.ContentType}
-			if tc.bearer {
-				headers["Authorization"] = "Bearer " + token
-			}
 			resp, body := request(t, edge.url, tc.method, tc.path, headers, cliusage.GoldenLogsJSON)
 			if resp.StatusCode != http.StatusNotFound {
 				t.Fatalf("%s %s through the enforced edge = %d, want 404 (body %s)", tc.method, tc.path, resp.StatusCode, body)
@@ -502,22 +465,16 @@ func TestUndeclaredRequestsNeverReachTheWorkload(t *testing.T) {
 // TestUndeclaredRequestsMeasureWhatEnforcementChanges records the unenforced
 // behavior of every undeclared probe, which is exactly what the rollout gives
 // up. Most already answer 404, so enforcement changes nothing; the wrong methods
-// on a declared path, the synthesized preflights and the two trailing-slash forms
+// on the declared path, the synthesized preflight and the trailing-slash form
 // are the whole difference, and none of them is reachable by a production client. Nothing here may leak CORS
 // headers, since a browser flow is the one client that would regress.
 func TestUndeclaredRequestsMeasureWhatEnforcementChanges(t *testing.T) {
-	issuer := newFakeIssuer(t)
-	workload := newServer(permissiveConfig(), &fakeEmitter{},
-		secureEndpoint(t, issuer, &stubSource{report: sampleReport()})).TestServer()
+	workload := newServer(permissiveConfig(), &fakeEmitter{}).TestServer()
 	defer workload.Close()
 
-	token := issuer.token(t, nil)
 	for _, tc := range undeclaredProbes {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			headers := map[string]string{"Content-Type": telemetry.ContentType}
-			if tc.bearer {
-				headers["Authorization"] = "Bearer " + token
-			}
 			resp, body := request(t, workload.URL, tc.method, tc.path, headers, cliusage.GoldenLogsJSON)
 			if resp.StatusCode != tc.workloadStatus {
 				note := tc.note
@@ -537,27 +494,6 @@ func TestUndeclaredRequestsMeasureWhatEnforcementChanges(t *testing.T) {
 	}
 }
 
-// TestTrailingSlashFormKeepsTheAuthenticationBoundary is the security half of
-// the trailing-slash finding: the router matches /v1/cli-usage/aggregate/ onto
-// the registered pattern, and the route-scoped identity resolver and guard key
-// off that pattern, so the variant form is authenticated exactly like the
-// declared path. A variant that skipped the chain would be an anonymous read of
-// the private aggregate route, with or without edge enforcement.
-func TestTrailingSlashFormKeepsTheAuthenticationBoundary(t *testing.T) {
-	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "aggregate-read-fails-closed", "the-trailing-slash-form-authenticates-like-the-declared-path")
-	issuer := newFakeIssuer(t)
-	workload := newServer(permissiveConfig(), &fakeEmitter{},
-		secureEndpoint(t, issuer, &stubSource{report: sampleReport()})).TestServer()
-	defer workload.Close()
-
-	for _, path := range []string{aggregatePath, aggregatePath + "/"} {
-		resp, body := request(t, workload.URL, http.MethodGet, path, nil, nil)
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("anonymous GET %s = %d, want 401 (body %s)", path, resp.StatusCode, body)
-		}
-	}
-}
-
 // TestTelemetryProtocolBehaviorSurvivesEnforcement pins the protocol behavior
 // that must be identical whether or not the edge enforces the contract: the
 // status matrix, batching in a single request, content-type independence, the
@@ -566,7 +502,7 @@ func TestTrailingSlashFormKeepsTheAuthenticationBoundary(t *testing.T) {
 func TestTelemetryProtocolBehaviorSurvivesEnforcement(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "undeclared-requests-are-rejected", "the-receiver-never-answers-with-a-redirect")
 	emitter := &fakeEmitter{}
-	workload := newServer(permissiveConfig(), emitter, nil).TestServer()
+	workload := newServer(permissiveConfig(), emitter).TestServer()
 	defer workload.Close()
 	edge := newEnforcedEdge(t, workload)
 	otlp := map[string]string{"Content-Type": telemetry.ContentType}

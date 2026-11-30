@@ -25,9 +25,10 @@ const (
 	defaultGlobalQPS      = 100 // per instance, sliding 1s window
 )
 
-// receiver is the anonymous OTLP/JSON logs endpoint. It parses, sanitizes, and
-// best-effort persists CLI usage telemetry. It carries no session, API key, or
-// cookie state — the surface is anonymous by design.
+// receiver is the anonymous OTLP/JSON logs endpoint. It parses and sanitizes
+// CLI usage telemetry and hands the clean records to its emitter, which adds
+// them to counters. It carries no session, API key, or cookie state — the
+// surface is anonymous by design.
 type receiver struct {
 	emitter Emitter
 	log     *logger.Logger
@@ -80,26 +81,20 @@ func isBodyTooLarge(err error) bool {
 }
 
 // receiverConfig is the workload's runtime configuration, sourced from the
-// environment so the workload configures its own collector and trust posture.
+// environment so the workload configures its own trust posture and limits.
 type receiverConfig struct {
-	port              int
-	collectorEndpoint string
-	trustedProxies    []string
-	perIPPerMinute    int
-	globalQPS         int
-	aggregateAuth     aggregateAuth
+	port           int
+	trustedProxies []string
+	perIPPerMinute int
+	globalQPS      int
 }
 
 // newServer wires the anonymous receiver: recovery, request-id, access logging
 // (which records method/path/status/duration/requestId — never a client IP),
 // the global and per-IP admission limiters (before the handler, hence before any
-// body read), the single anonymous POST /v1/logs route, and the private
-// aggregate read route. No other OTLP signal path is mounted.
-//
-// The aggregate route's identity resolver and guard are route-scoped: the
-// anonymous ingest path keeps running with no authentication middleware at all,
-// exactly as before this route existed.
-func newServer(cfg receiverConfig, emitter Emitter, aggregate *aggregateEndpoint) *phttp.ServerPlugin {
+// body read), and the single anonymous POST /v1/logs route. No other path is
+// mounted, and no authentication middleware runs.
+func newServer(cfg receiverConfig, emitter Emitter) *phttp.ServerPlugin {
 	server := phttp.NewServerPlugin(phttp.ServerConfig{
 		Port:        cfg.port,
 		ReadTimeout: readTimeout,
@@ -112,21 +107,11 @@ func newServer(cfg receiverConfig, emitter Emitter, aggregate *aggregateEndpoint
 	server.Use(globalRateLimit(cfg.globalQPS))
 	server.Use(perIPRateLimit(cfg.perIPPerMinute, cfg.trustedProxies))
 
-	// A nil endpoint still mounts the route behind the fail-closed deny, so the
-	// described route inventory never depends on how the workload was built.
-	if aggregate == nil {
-		aggregate = &aggregateEndpoint{}
-	}
-	for _, mw := range aggregate.middlewares() {
-		server.Use(mw)
-	}
-
 	rc := &receiver{
 		emitter: emitter,
 		log:     logger.Default().Named("receiver"),
 	}
 	server.POST(telemetry.PathLogs, rc.handleLogs)
-	server.GET(aggregatePath, aggregate.handle)
 	return server
 }
 

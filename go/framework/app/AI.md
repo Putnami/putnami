@@ -199,10 +199,10 @@ feature and let describe emit the evidence:
 
 ```go
 a.Feature(app.Feature{
-    ID: "telemetry-putnami-dev/cli-usage-receiver", /* … */
+    ID: "orders/order-api", /* … */
     Proves: []app.FeatureProof{{
         Requirement:  "expiry-runs-without-the-service",
-        Contribution: app.ContributionRef{Kind: protocaps.ContributionKindMigration, Subkind: "sql", Key: "cliagg"},
+        Contribution: app.ContributionRef{Kind: protocaps.ContributionKindMigration, Subkind: "sql", Key: "orders"},
     }},
 })
 ```

@@ -4,20 +4,6 @@
   "routes": [
     {
       "match": "exact",
-      "path": "/v1/cli-usage/aggregate",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "telemetry-receiver",
-        "package": "go.putnami.dev/http",
-        "sourceKind": "manual"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/v1/logs",
       "methods": [
         "POST"

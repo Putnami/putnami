@@ -26,30 +26,24 @@ and the rollout.
 | Path | Methods | Auth | Purpose |
 |---|---|---|---|
 | `/v1/logs` | `POST` | none — anonymous by design | OTLP/JSON CLI-usage ingest from the `putnami` CLI |
-| `/v1/cli-usage/aggregate` | `GET`, `HEAD` | OIDC bearer: pinned issuer + audience + caller allowlist, fail-closed | private aggregate read for allowlisted internal readers |
 
-Both routes are `match: exact` and `publicEdge: true`. Three `(path, method)`
-rules total, so the shared URL map's rule, predicate, and configuration-size
-limits are not a factor for this host. There is no prefix, template, catch-all,
-SPA fallback, static mount, or OAuth callback surface — nothing on this workload
-needs a wildcard rule.
-
-`HEAD /v1/cli-usage/aggregate` is declared because the Go server answers HEAD
-from the matching GET handler; the emitter records that pairing, and the
-authenticated HEAD path is probed in the tests.
+The route is `match: exact` and `publicEdge: true`: one `(path, method)` rule,
+so the shared URL map's rule, predicate, and configuration-size limits are not
+a factor for this host. There is no prefix, template, catch-all, SPA fallback,
+static mount, or OAuth callback surface — nothing on this workload needs a
+wildcard rule. The aggregate read route an earlier receiver served is removed:
+the receiver keeps no database and serves no read API.
 
 ## Recorded behavior
 
-- **Authentication.** Ingest is anonymous: no session, API key, or cookie, and
-  the identity chain is route-scoped so a bearer token on `/v1/logs` is ignored
-  and cannot drive JWKS fetches. The aggregate route denies every request unless
-  audience, issuer, and caller allowlist are all configured.
+- **Authentication.** Ingest is anonymous: no session, API key, or cookie. The
+  workload mounts no authentication, so a bearer token on `/v1/logs` is ignored
+  and cannot drive a key fetch.
 - **CORS / preflight.** No CORS policy is installed. The framework synthesizes an
   `OPTIONS` answer for a known path with no `OPTIONS` route — `204` with an
-  `Allow` header on `/v1/logs`, and `401` on the aggregate route because the
-  scoped auth chain runs first. Neither answer carries an `Access-Control-*`
-  header, so no browser flow exists to regress. `OPTIONS` is not declared and
-  will be rejected at the edge.
+  `Allow` header on `/v1/logs`. It carries no `Access-Control-*` header, so no
+  browser flow exists to regress. `OPTIONS` is not declared and will be
+  rejected at the edge.
 - **Batching.** A drained CLI buffer is one request carrying many log records on
   the single declared path. Batching needs no additional route or method.
 - **Content type.** The receiver does not branch on `Content-Type`, and an
@@ -67,26 +61,20 @@ authenticated HEAD path is probed in the tests.
 
 ## What enforcement actually changes
 
-Only seven requests answer anything but `404` today and would start being
+Only four requests answer anything but `404` today and would start being
 rejected at the edge. None is reachable by a production client:
 
 | Request | Today | Why it is safe to reject |
 |---|---|---|
 | `GET /v1/logs` | `405` + `Allow` | wrong method; the CLI sender only posts |
 | `DELETE /v1/logs` | `405` + `Allow` | wrong method; the CLI sender only posts |
-| `POST /v1/cli-usage/aggregate` | `405` + `Allow` | wrong method; internal readers only read |
 | `OPTIONS /v1/logs` | `204` + `Allow` | synthesized preflight; no CORS policy, no browser client |
-| `OPTIONS /v1/cli-usage/aggregate` | `401` | synthesized preflight, already refused |
 | `POST /v1/logs/` | `202` | trailing-slash variant; the CLI sender builds `endpoint + "/v1/logs"` |
-| `GET /v1/cli-usage/aggregate/` | `200` | trailing-slash variant; internal readers use the declared path |
 
-The trailing-slash variants exist because `putnami.http-routes.v1` `exact`
+The trailing-slash variant exists because `putnami.http-routes.v1` `exact`
 matching is byte-for-byte (`/docs` and `/docs/` are distinct paths) while the Go
 router splits a trailing slash into an empty final segment and still matches the
-registered pattern. The variants are *not* an authentication hole: they resolve
-to the registered pattern, and the route-scoped identity resolver and guard key
-off that pattern, so an anonymous `GET /v1/cli-usage/aggregate/` is refused
-exactly like the declared path. Both facts are pinned by tests.
+registered pattern. The removed `GET /v1/cli-usage/aggregate` answers `404`.
 
 The workload composes no health plugin, so no `/_/health` route is mounted and
 none is declared. Adding `http.NewHealthPlugin()` to the application mounts the
@@ -95,8 +83,8 @@ route and describes it; the artifact and this contract must then declare it.
 ## Blockers
 
 None. No callback, collector-protocol, wildcard, or provider-limit blocker
-applies to this host: two exact routes, three rules, no browser client, no
-static or SPA surface.
+applies to this host: one exact route, one rule, no browser client, no static
+or SPA surface.
 
 ## Evidence and tests
 
@@ -106,13 +94,12 @@ for an enforcement rollout:
 | Test | Claim |
 |---|---|
 | `TestCommittedRouteArtifactMatchesServedRoutes` | the committed artifact is byte-identical to the committed form of what the server describes — completeness |
-| `TestRouteArtifactIsIndependentOfDeployTimeConfig` | limits, collector endpoint, and aggregate-auth configuration cannot change the described contract |
+| `TestRouteArtifactIsIndependentOfDeployTimeConfig` | limits and trusted proxies cannot change the described contract |
 | `TestCommittedRouteArtifactIsCanonical` | canonical ordering, no committed digest, and round-trip idempotence — determinism |
 | `TestCommittedRouteArtifactIsWorkloadOwned` | exact-match only, public-edge, workload provenance, rule budget |
-| `TestDeclaredRoutesCarryRealTraffic` | every declared `(path, method)` carries real traffic — the golden CLI-usage payload and a signed caller token — through an edge that admits only the artifact |
-| `TestUndeclaredRequestsNeverReachTheWorkload` | eleven undeclared probes return `404` and reach the workload zero times |
+| `TestDeclaredRoutesCarryRealTraffic` | every declared `(path, method)` carries real traffic — the golden CLI-usage payload — through an edge that admits only the artifact |
+| `TestUndeclaredRequestsNeverReachTheWorkload` | nine undeclared probes return `404` and reach the workload zero times |
 | `TestUndeclaredRequestsMeasureWhatEnforcementChanges` | the unenforced answer for each of those probes, so the table above cannot go stale |
-| `TestTrailingSlashFormKeepsTheAuthenticationBoundary` | the variant form is authenticated like the declared path |
 | `TestTelemetryProtocolBehaviorSurvivesEnforcement` | status matrix, batching, content-type independence, no redirects, no CORS headers |
 
 The client side is pinned in `tooling/cli/internal/telemetry`:

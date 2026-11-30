@@ -15,7 +15,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
+        "binding": "source-v1:sha256:824ab69ca236fbbcaea83a32437bb42ccaf8a197f80fe490c357813f0c75dd81"
       },
       "subject": {
         "kind": "capability",
@@ -45,7 +45,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
+        "binding": "source-v1:sha256:824ab69ca236fbbcaea83a32437bb42ccaf8a197f80fe490c357813f0c75dd81"
       },
       "subject": {
         "kind": "capability",
@@ -54,216 +54,6 @@
           "kind": "lifecycle",
           "subkind": "starter",
           "key": "http"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/expiry-runs-without-the-service/105867420b41",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "expiry-runs-without-the-service",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "lifecycle",
-          "subkind": "stopper",
-          "key": "database"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/expiry-runs-without-the-service/679d267c3ace",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "expiry-runs-without-the-service",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "migration",
-          "subkind": "sql",
-          "key": "cliagg"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/expiry-runs-without-the-service/7679c3ce9966",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "expiry-runs-without-the-service",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "health",
-          "subkind": "health",
-          "key": "database"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/expiry-runs-without-the-service/9031e5cdf8c2",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "expiry-runs-without-the-service",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "discoverer",
-          "subkind": "source",
-          "key": "sql:cliagg"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/expiry-runs-without-the-service/f5187ba4b548",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "expiry-runs-without-the-service",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "infra",
-          "subkind": "database",
-          "key": "telemetry"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/sent-fields-are-aggregated/173697228c38",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "sent-fields-are-aggregated",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "lifecycle",
-          "subkind": "stopper",
-          "key": "cli-usage-aggregator"
-        }
-      },
-      "provenance": {
-        "root": "project",
-        "path": "main.go",
-        "symbol": "main.main"
-      }
-    },
-    {
-      "id": "telemetry-putnami-dev/cli-usage-receiver/sent-fields-are-aggregated/6d1c54ee1ab5",
-      "feature": "telemetry-putnami-dev/cli-usage-receiver",
-      "requirement": "sent-fields-are-aggregated",
-      "stage": "coded",
-      "outcome": "supports",
-      "issuer": {
-        "kind": "build",
-        "id": "go.putnami.dev/app"
-      },
-      "source": {
-        "root": "project",
-        "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
-      },
-      "subject": {
-        "kind": "capability",
-        "contribution": {
-          "ownerProject": "telemetry.putnami.dev",
-          "kind": "lifecycle",
-          "subkind": "starter",
-          "key": "cli-usage-aggregator"
         }
       },
       "provenance": {
@@ -285,7 +75,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
+        "binding": "source-v1:sha256:824ab69ca236fbbcaea83a32437bb42ccaf8a197f80fe490c357813f0c75dd81"
       },
       "subject": {
         "kind": "capability",
@@ -315,7 +105,7 @@
       "source": {
         "root": "project",
         "ownerProject": "telemetry.putnami.dev",
-        "binding": "source-v1:sha256:3a6654047a433765729d1c1f9761d8f159b8fee30edb08e935f17b73b36fb114"
+        "binding": "source-v1:sha256:824ab69ca236fbbcaea83a32437bb42ccaf8a197f80fe490c357813f0c75dd81"
       },
       "subject": {
         "kind": "capability",
