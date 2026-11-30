@@ -120,8 +120,6 @@ func IsStringAttributeValue(key, value string) bool {
 	switch key {
 	case AttrEventName:
 		return IsEvent(value)
-	case AttrDeviceID:
-		return IsDeviceID(value)
 	case AttrCLIVersion:
 		return IsCLIVersion(value)
 	case AttrOS:
@@ -134,6 +132,10 @@ func IsStringAttributeValue(key, value string) bool {
 		return IsFirstRunCommand(value)
 	case AttrErrorCategory:
 		return IsErrorCategory(value)
+	case AttrCI:
+		return IsCIProvider(value)
+	case AttrAgent:
+		return IsAgent(value)
 	default:
 		return false
 	}

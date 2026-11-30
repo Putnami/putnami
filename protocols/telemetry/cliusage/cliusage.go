@@ -1,6 +1,8 @@
 // Package cliusage pins the closed vocabulary of Putnami CLI usage telemetry:
 // the event names, the per-event attribute allow/require sets, the expected OTLP
-// value kind per attribute, and the error-category enum. It is the single
+// value kind per attribute, the error-category enum, and the CI providers and
+// coding agents a run reports. No attribute identifies a machine, a user or a
+// workspace. It is the single
 // importable source of that contract so the producer (the Putnami CLI's
 // data-minimization guard) and the consumer (the anonymous telemetry receiver's
 // sanitizer) enforce identical rules and cannot drift.
@@ -37,6 +39,18 @@ const (
 	AttrInteractive   = "interactive"
 	AttrCommand       = "command"
 
+	// AttrCI and AttrAgent name the CI provider and the coding agent a run
+	// detected: a value of CIProviders and of Agents.
+	AttrCI    = "ci"
+	AttrAgent = "agent"
+
+	// AttrFirstOfWeek and AttrFirstOfMonth say whether a session end belongs
+	// to the machine's first recording run of the UTC ISO week and of the UTC
+	// month. Counting the session ends that say so counts active machines
+	// without an identifier.
+	AttrFirstOfWeek  = "firstOfWeek"
+	AttrFirstOfMonth = "firstOfMonth"
+
 	AttrFlagImpacted = "flag.impacted"
 	AttrFlagCoverage = "flag.coverage"
 	AttrFlagOutput   = "flag.output"
@@ -47,10 +61,9 @@ const (
 
 // Envelope attribute keys — stamped on every record at encode time from stable
 // process metadata, so they are valid (and required) on every wire record
-// regardless of event.
+// regardless of event. None identifies a machine.
 const (
 	AttrEventName  = "event.name"
-	AttrDeviceID   = "device.id"
 	AttrCLIVersion = "cli.version"
 	AttrOS         = "os"
 	AttrArch       = "arch"
@@ -64,6 +77,62 @@ const (
 	ErrorCategoryAPI     = "api"
 	ErrorCategoryFailure = "failure"
 )
+
+// The values every run-context vocabulary ends with: Other for a run whose
+// environment names a provider or an agent outside the list, None for a run
+// whose environment names none.
+const (
+	Other = "other"
+	None  = "none"
+)
+
+// CI provider values of AttrCI.
+const (
+	CIGitHubActions  = "github-actions"
+	CIGitLab         = "gitlab"
+	CICircleCI       = "circleci"
+	CIBuildkite      = "buildkite"
+	CIJenkins        = "jenkins"
+	CIAzurePipelines = "azure-pipelines"
+	CITeamCity       = "teamcity"
+	CICodeBuild      = "codebuild"
+	CIBitbucket      = "bitbucket"
+)
+
+// CIProviders is the ordered vocabulary of AttrCI. A value a released CLI
+// sends never leaves it.
+var CIProviders = []string{
+	CIGitHubActions, CIGitLab, CICircleCI, CIBuildkite, CIJenkins,
+	CIAzurePipelines, CITeamCity, CICodeBuild, CIBitbucket, Other, None,
+}
+
+// Coding agent values of AttrAgent.
+const (
+	AgentClaudeCode = "claude-code"
+	AgentGeminiCLI  = "gemini-cli"
+	AgentCursor     = "cursor"
+)
+
+// Agents is the ordered vocabulary of AttrAgent. A value a released CLI
+// sends never leaves it.
+var Agents = []string{AgentClaudeCode, AgentGeminiCLI, AgentCursor, Other, None}
+
+var (
+	ciProviderSet = stringSet(CIProviders...)
+	agentSet      = stringSet(Agents...)
+)
+
+// IsCIProvider reports whether value is in CIProviders.
+func IsCIProvider(value string) bool {
+	_, ok := ciProviderSet[value]
+	return ok
+}
+
+// IsAgent reports whether value is in Agents.
+func IsAgent(value string) bool {
+	_, ok := agentSet[value]
+	return ok
+}
 
 // ServiceName is the service.name resource attribute every CLI usage record
 // carries; the receiver pins it so unrelated OTLP traffic cannot masquerade as
@@ -215,12 +284,18 @@ var AllowedAttributes = map[string]map[string]ValueKind{
 		AttrFlagNoCache:  KindBool,
 		AttrFlagProjects: KindBool,
 		AttrFlagWatch:    KindBool,
+		AttrCI:           KindString,
+		AttrAgent:        KindString,
 	},
 	EventSessionEnd: {
 		AttrSuccess:       KindBool,
 		AttrDuration:      KindInt,
 		AttrErrorCategory: KindString,
 		AttrInteractive:   KindBool,
+		AttrCI:            KindString,
+		AttrAgent:         KindString,
+		AttrFirstOfWeek:   KindBool,
+		AttrFirstOfMonth:  KindBool,
 	},
 	EventFirstRunOutcome: {
 		AttrCommand: KindString,
@@ -231,7 +306,9 @@ var AllowedAttributes = map[string]map[string]ValueKind{
 // RequiredAttributes maps each event name to the business attribute keys that
 // must always be present. errorCategory is intentionally absent: it is required
 // exactly when success is false (enforced in ValidateRecord), so it is optional
-// at the key level.
+// at the key level. AttrCI, AttrAgent, AttrFirstOfWeek and AttrFirstOfMonth
+// are allowed but not required, so a record of a released CLI that sends none
+// of them still conforms.
 var RequiredAttributes = map[string]map[string]struct{}{
 	EventSessionStart: {
 		AttrCommands:     {},
@@ -261,7 +338,6 @@ var RequiredAttributes = map[string]map[string]struct{}{
 // required on every CLI usage record regardless of event.
 var EnvelopeAttributes = map[string]ValueKind{
 	AttrEventName:  KindString,
-	AttrDeviceID:   KindString,
 	AttrCLIVersion: KindString,
 	AttrOS:         KindString,
 	AttrArch:       KindString,
@@ -294,24 +370,6 @@ func IsErrorCategory(s string) bool {
 func IsEvent(name string) bool {
 	_, ok := AllowedAttributes[name]
 	return ok
-}
-
-// IsDeviceID accepts the sender's 128-bit lowercase hexadecimal identifier.
-// device-123 is retained solely as the canonical, non-production golden
-// fixture, keeping the existing cross-project wire fixture byte-stable.
-func IsDeviceID(value string) bool {
-	if value == "device-123" {
-		return true
-	}
-	if len(value) != 32 {
-		return false
-	}
-	for i := range value {
-		if (value[i] < '0' || value[i] > '9') && (value[i] < 'a' || value[i] > 'f') {
-			return false
-		}
-	}
-	return true
 }
 
 // IsCLIVersion accepts released semver (with the optional Go-style v prefix),
