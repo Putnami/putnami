@@ -122,6 +122,37 @@ func TestSanitizeValidStartPassesThrough(t *testing.T) {
 	_ = soleRecord(t, clean)
 }
 
+func TestSanitizeKeepsAFirstRunOutcome(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "the-cli-and-the-receiver-share-one-record-shape", "the-receiver-keeps-a-conforming-record")
+	rec := telemetry.LogRecord{
+		SeverityNumber: telemetry.SeverityInfo,
+		SeverityText:   "info",
+		Attributes: telemetry.SortAttrs([]telemetry.KeyValue{
+			telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventFirstRunOutcome)),
+			telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+			telemetry.Attr(cliusage.AttrCLIVersion, telemetry.StringVal("v1.2.3")),
+			telemetry.Attr(cliusage.AttrOS, telemetry.StringVal("linux")),
+			telemetry.Attr(cliusage.AttrArch, telemetry.StringVal("amd64")),
+			telemetry.Attr(cliusage.AttrCommand, telemetry.StringVal("serve")),
+			telemetry.Attr(cliusage.AttrSuccess, telemetry.BoolVal(false)),
+			telemetry.Attr(cliusage.AttrInteractive, telemetry.BoolVal(true)),
+		}),
+	}
+	clean := sanitizeLogs(logsReq(cliResource(), rec))
+	if got := cliusage.ValidateLogs(clean); diag.HasErrors(got) {
+		t.Fatalf("sanitized first-run outcome failed the vocabulary: %v", got)
+	}
+	kept := soleRecord(t, clean)
+	for _, kv := range kept.Attributes {
+		if kv.Key == cliusage.AttrInteractive {
+			t.Fatalf("a session attribute crossed onto a first-run outcome: %+v", kept)
+		}
+	}
+	if len(kept.Attributes) != 7 {
+		t.Fatalf("first-run outcome kept %d attributes, want the envelope and command and success: %+v", len(kept.Attributes), kept)
+	}
+}
+
 // TestSanitizeKeepsStartWithoutRecordableCommand proves a session:start whose
 // command list is empty keeps its record and every other field.
 func TestSanitizeKeepsStartWithoutRecordableCommand(t *testing.T) {

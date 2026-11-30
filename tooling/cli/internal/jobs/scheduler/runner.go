@@ -568,17 +568,35 @@ func serveStepStarted(ctx context.Context, group int, onEvent EventHandler) {
 	announceProcessGroup(ctx, group, onEvent)
 }
 
+// serveReadyHookKey carries the function a serve-workload step calls on each
+// readiness claim (func()); WithServeReadyHook makes it call its hook once.
+type serveReadyHookKey struct{}
+
+// WithServeReadyHook returns a context under which the first readiness claim
+// of a serve-workload step calls hook, after the step's ready keys are
+// released. Watch iterations run under the context of their outer run, so the
+// first claim of the run and its iterations calls hook, once.
+func WithServeReadyHook(ctx context.Context, hook func()) context.Context {
+	var once sync.Once
+	return context.WithValue(ctx, serveReadyHookKey{}, func() { once.Do(hook) })
+}
+
 // observeServeReadiness returns the handler runJob reads a serve-workload
 // step's events with: a readiness claim (isServeReadyEvent) releases the
-// step's ready keys (releaseServeReadyLocks), then reaches onEvent. Under a
-// context without withServeStep it returns onEvent.
+// step's ready keys (releaseServeReadyLocks), calls the context's serve-ready
+// hook (WithServeReadyHook), then reaches onEvent. Under a context without
+// withServeStep it returns onEvent.
 func observeServeReadiness(ctx context.Context, onEvent EventHandler) EventHandler {
 	if serving, _ := ctx.Value(serveStepKey{}).(bool); !serving {
 		return onEvent
 	}
+	hook, _ := ctx.Value(serveReadyHookKey{}).(func())
 	return func(event RawJobEvent) {
 		if isServeReadyEvent(event) {
 			releaseServeReadyLocks(ctx)
+			if hook != nil {
+				hook()
+			}
 		}
 		if onEvent != nil {
 			onEvent(event)

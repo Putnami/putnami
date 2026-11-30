@@ -67,6 +67,10 @@
         "The receiver references two contracts of other domains, the shared wire contracts and the Go application runtime, each an active import its architecture manifest declares.",
         "The contracts it enforces are those declarations verbatim, and its committed evidence lists exactly the contracts it enforces."
       ]
+    },
+    {
+      "id": "first-runs-are-read-by-outcome",
+      "text": "A first-run:outcome record folds into the first_run breakdown under <command>:success or <command>:failure, and the aggregate publishes that breakdown with the contributor threshold of every other breakdown: a suppressed first_run key also withholds the session and command totals."
     }
   ],
   "decisions": [

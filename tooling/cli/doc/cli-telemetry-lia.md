@@ -1,6 +1,6 @@
 # CLI telemetry Legitimate Interests Assessment
 
-**Version:** 1.1
+**Version:** 1.2
 
 **Applies to:** Putnami CLI anonymous usage telemetry.
 
@@ -12,7 +12,8 @@ tripwire for that review.
 
 Putnami uses the aggregated signals to improve its own CLI: identify commonly
 used commands, understand project and job-scale ranges, detect broad failure
-categories, and measure command duration trends. The information is not used to
+categories, measure command duration trends, and learn whether a machine's
+first `putnami init` and first `putnami serve` succeed. The information is not used to
 advertise, profile users, make automated decisions, or observe an application
 built with Putnami.
 
@@ -30,6 +31,7 @@ Each field maps to a concrete product question:
 | Interactive marker | Whether human and automation use exhibit materially different behavior |
 | CLI version, OS, and architecture | Whether a release or platform-specific regression needs attention |
 | Monthly random ID | Aggregate deduplication within a short rotation window, without a persistent identifier |
+| First-run outcome (`init` or `serve`, and success) | Whether a new user's first workspace and first served application work, recorded once per command and machine |
 
 The design excludes code, file paths, workspace/project names, configuration,
 command names that a user or another extension chose, environment values,
@@ -46,8 +48,11 @@ command only when a loaded `@putnami` extension declares it, so a command that
 only an extension whose name is outside the `@putnami` scope declares is never
 sent, even when its name matches. Only a name in the closed list can leave the
 machine. A structured subcommand (`putnami <group> <sub>`) runs without an
-observer and records nothing; only a flat command is recorded. The device ID and
-local buffer are deleted by `putnami telemetry off`; `DO_NOT_TRACK=1`,
+observer and records nothing; only a flat command is recorded. A first-run
+outcome names one of two fixed commands and a boolean, at most once per command
+and machine, and only on a machine whose notice was shown after it existed. The
+device ID, the local buffer and the armed first runs are deleted by
+`putnami telemetry off`; `DO_NOT_TRACK=1`,
 `PUTNAMI_TELEMETRY=off`, and CI provide further opt-outs or safeguards. A visible
 interactive notice is persisted before a previous buffer can be sent, and non-TTY
 runs are silent until that notice exists

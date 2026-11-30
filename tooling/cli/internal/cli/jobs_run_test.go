@@ -141,7 +141,7 @@ func TestSessionObserver_RecordsSessionStart(t *testing.T) {
 
 	tc := telemetry.NewClient()
 	tc.PrepareRun(false)
-	observer := newSessionObserver(tc, []string{"build", "--impacted"}, false)
+	observer := newSessionObserver(tc, []string{"build", "--impacted"}, false, false)
 	if observer == nil {
 		t.Fatal("terminal adapter must supply an observer")
 	}
@@ -210,7 +210,7 @@ func TestNilObserver_RecordsNothing(t *testing.T) {
 
 	// Without a client the adapter injects the interface's nil value, not a typed
 	// nil the engine would happily call.
-	if observer := newSessionObserver(nil, nil, false); observer != nil {
+	if observer := newSessionObserver(nil, nil, false, false); observer != nil {
 		t.Fatalf("newSessionObserver(nil) = %v, want a nil Observer so the engine's no-op path applies", observer)
 	}
 

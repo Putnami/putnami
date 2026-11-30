@@ -192,6 +192,19 @@
               "the-committed-evidence-matches-the-enforced-contracts"
             ]
           }
+        },
+        {
+          "id": "first-runs-are-read-by-outcome",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-first-run-outcome-folds-by-command-and-outcome"
+            ]
+          }
         }
       ]
     }

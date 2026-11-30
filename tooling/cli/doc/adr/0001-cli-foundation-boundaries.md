@@ -64,6 +64,15 @@ write.
   `sessionObserver.RunPlanned`, after planning succeeds.
 - `TrackSessionEnd` fires once per process in `runTerminalSession`, which
   re-reads persisted consent first.
+- A serve's `first-run:outcome` reports a success through
+  `sessionObserver.ServeReady`. The engine calls it at most once per run, on
+  the first readiness claim of a serve step of the run or of one of its watch
+  iterations, which inherit the run's context and get no observer. A serve
+  that ends without one reports a failure in `runTerminalSession`, unless a
+  supervisor runs it (`engine.SupervisedServe`): the supervisor owns the
+  outcome of the whole system.
+- `putnami init`, a structured command outside the engine, shows the notice
+  and reports its own `first-run:outcome` (`workspaceInit`).
 
 Rationale: the policy is "never send before notice". A watch iteration or an
 MCP tool call is not a user-initiated session. If the engine reported directly,

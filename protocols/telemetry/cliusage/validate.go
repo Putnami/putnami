@@ -130,6 +130,8 @@ func IsStringAttributeValue(key, value string) bool {
 		return IsArch(value)
 	case AttrCommands:
 		return IsCommands(value)
+	case AttrCommand:
+		return IsFirstRunCommand(value)
 	case AttrErrorCategory:
 		return IsErrorCategory(value)
 	default:

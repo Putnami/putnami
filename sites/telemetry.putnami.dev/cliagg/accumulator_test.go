@@ -186,6 +186,62 @@ func TestAccumulatorFold(t *testing.T) {
 	}
 }
 
+func firstRunOutcome(ts, device, command string, success bool) telemetry.LogRecord {
+	attrs := envelope(device, "1.4.0", "linux", "amd64")
+	attrs = append(attrs,
+		telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventFirstRunOutcome)),
+		telemetry.Attr(cliusage.AttrCommand, telemetry.StringVal(command)),
+		telemetry.Attr(cliusage.AttrSuccess, telemetry.BoolVal(success)),
+	)
+	return telemetry.LogRecord{TimeUnixNano: ts, Attributes: attrs}
+}
+
+// A first-run outcome feeds the first_run dimension only: its envelope is not
+// a session, so cli_version, os and arch stay session counts.
+func TestFirstRunOutcomesFoldByCommandAndOutcome(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "first-runs-are-read-by-outcome", "a-first-run-outcome-folds-by-command-and-outcome")
+	acc := testAccumulator()
+	a := nanosAt(dayA)
+	noSuccess := firstRunOutcome(a, "d7", "init", true)
+	noSuccess.Attributes = noSuccess.Attributes[:len(noSuccess.Attributes)-1]
+	acc.Add([]telemetry.ResourceLogs{cliResource(
+		firstRunOutcome(a, "d1", "init", true),
+		firstRunOutcome(a, "d2", "init", true),
+		firstRunOutcome(a, "d3", "init", false),
+		firstRunOutcome(a, "d1", "serve", true),
+		firstRunOutcome(a, "d4", "serve", false),
+		firstRunOutcome(a, "d5", "build", true),
+		noSuccess,
+	)})
+	snap := acc.Drain()
+
+	want := map[[3]string]int64{
+		{"2026-07-25", DimFirstRun, "init:success"}:  2,
+		{"2026-07-25", DimFirstRun, "init:failure"}:  1,
+		{"2026-07-25", DimFirstRun, "serve:success"}: 1,
+		{"2026-07-25", DimFirstRun, "serve:failure"}: 1,
+	}
+	got := counterMap(snap.Counters)
+	if len(got) != len(want) {
+		t.Fatalf("counters = %v, want exactly %v", snap.Counters, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("counter %v = %d, want %d", k, got[k], v)
+		}
+	}
+	contributors := map[[3]string]int{}
+	for _, c := range snap.Contributors {
+		contributors[[3]string{c.Day, c.Dimension, c.Key}]++
+	}
+	if n := contributors[[3]string{"2026-07-25", DimFirstRun, "init:success"}]; n != 2 {
+		t.Errorf("init:success contributors = %d, want 2", n)
+	}
+	if n := len(snap.DeviceDays); n != 6 {
+		t.Errorf("device-days = %d, want 6: every record with a device counts", n)
+	}
+}
+
 // TestDrainResets proves Drain returns the accumulated state and leaves the
 // accumulator empty (so a second flush window starts clean).
 func TestDrainResets(t *testing.T) {
@@ -333,6 +389,12 @@ func TestDimensionReservationsStayWithinGlobalCaps(t *testing.T) {
 	}
 	if contributors > maxAccumulatorContributors {
 		t.Fatalf("contributor reservations total %d, global cap %d", contributors, maxAccumulatorContributors)
+	}
+	// One overflow marker for each retained day and each dimension that can
+	// overflow: every counter dimension and the device set.
+	days := retentionPastDays + retentionFutureDays + 1
+	if need := days * (len(counterDimensionCaps) + 1); maxAccumulatorOverflows < need {
+		t.Fatalf("overflow bound %d holds fewer markers than the %d that can be marked", maxAccumulatorOverflows, need)
 	}
 }
 

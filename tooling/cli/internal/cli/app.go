@@ -844,7 +844,8 @@ func projectPathsForRoot(wsRoot string) []string {
 }
 
 // runTerminalSession owns the once-per-process telemetry session around a job
-// command: the consent notice, the run gates, and the single session:end.
+// command: the consent notice, the run gates, the single session:end, and the
+// failure report of a first serve that ended before any step was ready.
 func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parsed *ParsedArgs, wsRoot string, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) (exitCode int) {
 	telemetryStartedAt := time.Now()
 	tc := telemetry.NewClient()
@@ -853,6 +854,11 @@ func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parse
 		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)
 	}
 	defer func() {
+		// A serve whose steps claimed readiness already reported the machine's
+		// first serve as a success, so this report is a no-op for it.
+		if reportsFirstServeFailure(parsed) {
+			tc.ReportFirstRun(telemetry.FirstRun{Command: telemetry.FirstRunServe, Success: false})
+		}
 		// Lifecycle hooks may run `putnami telemetry off` after the client was
 		// created. Re-read persisted consent so the stale client cannot restore
 		// the deleted buffer with an end event.

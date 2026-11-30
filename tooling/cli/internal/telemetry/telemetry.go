@@ -22,10 +22,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"go.putnami.dev/protocol/telemetry/cliusage"
 	"go.putnami.dev/sdk/extension/filelock"
 )
 
@@ -86,6 +88,10 @@ type Config struct {
 	NoticeShownAt string `json:"noticeShownAt,omitempty"` // ISO 8601 timestamp of the interactive notice
 	DeviceID      string `json:"deviceId,omitempty"`      // anonymous random ID
 	DeviceIDMonth string `json:"deviceIdMonth,omitempty"` // UTC YYYY-MM for the anonymous ID
+	// FirstRunsPending holds the commands of cliusage.FirstRunCommands whose
+	// first run this machine still reports. The run that shows the notice arms
+	// it; ReportFirstRun and Disable remove from it.
+	FirstRunsPending []string `json:"firstRunsPending,omitempty"`
 }
 
 // Event is a single anonymous telemetry event.
@@ -169,7 +175,8 @@ func resolveWithEnv(cfg *Config, lookup func(string) (string, bool)) State {
 // PrepareRun establishes the collection and drain gates for one job run. It
 // returns true exactly when the caller must print FirstRunNotice. An interactive
 // notice run records locally but cannot send; an automation run before a prior
-// interactive notice does neither.
+// interactive notice does neither. The notice run arms the machine's first-run
+// reports (Config.FirstRunsPending), so a machine noticed earlier reports none.
 func (c *Client) PrepareRun(interactive bool) bool {
 	c.mu.Lock()
 	c.refreshConfigLocked()
@@ -220,6 +227,7 @@ func (c *Client) PrepareRun(interactive bool) bool {
 
 	_ = os.Remove(c.bufferPath)
 	c.config.NoticeShownAt = time.Now().UTC().Format(time.RFC3339)
+	c.config.FirstRunsPending = slices.Clone(cliusage.FirstRunCommands)
 	if c.configPath == "" || writeConfig(c.configPath, c.config) != nil {
 		c.runCollectionAllowed = false
 		c.previousDrainAllowed = false
@@ -394,6 +402,40 @@ func (c *Client) Discard() {
 	c.events = nil
 }
 
+// claimFirstRun removes command from the machine's armed first runs and
+// reports whether this call removed it. The buffer lock serializes the claim
+// with every other config write, so one process claims each command once. A
+// command that is not armed takes no lock.
+func (c *Client) claimFirstRun(command string) bool {
+	if c.configPath == "" || c.bufferPath == "" {
+		return false
+	}
+	armed := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.refreshConfigLocked()
+		return slices.Contains(c.config.FirstRunsPending, command)
+	}
+	if !armed() {
+		return false
+	}
+	lock, err := acquireBufferLock(c.bufferPath)
+	if err != nil {
+		return false
+	}
+	defer lock.Release()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refreshConfigLocked()
+	index := slices.Index(c.config.FirstRunsPending, command)
+	if index < 0 {
+		return false
+	}
+	c.config.FirstRunsPending = slices.Delete(slices.Clone(c.config.FirstRunsPending), index, index+1)
+	return writeConfig(c.configPath, c.config) == nil
+}
+
 // enforceBufferLimit trims the buffer file to the most recent maxBufferEvents
 // records so it cannot grow unbounded. It is best-effort: any read/write error
 // leaves the existing file untouched rather than risking data loss.
@@ -475,6 +517,14 @@ func Enable() error {
 		return fmt.Errorf("cannot determine home directory: %w", err)
 	}
 
+	// The buffer lock orders this write with a first-run claim, so a claimed
+	// command is never re-armed by a stale read.
+	lock, err := acquireBufferLock(filepath.Join(homeDir, bufferFileName))
+	if err != nil {
+		return fmt.Errorf("lock telemetry buffer: %w", err)
+	}
+	defer lock.Release()
+
 	path := filepath.Join(homeDir, configFileName)
 	cfg := readConfig(path)
 	cfg.Enabled = boolPtr(true)
@@ -506,6 +556,7 @@ func Disable() error {
 	cfg.Enabled = boolPtr(false)
 	cfg.DeviceID = ""
 	cfg.DeviceIDMonth = ""
+	cfg.FirstRunsPending = nil
 	if err := writeConfig(configPath, cfg); err != nil {
 		return err
 	}

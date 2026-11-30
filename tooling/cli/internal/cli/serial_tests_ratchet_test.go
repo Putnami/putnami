@@ -51,10 +51,18 @@ import (
 // with t.Setenv, and each test calls the package-private builder of its
 // fixture, so none can run in parallel or move to an e2e package.
 //
+// RAISED 133→135 (cli/first-use-path), for two tests that read the first-run
+// reports of a telemetry home set with t.Setenv:
+// TestInitShowsTheNoticeAndReportsItsExit stubs the package-private
+// stderrIsTTY so that the first init is interactive, and
+// TestServeSucceedsWhenAStepIsReady calls the package-private
+// newSessionObserver and runTerminalSession. So neither can run in parallel
+// or move to an e2e package.
+//
 // The measurement is the AST, not a regexp: a top-level Test function whose
 // body has no `t.Parallel()` statement at its top level. A t.Parallel() inside
 // a subtest closure does not free the parent, so it does not count.
-const serialTestCeiling = 133
+const serialTestCeiling = 135
 
 func TestSerialTests_StayUnderTheCeiling(t *testing.T) {
 	t.Parallel()

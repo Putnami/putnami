@@ -541,8 +541,9 @@ identity. The public disclosure and rights information live at
 ### Enablement and opt-out
 
 Telemetry is eligible by default for interactive CLI use. The first eligible
-interactive job prints a one-line notice and records its timestamp locally. That
-notice run records events locally but never sends a buffer. It is not a consent
+interactive job, or the first interactive `putnami init`, prints a one-line
+notice and records its timestamp locally. That notice run records events locally
+but never sends a buffer. It is not a consent
 prompt: the documented basis is legitimate interest, and users can object at any
 time.
 
@@ -555,7 +556,7 @@ The effective state is resolved in this order:
 
 `putnami telemetry status` prints the effective state and the rule that decided
 it. `putnami telemetry off` deletes buffered events (including a temporary
-delivery handoff) and the random device ID. `putnami telemetry on` records an
+delivery handoff), the random device ID, and the armed first runs. `putnami telemetry on` records an
 explicit opt-in but leaves the ID lazy until an eligible event is actually
 recorded.
 
@@ -570,6 +571,30 @@ explicit `telemetry on` setting wins the precedence order.
 |-------|--------------------------|
 | `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive` |
 | `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure` |
+| `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success` |
+
+`first-run:outcome` is the one event outside a session. The notice run arms
+both first runs in the config (`firstRunsPending`), and the first report of
+each command disarms it, so a machine reports each first run once. A machine
+that saw the notice before the field existed reports none. An init succeeds
+when it exits 0, including an init that skips inside an existing workspace. A
+serve succeeds on the first `ready` claim of one of its serve steps, in a
+watch iteration or in a run that a supervisor started with `--serve-env -`. A
+run that is not supervised fails when it ends before any claim. A supervised
+member run (`engine.SupervisedServe`) reports only its readiness: the
+supervisor reports the failure of the whole system, so a member that fails
+does not decide the machine's first serve. A `--dry-run` or `--plan` preview
+is not a serve. A first run that cannot record, because an environment
+variable turned telemetry off for that run, still disarms its command.
+
+A serve keeps running after it is ready, so the run that reports the success
+starts the bounded background drain at once, unless it is the notice run.
+That drain waits for the consent lock within its own two-second budget, so a
+drain of the same run that still holds the lock can delay the success to the
+next job run. A
+failure, an init outcome, and the outcome of a notice run leave the machine
+with the drain of its next job run; a machine that runs no job after them
+sends nothing.
 
 The OTLP representation adds the event name, CLI version, OS, architecture, and
 a monthly-rotating random device ID. Every attribute is checked against a
@@ -601,7 +626,7 @@ Telemetry configuration and recorded events are stored in the user's home
 directory:
 
 ```
-~/.putnami-telemetry.json         # explicit state, notice timestamp, and device-ID month
+~/.putnami-telemetry.json         # explicit state, notice timestamp, device-ID month, and armed first runs
 ~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting a drain
 ```
 
@@ -666,6 +691,10 @@ results are exposed through `GET /v1/cli-usage/aggregate`:
 - **Aggregate-only response.** Device IDs are used only inside distinct-count
   queries. No identifier, membership row, device set, or lookup capability
   crosses the boundary, and no request value ever reaches a query.
+- **Read by breakdown.** Each breakdown counts one dimension: command,
+  outcome, CLI version, OS, architecture, interactive, the project, job and
+  duration ranges, flag, and `first_run`, whose keys are `init:success`,
+  `init:failure`, `serve:success` and `serve:failure`.
 - **Privacy-suppressed.** Every nonzero daily or breakdown cohort requires at
   least 5 distinct rotating device IDs; five repeats by one device remain
   withheld. Totals and residuals are published only when they cannot be

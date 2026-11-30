@@ -156,6 +156,25 @@
             "init-prints-no-install-line-before-its-project"
           ]
         }
+      },
+      {
+        "id": "first-runs-are-reported",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-notice-run-arms-both-first-runs",
+            "each-first-run-is-reported-once",
+            "a-machine-noticed-before-reports-no-first-run",
+            "telemetry-off-drops-the-armed-first-runs",
+            "init-shows-the-notice-and-reports-its-exit",
+            "a-serve-succeeds-when-a-step-is-ready",
+            "a-supervised-member-reports-only-its-readiness"
+          ]
+        }
       }
     ]
   }

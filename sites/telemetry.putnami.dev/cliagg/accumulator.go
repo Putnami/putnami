@@ -41,6 +41,7 @@ const (
 	DimJobs        = "jobs"
 	DimDuration    = "duration"
 	DimFlag        = "flag"
+	DimFirstRun    = "first_run"
 	DimDevices     = "devices"
 )
 
@@ -48,11 +49,13 @@ const (
 // one process can never turn a single flush into unbounded memory or DB work.
 const (
 	maxAccumulatorDeviceDays   = 10_000
-	maxAccumulatorCounters     = 2_116
-	maxAccumulatorContributors = 74_000
+	maxAccumulatorCounters     = 2_124
+	maxAccumulatorContributors = 78_000
 	retentionPastDays          = 34
 	retentionFutureDays        = 0
-	maxAccumulatorOverflows    = (retentionPastDays + retentionFutureDays + 1) * 7
+	// maxAccumulatorOverflows holds one marker for each retained day and each
+	// dimension that can overflow: every counter dimension and the device set.
+	maxAccumulatorOverflows = (retentionPastDays + retentionFutureDays + 1) * 12
 )
 
 // counterDimensionCaps bound the distinct keys of each dimension per UTC day.
@@ -62,12 +65,14 @@ var counterDimensionCaps = map[string]int{
 	DimCommand: 128, DimOutcome: 8, DimCLIVersion: 1_880,
 	DimOS: 32, DimArch: 32, DimInteractive: 4,
 	DimProjects: 8, DimJobs: 8, DimDuration: 8, DimFlag: 8,
+	DimFirstRun: 8,
 }
 
 var contributorDimensionCaps = map[string]int{
 	DimCommand: 10_000, DimOutcome: 10_000, DimCLIVersion: 8_000,
 	DimOS: 8_000, DimArch: 8_000, DimInteractive: 6_000,
 	DimProjects: 6_000, DimJobs: 6_000, DimDuration: 6_000, DimFlag: 6_000,
+	DimFirstRun: 4_000,
 }
 
 // Size ranges. Project and job counts and session durations are folded into
@@ -292,7 +297,24 @@ func (a *Accumulator) addRecord(rec telemetry.LogRecord) {
 		if ms, ok := intAttr(attrs, cliusage.AttrDuration); ok {
 			a.addCounter(day, DimDuration, rangeKey(durationRanges, ms), id, hasDevice)
 		}
+	case cliusage.EventFirstRunOutcome:
+		// A first run is keyed by its command and its outcome only: the
+		// envelope dimensions stay session counts.
+		command, hasCommand := stringAttr(attrs, cliusage.AttrCommand)
+		success, hasSuccess := boolAttr(attrs, cliusage.AttrSuccess)
+		if hasCommand && hasSuccess && cliusage.IsFirstRunCommand(command) {
+			a.addCounter(day, DimFirstRun, firstRunKey(command, success), id, hasDevice)
+		}
 	}
+}
+
+// firstRunKey is the first_run breakdown key of a first-run outcome:
+// <command>:success or <command>:failure.
+func firstRunKey(command string, success bool) string {
+	if success {
+		return command + ":success"
+	}
+	return command + ":failure"
 }
 
 // rangeKey returns the key of the range n falls into. A negative value is

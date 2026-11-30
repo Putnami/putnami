@@ -13,7 +13,8 @@ access, rectification, erasure, objection, or telemetry questions, write to
 ## Purpose and lawful basis
 
 The purpose is product improvement for Putnami's own CLI: understanding broadly
-used commands, workload shape, broad failure categories, and performance trends.
+used commands, workload shape, broad failure categories, performance trends, and
+whether a machine's first `putnami init` and first `putnami serve` succeed.
 The lawful basis is legitimate interests, not consent. Read the versioned
 [Legitimate Interests Assessment](https://github.com/Putnami/putnami/blob/main/tooling/cli/doc/cli-telemetry-lia.md)
 for the purpose, necessity, and balancing analysis.
@@ -28,6 +29,7 @@ The client enforces a compiled allowlist before storing or exporting an event.
 |-------|--------|
 | `session:start` | Public job-command names; project count; job count; `interactive`; presence-only booleans for `flag.impacted`, `flag.coverage`, `flag.output`, `flag.no-cache`, `flag.projects`, and `flag.watch` |
 | `session:end` | `success`; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure` |
+| `first-run:outcome` | `command`, which is `init` or `serve`; `success`. Recorded at most once per command and machine |
 | OTLP envelope | `event.name`; `device.id`; `cli.version`; `os`; `arch`; `service.name=putnami-cli`; `putnami.framework=go` |
 
 Command names and error categories use receiver-enforced closed vocabularies;
@@ -40,23 +42,32 @@ addresses.
 
 The CLI creates a random device identifier only when it records its first
 eligible event. It rotates on each UTC month boundary; events retain the ID from
-the month in which they were recorded. `putnami telemetry off` deletes both the
-device ID and the local event buffer.
+the month in which they were recorded. `putnami telemetry off` deletes the
+device ID, the local event buffer, and the first-run marker.
 
 The local JSONL buffer holds at most 1,000 events. You can inspect it with
 `putnami telemetry show` or remove it with `putnami telemetry off`.
 
 ## Notice, opt-out, CI, and agents
 
-The first eligible interactive run prints a one-line notice and writes its
-timestamp locally. That notice run records locally only; it does not transmit a
-previous buffer. Non-TTY runs, including scripts and agents, never display a
+The first eligible interactive run, or the first interactive `putnami init`,
+prints a one-line notice and writes its timestamp locally. That notice run
+records locally only; it does not transmit a previous buffer. It also writes a
+first-run marker: the machine's first `putnami init` and first `putnami serve`
+after the notice each record one `first-run:outcome`. An init succeeds when it
+exits 0, including an init that skips because the directory is already a
+workspace. A serve succeeds when one of its servers reports that it is ready,
+and fails when it ends before. A `--dry-run` or `--plan` preview is not a
+serve. When `putnami serve` runs each member of a system as its own run, a
+member reports only that it is ready: whether the whole system failed is for
+the run that supervises the members to report. A machine that saw the notice
+before the marker existed records no first run. Non-TTY runs, including scripts and agents, never display a
 notice and collect only after an interactive notice has been shown on the same
 machine. Their events are tagged `interactive=false`.
 
 You can object at any time with any of these controls:
 
-- `putnami telemetry off` — explicit opt-out; deletes the local buffer and ID.
+- `putnami telemetry off` — explicit opt-out; deletes the local buffer, the ID, and the first-run marker.
 - `DO_NOT_TRACK=1` — disables telemetry unless an explicit CLI config setting wins.
 - `PUTNAMI_TELEMETRY=off` (also `0` or `false`) — disables telemetry unless an explicit CLI config setting wins.
 

@@ -182,6 +182,10 @@
         "Another status, or a Retry-After of neither form, delays nothing.",
         "Both runtimes test against fixtures/conventions/export-directives.json."
       ]
+    },
+    {
+      "id": "first-run-outcomes-are-closed",
+      "text": "cliusage pins first-run:outcome, the one event outside a session. It carries command, which is init or serve, and success, a boolean, and nothing else beyond the envelope. Once a released CLI sends it, the event name and its two command names never leave the vocabulary."
     }
   ],
   "decisions": [

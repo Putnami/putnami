@@ -278,6 +278,97 @@ func TestCommandVocabularyNamesAreUniqueTokens(t *testing.T) {
 	}
 }
 
+func firstRunAttrs(command string, success bool) map[string]telemetry.AnyValue {
+	return map[string]telemetry.AnyValue{
+		AttrEventName:  telemetry.StringVal(EventFirstRunOutcome),
+		AttrDeviceID:   telemetry.StringVal("device-123"),
+		AttrCLIVersion: telemetry.StringVal("v1.2.3"),
+		AttrOS:         telemetry.StringVal("linux"),
+		AttrArch:       telemetry.StringVal("amd64"),
+		AttrCommand:    telemetry.StringVal(command),
+		AttrSuccess:    telemetry.BoolVal(success),
+	}
+}
+
+func TestValidateRecordAcceptsFirstRunOutcomes(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "first-run-outcomes-are-closed", "a-first-run-outcome-validates")
+	t.Parallel()
+	if got := FirstRunCommands; len(got) != 2 || got[0] != "init" || got[1] != "serve" {
+		t.Fatalf("FirstRunCommands = %v, want [init serve]", got)
+	}
+	for _, command := range FirstRunCommands {
+		for _, success := range []bool{true, false} {
+			if diags := ValidateRecord(recordFromAttrs(firstRunAttrs(command, success))); diag.HasErrors(diags) {
+				t.Errorf("first-run:outcome %s success=%t rejected: %v", command, success, diags)
+			}
+		}
+	}
+}
+
+func TestValidateRecordRejectsFirstRunViolations(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "first-run-outcomes-are-closed", "a-first-run-outside-its-commands-is-refused")
+	t.Parallel()
+	tests := []struct {
+		name string
+		want string
+		mut  func(map[string]telemetry.AnyValue)
+	}{
+		{
+			name: "a session command",
+			want: ErrorCodeInvalidValue,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrCommand] = telemetry.StringVal("build") },
+		},
+		{
+			name: "a list of commands",
+			want: ErrorCodeInvalidValue,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrCommand] = telemetry.StringVal("init,serve") },
+		},
+		{
+			name: "an empty command",
+			want: ErrorCodeInvalidValue,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrCommand] = telemetry.StringVal("") },
+		},
+		{
+			name: "a boolean command",
+			want: ErrorCodeAttributeKind,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrCommand] = telemetry.BoolVal(true) },
+		},
+		{
+			name: "no command",
+			want: ErrorCodeMissingAttribute,
+			mut:  func(a map[string]telemetry.AnyValue) { delete(a, AttrCommand) },
+		},
+		{
+			name: "no success",
+			want: ErrorCodeMissingAttribute,
+			mut:  func(a map[string]telemetry.AnyValue) { delete(a, AttrSuccess) },
+		},
+		{
+			name: "an error category",
+			want: ErrorCodeUnknownAttribute,
+			mut: func(a map[string]telemetry.AnyValue) {
+				a[AttrSuccess] = telemetry.BoolVal(false)
+				a[AttrErrorCategory] = telemetry.StringVal(ErrorCategoryFailure)
+			},
+		},
+		{
+			name: "a session attribute",
+			want: ErrorCodeUnknownAttribute,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrDuration] = telemetry.IntVal(3) },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attrs := firstRunAttrs("init", true)
+			tt.mut(attrs)
+			assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), tt.want)
+		})
+	}
+	attrs := startAttrs()
+	attrs[AttrCommand] = telemetry.StringVal("init")
+	assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), ErrorCodeUnknownAttribute)
+}
+
 func TestRequiredAttributesAreAllowed(t *testing.T) {
 	spectest.Proves(t, "telemetry/otlp-push-contract", "cli-usage-vocabulary-is-closed", "every-required-attribute-is-allowed")
 	for event, required := range RequiredAttributes {

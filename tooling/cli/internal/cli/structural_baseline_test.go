@@ -308,7 +308,7 @@ var structuralPins = []structuralPin{
 		token:       "map[string]any",
 		scope:       productionFiles,
 		ceilingOnly: true,
-		want:        235,
+		want:        236,
 		why: "untyped payload plumbing the canonical result model (A2a/A2b) replaces. " +
 			"Counted per line, matching the epic's convention. A0 pinned 208; an earlier change " +
 			"typed the session-event seam — SessionEventHandler now takes a jobs.SessionRecord " +
@@ -449,14 +449,17 @@ var structuralPins = []structuralPin{
 			"already names as untypable, at a named seam the planned path never calls, so no cache key moves. Nothing " +
 			"decodes, stores or forwards a new untyped document. " +
 			"A later change lowers 256→235 (ADR 0082): the core MCP server, its tool arguments and its " +
-			"resource payloads are deleted",
+			"resource payloads are deleted. " +
+			"A later change raises 235→236: telemetry.ReportFirstRun states the two attributes of a " +
+			"first-run:outcome record in the Data map every CLI usage Event carries, the wire shape " +
+			"cliusage validates",
 	},
 	{
 		name:        "test lines mentioning map[string]any",
 		token:       "map[string]any",
 		scope:       testFiles,
 		ceilingOnly: true,
-		want:        586,
+		want:        587,
 		why: "test fixtures built from untyped maps; they shrink as the canonical model lands. " +
 			"A0 pinned 516; A2b's scheduler and profiler tests now assert against typed records. " +
 			"An earlier change took it from 513 to 515: the two auto-selection tests that used to call " +
@@ -630,14 +633,16 @@ var structuralPins = []structuralPin{
 			"testSummary result data in two lines, because a job result carries both as the untyped objects " +
 			"protocols/runtime types. Production adds none: the model types the changed files the step binds. " +
 			"A later change lowers 663→587 (ADR 0082): the tests of the deleted core MCP server go with it. " +
-			"Another lowers 587→586: a collaboration fixture is typed as a providers declaration",
+			"Another lowers 587→586: a collaboration fixture is typed as a providers declaration. " +
+			"A later change raises 586→587: the first-run vocabulary guard states its one valid " +
+			"first-run:outcome Data map, and derives each refused case from it",
 	},
 	{
 		name:        "all lines mentioning map[string]any",
 		token:       "map[string]any",
 		scope:       allFiles,
 		ceilingOnly: true,
-		want:        821,
+		want:        823,
 		why: "the epic body's headline number: production + test lines. A0 pinned 724; " +
 			"an earlier change took it from 720 to 723 for the reasons named on the two scoped pins " +
 			"above, and a later change closed it at 724 = 205 production + 519 test. Another change " +
@@ -710,7 +715,9 @@ var structuralPins = []structuralPin{
 			"A later change raises 916→919 = 256 production + 663 test for the race step's planner and live view " +
 			"test lines itemized on the test pin above; production adds none. " +
 			"A later change lowers 919→822 = 235 production + 587 test with the core MCP server (ADR 0082). " +
-			"Another lowers 822→821 = 235 production + 586 test with the typed providers fixture",
+			"Another lowers 822→821 = 235 production + 586 test with the typed providers fixture. " +
+			"A later change raises 821→823 = 236 production + 587 test for the first-run:outcome record " +
+			"and its vocabulary guard, itemized on the two scoped pins above",
 	},
 	{
 		name:  "lines mentioning map[string]interface{}",

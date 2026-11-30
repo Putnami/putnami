@@ -91,12 +91,12 @@ const maxKeyLength = 64
 // contract. It is built from the Dim* constants the write side uses, so the read
 // side cannot drift from what is actually persisted.
 //
-// The run-shape dimensions (projects, jobs, duration, flag) are appended after
-// the original six so a reader that pins the original order still finds it as a
-// prefix.
+// The run-shape dimensions (projects, jobs, duration, flag) and then first_run
+// are appended after the original six so a reader that pins the original order
+// still finds it as a prefix.
 var reportDimensions = []string{
 	DimCommand, DimOutcome, DimCLIVersion, DimOS, DimArch, DimInteractive,
-	DimProjects, DimJobs, DimDuration, DimFlag,
+	DimProjects, DimJobs, DimDuration, DimFlag, DimFirstRun,
 }
 
 // Windows returns the accepted window specs, in increasing length.
@@ -459,7 +459,9 @@ func cohortsOf(counts, contributors map[string]int64) []cohort {
 // that total, or any one partition's residual, lets a caller derive every other
 // partition's residual by subtraction. The command mix is nominally a different
 // quantity, but a session that invokes exactly one command makes the two totals
-// equal, so it is a usable proxy for the same subtraction.
+// equal, so it is a usable proxy for the same subtraction. The first-run mix
+// counts first-run outcomes, and a first serve is also a session, so it is a
+// proxy of the same kind.
 //
 // Rather than model which quantity is a proxy for which, the contract takes the
 // conservative rule: a total or a residual is published only when EVERY

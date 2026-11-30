@@ -91,6 +91,14 @@
         "A job command over a workspace without projects fails and names putnami projects create on stderr.",
         "Init's first install, before its project exists, is implicit and prints no install line."
       ]
+    },
+    {
+      "id": "first-runs-are-reported",
+      "text": [
+        "With telemetry on, the CLI reports once per machine whether its first putnami init and first putnami serve succeeded; the notice run, init included, arms both, telemetry off drops them.",
+        "An init succeeds when it exits 0, a skip included. A serve succeeds when a serve step reports ready, and sends it then; a --dry-run or --plan preview is not a serve.",
+        "An unsupervised serve fails when it ends before ready. A supervised member reports only its readiness: its supervisor reports the failure."
+      ]
     }
   ],
   "decisions": [

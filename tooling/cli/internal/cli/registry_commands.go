@@ -32,6 +32,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/output"
+	"go.putnami.dev/tooling/cli/internal/telemetry"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -402,13 +403,26 @@ func cmdScopes(env *CommandEnv) error {
 }
 
 func cmdInit(env *CommandEnv) error {
-	return lifecycle.WorkspaceInit(env.Ctx, env.WsRoot, env.Args, lifecycleEnv(env))
+	return workspaceInit(env)
+}
+
+// workspaceInit runs `putnami init` as a telemetry first run: an interactive
+// init on a machine that has not seen the telemetry notice shows it, and the
+// machine's first init reports whether it exited 0.
+func workspaceInit(env *CommandEnv) error {
+	tc := telemetry.NewClient()
+	if tc.PrepareRun(stderrIsTTY()) {
+		iox.Fprintln(os.Stderr, telemetry.FirstRunNotice)
+	}
+	err := lifecycle.WorkspaceInit(env.Ctx, env.WsRoot, env.Args, lifecycleEnv(env))
+	tc.ReportFirstRun(telemetry.FirstRun{Command: telemetry.FirstRunInit, Success: err == nil})
+	return err
 }
 
 func cmdWorkspace(env *CommandEnv) error {
 	switch env.Sub {
 	case "init":
-		return lifecycle.WorkspaceInit(env.Ctx, env.WsRoot, env.Args, lifecycleEnv(env))
+		return workspaceInit(env)
 	case "describe", "":
 		if err := env.requireWorkspace(); err != nil {
 			return err

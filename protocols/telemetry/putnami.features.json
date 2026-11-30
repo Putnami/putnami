@@ -342,6 +342,20 @@
               "the-typescript-exporters-wait-out-a-retry-after"
             ]
           }
+        },
+        {
+          "id": "first-run-outcomes-are-closed",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-first-run-outcome-validates",
+              "a-first-run-outside-its-commands-is-refused"
+            ]
+          }
         }
       ]
     }

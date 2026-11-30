@@ -107,6 +107,10 @@ type Observer interface {
 	// where the terminal path recorded session:start before A3a, so the
 	// observation point is unchanged.
 	RunPlanned(ctx context.Context, plan RunPlan)
+	// ServeReady is called once per run, on the first readiness claim of a
+	// serve-workload step of the run or of one of its watch iterations. A run
+	// whose steps never claim readiness never calls it.
+	ServeReady(ctx context.Context)
 }
 
 // RunPlan is what the engine knows about a run at observation time. It
@@ -1175,6 +1179,10 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 			Jobs:      len(run.planned),
 		}
 	})
+	if observer := req.Observer; observer != nil {
+		runCtx := ctx
+		ctx = scheduler.WithServeReadyHook(ctx, func() { observer.ServeReady(runCtx) })
+	}
 
 	fatalUnpublished := len(run.unpublished) > 0 && !req.previewsOnly()
 	var finalizers []func(map[string]*scheduler.JobResult)

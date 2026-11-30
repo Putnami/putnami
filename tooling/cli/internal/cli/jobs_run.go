@@ -82,7 +82,7 @@ func terminalRequest(parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc 
 		// Lifecycle hooks run for the terminal path only, for the same reason the
 		// observer does: a later adapter must opt in deliberately.
 		Hooks:                cfg.Hooks,
-		Observer:             newSessionObserver(tc, parsed.OriginalArgs, interactive),
+		Observer:             newSessionObserver(tc, parsed.OriginalArgs, interactive, reportsFirstServe(parsed)),
 		ValidateCommandFlags: commandFlagValidator(parsed, os.Stderr),
 		CommandParamRenames:  commandParamRenames(parsed),
 		// The production doctor gate. Unlike the two seams above it is NOT
@@ -200,16 +200,44 @@ type sessionObserver struct {
 	client      *telemetry.Client
 	args        []string
 	interactive bool
+	// firstServe is whether a readiness claim reports the machine's first
+	// serve as a success (reportsFirstServe).
+	firstServe bool
 }
 
 // newSessionObserver returns the terminal observer, or a nil Observer when there
 // is no telemetry client to report to. Returning the interface's nil value (not
 // a typed nil) matters: the engine's no-op path is `observer == nil`.
-func newSessionObserver(tc *telemetry.Client, args []string, interactive bool) engine.Observer {
+func newSessionObserver(tc *telemetry.Client, args []string, interactive, firstServe bool) engine.Observer {
 	if tc == nil {
 		return nil
 	}
-	return &sessionObserver{client: tc, args: args, interactive: interactive}
+	return &sessionObserver{client: tc, args: args, interactive: interactive, firstServe: firstServe}
+}
+
+// reportsFirstServe reports whether a run reports the outcome of the machine's
+// first serve: a run of the serve command that executes, so not a --dry-run or
+// --plan preview. Its first readiness claim reports a success (ServeReady).
+// Its end without one reports a failure (runTerminalSession), except in a
+// supervised member run: the supervisor owns the outcome of the whole system,
+// so a member that fails reports nothing.
+func reportsFirstServe(parsed *ParsedArgs) bool {
+	return slices.Contains(parsed.Commands, telemetry.FirstRunServe) && !parsed.Global.DryRun && !parsed.Global.Plan
+}
+
+// reportsFirstServeFailure reports whether a run that ends with no readiness
+// claim reports the machine's first serve as a failure.
+func reportsFirstServeFailure(parsed *ParsedArgs) bool {
+	return reportsFirstServe(parsed) && !engine.SupervisedServe(&parsed.Global)
+}
+
+// ServeReady reports the machine's first serve as a success, once a serve step
+// of this run claimed readiness. A serve keeps running after it is ready, so
+// a run that may send earlier events starts sending the success at once.
+func (o *sessionObserver) ServeReady(ctx context.Context) {
+	if o.firstServe && o.client.ReportFirstRun(telemetry.FirstRun{Command: telemetry.FirstRunServe, Success: true}) {
+		startPreviousTelemetryDrain(ctx, o.client.CanDrainPrevious())
+	}
 }
 
 // RunPlanned records session:start once the plan exists. Earlier exits

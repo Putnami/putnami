@@ -180,6 +180,28 @@ func TestBuildReportPublishesSummaryDailyAndBreakdowns(t *testing.T) {
 	}
 }
 
+// The first_run breakdown publishes each cohort that reaches the threshold,
+// and a small first-run cohort withholds the totals like any other.
+func TestFirstRunBreakdownFollowsTheThreshold(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "first-runs-are-read-by-outcome", "a-first-run-outcome-folds-by-command-and-outcome")
+	data := healthyRaw()
+	data.counters[DimFirstRun] = map[string]int64{"init:success": 9, "serve:success": 6, "serve:failure": 2}
+	report := buildReport(window(t, Window7d), data, fixedNow)
+
+	firstRuns := breakdownOf(t, report, DimFirstRun)
+	if firstRuns.State != StateAvailable {
+		t.Fatalf("first_run breakdown = %+v, want available", firstRuns)
+	}
+	if got := publishedKeys(report, DimFirstRun); len(got) != 2 || !got["init:success"] || !got["serve:success"] {
+		t.Errorf("first_run buckets = %+v, want init:success and serve:success only", firstRuns.Buckets)
+	}
+	if report.Summary.Sessions.Available() {
+		t.Errorf("sessions = %+v, want suppressed while a first-run cohort is below the threshold", report.Summary.Sessions)
+	}
+	assertNoSmallCounts(t, report)
+	assertNoDerivableSuppressedCohort(t, report, data)
+}
+
 // TestIngestHealthIsUnavailableNeverZero pins requirement 3: a field with no
 // authoritative persisted counter reports unavailable, never an inferred zero.
 func TestIngestHealthIsUnavailableNeverZero(t *testing.T) {
@@ -596,7 +618,7 @@ func TestReportDimensionsTrackTheWriteSide(t *testing.T) {
 	// The write side tallies exactly these dimensions (see Accumulator.addRecord).
 	writeSide := []string{
 		DimCommand, DimOutcome, DimCLIVersion, DimOS, DimArch, DimInteractive,
-		DimProjects, DimJobs, DimDuration, DimFlag,
+		DimProjects, DimJobs, DimDuration, DimFlag, DimFirstRun,
 	}
 	if len(reportDimensions) != len(writeSide) {
 		t.Fatalf("reportDimensions = %v, want every persisted dimension %v", reportDimensions, writeSide)

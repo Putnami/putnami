@@ -18,9 +18,12 @@ import (
 )
 
 // Event names. Every CLI usage record's event.name attribute is one of these.
+// EventFirstRunOutcome is the one event outside a session: it reports whether
+// the first run of a command in FirstRunCommands succeeded on a machine.
 const (
-	EventSessionStart = "session:start"
-	EventSessionEnd   = "session:end"
+	EventSessionStart    = "session:start"
+	EventSessionEnd      = "session:end"
+	EventFirstRunOutcome = "first-run:outcome"
 )
 
 // Business attribute keys — the closed-vocabulary dimensions of a session event.
@@ -32,6 +35,7 @@ const (
 	AttrDuration      = "duration"
 	AttrErrorCategory = "errorCategory"
 	AttrInteractive   = "interactive"
+	AttrCommand       = "command"
 
 	AttrFlagImpacted = "flag.impacted"
 	AttrFlagCoverage = "flag.coverage"
@@ -163,6 +167,12 @@ var Commands = []string{
 
 var commandSet = stringSet(Commands...)
 
+// FirstRunCommands is the ordered vocabulary of the command attribute of a
+// first-run:outcome record. A name a released CLI sends never leaves it.
+var FirstRunCommands = []string{"init", "serve"}
+
+var firstRunCommandSet = stringSet(FirstRunCommands...)
+
 var operatingSystems = stringSet(
 	"aix", "android", "darwin", "dragonfly", "freebsd", "illumos", "ios",
 	"js", "linux", "netbsd", "openbsd", "plan9", "solaris", "wasip1", "windows",
@@ -212,6 +222,10 @@ var AllowedAttributes = map[string]map[string]ValueKind{
 		AttrErrorCategory: KindString,
 		AttrInteractive:   KindBool,
 	},
+	EventFirstRunOutcome: {
+		AttrCommand: KindString,
+		AttrSuccess: KindBool,
+	},
 }
 
 // RequiredAttributes maps each event name to the business attribute keys that
@@ -235,6 +249,10 @@ var RequiredAttributes = map[string]map[string]struct{}{
 		AttrSuccess:     {},
 		AttrDuration:    {},
 		AttrInteractive: {},
+	},
+	EventFirstRunOutcome: {
+		AttrCommand: {},
+		AttrSuccess: {},
 	},
 }
 
@@ -319,6 +337,12 @@ func IsArch(value string) bool {
 // vocabulary.
 func IsCommand(command string) bool {
 	_, ok := commandSet[command]
+	return ok
+}
+
+// IsFirstRunCommand reports whether command is in FirstRunCommands.
+func IsFirstRunCommand(command string) bool {
+	_, ok := firstRunCommandSet[command]
 	return ok
 }
 

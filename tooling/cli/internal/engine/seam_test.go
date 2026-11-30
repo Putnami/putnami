@@ -27,6 +27,8 @@ func (o *recordingObserver) RunPlanned(_ context.Context, plan RunPlan) {
 	o.calls = append(o.calls, plan)
 }
 
+func (o *recordingObserver) ServeReady(context.Context) {}
+
 // TestNotifyRunPlanned_NilObserverIsATotalNoOp pins the "no allocation, no
 // buffer write" half of the seam: with no observer the engine must not even
 // build the observation.

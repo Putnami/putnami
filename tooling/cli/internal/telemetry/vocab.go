@@ -120,6 +120,41 @@ func (c *Client) TrackSessionEnd(session SessionEnd) {
 	c.track(Event{Name: cliusage.EventSessionEnd, Data: data})
 }
 
+// The commands of cliusage.FirstRunCommands, whose first run on a machine the
+// CLI reports.
+const (
+	FirstRunInit  = "init"
+	FirstRunServe = "serve"
+)
+
+// FirstRun is the closed shape of a first-run:outcome record: a command of
+// cliusage.FirstRunCommands and whether its first run on this machine
+// succeeded.
+type FirstRun struct {
+	Command string
+	Success bool
+}
+
+// ReportFirstRun records the outcome of the machine's first run of
+// run.Command and flushes it to the local buffer, and reports whether this
+// report claimed the command. Only the first report of an armed command
+// counts: it disarms the command whether or not this run may collect, so a
+// later run never reports as the first one.
+func (c *Client) ReportFirstRun(run FirstRun) bool {
+	if !c.claimFirstRun(run.Command) {
+		return false
+	}
+	c.track(Event{
+		Name: cliusage.EventFirstRunOutcome,
+		Data: map[string]any{
+			cliusage.AttrCommand: run.Command,
+			cliusage.AttrSuccess: run.Success,
+		},
+	})
+	_ = c.Flush()
+	return true
+}
+
 func errorCategoryForExitCode(exitCode int) (string, bool) {
 	switch exitCode {
 	case protocolcli.ExitSuccess:
@@ -135,10 +170,11 @@ func errorCategoryForExitCode(exitCode int) (string, bool) {
 	}
 }
 
-// validateEventVocabulary is the data-minimization backstop. Session events are
-// constructed only in this package, and this guard keeps additions to their
-// attributes and string values inside the compiled-in vocabulary. It sources the
-// allow/require sets, command names, and the error-category enum from the shared
+// validateEventVocabulary is the data-minimization backstop. Session and
+// first-run events are constructed only in this package, and this guard keeps
+// additions to their attributes and string values inside the compiled-in
+// vocabulary. It sources the allow/require sets, command names, the first-run
+// commands, and the error-category enum from the shared
 // cliusage package.
 func validateEventVocabulary(event Event) error {
 	allowedAttributes, knownEvent := cliusage.AllowedAttributes[event.Name]
@@ -159,6 +195,14 @@ func validateEventVocabulary(event Event) error {
 				if _, allowed := allowedCommands[command]; !allowed {
 					return fmt.Errorf("telemetry command %q is not in the command registry", command)
 				}
+			}
+		case cliusage.AttrCommand:
+			command, ok := value.(string)
+			if !ok {
+				return fmt.Errorf("telemetry command must be string, got %T", value)
+			}
+			if !cliusage.IsFirstRunCommand(command) {
+				return fmt.Errorf("telemetry first-run command %q is not in the vocabulary", command)
 			}
 		case cliusage.AttrErrorCategory:
 			category, ok := value.(string)
