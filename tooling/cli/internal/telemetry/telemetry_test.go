@@ -332,6 +332,54 @@ func TestSessionEndSaysOnlyTheFirstRunOfAWeekOrAMonth(t *testing.T) {
 	}
 }
 
+// TestAReleasedCLIRewritingTheConfigKeepsTheMarkers runs a session end after
+// a released CLI rewrote the configuration with only the fields it knows: the
+// markers live in a file of their own, so the next session end of the same
+// week is not counted again as the first.
+func TestAReleasedCLIRewritingTheConfigKeepsTheMarkers(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "no-identifier-leaves-the-machine", "only-the-first-run-of-a-week-or-a-month-says-so")
+	dir := hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	at := time.Date(2026, time.November, 25, 9, 0, 0, 0, time.UTC)
+
+	first := NewClient()
+	first.PrepareRun()
+	first.trackSessionEndAt(SessionEnd{ExitCode: 0, DurationMS: 1}, at)
+	released := `{"noticeShownAt":"2026-01-01T00:00:00Z","deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-11"}`
+	if err := os.WriteFile(filepath.Join(dir, configFileName), []byte(released), 0o644); err != nil {
+		t.Fatalf("rewrite config as a released CLI: %v", err)
+	}
+
+	next := NewClient()
+	next.PrepareRun()
+	next.trackSessionEndAt(SessionEnd{ExitCode: 0, DurationMS: 1}, at.Add(time.Hour))
+	if got := next.events[0].Data[cliusage.AttrFirstOfWeek]; got != false {
+		t.Fatalf("firstOfWeek after a released CLI rewrote the config = %v, want false", got)
+	}
+}
+
+// TestASessionEndAfterOptOutClaimsNoPeriod withdraws consent between the
+// collection check and the claim: the claim writes no marker.
+func TestASessionEndAfterOptOutClaimsNoPeriod(t *testing.T) {
+	dir := hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	client := NewClient()
+	client.PrepareRun()
+	if err := Disable(); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if week, month := client.claimRunPeriods(time.Now()); week || month {
+		t.Fatalf("claim after opt-out = %v, %v, want none", week, month)
+	}
+	if _, err := os.Stat(filepath.Join(dir, periodsFileName)); !os.IsNotExist(err) {
+		t.Fatalf("a claim after opt-out wrote the markers: %v", err)
+	}
+}
+
 func TestPrepareRunRemovesALegacyIdentifier(t *testing.T) {
 	spectest.Proves(t, "cli/usage-telemetry", "no-identifier-leaves-the-machine", "a-previous-identifier-is-forgotten")
 	for name, env := range map[string]string{"enabled": "", "disabled": "1"} {
@@ -434,8 +482,6 @@ func TestConfigReadWrite(t *testing.T) {
 	cfg := &Config{
 		Enabled:       boolPtr(true),
 		NoticeShownAt: "2026-01-01T00:00:00Z",
-		LastRunWeek:   "2026-W01",
-		LastRunMonth:  "2026-01",
 	}
 
 	if err := writeConfig(path, cfg); err != nil {
@@ -449,18 +495,18 @@ func TestConfigReadWrite(t *testing.T) {
 	if read.NoticeShownAt != "2026-01-01T00:00:00Z" {
 		t.Errorf("expected notice time, got %q", read.NoticeShownAt)
 	}
-	if read.LastRunWeek != "2026-W01" || read.LastRunMonth != "2026-01" {
-		t.Errorf("run markers = %q, %q, want 2026-W01, 2026-01", read.LastRunWeek, read.LastRunMonth)
-	}
 }
 
 func TestDisableRemovesRunMarkersBufferAndHandoffTemporary(t *testing.T) {
 	dir := hometest.Temp(t)
 	configPath := filepath.Join(dir, configFileName)
 	bufferPath := filepath.Join(dir, bufferFileName)
-	legacy := `{"enabled":true,"lastRunWeek":"2026-W01","lastRunMonth":"2026-01","deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-01"}`
+	legacy := `{"enabled":true,"deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-01"}`
 	if err := os.WriteFile(configPath, []byte(legacy), 0o644); err != nil {
 		t.Fatalf("write config: %v", err)
+	}
+	if err := os.WriteFile(periodsPath(bufferPath), []byte(`{"week":"2026-W01","month":"2026-01"}`), 0o644); err != nil {
+		t.Fatalf("write periods: %v", err)
 	}
 	if err := os.WriteFile(bufferPath, []byte("buffered event\n"), 0o644); err != nil {
 		t.Fatalf("write buffer: %v", err)
@@ -481,7 +527,10 @@ func TestDisableRemovesRunMarkersBufferAndHandoffTemporary(t *testing.T) {
 	if err := json.Unmarshal(configBytes, &raw); err != nil {
 		t.Fatalf("decode config: %v", err)
 	}
-	for _, key := range []string{"deviceId", "deviceIdMonth", "lastRunWeek", "lastRunMonth"} {
+	if _, err := os.Stat(periodsPath(bufferPath)); !os.IsNotExist(err) {
+		t.Errorf("the week and month markers survived disable: %v", err)
+	}
+	for _, key := range []string{"deviceId", "deviceIdMonth"} {
 		if _, ok := raw[key]; ok {
 			t.Errorf("disabled config retains %s", key)
 		}
@@ -828,9 +877,9 @@ func TestStatus(t *testing.T) {
 
 	// Write config
 	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
-		Enabled:       boolPtr(true),
-		NoticeShownAt: "2026-03-08T00:00:00Z",
-		LastRunMonth:  "2026-03",
+		Enabled:          boolPtr(true),
+		NoticeShownAt:    "2026-03-08T00:00:00Z",
+		FirstRunsPending: []string{"serve"},
 	}); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
@@ -839,8 +888,8 @@ func TestStatus(t *testing.T) {
 	if cfg.Enabled == nil || !*cfg.Enabled {
 		t.Error("expected enabled")
 	}
-	if cfg.LastRunMonth != "2026-03" {
-		t.Errorf("LastRunMonth = %q, want %q", cfg.LastRunMonth, "2026-03")
+	if len(cfg.FirstRunsPending) != 1 {
+		t.Errorf("FirstRunsPending = %v, want [serve]", cfg.FirstRunsPending)
 	}
 	if cfg.NoticeShownAt != "2026-03-08T00:00:00Z" {
 		t.Errorf("NoticeShownAt = %q, want %q", cfg.NoticeShownAt, "2026-03-08T00:00:00Z")

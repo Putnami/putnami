@@ -273,8 +273,8 @@ var undeclaredProbes = []struct {
 		note: "trailing-slash form of the declared ingest route"},
 }
 
-// removedAggregatePath is the private aggregate read route an earlier receiver
-// served. It is gone: the receiver keeps no database to read.
+// removedAggregatePath is an aggregate read path the receiver does not serve:
+// it keeps no database to read, so the path answers 404.
 const removedAggregatePath = "/v1/cli-usage/aggregate"
 
 // --- the artifact is complete, canonical, and workload-owned ---

@@ -358,6 +358,39 @@ func TestRunTerminalSession_CIRunDeliversItsOwnEvents(t *testing.T) {
 	}
 }
 
+// TestRunTerminalSession_CanceledAgentRunStillDelivers cancels an agent run:
+// its delivery before exit still runs, on a context the cancellation does not
+// reach.
+func TestRunTerminalSession_CanceledAgentRunStillDelivers(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "ci-and-agent-runs-deliver-before-exit", "a-ci-run-delivers-its-own-events")
+	home := hometest.Temp(t)
+	attendedTelemetryRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	t.Setenv("CLAUDECODE", "1")
+	markTelemetryNoticeShown(t, home)
+	original := drainTelemetry
+	t.Cleanup(func() { drainTelemetry = original })
+	var canceledDrains, drains atomic.Int32
+	drainTelemetry = func(ctx context.Context) {
+		drains.Add(1)
+		if ctx.Err() != nil {
+			canceledDrains.Add(1)
+		}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	parsed := ParseArgs([]string{"build"}, nil, nil)
+	cfg := &wsproto.Config{Hooks: &wsproto.HooksConfig{
+		CLI: &wsproto.HookPhaseConfig{Before: []string{"false"}},
+	}}
+	(&App{}).runTerminalSession(ctx, cfg, parsed, t.TempDir(), nil, nil)
+	if drains.Load() != 1 || canceledDrains.Load() != 0 {
+		t.Fatalf("drains = %d, on a canceled context = %d, want 1 and 0", drains.Load(), canceledDrains.Load())
+	}
+}
+
 // TestRunTerminalSession_InteractiveRunLeavesItsEvents runs an attended run:
 // it sends nothing before it returns and keeps its session:end for the next
 // run's background drain.

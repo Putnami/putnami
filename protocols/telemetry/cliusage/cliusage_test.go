@@ -314,6 +314,18 @@ func firstRunAttrs(command string, success bool) map[string]telemetry.AnyValue {
 	}
 }
 
+func TestValidateRecordAcceptsAFirstRunOutcomeWithItsRunContext(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "first-run-outcomes-are-closed", "a-first-run-outcome-validates")
+	attrs := firstRunAttrs("serve", true)
+	attrs[AttrCI] = telemetry.StringVal(CIGitLab)
+	attrs[AttrAgent] = telemetry.StringVal(AgentGeminiCLI)
+	if diags := ValidateRecord(recordFromAttrs(attrs)); diag.HasErrors(diags) {
+		t.Fatalf("first-run:outcome with its run context rejected: %v", diags)
+	}
+	attrs[AttrAgent] = telemetry.StringVal("my-agent")
+	assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), ErrorCodeInvalidValue)
+}
+
 func TestValidateRecordAcceptsFirstRunOutcomes(t *testing.T) {
 	spectest.Proves(t, "telemetry/otlp-push-contract", "first-run-outcomes-are-closed", "a-first-run-outcome-validates")
 	t.Parallel()

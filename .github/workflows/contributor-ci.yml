@@ -202,8 +202,8 @@ jobs:
       PUTNAMI_TOKEN: ''
       CONFIG_SERVER_URL: ''
       CONFIG_SERVER_TOKEN: ''
-      # CI=true already disables CLI telemetry. Saying so explicitly keeps the
-      # claim above true if that default ever changes.
+      # CLI telemetry is on in CI by default; DO_NOT_TRACK turns it off for
+      # this job.
       DO_NOT_TRACK: '1'
     steps:
       - uses: actions/checkout@v5

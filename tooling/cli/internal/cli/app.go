@@ -874,9 +874,10 @@ func (a *App) runTerminalSession(ctx context.Context, cfg *wsproto.Config, parse
 		})
 		_ = tc.Flush()
 		// A CI or agent machine may be reclaimed once the run exits: send the
-		// buffer now, within the sender's two-second limit.
+		// buffer now, within the sender's two-second limit, even when a signal
+		// canceled the run.
 		if tc.DeliversBeforeExit() {
-			drainTelemetry(ctx)
+			drainTelemetry(context.WithoutCancel(ctx))
 		}
 	}()
 

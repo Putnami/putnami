@@ -566,7 +566,7 @@ delivery handoff), the week and month markers, and the armed first runs.
 |-------|--------------------------|
 | `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive`; `ci`; `agent` |
 | `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure`; `ci`; `agent`; `firstOfWeek`; `firstOfMonth` |
-| `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success` |
+| `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success`; `ci`; `agent` |
 
 `first-run:outcome` is the one event outside a session. The notice run arms
 both first runs in the config (`firstRunsPending`), and the first report of
@@ -626,8 +626,8 @@ cross-tool `AGENT` variable, and `none` otherwise.
 
 `firstOfWeek` and `firstOfMonth` say whether a session end is the machine's
 first of the UTC ISO week and of the UTC month. The CLI
-keeps the week and the month of its last session end in its configuration;
-they never leave the machine. Counting the session ends that say `true` counts
+keeps the week and the month of its last session end in a file of their own,
+which a released CLI never rewrites; they never leave the machine. Counting the session ends that say `true` counts
 active machines per week and per month without an identifier.
 
 The command vocabulary (`cliusage.Commands` in `protocols/telemetry`) lists the
@@ -656,7 +656,8 @@ Telemetry configuration and recorded events are stored in the user's home
 directory:
 
 ```
-~/.putnami-telemetry.json         # explicit state, notice timestamp, armed first runs, and the week and month of the last session end
+~/.putnami-telemetry.json         # explicit state, notice timestamp, and armed first runs
+~/.putnami-telemetry-periods.json # the UTC week and month of the last session end
 ~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting delivery
 ```
 
@@ -678,7 +679,8 @@ the CLI never retries that handed-off batch.
 
 When the request is sent depends on the run. A run whose `ci` or `agent` is not
 `none` sends its buffer, its own events included, before it exits, within the
-two-second limit: its machine may be reclaimed once it exits. Any other run
+two-second limit, even when a signal ended it: its machine may be reclaimed
+once it exits. Any other run
 sends the previous buffer in the background once its plan exists, never waits
 for it, and leaves its own events for the next run.
 

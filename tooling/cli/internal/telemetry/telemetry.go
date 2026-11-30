@@ -40,6 +40,11 @@ const configFileName = ".putnami-telemetry.json"
 // bufferFileName stores recorded events locally.
 const bufferFileName = ".putnami-telemetry-buffer.jsonl"
 
+// periodsFileName stores the UTC ISO week and the UTC month of the machine's
+// last session end. It is a file of its own because a released CLI rewrites
+// configFileName through a struct that does not hold them.
+const periodsFileName = ".putnami-telemetry-periods.json"
+
 // handoffTempSuffix names the private, short-lived file used to atomically
 // replace the buffer during a delivery handoff. It is never a delivery source:
 // a stale copy means dispatch did not begin, because dispatch follows rename.
@@ -89,11 +94,6 @@ type State struct {
 type Config struct {
 	Enabled       *bool  `json:"enabled,omitempty"`
 	NoticeShownAt string `json:"noticeShownAt,omitempty"` // ISO 8601 timestamp of the notice
-	// LastRunWeek and LastRunMonth are the UTC ISO week (2026-W48) and the UTC
-	// month (2026-11) of the machine's last session end. They never leave the
-	// machine: a session end only says whether it moved them.
-	LastRunWeek  string `json:"lastRunWeek,omitempty"`
-	LastRunMonth string `json:"lastRunMonth,omitempty"`
 	// FirstRunsPending holds the commands of cliusage.FirstRunCommands whose
 	// first run this machine still reports. The run that shows the notice arms
 	// it; ReportFirstRun and Disable remove from it.
@@ -261,11 +261,23 @@ func (c *Client) prepareRunAt(now time.Time) bool {
 	return notice
 }
 
+// runPeriods are the UTC ISO week (2026-W48) and the UTC month (2026-11) of
+// the machine's last session end. They never leave the machine: a session end
+// only says whether it moved them.
+type runPeriods struct {
+	Week  string `json:"week,omitempty"`
+	Month string `json:"month,omitempty"`
+}
+
+func periodsPath(bufferPath string) string {
+	return filepath.Join(filepath.Dir(bufferPath), periodsFileName)
+}
+
 // claimRunPeriods moves the machine's week and month markers to those of now
 // and reports whether each moved: whether this session end is the machine's
 // first of its UTC ISO week and of its UTC month. The buffer lock serializes
-// the claim with every other config write, so two concurrent runs never both
-// claim a period. A run without a home directory claims none.
+// the claim with every other telemetry write, so two concurrent runs never
+// both claim a period, and a run whose consent was withdrawn claims none.
 func (c *Client) claimRunPeriods(now time.Time) (firstOfWeek, firstOfMonth bool) {
 	if c.configPath == "" || c.bufferPath == "" {
 		return false, false
@@ -278,15 +290,23 @@ func (c *Client) claimRunPeriods(now time.Time) (firstOfWeek, firstOfMonth bool)
 	defer lock.Release()
 
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.refreshConfigLocked()
-	firstOfWeek = c.config.LastRunWeek != week
-	firstOfMonth = c.config.LastRunMonth != month
+	enabled := resolve(c.config).Enabled
+	c.mu.Unlock()
+	if !enabled {
+		return false, false
+	}
+	path := periodsPath(c.bufferPath)
+	var periods runPeriods
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &periods)
+	}
+	firstOfWeek, firstOfMonth = periods.Week != week, periods.Month != month
 	if !firstOfWeek && !firstOfMonth {
 		return false, false
 	}
-	c.config.LastRunWeek, c.config.LastRunMonth = week, month
-	if writeConfig(c.configPath, c.config) != nil {
+	data, err := json.Marshal(runPeriods{Week: week, Month: month})
+	if err != nil || os.WriteFile(path, append(data, '\n'), 0o644) != nil {
 		return false, false
 	}
 	return firstOfWeek, firstOfMonth
@@ -569,8 +589,6 @@ func Disable() error {
 	configPath := filepath.Join(homeDir, configFileName)
 	cfg := readConfig(configPath)
 	cfg.Enabled = boolPtr(false)
-	cfg.LastRunWeek = ""
-	cfg.LastRunMonth = ""
 	cfg.FirstRunsPending = nil
 	cfg.dropLegacyIdentifier()
 	if err := writeConfig(configPath, cfg); err != nil {
@@ -581,6 +599,7 @@ func Disable() error {
 	// process that exited before its atomic rename completed.
 	_ = os.Remove(bufferPath)
 	_ = os.Remove(handoffTempPath(bufferPath))
+	_ = os.Remove(periodsPath(bufferPath))
 	return nil
 }
 

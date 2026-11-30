@@ -168,17 +168,18 @@ func TestEverySentFieldReachesACounter(t *testing.T) {
 	want := map[string]map[string]int64{
 		MetricSessionStarts: {agent + ",jobs=101-500,projects=6-20": 1},
 		MetricCommands: {
-			"agent=claude-code,ci=none,command=build,interactive=false": 1,
-			"agent=claude-code,ci=none,command=test,interactive=false":  1,
+			"agent=claude-code,ci=none,command=build": 1,
+			"agent=claude-code,ci=none,command=test":  1,
 		},
 		MetricFlags: {
-			"agent=claude-code,ci=none,flag=impacted,interactive=false": 1,
-			"agent=claude-code,ci=none,flag=projects,interactive=false": 1,
+			"agent=claude-code,ci=none,flag=impacted": 1,
+			"agent=claude-code,ci=none,flag=projects": 1,
 		},
 		MetricSessionEnds: {
-			"agent=none,ci=github-actions,duration=30s-2m,firstOfMonth=false,firstOfWeek=true,interactive=false,outcome=failure": 1,
+			"agent=none,ci=github-actions,duration=30s-2m,interactive=false,outcome=failure": 1,
 		},
-		MetricPlatforms: {"arch=amd64,cli.version=v1.2.3,firstOfMonth=false,firstOfWeek=true,os=linux": 1},
+		MetricActiveMachines: {"agent=none,ci=github-actions,interactive=false,period=week": 1},
+		MetricPlatforms:      {"arch=amd64,cli.version=v1.2.3,os=linux": 1},
 	}
 	for name, wantPoints := range want {
 		got := points(t, reader, name)
@@ -324,18 +325,64 @@ func TestActiveMachinesComeFromTheFirstRunValues(t *testing.T) {
 	}
 	accept(t, counters, cliLogs(t, records...), nil)
 
-	var weekly, monthly, runs int64
-	for key, value := range points(t, reader, MetricSessionEnds) {
+	var runs int64
+	for _, value := range points(t, reader, MetricSessionEnds) {
 		runs += value
-		if strings.Contains(key, "firstOfWeek=true") {
-			weekly += value
-		}
-		if strings.Contains(key, "firstOfMonth=true") {
-			monthly += value
+	}
+	active := points(t, reader, MetricActiveMachines)
+	weekly := active["agent=none,ci=github-actions,interactive=false,period=week"]
+	monthly := active["agent=none,ci=github-actions,interactive=false,period=month"]
+	if runs != 5 || weekly != 3 || monthly != 2 || len(active) != 2 {
+		t.Fatalf("runs, weekly and monthly active machines = %d, %d, %d (%v), want 5, 3, 2", runs, weekly, monthly, active)
+	}
+}
+
+// TestEachClosedCounterKeepsEveryCombination holds each counter whose
+// attributes are closed values to a limit no real use reaches: the product of
+// its value counts, an absent ci or agent included, stays under the bound.
+func TestEachClosedCounterKeepsEveryCombination(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "counters-are-bounded", "a-set-past-the-bound-adds-to-the-overflow-set")
+	origin := (len(cliusage.CIProviders) + 1) * (len(cliusage.Agents) + 1)
+	runContext := origin * 2
+	outcomes := 1 + len(cliusage.ErrorCategories)
+	for name, product := range map[string]int{
+		MetricSessionStarts:  runContext * len(projectRanges) * len(jobRanges),
+		MetricCommands:       origin * len(cliusage.Commands),
+		MetricFlags:          origin * len(flagKeys),
+		MetricSessionEnds:    runContext * outcomes * len(durationRanges),
+		MetricActiveMachines: runContext * 2,
+		MetricFirstRuns:      origin * len(cliusage.FirstRunCommands) * 2,
+	} {
+		if product > closedSeriesLimit {
+			t.Errorf("%s has %d combinations of closed values, over its limit of %d", name, product, closedSeriesLimit)
 		}
 	}
-	if runs != 5 || weekly != 3 || monthly != 2 {
-		t.Fatalf("runs, weekly and monthly active machines = %d, %d, %d, want 5, 3, 2", runs, weekly, monthly)
+}
+
+func TestTheCLIVersionReachesACounterAsItsRelease(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "sent-fields-are-aggregated", "every-sent-field-reaches-a-counter")
+	for version, want := range map[string]string{
+		"dev":                                    "dev",
+		"v1.2.3":                                 "v1.2.3",
+		"1.2.3":                                  "v1.2.3",
+		"v1.4.0-acme.internal+build.jdoe-laptop": "v1.4.0-pre",
+		"0.9.1+sha.405dcd542":                    "v0.9.1-pre",
+	} {
+		if !cliusage.IsCLIVersion(version) {
+			t.Fatalf("%q is outside the vocabulary", version)
+		}
+		if got := releaseVersion(version); got != want {
+			t.Errorf("releaseVersion(%q) = %q, want %q", version, got, want)
+		}
+	}
+	counters, reader := testCounters(t)
+	end := sessionEnd()
+	end[cliusage.AttrCLIVersion] = telemetry.StringVal("v1.4.0-acme.internal+build.jdoe-laptop")
+	accept(t, counters, cliLogs(t, end), nil)
+	for key := range points(t, reader, MetricPlatforms) {
+		if strings.Contains(key, "acme") || strings.Contains(key, "jdoe") {
+			t.Fatalf("a version suffix reached %s: %s", MetricPlatforms, key)
+		}
 	}
 }
 
@@ -426,18 +473,22 @@ func TestAFirstRunOutcomeFoldsByCommandAndOutcome(t *testing.T) {
 			cliusage.AttrSuccess:    telemetry.BoolVal(success),
 		}
 	}
+	inCI := firstRun(cliusage.FirstRunCommands[1], true)
+	inCI[cliusage.AttrCI] = telemetry.StringVal(cliusage.CIGitHubActions)
+	inCI[cliusage.AttrAgent] = telemetry.StringVal(cliusage.None)
 	accept(t, counters, cliLogs(t,
 		firstRun(cliusage.FirstRunCommands[0], true),
 		firstRun(cliusage.FirstRunCommands[1], false),
 		firstRun(cliusage.FirstRunCommands[1], true),
-		firstRun(cliusage.FirstRunCommands[1], true),
+		inCI,
 	), nil)
 
 	got := points(t, reader, MetricFirstRuns)
 	want := map[string]int64{
-		"command=init,success=true":   1,
-		"command=serve,success=false": 1,
-		"command=serve,success=true":  2,
+		"command=init,success=true":                               1,
+		"command=serve,success=false":                             1,
+		"command=serve,success=true":                              1,
+		"agent=none,ci=github-actions,command=serve,success=true": 1,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%s = %v, want %v", MetricFirstRuns, got, want)

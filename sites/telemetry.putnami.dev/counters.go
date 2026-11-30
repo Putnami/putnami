@@ -34,14 +34,17 @@ const (
 	MetricCommands = "cli.commands"
 	// MetricFlags counts each flag a session start sets.
 	MetricFlags = "cli.flags"
-	// MetricSessionEnds counts session ends by run context, outcome, duration
-	// range, and whether the run is the machine's first of its UTC week and
-	// month: summing the ends that say so counts active machines.
+	// MetricSessionEnds counts session ends by run context, outcome and
+	// duration range.
 	MetricSessionEnds = "cli.session.ends"
-	// MetricPlatforms counts session ends by CLI version, OS and architecture.
+	// MetricActiveMachines adds one per period for each session end that is
+	// the machine's first of its UTC week or of its UTC month: its sum over a
+	// week or a month counts the machines active in it.
+	MetricActiveMachines = "cli.active_machines"
+	// MetricPlatforms counts session ends by CLI release, OS and architecture.
 	MetricPlatforms = "cli.platforms"
 	// MetricFirstRuns counts the first-run outcomes of init and serve by
-	// command and success.
+	// command, success and run context.
 	MetricFirstRuns = "cli.first_runs"
 )
 
@@ -50,19 +53,30 @@ const (
 	attrCommand = "command"
 	attrFlag    = "flag"
 	attrOutcome = "outcome"
+	attrPeriod  = "period"
+)
+
+// The values of attrPeriod.
+const (
+	periodWeek  = "week"
+	periodMonth = "month"
 )
 
 // outcomeSuccess is the outcome of a successful session end; a failed one
 // takes its error category.
 const outcomeSuccess = "success"
 
-// seriesLimit bounds the attribute sets one counter keeps. Every attribute is
-// a closed value, but their product across a counter is large: an anonymous
-// sender must not grow the number of series the collector stores.
-const seriesLimit = 2000
+// closedSeriesLimit bounds the attribute sets of a counter whose attributes
+// are all closed values. It is at least the number of their combinations, so
+// real use never reaches it; it only caps what an anonymous sender can grow.
+const closedSeriesLimit = 10_000
+
+// releaseSeriesLimit bounds the attribute sets of the counter that carries the
+// CLI release, the one attribute whose values a sender can multiply.
+const releaseSeriesLimit = 2_000
 
 // attrOverflow marks the one attribute set a counter adds to once it keeps
-// seriesLimit sets, as the OpenTelemetry SDKs name it.
+// its limit of sets, as the OpenTelemetry SDKs name it.
 const attrOverflow = "otel.metric.overflow"
 
 // sizeRange is one fixed range of a run-shape count: values from min up to
@@ -105,12 +119,13 @@ var flagKeys = []struct{ attr, key string }{
 // no record: the counters are its only state, and the platform's collector
 // stores them.
 type cliCounters struct {
-	sessionStarts *boundedCounter
-	commands      *boundedCounter
-	flags         *boundedCounter
-	sessionEnds   *boundedCounter
-	platforms     *boundedCounter
-	firstRuns     *boundedCounter
+	sessionStarts  *boundedCounter
+	commands       *boundedCounter
+	flags          *boundedCounter
+	sessionEnds    *boundedCounter
+	activeMachines *boundedCounter
+	platforms      *boundedCounter
+	firstRuns      *boundedCounter
 }
 
 // newCLICounters creates the counters on meter.
@@ -120,19 +135,21 @@ func newCLICounters(meter metric.Meter) (*cliCounters, error) {
 		target      **boundedCounter
 		name        string
 		description string
+		limit       int
 	}{
-		{&counters.sessionStarts, MetricSessionStarts, "CLI session starts by run context and run shape"},
-		{&counters.commands, MetricCommands, "Commands CLI session starts name"},
-		{&counters.flags, MetricFlags, "Flags CLI session starts set"},
-		{&counters.sessionEnds, MetricSessionEnds, "CLI session ends by run context, outcome, duration and first run of the UTC week and month"},
-		{&counters.platforms, MetricPlatforms, "CLI session ends by CLI version, OS and architecture"},
-		{&counters.firstRuns, MetricFirstRuns, "First runs of init and serve on a machine by command and success"},
+		{&counters.sessionStarts, MetricSessionStarts, "CLI session starts by run context and run shape", closedSeriesLimit},
+		{&counters.commands, MetricCommands, "Commands CLI session starts name, by CI provider and coding agent", closedSeriesLimit},
+		{&counters.flags, MetricFlags, "Flags CLI session starts set, by CI provider and coding agent", closedSeriesLimit},
+		{&counters.sessionEnds, MetricSessionEnds, "CLI session ends by run context, outcome and duration", closedSeriesLimit},
+		{&counters.activeMachines, MetricActiveMachines, "Machines whose session end is their first of the UTC week or month, by period and run context", closedSeriesLimit},
+		{&counters.platforms, MetricPlatforms, "CLI session ends by CLI release, OS and architecture", releaseSeriesLimit},
+		{&counters.firstRuns, MetricFirstRuns, "First runs of init and serve on a machine by command, success and run context", closedSeriesLimit},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description))
 		if err != nil {
 			return nil, err
 		}
-		*c.target = newBoundedCounter(counter, seriesLimit)
+		*c.target = newBoundedCounter(counter, c.limit)
 	}
 	return counters, nil
 }
@@ -156,7 +173,8 @@ func (c *cliCounters) add(ctx context.Context, record telemetry.LogRecord) {
 		attrs[kv.Key] = kv.Value
 	}
 	event, _ := stringAttr(attrs, cliusage.AttrEventName)
-	runContext := runContextAttrs(attrs)
+	origin := originAttrs(attrs)
+	runContext := with(origin, interactiveAttrs(attrs)...)
 
 	switch event {
 	case cliusage.EventSessionStart:
@@ -170,16 +188,15 @@ func (c *cliCounters) add(ctx context.Context, record telemetry.LogRecord) {
 		c.sessionStarts.add(ctx, with(runContext, shape...)...)
 		if commands, ok := stringAttr(attrs, cliusage.AttrCommands); ok && commands != "" {
 			for _, command := range strings.Split(commands, ",") {
-				c.commands.add(ctx, with(runContext, attribute.String(attrCommand, command))...)
+				c.commands.add(ctx, with(origin, attribute.String(attrCommand, command))...)
 			}
 		}
 		for _, flag := range flagKeys {
 			if set, ok := boolAttr(attrs, flag.attr); ok && set {
-				c.flags.add(ctx, with(runContext, attribute.String(attrFlag, flag.key))...)
+				c.flags.add(ctx, with(origin, attribute.String(attrFlag, flag.key))...)
 			}
 		}
 	case cliusage.EventSessionEnd:
-		firstRuns := firstRunAttrs(attrs)
 		var end []attribute.KeyValue
 		if success, ok := boolAttr(attrs, cliusage.AttrSuccess); ok {
 			outcome := outcomeSuccess
@@ -191,22 +208,33 @@ func (c *cliCounters) add(ctx context.Context, record telemetry.LogRecord) {
 		if ms, ok := intAttr(attrs, cliusage.AttrDuration); ok {
 			end = append(end, attribute.String(cliusage.AttrDuration, rangeKey(durationRanges, ms)))
 		}
-		c.sessionEnds.add(ctx, with(with(runContext, firstRuns...), end...)...)
+		c.sessionEnds.add(ctx, with(runContext, end...)...)
+		for _, period := range []struct{ attr, value string }{
+			{cliusage.AttrFirstOfWeek, periodWeek},
+			{cliusage.AttrFirstOfMonth, periodMonth},
+		} {
+			if first, ok := boolAttr(attrs, period.attr); ok && first {
+				c.activeMachines.add(ctx, with(runContext, attribute.String(attrPeriod, period.value))...)
+			}
+		}
 
 		var platform []attribute.KeyValue
-		for _, key := range []string{cliusage.AttrCLIVersion, cliusage.AttrOS, cliusage.AttrArch} {
+		if version, ok := stringAttr(attrs, cliusage.AttrCLIVersion); ok {
+			platform = append(platform, attribute.String(cliusage.AttrCLIVersion, releaseVersion(version)))
+		}
+		for _, key := range []string{cliusage.AttrOS, cliusage.AttrArch} {
 			if value, ok := stringAttr(attrs, key); ok {
 				platform = append(platform, attribute.String(key, value))
 			}
 		}
-		c.platforms.add(ctx, with(firstRuns, platform...)...)
+		c.platforms.add(ctx, platform...)
 	case cliusage.EventFirstRunOutcome:
 		// A first run is counted by its command and its outcome only: the
 		// envelope belongs to the session counters.
 		command, hasCommand := stringAttr(attrs, cliusage.AttrCommand)
 		success, hasSuccess := boolAttr(attrs, cliusage.AttrSuccess)
 		if hasCommand && hasSuccess {
-			c.firstRuns.add(ctx, attribute.String(attrCommand, command), attribute.Bool(cliusage.AttrSuccess, success))
+			c.firstRuns.add(ctx, with(origin, attribute.String(attrCommand, command), attribute.Bool(cliusage.AttrSuccess, success))...)
 		}
 	}
 }
@@ -219,31 +247,38 @@ func with(base []attribute.KeyValue, extra ...attribute.KeyValue) []attribute.Ke
 	return append(out, extra...)
 }
 
-// runContextAttrs are the attributes every counter of a session carries: ci
-// and agent when the record has them, and interactive. A record of a released
-// CLI that predates ci and agent counts without them.
-func runContextAttrs(attrs map[string]telemetry.AnyValue) []attribute.KeyValue {
+// originAttrs are ci and agent when the record has them. A record of a
+// released CLI that predates them counts without them.
+func originAttrs(attrs map[string]telemetry.AnyValue) []attribute.KeyValue {
 	var out []attribute.KeyValue
 	for _, key := range []string{cliusage.AttrCI, cliusage.AttrAgent} {
 		if value, ok := stringAttr(attrs, key); ok {
 			out = append(out, attribute.String(key, value))
 		}
 	}
-	if interactive, ok := boolAttr(attrs, cliusage.AttrInteractive); ok {
-		out = append(out, attribute.Bool(cliusage.AttrInteractive, interactive))
-	}
 	return out
 }
 
-// firstRunAttrs are firstOfWeek and firstOfMonth when the record has them.
-func firstRunAttrs(attrs map[string]telemetry.AnyValue) []attribute.KeyValue {
-	var out []attribute.KeyValue
-	for _, key := range []string{cliusage.AttrFirstOfWeek, cliusage.AttrFirstOfMonth} {
-		if value, ok := boolAttr(attrs, key); ok {
-			out = append(out, attribute.Bool(key, value))
-		}
+// interactiveAttrs is interactive when the record has it.
+func interactiveAttrs(attrs map[string]telemetry.AnyValue) []attribute.KeyValue {
+	if interactive, ok := boolAttr(attrs, cliusage.AttrInteractive); ok {
+		return []attribute.KeyValue{attribute.Bool(cliusage.AttrInteractive, interactive)}
 	}
-	return out
+	return nil
+}
+
+// releaseVersion reduces a CLI version the vocabulary accepted to its release
+// number: dev, or vMAJOR.MINOR.PATCH, with any prerelease or build suffix
+// replaced by the one marker -pre. No text a sender chose reaches a counter.
+func releaseVersion(version string) string {
+	if version == "dev" {
+		return version
+	}
+	core := strings.TrimPrefix(version, "v")
+	if i := strings.IndexAny(core, "-+"); i >= 0 {
+		return "v" + core[:i] + "-pre"
+	}
+	return "v" + core
 }
 
 // rangeKey returns the key of the range n falls into. A negative value is

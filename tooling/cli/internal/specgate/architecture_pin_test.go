@@ -222,7 +222,7 @@ func authoredCLIDomain() *arch.Builder {
 				arch.As("cli.usage-telemetry"),
 				arch.Status(archproto.StatusActive),
 				arch.Facts("usage_ingest"),
-				arch.Justification("After the one-time notice, the CLI fire-and-forgets anonymous usage records to the observability ingest; the device id is anonymous and rotates monthly, no command arguments are sent, and a refused or unreachable ingest never fails a run."),
+				arch.Justification("After the notice of the first run that records on a machine, the CLI sends anonymous usage records to the observability ingest; no record carries an identifier or command arguments, a CI or agent run sends before it exits, and a refused or unreachable ingest never fails a run."),
 			),
 		)
 }

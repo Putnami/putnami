@@ -29,7 +29,7 @@ The client enforces a compiled allowlist before storing or exporting an event.
 |-------|--------|
 | `session:start` | Public job-command names; project count; job count; `interactive`; `ci`; `agent`; presence-only booleans for `flag.impacted`, `flag.coverage`, `flag.output`, `flag.no-cache`, `flag.projects`, and `flag.watch` |
 | `session:end` | `success`; duration in milliseconds; `interactive`; `ci`; `agent`; `firstOfWeek`; `firstOfMonth`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure` |
-| `first-run:outcome` | `command`, which is `init` or `serve`; `success`. Recorded at most once per command and machine |
+| `first-run:outcome` | `command`, which is `init` or `serve`; `success`; `ci`; `agent`. Recorded at most once per command and machine |
 | OTLP envelope | `event.name`; `cli.version`; `os`; `arch`; `service.name=putnami-cli`; `putnami.framework=go` |
 
 Command names, error categories, `ci`, and `agent` use receiver-enforced closed
@@ -96,10 +96,11 @@ never changes the command result.
 The managed receiver keeps no event and no database, and it does not retain
 caller IP addresses. It adds each accepted event to counters whose attributes
 are closed values only: commands, flags, run context (`ci`, `agent`,
-`interactive`), outcome, CLI version, OS, architecture, `firstOfWeek` and
-`firstOfMonth`, the first-run outcomes of `init` and `serve`, and fixed ranges. Project counts, job counts, and durations are
-counted only as fixed ranges, such as 6–20 projects or 30 seconds to 2 minutes;
-no exact value is kept. The receiver is hosted in Google Cloud `europe-west1`
+`interactive`), outcome, OS, architecture, the CLI version reduced to its
+release number, the machines active in a week or a month, the first-run
+outcomes of `init` and `serve`, and fixed ranges. Project counts, job counts,
+and durations are counted only as fixed ranges, such as 6–20 projects or 30
+seconds to 2 minutes; no exact value is kept. The receiver is hosted in Google Cloud `europe-west1`
 (Belgium), and its counters are stored as metrics by the platform that hosts
 it. They contain no event and no identifier, so no count can be traced back to
 a single machine. There is no export, no raw-event access, and no way to ask
@@ -108,9 +109,9 @@ about a single machine.
 ## Your rights
 
 You may object through the opt-out mechanisms above. To request access or
-erasure, contact the controller; Putnami keeps no data about a single machine,
-so there is nothing remote to return or erase. The bounded local buffer, which
-you can delete at any time, is the only copy of your events.
+erasure, contact the controller. The receiver keeps no data about a single
+machine, and the bounded local buffer, which you can delete at any time, is the
+only copy of your events.
 
 ## Separate application telemetry
 

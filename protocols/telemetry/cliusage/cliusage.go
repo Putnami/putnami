@@ -40,7 +40,8 @@ const (
 	AttrCommand       = "command"
 
 	// AttrCI and AttrAgent name the CI provider and the coding agent a run
-	// detected: a value of CIProviders and of Agents.
+	// detected: a value of CIProviders and of Agents. Session events and
+	// first-run outcomes allow them.
 	AttrCI    = "ci"
 	AttrAgent = "agent"
 
@@ -299,6 +300,8 @@ var AllowedAttributes = map[string]map[string]ValueKind{
 	EventFirstRunOutcome: {
 		AttrCommand: KindString,
 		AttrSuccess: KindBool,
+		AttrCI:      KindString,
+		AttrAgent:   KindString,
 	},
 }
 

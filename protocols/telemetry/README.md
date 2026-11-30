@@ -54,7 +54,7 @@ The command names are the eleven job commands of the CLI catalog when the vocabu
 
 No attribute identifies a machine, a user or a workspace. `ci` and `agent` are closed values that end with `other` and `none`; `firstOfWeek` and `firstOfMonth` say whether a session end is the machine's first of the UTC ISO week and of the UTC month, which counts active machines without an identifier. These four are allowed but not required, so a record of a released CLI that predates them still conforms, and a `device.id` that a released CLI sends is outside the vocabulary.
 
-`first-run:outcome` is the one event outside a session. It reports whether the first run of a command succeeded on a machine, with two business attributes: `command`, one of `init` and `serve`, and `success`, a boolean. Once a released CLI sends it, the event name and both command names stay in the vocabulary. Whether telemetry is sent at all, and the notice and opt-out that gate it, are the CLI's user-facing behaviour and are documented with the CLI.
+`first-run:outcome` is the one event outside a session. It reports whether the first run of a command succeeded on a machine, with two business attributes: `command`, one of `init` and `serve`, and `success`, a boolean, and the optional `ci` and `agent` of its run. Once a released CLI sends it, the event name and both command names stay in the vocabulary. Whether telemetry is sent at all, and the notice and opt-out that gate it, are the CLI's user-facing behaviour and are documented with the CLI.
 
 ## Versioning and compatibility
 

@@ -39,7 +39,7 @@ func authoredDomain() *arch.Builder {
     return arch.NewDomain("observability", "observability").
         Projects("/sites/telemetry.putnami.dev").
         Owns(arch.Concept("observability.cli-usage-aggregates", archproto.OwnershipModel,
-            "Daily anonymous CLI-usage aggregates; retention and bucketing are local authority.")).
+            "Anonymous CLI-usage counters; fixed ranges and counter bounds are local authority.")).
         Export(archproto.Export{
             ID:          "observability.usage-ingest.v1",
             Version:     1,

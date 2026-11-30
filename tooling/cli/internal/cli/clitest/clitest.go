@@ -49,6 +49,10 @@ import (
 // load, for a shell that exits at once.
 const PortableTaskDeadlineMs = scheduler.DefaultTimeoutMs
 
+// TelemetryOffEnv is the variable Main sets so that no CLI a test runs, in
+// process or as a child, records or sends usage telemetry.
+const TelemetryOffEnv = "DO_NOT_TRACK"
+
 // Main is the TestMain body of an e2e package. It drops a hosted run's
 // invocation broker before any test runs: the broker wins over every
 // authored route while answering 401 to a test archive, so a test that
@@ -58,6 +62,9 @@ func Main(m *testing.M) int {
 	AnswerRegistryTokenSeam()
 	// No test run reaches the user's machine process (CLI ADR 0116).
 	_ = os.Setenv(machineproc.Env, "off")
+	// No test run records or sends usage telemetry, nor prints its notice,
+	// unless the test turns telemetry on itself.
+	_ = os.Setenv(TelemetryOffEnv, "1")
 	_ = os.Unsetenv(extension.PrivatePutRegistryURLEnv)
 	// No test starts the host's CLI to resolve a registry credential.
 	extension.ResolveRegistryToken = func(string) (string, string) { return "", "" }

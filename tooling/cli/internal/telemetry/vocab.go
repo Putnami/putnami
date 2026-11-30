@@ -164,11 +164,14 @@ func (c *Client) ReportFirstRun(run FirstRun) bool {
 	if !c.claimFirstRun(run.Command) {
 		return false
 	}
+	runContext := c.runContext.orNone()
 	c.track(Event{
 		Name: cliusage.EventFirstRunOutcome,
 		Data: map[string]any{
 			cliusage.AttrCommand: run.Command,
 			cliusage.AttrSuccess: run.Success,
+			cliusage.AttrCI:      runContext.CI,
+			cliusage.AttrAgent:   runContext.Agent,
 		},
 	})
 	_ = c.Flush()

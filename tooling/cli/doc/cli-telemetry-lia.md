@@ -34,8 +34,8 @@ Each field maps to a concrete product question:
 | CI provider (`ci`) | Which CI systems the CLI must support and document, from a closed list of providers, `other` or `none` |
 | Coding agent (`agent`) | Which coding agents drive the CLI, so its output and guidance serve them, from a closed list of agents, `other` or `none` |
 | First run of the week and of the month | How many machines use the CLI each week and month, without an identifier |
-| CLI version, OS, and architecture | Whether a release or platform-specific regression needs attention |
-| First-run outcome (`init` or `serve`, and success) | Whether a new user's first workspace and first served application work, recorded once per command and machine |
+| CLI version, OS, and architecture | Whether a release or platform-specific regression needs attention; the receiver counts the version as its release number only |
+| First-run outcome (`init` or `serve`, and success) | Whether a new user's first workspace and first served application work, recorded once per command and machine; its `ci` and `agent` read the first runs of people apart from those of fresh CI and agent machines |
 
 The design excludes code, file paths, workspace/project names, configuration,
 command names that a user or another extension chose, environment values,

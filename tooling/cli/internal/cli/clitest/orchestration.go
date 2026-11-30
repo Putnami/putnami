@@ -110,8 +110,10 @@ func UnsetHostRunEnvironment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// No test run reaches the user's machine process (CLI ADR 0116).
+	// No test run reaches the user's machine process (CLI ADR 0116), nor
+	// sends usage telemetry.
 	t.Setenv(machineproc.Env, "off")
+	t.Setenv(TelemetryOffEnv, "1")
 }
 
 // RunCounts drives one invocation of the real CLI in the workspace at wsRoot

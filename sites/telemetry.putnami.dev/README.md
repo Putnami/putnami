@@ -41,17 +41,19 @@ attributes are closed values and fixed ranges only:
 | Counter | Fed by | Attributes |
 |---|---|---|
 | `cli.session.starts` | `session:start` | `ci`, `agent`, `interactive`, `projects` and `jobs` ranges |
-| `cli.commands` | each command of a `session:start` | `command`, `ci`, `agent`, `interactive` |
-| `cli.flags` | each flag a `session:start` sets | `flag`, `ci`, `agent`, `interactive` |
-| `cli.session.ends` | `session:end` | `ci`, `agent`, `interactive`, `outcome`, `duration` range, `firstOfWeek`, `firstOfMonth` |
-| `cli.platforms` | `session:end` | `cli.version`, `os`, `arch`, `firstOfWeek`, `firstOfMonth` |
-| `cli.first_runs` | `first-run:outcome` | `command` (`init` or `serve`), `success` |
+| `cli.commands` | each command of a `session:start` | `command`, `ci`, `agent` |
+| `cli.flags` | each flag a `session:start` sets | `flag`, `ci`, `agent` |
+| `cli.session.ends` | `session:end` | `ci`, `agent`, `interactive`, `outcome`, `duration` range |
+| `cli.active_machines` | a `session:end` whose `firstOfWeek` or `firstOfMonth` is `true` | `period` (`week` or `month`), `ci`, `agent`, `interactive` |
+| `cli.platforms` | `session:end` | `cli.version` as its release (`v1.2.3`, `v1.3.0-pre` for any prerelease or build, or `dev`), `os`, `arch` |
+| `cli.first_runs` | `first-run:outcome` | `command` (`init` or `serve`), `success`, `ci`, `agent` |
 
-Summing the session ends whose `firstOfWeek` or `firstOfMonth` is `true` counts
-active machines per UTC week or month. A record of a released CLI that predates
-`ci`, `agent` and the two booleans counts without them. Each counter keeps at
-most 2000 attribute sets; a further set adds to the one set
-`otel.metric.overflow=true`. The counters push through `go.putnami.dev/telemetry`
+Summing `cli.active_machines` over a UTC week or month, for its `period`,
+counts the machines active in it. A record of a released CLI that predates
+`ci`, `agent` and the two booleans counts without them. Each counter whose
+attributes are all closed values keeps up to 10,000 attribute sets, more than
+their combinations; `cli.platforms` keeps up to 2,000. A further set adds to the
+one set `otel.metric.overflow=true`. The counters push through `go.putnami.dev/telemetry`
 to the collector the platform names in `OTEL_EXPORTER_OTLP_ENDPOINT`; without
 it, nothing leaves the process. The workload declares no database and serves no
 read API ([ADR 0002](doc/adr/0002-the-receiver-counts-in-platform-metrics.md)).
