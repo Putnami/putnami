@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "transpile-reads-the-nearest-tsconfig",
+  "statement": "the transpile and the node-target check pass bun build no tsconfig, so each module builds under its nearest tsconfig.json; --tsconfig is an entry point and --tsconfig-override replaces nested and linked ones",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

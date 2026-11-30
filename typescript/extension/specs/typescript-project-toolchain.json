@@ -62,6 +62,10 @@
       "text": "A build graph built with the node target fails with typescript.bun_api_on_node when a module it reaches, its dependencies included, references the Bun global or imports bun or a bun: module outside a typeof Bun guard, and the diagnostic names each such module and the import chain from the entrypoint that reaches it. The build documentation lists the @putnami/* packages whose server exports load on Node, and that list is the one the same check computes."
     },
     {
+      "id": "tsconfig-is-configuration-not-an-entry",
+      "text": "The transpile step builds each module under the tsconfig.json that governs it, the nearest one Bun finds, a nested directory's and a linked dependency's included, and never takes a tsconfig as an entry point: the transpiled library output holds no module built from a tsconfig."
+    },
+    {
       "id": "library-output-has-no-lazy-chunk-loads",
       "text": "A library transpile whose JavaScript output loads a relative path through import.meta.require fails, with one diagnostic per loaded chunk that names the output file, the chunk and the source module whose require() produced it. An import.meta.require of a package, of a node: builtin or of a computed specifier, and the text of a source map, pass."
     },

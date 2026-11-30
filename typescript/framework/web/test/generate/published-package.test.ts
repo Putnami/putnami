@@ -97,8 +97,6 @@ function transpile(manifest: Manifest, outdir: string, target: 'bun' | 'browser'
       '--minify-identifiers',
       '--splitting',
       '--format=esm',
-      '--tsconfig',
-      join(packageRoot, 'tsconfig.json'),
       ...entries.map((entry) => join(packageRoot, entry)),
     ],
     { cwd: packageRoot, stdout: 'pipe', stderr: 'pipe', timeout: 110_000 },
@@ -240,6 +238,8 @@ describe('the published package', () => {
       const worker = published.bin?.[CLIENT_BUILD_BIN] ?? '';
       expect(worker).toBe('./bin/client-build.js');
       expect(existsSync(join(installed, worker))).toBe(true);
+      // Bun reads the tsconfig as configuration: no published module is built from it.
+      expect([...new Bun.Glob('**/tsconfig*.js').scanSync(installed)]).toEqual([]);
     },
   );
 });

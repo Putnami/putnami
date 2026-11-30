@@ -302,6 +302,13 @@ Plus every existing `bin` target, so published executables ship as `.js`.
 Entrypoints are ordered deterministically (export key, then condition, in byte
 order) because that ordering drives bun's chunk layout.
 
+**TSConfig**: the transpile step and the node-target check pass Bun no
+tsconfig. Bun reads the `tsconfig.json` nearest each module it builds, up the
+directory tree, so a nested directory and a linked dependency build under
+their own, and no module is built from a tsconfig. The transpile never reads a
+`tsconfig.app.json` or a `tsconfig.lib.json`: settings the transpile needs
+belong in `tsconfig.json`.
+
 #### Build graph partition
 
 Resolved entrypoints are partitioned by export condition and each partition is
@@ -364,7 +371,7 @@ diagnostic per chunk that names the output file, the chunk and the source
 module whose `require()` produced it:
 
 ```text
-Transpile emitted a lazy chunk load: tsconfig-js9j0sc9.js calls import.meta.require("./console.sink-fknm05eg.js"), the chunk of a require() of "console.sink" in the source. ...
+Transpile emitted a lazy chunk load: index-js9j0sc9.js calls import.meta.require("./console.sink-fknm05eg.js"), the chunk of a require() of "console.sink" in the source. ...
 ```
 
 Replace that `require()` with a static import. When the `require()` avoided
@@ -437,13 +444,6 @@ Every other framework package reaches a Bun API from its server exports:
 `@putnami/utils` reads and writes files with `Bun.file` and `Bun.write`, `@putnami/application`
 imports `bun`, and `@putnami/spectest` imports `bun:test`. A node build that
 imports one of them fails.
-
-**TSConfig resolution** (in order):
-
-1. `tsconfig.app.json` in project
-2. `tsconfig.lib.json` in project
-3. `tsconfig.json` in project
-4. `tsconfig.json` in workspace root
 
 Output is written to `output/lib/`.
 
@@ -584,6 +584,13 @@ TSC is called with:
 - `--types bun --lib ESNext,DOM`
 
 Source files are discovered from `src/` and `bin/` directories (excluding `.d.ts` and test files).
+
+**TSConfig resolution** (in order), for the types phase and the type-check:
+
+1. `tsconfig.app.json` in project
+2. `tsconfig.lib.json` in project
+3. `tsconfig.json` in project
+4. `tsconfig.json` in the project's parent directory
 
 When the project has a tsconfig, tsc runs with a temporary config that extends it and includes only `src/`, `bin/` and `.gen/`, without test files; `putnami test` type-checks those (see [Test](./03-test.md#type-check)). That config lives in the task's cache directory, never in the project, because a project directory can hold another task's declared output, such as a generated client's `src/`, which the client's own `client-generate` writes. It resolves as it would from the project directory: its paths are absolute, `${configDir}` in the extends chain means the project directory, and type roots are the chain's own or the `node_modules/@types` directories of the project and its ancestors. A `tsconfig.types.*.json` an earlier release left in the project is removed.
 

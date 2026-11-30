@@ -614,12 +614,8 @@ func TestRunTranspile_NoBrowserConditionKeepsSingleInvocation(t *testing.T) {
 		t.Fatalf("expected exactly 1 bun build invocation, got %d: %v", len(*calls), *calls)
 	}
 
-	want := buildTranspileArgs(dir, outDir, params, []string{"./src/index.ts"}, []string{"react"}, "")
+	want := buildTranspileArgs(dir, outDir, params, []string{"./src/index.ts"}, []string{"react"})
 	got := (*calls)[0]
-	// tsconfig resolution depends on the temp dir layout; compare ignoring it.
-	if idx := indexOfArg(got, "--tsconfig"); idx >= 0 {
-		got = append(append([]string{}, got[:idx]...), got[idx+2:]...)
-	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("single-graph args changed:\n got %v\nwant %v", got, want)
 	}
@@ -679,7 +675,7 @@ func TestRunTranspile_ServerGraphFailureStopsBeforeBrowserGraph(t *testing.T) {
 // ---- buildTranspileArgs ----
 
 func TestBuildTranspileArgs_Defaults(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, nil)
 	if args[0] != "build" {
 		t.Errorf("expected first arg 'build', got %q", args[0])
 	}
@@ -696,7 +692,7 @@ func TestBuildTranspileArgs_Defaults(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_WithExternals(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, []string{"react", "express"}, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, []string{"react", "express"})
 	externCount := 0
 	for _, a := range args {
 		if a == "--external" {
@@ -709,7 +705,7 @@ func TestBuildTranspileArgs_WithExternals(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_CustomTarget(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{Target: "node"}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{Target: "node"}, []string{"src/index.ts"}, nil)
 	found := false
 	for i, a := range args {
 		if a == "--target" && i+1 < len(args) && args[i+1] == "node" {
@@ -722,7 +718,7 @@ func TestBuildTranspileArgs_CustomTarget(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_Sourcemap(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{Sourcemap: "external"}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{Sourcemap: "external"}, []string{"src/index.ts"}, nil)
 	found := false
 	for _, a := range args {
 		if a == "--sourcemap=external" {
@@ -735,7 +731,7 @@ func TestBuildTranspileArgs_Sourcemap(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_SourcemapNone(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{Sourcemap: "none"}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{Sourcemap: "none"}, []string{"src/index.ts"}, nil)
 	for _, a := range args {
 		if strings.Contains(a, "sourcemap") {
 			t.Errorf("sourcemap=none should not add --sourcemap flag, found %q", a)
@@ -744,7 +740,7 @@ func TestBuildTranspileArgs_SourcemapNone(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_Minify(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{Minify: true}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{Minify: true}, []string{"src/index.ts"}, nil)
 	foundSyntax, foundWhitespace, foundIdentifiers := false, false, false
 	for _, a := range args {
 		switch a {
@@ -765,7 +761,7 @@ func TestBuildTranspileArgs_Minify(t *testing.T) {
 }
 
 func TestBuildTranspileArgs_Splitting(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{Splitting: true}, []string{"src/index.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{Splitting: true}, []string{"src/index.ts"}, nil)
 	foundSplit, foundFormat := false, false
 	for _, a := range args {
 		if a == "--splitting" {
@@ -780,21 +776,17 @@ func TestBuildTranspileArgs_Splitting(t *testing.T) {
 	}
 }
 
-func TestBuildTranspileArgs_WithTsconfig(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, nil, "/proj/tsconfig.json")
-	found := false
-	for i, a := range args {
-		if a == "--tsconfig" && i+1 < len(args) && args[i+1] == "/proj/tsconfig.json" {
-			found = true
+func TestBuildTranspileArgs_PassesNoTsconfig(t *testing.T) {
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts"}, nil)
+	for _, a := range args {
+		if strings.HasPrefix(a, "--tsconfig") || strings.HasSuffix(a, ".json") {
+			t.Errorf("bun reads each module's nearest tsconfig itself; got argument %q in %v", a, args)
 		}
-	}
-	if !found {
-		t.Error("expected --tsconfig /proj/tsconfig.json")
 	}
 }
 
 func TestBuildTranspileArgs_MultipleEntrypoints(t *testing.T) {
-	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts", "src/serve.ts"}, nil, "")
+	args := buildTranspileArgs("/proj", "/out", TranspileParams{}, []string{"src/index.ts", "src/serve.ts"}, nil)
 	// Last two args should be the entrypoints (joined with projectPath)
 	last2 := args[len(args)-2:]
 	sort.Strings(last2)
@@ -809,7 +801,7 @@ func TestBuildTranspileArgs_AllOptions(t *testing.T) {
 		Sourcemap: "inline",
 		Minify:    true,
 		Splitting: true,
-	}, []string{"src/index.ts"}, []string{"react"}, "/proj/tsconfig.json")
+	}, []string{"src/index.ts"}, []string{"react"})
 
 	checks := map[string]bool{
 		"--minify-syntax":      false,
@@ -843,7 +835,7 @@ func TestRunTranspile_CleansStaleOutputBeforeBuilding(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"test","exports":{".":{"default":"./src/index.ts"}}}`), 0644)
 	outDir := filepath.Join(dir, "lib")
 	os.MkdirAll(outDir, 0755)
-	stale := filepath.Join(outDir, "tsconfig-stalehash.js")
+	stale := filepath.Join(outDir, "index-stalehash.js")
 	os.WriteFile(stale, []byte("// stale chunk from a previous build"), 0644)
 
 	captureTranspileInvocations(t, nil)
@@ -891,8 +883,8 @@ func TestRunTranspile_FailsOnImportMetaRequireOfALocalChunk(t *testing.T) {
 	dir := writeSingleEntryProject(t)
 	outDir := filepath.Join(dir, "lib")
 	mockTranspileOutput(t, map[string]string{
-		"src/index.js":             `export * from "../tsconfig-js9j0sc9.js";`,
-		"tsconfig-js9j0sc9.js":     `var a=()=>{const{ConsoleSink:x}=import.meta.require("./console.sink-fknm05eg.js");const{JsonSink:y}=import.meta.require('./json.sink-reqpfvhc.js');return import.meta.require("./console.sink-fknm05eg.js")};`,
+		"src/index.js":             `export * from "../index-js9j0sc9.js";`,
+		"index-js9j0sc9.js":        `var a=()=>{const{ConsoleSink:x}=import.meta.require("./console.sink-fknm05eg.js");const{JsonSink:y}=import.meta.require('./json.sink-reqpfvhc.js');return import.meta.require("./console.sink-fknm05eg.js")};`,
 		"console.sink-fknm05eg.js": `export class ConsoleSink{}`,
 		"json.sink-reqpfvhc.js":    `export class JsonSink{}`,
 	})
@@ -912,7 +904,7 @@ func TestRunTranspile_FailsOnImportMetaRequireOfALocalChunk(t *testing.T) {
 		{"./json.sink-reqpfvhc.js", `"json.sink"`},
 	} {
 		msg := errors[i]
-		for _, part := range []string{"tsconfig-js9j0sc9.js", want.chunk, want.module, "static import"} {
+		for _, part := range []string{"index-js9j0sc9.js", want.chunk, want.module, "static import"} {
 			if !strings.Contains(msg, part) {
 				t.Errorf("error %d does not name %q: %s", i, part, msg)
 			}
@@ -925,10 +917,10 @@ func TestRunTranspile_AcceptsOutputWithoutLocalChunkRequire(t *testing.T) {
 	dir := writeSingleEntryProject(t)
 	outDir := filepath.Join(dir, "lib")
 	mockTranspileOutput(t, map[string]string{
-		"src/index.js":         `import {a} from "../tsconfig-js9j0sc9.js"; export {a};`,
-		"tsconfig-js9j0sc9.js": `export const a=()=>[import.meta.require("node:fs"),import.meta.require("react"),import.meta.require(name)];`,
+		"src/index.js":      `import {a} from "../index-js9j0sc9.js"; export {a};`,
+		"index-js9j0sc9.js": `export const a=()=>[import.meta.require("node:fs"),import.meta.require("react"),import.meta.require(name)];`,
 		// A source map quotes the original source; it is never loaded.
-		"tsconfig-js9j0sc9.js.map": `{"sourcesContent":["import.meta.require(\"./x-abc.js\")"]}`,
+		"index-js9j0sc9.js.map": `{"sourcesContent":["import.meta.require(\"./x-abc.js\")"]}`,
 	})
 
 	files, errors, err := RunTranspile("bun", dir, outDir, TranspileParams{Target: "bun", Splitting: true, Sourcemap: "external"})

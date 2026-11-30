@@ -28,7 +28,7 @@ var browserConditions = map[string]bool{
 }
 
 // buildTranspileArgs builds the bun build args for transpilation.
-func buildTranspileArgs(projectPath, outputPath string, params TranspileParams, entrypoints, externals []string, tsconfig string) []string {
+func buildTranspileArgs(projectPath, outputPath string, params TranspileParams, entrypoints, externals []string) []string {
 	args := []string{"build"}
 	for _, ext := range externals {
 		args = append(args, "--external", ext)
@@ -62,9 +62,11 @@ func buildTranspileArgs(projectPath, outputPath string, params TranspileParams, 
 	if params.Splitting {
 		args = append(args, "--splitting", "--format=esm")
 	}
-	if tsconfig != "" {
-		args = append(args, "--tsconfig", tsconfig)
-	}
+	// No tsconfig argument: bun reads the tsconfig.json nearest each module it
+	// builds, so a nested project or a linked dependency builds under its own.
+	// bun build has no --tsconfig flag (it takes the path as an entry point and
+	// emits a tsconfig.js module), and --tsconfig-override replaces the
+	// tsconfig of every directory, a dependency's paths included.
 	if params.MetafilePath != "" {
 		args = append(args, "--metafile-md="+params.MetafilePath)
 	}
@@ -98,7 +100,7 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 	}
 
 	// The output dir must hold exactly this build's files. Bun emits
-	// content-hashed shared chunks (tsconfig-<hash>.js); when a chunk's content
+	// content-hashed shared chunks (index-<hash>.js); when a chunk's content
 	// changes the hash changes and the previous file is never overwritten, so
 	// lib/ accumulates stale chunks across rebuilds. npm packaging copies lib/
 	// wholesale, which made the staged tarball depend on the machine's rebuild
@@ -112,8 +114,6 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 		return nil, nil, fmt.Errorf("creating transpile output %s: %w", outputPath, err)
 	}
 
-	tsconfig := project.ResolveTsConfig(projectPath, filepath.Dir(projectPath))
-
 	for _, graph := range plan.graphs() {
 		graphParams := params
 		if graph.browser {
@@ -124,7 +124,7 @@ func RunTranspile(bunBin, projectPath, outputPath string, params TranspileParams
 			// single filename would silently overwrite the server report.
 			graphParams.MetafilePath = filepath.Join(outputPath, "metafile."+graph.name+".md")
 		}
-		args := buildTranspileArgs(projectPath, outputPath, graphParams, graph.entrypoints, externals, tsconfig)
+		args := buildTranspileArgs(projectPath, outputPath, graphParams, graph.entrypoints, externals)
 
 		result, err := execRunFunc(bunBin, args, exec.Dir(projectPath), exec.Env(toolchain.BunEnv(nil)), exec.Timeout(5*time.Minute))
 		if err != nil {

@@ -94,6 +94,8 @@ describe('the transpiled package', () => {
       const modules = [...new Bun.Glob('**/*.js').scanSync(packageDir)];
       // A shared chunk at the package root, as the published tarball holds one.
       expect(modules.some((file) => !file.includes('/'))).toBe(true);
+      // Bun reads the tsconfig as configuration: no published module is built from it.
+      expect(modules.filter((file) => /(^|\/)tsconfig[^/]*\.js$/.test(file))).toEqual([]);
       for (const file of modules) {
         const code = readFileSync(join(packageDir, file), 'utf8');
         expect(code).not.toContain('readTemplateSource');

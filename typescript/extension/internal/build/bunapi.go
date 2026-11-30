@@ -18,7 +18,6 @@ import (
 
 	pexec "go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/procstat"
-	"go.putnami.dev/typescript/extension/internal/project"
 	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
 
@@ -145,7 +144,6 @@ func readNodeGraph(bunBin, projectPath string, entrypoints []string) (*nodeGraph
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	metafile := filepath.Join(dir, "metafile.json")
-	tsconfig := project.ResolveTsConfig(projectPath, filepath.Dir(projectPath))
 	// `bun` and `bun:` imports stay external so the metafile records them;
 	// bun bundles a named import of `bun` for no other target than bun.
 	externals := []string{"bun", "bun:*"}
@@ -153,9 +151,6 @@ func readNodeGraph(bunBin, projectPath string, entrypoints []string) (*nodeGraph
 		args := []string{"build", "--target", "node", "--outdir", filepath.Join(dir, "out"), "--root", projectPath, "--env=disable", "--metafile=" + metafile}
 		for _, external := range externals {
 			args = append(args, "--external", external)
-		}
-		if tsconfig != "" {
-			args = append(args, "--tsconfig", tsconfig)
 		}
 		for _, entrypoint := range entrypoints {
 			args = append(args, filepath.Join(projectPath, entrypoint))

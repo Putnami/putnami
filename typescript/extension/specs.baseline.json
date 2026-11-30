@@ -72,6 +72,7 @@
     "typescript/typescript-project-toolchain#tsc-key-follows-what-tsc-reads",
     "typescript/typescript-project-toolchain#tsc-output-restores-at-outdir",
     "typescript/typescript-project-toolchain#tsc-project-does-not-package",
+    "typescript/typescript-project-toolchain#tsconfig-is-configuration-not-an-entry",
     "typescript/typescript-project-toolchain#upgrade-installs-with-the-package-manager",
     "typescript/typescript-project-toolchain#upgrade-reports-unresolved-packages",
     "typescript/typescript-project-toolchain#upgrade-table-shows-source-revision",

@@ -183,6 +183,20 @@
           }
         },
         {
+          "id": "tsconfig-is-configuration-not-an-entry",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-transpiled-library-holds-no-module-built-from-its-tsconfig",
+              "each-transpiled-module-builds-under-its-nearest-tsconfig"
+            ]
+          }
+        },
+        {
           "id": "library-output-has-no-lazy-chunk-loads",
           "stage": "coded",
           "evidenceKinds": [
