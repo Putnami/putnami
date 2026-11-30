@@ -77,7 +77,16 @@ svc, _ := inject.Resolve[*MyService](ctx, myToken)
 ```
 
 The scope's container is created on its first resolution; an unused scope
-finalizes and closes as a no-op.
+finalizes and closes as a no-op. `scope.Has(token)` and
+`inject.InScope(ctx, token)` ask whether a provider is visible without
+creating the scope's container:
+
+```go
+if inject.InScope(ctx, myToken) {
+    svc, _ := inject.Resolve[*MyService](ctx, myToken)
+    _ = svc
+}
+```
 
 Or run within a managed scope that closes automatically:
 

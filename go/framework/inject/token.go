@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 )
 
 // Token identifies a dependency in the container. Tokens are used to register
@@ -137,8 +138,22 @@ func qualifiedName(t reflect.Type) string {
 
 // --- classToken implementation ---
 
+// classKeys and typeNames cache what a token key is built from, per type: a key
+// is a pure function of its token, building it allocates, and the container
+// reads a key on every resolution and Has. Both are bounded by the number of
+// types used as tokens.
+var (
+	classKeys sync.Map // reflect.Type -> "type:" + qualifiedName
+	typeNames sync.Map // reflect.Type -> qualifiedName
+)
+
 func (t classToken) Key() string {
-	return "type:" + qualifiedName(t.typ)
+	if key, ok := classKeys.Load(t.typ); ok {
+		return key.(string) //nolint:errcheck // the map holds strings only
+	}
+	key := "type:" + qualifiedName(t.typ)
+	classKeys.Store(t.typ, key)
+	return key
 }
 
 func (t classToken) Name() string {
@@ -147,8 +162,15 @@ func (t classToken) Name() string {
 
 // --- namedToken implementation ---
 
+// Key caches the type's qualified name only: a name can be built at run time,
+// and a cache keyed by it would grow without bound.
 func (t namedToken) Key() string {
-	return "named:" + t.name + ":" + qualifiedName(t.typ)
+	name, ok := typeNames.Load(t.typ)
+	if !ok {
+		name = qualifiedName(t.typ)
+		typeNames.Store(t.typ, name)
+	}
+	return "named:" + t.name + ":" + name.(string) //nolint:errcheck // the map holds strings only
 }
 
 func (t namedToken) Name() string {

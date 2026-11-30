@@ -539,3 +539,45 @@ func TestUnitOfWork_NoScope_ByPassesUnitOfWork(t *testing.T) {
 		t.Fatal("expected no unit of work without an active scope")
 	}
 }
+
+// TestUnitOfWork_AbsentCostsNoScope pins the query path of an application that
+// enables no unit of work: looking for one in a request scope creates no DI
+// container, so a request that looks costs what a request that does not look
+// costs, and a second lookup allocates nothing.
+func TestUnitOfWork_AbsentCostsNoScope(t *testing.T) {
+	cc := inject.NewContainerContext("app")
+	if err := cc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cc.Close() }()
+
+	request := func(lookup bool) {
+		scope, err := cc.CreateScope()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := scope.Context(context.Background())
+		if lookup && (InUnitOfWork(ctx) || unitOfWorkFromContext(ctx) != nil) {
+			t.Fatal("found a unit of work with none registered")
+		}
+		if err := scope.Finalize(ctx, nil); err != nil {
+			t.Fatalf("finalize a scope nothing resolved from: %v", err)
+		}
+		_ = scope.Close()
+	}
+	without := testing.AllocsPerRun(100, func() { request(false) })
+	with := testing.AllocsPerRun(100, func() { request(true) })
+	if with != without {
+		t.Errorf("a request that looks for an absent unit of work allocates %v objects, one that does not %v", with, without)
+	}
+
+	scope, err := cc.CreateScope()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = scope.Close() }()
+	ctx := scope.Context(context.Background())
+	if allocs := testing.AllocsPerRun(100, func() { unitOfWorkFromContext(ctx) }); allocs != 0 {
+		t.Errorf("looking for an absent unit of work allocates %v objects, want 0", allocs)
+	}
+}

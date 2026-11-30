@@ -88,9 +88,15 @@ func (s *DetachedScope) List(filter FilterOptions) ([]any, error) {
 	return s.materialize().List(filter)
 }
 
-// Has returns true if a provider exists.
+// Has returns true if a provider exists. It creates no container: a scope
+// nothing resolved from yet holds no provider of its own, so it sees what its
+// parent shows a child.
 func (s *DetachedScope) Has(token Token) bool {
-	return s.materialize().Has(token)
+	if c := s.container.Load(); c != nil {
+		return c.Has(token)
+	}
+	provider, _ := s.parent.findProvider(token, true)
+	return provider != nil
 }
 
 // Close closes the detached scope and releases resources.

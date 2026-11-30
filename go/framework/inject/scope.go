@@ -22,6 +22,15 @@ func ScopeFrom(ctx context.Context) *Container {
 	return scope.materialize()
 }
 
+// InScope reports whether the scope attached to ctx sees a provider for token,
+// whatever its lifetime: a scoped provider, or a public singleton of a parent.
+// Unlike ScopeFrom(ctx).Has(token), it creates no container for a scope
+// nothing resolved from yet. It reports false when no scope is active.
+func InScope(ctx context.Context, token Token) bool {
+	scope, ok := ctx.Value(scopeKey{}).(*DetachedScope)
+	return ok && scope.Has(token)
+}
+
 // Resolve is a convenience function that resolves a typed dependency
 // from the current scope in the context. This is the primary way to
 // access scoped dependencies in request handlers.

@@ -86,6 +86,9 @@ type UnitOfWork struct {
 	rollbackCause string
 }
 
+// unitOfWorkToken is the DI token of the request-scoped unit of work.
+var unitOfWorkToken = inject.TokenOf[*UnitOfWork]()
+
 // newUnitOfWork builds an empty unit of work. timeout bounds each
 // commit/rollback operation (zero disables the bound).
 func newUnitOfWork(timeout time.Duration) *UnitOfWork {
@@ -100,8 +103,7 @@ func InUnitOfWork(ctx context.Context) bool {
 	if isAutocommit(ctx) {
 		return false
 	}
-	scope := inject.ScopeFrom(ctx)
-	return scope != nil && scope.Has(inject.TokenOf[*UnitOfWork]())
+	return inject.InScope(ctx, unitOfWorkToken)
 }
 
 // unitOfWorkFromContext returns the request-scoped UnitOfWork bound in ctx's DI
@@ -115,15 +117,12 @@ func unitOfWorkFromContext(ctx context.Context) *UnitOfWork {
 	if isAutocommit(ctx) {
 		return nil
 	}
-	scope := inject.ScopeFrom(ctx)
-	if scope == nil {
+	// Most applications enable no unit of work: answer that without creating
+	// the request's DI container.
+	if !inject.InScope(ctx, unitOfWorkToken) {
 		return nil
 	}
-	token := inject.TokenOf[*UnitOfWork]()
-	if !scope.Has(token) {
-		return nil
-	}
-	value, err := scope.Get(token)
+	value, err := inject.ScopeFrom(ctx).Get(unitOfWorkToken)
 	if err != nil {
 		return nil
 	}

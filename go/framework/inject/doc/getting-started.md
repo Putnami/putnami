@@ -213,6 +213,21 @@ val, err := scope.Get(token)
 A detached scope creates its container on the first resolution, through the
 scope or through a context it is attached to. A scope nothing resolves from
 costs one small allocation, and its `Finalize` and `Close` do nothing.
+`scope.Has(token)` creates no container: until something resolves from the
+scope, it answers from the parent, as the scope's container would.
+`inject.InScope(ctx, token)` asks the same of the scope attached to a context,
+and is false when the context carries none. Use it to check for an optional
+scoped dependency on a hot path:
+
+```go
+if inject.InScope(ctx, auditToken) {
+    audit, err := inject.Resolve[*Audit](ctx, auditToken)
+    if err != nil {
+        return err
+    }
+    audit.Record("read")
+}
+```
 
 ### Context-Based Resolution
 
