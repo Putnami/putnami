@@ -110,10 +110,8 @@ func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int 
 // slowTerminalFixture is the fixture whose tasks wait, then write the size of
 // their controlling terminal to their report: a job reads the run's terminal
 // as it would read a person's. The test binary reads the size
-// (writeTerminalSize), and only reads it. A job that is not interactive runs
-// in a process group of its own, in the background of the run's terminal,
-// where a command that sets the terminal's attributes is stopped by SIGTTOU:
-// `stty size` does where stty is uutils coreutils, as on Ubuntu 26.04.
+// (writeTerminalSize), and only reads it, so the fixture proves the size
+// alone: setting the terminal from a job is jobcontrol_linux_test.go's.
 func slowTerminalFixture(t *testing.T, wait string) string {
 	t.Helper()
 	exe, err := os.Executable()

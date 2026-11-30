@@ -61,6 +61,9 @@ refuses every result that depends on something the key does not describe:
   cannot run the task at all, such as a race detector run without a C
   compiler
   ([ADR 0013 of `@putnami/go`](../../../../go/extension/doc/adr/0013-the-race-detector-runs-on-the-packages-a-change-touches.md)).
+- **A job ended by job control** (`job-control-stopped`). The run ended it
+  because one of its processes was stopped in the background of the run's
+  terminal, which the key does not describe.
 - **A canceled or skipped result.** Only status `failed` is recorded; a skip
   has its own caching rule (`isCacheableResult`).
 - **A wrapper bail-out.** A job that failed before its own logic ran (an

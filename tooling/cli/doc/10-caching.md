@@ -857,7 +857,7 @@ because both used to surprise:
   ([ADR 0134](adr/0134-a-run-fails-on-the-findings-of-the-projects-it-selected.md)).
 
 **What is never recorded.** A verdict is recorded only when the cache key
-explains it, so these seven are always re-executed:
+explains it, so these are always re-executed:
 
 - a **timeout** — a deadline depends on host load, not on the key (the result
   carries a structural `TimedOut` marker; the message is never matched). The
@@ -872,6 +872,11 @@ explains it, so these seven are always re-executed:
   `error.code` `host-unsupported` on its result event. The host is not in the
   key, so the next run executes the task again and passes once the host gains
   what it lacked;
+- a job **ended by job control** — on Linux, the run ended the job because one
+  of its processes was stopped in the background of the run's terminal, with
+  `error.code` `job-control-stopped` (see
+  [A Job and the Run's Terminal](04-job-execution.md#a-job-and-the-runs-terminal)).
+  The terminal is not in the key;
 - a **canceled** task — the session was cut short;
 - a **skipped** task — it has its own caching rule above;
 - a **wrapper bail-out** that never reached the job's own logic (no `meta`

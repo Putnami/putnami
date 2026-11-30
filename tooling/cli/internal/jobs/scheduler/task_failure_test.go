@@ -952,6 +952,21 @@ func TestBypassedSuccessForgetsWhileBypassedFailureRecordsNothing(t *testing.T) 
 	}
 }
 
+// TestAJobEndedByJobControlRecordsNoFailure keeps the failure of a job the run
+// ended because job control stopped it out of the failure cache: it depends on
+// the run's terminal, which the key does not describe.
+func TestAJobEndedByJobControlRecordsNoFailure(t *testing.T) {
+	job := declaredJob("build~a", "task-a", &extension.TaskDeclaration{})
+	failed := &JobResult{Status: "failed", Events: []RawJobEvent{metaEvent()}}
+	if !recordableFailure(job, failed) {
+		t.Fatal("the failure under test is not recordable")
+	}
+	failed.Error = &JobError{Code: jobControlStopCode, Message: "stopped"}
+	if recordableFailure(job, failed) {
+		t.Error("a job ended by job control would record its failure for replay")
+	}
+}
+
 // TestAHostedRunRecordsNoFailure keeps a hosted run's failures out of the
 // failure cache: the run installs offline, which the key of a task that does
 // not declare the offline signal does not describe.

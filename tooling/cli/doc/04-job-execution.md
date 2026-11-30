@@ -855,6 +855,38 @@ carries it. See [ADR 0075](adr/0075-an-interactive-command-knows-the-directory-i
 `userScope` is run state, like `selection`: nothing derived from it reaches a
 cache key or a session record.
 
+### A Job and the Run's Terminal
+
+A job that is not interactive runs in the background of the run's terminal:
+its process group is not the terminal's foreground group, whether the run is
+in a worker of the machine process or in its own process. There the kernel
+stops a process that changes the terminal's settings, or writes to it with
+`tostop` set, with SIGTTOU, and one that reads it with SIGTTIN, and nothing
+would resume it.
+
+On Linux, on amd64 and arm64, the runner starts such a job with SIGTTOU and
+SIGTTIN ignored, and its processes inherit that, through a shell too:
+
+- a change of the terminal's settings and a write go through, so a job can
+  leave the person's terminal changed, as the same command would in a shell;
+- a read of the terminal fails with EIO, so a job that waits for input fails
+  instead of waiting for good.
+
+A process that gives the signals back their default action, as Node and Bun
+do for every process they spawn, can still be stopped. On Linux the runner
+looks for the job's stopped processes once a second while the run has a
+terminal; one found stopped twice in a row ends the job (SIGTERM, then
+SIGCONT, then SIGKILL 5 seconds later), and the job fails with the process,
+the signal and what to do: keep the command from using the terminal, by
+redirecting its standard input from `/dev/null` and leaving the terminal's
+settings alone. That failure, error code `job-control-stopped`, is never
+recorded in the failure cache: it depends on the run's terminal.
+
+An interactive job is not concerned: it shares the CLI's process group, in
+the terminal's foreground, with the CLI's own signal dispositions. On macOS and
+other systems the runner does neither, and a job stopped this way still holds
+the run.
+
 ### Process Teardown
 
 A job that is not interactive runs as the root of its own process tree: a

@@ -446,6 +446,10 @@
         "A task with history is granted its ceiling raised to the CPUs running ceilings leave free; one with none the whole capacity. A weight scales occupancy before the critical-path lift.",
         "auto and max run one worker per CPU of capacity, eco half, and a serve step adds one."
       ]
+    },
+    {
+      "id": "a-background-job-is-never-held-by-its-terminal",
+      "text": "On Linux, a job that is not interactive starts with SIGTTOU and SIGTTIN ignored, so it sets the attributes of the run's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the job restores them and job control stops it anyway, the run finds it within two seconds, ends the job and fails it with the process, its signal and what to do. An interactive job starts with the CLI's own dispositions, in its foreground group."
     }
   ],
   "decisions": [

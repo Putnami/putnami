@@ -209,6 +209,12 @@ func (s *Scheduler) recordExecutedOutcome(job *ScheduledJob, result *JobResult, 
 	}
 }
 
+// jobControlStopCode marks the failure of a job the run ended because job
+// control stopped one of its processes in the background of the run's
+// terminal (jobstop_linux.go). It describes the terminal the run had, which
+// the key does not.
+const jobControlStopCode = "job-control-stopped"
+
 // recordableFailure applies the correctness carve-outs: only a failure the
 // task's own logic produced, and never one a deadline produced.
 func recordableFailure(job *ScheduledJob, result *JobResult) bool {
@@ -245,6 +251,11 @@ func recordableFailure(job *ScheduledJob, result *JobResult) bool {
 	// A host-unsupported verdict describes the host, such as a missing C
 	// compiler or platform port, and the key describes none of it.
 	if result.Error != nil && result.Error.Code == extensionproto.HostUnsupportedFailureCode {
+		return false
+	}
+	// A job ended because job control stopped it failed for the terminal the
+	// run had: the same inputs without a terminal pass.
+	if result.Error != nil && result.Error.Code == jobControlStopCode {
 		return false
 	}
 	// A source-bound task reads files its key leaves out on purpose, tests and

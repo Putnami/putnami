@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-background-job-is-never-stopped-by-its-terminal",
+  "statement": "on Linux a job that is not interactive starts with SIGTTOU and SIGTTIN ignored, and a run ends a job whose process job control stops anyway, naming it; an interactive job keeps the CLI's own dispositions and foreground group",
+  "settled": "2026-11-30",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

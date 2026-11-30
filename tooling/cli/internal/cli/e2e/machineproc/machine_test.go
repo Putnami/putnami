@@ -52,6 +52,11 @@ func TestMain(m *testing.M) {
 			}))
 		}
 	}
+	if len(os.Args) > 1 {
+		if role, ok := testRoles[os.Args[1]]; ok {
+			os.Exit(role(os.Args[2:]))
+		}
+	}
 	if len(os.Args) == 3 && os.Args[1] == terminalSizeArg {
 		os.Exit(writeTerminalSize(os.Args[2]))
 	}

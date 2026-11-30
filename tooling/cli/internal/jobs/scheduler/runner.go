@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	cache "go.putnami.dev/protocol/cache"
@@ -736,7 +737,9 @@ func runJob(
 	// Timestamp immediately before Start so this includes the fork/exec boundary,
 	// while excluding context construction and output-directory preparation.
 	spawnedAt := time.Now()
-	if err := inv.startJob(job, tree.Start); err != nil {
+	// The job runs in the background of the run's terminal: job control must
+	// not stop it (startOutsideJobControl).
+	if err := inv.startJob(job, func() error { return startOutsideJobControl(tree.Start) }); err != nil {
 		_ = stdoutWriter.Close()
 		_ = stderrWriter.Close()
 		if missingWorkingDir(inv.cwd) {
@@ -753,6 +756,16 @@ func runJob(
 	// before it returns (stopProcessGroup below); on Windows, closing also ends
 	// every process the job left behind.
 	defer func() { _ = tree.Close() }()
+	// A process of the job that job control stopped in the background of the
+	// run's terminal would hold the run for good: the watch ends the job, and
+	// the result says which process stopped, by which signal.
+	var stoppedByJobControl atomic.Pointer[stoppedProcess]
+	unwatch := watchJobControlStops(tree.ID(), func(p stoppedProcess) {
+		stoppedByJobControl.Store(&p)
+		endStoppedGroup(tree.ID())
+		go forceKillProcessGroupAfter(waitDone, tree, processGroupKillDelay)
+	})
+	defer unwatch()
 	_ = stdoutWriter.Close()
 	_ = stderrWriter.Close()
 	serveStepStarted(ctx, tree.ID(), onEvent)
@@ -798,6 +811,7 @@ func runJob(
 	// and the output directory are prepared).
 	waitErr := <-waitCh
 	spawnWall := time.Since(spawnedAt)
+	unwatch()
 
 	// Once the root exited, the rest of the job's group is asked to exit. A
 	// descendant that still holds the job's stdout or stderr after
@@ -842,6 +856,11 @@ func runJob(
 	if ps := cmd.ProcessState; ps != nil {
 		result.Execution = captureExecution(ps, spawnWall, job.CPUBudget)
 		result.CPUTime = result.Execution.CPUTime()
+	}
+
+	if p := stoppedByJobControl.Load(); p != nil {
+		result.Status = "failed"
+		result.Error = &JobError{Code: jobControlStopCode, Message: p.message()}
 	}
 
 	if waitErr != nil {

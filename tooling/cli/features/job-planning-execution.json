@@ -1681,6 +1681,22 @@
             "the-worker-count-follows-the-cpu-capacity"
           ]
         }
+      },
+      {
+        "id": "a-background-job-is-never-held-by-its-terminal",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-job-that-sets-the-terminal-ends-in-a-worker-and-in-its-own-process",
+            "a-job-that-reads-the-terminal-gets-eio",
+            "a-process-stopped-by-job-control-is-reported-and-ended",
+            "an-interactive-job-keeps-the-cli-dispositions"
+          ]
+        }
       }
     ]
   }

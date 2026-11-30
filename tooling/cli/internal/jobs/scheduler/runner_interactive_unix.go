@@ -42,7 +42,11 @@ func runInteractive(cmd *exec.Cmd, startJob func(start func() error) error) (for
 	// start on (interactiveHold).
 	hold := holdInteractive(func() { _ = cmd.Process.Kill() })
 	defer hold.release()
-	if err := startJob(func() error { return hold.start(cmd.Start) }); err != nil {
+	// It starts with this process's own signal dispositions: never while a
+	// job that is not interactive starts with the job-control signals ignored.
+	if err := startJob(func() error {
+		return startInTheForeground(func() error { return hold.start(cmd.Start) })
+	}); err != nil {
 		return false, err
 	}
 	procstat.Started(procstat.Job, cmd.Args)

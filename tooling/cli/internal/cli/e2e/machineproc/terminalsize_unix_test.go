@@ -14,10 +14,9 @@ import (
 const terminalSizeArg = "__terminal-size"
 
 // writeTerminalSize writes the size of the process's controlling terminal to
-// path, and returns the process's exit code. It only reads the terminal: a
-// job runs in a process group of its own, in the background of the run's
-// terminal, where a command that also sets the terminal's attributes, as the
-// stty of uutils coreutils does for `stty size`, is stopped by SIGTTOU.
+// path, and returns the process's exit code. It only reads the terminal's
+// size, unlike the stty of uutils coreutils, which also sets its attributes
+// for `stty size`.
 func writeTerminalSize(path string) int {
 	tty, err := os.Open("/dev/tty")
 	if err != nil {
