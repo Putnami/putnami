@@ -112,7 +112,10 @@ bytes with the same contract and tools.
 Run `putnami deps install` before generation. The generator resolves Biome from
 the client project and the directories above it, which reach the workspace's
 Biome, then from where `@putnami/client` is installed; no formatter on `PATH` is
-required. `@putnami/client` declares no Biome dependency, so an application that
+required. It runs the native binary Biome's own launcher would run for the
+host, its platform and C library, directly, two calls per generated file (format, then lint),
+and falls back to the launcher when `BIOME_BINARY` is set or no such binary
+is installed: the bytes are the same either way. `@putnami/client` declares no Biome dependency, so an application that
 uses a generated client installs no formatter: the workspace provides the Biome
 its lint runs, as a devDependency the TypeScript extension adds for projects
 that lint with Biome. Package lookup only considers installed files. Missing

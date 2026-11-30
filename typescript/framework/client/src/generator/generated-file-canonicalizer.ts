@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { joinPath } from '@putnami/utils';
@@ -51,16 +51,16 @@ export function canonicalizeGeneratedFiles(
   const canonicalProjectRoot = realpathSync(resolvedProjectRoot);
   const canonicalOutputDir = resolve(canonicalProjectRoot, relative(resolvedProjectRoot, resolve(outputDir)));
   const configPath = resolveBiomeConfig(canonicalProjectRoot);
-  const biomeCli = resolveBiomeCli(canonicalProjectRoot);
+  const biome = biomeCommand(resolveBiomeCli(canonicalProjectRoot), process.env);
 
   return files.map((file) => {
     const finalPath = resolve(canonicalOutputDir, file.path);
     const configRoot = dirname(configPath);
     const stdinPath = relative(configRoot, finalPath).replaceAll('\\', '/');
-    const formatted = runBiome(biomeCli, configPath, configRoot, file.path, stdinPath, file.content, 'format', [
+    const formatted = runBiome(biome, configPath, configRoot, file.path, stdinPath, file.content, 'format', [
       '--write',
     ]);
-    const linted = runBiome(biomeCli, configPath, configRoot, file.path, stdinPath, formatted, 'lint', [
+    const linted = runBiome(biome, configPath, configRoot, file.path, stdinPath, formatted, 'lint', [
       '--write',
       '--unsafe',
     ]);
@@ -103,6 +103,68 @@ function resolveInstalledBiomeCli(requireFrom: ReturnType<typeof createRequire>)
   return undefined;
 }
 
+/**
+ * The native binary of each platform, as Biome's own launcher (`bin/biome`)
+ * names it. The launcher is a Node script that detects the C library, then
+ * spawns this binary: running the binary directly spares, per call, the runtime
+ * that runs the launcher and the shell and `ldd` it starts, three processes, with
+ * the same arguments and input, so the same bytes.
+ */
+const BIOME_NATIVE_BINARIES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  win32: { x64: '@biomejs/cli-win32-x64/biome.exe', arm64: '@biomejs/cli-win32-arm64/biome.exe' },
+  darwin: { x64: '@biomejs/cli-darwin-x64/biome', arm64: '@biomejs/cli-darwin-arm64/biome' },
+  linux: { x64: '@biomejs/cli-linux-x64/biome', arm64: '@biomejs/cli-linux-arm64/biome' },
+  'linux-musl': { x64: '@biomejs/cli-linux-x64-musl/biome', arm64: '@biomejs/cli-linux-arm64-musl/biome' },
+};
+
+/**
+ * The command that runs Biome: the native binary its launcher would run, when
+ * that binary resolves from the launcher and is executable; otherwise the
+ * launcher itself under this runtime, which decides as before. `BIOME_BINARY`
+ * keeps the launcher, which honours it. On Linux the C library is told apart
+ * as the launcher does, once per process instead of once per call.
+ */
+export function biomeCommand(
+  biomeCli: string,
+  environment: ProcessEnvironment,
+  platform: string = process.platform,
+  arch: string = process.arch,
+  musl: () => boolean | undefined = isMusl,
+): string[] {
+  const launcher = [process.execPath, biomeCli];
+  if (environment['BIOME_BINARY']) return launcher;
+  const libc = platform === 'linux' ? musl() : false;
+  // A host whose C library cannot be told leaves the choice to the launcher.
+  if (libc === undefined) return launcher;
+  const name = BIOME_NATIVE_BINARIES[libc ? 'linux-musl' : platform]?.[arch];
+  if (!name) return launcher;
+  try {
+    const binary = createRequire(biomeCli).resolve(name);
+    if (platform !== 'win32') accessSync(binary, constants.X_OK);
+    return [binary];
+  } catch {
+    return launcher;
+  }
+}
+
+let muslHost: boolean | null | undefined;
+
+/**
+ * Whether this Linux host runs musl, read as Biome's launcher reads it: from
+ * the output of `ldd --version`, its standard output when it succeeds and its
+ * error output when it fails, as musl's ldd does. Undefined when `ldd` cannot
+ * run.
+ */
+function isMusl(): boolean | undefined {
+  if (muslHost === undefined) {
+    const ldd = spawnSync('ldd', ['--version'], { encoding: 'utf8' });
+    const output = ldd.status === 0 ? ldd.stdout : ldd.stderr;
+    // No ldd to run: undefined, and the launcher decides.
+    muslHost = ldd.error ? null : typeof output === 'string' && output.includes('musl');
+  }
+  return muslHost ?? undefined;
+}
+
 /** Apply the scheduler's CPU budget exactly as the TypeScript lint extension does. */
 export function resolveBiomeEnvironment(environment: ProcessEnvironment): ProcessEnvironment {
   if (environment.RAYON_NUM_THREADS !== undefined) return environment;
@@ -142,7 +204,7 @@ function findWorkspaceRoot(start: string): string | undefined {
 }
 
 function runBiome(
-  biomeCli: string,
+  biome: readonly string[],
   configPath: string,
   configRoot: string,
   relativePath: string,
@@ -152,9 +214,10 @@ function runBiome(
   writeArgs: string[],
 ): string {
   const sourceBytes = Buffer.byteLength(source);
+  const [command, ...launcher] = biome as [string, ...string[]];
   const result = spawnSync(
-    process.execPath,
-    [biomeCli, phase, ...writeArgs, `--config-path=${configPath}`, `--stdin-file-path=${stdinPath}`],
+    command,
+    [...launcher, phase, ...writeArgs, `--config-path=${configPath}`, `--stdin-file-path=${stdinPath}`],
     {
       cwd: configRoot,
       encoding: 'utf8',

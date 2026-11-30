@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
+  biomeCommand,
   canonicalizeGeneratedFiles,
   resolveBiomeCli,
   resolveBiomeEnvironment,
@@ -167,5 +168,52 @@ describe('canonicalizeGeneratedFiles', () => {
     expect(generated[0].content).toContain("const values: string[] = ['one'];");
     expect(generated[0].content).toContain('x'.repeat(128 * 1024));
     expect(canonicalizeGeneratedFiles(root, join(root, 'clients/ts'), generated)).toEqual(generated);
+  });
+});
+
+describe('biomeCommand', () => {
+  /** A Biome launcher with the native binaries of `platforms` installed beside it, as a package manager lays them out. */
+  function installBiome(platforms: Record<string, string>, executable = true): string {
+    const root = setupProject({});
+    const launcher = join(root, 'node_modules/@biomejs/biome/bin/biome');
+    mkdirSync(dirname(launcher), { recursive: true });
+    writeFileSync(launcher, '// launcher fixture\n');
+    writeFileSync(join(root, 'node_modules/@biomejs/biome/package.json'), JSON.stringify({ name: '@biomejs/biome' }));
+    for (const [pkg, file] of Object.entries(platforms)) {
+      const binary = join(root, 'node_modules/@biomejs', pkg, file);
+      mkdirSync(dirname(binary), { recursive: true });
+      writeFileSync(
+        join(root, 'node_modules/@biomejs', pkg, 'package.json'),
+        JSON.stringify({ name: `@biomejs/${pkg}` }),
+      );
+      writeFileSync(binary, '');
+      chmodSync(binary, executable ? 0o755 : 0o644);
+    }
+    return launcher;
+  }
+
+  const both = { 'cli-linux-x64': 'biome', 'cli-linux-x64-musl': 'biome' };
+
+  test("runs the native binary the launcher would pick, by the host's C library", () => {
+    const launcher = installBiome(both);
+    const root = launcher.slice(0, launcher.indexOf('/node_modules/'));
+    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => false)).toEqual([
+      join(root, 'node_modules/@biomejs/cli-linux-x64/biome'),
+    ]);
+    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => true)).toEqual([
+      join(root, 'node_modules/@biomejs/cli-linux-x64-musl/biome'),
+    ]);
+  });
+
+  test('keeps the launcher when BIOME_BINARY is set, the C library cannot be told, or no executable native binary resolves', () => {
+    const launcher = installBiome(both);
+    const viaLauncher = [process.execPath, launcher];
+    expect(biomeCommand(launcher, { BIOME_BINARY: '/opt/biome' }, 'linux', 'x64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, {}, 'linux', 'riscv64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, {}, 'darwin', 'arm64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, {}, 'sunos', 'x64', () => false)).toEqual(viaLauncher);
+    expect(biomeCommand(launcher, {}, 'linux', 'x64', () => undefined)).toEqual(viaLauncher);
+    const notExecutable = installBiome(both, false);
+    expect(biomeCommand(notExecutable, {}, 'linux', 'x64', () => false)).toEqual([process.execPath, notExecutable]);
   });
 });
