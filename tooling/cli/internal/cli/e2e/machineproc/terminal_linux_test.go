@@ -3,6 +3,7 @@ package machineproc_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -109,17 +110,20 @@ func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int 
 // slowTerminalFixture is the fixture whose tasks wait, then write the size of
 // their controlling terminal to their report: a job reads the run's terminal
 // as it would read a person's. The test binary reads the size
-// (writeTerminalSize): `stty size` sets the terminal's attributes where stty
-// is uutils coreutils, as on Ubuntu 26.04, and a job, which runs in the
-// background of the terminal, is then stopped for good.
+// (writeTerminalSize), and only reads it. A job that is not interactive runs
+// in a process group of its own, in the background of the run's terminal,
+// where a command that sets the terminal's attributes is stopped by SIGTTOU:
+// `stty size` does where stty is uutils coreutils, as on Ubuntu 26.04.
 func slowTerminalFixture(t *testing.T, wait string) string {
 	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.ContainsAny(exe, `'"\`) {
-		t.Fatalf("the test binary's path %q cannot be quoted in the task command", exe)
+	// The command quotes the path for the shell, then for the manifest.
+	command, err := json.Marshal(`sleep ` + wait + `; '` + strings.ReplaceAll(exe, `'`, `'\''`) + `' ` + terminalSizeArg + ` "$1"`)
+	if err != nil {
+		t.Fatal(err)
 	}
 	root := clitest.WritingCountsFixture(t, 1)
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
@@ -129,7 +133,7 @@ func slowTerminalFixture(t *testing.T, wait string) string {
 		t.Fatal(err)
 	}
 	slow := strings.ReplaceAll(string(manifest), `printf '%s\\n' \"$0\" \u003e \"$1\"`,
-		`sleep `+wait+`; '`+exe+`' `+terminalSizeArg+` \"$1\"`)
+		string(command[1:len(command)-1]))
 	if slow == string(manifest) {
 		t.Fatalf("the fixture's task command was not found in %s", manifest)
 	}
@@ -182,7 +186,7 @@ func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T)
 			t.Fatalf("exit %d at the terminal\n%s", got, term.output())
 		}
 	case <-time.After(2 * time.Minute):
-		t.Fatalf("the run did not end: %s", stuckRun(worker, root, term.output()))
+		reportStuckRun(t, worker, root, term.output())
 	}
 	out := term.output()
 	if strings.Contains(out, "running it again") {

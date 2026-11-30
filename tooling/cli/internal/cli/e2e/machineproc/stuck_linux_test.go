@@ -9,45 +9,97 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"testing"
+	"time"
 
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
 
-// stuckRun describes, on one line, what a run at a terminal that did not end
-// was doing: the supervisor's workers, every process under the worker that
-// took the run, with its state, its wait channel and the foreground group of
-// its terminal, the reports the jobs wrote, the client's goroutines that
-// wait in the CLI, and the end of what the terminal showed. A reporter that
-// keeps only the first line of a failure keeps all of it.
-func stuckRun(worker int, root string, terminalOutput string) string {
-	var b strings.Builder
-	if r, err := machineproc.Query("status"); err != nil {
-		fmt.Fprintf(&b, "supervisor: %v", err)
-	} else {
+// lineLimit bounds each line the failure reports: test2json splits the
+// output of a test at 1024 bytes, and the CLI reporter keeps the first part
+// of each located line, the one that carries its file and line.
+const lineLimit = 900
+
+// reportStuckRun fails t with what a run at a terminal that did not end was
+// doing, one bounded line per fact, each under its own location: the
+// supervisor's workers, every process under the worker that took the run,
+// with its state, its wait channel and whether it is in the foreground of its
+// terminal, the reports the jobs wrote, the client's goroutines that wait in
+// the CLI, and the end of what the terminal showed.
+func reportStuckRun(t *testing.T, worker int, root string, terminalOutput string) {
+	t.Helper()
+	t.Errorf("the run did not end; %s", workers())
+	for _, line := range packLines("processes under worker "+strconv.Itoa(worker)+":", processTree(worker)) {
+		t.Error(line)
+	}
+	var reports []string
+	paths, _ := filepath.Glob(filepath.Join(root, ".putnami", "out", "apps", "p000", "*", "report.txt"))
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		entry := fmt.Sprintf("%s=%q", filepath.Base(filepath.Dir(path)), strings.TrimSpace(string(data)))
+		if err != nil {
+			entry += fmt.Sprintf("(%v)", err)
+		}
+		reports = append(reports, entry)
+	}
+	for _, line := range packLines(fmt.Sprintf("%d reports:", len(paths)), reports) {
+		t.Error(line)
+	}
+	for _, line := range packLines("client goroutines:", cliGoroutines()) {
+		t.Error(line)
+	}
+	t.Errorf("the terminal ends with %q", tail(stripEscapes(terminalOutput), lineLimit/2))
+	t.FailNow()
+}
+
+// workers describes the supervisor's workers, or why the supervisor did not
+// answer within five seconds: a stuck supervisor does not stop the report.
+func workers() string {
+	answer := make(chan string, 1)
+	go func() {
+		r, err := machineproc.Query("status")
+		if err != nil {
+			answer <- fmt.Sprintf("supervisor: %v", err)
+			return
+		}
+		var b strings.Builder
 		b.WriteString("workers:")
 		for _, w := range r.Status.Workers {
 			fmt.Fprintf(&b, " [pid %d busy %t runs %d]", w.PID, w.Busy, w.Runs)
 		}
+		answer <- b.String()
+	}()
+	select {
+	case s := <-answer:
+		return tail(s, lineLimit-100)
+	case <-time.After(5 * time.Second):
+		return "the supervisor did not answer its status in 5s"
 	}
-	fmt.Fprintf(&b, "; processes under worker %d: %s", worker, strings.Join(processTree(worker), " "))
-	reports, _ := filepath.Glob(filepath.Join(root, ".putnami", "out", "apps", "p000", "*", "report.txt"))
-	fmt.Fprintf(&b, "; reports:")
-	for _, report := range reports {
-		data, err := os.ReadFile(report)
-		fmt.Fprintf(&b, " %s=%q", filepath.Base(filepath.Dir(report)), strings.TrimSpace(string(data)))
-		if err != nil {
-			fmt.Fprintf(&b, "(%v)", err)
-		}
-	}
-	fmt.Fprintf(&b, "; client goroutines: %s", strings.Join(cliGoroutines(), " | "))
-	fmt.Fprintf(&b, "; terminal ends with %q", tail(stripEscapes(terminalOutput), 1500))
-	return b.String()
 }
 
-// processTree lists pid and its descendants as pid(comm) state, wait
-// channel, process group, session, terminal and the terminal's foreground
-// group: a job stopped by its terminal shows state T and a foreground group
-// that is not its own.
+// packLines joins entries after head into lines under lineLimit, each entry
+// whole unless it alone is longer.
+func packLines(head string, entries []string) []string {
+	if len(entries) == 0 {
+		return []string{head + " none"}
+	}
+	var lines []string
+	line := head
+	for _, entry := range entries {
+		entry = tail(entry, lineLimit-len(head)-1)
+		if len(line)+1+len(entry) > lineLimit {
+			lines = append(lines, line)
+			line = head
+		}
+		line += " " + entry
+	}
+	return append(lines, line)
+}
+
+// processTree lists pid and its descendants, each as pid, command, state,
+// wait channel and fg or bg, whether its process group is the foreground
+// group of its terminal: a job stopped by its terminal shows state T, wait
+// channel do_signal_stop, and bg.
 func processTree(root int) []string {
 	children := map[int][]int{}
 	entries, _ := os.ReadDir("/proc")
@@ -61,25 +113,33 @@ func processTree(root int) []string {
 		}
 	}
 	var out []string
-	var walk func(pid, depth int)
-	walk = func(pid, depth int) {
+	seen := map[int]bool{}
+	var walk func(pid int)
+	walk = func(pid int) {
+		if seen[pid] {
+			return
+		}
+		seen[pid] = true
 		st, ok := readStat(pid)
 		if !ok {
-			out = append(out, fmt.Sprintf("%d(gone)", pid))
+			out = append(out, fmt.Sprintf("%d gone", pid))
 			return
 		}
 		wchan, _ := os.ReadFile(fmt.Sprintf("/proc/%d/wchan", pid))
-		cmdline, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
-		args := strings.TrimSpace(strings.ReplaceAll(string(cmdline), "\x00", " "))
-		out = append(out, fmt.Sprintf("%s%d(%s %q) state %s wchan %s pgrp %d sid %d tty %d tpgid %d",
-			strings.Repeat(">", depth), pid, st.comm, tail(args, 120), st.state, string(wchan), st.pgrp, st.session, st.tty, st.tpgid))
+		ground := "bg"
+		if st.tpgid == st.pgrp {
+			ground = "fg"
+		} else if st.tty == 0 {
+			ground = "no-tty"
+		}
+		out = append(out, fmt.Sprintf("[%d<%d %s %s %s %s]", pid, st.ppid, st.comm, st.state, string(wchan), ground))
 		kids := children[pid]
 		sort.Ints(kids)
 		for _, kid := range kids {
-			walk(kid, depth+1)
+			walk(kid)
 		}
 	}
-	walk(root, 0)
+	walk(root)
 	return out
 }
 
@@ -124,7 +184,7 @@ func cliGoroutines() []string {
 	var out []string
 	for _, g := range strings.Split(string(buf), "\n\n") {
 		lines := strings.Split(g, "\n")
-		if len(lines) == 0 || !strings.HasPrefix(lines[0], "goroutine ") || strings.Contains(g, "stuckRun") {
+		if len(lines) == 0 || !strings.HasPrefix(lines[0], "goroutine ") || strings.Contains(g, "cliGoroutines") {
 			continue
 		}
 		state := lines[0]
