@@ -59,7 +59,7 @@ and a boolean, at most once per command and machine, and only on a machine
 whose notice was shown after it existed.
 
 No identifier leaves the machine. Active machines are counted from two
-booleans the CLI computes from the week and month of its last recording run,
+booleans the CLI computes from the week and month of its last session end,
 which it keeps locally; a device identifier an earlier version stored is
 removed. The receiver keeps no event and no database: it adds each event to
 counters whose attributes are closed values and fixed ranges, and keeps a

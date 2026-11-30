@@ -45,6 +45,7 @@ attributes are closed values and fixed ranges only:
 | `cli.flags` | each flag a `session:start` sets | `flag`, `ci`, `agent`, `interactive` |
 | `cli.session.ends` | `session:end` | `ci`, `agent`, `interactive`, `outcome`, `duration` range, `firstOfWeek`, `firstOfMonth` |
 | `cli.platforms` | `session:end` | `cli.version`, `os`, `arch`, `firstOfWeek`, `firstOfMonth` |
+| `cli.first_runs` | `first-run:outcome` | `command` (`init` or `serve`), `success` |
 
 Summing the session ends whose `firstOfWeek` or `firstOfMonth` is `true` counts
 active machines per UTC week or month. A record of a released CLI that predates

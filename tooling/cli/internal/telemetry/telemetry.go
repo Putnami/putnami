@@ -3,8 +3,8 @@
 // No PII and no identifier is collected. Events are recorded to a local JSONL
 // buffer file in the user's home directory. The first run that records on a
 // machine prints a one-line notice on stderr, whether stderr is a terminal or
-// not. A session end says whether its run is the machine's first recording run
-// of the UTC ISO week and of the UTC month, from markers kept in the local
+// not. A session end says whether it is the machine's first session end of the
+// UTC ISO week and of the UTC month, from markers kept in the local
 // configuration, so the receiver counts active machines without an identifier.
 // Each event carries the CI provider and the coding agent the run detected.
 //

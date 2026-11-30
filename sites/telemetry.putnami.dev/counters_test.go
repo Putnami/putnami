@@ -412,3 +412,42 @@ func TestTheApplicationComposesNoDatabase(t *testing.T) {
 		t.Errorf("the aggregation package is still present: %v", err)
 	}
 }
+
+func TestAFirstRunOutcomeFoldsByCommandAndOutcome(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "first-runs-are-read-by-outcome", "a-first-run-outcome-folds-by-command-and-outcome")
+	counters, reader := testCounters(t)
+	firstRun := func(command string, success bool) map[string]telemetry.AnyValue {
+		return map[string]telemetry.AnyValue{
+			cliusage.AttrEventName:  telemetry.StringVal(cliusage.EventFirstRunOutcome),
+			cliusage.AttrCLIVersion: telemetry.StringVal("v1.2.3"),
+			cliusage.AttrOS:         telemetry.StringVal("linux"),
+			cliusage.AttrArch:       telemetry.StringVal("amd64"),
+			cliusage.AttrCommand:    telemetry.StringVal(command),
+			cliusage.AttrSuccess:    telemetry.BoolVal(success),
+		}
+	}
+	accept(t, counters, cliLogs(t,
+		firstRun(cliusage.FirstRunCommands[0], true),
+		firstRun(cliusage.FirstRunCommands[1], false),
+		firstRun(cliusage.FirstRunCommands[1], true),
+		firstRun(cliusage.FirstRunCommands[1], true),
+	), nil)
+
+	got := points(t, reader, MetricFirstRuns)
+	want := map[string]int64{
+		"command=init,success=true":   1,
+		"command=serve,success=false": 1,
+		"command=serve,success=true":  2,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%s = %v, want %v", MetricFirstRuns, got, want)
+	}
+	for key, value := range want {
+		if got[key] != value {
+			t.Errorf("%s{%s} = %d, want %d", MetricFirstRuns, key, got[key], value)
+		}
+	}
+	if ends := points(t, reader, MetricSessionEnds); len(ends) != 0 {
+		t.Errorf("a first run added to %s: %v", MetricSessionEnds, ends)
+	}
+}

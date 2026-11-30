@@ -44,10 +44,9 @@ const (
 	AttrCI    = "ci"
 	AttrAgent = "agent"
 
-	// AttrFirstOfWeek and AttrFirstOfMonth say whether a session end belongs
-	// to the machine's first recording run of the UTC ISO week and of the UTC
-	// month. Counting the session ends that say so counts active machines
-	// without an identifier.
+	// AttrFirstOfWeek and AttrFirstOfMonth say whether a session end is the
+	// machine's first of the UTC ISO week and of the UTC month. Counting the
+	// session ends that say so counts active machines without an identifier.
 	AttrFirstOfWeek  = "firstOfWeek"
 	AttrFirstOfMonth = "firstOfMonth"
 

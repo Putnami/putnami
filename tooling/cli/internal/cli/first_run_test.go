@@ -17,9 +17,11 @@ import (
 )
 
 // armedTelemetryHome points the telemetry client at a temp home where
-// telemetry is on, the notice was shown, and both first runs are armed.
+// telemetry is on, the notice was shown, and both first runs are armed. The
+// run is attended, so it keeps its events in the local buffer.
 func armedTelemetryHome(t *testing.T) {
 	t.Helper()
+	attendedTelemetryRun(t)
 	home := hometest.Temp(t)
 	cfg := `{"enabled":true,"noticeShownAt":"2026-01-01T00:00:00Z","firstRunsPending":["init","serve"]}`
 	if err := os.WriteFile(filepath.Join(home, ".putnami-telemetry.json"), []byte(cfg), 0o600); err != nil {

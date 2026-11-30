@@ -40,6 +40,9 @@ const (
 	MetricSessionEnds = "cli.session.ends"
 	// MetricPlatforms counts session ends by CLI version, OS and architecture.
 	MetricPlatforms = "cli.platforms"
+	// MetricFirstRuns counts the first-run outcomes of init and serve by
+	// command and success.
+	MetricFirstRuns = "cli.first_runs"
 )
 
 // Counter attribute keys besides the cliusage attribute keys they reuse.
@@ -107,6 +110,7 @@ type cliCounters struct {
 	flags         *boundedCounter
 	sessionEnds   *boundedCounter
 	platforms     *boundedCounter
+	firstRuns     *boundedCounter
 }
 
 // newCLICounters creates the counters on meter.
@@ -122,6 +126,7 @@ func newCLICounters(meter metric.Meter) (*cliCounters, error) {
 		{&counters.flags, MetricFlags, "Flags CLI session starts set"},
 		{&counters.sessionEnds, MetricSessionEnds, "CLI session ends by run context, outcome, duration and first run of the UTC week and month"},
 		{&counters.platforms, MetricPlatforms, "CLI session ends by CLI version, OS and architecture"},
+		{&counters.firstRuns, MetricFirstRuns, "First runs of init and serve on a machine by command and success"},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithDescription(c.description))
 		if err != nil {
@@ -195,6 +200,14 @@ func (c *cliCounters) add(ctx context.Context, record telemetry.LogRecord) {
 			}
 		}
 		c.platforms.add(ctx, with(firstRuns, platform...)...)
+	case cliusage.EventFirstRunOutcome:
+		// A first run is counted by its command and its outcome only: the
+		// envelope belongs to the session counters.
+		command, hasCommand := stringAttr(attrs, cliusage.AttrCommand)
+		success, hasSuccess := boolAttr(attrs, cliusage.AttrSuccess)
+		if hasCommand && hasSuccess {
+			c.firstRuns.add(ctx, attribute.String(attrCommand, command), attribute.Bool(cliusage.AttrSuccess, success))
+		}
 	}
 }
 

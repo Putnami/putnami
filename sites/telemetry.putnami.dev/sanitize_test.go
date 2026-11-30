@@ -129,7 +129,7 @@ func TestSanitizeKeepsAFirstRunOutcome(t *testing.T) {
 		SeverityText:   "info",
 		Attributes: telemetry.SortAttrs([]telemetry.KeyValue{
 			telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventFirstRunOutcome)),
-			telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+			telemetry.Attr("device.id", telemetry.StringVal("0123456789abcdef0123456789abcdef")),
 			telemetry.Attr(cliusage.AttrCLIVersion, telemetry.StringVal("v1.2.3")),
 			telemetry.Attr(cliusage.AttrOS, telemetry.StringVal("linux")),
 			telemetry.Attr(cliusage.AttrArch, telemetry.StringVal("amd64")),
@@ -148,7 +148,7 @@ func TestSanitizeKeepsAFirstRunOutcome(t *testing.T) {
 			t.Fatalf("a session attribute crossed onto a first-run outcome: %+v", kept)
 		}
 	}
-	if len(kept.Attributes) != 7 {
+	if len(kept.Attributes) != 6 {
 		t.Fatalf("first-run outcome kept %d attributes, want the envelope and command and success: %+v", len(kept.Attributes), kept)
 	}
 }
