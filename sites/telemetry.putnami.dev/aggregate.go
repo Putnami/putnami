@@ -123,9 +123,9 @@ func (e *aggregateEndpoint) middlewares() []phttp.Middleware {
 // guard would also run on POST /v1/logs — turning the anonymous ingest route
 // into an authenticated one and letting an anonymous client drive JWKS fetches.
 func onRoute(route string, mw phttp.Middleware) phttp.Middleware {
-	return func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.Route != route {
-			return next()
+			return next(ctx)
 		}
 		return mw(ctx, next)
 	}
@@ -133,7 +133,7 @@ func onRoute(route string, mw phttp.Middleware) phttp.Middleware {
 
 // denyAll rejects every request it sees. It is the unconfigured-auth posture.
 func denyAll() phttp.Middleware {
-	return func(*phttp.Context, func() *phttp.Response) *phttp.Response {
+	return func(*phttp.Context, phttp.Handler) *phttp.Response {
 		return phttp.Unauthorized()
 	}
 }

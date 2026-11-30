@@ -104,9 +104,9 @@ bytes, err := resp.BodyBytes()
 Middleware wraps handlers with pre/post logic:
 
 ```go
-func MyMiddleware(ctx *http.Context, next func() *http.Response) *http.Response {
+func MyMiddleware(ctx *http.Context, next http.Handler) *http.Response {
     // Pre-processing
-    resp := next()
+    resp := next(ctx)
     // Post-processing
     return resp
 }
@@ -115,14 +115,14 @@ func MyMiddleware(ctx *http.Context, next func() *http.Response) *http.Response 
 handler := http.Chain(mw1, mw2, mw3)(finalHandler)
 ```
 
-Middleware can short-circuit by returning without calling `next()`:
+Middleware can short-circuit by returning without calling `next(ctx)`:
 
 ```go
-func AuthMiddleware(ctx *http.Context, next func() *http.Response) *http.Response {
+func AuthMiddleware(ctx *http.Context, next http.Handler) *http.Response {
     if ctx.Header("Authorization") == "" {
         return http.Unauthorized()
     }
-    return next()
+    return next(ctx)
 }
 ```
 

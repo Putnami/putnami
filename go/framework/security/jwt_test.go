@@ -43,7 +43,7 @@ func TestJWT_Valid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")
@@ -66,7 +66,7 @@ func TestJWT_Expired(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for expired token")
@@ -83,7 +83,7 @@ func TestJWT_BadSignature(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for bad signature")
@@ -106,7 +106,7 @@ func TestJWT_EmptySecretFailsClosed(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil: empty secret must fail closed, not accept forged tokens")
@@ -120,7 +120,7 @@ func TestJWT_MalformedToken(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer not.a.valid.token")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for malformed token")
@@ -133,7 +133,7 @@ func TestJWT_NoAuthHeader(t *testing.T) {
 	req := httptest.NewRequest("POST", "/v1/traces", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil when no auth header")
@@ -152,7 +152,7 @@ func TestJWT_NoExpClaimRejectedByDefault(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — a token without exp must be rejected by default")
@@ -171,7 +171,7 @@ func TestJWT_NoExpClaimAllowed(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set when AllowMissingExpiration is true")
@@ -194,7 +194,7 @@ func TestJWT_AudienceValid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for matching audience")
@@ -214,7 +214,7 @@ func TestJWT_AudienceMismatch(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for mismatched audience")
@@ -234,7 +234,7 @@ func TestJWT_IssuerValid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for matching issuer")
@@ -254,7 +254,7 @@ func TestJWT_IssuerMismatch(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for mismatched issuer")
@@ -277,7 +277,7 @@ func TestJWT_ClaimsMapped(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")

@@ -133,11 +133,11 @@ const fakeGatewayValidToken = "good"
 func fakeGatewayServer(t *testing.T) string {
 	t.Helper()
 	server := phttp.NewServerPlugin(phttp.ServerConfig{Port: 0})
-	server.Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	server.Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.Request.Header.Get("Authorization") != "Bearer "+fakeGatewayValidToken {
 			return phttp.Unauthorized()
 		}
-		return next()
+		return next(ctx)
 	})
 	apiPlugin := papi.New(server, papi.WithClientService(papi.ClientServiceOptions{
 		Service: clientcontract.Service{ID: "db-gateway", Audience: "db-gateway"},

@@ -14,7 +14,7 @@ import (
 func Recovery() Middleware {
 	log := logger.Default().Named("http.recovery")
 
-	return func(ctx *Context, next func() *Response) (resp *Response) {
+	return func(ctx *Context, next Handler) (resp *Response) {
 		defer func() {
 			if r := recover(); r != nil {
 				bugErr := errors.Bug(fmt.Errorf("panic: %v", r))
@@ -29,6 +29,6 @@ func Recovery() Middleware {
 				resp = InternalError("Internal Server Error")
 			}
 		}()
-		return next()
+		return next(ctx)
 	}
 }

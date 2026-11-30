@@ -12,12 +12,12 @@ func TestCache_SetsCacheControlHeader(t *testing.T) {
 	ctx := NewContext(w, req)
 
 	nextCalled := false
-	resp := mw(ctx, func() *Response {
+	resp := mw(ctx, func(*Context) *Response {
 		nextCalled = true
 		return JSON("ok")
 	})
 	if !nextCalled {
-		t.Fatal("expected next() to be called")
+		t.Fatal("expected next to be called")
 	}
 	if resp.Status != 200 {
 		t.Errorf("status = %d, want 200", resp.Status)

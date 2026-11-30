@@ -408,7 +408,7 @@ func TestInboundHTTPContextAutomaticallyForwardsEnabledUserAndRequestIdentity(t 
 	inboundRequest.Header.Set("Authorization", "Bearer inbound-user")
 	inboundRequest.Header.Set("X-Request-ID", "request-42")
 	inbound := phttp.NewContext(httptest.NewRecorder(), inboundRequest)
-	phttp.RequestID()(inbound, func() *phttp.Response { return nil })
+	phttp.RequestID()(inbound, func(*phttp.Context) *phttp.Response { return nil })
 	output, err := Call[struct {
 		Value string `json:"value"`
 	}](inbound.Context(), bound, &Request{Path: "/items"}, operation)

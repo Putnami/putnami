@@ -19,7 +19,7 @@ func TestRateLimit_Concurrent(t *testing.T) {
 		StopCh:   stopCh,
 	})
 
-	next := func() *Response { return JSON("ok") }
+	next := func(*Context) *Response { return JSON("ok") }
 
 	const goroutines = 50
 	const requestsPerGoroutine = 20
@@ -65,7 +65,7 @@ func TestRateLimit_ConcurrentDifferentKeys(t *testing.T) {
 		StopCh: stopCh,
 	})
 
-	next := func() *Response { return JSON("ok") }
+	next := func(*Context) *Response { return JSON("ok") }
 
 	const goroutines = 30
 	var wg sync.WaitGroup

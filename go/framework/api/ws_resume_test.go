@@ -220,14 +220,14 @@ func TestWebSocketProvider_RunsTheSecurityChainAgainOnEveryContinuation(t *testi
 		plugin.Register(Endpoint("GET", "/watch").
 			Returns(StreamOf[wsEvent]()).
 			Client(ClientOperationOptions{Resume: true}).
-			Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+			Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 				mu.Lock()
 				allowed := accepted[ctx.Request.Header.Get("Authorization")]
 				mu.Unlock()
 				if !allowed {
 					return phttp.ErrorResponse(perrors.Unauthorized("service credential is no longer valid"))
 				}
-				return next()
+				return next(ctx)
 			}).
 			Handle(ServerStream(countingWatch)))
 	}})

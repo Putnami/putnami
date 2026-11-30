@@ -141,7 +141,7 @@ func RateLimit(opts RateLimitOptions) Middleware {
 		go rl.startCleanup(opts.StopCh)
 	}
 
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		count, expiresAt := rl.allow(opts.KeyFunc(ctx), opts.StopCh == nil)
 
 		remaining := opts.Max - count
@@ -165,7 +165,7 @@ func RateLimit(opts RateLimitOptions) Middleware {
 			return resp
 		}
 
-		return next()
+		return next(ctx)
 	}
 }
 

@@ -46,7 +46,7 @@ func TestAnOptionalRuleServesARequestThatPresentsNoCredential(t *testing.T) {
 	for name, ctx := range requests {
 		t.Run(name, func(t *testing.T) {
 			served := false
-			response := Middleware(rule)(ctx, func() *phttp.Response {
+			response := Middleware(rule)(ctx, func(*phttp.Context) *phttp.Response {
 				served = true
 				return phttp.JSON("public")
 			})
@@ -73,7 +73,7 @@ func TestAnOptionalRuleStillAuthorizesAnAuthenticatedCaller(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := optionalRequest("Bearer resolved")
 			ctx.User = tc.user
-			response := Middleware(rule)(ctx, func() *phttp.Response { return phttp.JSON("private") })
+			response := Middleware(rule)(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("private") })
 			if response.Status != tc.status {
 				t.Fatalf("status = %d, want %d", response.Status, tc.status)
 			}
@@ -85,7 +85,7 @@ func TestAnOptionalRuleRefusesACredentialThatResolvedNoIdentity(t *testing.T) {
 	spectest.Proves(t, "go/authentication-authorization", "optional-authentication",
 		"an-optional-rule-refuses-a-credential-that-resolved-no-identity")
 	served := false
-	response := Middleware(Options{Optional: true})(optionalRequest("Bearer expired"), func() *phttp.Response {
+	response := Middleware(Options{Optional: true})(optionalRequest("Bearer expired"), func(*phttp.Context) *phttp.Response {
 		served = true
 		return phttp.JSON("public")
 	})
@@ -101,7 +101,7 @@ func TestARuleIsRequiredUnlessItSaysOptional(t *testing.T) {
 	if rule.OptionalAuthentication() {
 		t.Fatal("a rule that never declared Optional claims optional authentication")
 	}
-	response := Middleware(rule)(optionalRequest(""), func() *phttp.Response { return phttp.JSON("public") })
+	response := Middleware(rule)(optionalRequest(""), func(*phttp.Context) *phttp.Response { return phttp.JSON("public") })
 	if response.Status != 401 {
 		t.Fatalf("anonymous request to a required rule status = %d, want 401", response.Status)
 	}

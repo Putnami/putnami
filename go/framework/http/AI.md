@@ -91,9 +91,9 @@ the 400 `http.bad_request` of a refused stream or WebSocket upgrade. Answer an e
 ## Middleware
 
 ```go
-func MyMiddleware(ctx *http.Context, next func() *http.Response) *http.Response {
+func MyMiddleware(ctx *http.Context, next http.Handler) *http.Response {
     // pre-processing
-    resp := next()
+    resp := next(ctx)
     // post-processing (or return early to short-circuit)
     return resp
 }

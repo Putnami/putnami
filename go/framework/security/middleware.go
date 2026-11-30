@@ -81,14 +81,14 @@ func Middleware(rule Rule) phttp.Middleware {
 }
 
 func optionsMiddleware(opts Options) phttp.Middleware {
-	return func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if isExcludedPath(ctx.Path, opts.ExcludePaths) {
-			return next()
+			return next(ctx)
 		}
 		if ctx.User == nil {
 			if admitsAnonymous(ctx, opts) {
 				recordDecision(ctx, decisionAllow, "")
-				return next()
+				return next(ctx)
 			}
 			recordDecision(ctx, decisionDenyUnauthenticated, "no identity")
 			return phttp.Unauthorized()
@@ -135,7 +135,7 @@ func optionsMiddleware(opts Options) phttp.Middleware {
 		}
 
 		recordDecision(ctx, decisionAllow, "")
-		return next()
+		return next(ctx)
 	}
 }
 
@@ -152,7 +152,7 @@ func admitsAnonymous(ctx *phttp.Context, opts Options) bool {
 }
 
 func guardMiddleware(guard Guard) phttp.Middleware {
-	return func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.User == nil {
 			recordDecision(ctx, decisionDenyUnauthenticated, "no identity")
 			return phttp.Unauthorized()
@@ -162,7 +162,7 @@ func guardMiddleware(guard Guard) phttp.Middleware {
 			return phttp.Forbidden()
 		}
 		recordDecision(ctx, decisionAllow, "")
-		return next()
+		return next(ctx)
 	}
 }
 
@@ -174,13 +174,13 @@ func guardMiddleware(guard Guard) phttp.Middleware {
 // is not called. This allows chaining multiple resolvers where the first
 // successful one wins.
 func IdentityResolver(resolve func(ctx *phttp.Context) *phttp.Claims) phttp.Middleware {
-	return func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.User == nil {
 			if user := resolve(ctx); user != nil {
 				ctx.User = user
 			}
 		}
-		return next()
+		return next(ctx)
 	}
 }
 

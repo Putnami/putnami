@@ -169,18 +169,17 @@ func processRequest(ctx context.Context) {
 
 ```go
 func requestLogger() fhttp.Middleware {
-    return func(ctx *fhttp.Context, next func() *fhttp.Response) *fhttp.Response {
+    return func(ctx *fhttp.Context, next fhttp.Handler) *fhttp.Response {
         log := logger.Default().
             With("method", ctx.Method).
             With("path", ctx.Path).
             With("requestId", ctx.Header("X-Request-ID"))
 
         // Attach to context for downstream use
-        goCtx := logger.WithLogger(ctx.Context(), log)
-        ctx = ctx.WithContext(goCtx)
+        ctx.SetContext(logger.WithLogger(ctx.Context(), log))
 
         start := time.Now()
-        resp := next()
+        resp := next(ctx)
         log.Info(fmt.Sprintf("completed in %dms", time.Since(start).Milliseconds()))
         return resp
     }

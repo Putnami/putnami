@@ -147,7 +147,7 @@ func TestJWKSJWT_SeedKeys_VerifiesOfflineAndRejectsUnknownKid(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+valid)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if ctx.User == nil || ctx.User.Subject != "svc-a" {
 		t.Fatalf("seeded JWT did not verify offline: user=%+v", ctx.User)
 	}
@@ -162,7 +162,7 @@ func TestJWKSJWT_SeedKeys_VerifiesOfflineAndRejectsUnknownKid(t *testing.T) {
 	req2 := httptest.NewRequest("GET", "/", nil)
 	req2.Header.Set("Authorization", "Bearer "+unknown)
 	ctx2 := phttp.NewContext(httptest.NewRecorder(), req2)
-	mw(ctx2, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx2, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if ctx2.User != nil {
 		t.Errorf("unknown-kid token verified, want rejection: user=%+v", ctx2.User)
 	}
@@ -200,7 +200,7 @@ func TestJWKSJWT_SeedKeys_ToleratesDiscoveryOutage(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+valid)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if ctx.User == nil || ctx.User.Subject != "svc-a" {
 		t.Fatalf("seeded JWT did not verify through discovery outage: user=%+v", ctx.User)
 	}

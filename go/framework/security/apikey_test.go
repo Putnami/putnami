@@ -14,7 +14,7 @@ func TestAPIKey_ValidKey(t *testing.T) {
 	req.Header.Set("X-Api-Key", "key-1")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")
@@ -31,7 +31,7 @@ func TestAPIKey_InvalidKey(t *testing.T) {
 	req.Header.Set("X-Api-Key", "wrong-key")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for invalid API key")
@@ -44,7 +44,7 @@ func TestAPIKey_NoHeader(t *testing.T) {
 	req := httptest.NewRequest("POST", "/v1/traces", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil when no header")
@@ -61,7 +61,7 @@ func TestAPIKey_CustomHeader(t *testing.T) {
 	req.Header.Set("X-Custom-Key", "secret")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set with custom header")
@@ -78,7 +78,7 @@ func TestAPIKey_CustomSubject(t *testing.T) {
 	req.Header.Set("X-Api-Key", "key-1")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")
@@ -98,7 +98,7 @@ func TestAPIKey_Scopes(t *testing.T) {
 	req.Header.Set("X-Api-Key", "key-1")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")

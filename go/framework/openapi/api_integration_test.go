@@ -948,7 +948,7 @@ func TestOpenAPI_AutoDiscovery_RespectsExplicitAddRoute(t *testing.T) {
 type opaqueRule struct{}
 
 func (opaqueRule) Middleware() phttp.Middleware {
-	return func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response { return next() }
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response { return next(ctx) }
 }
 
 type declarativeRule struct {
@@ -956,7 +956,7 @@ type declarativeRule struct {
 }
 
 func (r declarativeRule) Middleware() phttp.Middleware {
-	return func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response { return next() }
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response { return next(ctx) }
 }
 
 func (r declarativeRule) SecurityAuthorizationPolicy() phttp.SecurityAuthorization {
@@ -1215,7 +1215,7 @@ type typedRule struct {
 }
 
 func (typedRule) Middleware() phttp.Middleware {
-	return func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response { return next() }
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response { return next(ctx) }
 }
 func (r typedRule) SecurityRoles() []string  { return r.roles }
 func (r typedRule) SecurityScopes() []string { return r.scopes }

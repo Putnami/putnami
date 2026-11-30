@@ -39,14 +39,14 @@ func Compression(opts CompressionOptions) Middleware {
 		opts.Threshold = 1024
 	}
 
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		// Check if client accepts gzip
 		acceptEncoding := ctx.Header("Accept-Encoding")
 		if !strings.Contains(acceptEncoding, "gzip") {
-			return next()
+			return next(ctx)
 		}
 
-		resp := next()
+		resp := next(ctx)
 		if resp == nil {
 			return nil
 		}

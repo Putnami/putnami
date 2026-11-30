@@ -128,9 +128,9 @@ func TestTestServer_DoesNotWrapMiddlewareTwice(t *testing.T) {
 	spectest.Proves(t, "go/http-services", "middleware-order", "middleware-is-composed-once-not-per-request")
 	server := NewServerPlugin(ServerConfig{Port: 0})
 	var calls int
-	server.Use(func(_ *Context, next func() *Response) *Response {
+	server.Use(func(ctx *Context, next Handler) *Response {
 		calls++
-		return next()
+		return next(ctx)
 	})
 	server.GET("/ok", func(_ *Context) *Response { return JSON("ok") })
 

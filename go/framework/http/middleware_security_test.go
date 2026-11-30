@@ -14,7 +14,7 @@ func TestCORS_Defaults(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	resp := mw(ctx, func() *Response { return JSON("ok") })
+	resp := mw(ctx, func(*Context) *Response { return JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
 	}
@@ -31,12 +31,12 @@ func TestCORS_NoOriginHeader(t *testing.T) {
 	ctx := NewContext(w, req)
 
 	nextCalled := false
-	mw(ctx, func() *Response {
+	mw(ctx, func(*Context) *Response {
 		nextCalled = true
 		return JSON("ok")
 	})
 	if !nextCalled {
-		t.Error("expected next() to be called when no Origin header")
+		t.Error("expected next to be called when no Origin header")
 	}
 	if w.Header().Get("Access-Control-Allow-Origin") != "" {
 		t.Error("should not set CORS headers without Origin")
@@ -51,12 +51,12 @@ func TestCORS_DisallowedOrigin(t *testing.T) {
 	ctx := NewContext(w, req)
 
 	nextCalled := false
-	mw(ctx, func() *Response {
+	mw(ctx, func(*Context) *Response {
 		nextCalled = true
 		return JSON("ok")
 	})
 	if !nextCalled {
-		t.Error("expected next() to be called for disallowed origin")
+		t.Error("expected next to be called for disallowed origin")
 	}
 	if w.Header().Get("Access-Control-Allow-Origin") != "" {
 		t.Error("should not set CORS headers for disallowed origin")
@@ -70,7 +70,7 @@ func TestCORS_SpecificOrigin(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 	if w.Header().Get("Access-Control-Allow-Origin") != "https://trusted.com" {
 		t.Errorf("expected trusted origin, got %q", w.Header().Get("Access-Control-Allow-Origin"))
 	}
@@ -83,8 +83,8 @@ func TestCORS_Preflight(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	resp := mw(ctx, func() *Response {
-		t.Error("next() should not be called for preflight")
+	resp := mw(ctx, func(*Context) *Response {
+		t.Error("next should not be called for preflight")
 		return nil
 	})
 	if resp.Status != 204 {
@@ -111,7 +111,7 @@ func TestCORS_VaryOrigin(t *testing.T) {
 		req := httptest.NewRequest(method, "/api", nil)
 		req.Header.Set("Origin", "https://a.example")
 		w := httptest.NewRecorder()
-		mw(NewContext(w, req), func() *Response { return JSON("ok") })
+		mw(NewContext(w, req), func(*Context) *Response { return JSON("ok") })
 
 		vary := w.Header().Values("Vary")
 		found := false
@@ -135,7 +135,7 @@ func TestCORS_Credentials(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 	if w.Header().Get("Access-Control-Allow-Origin") != "https://example.com" {
 		t.Errorf("expected reflected origin, got %q", w.Header().Get("Access-Control-Allow-Origin"))
 	}
@@ -155,7 +155,7 @@ func TestCORS_CredentialsWildcardRejected(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 	if got := w.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 		t.Errorf("expected no Allow-Credentials header under wildcard origin, got %q", got)
 	}
@@ -170,7 +170,7 @@ func TestCORS_CredentialsExplicitWildcardRejected(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 	if got := w.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 		t.Errorf("expected no Allow-Credentials header for explicit wildcard, got %q", got)
 	}
@@ -185,7 +185,7 @@ func TestCORS_CredentialsMixedWildcardAndExplicitOrigin(t *testing.T) {
 	trustedReq := httptest.NewRequest("GET", "/api", nil)
 	trustedReq.Header.Set("Origin", "https://trusted.example")
 	trustedW := httptest.NewRecorder()
-	mw(NewContext(trustedW, trustedReq), func() *Response { return JSON("ok") })
+	mw(NewContext(trustedW, trustedReq), func(*Context) *Response { return JSON("ok") })
 	if got := trustedW.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
 		t.Errorf("trusted explicit origin credentials = %q, want true", got)
 	}
@@ -193,7 +193,7 @@ func TestCORS_CredentialsMixedWildcardAndExplicitOrigin(t *testing.T) {
 	otherReq := httptest.NewRequest("GET", "/api", nil)
 	otherReq.Header.Set("Origin", "https://other.example")
 	otherW := httptest.NewRecorder()
-	mw(NewContext(otherW, otherReq), func() *Response { return JSON("ok") })
+	mw(NewContext(otherW, otherReq), func(*Context) *Response { return JSON("ok") })
 	if got := otherW.Header().Get("Access-Control-Allow-Credentials"); got != "" {
 		t.Errorf("wildcard-only match credentials = %q, want empty", got)
 	}
@@ -206,7 +206,7 @@ func TestCORS_ExposeHeaders(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 	expose := w.Header().Get("Access-Control-Expose-Headers")
 	if expose != "X-Request-ID, X-Total-Count" {
 		t.Errorf("expected expose headers, got %q", expose)
@@ -220,7 +220,7 @@ func TestCORS_CustomMethods(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return nil })
+	mw(ctx, func(*Context) *Response { return nil })
 	methods := w.Header().Get("Access-Control-Allow-Methods")
 	if methods != "GET, POST" {
 		t.Errorf("expected 'GET, POST', got %q", methods)
@@ -234,7 +234,7 @@ func TestCORS_CustomMaxAge(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return nil })
+	mw(ctx, func(*Context) *Response { return nil })
 	if w.Header().Get("Access-Control-Max-Age") != "3600" {
 		t.Errorf("expected MaxAge 3600, got %q", w.Header().Get("Access-Control-Max-Age"))
 	}
@@ -249,13 +249,13 @@ func TestSecurityHeaders(t *testing.T) {
 	ctx := NewContext(w, req)
 
 	nextCalled := false
-	mw(ctx, func() *Response {
+	mw(ctx, func(*Context) *Response {
 		nextCalled = true
 		return JSON("ok")
 	})
 
 	if !nextCalled {
-		t.Error("expected next() to be called")
+		t.Error("expected next to be called")
 	}
 
 	checks := map[string]string{
@@ -278,10 +278,10 @@ func TestSecurityHeaders_PresistThroughNext(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	// Headers should be set before next() is called.
-	mw(ctx, func() *Response {
+	// Headers should be set before next is called.
+	mw(ctx, func(*Context) *Response {
 		if w.Header().Get("X-Frame-Options") != "DENY" {
-			t.Error("headers should be set before next()")
+			t.Error("headers should be set before next")
 		}
 		return JSON("ok")
 	})

@@ -372,7 +372,7 @@ func TestJWKSJWT_RS256Valid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set")
@@ -400,7 +400,7 @@ func TestJWKSJWT_RS256Expired(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for expired RS256 token")
@@ -427,7 +427,7 @@ func TestJWKSJWT_RS256NoExpRejectedByDefault(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — RS256 token without exp must be rejected by default")
@@ -450,7 +450,7 @@ func TestJWKSJWT_ES256NoExpRejectedByDefault(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — ES256 token without exp must be rejected by default")
@@ -473,7 +473,7 @@ func TestJWKSJWT_RS256NoExpAllowedWhenOptedIn(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set — no-exp token must be accepted with AllowMissingExpiration")
@@ -498,7 +498,7 @@ func TestJWKSJWT_ES256NoExpAllowedWhenOptedIn(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set — no-exp ES256 token must be accepted with AllowMissingExpiration")
@@ -552,7 +552,7 @@ func TestJWKSJWT_AlgorithmConfusion(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+hmacToken)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — HS256 must be rejected by JWKS resolver")
@@ -575,7 +575,7 @@ func TestJWKSJWT_AudienceValid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for valid audience")
@@ -599,7 +599,7 @@ func TestJWKSJWT_AudienceMismatch(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for mismatched audience")
@@ -622,7 +622,7 @@ func TestJWKSJWT_AudienceArray(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for audience in array")
@@ -662,7 +662,7 @@ func TestJWKSJWT_WithIssuerDiscovery(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set via OIDC discovery")
@@ -703,7 +703,7 @@ func TestJWKSJWT_IssuerDiscoveryMismatchRejected(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — token with a foreign iss must be rejected")
@@ -727,7 +727,7 @@ func TestJWKSJWT_RequiredIssuerWithJWKSURL(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		ctx := phttp.NewContext(httptest.NewRecorder(), req)
-		mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+		mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 		return ctx
 	}
 
@@ -774,7 +774,7 @@ func TestJWKSJWT_ForeignIssuerSkipsJWKSFetch(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		ctx := phttp.NewContext(httptest.NewRecorder(), req)
-		mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+		mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 		return ctx
 	}
 
@@ -895,7 +895,7 @@ func TestJWKSJWT_NoAuthHeader(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil when no auth header")
@@ -920,7 +920,7 @@ func TestJWKSJWT_ES256Valid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for valid ES256 token")
@@ -948,7 +948,7 @@ func TestJWKSJWT_ES384Valid(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User == nil {
 		t.Fatal("expected user to be set for valid ES384 token")
@@ -973,7 +973,7 @@ func TestJWKSJWT_ES256Expired(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil for expired ES256 token")
@@ -998,7 +998,7 @@ func TestJWKSJWT_ES256ForgedSignature(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 
 	if ctx.User != nil {
 		t.Error("expected user to be nil — ES256 signature from a non-published key must be rejected")

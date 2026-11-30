@@ -126,9 +126,9 @@ func TestPlugin_ConfigureFailsClosedWhenUnconfigured(t *testing.T) {
 func TestPlugin_ConfigureFailsClosedEvenWithExistingUser(t *testing.T) {
 	spectest.Proves(t, "go/authentication-authorization", "fail-closed-configuration", "unconfigured-plugin-denies-even-with-an-existing-user")
 	server := phttp.NewServerPlugin(phttp.ServerConfig{Port: 0})
-	server.Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	server.Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		ctx.User = &phttp.Claims{Subject: "preauthenticated"}
-		return next()
+		return next(ctx)
 	})
 	server.GET("/v1/data", okHandler)
 

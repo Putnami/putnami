@@ -74,7 +74,7 @@ func init() {
 // logger.TraceIDFromContext — see RequestIDFromContext), and echoed on the
 // response via X-Request-ID.
 func RequestID() Middleware {
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		traceID := firstHeaderValue(ctx.Request.Header, requestIDHeader)
 		if traceID == "" {
 			traceID = firstHeaderValue(ctx.Request.Header, cloudTraceHeader)
@@ -90,7 +90,7 @@ func RequestID() Middleware {
 		// copies it, and the ID the context answers is a field of its own, so
 		// neither an append nor a write to the header changes it.
 		ctx.Writer.Header()[requestIDHeader] = idCtx.header[:]
-		return next()
+		return next(ctx)
 	}
 }
 
@@ -167,11 +167,11 @@ func Logging(opts LoggerOptions) Middleware {
 		log = logger.Default().Named("http")
 	}
 
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		// Skip excluded paths
 		for _, prefix := range opts.Exclude {
 			if strings.HasPrefix(ctx.Path, prefix) {
-				return next()
+				return next(ctx)
 			}
 		}
 
@@ -193,7 +193,7 @@ func Logging(opts LoggerOptions) Middleware {
 		if start.IsZero() {
 			start = time.Now()
 		}
-		resp := next()
+		resp := next(ctx)
 
 		// The logged status is the one on the wire: a status the handler wrote
 		// to ctx.Writer is final, and otherwise the server writes resp.
@@ -229,7 +229,7 @@ func Logging(opts LoggerOptions) Middleware {
 
 		// Re-read the request context at emit time so the terminal record
 		// correlates via traceId regardless of RequestID/Logging ordering: a
-		// RequestID middleware that runs inside next() attaches its id above the
+		// RequestID middleware that runs inside next attaches its id above the
 		// bag, and reqCtx still resolves the bag beneath it.
 		reqCtx := ctx.Context()
 

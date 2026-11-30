@@ -248,19 +248,19 @@ resp.WithHeader("Content-Disposition", `attachment; filename="users.csv"`)
 
 ## Middleware
 
-A `Middleware` is a function that wraps a handler. It receives the request context and a `next` function. Call `next()` to pass control down the chain, or return a `*Response` directly to short-circuit.
+A `Middleware` is a function that wraps a handler. It receives the request context and the `next` handler. Call `next(ctx)` to pass control down the chain, or return a `*Response` directly to short-circuit.
 
 ```go
-type Middleware func(ctx *Context, next func() *Response) *Response
+type Middleware func(ctx *Context, next Handler) *Response
 ```
 
 ### Writing Middleware
 
 ```go
 func TimingMiddleware() http.Middleware {
-    return func(ctx *http.Context, next func() *http.Response) *http.Response {
+    return func(ctx *http.Context, next http.Handler) *http.Response {
         start := time.Now()
-        resp := next()
+        resp := next(ctx)
         elapsed := time.Since(start)
         ctx.SetHeader("X-Response-Time", elapsed.String())
         return resp
@@ -281,15 +281,15 @@ server.Use(TimingMiddleware())
 
 ### Short-Circuiting
 
-Return a response without calling `next()` to stop the chain:
+Return a response without calling `next(ctx)` to stop the chain:
 
 ```go
 func AuthMiddleware() http.Middleware {
-    return func(ctx *http.Context, next func() *http.Response) *http.Response {
+    return func(ctx *http.Context, next http.Handler) *http.Response {
         if ctx.Header("Authorization") == "" {
             return http.Unauthorized()
         }
-        return next()
+        return next(ctx)
     }
 }
 ```

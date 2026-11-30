@@ -607,7 +607,7 @@ func TestHTTPMiddlewareRecordsMetrics(t *testing.T) {
 	ctx := putnami_http.NewContext(w, req)
 	ctx.Route = "/widgets/{id}"
 
-	resp := mw(ctx, func() *putnami_http.Response {
+	resp := mw(ctx, func(*putnami_http.Context) *putnami_http.Response {
 		return putnami_http.JSON(map[string]string{"ok": "true"})
 	})
 	if resp == nil {
@@ -704,7 +704,7 @@ func TestHTTPMiddlewareRecordsSubMillisecondDuration(t *testing.T) {
 	ctx.Route = "/health"
 
 	// A trivial handler that returns immediately — typically sub-millisecond.
-	mw(ctx, putnami_http.NoContent)
+	mw(ctx, func(*putnami_http.Context) *putnami_http.Response { return putnami_http.NoContent() })
 
 	var rm metricdata.ResourceMetrics
 	if err := reader.Collect(context.Background(), &rm); err != nil {

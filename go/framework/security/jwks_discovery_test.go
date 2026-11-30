@@ -20,7 +20,7 @@ func bearerUser(mw phttp.Middleware, token string) *phttp.Claims {
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	return ctx.User
 }
 

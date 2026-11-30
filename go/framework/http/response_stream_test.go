@@ -66,7 +66,7 @@ func TestCompressionDoesNotConsumeAnOctetStream(t *testing.T) {
 	source := &responseStreamSource{Reader: strings.NewReader(strings.Repeat("x", 2048))}
 	request := httptest.NewRequest("GET", "/", nil)
 	request.Header.Set("Accept-Encoding", "gzip")
-	response := Compression(CompressionOptions{})(NewContext(httptest.NewRecorder(), request), func() *Response {
+	response := Compression(CompressionOptions{})(NewContext(httptest.NewRecorder(), request), func(*Context) *Response {
 		return Stream(200, "application/json", source)
 	})
 	if source.reads != 0 || response.Header().Get("Content-Encoding") != "" {

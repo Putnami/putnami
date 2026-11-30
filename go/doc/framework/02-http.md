@@ -241,7 +241,7 @@ fhttp.JSON(data).
 ### Middleware signature
 
 ```go
-type Middleware func(ctx *Context, next func() *Response) *Response
+type Middleware func(ctx *Context, next Handler) *Response
 ```
 
 ### Creating middleware
@@ -249,9 +249,9 @@ type Middleware func(ctx *Context, next func() *Response) *Response
 ```go
 // Logging middleware
 func requestLogger() fhttp.Middleware {
-    return func(ctx *fhttp.Context, next func() *fhttp.Response) *fhttp.Response {
+    return func(ctx *fhttp.Context, next fhttp.Handler) *fhttp.Response {
         start := time.Now()
-        resp := next()
+        resp := next(ctx)
         duration := time.Since(start)
         fmt.Printf("%s %s %dms\n", ctx.Method, ctx.Path, duration.Milliseconds())
         return resp
@@ -260,7 +260,7 @@ func requestLogger() fhttp.Middleware {
 
 // Authentication middleware
 func requireAuth() fhttp.Middleware {
-    return func(ctx *fhttp.Context, next func() *fhttp.Response) *fhttp.Response {
+    return func(ctx *fhttp.Context, next fhttp.Handler) *fhttp.Response {
         token := ctx.Header("Authorization")
         if token == "" {
             return fhttp.Unauthorized()
@@ -270,7 +270,7 @@ func requireAuth() fhttp.Middleware {
             return fhttp.Unauthorized()
         }
         ctx.User = claims
-        return next()
+        return next(ctx)
     }
 }
 ```
@@ -289,17 +289,17 @@ server.Use(requireAuth())           // 4th — check authentication
 
 ### Early return
 
-Middleware can return early without calling `next()`:
+Middleware can return early without calling `next(ctx)`:
 
 ```go
 func maintenanceMode() fhttp.Middleware {
-    return func(ctx *fhttp.Context, next func() *fhttp.Response) *fhttp.Response {
+    return func(ctx *fhttp.Context, next fhttp.Handler) *fhttp.Response {
         if isMaintenanceMode() {
             return fhttp.JSONStatus(503, map[string]string{
                 "error": "Service temporarily unavailable",
             })
         }
-        return next()
+        return next(ctx)
     }
 }
 ```
@@ -308,8 +308,8 @@ func maintenanceMode() fhttp.Middleware {
 
 ```go
 func securityHeaders() fhttp.Middleware {
-    return func(ctx *fhttp.Context, next func() *fhttp.Response) *fhttp.Response {
-        resp := next()
+    return func(ctx *fhttp.Context, next fhttp.Handler) *fhttp.Response {
+        resp := next(ctx)
         if resp != nil {
             return resp.
                 WithHeader("X-Content-Type-Options", "nosniff").

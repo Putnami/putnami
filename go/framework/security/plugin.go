@@ -81,9 +81,9 @@ func (p *Plugin) Configure(_ context.Context, _ *app.Module) error {
 		// not delegate to Options middleware here; that would allow a request
 		// through if ctx.User had already been populated by another middleware.
 		decisionLogger().Error("security plugin configured without JWKS URL or Issuer — failing closed; requests to non-excluded paths will be rejected with 401 (set AllowUnauthenticated to run open)", nil)
-		p.server.Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+		p.server.Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 			if isExcludedPath(ctx.Path, p.cfg.ExcludePaths) {
-				return next()
+				return next(ctx)
 			}
 			recordDecision(ctx, decisionDenyUnauthenticated, "no identity resolver configured")
 			return phttp.Unauthorized()

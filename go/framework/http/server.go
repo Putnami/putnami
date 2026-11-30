@@ -941,9 +941,8 @@ func (rc *RouteController) Add(method, path string, handler Handler) {
 }
 
 // wrapAll applies the middleware chain to all registered handlers in-place.
-// This pre-composes the chain once per route so the middleware composition
-// loop does not re-run per request — only the next() closure inherent to the
-// Middleware signature is allocated per request.
+// This pre-composes the chain once per route, so a request walks it without
+// composing it again or allocating for it.
 func (rc *RouteController) wrapAll(chain func(Handler) Handler) {
 	for _, r := range rc.routers {
 		r.wrapAll(chain)

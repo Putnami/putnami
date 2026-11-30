@@ -54,11 +54,11 @@ type interopParams struct {
 type interopKeyRule struct{ key string }
 
 func (rule interopKeyRule) Middleware() phttp.Middleware {
-	return func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.Request.Header.Get("X-Api-Key") != rule.key {
 			return phttp.Unauthorized()
 		}
-		return next()
+		return next(ctx)
 	}
 }
 
@@ -113,9 +113,9 @@ func interopProvider(t *testing.T) (string, api.SpecIR, *interopHeaders) {
 		MayThrow(perrors.CodeNotFound).
 		Client(secured).
 		Secure(rule).
-		Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+		Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 			headers.record(ctx.Request.Header)
-			return next()
+			return next(ctx)
 		}).
 		Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
 			if ctx.Params["id"] == "missing" {

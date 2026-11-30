@@ -144,8 +144,8 @@ func serveRequest(t *testing.T, traceparent, putnamiTraceparent string) trace.Sp
 	ctx := putnami_http.NewContext(httptest.NewRecorder(), request)
 	ctx.Route = "/"
 	var span trace.SpanContext
-	HTTPMiddleware("test-svc")(ctx, func() *putnami_http.Response {
-		span = trace.SpanContextFromContext(ctx.Request.Context())
+	HTTPMiddleware("test-svc")(ctx, func(downstream *putnami_http.Context) *putnami_http.Response {
+		span = trace.SpanContextFromContext(downstream.Request.Context())
 		return nil
 	})
 	return span

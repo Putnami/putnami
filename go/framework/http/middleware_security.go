@@ -40,10 +40,10 @@ func CORS(opts CORSOptions) Middleware {
 	headers := strings.Join(opts.AllowHeaders, ", ")
 	maxAge := fmt.Sprintf("%d", opts.MaxAge)
 
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		origin := ctx.Header("Origin")
 		if origin == "" {
-			return next()
+			return next(ctx)
 		}
 
 		allowed := false
@@ -59,7 +59,7 @@ func CORS(opts CORSOptions) Middleware {
 			}
 		}
 		if !allowed {
-			return next()
+			return next(ctx)
 		}
 
 		ctx.SetHeader("Access-Control-Allow-Origin", origin)
@@ -90,18 +90,18 @@ func CORS(opts CORSOptions) Middleware {
 			return NoContent()
 		}
 
-		return next()
+		return next(ctx)
 	}
 }
 
 // SecurityHeaders returns a middleware that sets standard security headers
 // on every response to protect against common web vulnerabilities.
 func SecurityHeaders() Middleware {
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		ctx.SetHeader("X-Content-Type-Options", "nosniff")
 		ctx.SetHeader("X-Frame-Options", "DENY")
 		ctx.SetHeader("X-XSS-Protection", "0")
 		ctx.SetHeader("Referrer-Policy", "strict-origin-when-cross-origin")
-		return next()
+		return next(ctx)
 	}
 }

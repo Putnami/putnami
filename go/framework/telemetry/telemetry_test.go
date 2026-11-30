@@ -277,7 +277,7 @@ func TestHTTPMiddlewareCreatesSpan(t *testing.T) {
 	ctx := putnami_http.NewContext(w, req)
 	ctx.Route = "/users/{id}"
 
-	resp := mw(ctx, func() *putnami_http.Response {
+	resp := mw(ctx, func(*putnami_http.Context) *putnami_http.Response {
 		return putnami_http.JSON(map[string]string{"ok": "true"})
 	})
 
@@ -311,7 +311,7 @@ func TestHTTPMiddleware500SetsErrorStatus(t *testing.T) {
 	ctx := putnami_http.NewContext(w, req)
 	ctx.Route = "/fail"
 
-	mw(ctx, func() *putnami_http.Response {
+	mw(ctx, func(*putnami_http.Context) *putnami_http.Response {
 		return putnami_http.JSONStatus(500, map[string]string{"error": "boom"})
 	})
 
@@ -340,7 +340,7 @@ func TestHTTPMiddlewareW3CTracePropagation(t *testing.T) {
 	ctx := putnami_http.NewContext(w, req)
 	ctx.Route = "/"
 
-	mw(ctx, putnami_http.NoContent)
+	mw(ctx, func(*putnami_http.Context) *putnami_http.Response { return putnami_http.NoContent() })
 
 	spans := exporter.GetSpans()
 	if len(spans) != 1 {
@@ -366,7 +366,7 @@ func TestHTTPMiddlewareNilResponse(t *testing.T) {
 	ctx := putnami_http.NewContext(w, req)
 	ctx.Route = "/"
 
-	resp := mw(ctx, func() *putnami_http.Response {
+	resp := mw(ctx, func(*putnami_http.Context) *putnami_http.Response {
 		return nil
 	})
 
@@ -406,7 +406,7 @@ func TestHTTPMiddlewarePanicEndsSpanAndRepanics(t *testing.T) {
 	var recovered any
 	func() {
 		defer func() { recovered = recover() }()
-		mw(ctx, func() *putnami_http.Response {
+		mw(ctx, func(*putnami_http.Context) *putnami_http.Response {
 			panic("handler exploded")
 		})
 	}()

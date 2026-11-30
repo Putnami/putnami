@@ -26,11 +26,11 @@ type CacheOptions struct {
 // the directive at runtime, giving .Cache() parity with CORS and RateLimit.
 func Cache(opts CacheOptions) Middleware {
 	value := cacheControlValue(opts)
-	return func(ctx *Context, next func() *Response) *Response {
+	return func(ctx *Context, next Handler) *Response {
 		if value != "" {
 			ctx.SetHeader("Cache-Control", value)
 		}
-		return next()
+		return next(ctx)
 	}
 }
 

@@ -192,9 +192,9 @@ func TestRequestStateSlotsGoToOneCaller(t *testing.T) {
 // TestServerRequestAllocations pins what the server allocates for a routed
 // request that brings no ID, with RequestID and Logging at the info level and
 // a writer that flushes and hijacks: the request state, the request copy that
-// carries its deadline, a closure per middleware for next, the generated ID
-// and Logging's field bag context. A request with a body adds the reader
-// http.MaxBytesReader returns; its limit is the request state's.
+// carries its deadline, the generated ID and Logging's field bag context. A
+// request with a body adds the reader http.MaxBytesReader returns; its limit
+// is the request state's.
 func TestServerRequestAllocations(t *testing.T) {
 	log := logger.New("test", logger.LevelInfo, logger.NewMemorySink())
 	server := NewServerPlugin(ServerConfig{})
@@ -208,7 +208,7 @@ func TestServerRequestAllocations(t *testing.T) {
 	w := &hijackWriter{benchWriter{header: make(http.Header, 1)}}
 
 	get := httptest.NewRequest("GET", "/tasks", nil)
-	if got, want := testing.AllocsPerRun(100, func() { handler(w, get) }), 6.0; got != want {
+	if got, want := testing.AllocsPerRun(100, func() { handler(w, get) }), 4.0; got != want {
 		t.Errorf("a routed request allocates %v objects, want %v", got, want)
 	}
 
@@ -219,7 +219,7 @@ func TestServerRequestAllocations(t *testing.T) {
 	if got, want := testing.AllocsPerRun(100, func() {
 		body.Reset(payload)
 		handler(w, post)
-	}), 7.0; got != want {
+	}), 5.0; got != want {
 		t.Errorf("a routed request with a body allocates %v objects, want %v", got, want)
 	}
 }

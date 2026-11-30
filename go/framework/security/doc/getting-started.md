@@ -245,7 +245,7 @@ The middleware produces two possible error responses:
 | `ctx.User` is `nil`        | `401 Unauthorized` |
 | User exists but rule fails | `403 Forbidden`    |
 
-If all checks pass, the middleware calls `next()` and the request proceeds to the handler.
+If all checks pass, the middleware calls `next(ctx)` and the request proceeds to the handler.
 
 ## Applying Middleware
 

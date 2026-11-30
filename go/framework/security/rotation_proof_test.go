@@ -124,7 +124,7 @@ func rotationProofVerify(p SigningKeyProvider, token string) (bool, error) {
 	req := httptest.NewRequest("GET", "/", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	resolver(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resolver(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	return ctx.User != nil, nil
 }
 

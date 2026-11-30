@@ -36,11 +36,11 @@ type eventServerFrame struct {
 
 // requireTunnelKey is the endpoint's own security chain: it reads the upgrade
 // request, which is the admission of a provider-owned wire.
-func requireTunnelKey(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+func requireTunnelKey(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 	if ctx.Request.Header.Get("X-Tunnel-Key") != "granted" {
 		return phttp.ErrorResponse(perrors.Unauthorized("tunnel key is required"))
 	}
-	return next()
+	return next(ctx)
 }
 
 func providerWireProvider(t *testing.T) *wsProvider {

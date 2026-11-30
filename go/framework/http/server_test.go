@@ -46,9 +46,9 @@ func TestServerPlugin_RouteRegistration(t *testing.T) {
 func TestServerPlugin_Use(t *testing.T) {
 	sp := NewServerPlugin(ServerConfig{})
 	called := false
-	sp.Use(func(_ *Context, next func() *Response) *Response {
+	sp.Use(func(ctx *Context, next Handler) *Response {
 		called = true
-		return next()
+		return next(ctx)
 	})
 	if len(sp.middlewares) != 1 {
 		t.Errorf("expected 1 middleware, got %d", len(sp.middlewares))
@@ -104,9 +104,9 @@ func TestServerPlugin_PreflightCarriesTheRoutePattern(t *testing.T) {
 	sp := NewServerPlugin(ServerConfig{})
 	sp.GET("/widgets/{id}", func(_ *Context) *Response { return JSON("ok") })
 	var routes []string
-	sp.Use(func(ctx *Context, next func() *Response) *Response {
+	sp.Use(func(ctx *Context, next Handler) *Response {
 		routes = append(routes, ctx.Route)
-		return next()
+		return next(ctx)
 	})
 	sp.wrapRoutesOnce()
 	handler := sp.buildHandler()

@@ -44,7 +44,7 @@ func TestMiddleware_CountsAllow(t *testing.T) {
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "u-1", Roles: []string{"admin"}}
 
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Fatalf("status = %d, want 200", resp.Status)
 	}
@@ -59,7 +59,7 @@ func TestMiddleware_CountsUnauthenticated(t *testing.T) {
 	mw := Middleware(Options{Roles: []string{"admin"}})
 	ctx := newCtx() // no ctx.User
 
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 401 {
 		t.Fatalf("status = %d, want 401", resp.Status)
 	}
@@ -75,7 +75,7 @@ func TestMiddleware_CountsRoleDenial(t *testing.T) {
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "u-1", Roles: []string{"viewer"}}
 
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Fatalf("status = %d, want 403", resp.Status)
 	}
@@ -91,7 +91,7 @@ func TestMiddleware_CountsScopeDenial(t *testing.T) {
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "u-1", Scopes: []string{"read"}}
 
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Fatalf("status = %d, want 403", resp.Status)
 	}
@@ -107,7 +107,7 @@ func TestMiddleware_CountsClientDenial(t *testing.T) {
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "u-1", ClientID: "rogue-app"}
 
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Fatalf("status = %d, want 403", resp.Status)
 	}
@@ -127,7 +127,7 @@ func TestGuardMiddleware_CountsGuardDenialAndAllow(t *testing.T) {
 	// Denied path.
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "blocked"}
-	if resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") }); resp.Status != 403 {
+	if resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") }); resp.Status != 403 {
 		t.Fatalf("denied status = %d, want 403", resp.Status)
 	}
 	if got := counterValue(t, decisionDenyGuard); got != beforeDeny+1 {
@@ -137,7 +137,7 @@ func TestGuardMiddleware_CountsGuardDenialAndAllow(t *testing.T) {
 	// Allowed path.
 	ctx = newCtx()
 	ctx.User = &phttp.Claims{Subject: "allowed"}
-	if resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") }); resp.Status != 200 {
+	if resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") }); resp.Status != 200 {
 		t.Fatalf("allowed status = %d, want 200", resp.Status)
 	}
 	if got := counterValue(t, decisionAllow); got != beforeAllow+1 {
@@ -153,7 +153,7 @@ func TestMiddleware_ExcludedPathNotCounted(t *testing.T) {
 
 	req := httptest.NewRequest("GET", "/_/health", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	if resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") }); resp.Status != 200 {
+	if resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") }); resp.Status != 200 {
 		t.Fatalf("excluded status = %d, want 200", resp.Status)
 	}
 

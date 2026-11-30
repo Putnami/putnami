@@ -80,7 +80,7 @@ func TestProxySafeTraceContext_TheServerSpanResolvesTheFixtureCases(t *testing.T
 			}
 			ctx := putnami_http.NewContext(httptest.NewRecorder(), request)
 			ctx.Route = "/"
-			HTTPMiddleware("test-svc")(ctx, putnami_http.NoContent)
+			HTTPMiddleware("test-svc")(ctx, func(*putnami_http.Context) *putnami_http.Response { return putnami_http.NoContent() })
 
 			spans := exporter.GetSpans()
 			if len(spans) != 1 {

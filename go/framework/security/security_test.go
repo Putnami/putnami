@@ -18,7 +18,7 @@ func TestSecurityMiddlewareNoUser(t *testing.T) {
 	mw := Middleware(Options{Roles: []string{"admin"}})
 	ctx := newCtx()
 
-	resp := mw(ctx, func() *phttp.Response {
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response {
 		return phttp.JSON("ok")
 	})
 	if resp.Status != 401 {
@@ -33,7 +33,7 @@ func TestSecurityMiddlewareAllRoles(t *testing.T) {
 	// User with both roles
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Roles: []string{"admin", "editor", "viewer"}}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200 with all roles, got %d", resp.Status)
 	}
@@ -41,7 +41,7 @@ func TestSecurityMiddlewareAllRoles(t *testing.T) {
 	// User missing one role
 	ctx = newCtx()
 	ctx.User = &phttp.Claims{Roles: []string{"admin"}}
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Errorf("expected 403 missing role, got %d", resp.Status)
 	}
@@ -53,7 +53,7 @@ func TestSecurityMiddlewareAnyRole(t *testing.T) {
 	// User with one matching role
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Roles: []string{"editor"}}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200 with any role, got %d", resp.Status)
 	}
@@ -61,7 +61,7 @@ func TestSecurityMiddlewareAnyRole(t *testing.T) {
 	// User with no matching role
 	ctx = newCtx()
 	ctx.User = &phttp.Claims{Roles: []string{"viewer"}}
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Errorf("expected 403 no matching role, got %d", resp.Status)
 	}
@@ -73,7 +73,7 @@ func TestSecurityMiddlewareScopes(t *testing.T) {
 
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Scopes: []string{"read", "write", "delete"}}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200 with scopes, got %d", resp.Status)
 	}
@@ -84,7 +84,7 @@ func TestSecurityMiddlewareScopesAny(t *testing.T) {
 
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Scopes: []string{"read", "write"}}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
 	}
@@ -97,7 +97,7 @@ func TestSecurityMiddlewareClient(t *testing.T) {
 	// Allowed client
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{ClientID: "my-app"}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
 	}
@@ -105,7 +105,7 @@ func TestSecurityMiddlewareClient(t *testing.T) {
 	// Disallowed client
 	ctx = newCtx()
 	ctx.User = &phttp.Claims{ClientID: "unknown"}
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Errorf("expected 403, got %d", resp.Status)
 	}
@@ -120,7 +120,7 @@ func TestSecurityGuard(t *testing.T) {
 	// Allowed
 	ctx := newCtx()
 	ctx.User = &phttp.Claims{Subject: "allowed-user"}
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
 	}
@@ -128,7 +128,7 @@ func TestSecurityGuard(t *testing.T) {
 	// Denied
 	ctx = newCtx()
 	ctx.User = &phttp.Claims{Subject: "other-user"}
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Errorf("expected 403, got %d", resp.Status)
 	}
@@ -148,7 +148,7 @@ func TestIdentityResolver(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer valid-token")
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
 
-	resolver(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resolver(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if ctx.User == nil {
 		t.Error("user should be set")
 	}
@@ -158,7 +158,7 @@ func TestIdentityResolver(t *testing.T) {
 
 	// Without token
 	ctx = newCtx()
-	resolver(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resolver(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if ctx.User != nil {
 		t.Error("user should be nil without token")
 	}
@@ -221,14 +221,14 @@ func TestSecurityMiddlewareExcludePaths(t *testing.T) {
 	// Excluded path — no user, should pass.
 	req := httptest.NewRequest("GET", "/_/health", nil)
 	ctx := phttp.NewContext(httptest.NewRecorder(), req)
-	resp := mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp := mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 200 {
 		t.Errorf("excluded path: expected 200, got %d", resp.Status)
 	}
 
 	// Non-excluded path, no user — 401.
 	ctx = newCtx()
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 401 {
 		t.Errorf("non-excluded no user: expected 401, got %d", resp.Status)
 	}
@@ -237,7 +237,7 @@ func TestSecurityMiddlewareExcludePaths(t *testing.T) {
 	req = httptest.NewRequest("POST", "/v1/traces", nil)
 	ctx = phttp.NewContext(httptest.NewRecorder(), req)
 	ctx.User = &phttp.Claims{Scopes: []string{"read"}}
-	resp = mw(ctx, func() *phttp.Response { return phttp.JSON("ok") })
+	resp = mw(ctx, func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })
 	if resp.Status != 403 {
 		t.Errorf("non-excluded missing scope: expected 403, got %d", resp.Status)
 	}

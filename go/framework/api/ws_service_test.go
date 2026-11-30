@@ -123,11 +123,11 @@ func TestWebSocketProvider_RunsTheEndpointSecurityChainBeforeAnyHandler(t *testi
 		register: func(plugin *Plugin) {
 			plugin.Register(Endpoint("GET", "/watch").
 				Returns(StreamOf[wsEvent]()).
-				Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+				Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 					if ctx.Request.Header.Get("Authorization") != "Bearer harness-token" {
 						return phttp.ErrorResponse(perrors.Unauthorized("service credential is required"))
 					}
-					return next()
+					return next(ctx)
 				}).
 				Handle(ServerStream(func(stream *ServerStreamContext[wsEvent]) error {
 					ran = true
@@ -190,10 +190,10 @@ func TestWebSocketProvider_ReconstructsDeclaredHeadersFromTheInitFrame(t *testin
 		register: func(plugin *Plugin) {
 			plugin.Register(Endpoint("GET", "/watch").
 				Returns(StreamOf[wsEvent]()).
-				Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+				Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 					seen = ctx.Request.Header.Clone()
 					clientID = ctx.Request.Header.Get("X-Client-Id")
-					return next()
+					return next(ctx)
 				}).
 				Handle(ServerStream(func(_ *ServerStreamContext[wsEvent]) error { return nil })))
 		},
@@ -492,11 +492,11 @@ func TestWebSocketProvider_AnswersAPingWhileAdmissionIsStillWaiting(t *testing.T
 	provider := newWSProvider(t, wsProviderOptions{register: func(plugin *Plugin) {
 		plugin.Register(Endpoint("GET", "/watch").
 			Returns(StreamOf[wsEvent]()).
-			Use(func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response {
+			Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 				// An asynchronous credential check: admission is held here until
 				// the test releases it.
 				<-release
-				return next()
+				return next(ctx)
 			}).
 			Handle(ServerStream(func(_ *ServerStreamContext[wsEvent]) error { return nil })))
 	}})

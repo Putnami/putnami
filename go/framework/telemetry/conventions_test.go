@@ -40,7 +40,7 @@ func TestHTTPMiddlewareRecordsTheProtocolConventions(t *testing.T) {
 	mw := HTTPMiddleware("conventions-svc")
 	ctx := putnami_http.NewContext(httptest.NewRecorder(), httptest.NewRequest("GET", "/widgets/7", nil))
 	ctx.Route = "/widgets/{id}"
-	mw(ctx, putnami_http.NoContent)
+	mw(ctx, func(*putnami_http.Context) *putnami_http.Response { return putnami_http.NoContent() })
 
 	var rm metricdata.ResourceMetrics
 	if err := reader.Collect(context.Background(), &rm); err != nil {

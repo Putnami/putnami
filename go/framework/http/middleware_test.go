@@ -70,7 +70,7 @@ func TestRequestID_GeneratesWhenAbsent(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 
 	if ctx.RequestID == "" {
 		t.Fatal("expected a generated RequestID on the context")
@@ -87,7 +87,7 @@ func TestRequestID_PropagatesInbound(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 
 	if ctx.RequestID != "abc-123" {
 		t.Errorf("RequestID = %q, want abc-123", ctx.RequestID)
@@ -104,7 +104,7 @@ func TestRequestID_FallsBackToCloudTraceHeader(t *testing.T) {
 	w := httptest.NewRecorder()
 	ctx := NewContext(w, req)
 
-	mw(ctx, func() *Response { return JSON("ok") })
+	mw(ctx, func(*Context) *Response { return JSON("ok") })
 
 	if ctx.RequestID != "trace/42" {
 		t.Errorf("RequestID = %q, want trace/42", ctx.RequestID)
@@ -130,12 +130,18 @@ func TestRequestID_InjectsIntoContext(t *testing.T) {
 	ctx := NewContext(httptest.NewRecorder(), req)
 
 	var fromCtx string
-	mw(ctx, func() *Response {
-		// next() runs with the mutated context, exactly as a handler would.
-		fromCtx = RequestIDFromContext(ctx.Context())
+	var passed *Context
+	mw(ctx, func(downstream *Context) *Response {
+		// The rest of the chain runs with the Context RequestID received, its
+		// context now carrying the ID, exactly as a handler would.
+		passed = downstream
+		fromCtx = RequestIDFromContext(downstream.Context())
 		return JSON("ok")
 	})
 
+	if passed != ctx {
+		t.Error("RequestID passed next another Context than the one it received")
+	}
 	if fromCtx != "ctx-corr-1" {
 		t.Errorf("RequestIDFromContext(downstream) = %q, want ctx-corr-1", fromCtx)
 	}
@@ -152,8 +158,8 @@ func TestRequestID_GeneratedIDInContext(t *testing.T) {
 	ctx := NewContext(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 
 	var fromCtx string
-	mw(ctx, func() *Response {
-		fromCtx = RequestIDFromContext(ctx.Context())
+	mw(ctx, func(downstream *Context) *Response {
+		fromCtx = RequestIDFromContext(downstream.Context())
 		return JSON("ok")
 	})
 
@@ -189,8 +195,8 @@ func TestRequestID_BridgesToContextAwareLogger(t *testing.T) {
 	ctx := NewContext(httptest.NewRecorder(), req)
 
 	var traceID string
-	mw(ctx, func() *Response {
-		traceID = logger.TraceIDFromContext(ctx.Context())
+	mw(ctx, func(downstream *Context) *Response {
+		traceID = logger.TraceIDFromContext(downstream.Context())
 		return JSON("ok")
 	})
 
@@ -205,9 +211,9 @@ func TestChain_Order(t *testing.T) {
 	spectest.Proves(t, "go/http-services", "middleware-order", "middleware-runs-in-registration-order")
 	var order []string
 	mw := func(name string) Middleware {
-		return func(ctx *Context, next func() *Response) *Response {
+		return func(ctx *Context, next Handler) *Response {
 			order = append(order, "pre:"+name)
-			resp := next()
+			resp := next(ctx)
 			order = append(order, "post:"+name)
 			return resp
 		}
@@ -235,8 +241,8 @@ func TestChain_Order(t *testing.T) {
 func TestChain_ShortCircuit(t *testing.T) {
 	spectest.Proves(t, "go/http-services", "middleware-order", "middleware-that-skips-next-short-circuits")
 	handlerCalled := false
-	block := func(_ *Context, _ func() *Response) *Response {
-		return Forbidden() // never calls next()
+	block := func(_ *Context, _ Handler) *Response {
+		return Forbidden() // never calls next
 	}
 	handler := Chain(block)(func(_ *Context) *Response {
 		handlerCalled = true
@@ -256,7 +262,7 @@ func TestChain_ShortCircuit(t *testing.T) {
 // composed handler is built outside the loop, and only the request invocation
 // is measured.
 func BenchmarkChain(b *testing.B) {
-	noop := func(ctx *Context, next func() *Response) *Response { return next() }
+	noop := func(ctx *Context, next Handler) *Response { return next(ctx) }
 	composed := Chain(noop, noop, noop)(func(_ *Context) *Response { return JSON("ok") })
 	req := httptest.NewRequest("GET", "/", nil)
 	ctx := NewContext(httptest.NewRecorder(), req)
@@ -272,14 +278,14 @@ func TestUseOutermostRunsBeforeEveryMiddlewareAddedEarlier(t *testing.T) {
 	spectest.Proves(t, "go/http-services", "middleware-order", "an-outermost-middleware-sees-every-request-first")
 	var order []string
 	mw := func(name string) Middleware {
-		return func(ctx *Context, next func() *Response) *Response {
+		return func(ctx *Context, next Handler) *Response {
 			order = append(order, "pre:"+name)
-			resp := next()
+			resp := next(ctx)
 			order = append(order, "post:"+name)
 			return resp
 		}
 	}
-	refuse := func(_ *Context, _ func() *Response) *Response {
+	refuse := func(_ *Context, _ Handler) *Response {
 		order = append(order, "refused")
 		return Forbidden()
 	}

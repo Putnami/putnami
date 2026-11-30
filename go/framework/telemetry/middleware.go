@@ -70,9 +70,9 @@ func HTTPMiddleware(serviceName string) putnami_http.Middleware {
 		}
 	}
 
-	return func(ctx *putnami_http.Context, next func() *putnami_http.Response) *putnami_http.Response {
+	return func(ctx *putnami_http.Context, next putnami_http.Handler) *putnami_http.Response {
 		if ctx.Request.Context().Value(instrumentedKey{}) != nil {
-			return next()
+			return next(ctx)
 		}
 		once.Do(instruments)
 		// Extract W3C trace context from incoming headers for distributed trace correlation
@@ -112,7 +112,7 @@ func HTTPMiddleware(serviceName string) putnami_http.Middleware {
 			}
 		}()
 
-		resp := next()
+		resp := next(ctx)
 		duration := durationMillis(time.Since(start))
 
 		statusCode := 200

@@ -528,15 +528,15 @@ func TestContextIsSecured(t *testing.T) {
 func TestMiddlewareChain(t *testing.T) {
 	var order []string
 
-	mw1 := func(ctx *Context, next func() *Response) *Response {
+	mw1 := func(ctx *Context, next Handler) *Response {
 		order = append(order, "before-1")
-		resp := next()
+		resp := next(ctx)
 		order = append(order, "after-1")
 		return resp
 	}
-	mw2 := func(ctx *Context, next func() *Response) *Response {
+	mw2 := func(ctx *Context, next Handler) *Response {
 		order = append(order, "before-2")
-		resp := next()
+		resp := next(ctx)
 		order = append(order, "after-2")
 		return resp
 	}
@@ -557,11 +557,11 @@ func TestMiddlewareChain(t *testing.T) {
 }
 
 func TestMiddlewareShortCircuit(t *testing.T) {
-	authMw := func(ctx *Context, next func() *Response) *Response {
+	authMw := func(ctx *Context, next Handler) *Response {
 		if ctx.Header("Authorization") == "" {
 			return Unauthorized()
 		}
-		return next()
+		return next(ctx)
 	}
 
 	handler := Chain(authMw)(func(ctx *Context) *Response {

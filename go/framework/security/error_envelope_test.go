@@ -18,11 +18,11 @@ func TestSecurityDenialAnswersTheCanonicalEnvelope(t *testing.T) {
 	server := phttp.NewServerPlugin(phttp.ServerConfig{Port: 0})
 	// A request that carries "Authorization: Bearer viewer" is authenticated
 	// with no role; any other request carries no identity.
-	server.Use(func(ctx *phttp.Context, next func() *phttp.Response) *phttp.Response {
+	server.Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 		if ctx.Header("Authorization") == "Bearer viewer" {
 			ctx.User = &phttp.Claims{Subject: "viewer"}
 		}
-		return next()
+		return next(ctx)
 	})
 	server.Use(Middleware(Options{Roles: []string{"admin"}}))
 	server.GET("/admin", func(*phttp.Context) *phttp.Response { return phttp.JSON("ok") })

@@ -261,7 +261,7 @@ func TestEndpointBuilder_Inject(t *testing.T) {
 type mockRule struct{}
 
 func (mockRule) Middleware() phttp.Middleware {
-	return func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response { return next() }
+	return func(ctx *phttp.Context, next phttp.Handler) *phttp.Response { return next(ctx) }
 }
 
 func TestEndpoint_InjectOnStreamPanics(t *testing.T) {
@@ -331,9 +331,9 @@ func TestEndpoint_HandleRaw_WithMiddleware(t *testing.T) {
 	spectest.Proves(t, "go/api-contracts", "single-declaration", "an-endpoint-carries-its-middleware")
 	called := false
 	ep := Endpoint("GET", "/test").
-		Use(func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response {
+		Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 			called = true
-			return next()
+			return next(ctx)
 		}).
 		HandleRaw(func(_ *phttp.Context) *phttp.Response {
 			return phttp.JSON("ok")
@@ -862,9 +862,9 @@ func TestEndpoint_CatchAllParamInMiddleWithTrailingParam(t *testing.T) {
 func TestEndpoint_TypedHandlerWithMiddleware(t *testing.T) {
 	mwCalled := false
 	ep := Endpoint("POST", "/items").
-		Use(func(_ *phttp.Context, next func() *phttp.Response) *phttp.Response {
+		Use(func(ctx *phttp.Context, next phttp.Handler) *phttp.Response {
 			mwCalled = true
-			return next()
+			return next(ctx)
 		}).
 		Handle(func(_ *phttp.EndpointContext) *phttp.Response {
 			return phttp.JSONStatus(201, map[string]string{"ok": "true"})
