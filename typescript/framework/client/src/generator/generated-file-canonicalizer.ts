@@ -68,7 +68,11 @@ export function canonicalizeGeneratedFiles(
   });
 }
 
-/** Resolve the provider's Biome package first, then the client's dependency. */
+/**
+ * Resolve the provider's Biome package first, searching up through its
+ * workspace, then the one installed where @putnami/client is. @putnami/client
+ * declares no Biome dependency: the workspace's lint already installs it.
+ */
 export function resolveBiomeCli(projectRoot: string): string {
   const projectRequire = createRequire(resolve(projectRoot, 'package.json'));
   const projectBiome = resolveInstalledBiomeCli(projectRequire);
@@ -79,7 +83,7 @@ export function resolveBiomeCli(projectRoot: string): string {
 
   throw new GeneratedFileCanonicalizationError(
     'clientgen_formatter_unavailable',
-    '@biomejs/biome is not installed for the provider or @putnami/client; run `putnami deps install`',
+    '@biomejs/biome is not installed for the provider or its workspace; add it as a devDependency and run `putnami deps install`',
   );
 }
 

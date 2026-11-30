@@ -110,8 +110,12 @@ during `putnami lint`. Repeated generation and lint therefore preserve the same
 bytes with the same contract and tools.
 
 Run `putnami deps install` before generation. The generator resolves Biome from
-the client project first, then from its own installed dependency; no formatter
-on `PATH` is required. Package lookup only considers installed files. Missing
+the client project and the directories above it, which reach the workspace's
+Biome, then from where `@putnami/client` is installed; no formatter on `PATH` is
+required. `@putnami/client` declares no Biome dependency, so an application that
+uses a generated client installs no formatter: the workspace provides the Biome
+its lint runs, as a devDependency the TypeScript extension adds for projects
+that lint with Biome. Package lookup only considers installed files. Missing
 configuration or a formatter failure stops generation before any generated
 client file is replaced. Diagnostics identify the failed phase without
 including generated source or formatter output. The normal `putnami lint` gate

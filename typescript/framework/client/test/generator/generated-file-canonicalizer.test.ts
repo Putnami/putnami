@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe('canonicalizeGeneratedFiles', () => {
-  test('uses a provider-local Biome package before the client dependency', () => {
+  test('uses a provider-local Biome package before the one installed beside @putnami/client', () => {
     const root = setupProject({ 'package.json': JSON.stringify({ private: true }) });
     const biomeCli = join(root, 'node_modules/@biomejs/biome/bin/biome');
     mkdirSync(dirname(biomeCli), { recursive: true });
@@ -42,6 +42,23 @@ describe('canonicalizeGeneratedFiles', () => {
     writeFileSync(biomeCli, '// provider-local resolver fixture\n');
 
     expect(resolveBiomeCli(root)).toBe(biomeCli);
+  });
+
+  test('@putnami/client declares no third-party runtime dependency, Biome included', () => {
+    const manifest = JSON.parse(readFileSync(join(import.meta.dir, '../../package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+      optionalDependencies?: Record<string, string>;
+      bundleDependencies?: string[];
+      bundledDependencies?: string[];
+    };
+    // Package managers install optional dependencies by default, and bundled ones ship inside the tarball.
+    const runtime = [
+      ...Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies, ...manifest.optionalDependencies }),
+      ...(manifest.bundleDependencies ?? []),
+      ...(manifest.bundledDependencies ?? []),
+    ];
+    expect(runtime.filter((name) => !name.startsWith('@putnami/'))).toEqual([]);
   });
 
   test('requires a project or workspace Biome configuration', () => {
