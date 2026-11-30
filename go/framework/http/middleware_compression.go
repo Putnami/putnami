@@ -52,12 +52,12 @@ func Compression(opts CompressionOptions) Middleware {
 		}
 
 		// Skip if already encoded
-		if resp.Headers.Get("Content-Encoding") != "" {
+		if resp.headerValue("Content-Encoding") != "" {
 			return resp
 		}
 
 		// Check content type is compressible
-		ct := resp.Headers.Get("Content-Type")
+		ct := resp.headerValue("Content-Type")
 		if !isCompressible(ct) {
 			return resp
 		}
@@ -97,17 +97,17 @@ func Compression(opts CompressionOptions) Middleware {
 		}
 		gzipPool.Put(gz)
 
-		compressed := NewResponse(resp.Status)
-		compressed.raw = buf.Bytes()
+		compressed := &Response{Status: resp.Status, contentType: resp.contentType, hasContentType: resp.hasContentType, raw: buf.Bytes()}
 		// Copy original headers
-		for key, values := range resp.Headers {
+		header := compressed.Header()
+		for key, values := range resp.header {
 			for _, v := range values {
-				compressed.Headers.Add(key, v)
+				header.Add(key, v)
 			}
 		}
-		compressed.Headers.Set("Content-Encoding", "gzip")
-		compressed.Headers.Set("Vary", "Accept-Encoding")
-		compressed.Headers.Del("Content-Length")
+		header.Set("Content-Encoding", "gzip")
+		header.Set("Vary", "Accept-Encoding")
+		header.Del("Content-Length")
 		return compressed
 	}
 }

@@ -36,7 +36,7 @@ func TestPlugin_CacheControl(t *testing.T) {
 		}
 		req := httptest.NewRequest("GET", "/_/openapi.json", nil)
 		resp := p.handler()(phttp.NewContext(httptest.NewRecorder(), req))
-		return resp.Headers.Get("Cache-Control")
+		return resp.Header().Get("Cache-Control")
 	}
 
 	// Secure default: the unauthenticated, security-model-disclosing
@@ -1371,7 +1371,7 @@ func TestPlugin_ServesPrecomputedSpecBytes(t *testing.T) {
 	if resp.Status != 200 {
 		t.Fatalf("status = %d, want 200", resp.Status)
 	}
-	if ct := resp.Headers.Get("Content-Type"); ct != "application/json" {
+	if ct := resp.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", ct)
 	}
 

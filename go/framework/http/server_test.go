@@ -176,8 +176,8 @@ func TestWithAccept_NonMatchingContentType(t *testing.T) {
 	if resp.Status != 415 {
 		t.Errorf("expected 415 for non-matching content type, got %d", resp.Status)
 	}
-	if resp.Headers.Get("Accept") != "application/json" {
-		t.Errorf("expected Accept header, got %q", resp.Headers.Get("Accept"))
+	if resp.Header().Get("Accept") != "application/json" {
+		t.Errorf("expected Accept header, got %q", resp.Header().Get("Accept"))
 	}
 }
 

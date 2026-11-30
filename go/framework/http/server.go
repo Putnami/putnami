@@ -816,7 +816,7 @@ func allowHeader(methods []string) string {
 // http.method_not_allowed, and an Allow header naming what the path routes.
 func methodNotAllowed(methods []string) *Response {
 	resp := errorEnvelope(http.StatusMethodNotAllowed, errors.CodeMethodNotAllowed, "The requested method is not allowed for this resource")
-	resp.Headers.Set("Allow", allowHeader(methods))
+	resp.Header().Set("Allow", allowHeader(methods))
 	return resp
 }
 

@@ -73,6 +73,9 @@ http.NotFound()                // 404, code not_found
 http.Unauthorized()            // 401, code unauthorized
 http.Forbidden()               // 403, code forbidden
 http.InternalError("export failed") // 500, code internal — the message reaches the client verbatim
+
+resp.Header().Set("Cache-Control", "no-store") // the header map, allocated on first use
+resp.WithHeader("X-Custom", "value")           // a copy with one more header
 ```
 
 The four error helpers write the canonical envelope `{code, error, message}`,

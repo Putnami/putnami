@@ -161,7 +161,7 @@ func RateLimit(opts RateLimitOptions) Middleware {
 				retryAfter = 1
 			}
 			resp := errorEnvelope(http.StatusTooManyRequests, perrors.CodeTooManyRequests, opts.Message)
-			resp.Headers.Set("Retry-After", fmt.Sprintf("%d", int(retryAfter)))
+			resp.Header().Set("Retry-After", fmt.Sprintf("%d", int(retryAfter)))
 			return resp
 		}
 

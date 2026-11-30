@@ -457,17 +457,12 @@ func connectErrorResponse(status int, document connectwire.ErrorEnvelope) *phttp
 func connectRawResponse(status int, contentType string, body []byte, ctx *phttp.Context, allowCompression bool) *phttp.Response {
 	if allowCompression && acceptsConnectGzip(ctx.Request.Header.Get("Accept-Encoding")) {
 		if compressed, err := connectwire.CompressGzip(body); err == nil && len(compressed) < len(body) {
-			response := phttp.JSONBytes(compressed)
-			response.Status = status
-			response.Headers.Set("Content-Type", contentType)
-			response.Headers.Set("Content-Encoding", connectwire.EncodingGzip)
+			response := phttp.Bytes(status, contentType, compressed)
+			response.Header().Set("Content-Encoding", connectwire.EncodingGzip)
 			return response
 		}
 	}
-	response := phttp.JSONBytes(body)
-	response.Status = status
-	response.Headers.Set("Content-Type", contentType)
-	return response
+	return phttp.Bytes(status, contentType, body)
 }
 
 func readBoundedBody(body io.Reader, maxBytes int64) ([]byte, error) {

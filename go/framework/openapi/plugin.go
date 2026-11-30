@@ -315,7 +315,7 @@ func (p *Plugin) handler() phttp.Handler {
 		}
 
 		resp := phttp.JSONBytes(specJSON)
-		resp.Headers.Set("Cache-Control", p.opts.CacheControl)
+		resp.Header().Set("Cache-Control", p.opts.CacheControl)
 		return resp
 	}
 }

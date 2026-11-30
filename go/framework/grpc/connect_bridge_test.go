@@ -204,7 +204,7 @@ func TestConnectBridge_ServesTheUnaryProtoCodec(t *testing.T) {
 	if response == nil || response.Status != http.StatusOK {
 		t.Fatalf("response = %v, want 200", response)
 	}
-	if got := response.Headers.Get("Content-Type"); got != connectwire.UnaryProtoContentType {
+	if got := response.Header().Get("Content-Type"); got != connectwire.UnaryProtoContentType {
 		t.Errorf("content type = %q, want %q", got, connectwire.UnaryProtoContentType)
 	}
 	body, err := response.BodyBytes()

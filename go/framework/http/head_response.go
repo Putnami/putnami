@@ -16,7 +16,7 @@ func writeResponse(w http.ResponseWriter, r *http.Request, resp *Response) error
 	}
 	var lengthErr error
 	if resp.stream == nil && bodyAllowedForStatus(resp.Status) &&
-		resp.Headers.Get("Content-Length") == "" && w.Header().Get("Content-Length") == "" {
+		resp.headerValue("Content-Length") == "" && w.Header().Get("Content-Length") == "" {
 		var length byteCounter
 		if lengthErr = resp.writeBody(&length); lengthErr == nil {
 			w.Header().Set("Content-Length", strconv.FormatInt(int64(length), 10))

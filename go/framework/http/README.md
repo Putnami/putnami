@@ -91,7 +91,8 @@ http.Unauthorized()                // 401, code unauthorized
 http.Forbidden()                   // 403, code forbidden
 http.InternalError("export failed") // 500, code internal; use http.ErrorResponse(err) for an error value
 
-// Add headers
+// Add headers: on the response, its map allocated on first use, or on a copy
+resp.Header().Set("Cache-Control", "no-store")
 resp.WithHeader("X-Custom", "value")
 
 // Access serialized body bytes

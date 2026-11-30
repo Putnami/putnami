@@ -56,7 +56,7 @@ func TestBinary_PipelineCarriesEveryOctetUnchanged(t *testing.T) {
 			if !bytes.Equal(body, payload) {
 				t.Fatalf("pipeline delivered %x, want %x", body, payload)
 			}
-			if got := response.Headers.Get("Content-Type"); got != "application/octet-stream" {
+			if got := response.Header().Get("Content-Type"); got != "application/octet-stream" {
 				t.Fatalf("content type = %q", got)
 			}
 		})

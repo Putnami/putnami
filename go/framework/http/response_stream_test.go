@@ -69,7 +69,7 @@ func TestCompressionDoesNotConsumeAnOctetStream(t *testing.T) {
 	response := Compression(CompressionOptions{})(NewContext(httptest.NewRecorder(), request), func() *Response {
 		return Stream(200, "application/json", source)
 	})
-	if source.reads != 0 || response.Headers.Get("Content-Encoding") != "" {
+	if source.reads != 0 || response.Header().Get("Content-Encoding") != "" {
 		t.Fatal("compression eagerly consumed the stream")
 	}
 	if err := response.WriteTo(httptest.NewRecorder()); err != nil || !source.closed {

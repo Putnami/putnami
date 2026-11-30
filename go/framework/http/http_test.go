@@ -422,7 +422,7 @@ func TestJSONResponse(t *testing.T) {
 	if resp.Status != 200 {
 		t.Errorf("expected 200, got %d", resp.Status)
 	}
-	if resp.Headers.Get("Content-Type") != "application/json" {
+	if resp.Header().Get("Content-Type") != "application/json" {
 		t.Error("expected application/json content type")
 	}
 }
@@ -445,7 +445,7 @@ func TestRedirectResponse(t *testing.T) {
 	if resp.Status != 302 {
 		t.Errorf("expected 302, got %d", resp.Status)
 	}
-	if resp.Headers.Get("Location") != "/login" {
+	if resp.Header().Get("Location") != "/login" {
 		t.Error("expected Location header")
 	}
 }
@@ -468,7 +468,7 @@ func TestResponseWriteTo(t *testing.T) {
 
 func TestResponseWithHeader(t *testing.T) {
 	resp := JSON(nil).WithHeader("X-Custom", "value")
-	if resp.Headers.Get("X-Custom") != "value" {
+	if resp.Header().Get("X-Custom") != "value" {
 		t.Error("expected custom header")
 	}
 }
@@ -978,7 +978,7 @@ func TestRateLimitMiddleware(t *testing.T) {
 	if resp.Status != 429 {
 		t.Errorf("expected 429 after limit exceeded, got %d", resp.Status)
 	}
-	if resp.Headers.Get("Retry-After") == "" {
+	if resp.Header().Get("Retry-After") == "" {
 		t.Error("expected Retry-After header")
 	}
 }
@@ -1116,7 +1116,7 @@ func TestCompressionSkipsNonCompressible(t *testing.T) {
 	handler := Chain(mw)(func(ctx *Context) *Response {
 		r := NewResponse(200)
 		r.raw = []byte(data)
-		r.Headers.Set("Content-Type", "application/octet-stream")
+		r.Header().Set("Content-Type", "application/octet-stream")
 		return r
 	})
 

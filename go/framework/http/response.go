@@ -15,10 +15,20 @@ import (
 type Response struct {
 	Status     int
 	StatusText string
-	Headers    http.Header
-	body       any
-	raw        []byte
-	stream     *responseStream
+	// header holds the headers once Header is first called, and is nil before.
+	header http.Header
+	// contentType holds the Content-Type a constructor set while
+	// hasContentType is true; Header moves it into header.
+	contentType    [1]string
+	hasContentType bool
+	body           any
+	raw            []byte
+	stream         *responseStream
+}
+
+// typedResponse returns a response with status and the Content-Type mediaType.
+func typedResponse(status int, mediaType string) *Response {
+	return &Response{Status: status, contentType: [1]string{mediaType}, hasContentType: true}
 }
 
 type responseStream struct {
@@ -38,25 +48,44 @@ func (s *responseStream) Close() error {
 
 // NewResponse creates a response with the given status code.
 func NewResponse(status int) *Response {
-	return &Response{
-		Status:  status,
-		Headers: make(http.Header),
+	return &Response{Status: status}
+}
+
+// Header returns the response's header map, allocating it on the first call;
+// the Content-Type a constructor set is in it. Until Header is called, the
+// response holds no header map. Header changes the response: on a response
+// that goroutines share, call it before sharing the response.
+func (r *Response) Header() http.Header {
+	if r.header == nil {
+		r.header = make(http.Header, 1)
 	}
+	if r.hasContentType {
+		r.header["Content-Type"] = r.contentType[:]
+		r.hasContentType = false
+	}
+	return r.header
+}
+
+// headerValue returns the first value of key, a canonical header name, without
+// allocating the header map.
+func (r *Response) headerValue(key string) string {
+	if r.hasContentType && key == "Content-Type" {
+		return r.contentType[0]
+	}
+	return r.header.Get(key)
 }
 
 // JSON creates a JSON response with status 200.
 func JSON(data any) *Response {
-	r := NewResponse(http.StatusOK)
+	r := typedResponse(http.StatusOK, "application/json")
 	r.body = data
-	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
 // JSONStatus creates a JSON response with a custom status code.
 func JSONStatus(status int, data any) *Response {
-	r := NewResponse(status)
+	r := typedResponse(status, "application/json")
 	r.body = data
-	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
@@ -65,9 +94,8 @@ func JSONStatus(status int, data any) *Response {
 // bytes (a copy in WriteTo) instead of re-encoding the value via reflection
 // every time. The caller must not mutate data after passing it in.
 func JSONBytes(data []byte) *Response {
-	r := NewResponse(http.StatusOK)
+	r := typedResponse(http.StatusOK, "application/json")
 	r.raw = data
-	r.Headers["Content-Type"] = []string{"application/json"}
 	return r
 }
 
@@ -76,9 +104,8 @@ func JSONBytes(data []byte) *Response {
 // JSON encoding, no base64 and no charset parameter appended to a media type
 // that has no character set. The caller must not mutate data afterwards.
 func Bytes(status int, mediaType string, data []byte) *Response {
-	r := NewResponse(status)
+	r := typedResponse(status, mediaType)
 	r.raw = data
-	r.Headers["Content-Type"] = []string{mediaType}
 	return r
 }
 
@@ -86,20 +113,18 @@ func Bytes(status int, mediaType string, data []byte) *Response {
 // buffer. WriteTo owns and closes the source when it implements io.Closer.
 // A response stream is consumed once and cannot be serialized with BodyBytes.
 func Stream(status int, mediaType string, source io.Reader) *Response {
-	r := NewResponse(status)
 	if source == nil {
 		source = http.NoBody
 	}
+	r := typedResponse(status, mediaType)
 	r.stream = &responseStream{Reader: source}
-	r.Headers["Content-Type"] = []string{mediaType}
 	return r
 }
 
 // Text creates a plain text response.
 func Text(text string) *Response {
-	r := NewResponse(http.StatusOK)
+	r := typedResponse(http.StatusOK, "text/plain; charset=utf-8")
 	r.raw = []byte(text)
-	r.Headers["Content-Type"] = []string{"text/plain; charset=utf-8"}
 	return r
 }
 
@@ -109,7 +134,7 @@ func Redirect(url string, status int) *Response {
 		status = http.StatusFound
 	}
 	r := NewResponse(status)
-	r.Headers.Set("Location", url)
+	r.Header().Set("Location", url)
 	return r
 }
 
@@ -166,18 +191,19 @@ func ErrorResponse(err error) *Response {
 	return JSONStatus(status, body)
 }
 
-// WithStatus returns a copy with a different status code.
+// WithStatus returns a copy with a different status code and its own headers.
 func (r *Response) WithStatus(status int) *Response {
 	copy := *r
 	copy.Status = status
+	copy.header = r.header.Clone()
 	return &copy
 }
 
 // WithHeader returns a copy with an added header.
 func (r *Response) WithHeader(key, value string) *Response {
 	copy := *r
-	copy.Headers = r.Headers.Clone()
-	copy.Headers.Set(key, value)
+	copy.header = r.header.Clone()
+	copy.Header().Set(key, value)
 	return &copy
 }
 
@@ -201,22 +227,31 @@ func (r *Response) BodyBytes() ([]byte, error) {
 // append on w copies them first.
 func (r *Response) writeHead(w http.ResponseWriter) {
 	dst := w.Header()
-	for key, values := range r.Headers {
+	if r.hasContentType {
+		addHeaderValues(dst, "Content-Type", r.contentType[:])
+	}
+	for key, values := range r.header {
 		if len(values) == 0 {
 			continue
 		}
-		key = textproto.CanonicalMIMEHeaderKey(key)
-		if existing := dst[key]; len(existing) > 0 {
-			dst[key] = append(existing, values...)
-			continue
-		}
-		dst[key] = values[:len(values):len(values)]
+		addHeaderValues(dst, textproto.CanonicalMIMEHeaderKey(key), values)
 	}
 	status := r.Status
 	if status == 0 {
 		status = http.StatusOK
 	}
 	w.WriteHeader(status)
+}
+
+// addHeaderValues adds values under key, a canonical header name, to dst: after
+// the values dst holds, or as they are, clipped so an append on dst copies them
+// first.
+func addHeaderValues(dst http.Header, key string, values []string) {
+	if existing := dst[key]; len(existing) > 0 {
+		dst[key] = append(existing, values...)
+		return
+	}
+	dst[key] = values[:len(values):len(values)]
 }
 
 // WriteTo writes the response to an http.ResponseWriter.

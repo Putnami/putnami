@@ -12,7 +12,7 @@ func TestJSONBytes(t *testing.T) {
 	if resp.Status != 200 {
 		t.Errorf("status = %d, want 200", resp.Status)
 	}
-	if got := resp.Headers.Get("Content-Type"); got != "application/json" {
+	if got := resp.Header().Get("Content-Type"); got != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
 
