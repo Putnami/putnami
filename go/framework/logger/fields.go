@@ -2,6 +2,8 @@ package logger
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"reflect"
 	"strings"
 	"sync"
@@ -34,6 +36,49 @@ func NewFieldBag() *FieldBag {
 }
 
 type fieldBagKey struct{}
+
+// fieldBagContext is a context that carries its own FieldBag, so the two
+// take one allocation.
+type fieldBagContext struct {
+	context.Context
+	bag FieldBag
+}
+
+// Value returns the context's own bag for the bag key and the parent's value
+// for any other key.
+func (c *fieldBagContext) Value(key any) any {
+	if _, ok := key.(fieldBagKey); ok {
+		return &c.bag
+	}
+	return c.Context.Value(key)
+}
+
+// String names the context without its bag, as the standard library's
+// contexts do.
+func (c *fieldBagContext) String() string {
+	if s, ok := c.Context.(fmt.Stringer); ok {
+		return s.String() + ".WithFieldBag"
+	}
+	return "context.WithFieldBag"
+}
+
+// Format writes String for every verb, %#v included, so formatting the
+// context never reads the bag other goroutines write.
+func (c *fieldBagContext) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, c.String()) //nolint:errcheck
+}
+
+// NewFieldBagContext returns a child of ctx that carries a new, empty FieldBag,
+// and that bag. Like ContextWithFieldBag, the new bag shadows any bag of ctx.
+// It is ContextWithFieldBag(ctx, NewFieldBag()) in one allocation, and panics
+// on a nil ctx as context.WithValue does.
+func NewFieldBagContext(ctx context.Context) (context.Context, *FieldBag) {
+	if ctx == nil {
+		panic("logger: cannot create a field bag context from a nil parent")
+	}
+	c := &fieldBagContext{Context: ctx}
+	return c, &c.bag
+}
 
 // ContextWithFieldBag installs b on the context, always shadowing any parent
 // bag: each request/event boundary owns its terminal record, so a nested

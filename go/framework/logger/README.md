@@ -129,9 +129,9 @@ the context and every contributor writes into it; the boundary's single terminal
 record then carries the accumulated fields:
 
 ```go
-// Boundary (e.g. the HTTP logging middleware):
-bag := logger.NewFieldBag()
-ctx = logger.ContextWithFieldBag(ctx, bag)
+// Boundary (e.g. the HTTP logging middleware): the context and its bag in one
+// allocation. ContextWithFieldBag(ctx, bag) installs a bag the caller made.
+ctx, _ = logger.NewFieldBagContext(ctx)
 
 // Anywhere inside the boundary — no-ops when ctx carries no bag:
 logger.Set(ctx, "event", map[string]any{"topic": topic})       // merge/overwrite
@@ -152,8 +152,8 @@ log.InfoCtx(ctx, msg, slog.Any("http", httpGroup))
 - `SetRequestError` uses a dedicated slot, so the terminal record's `error` cannot
   be forged through `Set(ctx, "error", …)`; read it back with
   `logger.RequestError(ctx)`.
-- `ContextWithFieldBag` always shadows a parent bag: each boundary owns its own
-  terminal record.
+- `NewFieldBagContext` and `ContextWithFieldBag` always shadow a parent bag:
+  each boundary owns its own terminal record.
 
 ## Cross-runtime log conformance (`logtest`)
 

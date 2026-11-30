@@ -23,10 +23,13 @@ import (
 type requestIDCtxKey struct{}
 
 // requestIDContext is a context.Context that carries a request ID under
-// requestIDCtxKey and delegates everything else to its parent.
+// requestIDCtxKey and delegates everything else to its parent. It also holds
+// the X-Request-Id header value, so the middleware allocates one object for
+// both.
 type requestIDContext struct {
 	context.Context
-	id string
+	id     string
+	header [1]string
 }
 
 // Value returns the request ID for requestIDCtxKey and the parent's value for
@@ -36,12 +39,6 @@ func (c *requestIDContext) Value(key any) any {
 		return c.id
 	}
 	return c.Context.Value(key)
-}
-
-// contextWithRequestID returns a copy of ctx that carries the given request ID.
-// It is the storage side of the bridge that RequestIDFromContext reads.
-func contextWithRequestID(ctx context.Context, id string) context.Context {
-	return &requestIDContext{Context: ctx, id: id}
 }
 
 // RequestIDFromContext extracts the correlation ID stored by the RequestID
@@ -86,8 +83,12 @@ func RequestID() Middleware {
 			traceID = generateRequestID()
 		}
 		ctx.RequestID = traceID
-		ctx.SetContext(contextWithRequestID(ctx.Context(), traceID))
-		ctx.Writer.Header()[requestIDHeader] = []string{traceID}
+		idCtx := &requestIDContext{Context: ctx.Context(), id: traceID, header: [1]string{traceID}}
+		ctx.SetContext(idCtx)
+		// A full slice of the context's own array: an append to the header
+		// copies it, and the ID the context answers is a field of its own, so
+		// neither an append nor a write to the header changes it.
+		ctx.Writer.Header()[requestIDHeader] = idCtx.header[:]
 		return next()
 	}
 }
@@ -179,8 +180,8 @@ func Logging(opts LoggerOptions) Middleware {
 		// real handler error recorded via logger.SetRequestError. Wrap whatever
 		// context is current (e.g. the correlation id set by an outer RequestID
 		// middleware) so the terminal record still correlates via traceId.
-		bag := logger.NewFieldBag()
-		ctx.SetContext(logger.ContextWithFieldBag(ctx.Context(), bag))
+		bagCtx, _ := logger.NewFieldBagContext(ctx.Context())
+		ctx.SetContext(bagCtx)
 
 		writer, written := newStatusWriter(ctx.Writer)
 		ctx.Writer = writer
