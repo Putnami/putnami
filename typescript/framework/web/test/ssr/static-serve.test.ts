@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HttpRequestContext } from '@putnami/application';
@@ -60,6 +60,103 @@ describe('staticServeHandler — SSG', () => {
     const res = (await handler(ctxFor('/tasks/99', { id: '99' }))) as { get: () => Response };
     const text = await res.get().text();
     expect(text).toContain('LIVE /tasks/99');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads and restamps a pre-rendered page once, then serves it from memory', async () => {
+    const dir = tempStaticDir({
+      'index.html': '<footer>v0.1.0-rendered</footer>',
+      [STATIC_BUILD_VERSION_FILE]: JSON.stringify({ version: '0.1.0-rendered' }),
+    });
+    let restamps = 0;
+    let renders = 0;
+    const handler = staticServeHandler({
+      route: '/',
+      staticConfig: { mode: 'ssg' },
+      staticDir: dir,
+      render: async () => {
+        renders++;
+        return { html: 'LIVE', status: 200 } as StaticRenderResult;
+      },
+      currentVersion: () => {
+        restamps++;
+        return '0.1.0-running';
+      },
+    });
+
+    // Concurrent first requests share one read.
+    const first = (await Promise.all([handler(ctxFor('/')), handler(ctxFor('/'))])) as { get: () => Response }[];
+    for (const res of first) expect(await res.get().text()).toBe('<footer>v0.1.0-running</footer>');
+
+    // The file changes, then disappears: the page is no longer read from disk.
+    writeFileSync(join(dir, 'index.html'), '<footer>CHANGED</footer>');
+    const second = (await handler(ctxFor('/'))) as { get: () => Response };
+    expect(await second.get().text()).toBe('<footer>v0.1.0-running</footer>');
+    rmSync(join(dir, 'index.html'));
+    const third = (await handler(ctxFor('/'))) as { get: () => Response };
+    expect(await third.get().text()).toBe('<footer>v0.1.0-running</footer>');
+
+    expect(restamps).toBe(1);
+    expect(renders).toBe(0);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps each pre-rendered pathname apart and keeps no path missing from the build', async () => {
+    const dir = tempStaticDir({ 'tasks/1.html': '<html>ONE</html>' });
+    let renders = 0;
+    const handler = staticServeHandler({
+      route: '/tasks/:id',
+      staticConfig: { mode: 'ssg' },
+      staticDir: dir,
+      render: async (pathname) => {
+        renders++;
+        return { html: `LIVE ${pathname}`, status: 200 } as StaticRenderResult;
+      },
+    });
+
+    for (let i = 0; i < 2; i++) {
+      const missing = (await handler(ctxFor('/tasks/2', { id: '2' }))) as { get: () => Response };
+      expect(await missing.get().text()).toBe('LIVE /tasks/2');
+    }
+    expect(renders).toBe(2);
+
+    const one = (await handler(ctxFor('/tasks/1', { id: '1' }))) as { get: () => Response };
+    expect(await one.get().text()).toBe('<html>ONE</html>');
+
+    // Pathnames that name the same file share its one read.
+    writeFileSync(join(dir, 'tasks/1.html'), '<html>CHANGED</html>');
+    const slash = (await handler(ctxFor('/tasks/1/', { id: '1' }))) as { get: () => Response };
+    expect(await slash.get().text()).toBe('<html>ONE</html>');
+
+    // A missing path is looked up again: a file written later is served.
+    writeFileSync(join(dir, 'tasks/2.html'), '<html>TWO</html>');
+    const two = (await handler(ctxFor('/tasks/2', { id: '2' }))) as { get: () => Response };
+    expect(await two.get().text()).toBe('<html>TWO</html>');
+    expect(renders).toBe(2);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('serves a page reached under another name without keeping it', async () => {
+    const dir = tempStaticDir({ 'post.html': '<html>POST</html>' });
+    symlinkSync(join(dir, 'post.html'), join(dir, 'alias.html'));
+    const handler = staticServeHandler({
+      route: '/:slug',
+      staticConfig: { mode: 'ssg' },
+      staticDir: dir,
+      render: async () => ({ html: 'LIVE', status: 200 }) as StaticRenderResult,
+    });
+
+    const alias = (await handler(ctxFor('/alias', { slug: 'alias' }))) as { get: () => Response };
+    expect(await alias.get().text()).toBe('<html>POST</html>');
+    const post = (await handler(ctxFor('/post', { slug: 'post' }))) as { get: () => Response };
+    expect(await post.get().text()).toBe('<html>POST</html>');
+
+    // The page is kept under the name the build wrote, and read again under the other one.
+    writeFileSync(join(dir, 'post.html'), '<html>CHANGED</html>');
+    const again = (await handler(ctxFor('/alias', { slug: 'alias' }))) as { get: () => Response };
+    expect(await again.get().text()).toBe('<html>CHANGED</html>');
+    const kept = (await handler(ctxFor('/post', { slug: 'post' }))) as { get: () => Response };
+    expect(await kept.get().text()).toBe('<html>POST</html>');
     rmSync(dir, { recursive: true, force: true });
   });
 

@@ -9,7 +9,7 @@ import { layout } from '../../src/ssr/layout';
 import { page } from '../../src/ssr/page';
 import { ReactApplication } from '../../src/ssr/react-application';
 import type { StaticRouteMeta } from '../../src/ssr/static';
-import { clearTagRegistry } from '../../src/ssr/static-serve.utils';
+import { clearTagRegistry, revalidateTag } from '../../src/ssr/static-serve.utils';
 import { createMockReactConfig } from '../fixtures/route.fixtures';
 
 const FEATURE = 'typescript/web-application-delivery';
@@ -143,19 +143,22 @@ describe('static route middleware', () => {
   );
 
   it('gives a changed document a new ETag and answers the old one with 200', async () => {
-    const { app, handler, assetsDir } = staticApp({ 'about.html': '<html>v1</html>' });
+    // An SSG document is read once and never changes while the process runs:
+    // the document an ISR page serves changes once its tag is revalidated.
+    const { app, handler } = staticApp({ 'about.html': '<html>v1</html>' });
     app.reactPage('/about', {
       page: {
         default: page()
           .cache({ maxAge: 60, etag: true })
-          .render(() => null),
+          .render(() => 'v2'),
       },
-      static: { mode: 'ssg' },
+      static: { mode: 'isr', revalidate: { tags: ['about'] } },
     });
 
     const first = await request(handler('/about'), 'http://localhost/about');
+    expect(await first.get().text()).toContain('v1');
     const oldEtag = first.getHeader('ETag') as string;
-    writeFileSync(join(assetsDir, 'static', 'about.html'), '<html>v2</html>');
+    await revalidateTag('about');
 
     const changed = await request(handler('/about'), 'http://localhost/about', { 'If-None-Match': oldEtag });
     expect(changed.status).toBe(200);

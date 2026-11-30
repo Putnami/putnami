@@ -35,7 +35,11 @@ export default page().static().render(About);
 
 At build, the page (composed with its layouts) is rendered to a complete HTML
 document and written to `.gen/<public>/static/about.html`. At runtime the route
-serves that file directly — no per-request React render.
+serves that file — no per-request React render. The server reads a pre-rendered
+page and restamps its build version once, on its first request, then serves it
+from memory. It keeps a page only under the file name the build wrote, so it
+holds at most the pages the build wrote for the route, whatever paths clients
+request.
 
 ### Build-time loaders
 
@@ -80,7 +84,8 @@ export default page()
 ```
 
 Each enumerated path is emitted as its own HTML file (`blog/hello.html`, …).
-Requests for a path that was **not** enumerated fall back to a live static render.
+Requests for a path that was **not** enumerated fall back to a live static render,
+on every request: only the enumerated pages are kept in memory.
 
 A static loader throws an `HttpException` as a live page's loader does, and the
 page answers with its status: a `NotFoundException` renders the not-found

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { file } from 'bun';
 import { cache, evictCache, type HttpRequestContext, type RouteHandler } from '@putnami/application';
 import { joinPath } from '@putnami/utils';
@@ -139,22 +140,23 @@ function pathnameFromContext(ctx: HttpRequestContext, basename?: string): string
  * to the running build's version: a cache restore or a container can serve
  * pages rendered at another commit.
  */
-async function readPrebuilt(
-  staticDir: string,
-  pathname: string,
-  restamp: (html: string) => string,
-): Promise<string | undefined> {
-  const filePath = joinPath(staticDir, staticHtmlPath(pathname));
+async function readPrebuilt(filePath: string, restamp: (html: string) => string): Promise<string | undefined> {
   const handle = file(filePath);
   if (!(await handle.exists())) return undefined;
   return restamp(await handle.text());
 }
 
+/** A live render the cache does not keep, answered as it is. */
+class UncachedPage {
+  constructor(readonly page: ServedPage) {}
+}
+
 /**
  * Build the runtime handler for a `.static()` route.
  *
- * - **SSG**: serves the pre-rendered HTML file. If the requested path was not
- *   enumerated at build, it is rendered live (and not cached).
+ * - **SSG**: serves the pre-rendered HTML file, read and restamped once per
+ *   page, then from memory. If the requested path was not enumerated at
+ *   build, it is rendered live (and not cached).
  * - **ISR (`seconds`)**: serves the pre-rendered HTML, treated as a cache entry
  *   with a TTL; once stale, the next request re-renders and replaces it.
  * - **ISR (`tags`)**: the entry is registered under its tags so
@@ -162,11 +164,6 @@ async function readPrebuilt(
  *
  * Static output is always zero-JavaScript (the same render path as the build).
  */
-/** A live render the cache does not keep, answered as it is. */
-class UncachedPage {
-  constructor(readonly page: ServedPage) {}
-}
-
 export function staticServeHandler(options: StaticServeOptions): RouteHandler {
   const { route, staticConfig, staticDir, basename, render, renderLive, currentVersion } = options;
   const isIsr = staticConfig.mode === 'isr';
@@ -179,6 +176,42 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     renderedVersion ??= { value: readStaticBuildVersion(staticDir) };
     return restampBuildVersion(html, renderedVersion.value, currentVersion?.());
   };
+
+  // A pre-rendered SSG page never changes while the process runs: its file is
+  // read and restamped once, then served from memory. Pages are kept by file,
+  // and only under the name the build wrote: a file that does not exist, or a
+  // name that reaches it another way (another letter case on a
+  // case-insensitive file system, a link), is served but not kept. Memory is
+  // therefore bounded by the pages the build wrote for this route, whatever
+  // pathnames clients send; a path missing from the build is looked up again
+  // on each request and renders live. Concurrent first requests share one read.
+  const prebuiltPages = new Map<string, Promise<string | undefined>>();
+  let canonicalStaticDir: string | undefined;
+  const isCanonical = (filePath: string, relative: string): boolean => {
+    try {
+      canonicalStaticDir ??= realpathSync.native(staticDir);
+      return realpathSync.native(filePath) === joinPath(canonicalStaticDir, relative);
+    } catch {
+      return false;
+    }
+  };
+  const prebuiltPage = (pathname: string): Promise<string | undefined> => {
+    const relative = staticHtmlPath(pathname);
+    const filePath = joinPath(staticDir, relative);
+    let page = prebuiltPages.get(filePath);
+    if (!page) {
+      page = readPrebuilt(filePath, restamp);
+      prebuiltPages.set(filePath, page);
+      page.then(
+        (html) => {
+          if (html === undefined || !isCanonical(filePath, relative)) prebuiltPages.delete(filePath);
+        },
+        () => prebuiltPages.delete(filePath),
+      );
+    }
+    return page;
+  };
+  const readBuildOutput = (pathname: string) => readPrebuilt(joinPath(staticDir, staticHtmlPath(pathname)), restamp);
 
   const toResponse = (served: ServedPage) =>
     served.redirect !== undefined
@@ -214,7 +247,9 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     }
 
     const produce = async (): Promise<ServedPage> => {
-      const prebuilt = await readPrebuilt(staticDir, pathname, restamp);
+      // ISR keeps its served HTML in the `web-static` cache and reads the build
+      // output only on its first serve or after a failed refresh.
+      const prebuilt = isIsr ? await readBuildOutput(pathname) : await prebuiltPage(pathname);
       if (prebuilt !== undefined) {
         return { html: prebuilt, status: 200 };
       }
@@ -251,7 +286,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       // any first serve after one of the page's tags was already revalidated,
       // renders fresh so stale build HTML is never (re-)served.
       if (!seeded.has(cacheKey) && !tagsRevalidated(tags)) {
-        const prebuilt = await readPrebuilt(staticDir, pathname, restamp);
+        const prebuilt = await readBuildOutput(pathname);
         if (prebuilt !== undefined) {
           seeded.add(cacheKey);
           return { html: prebuilt, status: 200 };
