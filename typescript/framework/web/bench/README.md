@@ -115,6 +115,37 @@ batches of 1,000 renders, process CPU per render, three runs: 85.4, 73.9 and
 78.4 µs without, 81.4, 84.4 and 96.4 µs with; the batches of each run spread
 from about 50 µs to over 300 µs, so both differences are within the noise.
 
+### React Router's production build
+
+React Router's package exports select `dist/development` under every
+condition. The client build resolves its bare imports itself and takes the
+file of the same name under `dist/production`
+(`src/ssr/generator/production-builds.ts`), so a production bundle runs it
+with its development warnings off. The two builds differ by that flag
+(`ENABLE_DEV_WARNINGS`), not by size: the warning text stays in the bundle
+behind it, which the bundler does not fold, and the bytes move by noise. No other package of the client bundles
+resolves a development build that way: React and React DOM switch on
+`NODE_ENV`, which the build folds to production, and Emotion's `development`
+condition is never passed.
+
+Client JS of `03-web`, gzipped bytes per route, before and after (the
+committed baseline stays: both are within its 5 % budget):
+
+| Route                              | before   | after    |
+| ---------------------------------- | -------- | -------- |
+| `/` (islands)                      | 69,223 B | 69,225 B |
+| `/tasks`, `/tasks/:id`, `/tasks/new` | 111,283 B | 111,295 B |
+
+The server render path is unchanged: Bun resolves `react-router` with its
+`node` condition, which also selects `dist/development`, and this change does
+not touch it, so its CPU per request is the same before and after. To know
+whether it matters, a same-host A/B loaded React Router's production build in
+the bench process (`NODE_ENV=production`, one pinned CPU, six alternated
+rounds, medians, Bun 1.4.4): minimal page 140.1 µs and 138.1 µs, six routes
+148.8 µs and 144.1 µs, 100-row table 409.7 µs and 407.2 µs, 1000-row table
+2.30 ms and 2.41 ms, development first. Every pair is within the spread of
+its rounds (about 15 %), so the server keeps its resolution.
+
 ### History
 
 Previous captures, kept for the row *ratios* only — each block was measured on a

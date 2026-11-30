@@ -21,6 +21,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { BunPlugin } from 'bun';
+import { productionBuildsPlugin } from './production-builds';
 
 /** What `build.ts` asks for. */
 export interface ClientBuildRequest {
@@ -168,7 +169,8 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     external: ['bun'],
     conditions: ['browser'],
     metafile: true,
-    plugins,
+    // A package whose exports name only its development build gets its production build.
+    plugins: [productionBuildsPlugin(), ...plugins],
   });
   if (!result.success) throw failure(result.logs, 'the client build failed');
   const metafile = result.metafile as Metafile;

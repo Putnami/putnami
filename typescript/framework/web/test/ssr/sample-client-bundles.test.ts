@@ -38,17 +38,6 @@ const REFRESH_COMMAND =
   'cp typescript/samples/03-web/.gen/putnami-web-manifest.json typescript/samples/03-web/web-manifest.baseline.json';
 
 /**
- * Development builds the bundles still include, each named with why it stays.
- *
- * React Router's exports select `dist/development` under every condition, so
- * its development warnings (`ENABLE_DEV_WARNINGS`) ship to the browser. Its
- * `dist/production` is about the same size (an A/B on this sample's hydrate
- * entry differed by 22 gzipped bytes); choosing it needs the client build to
- * resolve React Router itself, a change of its own.
- */
-const KNOWN_DEVELOPMENT_BUILDS = [/\/react-router\/dist\/development\//];
-
-/**
  * The error barrel of `@putnami/runtime`, which client code reaches through the package's root
  * import: its sources in this workspace, or the package once installed.
  */
@@ -151,23 +140,21 @@ describe('the 03-web production client bundles', () => {
     },
     () => {
       const bundles = BUNDLES.map(readBundle);
-      for (const known of KNOWN_DEVELOPMENT_BUILDS) {
-        if (!bundles.some((bundle) => bundle.developmentOnly.some((module) => known.test(module)))) {
-          throw new Error(`${known} no longer matches a module of any bundle: remove it from the exceptions.`);
-        }
-      }
+      // React Router's exports name only its development build; the hydrate bundle carries its production build.
+      expect(readBundle('react').modules.some((module) => /\/react-router\/dist\/production\//.test(module))).toBe(
+        true,
+      );
       for (const bundle of bundles) {
         // React's production client is in the bundle: the record reflects what was built.
         expect(bundle.modules.some((module) => module.endsWith('react-dom/cjs/react-dom-client.production.js'))).toBe(
           true,
         );
-        const leaked = bundle.developmentOnly.filter(
-          (module) => !KNOWN_DEVELOPMENT_BUILDS.some((known) => known.test(module)),
-        );
-        if (leaked.length > 0) {
+        if (bundle.developmentOnly.length > 0) {
           throw new Error(
-            `The ${bundle.bundle} production bundle includes development-only modules:\n  ${leaked.join('\n  ')}\n` +
-              'Guard each one with process.env.NODE_ENV !== "production" where it is used, so the production build drops it.',
+            `The ${bundle.bundle} production bundle includes development-only modules:\n  ${bundle.developmentOnly.join('\n  ')}\n` +
+              'Guard each one with process.env.NODE_ENV !== "production" where it is used, so the production build drops it; ' +
+              'a package whose exports name only its development build goes in DEVELOPMENT_ONLY_EXPORTS ' +
+              '(src/ssr/generator/production-builds.ts).',
           );
         }
       }

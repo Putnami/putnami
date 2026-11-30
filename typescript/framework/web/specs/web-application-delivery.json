@@ -152,7 +152,7 @@
     },
     {
       "id": "dev-aids-stay-out-of-production",
-      "text": "A production client bundle includes no development-only module: no module marked as development-only (a `.dev.*` file), no package development build and no development JSX runtime. The one named exception is a package whose exports offer only its development build, React Router today, which the check reports and lists by name."
+      "text": "A production client bundle includes no development-only module: no module marked as development-only (a `.dev.*` file), no package development build and no development JSX runtime. React Router, whose exports select its development build under every condition, resolves to the production build it ships beside it."
     },
     {
       "id": "dev-hot-update",

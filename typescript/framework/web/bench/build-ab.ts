@@ -27,6 +27,7 @@ import { gzipSync } from 'bun';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { productionBuildsPlugin } from '../src/ssr/generator/production-builds';
 
 interface ArmResult {
   name: string;
@@ -53,6 +54,7 @@ function baselineOptions(entrypoint: string, outdir: string): Parameters<typeof 
     external: ['bun'],
     conditions: ['browser'],
     define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [productionBuildsPlugin()],
     throw: false,
   };
 }
