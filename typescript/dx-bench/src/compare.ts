@@ -184,6 +184,7 @@ export function successDelta(
 
 interface DevLike extends ResultLike {
   templates: Record<string, { summary: Record<string, Summary> }>;
+  iterations?: Record<string, { summary: Record<string, Summary> }>;
 }
 
 interface AgentSummaryLike {
@@ -206,10 +207,12 @@ export function compareResults(base: DevLike | AgentLike, head: DevLike | AgentL
   if (base.kind === 'dx-bench/dev') {
     const b = base as DevLike;
     const h = head as DevLike;
-    for (const [template, { summary }] of Object.entries(b.templates)) {
-      const other = h.templates[template]?.summary;
+    const measured = (result: DevLike) => ({ ...result.templates, ...result.iterations });
+    const other = measured(h);
+    for (const [template, { summary }] of Object.entries(measured(b))) {
+      const otherSummary = other[template]?.summary;
       for (const [metric, value] of Object.entries(summary)) {
-        const headValue = other?.[metric];
+        const headValue = otherSummary?.[metric];
         if (headValue) {
           deltas.push(delta(`${template} ${metric}`, value, headValue));
         }

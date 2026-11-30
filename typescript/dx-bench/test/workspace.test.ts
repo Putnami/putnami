@@ -13,6 +13,7 @@ import {
   workspaceIntegrity,
   lockedBunVersion,
   PROJECT,
+  PROJECT_EXTENSIONS,
   parseEngine,
   pinGoToolchain,
   type RenderVars,
@@ -132,6 +133,83 @@ describe('createWorkspace', () => {
     expect(lock.toolchains.go).toEqual(repositoryLock.toolchains.go);
     expect(existsSync(join(dir, '.git'))).toBe(true);
     expect(existsSync(join(project, 'src', 'api', 'get.ts'))).toBe(true);
+  });
+
+  describe('with the extensions and projects of a task', () => {
+    // The copy outlives each test, which removes its own scratch directories.
+    let shared: string;
+    let sources: string;
+    beforeAll(() => {
+      shared = mkdtempSync(join(tmpdir(), 'dx-bench-sources-'));
+      sources = join(shared, 'sources');
+      copySources(root, sources);
+    });
+    afterAll(() => {
+      rmSync(shared, { recursive: true, force: true });
+    });
+    const create = (extensions?: string[], projects?: string[]) => {
+      const dir = join(scratch(), 'ws');
+      createWorkspace({
+        root,
+        dir,
+        template: join(root, 'typescript', 'templates', 'typescript-server'),
+        archives: new Map(),
+        sources,
+        ...(extensions ? { extensions } : {}),
+        ...(projects ? { projects } : {}),
+      });
+      return dir;
+    };
+    const clientgen = PROJECT_EXTENSIONS[0] as string;
+    const onlyClientgen = () =>
+      sourceTrees(root).filter((tree) => !sourceTrees(root, SOURCE_EXTENSIONS).includes(tree));
+
+    it('links the client generator trees only for a task that loads it', () => {
+      expect(onlyClientgen()).toContain(clientgen.slice(1));
+      const plain = create();
+      for (const tree of onlyClientgen()) {
+        expect(existsSync(join(plain, tree))).toBe(false);
+      }
+      const loaded = create([clientgen]);
+      for (const tree of onlyClientgen()) {
+        expect(readlinkSync(join(loaded, tree))).toBe(join(sources, tree));
+      }
+    });
+
+    it('includes the nested projects in the manifest and the package workspaces, and loads the extension', () => {
+      const dir = create([clientgen], ['clients/items']);
+      const manifest = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
+      expect(manifest.includes).toEqual([PROJECT, `${PROJECT}/clients/items`]);
+      expect(manifest.extensions).toEqual([...SOURCE_EXTENSIONS, clientgen]);
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      expect(pkg.workspaces).toEqual([PROJECT, `${PROJECT}/clients/items`]);
+    });
+
+    it('refuses an extension the benchmark does not link', () => {
+      expect(() => create(['/tooling/elsewhere'])).toThrow('a workspace loads no /tooling/elsewhere');
+    });
+
+    it('digests the links of the trees the manifest loads, and refuses a tree planted where none is linked', () => {
+      const plain = create();
+      const integrity = workspaceIntegrity(plain, sources);
+      // A planted tree the workspace does not link is not one of its links: the digest ignores it.
+      const planted = join(plain, onlyClientgen()[0] as string);
+      mkdirSync(planted, { recursive: true });
+      expect(workspaceIntegrity(plain, sources)).toBe(integrity);
+      rmSync(planted, { recursive: true });
+      // A link the manifest loads that is replaced changes the digest.
+      const loaded = create([clientgen]);
+      const before = workspaceIntegrity(loaded, sources);
+      const link = join(loaded, clientgen.slice(1));
+      rmSync(link);
+      mkdirSync(link);
+      expect(workspaceIntegrity(loaded, sources)).not.toBe(before);
+      // Loading another extension changes the manifest, and so the digest.
+      const manifestPath = join(plain, 'putnami.workspace.json');
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      writeFileSync(manifestPath, JSON.stringify({ ...manifest, extensions: [...manifest.extensions, clientgen] }));
+      expect(workspaceIntegrity(plain, sources)).not.toBe(integrity);
+    });
   });
 
   it('pins the Go toolchain again over a lock an install rewrote', () => {

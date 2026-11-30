@@ -20,7 +20,8 @@
  */
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
+import { PROJECT_EXTENSIONS } from './workspace';
 
 /** The directory of the hidden checks and of the helper they import, in the corpus. */
 export const CHECK_DIR = 'check';
@@ -42,6 +43,13 @@ export interface Task {
   template: string;
   /** The framework packages the project's package.json declares before the agent starts. */
   dependencies: string[];
+  /**
+   * More projects of the workspace, by their path in the project, which the
+   * task's setup writes, such as a generated client nested in it.
+   */
+  projects: string[];
+  /** More extensions the workspace loads, by source path, among the ones the benchmark links. */
+  extensions: string[];
   /** Project files, relative to the project, the agent must leave unchanged. */
   protected: string[];
   /** What the project's source must hold once the agent has finished, such as the guard a task names. */
@@ -95,6 +103,14 @@ export function loadTask(dir: string, options: { solutions?: boolean } = {}): Ta
   if (!Array.isArray(raw.dependencies) || raw.dependencies.some((dep) => !dep.startsWith('@putnami/'))) {
     fail('its dependencies must be a list of @putnami/ packages');
   }
+  const projects = raw.projects ?? [];
+  if (!Array.isArray(projects) || projects.some((path) => typeof path !== 'string' || !isNestedPath(path))) {
+    fail('its projects must be a list of paths inside the project');
+  }
+  const extensions = raw.extensions ?? [];
+  if (!Array.isArray(extensions) || extensions.some((extension) => !PROJECT_EXTENSIONS.includes(extension))) {
+    fail(`its extensions must be a list among ${PROJECT_EXTENSIONS.join(', ')}`);
+  }
   if (!Array.isArray(raw.protected)) {
     fail('its protected files must be a list');
   }
@@ -124,6 +140,8 @@ export function loadTask(dir: string, options: { solutions?: boolean } = {}): Ta
     title: raw.title as string,
     template: raw.template as string,
     dependencies: raw.dependencies as string[],
+    projects,
+    extensions,
     protected: raw.protected as string[],
     requires,
     timeoutMinutes: raw.timeoutMinutes as number,
@@ -131,6 +149,12 @@ export function loadTask(dir: string, options: { solutions?: boolean } = {}): Ta
     prompt: readFileSync(promptPath, 'utf8').trim(),
     check,
   };
+}
+
+/** A relative path that stays inside the project and is not the project itself. */
+function isNestedPath(path: string): boolean {
+  const normalized = posix.normalize(path);
+  return normalized !== '.' && !normalized.startsWith('/') && !normalized.startsWith('..');
 }
 
 function isPattern(value: unknown): boolean {

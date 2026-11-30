@@ -39,6 +39,14 @@ import { dirname, join, posix } from 'node:path';
 /** The extensions a TypeScript template project needs: the TypeScript extension and the one it requires. */
 export const SOURCE_EXTENSIONS: readonly string[] = ['/typescript/extension', '/tooling/dev'];
 
+/**
+ * The extensions a task's workspace may also load (Task.extensions in
+ * src/corpus.ts). The workspace links their source like the source
+ * extensions', but loads them only when the task asks: the client generator,
+ * which generates a client project from its provider's contract.
+ */
+export const PROJECT_EXTENSIONS: readonly string[] = ['/tooling/clientgen-extension'];
+
 /** The project a workspace holds, at this path and with this name. */
 export const PROJECT = 'app';
 
@@ -179,13 +187,23 @@ export interface WorkspaceOptions {
   archives: ReadonlyMap<string, string>;
   /** The run's private copy of the source trees (copySources), which the workspace links to. */
   sources: string;
+  /** More projects of the workspace, by their path in the project, such as a generated client nested in it. */
+  projects?: readonly string[];
+  /** More extensions the workspace loads, each one of PROJECT_EXTENSIONS. */
+  extensions?: readonly string[];
 }
 
 /** Writes a workspace with one project rendered from the template, ready for `putnami install`. */
 export function createWorkspace(options: WorkspaceOptions): string {
   const { root, dir, template, archives, sources } = options;
+  const unknown = (options.extensions ?? []).filter((extension) => !PROJECT_EXTENSIONS.includes(extension));
+  if (unknown.length > 0) {
+    throw new Error(`a workspace loads no ${unknown.join(', ')}: the benchmark links ${PROJECT_EXTENSIONS.join(', ')}`);
+  }
+  const projects = [PROJECT, ...(options.projects ?? []).map((path) => posix.join(PROJECT, path))];
   mkdirSync(dir, { recursive: true });
-  for (const tree of sourceTrees(sources)) {
+  // The workspace links only the trees of the extensions it loads: a task that loads no more sees what it saw before.
+  for (const tree of sourceTrees(sources, [...SOURCE_EXTENSIONS, ...(options.extensions ?? [])])) {
     const link = join(dir, tree);
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(join(sources, tree), link, 'junction');
@@ -193,8 +211,8 @@ export function createWorkspace(options: WorkspaceOptions): string {
   writeFileSync(join(dir, '.gitignore'), GITIGNORE);
   writeJson(join(dir, 'putnami.workspace.json'), {
     name: 'dx-bench',
-    includes: [PROJECT],
-    extensions: SOURCE_EXTENSIONS,
+    includes: projects,
+    extensions: [...SOURCE_EXTENSIONS, ...(options.extensions ?? [])],
   });
   writeJson(join(dir, 'putnami.lock.json'), { version: 5, extensions: {}, templates: {}, toolchains: {} });
   pinGoToolchain(root, dir);
@@ -202,7 +220,7 @@ export function createWorkspace(options: WorkspaceOptions): string {
   writeJson(join(dir, 'package.json'), {
     name: 'dx-bench',
     private: true,
-    workspaces: [PROJECT],
+    workspaces: projects,
     catalog: files,
     overrides: files,
   });
@@ -259,9 +277,14 @@ export function copyTracked(root: string, path: string, dest: string): void {
  * The source trees a workspace copies: the source extensions and every local
  * Go module their go.mod files replace a dependency with, transitively, as
  * workspace-relative paths in name order. `base` is the repository, or a
- * workspace that holds the copies.
+ * workspace that holds the copies. `extensions` are the extensions whose
+ * trees to list: by default every one the benchmark copies, the source
+ * extensions and PROJECT_EXTENSIONS; a workspace links only those it loads.
  */
-export function sourceTrees(base: string): string[] {
+export function sourceTrees(
+  base: string,
+  extensions: readonly string[] = [...SOURCE_EXTENSIONS, ...PROJECT_EXTENSIONS],
+): string[] {
   const seen = new Set<string>();
   const visit = (tree: string) => {
     if (seen.has(tree)) {
@@ -276,7 +299,7 @@ export function sourceTrees(base: string): string[] {
       visit(posix.normalize(posix.join(tree, target)));
     }
   };
-  for (const extension of SOURCE_EXTENSIONS) {
+  for (const extension of extensions) {
     visit(extension.replace(/^\//, ''));
   }
   return [...seen].sort();
@@ -334,7 +357,9 @@ export function extensionDigest(dir: string): string {
 export function workspaceIntegrity(dir: string, sources: string, project = join(dir, PROJECT)): string {
   const hash = createHash('sha256');
   hash.update(extensionDigest(sources));
-  for (const tree of sourceTrees(sources)) {
+  // The trees the workspace links: those of the extensions its manifest loads, as createWorkspace links them.
+  const manifest = readManifestExtensions(dir);
+  for (const tree of sourceTrees(sources, manifest)) {
     const path = join(dir, tree);
     const target = isLink(path) ? readlinkSync(path) : existsSync(path) ? 'not a link' : 'missing';
     hash.update(`\0${tree}\0${target}`);
@@ -356,6 +381,18 @@ export function workspaceIntegrity(dir: string, sources: string, project = join(
     }
   }
   return hash.digest('hex');
+}
+
+/** The source extensions a workspace's manifest loads, or the default source extensions when it names none it may. */
+function readManifestExtensions(dir: string): string[] {
+  try {
+    const manifest = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8')) as { extensions?: unknown };
+    const known = [...SOURCE_EXTENSIONS, ...PROJECT_EXTENSIONS];
+    const listed = Array.isArray(manifest.extensions) ? manifest.extensions.filter((e) => known.includes(e)) : [];
+    return [...new Set([...SOURCE_EXTENSIONS, ...listed])];
+  } catch {
+    return [...SOURCE_EXTENSIONS];
+  }
 }
 
 /** The `@putnami/*` entries of a package.json map, in name order. */

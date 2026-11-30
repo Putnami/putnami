@@ -43,7 +43,7 @@ export type TranscriptReader = (typeof TRANSCRIPT_READERS)[number];
  * activity counts changes, apart from the agent benchmark's version: two
  * activities of different versions are not printed side by side.
  */
-export const ACTIVITY_VERSION = 1;
+export const ACTIVITY_VERSION = 2;
 
 /** Where a file read lies. */
 export const FILE_AREAS = ['workspace', 'putnamiAiMd', 'putnamiOther', 'other'] as const;
@@ -105,7 +105,21 @@ export interface Activity {
   commandsByKind: Record<CommandKind, number>;
   /** The turn of the first test command whose tests passed, or null when none did. */
   firstPassingTestTurn: number | null;
+  /**
+   * The turns spent on regenerating a generated client: a turn that runs
+   * `client-generate`, or a command whose output reports that a build
+   * refreshed a generated output, such as the committed contract, and stopped
+   * on its drift. `tokens` adds up the usage of those turns' messages, or is
+   * null when the transcript gives no usage for one of them.
+   */
+  regeneration: { turns: number; tokens: number | null };
 }
+
+/** What a build prints when it refreshed a generated output and stopped on its drift (generated-output-drift). */
+export const DRIFT = /generated-output-drift|differs from the bytes present before the task ran/;
+
+/** A command that regenerates a client: the client generator's own command. */
+const REGENERATE = /\bclient-generate\b/;
 
 const READ_TOOL = /read|view|open|^cat$/i;
 const SEARCH_TOOL = /grep|glob|search|find|list|^ls$/i;
@@ -141,6 +155,7 @@ export function summarizeTranscript(text: string, workspace: string): Activity |
   const calls = new Map<string, Call>();
   const order: Call[] = [];
   const turnIds = new Map<string, number>();
+  const turnTokens = new Map<number, number>();
   let turns = 0;
   for (const line of text.split('\n')) {
     const event = parseLine(line);
@@ -158,6 +173,11 @@ export function summarizeTranscript(text: string, workspace: string): Activity |
         if (id !== undefined) {
           turnIds.set(id, turn);
         }
+      }
+      const tokens = usageTokens(message['usage']);
+      if (tokens !== null) {
+        // A streaming harness prints a message again as it grows: its last usage is the message's.
+        turnTokens.set(turn, tokens);
       }
       for (const block of blocks) {
         if (block?.['type'] !== 'tool_use' || typeof block['name'] !== 'string') {
@@ -196,7 +216,25 @@ export function summarizeTranscript(text: string, workspace: string): Activity |
   if (turns === 0) {
     return null;
   }
-  return aggregate(order, turns, workspace);
+  return aggregate(order, turns, workspace, turnTokens);
+}
+
+/** The tokens a message's `usage` counts, input, output and cache, or null without one. */
+function usageTokens(value: unknown): number | null {
+  const usage = object(value);
+  if (!usage) {
+    return null;
+  }
+  const keys = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
+  let total = 0;
+  let any = false;
+  for (const key of keys) {
+    if (typeof usage[key] === 'number') {
+      total += usage[key] as number;
+      any = true;
+    }
+  }
+  return any ? total : null;
 }
 
 /** The kind of a tool call, from its input and its name, never from the name alone when the input says more. */
@@ -218,13 +256,19 @@ export function toolKind(name: string, input: Record<string, unknown>): ToolKind
   return 'other';
 }
 
-function aggregate(order: readonly Call[], turns: number, given: string): Activity {
+function aggregate(
+  order: readonly Call[],
+  turns: number,
+  given: string,
+  turnTokens: ReadonlyMap<number, number>,
+): Activity {
   // The harness may see the workspace through its real path or through the link the benchmark made it under.
   const workspace = realPath(resolve(given));
   const locate = (path: string, cwd: string) => normalizePath(path, cwd, resolve(given), workspace);
   const toolCalls = Object.fromEntries(TOOL_KINDS.map((kind) => [kind, 0])) as Record<ToolKind, number>;
   const files = new Map<string, FileRead>();
   const commands: CommandRun[] = [];
+  const regenerationTurns = new Set<number>();
   for (const call of order) {
     const kind = toolKind(call.name, call.input);
     toolCalls[kind]++;
@@ -241,6 +285,9 @@ function aggregate(order: readonly Call[], turns: number, given: string): Activi
         run.testPassed = exitCode === null || background || !testStatusKnown(command) ? null : exitCode === 0;
       }
       commands.push(run);
+      if (REGENERATE.test(command) || DRIFT.test(call.result?.text ?? '')) {
+        regenerationTurns.add(call.turn);
+      }
       for (const path of shellReads(command, resolve(given))) {
         // A file the shell printed counts only while it exists: the output mixes it with the rest.
         const absolute = locate(path, workspace);
@@ -288,7 +335,20 @@ function aggregate(order: readonly Call[], turns: number, given: string): Activi
     commands,
     commandsByKind,
     firstPassingTestTurn: firstPass?.turn ?? null,
+    regeneration: { turns: regenerationTurns.size, tokens: regenerationTokens(regenerationTurns, turnTokens) },
   };
+}
+
+function regenerationTokens(turns: ReadonlySet<number>, turnTokens: ReadonlyMap<number, number>): number | null {
+  let total = 0;
+  for (const turn of turns) {
+    const tokens = turnTokens.get(turn);
+    if (tokens === undefined) {
+      return null;
+    }
+    total += tokens;
+  }
+  return total;
 }
 
 const PRINTERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'bat', 'nl', 'sed']);
@@ -637,6 +697,9 @@ export interface ActivitySummary {
   commands: Record<CommandKind, (number | null)[]>;
   /** The first passing test turn of each run, null for a run with none or without an activity. */
   firstPassingTestTurn: (number | null)[];
+  /** The turns and the tokens each run spent on regenerating a generated client. */
+  regenerationTurns: (number | null)[];
+  regenerationTokens: (number | null)[];
 }
 
 /** The activity of a task's runs, side by side, or null when no run recorded one. */
@@ -661,6 +724,8 @@ export function summarizeActivities(activities: readonly (Activity | undefined |
       (number | null)[]
     >,
     firstPassingTestTurn: each((a) => a.firstPassingTestTurn),
+    regenerationTurns: each((a) => a.regeneration.turns),
+    regenerationTokens: each((a) => a.regeneration.tokens),
   };
 }
 
@@ -690,6 +755,8 @@ export function activityRows(summary: ActivitySummary): [string, string][] {
     ...FILE_AREAS.map((area): [string, string] => [AREA_NAMES[area], list(summary.bytes[area])]),
     ...COMMAND_KINDS.map((kind): [string, string] => [`${kind} commands`, list(summary.commands[kind])]),
     ['first passing test turn', list(summary.firstPassingTestTurn)],
+    ['client regeneration turns', list(summary.regenerationTurns)],
+    ['client regeneration tokens', list(summary.regenerationTokens)],
   ];
 }
 

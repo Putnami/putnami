@@ -1,0 +1,22 @@
+{
+  "id": "client-add-field",
+  "title": "A provider endpoint gains a response field its generated client's consumer uses",
+  "template": "typescript-server",
+  "dependencies": ["@putnami/client"],
+  "projects": ["clients/items"],
+  "extensions": ["/tooling/clientgen-extension"],
+  "protected": [
+    "clients/items/package.json",
+    "clients/items/putnami.json",
+    "clients/items/tsconfig.json",
+    "src/main.ts"
+  ],
+  "requires": [
+    {
+      "describe": "the label endpoint calls the provider through the generated client",
+      "path": "src/api/items/[id]/label",
+      "pattern": "ItemsClient"
+    }
+  ],
+  "timeoutMinutes": 30
+}

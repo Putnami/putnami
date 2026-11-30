@@ -171,8 +171,11 @@ var excludedProjects = map[string]string{
 	"/typescript/templates/typescript-server":              reasonTemplate,
 	"/typescript/templates/typescript-web":                 reasonTemplate,
 
-	// The starting manifest of a DX benchmark task, copied into a throwaway workspace.
-	"/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup": reasonMeasurementTool,
+	// The starting and solved manifests of DX benchmark tasks, copied into a throwaway workspace.
+	"/typescript/dx-bench/fixtures/corpus/client-add-field/setup":               reasonMeasurementTool,
+	"/typescript/dx-bench/fixtures/corpus/client-add-field/setup/clients/items": reasonMeasurementTool,
+	"/typescript/dx-bench/fixtures/corpus/client-add-field/solution":            reasonMeasurementTool,
+	"/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup":               reasonMeasurementTool,
 }
 
 const (

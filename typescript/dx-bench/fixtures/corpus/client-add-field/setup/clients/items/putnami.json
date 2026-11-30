@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@dx-bench/items-client",
+  "type": "library",
+  "generatedFrom": {
+    "service": "dx-bench.items",
+    "language": "ts"
+  }
+}

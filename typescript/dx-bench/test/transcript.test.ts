@@ -373,9 +373,15 @@ describe('activity summaries', () => {
   it('prints one row for activities of different versions', () => {
     const summary = (version: number) => ({ summary: { activity: { version } } });
     const result = (version: number) => ({ tasks: { t: summary(version) } }) as never;
-    expect(activitySideBySide(result(1), result(2))).toEqual([{ name: 't activity version', base: '1', head: '2' }]);
+    const older = ACTIVITY_VERSION - 1;
+    const newer = ACTIVITY_VERSION + 1;
+    expect(activitySideBySide(result(older), result(newer))).toEqual([
+      { name: 't activity version', base: String(older), head: String(newer) },
+    ]);
     const without = { tasks: { t: { summary: {} } } } as never;
-    expect(activitySideBySide(without, result(2))).toEqual([{ name: 't activity version', base: 'none', head: '2' }]);
+    expect(activitySideBySide(without, result(newer))).toEqual([
+      { name: 't activity version', base: 'none', head: String(newer) },
+    ]);
   });
 });
 
@@ -405,6 +411,7 @@ describe('a run with a fake harness', () => {
         throw new Error('not served');
       },
       build: async () => ({ result: await ok(), typecheckMs: 0 }),
+      rebuild: ok,
       test: ok,
       settle: () => {},
       facts: () => ({}),
@@ -422,6 +429,8 @@ describe('a run with a fake harness', () => {
       title: 'A task',
       template: 'typescript-server',
       dependencies: [],
+      projects: [],
+      extensions: [],
       protected: [],
       requires: [],
       timeoutMinutes: 1,
@@ -497,5 +506,50 @@ describe('a run with a fake harness', () => {
     expect(result.tasks['t']?.runs[0]?.activity).toBeUndefined();
     expect(result.tasks['t']?.summary.activity).toBeUndefined();
     expect(result.options.transcript).toBeUndefined();
+  });
+});
+
+describe('client regeneration', () => {
+  const line = (value: unknown) => JSON.stringify(value);
+  const assistant = (id: string, tool: string, command: string, tokens?: number) =>
+    line({
+      type: 'assistant',
+      message: {
+        id,
+        content: [{ type: 'tool_use', id: `call-${id}`, name: 'Bash', input: { command } }],
+        ...(tokens === undefined ? {} : { usage: { input_tokens: tokens, output_tokens: 1 } }),
+      },
+    });
+  const result = (id: string, content: string, isError = false) =>
+    line({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: `call-${id}`, content, is_error: isError }] },
+    });
+
+  it('counts the turns that regenerate a client or stop on a drifted contract, with their tokens', () => {
+    const workspace = scratch();
+    const text = [
+      assistant('m1', 'Bash', 'putnami build app', 100),
+      result(
+        'm1',
+        'error: generated output "openapi" at app/schema/openapi.json differs from the bytes present before the task ran',
+        true,
+      ),
+      assistant('m2', 'Bash', 'putnami client-generate --projects @dx-bench/items-client', 50),
+      result('m2', 'ok'),
+      assistant('m3', 'Bash', 'putnami test app', 1000),
+      result('m3', 'ok'),
+    ].join('\n');
+    const activity = summarizeTranscript(text, workspace);
+    expect(activity?.regeneration).toEqual({ turns: 2, tokens: 152 });
+    const lines = activityLines(summarizeActivities([activity]) ?? undefined);
+    expect(lines).toContain('client regeneration turns: 2');
+    expect(lines).toContain('client regeneration tokens: 152');
+  });
+
+  it('leaves the tokens unknown when a regeneration turn reports no usage', () => {
+    const workspace = scratch();
+    const text = [assistant('m1', 'Bash', 'putnami client-generate'), result('m1', 'ok')].join('\n');
+    expect(summarizeTranscript(text, workspace)?.regeneration).toEqual({ turns: 1, tokens: null });
   });
 });

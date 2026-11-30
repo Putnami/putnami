@@ -46,6 +46,10 @@ export interface CreateOptions {
   packageCache: string;
   /** Framework packages the project declares on top of its template's. */
   dependencies?: readonly string[];
+  /** More projects of the workspace, by their path in the project, which the task's setup writes. */
+  projects?: readonly string[];
+  /** More extensions the workspace loads, by source path, each one the benchmark links (PROJECT_EXTENSIONS). */
+  extensions?: readonly string[];
 }
 
 /** A production build, and how long its type-check took within it. */
@@ -69,6 +73,8 @@ export interface Runner {
   serve(workspace: Workspace, port: number): Service;
   /** The production build, timed as `build`, with its type-check timed as `typecheck`. */
   build(workspace: Workspace): Promise<Build>;
+  /** The build a developer runs after an edit, which reuses what earlier builds cached. */
+  rebuild(workspace: Workspace): Promise<RunResult>;
   /** Runs the project's tests. */
   test(workspace: Workspace): Promise<RunResult>;
   /**
@@ -136,6 +142,8 @@ export class CliRunner implements Runner {
       template: options.template,
       archives: this.context.archives,
       sources: this.sources,
+      ...(options.projects ? { projects: options.projects } : {}),
+      ...(options.extensions ? { extensions: options.extensions } : {}),
     });
     addDependencies(project, options.dependencies ?? []);
     mkdirSync(options.packageCache, { recursive: true });
@@ -163,6 +171,10 @@ export class CliRunner implements Runner {
   async build(workspace: Workspace): Promise<Build> {
     const result = await this.step(workspace, ['build', PROJECT, '--no-cache', '--output=jsonl']);
     return { result, typecheckMs: result.exitCode === 0 ? taskDuration(result.stdout, 'build-types') : 0 };
+  }
+
+  rebuild(workspace: Workspace): Promise<RunResult> {
+    return this.step(workspace, ['build', PROJECT]);
   }
 
   test(workspace: Workspace): Promise<RunResult> {

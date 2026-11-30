@@ -1,9 +1,10 @@
 import { describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
-import { DEV_TEMPLATES, freePort } from '../src/dev';
+import { loadTask } from '../src/corpus';
+import { DEV_ITERATIONS, DEV_TEMPLATES, freePort } from '../src/dev';
 import { archiveName, listFrameworkPackages, packFramework } from '../src/framework';
 import { stepEnv } from '../src/process';
 import { cliEnv, roundPaths, taskDuration } from '../src/runner';
@@ -103,6 +104,20 @@ describe('dev templates', () => {
     it(`${template.name} still holds the text its rebuild edits`, () => {
       const file = join(root, 'typescript', 'templates', template.name, template.edit.file);
       expect(readFileSync(file, 'utf8')).toContain(template.edit.from);
+    });
+  }
+});
+
+describe('dev iterations', () => {
+  const corpusDir = join(import.meta.dir, '..', 'fixtures', 'corpus');
+  for (const iteration of DEV_ITERATIONS) {
+    it(`${iteration.name} edits source directories its task's solution holds`, () => {
+      const task = loadTask(join(corpusDir, iteration.task));
+      for (const dir of iteration.edit) {
+        expect(existsSync(join(task.dir, 'solution', dir))).toBe(true);
+      }
+      // The edit is the developer's sources: what a build writes, such as the contract, is left to the builds.
+      expect(iteration.edit).not.toContain('schema');
     });
   }
 });

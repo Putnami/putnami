@@ -1,0 +1,766 @@
+{
+  "kind": "dx-bench/agent",
+  "version": 3,
+  "corpus": "33f84d9f50f5c9f17453b057b49f5151e32151279f34158d4c77ce94495b326c",
+  "taskDigests": {
+    "client-add-field": "7869e53c02b2042ba1de128771248d2e35e776205b1c5e93277e16eb79d6249e"
+  },
+  "startedAt": "2026-11-30T10:43:55.195Z",
+  "durationMs": 114878,
+  "complete": true,
+  "source": {
+    "commit": "23c5d8a386b693531b32b9dda74682dc077c74fd",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.4"
+  },
+  "runner": {
+    "runner": "cli",
+    "cliKey": "ad1fcc04b2f329b4e569881ef91dd5d888d9f7ef59d22be5cc4cd8520bcfe73c",
+    "go": "1.26.9"
+  },
+  "options": {
+    "mode": "cli",
+    "runs": 3,
+    "label": "reference",
+    "usage": "result-json",
+    "transcript": "jsonl",
+    "agent": "harness"
+  },
+  "loadStart": {
+    "avg1": 1.39,
+    "avg5": 1.04,
+    "avg15": 0.54,
+    "ratio": 0.35
+  },
+  "loadEnd": {
+    "avg1": 1.94,
+    "avg5": 1.29,
+    "avg15": 0.69,
+    "ratio": 0.49
+  },
+  "successRate": 1,
+  "tasks": {
+    "client-add-field": {
+      "title": "A provider endpoint gains a response field its generated client's consumer uses",
+      "runs": [
+        {
+          "task": "client-add-field",
+          "run": 1,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the label endpoint calls the provider through the generated client",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 44868,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 34,
+            "output": 3604,
+            "cacheRead": 754273,
+            "cacheWrite": 23827,
+            "total": 781738
+          },
+          "iterations": 17,
+          "filesChanged": 5,
+          "load": {
+            "avg1": 1.39,
+            "avg5": 1.04,
+            "avg15": 0.54,
+            "ratio": 0.35
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "activity": {
+            "version": 2,
+            "turns": 17,
+            "toolCalls": {
+              "read": 0,
+              "edit": 0,
+              "search": 0,
+              "command": 16,
+              "other": 0
+            },
+            "files": [
+              {
+                "path": "app/AGENTS.md",
+                "area": "workspace",
+                "bytes": 625,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/package.json",
+                "area": "workspace",
+                "bytes": 211,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/putnami.json",
+                "area": "workspace",
+                "bytes": 205,
+                "reads": 1
+              },
+              {
+                "path": "app/putnami.json",
+                "area": "workspace",
+                "bytes": 387,
+                "reads": 1
+              },
+              {
+                "path": "app/src/store.ts",
+                "area": "workspace",
+                "bytes": 339,
+                "reads": 1
+              },
+              {
+                "path": "app/test/api.test.ts",
+                "area": "workspace",
+                "bytes": 2200,
+                "reads": 1
+              }
+            ],
+            "filesByArea": {
+              "workspace": {
+                "files": 6,
+                "bytes": 3967
+              },
+              "putnamiAiMd": {
+                "files": 0,
+                "bytes": 0
+              },
+              "putnamiOther": {
+                "files": 0,
+                "bytes": 0
+              },
+              "other": {
+                "files": 0,
+                "bytes": 0
+              }
+            },
+            "commands": [
+              {
+                "turn": 1,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 2,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 3,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 4,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 5,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 6,
+                "kind": "build",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 7,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 8,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 9,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 10,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 11,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 12,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 13,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 14,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 15,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 16,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              }
+            ],
+            "commandsByKind": {
+              "test": 4,
+              "build": 1,
+              "install": 0,
+              "other": 11
+            },
+            "firstPassingTestTurn": null,
+            "regeneration": {
+              "turns": 3,
+              "tokens": 129053
+            }
+          },
+          "transcript": "client-add-field-1.log"
+        },
+        {
+          "task": "client-add-field",
+          "run": 2,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the label endpoint calls the provider through the generated client",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 30691,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 24,
+            "output": 2217,
+            "cacheRead": 508114,
+            "cacheWrite": 16828,
+            "total": 527183
+          },
+          "iterations": 12,
+          "filesChanged": 5,
+          "load": {
+            "avg1": 1.44,
+            "avg5": 1.11,
+            "avg15": 0.59,
+            "ratio": 0.36
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "activity": {
+            "version": 2,
+            "turns": 12,
+            "toolCalls": {
+              "read": 0,
+              "edit": 0,
+              "search": 0,
+              "command": 11,
+              "other": 0
+            },
+            "files": [
+              {
+                "path": "app/AGENTS.md",
+                "area": "workspace",
+                "bytes": 625,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/.gitignore",
+                "area": "workspace",
+                "bytes": 4,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/package.json",
+                "area": "workspace",
+                "bytes": 211,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/putnami.json",
+                "area": "workspace",
+                "bytes": 205,
+                "reads": 1
+              },
+              {
+                "path": "app/putnami.json",
+                "area": "workspace",
+                "bytes": 387,
+                "reads": 1
+              },
+              {
+                "path": "app/src/store.ts",
+                "area": "workspace",
+                "bytes": 339,
+                "reads": 1
+              },
+              {
+                "path": "app/test/api.test.ts",
+                "area": "workspace",
+                "bytes": 1495,
+                "reads": 1
+              }
+            ],
+            "filesByArea": {
+              "workspace": {
+                "files": 7,
+                "bytes": 3266
+              },
+              "putnamiAiMd": {
+                "files": 0,
+                "bytes": 0
+              },
+              "putnamiOther": {
+                "files": 0,
+                "bytes": 0
+              },
+              "other": {
+                "files": 0,
+                "bytes": 0
+              }
+            },
+            "commands": [
+              {
+                "turn": 1,
+                "kind": "other",
+                "exitCode": 1,
+                "exitFrom": "stated"
+              },
+              {
+                "turn": 2,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 3,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 4,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 5,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 6,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 7,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 8,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 9,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 10,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 11,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              }
+            ],
+            "commandsByKind": {
+              "test": 3,
+              "build": 0,
+              "install": 0,
+              "other": 8
+            },
+            "firstPassingTestTurn": null,
+            "regeneration": {
+              "turns": 3,
+              "tokens": 131893
+            }
+          },
+          "transcript": "client-add-field-2.log"
+        },
+        {
+          "task": "client-add-field",
+          "run": 3,
+          "success": true,
+          "checks": [
+            {
+              "name": "finished in time",
+              "passed": true
+            },
+            {
+              "name": "runner files unchanged",
+              "passed": true
+            },
+            {
+              "name": "protected files unchanged",
+              "passed": true
+            },
+            {
+              "name": "the label endpoint calls the provider through the generated client",
+              "passed": true
+            },
+            {
+              "name": "the tests pass",
+              "passed": true
+            },
+            {
+              "name": "hidden check passes",
+              "passed": true
+            },
+            {
+              "name": "the build passes",
+              "passed": true
+            }
+          ],
+          "wallMs": 28375,
+          "exitCode": 0,
+          "timedOut": false,
+          "tokens": {
+            "input": 20,
+            "output": 1720,
+            "cacheRead": 415701,
+            "cacheWrite": 16745,
+            "total": 434186
+          },
+          "iterations": 10,
+          "filesChanged": 4,
+          "load": {
+            "avg1": 1.75,
+            "avg5": 1.21,
+            "avg15": 0.64,
+            "ratio": 0.44
+          },
+          "facts": {
+            "workspaceBun": "1.4.5"
+          },
+          "harnessRan": true,
+          "activity": {
+            "version": 2,
+            "turns": 10,
+            "toolCalls": {
+              "read": 0,
+              "edit": 0,
+              "search": 0,
+              "command": 9,
+              "other": 0
+            },
+            "files": [
+              {
+                "path": "AGENTS.md",
+                "area": "workspace",
+                "bytes": 1640,
+                "reads": 1
+              },
+              {
+                "path": "app/AGENTS.md",
+                "area": "workspace",
+                "bytes": 625,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/package.json",
+                "area": "workspace",
+                "bytes": 211,
+                "reads": 1
+              },
+              {
+                "path": "app/clients/items/putnami.json",
+                "area": "workspace",
+                "bytes": 205,
+                "reads": 1
+              },
+              {
+                "path": "app/putnami.json",
+                "area": "workspace",
+                "bytes": 387,
+                "reads": 1
+              },
+              {
+                "path": "app/README.md",
+                "area": "workspace",
+                "bytes": 699,
+                "reads": 1
+              },
+              {
+                "path": "app/schema/openapi.json",
+                "area": "workspace",
+                "bytes": 13795,
+                "reads": 1
+              },
+              {
+                "path": "app/src/store.ts",
+                "area": "workspace",
+                "bytes": 339,
+                "reads": 1
+              },
+              {
+                "path": "app/test/api.test.ts",
+                "area": "workspace",
+                "bytes": 1253,
+                "reads": 1
+              }
+            ],
+            "filesByArea": {
+              "workspace": {
+                "files": 9,
+                "bytes": 19154
+              },
+              "putnamiAiMd": {
+                "files": 0,
+                "bytes": 0
+              },
+              "putnamiOther": {
+                "files": 0,
+                "bytes": 0
+              },
+              "other": {
+                "files": 0,
+                "bytes": 0
+              }
+            },
+            "commands": [
+              {
+                "turn": 1,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 2,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 3,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 4,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 5,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 6,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 7,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              },
+              {
+                "turn": 8,
+                "kind": "test",
+                "exitCode": 0,
+                "exitFrom": "flag",
+                "testPassed": null
+              },
+              {
+                "turn": 9,
+                "kind": "other",
+                "exitCode": 0,
+                "exitFrom": "flag"
+              }
+            ],
+            "commandsByKind": {
+              "test": 1,
+              "build": 0,
+              "install": 0,
+              "other": 8
+            },
+            "firstPassingTestTurn": null,
+            "regeneration": {
+              "turns": 3,
+              "tokens": 133590
+            }
+          },
+          "transcript": "client-add-field-3.log"
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [44868, 30691, 28375],
+          "median": 30691,
+          "min": 28375,
+          "max": 44868,
+          "spread": 0.537
+        },
+        "tokens": {
+          "samples": [781738, 527183, 434186],
+          "median": 527183,
+          "min": 434186,
+          "max": 781738,
+          "spread": 0.659
+        },
+        "iterations": {
+          "samples": [17, 12, 10],
+          "median": 12,
+          "min": 10,
+          "max": 17,
+          "spread": 0.583
+        },
+        "activity": {
+          "version": 2,
+          "runs": 3,
+          "turns": [17, 12, 10],
+          "toolCalls": [16, 11, 9],
+          "bytes": {
+            "workspace": [3967, 3266, 19154],
+            "putnamiAiMd": [0, 0, 0],
+            "putnamiOther": [0, 0, 0],
+            "other": [0, 0, 0]
+          },
+          "commands": {
+            "test": [4, 3, 1],
+            "build": [1, 0, 0],
+            "install": [0, 0, 0],
+            "other": [11, 8, 8]
+          },
+          "firstPassingTestTurn": [null, null, null],
+          "regenerationTurns": [3, 3, 3],
+          "regenerationTokens": [129053, 131893, 133590]
+        }
+      }
+    }
+  }
+}

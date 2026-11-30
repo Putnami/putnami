@@ -123,6 +123,26 @@ describe('compareResults', () => {
     expect(d).toEqual({ name: 'typescript-server build', base: 110, head: 62, change: -0.436, verdict: 'real' });
   });
 
+  it('compares the iterations two dev results share, beside their templates', () => {
+    const withIteration = (edit: number[]) => ({
+      ...dev([100, 110, 120]),
+      iterations: { 'client-add-field': { summary: { edit: summarize(edit), builds: summarize([2, 2, 2]) } } },
+    });
+    const names = compareResults(withIteration([2500, 2600, 2700]), withIteration([1200, 1250, 1300])).map((d) => [
+      d.name,
+      d.verdict,
+    ]);
+    expect(names).toEqual([
+      ['typescript-server build', 'within the spread'],
+      ['client-add-field edit', 'real'],
+      ['client-add-field builds', 'within the spread'],
+    ]);
+    // A result taken before iterations existed still compares its templates.
+    expect(compareResults(dev([100, 110, 120]), withIteration([1, 2, 3])).map((d) => d.name)).toEqual([
+      'typescript-server build',
+    ]);
+  });
+
   it('compares the success counts and measures of two agent results', () => {
     const summary = (successes: number, tokens: number[]) => ({
       runs: 3,

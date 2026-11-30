@@ -1,0 +1,23 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "app",
+  "type": "application",
+  "main": "src/main.ts",
+  "extensions": [
+    "@putnami/typescript"
+  ],
+  "dependencies": [
+    "/app/clients/items"
+  ],
+  "exports": {
+    "./serve": "./src/serve.ts"
+  },
+  "options": {
+    "test": {
+      "filePatterns": [
+        "clients/items/src/**",
+        "clients/items/package.json"
+      ]
+    }
+  }
+}

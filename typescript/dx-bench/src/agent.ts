@@ -365,6 +365,8 @@ export async function prepareTask(
     template: paths.template,
     packageCache: paths.packageCache,
     dependencies: task.dependencies,
+    projects: task.projects,
+    extensions: task.extensions,
   });
   const setup = join(task.dir, 'setup');
   if (existsSync(setup)) {

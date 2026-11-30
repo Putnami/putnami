@@ -46,6 +46,18 @@ bun run typescript/dx-bench/bin/dev.ts --out branch.json
 
 A first round warms the caches the runner keeps across workspaces and is not reported.
 
+### Iterations
+
+`--iterations client-add-field` also times a change across projects, from the edit to a passing type-check; `--templates none` skips the templates. Each round prepares the workspace of the agent task of that name as an agent run does (the provider, its generated client project and the consumer, with the provider's contract committed), builds it once with `putnami build`, then lays the source files of the task's reference solution over the project, so the provider's endpoint gains its field and the consumer reads it, and runs `putnami build` again until one passes, at most 3 times:
+
+| Metric | What it measures |
+|---|---|
+| `edit` | From the edit to the first build that passes, its type-check of the consumer against the client included |
+| `builds` | How many builds that took |
+| `refresh` | The time of the builds that stopped on the drift of a generated output before the one that passed; a build that fails for another reason fails the round |
+
+On `main`, a change to the provider's contract takes two builds: the first refreshes the committed `schema/openapi.json` and stops on its drift, the next regenerates the client and type-checks the consumer against it. The result records each iteration under `iterations`, beside `templates`, and `compare.ts` compares both.
+
 The result is one JSON document, by default under `.putnami/dx-bench/`: each round's metrics, load and facts (with the `cli` runner, the Bun the workspace's lock pins, which runs serve, build and typecheck), the median, bounds and spread of each metric, the version of the dev metrics, the runner and what it reports about itself (with `cli`, the CLI's content key and the Go toolchain), the commit and whether the tree was dirty, the machine, the Bun that runs the benchmark, and the load ratio (one-minute load average over the CPUs) at the start and the end. Two results compare when they share that version, the runner and the host, and were taken while the host was otherwise idle; `compare.ts` checks the first three.
 
 ## Runners
@@ -71,15 +83,18 @@ bun run typescript/dx-bench/bin/agent.ts --self-check [--tasks <id>,<id>]
 
 Agent runs are on demand, never in CI: three runs per task on one model. The harness and the model are parameters of the run; the repository names neither, and the result records only the opaque `--label` the run was given.
 
-The corpus under `fixtures/corpus/` holds five tasks, each a directory with its `task.json`, its `prompt.md`, optional starting files in `setup/` and a reference solution in `solution/`; its hidden check is `check/<task>.check.ts`, beside the helper every check imports. The corpus type-checks with this project's tests against the framework of the tree, so a framework change that breaks a reference solution fails here:
+The corpus under `fixtures/corpus/` holds six tasks, each a directory with its `task.json`, its `prompt.md`, optional starting files in `setup/` and a reference solution in `solution/`; its hidden check is `check/<task>.check.ts`, beside the helper every check imports. The corpus type-checks with this project's tests against the framework of the tree, so a framework change that breaks a reference solution fails here, except for `client-add-field`, whose setup and solution import the generated client and are skipped (see below); only `--self-check` proves that one:
 
 | Task | Template | What the agent does |
 |---|---|---|
+| `client-add-field` | server | Adds a response field to a provider endpoint, and uses it in a consumer that calls the provider through its generated client |
 | `server-endpoint-table` | server | An endpoint with validation backed by a new table and its migration |
 | `server-repair-test` | server | Repairs the code a failing test describes, without changing the test |
 | `server-secure-endpoint` | server | An endpoint behind `.secure()` with bearer tokens and a role |
 | `web-page-loader-action` | web | A page with a loader and an action |
 | `web-style-a-page` | web | A page styled with Tailwind classes and a CSS Module, with Tailwind installed in the starting project |
+
+A task's `task.json` may also name `projects`, more projects of the workspace nested in its project that its setup writes, and `extensions`, more extensions the workspace loads among the ones the benchmark links (`PROJECT_EXTENSIONS` in `src/workspace.ts`, today the client generator). `client-add-field` nests its generated client project in `clients/items` and loads the client generator; its setup commits the provider's contract, and its setup and solution each hold the project's `putnami.json`, so this project's type-check skips them: their sources import the generated client, which exists only once a run generates it.
 
 Each run gets a new workspace the runner creates and installs, with the task's starting state committed. The harness is a shell command run in that workspace, in its own process group: it gets the prompt on its standard input and in `$DX_BENCH_PROMPT_FILE`, and the model in `$DX_BENCH_MODEL`. At the task's `timeoutMinutes` the whole group is ended and the run fails; whatever the harness leaves running when it exits is ended too. The harness runs with the benchmark's environment, home directory included, so its own settings apply. It is not sandboxed: it runs as the user who runs the benchmark and can reach anything that user can, this checkout included. The benchmark judges each run with a snapshot of the corpus, outside the run's directory and without the reference solutions (only `--self-check`, which runs no harness, copies them), whose digest it checks after every run, and stops when it changed; a hidden check is copied into the project only once the harness has exited, and removed once judged. The harness gets no variable and no PATH entry that names the checkout the benchmark runs from or the one it measures; a run that changes the copy of the sources fails, and the copy is written again from the measured tree only if that tree still matches the start of the run; it does not stop a harness from reaching outside its workspace, so run it only with a harness you trust. What it does not guard against yet: a harness can still read the corpus, solutions included, in this checkout, and the snapshot's hidden checks, by their absolute paths; it can choose the Bun the checker runs by rewriting the lock's Bun pin; only the project's direct `@putnami/*` packages are digested, not the transitive ones under `node_modules/.bun/`; the template a run starts from is read from the measured checkout, which no digest covers; and a step of the benchmark that throws after the harness ran leaves the run undecided even when the agent's changes caused it. It reports what it spent in one of two ways:
 
@@ -92,12 +107,13 @@ A harness that reports nothing leaves the run's tokens and iterations unknown, n
 
 `--transcript jsonl` reads what the agent did from its harness's transcript, a reader the run names like `--usage`; the default, `none`, reads nothing. The transcript is a stream of JSON objects, one per line, on the harness's standard output or in `$DX_BENCH_TRANSCRIPT_FILE` when the harness writes it there. A line of `type` `assistant` carries a `message` with an optional `id` and a `content` array whose `tool_use` blocks are the tool calls (`id`, `name`, `input`); a line of `type` `user` carries `tool_result` blocks (`tool_use_id`, `content`, optional `is_error`, true when the call failed). Lines with one message `id` are one turn; every other line, such as system lines, partial stream events or the result, is skipped. A harness whose result line closes that stream serves `--usage result-json` and `--transcript jsonl` from one standard output.
 
-Each run then records an `activity`, versioned apart from the agent benchmark (`version` 1):
+Each run then records an `activity`, versioned apart from the agent benchmark (`version` 2):
 
 - `turns`, the distinct assistant message ids, which may differ from the iteration count the harness reports (a real run counted 4 turns against 5 iterations), and `toolCalls`, the tool calls by kind, never by the harness's tool names: `read` (a `file_path` or `path` input and a name with read, view or open, or a `view` command), `command` (a `command` input and no path), `search`, `edit` and `other`;
 - `files`, the distinct files read, with their bytes at the end of the run (what the tool returned, for a file gone by then) and their read count, and `filesByArea`, their count and bytes in the task's workspace, in `node_modules/@putnami/*/AI.md`, in other `node_modules/@putnami/*` files, and elsewhere. A file keeps its path relative to the workspace, or from `@putnami/`; a file elsewhere keeps none, since its path can name the harness or the user;
 - `commands`, each command's turn, its kind (`test`, else `build` for a build or `tsc`, else `install`, else `other`, from what it runs through the Putnami CLI, Bun or a package manager, not the paths it names) and its exit code (the code the result states as an `exit_code` field or, for an error result, in its text, else 1 for an error result and 0 otherwise, with `exitFrom` saying `stated` or `flag`), and for a test whether its tests passed: unknown when a later command of a pipe or a `;` list, such as `bun test | tail`, sets the exit code; and `commandsByKind`;
-- `firstPassingTestTurn`, the turn of the first test command whose tests passed, or null.
+- `firstPassingTestTurn`, the turn of the first test command whose tests passed, or null;
+- `regeneration`, the turns spent regenerating a generated client: a turn with a command that names `client-generate`, including one that only looks it up with `--help`, or a command whose output reports that a build refreshed a generated output and stopped on its drift (`generated-output-drift`), and `tokens`, the sum of the usage (input, output and cache) the transcript gives for those turns' messages, or null when one of them has none.
 
 A file a shell command prints with `cat`, `head`, `tail`, `less`, `more`, `bat`, `nl` or `sed -n` also counts as read, following the command's `cd` steps from the workspace, when it still exists at the end of the run; a glob, standard input, a redirection and its target (`> b.ts`, `>> b.ts`, `2> err.log`, `< in.ts`) and a here-document's body name no file, and the command still counts as a command. A here-document's body is no command either. A partial read counts the whole file, a read whose result is an error counts no file, and a path is placed after resolving `.`, `..`, `~`, `$HOME` and symbolic links, another user's home or another variable placing it elsewhere, so the workspace's real path and the link it was made under are one workspace. A tool call a streaming harness prints again in a later line of its message counts once, and the lines of a sub-agent, which name the call that started it in `parent_tool_use_id`, count in no turn, call or command. A test started in the background, by the call's `run_in_background` input or a lone `&`, or with `--help`, `-h` or `--dry-run`, never counts as passing. The task summary lists each run's figures under `activity`, in run order with `-` for a run that recorded none, and the run prints them per task. Only that aggregate enters the result, with no command text and no tool name: the transcript can name the harness and the model, and stays in `<result>.transcripts/` as `<task>-<run>.jsonl` when the harness wrote the file.
 
@@ -147,3 +163,26 @@ The runs of `main` at `d856c2b0`, measured with `--root` on a worktree of that c
 | `web-style-a-page` | 3 of 3 | 562,147 | 12 | 49.1 s |
 
 Tokens, iterations and wall time are the medians of the runs. At 3 runs a task, no later success rate compares with this one as `real`: a different rate is `inconclusive` (see Comparing two runs); its tokens, iterations and wall times compare under the rule for measures. A result from another CPU model does not compare with it: re-run both sides on one machine.
+
+### Changing an endpoint and its TypeScript caller
+
+The runs of `main` at `23c5d8a3`, measured with `--root` on a worktree of that commit, on a 4-vCPU Intel Xeon @ 2.30 GHz Linux container with 16 GiB, the benchmark on Bun 1.4.4 and the workspace on Bun 1.4.5. A change to the client workflow, such as `bun dev` regenerating a client when its provider's endpoints change, quotes its gain against them.
+
+[`baselines/main-dev-client-iteration.json`](baselines/main-dev-client-iteration.json): `--templates none --iterations client-add-field --rounds 5`, load ratio 0.28 to 0.53.
+
+| Iteration | edit | builds | refresh |
+|---|---|---|---|
+| `client-add-field` | 2,587 ms (2,267 to 2,865) | 2 in every round | 414 ms (358 to 532) |
+
+[`baselines/main-agent-client-add-field.json`](baselines/main-agent-client-add-field.json): `--tasks client-add-field --runs 3 --mode cli --usage result-json --transcript jsonl`, with the run-time harness and model labeled `reference`, load ratio 0.35 to 0.49. The three runs succeeded:
+
+| Task | Succeeded | Tokens | Iterations | Wall time |
+|---|---|---|---|---|
+| `client-add-field` | 3 of 3 | 527,183 (434,186 to 781,738) | 12 (10 to 17) | 30.7 s |
+
+What the client regeneration accounts for on `main`:
+
+- for a developer, one build of two: the first build after the change refreshes the committed contract and stops on its drift, which takes 414 ms of the 2,587 ms from the edit to a passing type-check, and the second regenerates the client and type-checks the consumer;
+- for the agent, 3 turns in each run (in the runs whose transcripts were read: looking up `client-generate`, running it, and the build that stopped on the drift; the build run again after it is not counted), of 17, 12 and 10, and 129,053, 131,893 and 133,590 tokens, of 781,738, 527,183 and 434,186: a median of 3 of 12 iterations and 131,893 of 527,183 tokens, a quarter of each.
+
+A later run quotes its gain only where `compare.ts` calls it real, on the same machine and the same model: the iterations and the agent run each need 3 rounds or runs a side, and the success rate cannot compare as `real` at 3 runs.
