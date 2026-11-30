@@ -136,7 +136,17 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   const islandsEntryPath = joinPath(genScanDirAbsolute, '.react-islands.gen.ts');
 
   const appGenerator = new ReactApplicationGenerator(reactApplicationPath, outputRelatifScanDir, outputScanPath);
-  const clientGenerator = new ReactClientGenerator(reactClientPath, outputRelatifScanDir, outputScanPath);
+  // Under putnami-dev, Bun's dev server serves a development entry with hot
+  // updates: generation writes that entry and builds no production client.
+  // Only a serve-mode request asks for it; a build always ships the client.
+  const devClient = context.mode === 'serve' && context.devClient === true;
+  const clientGenerator = new ReactClientGenerator(reactClientPath, outputRelatifScanDir, outputScanPath, devClient);
+  if (devClient && !clientGenerator.refreshRuntime) {
+    emitLog(
+      'warn',
+      'react-refresh does not resolve from the project: an edited page or layout reloads the page instead of keeping its state. Add react-refresh to its devDependencies.',
+    );
+  }
   const islandGenerator = new IslandClientGenerator(islandsEntryPath, outputRelatifScanDir);
   if (i18n) appGenerator.setI18n({ settings: i18n.settings, messages: i18n.messages });
 
@@ -301,12 +311,13 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     clientGenerator.write();
     clientBundle = await clientGenerator.build();
   }
-  // In development, a stylesheet update for a live page starts here: clientBundle.styles holds the
-  // stylesheets each route links now.
-  const addClientScripts: CompilationResult[] = clientBundle.scripts;
+  // Under putnami-dev the bundle still gives the stylesheets and CSS Module names the
+  // server links and adopts; Bun's dev server serves the scripts.
+  const addClientScripts: CompilationResult[] = devClient ? [] : clientBundle.scripts;
   for (const asset of clientBundle.assets) {
     emitArtifact('write', asset.path, `Built stylesheet asset: ${asset.path}`);
   }
+  clientGenerator.writeDevStylesheets(clientBundle.styles);
 
   for (const script of addClientScripts) {
     emitArtifact('write', script.path, `Built ${script.isEntry ? 'entry' : 'chunk'}: ${script.path}`);

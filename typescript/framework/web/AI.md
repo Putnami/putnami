@@ -265,6 +265,7 @@ translation. The full guide is
 | CSS imports, CSS Modules, Tailwind | `doc/styling.md` |
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |
 | React plugin options | `doc/configuration.md` |
+| Hot updates under `putnami-dev`: state-keeping edits, loader revalidation, errors in the page | `doc/hot-updates.md` |
 | The browser / server entry boundary, for contributors | [doc/contributing/browser-server-boundary.md](doc/contributing/browser-server-boundary.md), in the repository |
 
 ## Support and feature ownership

@@ -4,6 +4,22 @@
     {
       "runtime": "@putnami/web",
       "status": "transport-primitive",
+      "adapter": "typescript/framework/web/src/client/dev/hot-update.dev.ts",
+      "callsites": [
+        {
+          "path": "typescript/framework/web/src/client/dev/hot-update.dev.ts",
+          "transport": "sse",
+          "symbol": "EventSource",
+          "fingerprint": "7fd2ab1dce30425cd188d8f152087c5bec4fc4df19dfa86a8597ec15f00e344d"
+        }
+      ],
+      "owner": "@putnami/web",
+      "tests": ["typescript/framework/web/test/client/hot-update.runtime.test.tsx"],
+      "reason": "The development client listens to the events channel of the dev server that serves it. Development only: the production bundle never includes it."
+    },
+    {
+      "runtime": "@putnami/web",
+      "status": "transport-primitive",
       "adapter": "typescript/framework/web/src/client/form/action.handler.ts",
       "callsites": [
         {

@@ -44,6 +44,13 @@
       ]
     },
     {
+      "id": "dev-update-channel",
+      "text": [
+        "When generation writes a development client (.gen/putnami-dev/client.json), putnami-dev serves one port: pages load it from Bun's dev server, with hot updates, in place of the hydrate script; other requests and WebSocket upgrades reach the child, waiting out a restart.",
+        "An events channel tells the page when the server answers again, shows a source that does not parse, a failed cycle or a stopped server with its file and line until fixed, and carries stylesheet updates. Without a dev client, nothing changes."
+      ]
+    },
+    {
       "id": "missing-generated-routes",
       "text": "start() fails, before migrations run, when a scanned api() or react() folder holds a route file and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it. prepare() alone serves no route and does not fail."
     },

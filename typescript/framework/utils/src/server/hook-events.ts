@@ -187,6 +187,11 @@ export interface HookContext {
   config?: Record<string, unknown>;
   /** Generation mode — indicates the command that triggered generation */
   mode?: 'build' | 'test' | 'serve' | 'config-extract';
+  /**
+   * Set by putnami-dev: a hook that builds a browser client writes a
+   * development client instead. Honored in `serve` mode only.
+   */
+  devClient?: boolean;
 }
 
 /**
@@ -386,6 +391,7 @@ export const HookContextSchema = schema({
   // projectName) still validates — the wire format stays backward compatible.
   projectName: Optional(String),
   mode: Optional(OneOf('build', 'test', 'serve', 'config-extract')),
+  devClient: Optional(Boolean),
 });
 
 /**

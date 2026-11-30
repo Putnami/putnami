@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "the-dev-client-is-served-by-bun-dev-server",
+  "statement": "In development Bun's own dev server (an HTML import with hot updates) serves the browser client, not a development build of our own with stable module ids",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0003-the-dev-client-is-served-by-bun-dev-server.md",
+  "reviewOnly": true
+}

@@ -30,7 +30,8 @@
     ".": {
       "browser": "./src/index.browser.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./dev": "./src/client/dev/hot-update.dev.ts"
   },
   "browser": {
     "./src/client/document/document.helper.ts": "./src/client/document/document.helper.browser.ts"
@@ -46,7 +47,8 @@
   "devDependencies": {
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
-    "happy-dom": "^20.14.5"
+    "happy-dom": "^20.14.5",
+    "react-refresh": "^0.18.0"
   },
   "private": false
 }

@@ -78,6 +78,52 @@ The serve entry is the one `putnami serve` serves: the `./serve` export of
 `package.json`, a path or a condition map read as `default`, then `bun`, then
 `node`. It needs Bun 1.4 or later, for `--no-orphans`.
 
+## A development client with hot updates
+
+Each generate hook receives `devClient: true` in its context, with the `serve`
+mode. A hook that builds a browser client may then write a development client
+instead (a `build` never does):
+`.gen/putnami-dev/client.json` names an HTML file, whose module script is the
+client, and the `src` of the page script it replaces. `@putnami/web` does, and
+registers no production script (see its `doc/hot-updates.md`). A hook may also
+list its stylesheets in `.gen/putnami-dev/stylesheets.json`, as `{ key: href }`
+with a key that outlives the hashed name: after each cycle, the dev server
+sends `stylesheet` with the new `href` and the `previous` one for each key
+whose href changed.
+
+When that file exists, `putnami-dev` opens a front on the port and moves the
+server to a free port of its own:
+
+- each HTML page the server answers loads the client from Bun's own dev server
+  (an HTML import with `development: { hmr: true }`) in place of the script it
+  replaces, with `blob:` added to its `script-src`;
+- every other request, and every WebSocket upgrade, reaches the server with
+  the host the browser asked for; a request made while the server restarts
+  waits for the new one;
+- `/_putnami/dev/events` is an events channel (server-sent events) to each open
+  page: `server` each time the server logs that it is ready again, after a
+  start or a restart; `error` when a changed source under `src/` does not
+  parse, the generate step failed or the server failed to start or exited;
+  `recovered` once that is fixed; `stylesheet` with the `href` of a changed
+  stylesheet; and `reload`. `DevServer.broadcast(event)` sends one.
+- an error carries what a framework mistake reports (`code`, `message`, `fix`,
+  `docs`, `file` and `line`): the dev server transpiles each changed source to
+  find the file and line of a syntax error, and reads the `File:`, `Fix:` and
+  `Docs:` lines a mistake prints when the generate step or the server start
+  fails. A page opened while an error stands receives it first.
+- a page that loads no development client, such as a static page, gets a small
+  script from `/_putnami/dev/page.js` that listens to the same channel: it
+  reloads when the server answers again and shows each error;
+- `server` waits while a source does not parse or the generate step failed, so
+  a page keeps what it shows until the error is fixed; after each cycle the dev
+  server also checks the port, so a log level that hides the ready line still
+  revalidates the page;
+- a proxied request carries `X-Forwarded-For`, `X-Forwarded-Proto` and
+  `X-Forwarded-Host`; a WebSocket upgrade opens the child's socket first and
+  answers with the subprotocol the child chose.
+
+A project without a development client is served as before, on the port.
+
 ## Options
 
 | Option | Meaning |

@@ -7,12 +7,22 @@
  * watch restarts the server in place when a module it loaded changes, the
  * edited source or a generated route loader the runner rewrote; the dev
  * server stops and starts the child itself only when the runner changed what
- * Bun's watch cannot see, or the child is not running. It runs at dev time
- * only: a production request never reaches this module.
+ * Bun's watch cannot see, or the child is not running.
+ *
+ * When generation writes a development client, the browser opens a front
+ * (`dev-front.ts`) on the port instead: it serves that client with hot updates,
+ * proxies the rest to the child on a port of its own, and tells the open page
+ * when the server answers again and when it fails. It runs at dev time only: a
+ * production request never reaches this module.
  */
 import { existsSync, type FSWatcher, readdirSync, readFileSync, realpathSync, watch } from 'node:fs';
+import { createServer } from 'node:net';
 import { basename, join, resolve } from 'node:path';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../generate/runner';
+import { parseDevError, startupFailure, syntaxError } from './dev-errors';
+import { type DevError, type DevEvent, DevFront, readDevClient, readDevStylesheets } from './dev-front';
+
+export type { DevError, DevEvent } from './dev-front';
 
 /** How long a change waits for the changes saved with it before a cycle starts. */
 export const DEV_SETTLE_MS = 30;
@@ -148,6 +158,23 @@ export class DevServer {
   private readonly bun: string;
   private readonly log: (line: string) => void;
   private child: ReturnType<typeof Bun.spawn> | undefined;
+  /** The port the child listens on: the dev port, or a port of its own behind the front. */
+  private childPort: number;
+  private front: DevFront | undefined;
+  /** The syntax error of each source file that does not parse, by path. */
+  private readonly syntaxErrors = new Map<string, DevError>();
+  /** Why the last cycle failed. */
+  private cycleError: DevError | undefined;
+  /** Why the server does not answer: it failed to start, or it exited. */
+  private serverError: DevError | undefined;
+  /** The error the open pages show now, as JSON. */
+  private shown: string | undefined;
+  /** When the server last answered again, by its ready log or the port. */
+  private answeredAt = 0;
+  /** The server answered while an error stood: the pages are told once it clears. */
+  private serverHeld = false;
+  /** The stylesheets the last generation listed, by key. */
+  private stylesheets: Record<string, string> | undefined;
   private watcher: FSWatcher | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | undefined;
@@ -172,6 +199,21 @@ export class DevServer {
     this.entry = options.entry ? resolve(this.projectRoot, options.entry) : resolveServeEntry(this.projectRoot);
     this.bun = options.bun ?? process.execPath;
     this.log = options.log ?? ((line) => process.stderr.write(`${line}\n`));
+    this.childPort = options.port;
+  }
+
+  /** The port the browser opens. */
+  get port(): number {
+    return this.front?.port ?? this.childPort;
+  }
+
+  /**
+   * Sends `event` to every page open on the dev server, when the project has a
+   * development client. Whatever bundles stylesheets announces an updated one
+   * here: `broadcast({ type: 'stylesheet', href })` reloads that stylesheet alone.
+   */
+  broadcast(event: DevEvent): void {
+    this.front?.broadcast(event);
   }
 
   /** Watch `src/`, generate and serve. Resolves once the first cycle has run. */
@@ -193,6 +235,150 @@ export class DevServer {
     this.cycleListeners.push(listener);
   }
 
+  /** Resolves to the child's port once no cycle runs; undefined when no child serves. */
+  private async target(): Promise<number | undefined> {
+    while (this.running) await this.running.catch(() => undefined);
+    return this.child ? this.childPort : undefined;
+  }
+
+  /**
+   * Resolves once the child listens again, as it does after Bun's watch
+   * restarted it in place; false when no child serves or the wait times out.
+   */
+  private async childListens(): Promise<boolean> {
+    const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
+    while (Date.now() < deadline && !this.stopped) {
+      const child = this.child;
+      if (!child || child.exitCode !== null) return false;
+      if (await listensOn(this.childPort)) return true;
+      await Bun.sleep(10);
+    }
+    return false;
+  }
+
+  /** What a request gets when no child can answer it. */
+  private unavailable(): Response {
+    const error = this.currentError();
+    const reason = error
+      ? `${error.message}${error.file ? ` (${error.file}${error.line ? `:${error.line}` : ''})` : ''}`
+      : 'the server is not running; it starts again after the next change';
+    return new Response(`putnami-dev: ${reason}\n`, {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '1' },
+    });
+  }
+
+  /** Opens the front once generation wrote a development client. */
+  private async openFront(): Promise<void> {
+    if (this.front || this.stopped) return;
+    const client = readDevClient(this.projectRoot);
+    if (!client) return;
+    this.childPort = await freePort();
+    const front = new DevFront({
+      port: this.options.port,
+      html: client.html,
+      replaces: client.replaces,
+      target: () => this.target(),
+      listening: () => this.childListens(),
+      unavailable: () => this.unavailable(),
+      current: () => {
+        const error = this.currentError();
+        return error ? { type: 'error', error } : undefined;
+      },
+    });
+    try {
+      await front.start();
+    } catch (error) {
+      if ((error as { code?: string }).code === 'EADDRINUSE') {
+        throw new Error(`port ${this.options.port} is in use by another process; pass --port or free it`);
+      }
+      throw error;
+    }
+    this.front = front;
+  }
+
+  /** The error the open pages show: a syntax error first, then a failed cycle, then a server that does not answer. */
+  private currentError(): DevError | undefined {
+    return this.syntaxErrors.values().next().value ?? this.cycleError ?? this.serverError;
+  }
+
+  /** Tells the open pages the error they show now, or that there is none any more. */
+  private showError(): void {
+    if (!this.front) return;
+    const error = this.currentError();
+    const key = error ? JSON.stringify(error) : undefined;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.front.broadcast(error ? { type: 'error', error } : { type: 'recovered' });
+    if (!error && this.serverHeld) {
+      // The server answered while the error stood: the page revalidates now.
+      this.serverHeld = false;
+      this.front.broadcast({ type: 'server' });
+    }
+  }
+
+  /**
+   * Tells the open pages which stylesheet replaced which since the last
+   * generation. A cycle ends once the server runs on what it generated, so
+   * the new stylesheet is served when a page asks for it.
+   */
+  private announceStylesheets(): void {
+    if (!this.front) return;
+    const next = readDevStylesheets(this.projectRoot);
+    const previous = this.stylesheets;
+    this.stylesheets = next;
+    if (!previous) return;
+    for (const [key, href] of Object.entries(next)) {
+      const before = previous[key];
+      if (before && before !== href) this.front.broadcast({ type: 'stylesheet', href, previous: before });
+    }
+  }
+
+  /** Checks each source file `changed`, so a broken one names its file and line. */
+  private checkSyntax(changed: Iterable<string>): void {
+    for (const file of changed) {
+      const error = syntaxError(this.projectRoot, file);
+      if (error) this.syntaxErrors.set(file, error);
+      else this.syntaxErrors.delete(file);
+    }
+    this.showError();
+  }
+
+  /** The server answers again, after a start, a restart or Bun's watch restart: the open pages revalidate. */
+  private answered(): void {
+    if (!this.front) return;
+    this.answeredAt = Date.now();
+    this.serverError = undefined;
+    this.showError();
+    // While a source does not parse or the generate step failed, the server
+    // may answer with the error: the page keeps what it shows until it is
+    // fixed, and the next answer revalidates it.
+    if (this.currentError()) {
+      this.serverHeld = true;
+      return;
+    }
+    this.serverHeld = false;
+    this.front.broadcast({ type: 'server' });
+  }
+
+  /**
+   * After a cycle, tells the open pages the server answers again when its
+   * own ready log did not: a log level above info filters that line out.
+   */
+  private probeAnswered(started: number): void {
+    if (!this.front || this.answeredAt >= started) return;
+    void this.childListens().then((listening) => {
+      if (listening && this.answeredAt < started) this.answered();
+    });
+  }
+
+  /** Tells the open pages whether the cycle failed. */
+  private announce(cycle: DevCycle): void {
+    this.cycleError =
+      cycle.ok || !cycle.error ? undefined : parseDevError(this.projectRoot, cycle.error, 'dev.generate-failed');
+    this.showError();
+  }
+
   /** Stop watching and stop the served child. */
   async stop(): Promise<void> {
     this.stopped = true;
@@ -201,6 +387,8 @@ export class DevServer {
     if (this.timer) clearTimeout(this.timer);
     await this.running;
     await this.stopChild();
+    await this.front?.stop();
+    this.front = undefined;
   }
 
   private schedule(path: string): void {
@@ -231,6 +419,7 @@ export class DevServer {
     const run = (async () => {
       do {
         this.pending = false;
+        if (this.front) this.checkSyntax(this.changed);
         this.changed.clear();
         const started = Date.now();
         try {
@@ -242,6 +431,11 @@ export class DevServer {
           this.generated = undefined;
           this.log(`putnami-dev: the cycle failed: ${message}`);
           cycle = { ok: false, kind: 'structural', restart: 'none', durationMs: Date.now() - started, error: message };
+        }
+        this.announce(cycle);
+        if (cycle.ok) {
+          this.announceStylesheets();
+          this.probeAnswered(started);
         }
         for (const listener of this.cycleListeners) listener(cycle);
       } while (this.pending && !this.stopped);
@@ -279,6 +473,13 @@ export class DevServer {
       return { ok: false, kind, restart: 'none', durationMs: Date.now() - started, error: generated.error };
     }
     if (this.stopped) return { ok: true, kind, restart: 'none', durationMs: Date.now() - started };
+    try {
+      await this.openFront();
+    } catch (error) {
+      const message = `the development client cannot be served: ${(error as Error).message}`;
+      this.log(`putnami-dev: ${message}`);
+      return { ok: false, kind, restart: 'none', durationMs: Date.now() - started, error: message };
+    }
     const changed = generated.changed.filter((file) => !NO_RUNTIME_READER.test(file.replaceAll('\\', '/')));
     const serving = this.child !== undefined && this.listening && before !== undefined;
     if (serving && changed.length === 0) {
@@ -303,7 +504,7 @@ export class DevServer {
     const durationMs = Date.now() - started;
     if (listening === 'listening') {
       this.log(
-        `putnami-dev: generated in ${durationMs}ms, ${restarting ? 'restarted' : 'serving'} on port ${this.options.port}`,
+        `putnami-dev: generated in ${durationMs}ms, ${restarting ? 'restarted' : 'serving'} on port ${this.port}`,
       );
     }
     // A child that failed reported why: it exited, the port is in use, or it
@@ -326,7 +527,7 @@ export class DevServer {
         this.listening = false;
         return 'superseded';
       }
-      if (await listensOn(this.options.port)) {
+      if (await listensOn(this.childPort)) {
         listeningSince ??= Date.now();
         if (Date.now() - listeningSince >= DEV_RELOAD_GRACE_MS) {
           this.listening = true;
@@ -355,6 +556,7 @@ export class DevServer {
         projectName: resolveProjectName(this.projectRoot),
         mode: 'serve',
         debug: this.options.debug ?? false,
+        devClient: true,
         onLog,
       });
     } catch (error) {
@@ -381,16 +583,21 @@ export class DevServer {
     // own server, and checking again would delay every edit.
     const first = this.child === undefined;
     await this.stopChild();
-    if (first && (await listensOn(this.options.port))) {
-      this.log(`putnami-dev: port ${this.options.port} is in use by another process; pass --port or free it`);
-      return 'failed';
+    if (first && (await listensOn(this.childPort))) {
+      if (!this.front) {
+        this.log(`putnami-dev: port ${this.childPort} is in use by another process; pass --port or free it`);
+        return 'failed';
+      }
+      // Behind the front, the child's port is the dev server's own choice:
+      // another process took it since, so it takes another.
+      this.childPort = await freePort();
     }
     this.listening = false;
     const child = this.startChild();
     const deadline = Date.now() + DEV_LISTEN_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) return 'failed';
-      if (await listensOn(this.options.port)) {
+      if (await listensOn(this.childPort)) {
         this.listening = this.child === child;
         return this.listening ? 'listening' : 'failed';
       }
@@ -400,7 +607,7 @@ export class DevServer {
       if (this.stopped || this.pending || this.timer) return 'superseded';
       await Bun.sleep(10);
     }
-    this.log(`putnami-dev: the server did not listen on port ${this.options.port} within ${DEV_LISTEN_TIMEOUT_MS}ms`);
+    this.log(`putnami-dev: the server did not listen on port ${this.childPort} within ${DEV_LISTEN_TIMEOUT_MS}ms`);
     return 'failed';
   }
 
@@ -410,30 +617,74 @@ export class DevServer {
       if (value !== undefined) env[key] = value;
     }
     env['NODE_ENV'] ||= 'development';
-    env['PORT'] = String(this.options.port);
+    env['PORT'] = String(this.childPort);
     env['PUTNAMI_PROJECT_ROOT'] = this.projectRoot;
     // --no-orphans: whatever the served project spawns dies with it, so a
     // restart never leaves a process holding the port. --watch: Bun restarts
     // the server in place when a module it loaded changes, as under
     // `putnami serve`, which is faster than a new process.
-    const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${this.options.port}`, this.entry], {
+    const child = Bun.spawn([this.bun, 'run', '--no-orphans', '--watch', `--port=${this.childPort}`, this.entry], {
       cwd: this.projectRoot,
       env,
       stdin: 'ignore',
-      stdout: 'inherit',
+      // Behind the front, the dev server reads the child's output to tell the
+      // open pages when the server answers again; it passes it all on.
+      stdout: this.front ? 'pipe' : 'inherit',
       stderr: 'inherit',
     });
     this.child = child;
+    if (this.front) {
+      void this.follow(child.stdout as ReadableStream<Uint8Array>, process.stdout, (line) => {
+        if (isReadyLine(line)) {
+          this.answered();
+          return;
+        }
+        const failed = startupFailure(this.projectRoot, line);
+        if (failed) {
+          this.serverError = failed;
+          this.showError();
+        }
+      });
+    }
     void child.exited.then((code) => {
       if (this.child === child) {
         this.child = undefined;
         this.listening = false;
         if (!this.stopped) {
           this.log(`putnami-dev: the server exited (${code}); it starts again after the next change`);
+          this.serverError ??= {
+            code: 'dev.server-exited',
+            message: `the server exited (${code}); it starts again after the next change`,
+          };
+          this.showError();
         }
       }
     });
     return child;
+  }
+
+  /** Passes each line of `stream` on to `out`, and hands it to `onLine`. */
+  private async follow(
+    stream: ReadableStream<Uint8Array>,
+    out: NodeJS.WriteStream,
+    onLine: (line: string) => void,
+  ): Promise<void> {
+    const decoder = new TextDecoder();
+    let buffer = '';
+    try {
+      for await (const chunk of stream) {
+        out.write(chunk);
+        buffer += decoder.decode(chunk, { stream: true });
+        let end = buffer.indexOf('\n');
+        while (end !== -1) {
+          onLine(buffer.slice(0, end));
+          buffer = buffer.slice(end + 1);
+          end = buffer.indexOf('\n');
+        }
+      }
+    } catch {
+      // The child is gone: nothing more to read.
+    }
   }
 
   private async stopChild(): Promise<void> {
@@ -448,6 +699,29 @@ export class DevServer {
       clearTimeout(killed);
     }
   }
+}
+
+/**
+ * Whether a line of the served application's output says it is ready: the
+ * structured `putnami.ready` log of its workload, or the human one.
+ */
+export function isReadyLine(line: string): boolean {
+  return (line.includes('"putnami.ready"') && line.includes('"target":"workload"')) || line.includes('🤖 ready');
+}
+
+/** A port nothing listens on now. */
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() => {
+        if (address && typeof address === 'object') resolvePort(address.port);
+        else reject(new Error('no free port'));
+      });
+    });
+  });
 }
 
 /** Whether a process accepts TCP connections on the loopback `port`. */

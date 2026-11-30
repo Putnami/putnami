@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { useConfig } from '@putnami/runtime';
 import {
   fileExists,
@@ -13,7 +14,30 @@ import type { ClientRouteNode } from '../../shared/route.types';
 import { generatePageId, RouteTreeHelper } from '../../shared/route-tree.utils';
 import { PutnamiReactConfig } from '../react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
-import { buildClientBundle, type ClientBundle } from './build';
+import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
+
+/** Where generation writes what `putnami-dev` serves the development client from, under `.gen`. */
+export const DEV_CLIENT_DIR = 'putnami-dev';
+
+/** Writes `content` unless the file holds it already: an unchanged file keeps the dev server's watchers quiet. */
+function writeIfChanged(file: string, content: string) {
+  if (existsSync(file) && readFileSync(file, 'utf8') === content) return;
+  writeFileSync(file, content);
+}
+
+/**
+ * Whether `react-refresh/runtime` resolves from the project, as Bun's dev
+ * server resolves it: the development entry then registers route components
+ * with the very runtime that dev server applies updates with.
+ */
+export function resolvesRefreshRuntime(projectRoot: string): boolean {
+  try {
+    Bun.resolveSync('react-refresh/runtime', projectRoot);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 interface ReactClientGeneratorFileOptions {
   routePrefix?: string;
@@ -32,17 +56,28 @@ type ExtendedClientRouteNode = ClientRouteNode & {
 export class ReactClientGenerator {
   root: ClientRouteNode = { path: '/', id: 'root' };
   private readonly routeHelper: RouteTreeHelper<ClientRouteNode>;
+  /** Whether the project resolves `react-refresh`, the runtime Bun's dev server then registers components with. */
+  readonly refreshRuntime: boolean;
+  /** The module specifiers the development entry accepts hot updates of. */
+  private readonly hotModules: string[] = [];
   /**
    * Whether each lazy route loads its stylesheets before it renders. Only an application whose
    * bundle has CSS turns it on, so one without ships the client JavaScript it shipped before.
    */
   routeStylesheets = false;
 
+  /**
+   * @param dev write the development entry `putnami-dev` serves: it registers
+   *   each route module with React Fast Refresh and accepts its hot updates.
+   *   The production entry is written without it, byte for byte.
+   */
   constructor(
     private reactClientPath: string,
     private relativeGenDir = 'src/app',
     private scannedDir = 'src/app',
+    private readonly dev = false,
   ) {
+    this.refreshRuntime = dev && resolvesRefreshRuntime(getProjectRoot());
     this.routeHelper = new RouteTreeHelper<ClientRouteNode>(this.root, {
       isLayout: (node) => node.isLayout === true,
       createLayoutNode: (path, id) => ({ path, id, isLayout: true }),
@@ -180,6 +215,15 @@ export class ReactClientGenerator {
       .appendHead(
         `import { createPageElement, ErrorBoundary, NotFoundErrorBoundary, pageLoaderHandler, layoutLoaderHandler, actionHandler, hydratePage, newBrowserRouter, type RouteObject, RouterProvider } from '@putnami/web';`,
       );
+    if (this.dev) {
+      generator
+        .appendHead(`import { createHotRuntime } from '@putnami/web/dev';`)
+        .appendHead(
+          this.refreshRuntime
+            ? `import * as __putnamiRefresh from 'react-refresh/runtime';\nconst __putnamiHot = createHotRuntime(__putnamiRefresh);`
+            : `const __putnamiHot = createHotRuntime(undefined);`,
+        );
+    }
     if (this.routeStylesheets) {
       generator.appendHead(`import { loadRouteStylesheets } from '@putnami/web';`);
     }
@@ -192,7 +236,20 @@ export class ReactClientGenerator {
 
     generator.append('  ];');
 
-    generator.append(`hydratePage('root', routes);`);
+    if (this.dev) {
+      // An update of the entry itself (a new route) reloads the page: the
+      // live root is never hydrated a second time.
+      generator.append(
+        `if (import.meta.hot.data.hydrated) location.reload(); else { import.meta.hot.data.hydrated = true; hydratePage('root', __putnamiHot.routes(routes)); }`,
+      );
+      // Bun's dev server reads each accepted specifier from the call itself.
+      for (const specifier of this.hotModules) {
+        const literal = JSON.stringify(specifier);
+        generator.append(`import.meta.hot.accept(${literal}, (m) => __putnamiHot.update(${literal}, m));`);
+      }
+    } else {
+      generator.append(`hydratePage('root', routes);`);
+    }
 
     const conf = useConfig(PutnamiReactConfig);
     if (!conf.buildEnable) {
@@ -200,6 +257,51 @@ export class ReactClientGenerator {
     }
 
     generator.write();
+    this.writeDevClient();
+  }
+
+  /**
+   * Under `putnami-dev`, the page `putnami-dev` serves the development entry
+   * from (`.gen/putnami-dev/client.html`) and what it replaces in each page
+   * (`client.json`); otherwise, removes them.
+   */
+  private writeDevClient() {
+    const dir = joinPath(getProjectRoot(), '.gen', DEV_CLIENT_DIR);
+    if (!this.dev) {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    }
+    mkdirSync(dir, { recursive: true });
+    const entry = toPosixPath(relativePath(dir, this.reactClientPath));
+    const html = `<!doctype html>\n<html><head></head><body><script type="module" src="${entry.startsWith('.') ? entry : `./${entry}`}"></script></body></html>\n`;
+    // The production entry's URL when no client build registered one: the script the dev client replaces.
+    const manifest = `${JSON.stringify({ html: 'client.html', replaces: '/hydrate.main.js' }, null, 2)}\n`;
+    writeIfChanged(joinPath(dir, 'client.html'), html);
+    writeIfChanged(joinPath(dir, 'client.json'), manifest);
+  }
+
+  /**
+   * Under `putnami-dev`, the stylesheets of the bundle by a key that outlives
+   * their hashed names (`.gen/putnami-dev/stylesheets.json`): the module that
+   * loads each one, or the entry, and its rank. The dev server compares two
+   * generations and tells the open pages which stylesheet replaced which.
+   */
+  writeDevStylesheets(styles: BundleStyles) {
+    if (!this.dev) return;
+    const root = getProjectRoot();
+    const sheets: Record<string, string> = {};
+    for (const [modulePath, hrefs] of Object.entries(styles.byModule)) {
+      const key = toPosixPath(relativePath(root, modulePath));
+      hrefs.forEach((href, rank) => {
+        sheets[`${key}#${rank}`] = href;
+      });
+    }
+    styles.entry.forEach((href, rank) => {
+      sheets[`entry#${rank}`] = href;
+    });
+    const dir = joinPath(root, '.gen', DEV_CLIENT_DIR);
+    mkdirSync(dir, { recursive: true });
+    writeIfChanged(joinPath(dir, 'stylesheets.json'), `${JSON.stringify(sheets, Object.keys(sheets).sort(), 2)}\n`);
   }
 
   build(): Promise<ClientBundle> {
@@ -220,6 +322,15 @@ export class ReactClientGenerator {
     };
     visit(this.root);
     return map;
+  }
+
+  /** In the development entry, registers a module the entry imports eagerly and accepts its updates. */
+  private registerHot(generator: GeneratorHelper, file: string, relativeGenDir: string, moduleName: string) {
+    if (!this.dev) return;
+    const specifier = joinPosixPath(relativeGenDir, generator.normalizeImport(file));
+    if (this.hotModules.includes(specifier)) return;
+    this.hotModules.push(specifier);
+    generator.appendHead(`__putnamiHot.register('${specifier}', ${moduleName});`);
   }
 
   private writeRouteObject(
@@ -260,8 +371,10 @@ export class ReactClientGenerator {
         this.routeStylesheets && route.id
           ? `Promise.all([import('${importPath}'), loadRouteStylesheets('${route.id}')]).then(([m]) => m)`
           : `import('${importPath}')`;
+      const hot = this.dev ? `__putnamiHot.register('${importPath}', m); ` : '';
+      if (this.dev && !this.hotModules.includes(importPath)) this.hotModules.push(importPath);
       generator.append(
-        `${subIndent}lazy: () => ${load}.then((m) => { const d = m.default; return { ${rendered}, ...(d?.security ? { handle: { security: d.security } } : {}) }; }),`,
+        `${subIndent}lazy: () => ${load}.then((m) => { ${hot}const d = m.default; return { ${rendered}, ...(d?.security ? { handle: { security: d.security } } : {}) }; }),`,
       );
       generator.append(`${subIndent}hydrateFallbackElement: <div style={{ display: 'none' }} />,`);
     }
@@ -275,6 +388,7 @@ export class ReactClientGenerator {
       const extRoute = route as ExtendedClientRouteNode;
       const errorRelatifGenDir = extRoute._errorRelatifGenDir ?? extRoute._relativeGenDir ?? this.relativeGenDir;
       const errorModName = generator.addImportModule(route.error, errorRelatifGenDir);
+      this.registerHot(generator, route.error, errorRelatifGenDir, errorModName);
       const errorCompName = `${errorModName}_Comp`;
       generator.appendHead(
         // Generated client-side JS: error modules may export { component } or a default component directly
@@ -286,6 +400,7 @@ export class ReactClientGenerator {
       const extRoute = route as ExtendedClientRouteNode;
       const notFoundRelatifGenDir = extRoute._notFoundRelatifGenDir ?? extRoute._relativeGenDir ?? this.relativeGenDir;
       const notFoundModName = generator.addImportModule(route.notFound, notFoundRelatifGenDir);
+      this.registerHot(generator, route.notFound, notFoundRelatifGenDir, notFoundModName);
       const notFoundCompName = `${notFoundModName}_Comp`;
       generator.appendHead(
         // Generated client-side JS: not-found modules may export { component } or a default component directly

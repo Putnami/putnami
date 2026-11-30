@@ -26,6 +26,22 @@
     {
       "runtime": "@putnami/application",
       "status": "transport-primitive",
+      "adapter": "typescript/framework/application/src/dev/dev-front.ts",
+      "callsites": [
+        {
+          "path": "typescript/framework/application/src/dev/dev-front.ts",
+          "transport": "websocket",
+          "symbol": "WebSocket",
+          "fingerprint": "8c72ad5e747fd921a31a7cf0086d531251497e5a8669538abc5ceb4a55548073"
+        }
+      ],
+      "owner": "@putnami/application",
+      "tests": ["typescript/framework/application/test/dev/dev-front.test.ts"],
+      "reason": "The dev server forwards a browser WebSocket upgrade to the project it serves on a loopback port. The path and the protocol come from the browser's request, so no service contract crosses this callsite."
+    },
+    {
+      "runtime": "@putnami/application",
+      "status": "transport-primitive",
       "adapter": "typescript/framework/application/src/grpc/grpc-testing.ts",
       "callsites": [
         {

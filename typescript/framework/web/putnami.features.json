@@ -201,6 +201,21 @@
           }
         },
         {
+          "id": "dev-hot-update",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-dev-generation-writes-a-hot-entry-and-builds-no-client",
+              "a-page-module-update-refreshes-its-component",
+              "a-server-update-revalidates-the-loaders",
+              "an-error-event-shows-file-and-line-and-clears",
+              "the-production-entry-carries-no-hot-update-code"
+            ]
+          }
+        },
+        {
           "id": "page-mistakes-name-their-fix",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

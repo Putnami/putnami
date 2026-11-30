@@ -72,6 +72,12 @@ function linkConsumerDependencies(projectRoot: string): void {
   symlinkSync(join(packageRoot, 'node_modules', 'react'), join(modules, 'react'), 'junction');
 }
 
+/** Merges `patch` into the hook context at `contextPath`. */
+function withContext(contextPath: string, patch: Record<string, unknown>): void {
+  const context = JSON.parse(readFileSync(contextPath, 'utf8')) as Record<string, unknown>;
+  writeFileSync(contextPath, `${JSON.stringify({ ...context, ...patch })}\n`);
+}
+
 /** Runs the web preBuild hook the way the manifest declares it and returns its summary. */
 async function runHook(projectRoot: string, contextPath: string): Promise<HookRun> {
   const proc = Bun.spawn([process.execPath, 'run', hookPath, '--putnami-context', contextPath], {
@@ -151,6 +157,68 @@ describe('bin/generate.ts route evaluation', () => {
     expect(fragment.routes.every((route) => route.provenance.project === projectName)).toBe(true);
     expect(fragment.routes.every((route) => route.provenance.package === '@putnami/web')).toBe(true);
   }, 120_000);
+  specTest(
+    'under putnami-dev, writes the development client, registers no production script and lists the stylesheets',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'dev-hot-update',
+      check: 'a-dev-generation-writes-a-hot-entry-and-builds-no-client',
+    },
+    async () => {
+      const { projectRoot, contextPath } = createProject();
+      linkConsumerDependencies(projectRoot);
+      mkdirSync(join(projectRoot, 'src', 'app'), { recursive: true });
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'page.tsx'),
+        "import './page.css';\nexport default function HomePage() {\n  return <h1>Home</h1>;\n}\n",
+      );
+      writeFileSync(join(projectRoot, 'src', 'app', 'page.css'), 'h1 { color: teal; }\n');
+
+      withContext(contextPath, { mode: 'serve', devClient: true });
+      const result = await runHook(projectRoot, contextPath);
+      expectCompleteEvaluation(result);
+      // Bun's dev server serves the scripts: only the stylesheets are served from the build.
+      const assets = Object.keys(result.summary.data?.assets ?? {});
+      expect(assets.some((name) => name.endsWith('.js'))).toBe(false);
+      expect(assets.some((name) => name.endsWith('.css.gz'))).toBe(true);
+      const sheets = JSON.parse(readFileSync(join(projectRoot, '.gen', 'putnami-dev', 'stylesheets.json'), 'utf8'));
+      expect(Object.keys(sheets)).toEqual(['src/app/page.tsx#0']);
+      expect(sheets['src/app/page.tsx#0']).toMatch(/^\/react\/.+\.css$/);
+      expect(JSON.parse(readFileSync(join(projectRoot, '.gen', 'putnami-dev', 'client.json'), 'utf8'))).toEqual({
+        html: 'client.html',
+        replaces: '/hydrate.main.js',
+      });
+      expect(readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-client.gen.tsx'), 'utf8')).toContain(
+        'import.meta.hot.accept(',
+      );
+    },
+    120_000,
+  );
+  specTest(
+    'a build ships the production client even when it is asked for a development client',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'dev-hot-update',
+      check: 'the-production-entry-carries-no-hot-update-code',
+    },
+    async () => {
+      const { projectRoot, contextPath } = createProject();
+      linkConsumerDependencies(projectRoot);
+      mkdirSync(join(projectRoot, 'src', 'app'), { recursive: true });
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'page.tsx'),
+        'export default function HomePage() {\n  return <h1>Home</h1>;\n}\n',
+      );
+      withContext(contextPath, { mode: 'build', devClient: true });
+      const result = await runHook(projectRoot, contextPath);
+      expect(Object.keys(result.summary.data?.assets ?? {}).length).toBeGreaterThan(0);
+      expect(existsSync(join(projectRoot, '.gen', 'putnami-dev'))).toBe(false);
+      expect(readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-client.gen.tsx'), 'utf8')).not.toContain(
+        'import.meta.hot',
+      );
+    },
+    120_000,
+  );
   specTest(
     'registers the layouts of every scan root before the pages, errors and not-found pages of any',
     {

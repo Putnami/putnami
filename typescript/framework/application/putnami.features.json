@@ -100,6 +100,23 @@
           }
         },
         {
+          "id": "dev-update-channel",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-broken-source-shows-its-file-and-line-until-fixed",
+              "a-project-without-a-dev-client-is-served-as-before",
+              "a-request-during-a-restart-waits-for-the-new-server",
+              "pages-load-the-dev-client-in-place-of-the-hydrate-script",
+              "the-events-channel-announces-the-restarted-server",
+              "the-events-channel-carries-a-stylesheet-update",
+              "websocket-upgrades-reach-the-child"
+            ]
+          }
+        },
+        {
           "id": "missing-generated-routes",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

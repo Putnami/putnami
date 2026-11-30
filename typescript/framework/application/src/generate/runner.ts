@@ -92,6 +92,11 @@ export interface RunHooksOptions {
   bunBin?: string;
   /** Receives each log event of each hook once the hook has exited. */
   onLog?: (event: HookLogEvent) => void;
+  /**
+   * Ask the hooks for a development client, as putnami-dev does: the context
+   * carries `devClient: true`, and a hook honors it in `serve` mode only.
+   */
+  devClient?: boolean;
 }
 
 /** The merged result of every hook, as the CLI reads it. */
@@ -646,6 +651,7 @@ async function invokeHook(options: RunHooksOptions, discovered: DiscoveredHook):
   };
   if (options.projectName) context['projectName'] = options.projectName;
   if (options.mode) context['mode'] = options.mode;
+  if (options.devClient) context['devClient'] = true;
 
   const contextPath = join(tmpdir(), `putnami-hook-${randomBytes(8).toString('hex')}.json`);
   writeFileSync(contextPath, JSON.stringify(context), { mode: 0o600, flag: 'wx' });

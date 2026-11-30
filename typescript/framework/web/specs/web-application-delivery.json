@@ -151,6 +151,13 @@
       "text": "A production client bundle includes no development-only module: no module marked as development-only (a `.dev.*` file), no package development build and no development JSX runtime. The one named exception is a package whose exports offer only its development build, React Router today, which the check reports and lists by name."
     },
     {
+      "id": "dev-hot-update",
+      "text": [
+        "Under putnami-dev, pages load a development entry in place of the production client script: an edit to a page, layout or component updates the open page without a navigation and keeps React state, and a change it cannot apply, such as a new route, reloads the page.",
+        "A server-side edit revalidates the loaders once the server answers again; a build or server error shows in the page with its file and line, and clears once fixed. A stylesheet edit swaps that sheet alone; the production client is unchanged."
+      ]
+    },
+    {
       "id": "page-proves",
       "text": "A page module may export proves, a list of {feature, requirement, at}; the build writes each entry into the page routes of the route inventory whose path admits at, and a malformed list, or an at that no route of the page admits, fails the build."
     },
