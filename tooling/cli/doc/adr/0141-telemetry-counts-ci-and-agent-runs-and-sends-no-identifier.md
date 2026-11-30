@@ -18,9 +18,9 @@ The receiver kept it only to count distinct machines.
 
 ## Decision
 
-1. Every job run records usage unless `putnami telemetry off`,
-   `DO_NOT_TRACK=1` or `PUTNAMI_TELEMETRY=off` says otherwise. CI no longer
-   turns it off.
+1. Every job run and `putnami init` record usage unless `putnami telemetry
+   off`, `DO_NOT_TRACK=1` or `PUTNAMI_TELEMETRY=off` says otherwise. CI no
+   longer turns it off.
 2. The first run that records on a machine prints the one-line notice on
    stderr, whether stderr is a terminal or not, so a CI log or an agent
    transcript shows it. That run may send.
@@ -28,8 +28,8 @@ The receiver kept it only to count distinct machines.
    environment variables each CI provider and coding agent documents, then
    `other` and `none`.
 4. No identifier leaves the machine. The CLI keeps the UTC ISO week and the
-   UTC month of its last recording run in its configuration, and a session
-   end says whether its run is the first of its week and of its month. An
+   UTC month of its last session end in its configuration, and a session end
+   says whether it is the machine's first of its week and of its month. An
    identifier an earlier CLI stored is removed.
 5. A run whose `ci` or `agent` is not `none` sends its buffer, its own events
    included, before it exits, within the two-second limit: its machine may be

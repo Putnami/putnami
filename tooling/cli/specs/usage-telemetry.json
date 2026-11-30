@@ -22,7 +22,7 @@
     },
     {
       "id": "the-first-eligible-run-prints-the-notice",
-      "text": "The first run on a machine that records usage prints the one-line notice on stderr, whether or not stderr is a terminal, and records when it did; a later run prints no notice."
+      "text": "The first run on a machine that records usage, a job run or putnami init, prints the one-line notice on stderr, whether or not stderr is a terminal, and records when it did; a later run prints no notice."
     },
     {
       "id": "ci-and-agent-are-closed-values",
@@ -35,7 +35,7 @@
     {
       "id": "no-identifier-leaves-the-machine",
       "text": [
-        "A session end carries firstOfWeek and firstOfMonth: whether its run is the machine's first recording run of the UTC ISO week and of the UTC month, from markers the CLI keeps in its local configuration.",
+        "A session end carries firstOfWeek and firstOfMonth: whether it is the machine's first session end of the UTC ISO week and of the UTC month, from markers the CLI keeps in its local configuration.",
         "No event carries an identifier, and an identifier a previous CLI stored is removed from the configuration and never sent."
       ]
     },
