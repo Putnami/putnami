@@ -1,6 +1,6 @@
 # CLI telemetry Legitimate Interests Assessment
 
-**Version:** 1.2
+**Version:** 2.0
 
 **Applies to:** Putnami CLI anonymous usage telemetry.
 
@@ -10,12 +10,14 @@ tripwire for that review.
 
 ## Purpose test
 
-Putnami uses the aggregated signals to improve its own CLI: identify commonly
+Putnami uses the counted signals to improve its own CLI: identify commonly
 used commands, understand project and job-scale ranges, detect broad failure
-categories, measure command duration trends, and learn whether a machine's
-first `putnami init` and first `putnami serve` succeed. The information is not used to
-advertise, profile users, make automated decisions, or observe an application
-built with Putnami.
+categories, measure command duration trends, learn whether a machine's first
+`putnami init` and first `putnami serve` succeed, and learn how the CLI runs: by
+a person, in CI, or under a coding agent. CI jobs and coding agents are the main
+way the CLI runs, so a count that leaves them out misdirects maintenance work.
+The information is not used to advertise, profile users, make automated
+decisions, or observe an application built with Putnami.
 
 ## Necessity test
 
@@ -29,43 +31,52 @@ Each field maps to a concrete product question:
 | Success and failure category | Whether a broad class of invocation, authentication, API, or execution failures regresses |
 | Duration | Whether a release changes the CLI's end-to-end performance profile |
 | Interactive marker | Whether human and automation use exhibit materially different behavior |
+| CI provider (`ci`) | Which CI systems the CLI must support and document, from a closed list of providers, `other` or `none` |
+| Coding agent (`agent`) | Which coding agents drive the CLI, so its output and guidance serve them, from a closed list of agents, `other` or `none` |
+| First run of the week and of the month | How many machines use the CLI each week and month, without an identifier |
 | CLI version, OS, and architecture | Whether a release or platform-specific regression needs attention |
-| Monthly random ID | Aggregate deduplication within a short rotation window, without a persistent identifier |
 | First-run outcome (`init` or `serve`, and success) | Whether a new user's first workspace and first served application work, recorded once per command and machine |
 
 The design excludes code, file paths, workspace/project names, configuration,
 command names that a user or another extension chose, environment values,
-error messages, user identity, and IP addresses. Those data are not necessary
-for the stated purpose.
+error messages, user identity, any identifier, and IP addresses. Those data
+are not necessary for the stated purpose. The `ci` and `agent` fields send a
+closed value derived from whether a documented environment variable is set,
+never the variable's content.
 
 ## Balancing test
 
-The field set is limited by a compiled allowlist, and the random identifier
-rotates every UTC month. The command vocabulary holds only names that Putnami
-chose: the eleven development verbs `@putnami/dev` declares and the public
-commands that extensions of the `@putnami` scope declare. The CLI sends a
-command only when a loaded `@putnami` extension declares it, so a command that
-only an extension whose name is outside the `@putnami` scope declares is never
-sent, even when its name matches. Only a name in the closed list can leave the
-machine. A structured subcommand (`putnami <group> <sub>`) runs without an
-observer and records nothing; only a flat command is recorded. A first-run
-outcome names one of two fixed commands and a boolean, at most once per command
-and machine, and only on a machine whose notice was shown after it existed. The
-device ID, the local buffer and the armed first runs are deleted by
-`putnami telemetry off`; `DO_NOT_TRACK=1`,
-`PUTNAMI_TELEMETRY=off`, and CI provide further opt-outs or safeguards. A visible
-interactive notice is persisted before a previous buffer can be sent, and non-TTY
-runs are silent until that notice exists
-on the machine.
+The field set is limited by a compiled allowlist. The command vocabulary holds
+only names that Putnami chose: the eleven development verbs `@putnami/dev`
+declares and the public commands that extensions of the `@putnami` scope
+declare. The CLI sends a command only when a loaded `@putnami` extension
+declares it, so a command that only an extension whose name is outside the
+`@putnami` scope declares is never sent, even when its name matches. Only a
+name in the closed list can leave the machine. A structured subcommand
+(`putnami <group> <sub>`) runs without an observer and records nothing; only a
+flat command is recorded. A first-run outcome names one of two fixed commands
+and a boolean, at most once per command and machine, and only on a machine
+whose notice was shown after it existed.
 
-The managed receiver is hosted in `europe-west1` (Belgium). Sanitized raw
-events expire from their dedicated Google Cloud Logging bucket after 1 day;
-Cloud SQL retains aggregate product counts plus a 35-day privacy-control
-membership projection that associates closed cohorts with monthly rotating
-device IDs solely to enforce the five-distinct-contributor threshold. It
-contains no raw events, and neither identifiers nor membership rows are exposed
-by the read API. Database-scheduled expiry is independent of receiver instance
-uptime and retains only the current UTC day plus the preceding 34 days. These
-operational controls, together with the fail-silent
-delivery path, limit the impact on users who do not opt out before a later
-eligible run sends their buffer.
+No identifier leaves the machine. Active machines are counted from two
+booleans the CLI computes from the week and month of its last recording run,
+which it keeps locally; a device identifier an earlier version stored is
+removed. The receiver keeps no event and no database: it adds each event to
+counters whose attributes are closed values and fixed ranges, and keeps a
+bounded number of attribute sets per counter. Without an identifier, no count
+can be traced back to a single machine, so the small-group suppression an
+earlier receiver applied to rotating identifiers is no longer needed.
+
+The first run that records on a machine prints a one-line notice on stderr,
+whether or not stderr is a terminal, so a CI log or an agent transcript shows
+it. `putnami telemetry off` deletes the local buffer, the markers and the armed
+first runs, and
+`DO_NOT_TRACK=1` and `PUTNAMI_TELEMETRY=off` disable telemetry for a run or a CI
+job. A run in CI or under a coding agent sends its events before it exits,
+within a two-second limit; delivery is fail-silent and never changes a
+command's result.
+
+The managed receiver is hosted in `europe-west1` (Belgium) and does not retain
+caller IP addresses. These controls limit the impact on users who do not opt
+out: what leaves a machine is a set of closed values that describe a run,
+never who ran it.
