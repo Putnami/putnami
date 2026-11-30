@@ -49,6 +49,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-cached-page-sends-a-fresh-nonce-matching-its-html",
               "a-form-carries-the-csrf-token-as-a-hidden-input",
               "a-head-injected-script-carries-the-per-request-nonce",
               "a-per-request-nonce-is-generated-per-call",

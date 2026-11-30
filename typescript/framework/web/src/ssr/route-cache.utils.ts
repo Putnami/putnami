@@ -2,12 +2,15 @@ import {
   buildCacheControl,
   cache,
   computeETag,
+  CSP_NONCE_CONTEXT_KEY,
   evictCache,
   type HttpRequestContext,
   HttpResponse,
   type RouteHandler,
 } from '@putnami/application';
+import { contextSlots, setContextSlot } from '../shared/context-slots';
 import type { EvictPattern } from './action';
+import { generateCspNonce } from './csp';
 import type { LoaderCacheOptions } from './loader';
 import type { PageCacheOptions } from './page';
 
@@ -146,6 +149,32 @@ export async function runAndEvict<T>(
 interface CachedPageData {
   html: string;
   status: number;
+  /** The CSP nonce the render stamped on the HTML's scripts, if it had one. */
+  nonce?: string;
+}
+
+/** The CSP nonce the renderer published on the request context, if any. */
+function publishedNonce(ctx: HttpRequestContext): string | undefined {
+  const nonce = contextSlots(ctx)[CSP_NONCE_CONTEXT_KEY];
+  return typeof nonce === 'string' && nonce.length > 0 ? nonce : undefined;
+}
+
+/**
+ * The cached HTML as this request may send it.
+ *
+ * A CSP nonce is good for one response. The request that rendered the page
+ * already published its nonce; any other request, a cache hit or one that
+ * waited on another request's render, gets a fresh nonce in place of the
+ * recorded one, published on its context so the security headers allow
+ * exactly the nonce its HTML carries. The nonce is 16 random bytes in
+ * base64: it occurs in the HTML only where the render wrote it.
+ */
+function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string {
+  const recorded = cached.nonce;
+  if (!recorded || publishedNonce(ctx) === recorded) return cached.html;
+  const nonce = generateCspNonce();
+  setContextSlot(ctx, CSP_NONCE_CONTEXT_KEY, nonce);
+  return cached.html.replaceAll(recorded, nonce);
 }
 
 /**
@@ -250,11 +279,11 @@ export function wrapPageWithCache(
           // Convert to Response and read the stream body into a string for caching
           const response = responseHelper.get();
           const html = await response.text();
-          return { html, status };
+          return { html, status, nonce: publishedNonce(ctx) };
         });
 
-      // Return a new response with the cached HTML
-      return new HttpResponse(cachedData.html, {
+      // Return a new response with the cached HTML, under this request's nonce
+      return new HttpResponse(htmlForRequest(ctx, cachedData), {
         status: cachedData.status,
         headers: { 'content-type': 'text/html;charset=utf-8' },
       });

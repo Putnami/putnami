@@ -252,13 +252,16 @@ describe('SSR streaming', () => {
         });
         Object.assign(ctx, { params: {}, statusCode: 0, queryParams: () => ({}) });
         const response = (await runInContext(ctx as never, async () => await renderer(ctx as never))) as HttpResponse;
-        return response.get().text();
+        const nonce = (ctx as unknown as Record<string, unknown>)[CSP_NONCE_CONTEXT_KEY] as string;
+        return { html: await response.get().text(), nonce };
       };
 
-      // A browser fills the cache; the crawler reads that same HTML.
+      // A browser fills the cache; the crawler reads that same HTML, under its own nonce.
       const browser = await call(BROWSER);
-      const crawler = await call(GOOGLEBOT);
-      expect(crawler).toBe(browser);
+      const fromCache = await call(GOOGLEBOT);
+      expect(fromCache.nonce).not.toBe(browser.nonce);
+      const crawler = fromCache.html.replaceAll(fromCache.nonce, browser.nonce);
+      expect(crawler).toBe(browser.html);
       const [head, rest] = crawler.split('</head>');
       expect(head).toContain('<title>Late title</title>');
       expect(head).toContain('.late{color:red}');

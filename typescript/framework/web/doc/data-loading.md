@@ -545,7 +545,7 @@ Pages and layouts support the same caching options:
 import { page } from '@putnami/web';
 
 export default page()
-  .cache({ ttl: 3600000, maxAge: 3600, etag: true })
+  .cache({ ttl: 3600000, maxAge: 3600 })
   .render(() => <CachedPage />);
 
 // layout.tsx — cache all pages in this layout
@@ -557,6 +557,12 @@ export default layout()
     return <Outlet />;
   });
 ```
+
+Keep `etag` for loaders, whose JSON carries no CSP nonce. An SSR page carries
+a fresh nonce in every response: `etag: true` hashes a body that differs each
+time, so it never answers with a 304, and an `etag` function that ignores the
+body answers with a 304 whose CSP header names a nonce the stored page does
+not carry, which blocks its scripts.
 
 #### Cache Options Reference
 

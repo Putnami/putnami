@@ -13,7 +13,7 @@
 | Builder | Mode | Behaviour |
 |---|---|---|
 | `page().render()` | SSR | Rendered per request (default). |
-| `page().cache({ ttl }).render()` | SSR + server cache | Per-request render, cached server-side. |
+| `page().cache({ ttl }).render()` | SSR + server cache | Per-request render, cached server-side; every response gets a fresh CSP nonce. |
 | `page().static().render()` | **SSG** | Rendered once at build, emitted as static HTML. |
 | `page().static({ revalidate: 60 })` | **ISR** | Static, re-rendered when stale (every 60s). |
 | `page().static({ revalidate: { tags: ['posts'] } })` | **ISR** | Static, re-rendered when the `posts` tag is revalidated. |

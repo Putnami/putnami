@@ -138,7 +138,7 @@
     {
       "id": "csrf-and-csp",
       "text": [
-        "React routes apply CSP with a per-request nonce, nosniff, Referrer-Policy, and action CSRF validation by default;",
+        "React routes apply CSP with a per-request nonce, nosniff, Referrer-Policy, and action CSRF validation by default; a page served from the page cache gets a fresh nonce in its header and in every nonce of its HTML;",
         "state-changing submissions require the cookie token echoed by the client header or no-JavaScript form field unless the application explicitly opts out."
       ]
     },

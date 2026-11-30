@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { cache, clearCache, HttpResponse } from '@putnami/application';
+import { cache, clearCache, CSP_NONCE_CONTEXT_KEY, HttpResponse } from '@putnami/application';
 import {
   buildJsonResponseWithCache,
   evictPatterns,
@@ -351,5 +351,77 @@ describe('route-cache.utils', () => {
         expect(second?.redirected).toBe(true);
       },
     );
+
+    describe('CSP nonce', () => {
+      const NONCE_RENDERED = 'cmVuZGVyZWQtbm9uY2UtMDE=';
+      const nonceOf = (ctx: unknown) => (ctx as Record<string, unknown>)[CSP_NONCE_CONTEXT_KEY];
+
+      // A renderer that publishes its nonce and stamps it on two scripts, as the page renderer does.
+      function noncedRenderer() {
+        return mock(async (ctx: unknown) => {
+          (ctx as Record<string, unknown>)[CSP_NONCE_CONTEXT_KEY] = NONCE_RENDERED;
+          return new HttpResponse(
+            `<script nonce="${NONCE_RENDERED}">boot()</script><script type="module" nonce="${NONCE_RENDERED}" src="/h.js"></script>`,
+          );
+        });
+      }
+
+      it('keeps the rendered nonce for the request that rendered the page', async () => {
+        const wrapped = wrapPageWithCache(noncedRenderer(), '/nonced', { ttl: 60_000 });
+        const ctx = createMockContext();
+
+        const html = await ((await wrapped(ctx)) as HttpResponse).get().text();
+
+        expect(nonceOf(ctx)).toBe(NONCE_RENDERED);
+        expect(html).toContain(`nonce="${NONCE_RENDERED}"`);
+      });
+
+      it('gives every cache hit a fresh nonce, published and stamped on every script', async () => {
+        const renderer = noncedRenderer();
+        const wrapped = wrapPageWithCache(renderer, '/nonced', { ttl: 60_000 });
+        await wrapped(createMockContext());
+
+        const seen = new Set<unknown>([NONCE_RENDERED]);
+        for (let i = 0; i < 3; i++) {
+          const ctx = createMockContext();
+          const html = await ((await wrapped(ctx)) as HttpResponse).get().text();
+          const nonce = nonceOf(ctx) as string;
+          expect(typeof nonce).toBe('string');
+          expect(seen.has(nonce)).toBe(false);
+          seen.add(nonce);
+          expect([...html.matchAll(/nonce="([^"]*)"/g)].map((m) => m[1])).toEqual([nonce, nonce]);
+        }
+        expect(renderer).toHaveBeenCalledTimes(1);
+      });
+
+      it('gives a request that waited on another render its own nonce', async () => {
+        const wrapped = wrapPageWithCache(noncedRenderer(), '/nonced', { ttl: 60_000 });
+        const first = createMockContext();
+        const second = createMockContext();
+
+        const [a, b] = await Promise.all([wrapped(first), wrapped(second)]);
+        const htmlA = await (a as HttpResponse).get().text();
+        const htmlB = await (b as HttpResponse).get().text();
+
+        expect(nonceOf(first)).not.toBe(nonceOf(second));
+        expect(htmlA).toContain(`nonce="${nonceOf(first)}"`);
+        expect(htmlB).toContain(`nonce="${nonceOf(second)}"`);
+      });
+
+      it('serves a page rendered without a nonce unchanged', async () => {
+        const wrapped = wrapPageWithCache(
+          mock(async () => new HttpResponse('<h1>plain</h1>')),
+          '/plain',
+          { ttl: 60_000 },
+        );
+        await wrapped(createMockContext());
+        const ctx = createMockContext();
+
+        const html = await ((await wrapped(ctx)) as HttpResponse).get().text();
+
+        expect(html).toBe('<h1>plain</h1>');
+        expect(nonceOf(ctx)).toBeUndefined();
+      });
+    });
   });
 });

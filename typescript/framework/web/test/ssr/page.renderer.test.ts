@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it, spyOn } from 'bun:test';
 import {
+  clearCache,
   CSP_NONCE_CONTEXT_KEY,
   LoggerMiddleware,
   SecurityHeadersMiddleware,
@@ -29,6 +30,7 @@ import {
 } from '../../src/ssr/page.renderer';
 import { SsrDocumentHelper } from '../../src/client/document/document-ssr.helper';
 import { clientBootstrapEmitted } from '../../src/shared/context-slots';
+import { wrapPageWithCache } from '../../src/ssr/route-cache.utils';
 
 // SSR render timeout the tests drive pageRenderer with. Shared so the abort-timer
 // test can key off the same value instead of a bare literal that could drift.
@@ -208,6 +210,69 @@ describe('page.renderer', () => {
       expect(csp).toContain('https://cdn.example.com');
       expect(csp).toContain(`'nonce-${nonce}'`);
     });
+
+    specTest(
+      'sends a cached page under a fresh nonce that its CSP header allows',
+      {
+        feature: 'typescript/web-application-delivery',
+        requirement: 'csrf-and-csp',
+        check: 'a-cached-page-sends-a-fresh-nonce-matching-its-html',
+      },
+      async () => {
+        await clearCache();
+        let loaderCalls = 0;
+        const handler = wrapPageWithCache(
+          pageRenderer(
+            () => [
+              {
+                id: 'cached',
+                path: '/',
+                loader: () => ({ visits: ++loaderCalls }),
+                element: React.createElement('div', null, 'Cached page'),
+              } as never,
+            ],
+            () => RootHtml,
+            () => 'hydrate.js',
+            SSR_TIMEOUT_MS,
+          ),
+          '/cached-nonce',
+          { ttl: 60_000 },
+        );
+        const middleware = SecurityHeadersMiddleware();
+
+        const serve = async () => {
+          const ctx = createMockContext();
+          const response = await runInContext(
+            ctx,
+            async () => await middleware(ctx, async () => await respond(handler, ctx)),
+          );
+          if (!response) throw new Error('expected SSR response');
+          const built = response.get();
+          const csp = built.headers.get('content-security-policy') ?? '';
+          const html = await built.text();
+          const nonces = [...csp.matchAll(/'nonce-([^']+)'/g)].map((match) => match[1]);
+          expect(nonces).toHaveLength(1);
+          const nonce = nonces[0] as string;
+          const scriptTags = html.match(/<script\b[^>]*>/g) ?? [];
+          expect(scriptTags.length).toBeGreaterThan(0);
+          for (const tag of scriptTags) expect(tag).toContain(`nonce="${nonce}"`);
+          // Every nonce in the HTML is the one the header allows.
+          for (const match of html.matchAll(/nonce="([^"]*)"/g)) expect(match[1]).toBe(nonce);
+          return { nonce, html };
+        };
+
+        const first = await serve();
+        const second = await serve();
+        const third = await serve();
+
+        // The hits were served from the cache: the loader ran for the first render only.
+        expect(loaderCalls).toBe(1);
+        expect(second.html).toContain('"visits":1');
+        expect(new Set([first.nonce, second.nonce, third.nonce]).size).toBe(3);
+        expect(second.html).not.toContain(first.nonce);
+        expect(second.html.replaceAll(second.nonce, first.nonce)).toBe(first.html);
+      },
+    );
 
     it('injects basename and security context when available', async () => {
       const response = await renderRoute(

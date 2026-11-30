@@ -594,7 +594,9 @@ Behaviour worth knowing:
   absolute path. Scripts are emitted **after** the hydrate script, so the router
   already exists when they run.
 - **Both are nonce-stamped** with the per-request CSP nonce, so a strict
-  `script-src 'nonce-...'` policy still allows them.
+  `script-src 'nonce-...'` policy still allows them. A page served from the
+  page cache (`page().cache({ ttl })`) gets a fresh nonce on every response:
+  the cache replaces the nonce the first render stamped with a new one.
 - **Values are escaped** through the same script-context escaper as hydration
   data. A bootstrap string containing `</script>` cannot terminate the tag.
 - **Static pages do not consume these slots.** A prerendered page is served as a
