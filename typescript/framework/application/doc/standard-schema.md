@@ -1,6 +1,6 @@
 # Standard Schema validators
 
-`.params()`, `.query()`, `.body()` and `.returns()` accept a
+`.params()`, `.query()`, `.headers()`, `.cookies()`, `.body()` and `.returns()` accept a
 [Standard Schema](https://standardschema.dev) validator in place of a native
 schema. Zod 4 and Valibot 1 are tested; another library that implements the
 Standard Schema and Standard JSON Schema interfaces works the same way. The validator types the handler's
@@ -31,10 +31,12 @@ Slots mix freely, such as native params with a Zod body.
 |------|------------------------|-------------------|
 | `.params()` | The path parameters, as strings | `ctx.params` |
 | `.query()` | The query parameters, as strings | `ctx.queryParams()` |
+| `.headers()` | Every request header, as a string keyed by its lowercase name | `ctx.headerParams()` |
+| `.cookies()` | Every request cookie, as a string; a signed one once verified | `ctx.cookieParams()` |
 | `.body()` | The parsed body: JSON, or form fields as strings | `await ctx.body()` |
 | `.returns()` | The handler's result, in development only | — |
 
-Params and query reach the validator as raw strings: coerce them in the
+Params, query, headers and cookies reach the validator as raw strings: coerce them in the
 validator (`z.coerce.number()`, `v.pipe(v.string(), v.transform(Number))`).
 The validator's output replaces the slot, so a default or a transform is what
 the handler reads.
@@ -53,7 +55,7 @@ The OpenAPI document and the generated client read the validator's JSON
 Schema through the [Standard JSON Schema](https://standardschema.dev/json-schema)
 interface, where the document is built: at build time, and when the
 `openapi()` plugin builds its document at startup ([ADR 0010](adr/0010-a-standard-schema-validator-publishes-the-json-schema-it-declares.md)):
-the `input` schema for params, query and body, the `output` schema for
+the `input` schema for params, query, headers and body, the `output` schema for
 `returns`. Zod 4 implements it on every schema. A Valibot schema is wrapped
 once:
 
@@ -72,8 +74,9 @@ export default endpoint()
   });
 ```
 
-Params and query publish one parameter per property, so their validator
-describes an object. Publication fails, naming the route, when:
+Params, query, headers and cookies publish one parameter per property, so their validator
+describes an object. A headers validator names its properties in lowercase, the names it
+receives: publication refuses a mixed-case one, which would never match a request. Publication fails, naming the route, when:
 
 - the validator does not implement the Standard JSON Schema interface;
 - the library cannot convert it, such as a Zod `transform` in `returns`;

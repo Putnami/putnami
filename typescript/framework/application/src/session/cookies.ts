@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { type InferConfig, useConfig, useContext, useLogger } from '@putnami/runtime';
 import type { HttpRequestContext, HttpResponse } from '../http';
+import { serializeCookie as serialize } from './cookie-serialize';
 import { SessionConfig } from './session.config';
 
 type CookieContext = HttpRequestContext & {
@@ -295,33 +296,3 @@ const getKey = (config: ResolvedSessionConfig) => {
   _cachedKey = { secret: config.cookieSecret, key };
   return key;
 };
-
-type SerializeOptions = {
-  path?: string;
-  domain?: string;
-  secure?: boolean;
-  httpOnly?: boolean;
-  maxAge?: number;
-  priority?: 'low' | 'medium' | 'high';
-  sameSite?: 'lax' | 'strict' | 'none';
-};
-
-const SAME_SITE_LABELS = { lax: 'Lax', strict: 'Strict', none: 'None' } as const;
-const PRIORITY_LABELS = { low: 'Low', medium: 'Medium', high: 'High' } as const;
-
-// Serialization stays hand-rolled: Bun.Cookie silently drops the `Priority`
-// attribute (retested on Bun 1.4.0), which we set to `high` for session
-// cookies. Parsing is delegated to Bun.CookieMap (see cookies() above).
-function serialize(name: string, value: string, opts: SerializeOptions): string {
-  let str = `${name}=${encodeURIComponent(value)}`;
-  if (opts.maxAge !== undefined && Number.isFinite(opts.maxAge)) {
-    str += `; Max-Age=${Math.floor(opts.maxAge)}`;
-  }
-  if (opts.domain) str += `; Domain=${opts.domain}`;
-  if (opts.path) str += `; Path=${opts.path}`;
-  if (opts.httpOnly) str += '; HttpOnly';
-  if (opts.secure) str += '; Secure';
-  if (opts.priority) str += `; Priority=${PRIORITY_LABELS[opts.priority]}`;
-  if (opts.sameSite) str += `; SameSite=${SAME_SITE_LABELS[opts.sameSite]}`;
-  return str;
-}

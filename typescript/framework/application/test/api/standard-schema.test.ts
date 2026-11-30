@@ -154,6 +154,49 @@ describe('Standard Schema validators', () => {
   );
 
   specTest(
+    'a Zod headers validator reads the lowercase request headers and types ctx.headerParams()',
+    { feature, requirement, check: 'a-standard-schema-headers-validator-is-validated-and-published' },
+    async () => {
+      const definition = endpoint()
+        .headers(z.object({ 'x-tenant': z.string().min(2), 'x-page-size': z.coerce.number().int().default(20) }))
+        .handle((ctx) => {
+          const { 'x-tenant': tenant, 'x-page-size': size } = ctx.headerParams();
+          const pageSize: number = size;
+          return { tenant, pageSize, raw: ctx.headers.get('X-Tenant') };
+        });
+      expect(definition.schemas?.headers).toBeUndefined();
+      expect(definition.schemas?.standard?.headers).toBeDefined();
+      const baseUrl = await serve({ '/tenants': { method: 'GET', definition } });
+
+      const ok = await fetch(`${baseUrl}/tenants`, { headers: { 'X-Tenant': 'acme', 'X-Page-Size': '5' } });
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toEqual({ tenant: 'acme', pageSize: 5, raw: 'acme' });
+
+      const defaulted = await fetch(`${baseUrl}/tenants`, { headers: { 'x-tenant': 'acme' } });
+      expect(await defaulted.json()).toEqual({ tenant: 'acme', pageSize: 20, raw: 'acme' });
+
+      const refused = await fetch(`${baseUrl}/tenants`, { headers: { 'x-tenant': 'a' } });
+      expect(refused.status).toBe(400);
+      const body = (await refused.json()) as { errors?: { field: string }[] };
+      expect(body.errors?.map((error) => error.field)).toEqual(['headers.x-tenant']);
+      expect((await fetch(`${baseUrl}/tenants`)).status).toBe(400);
+    },
+  );
+
+  specTest(
+    'a native headers schema replaces a Standard Schema one',
+    { feature, requirement, check: 'a-standard-schema-headers-validator-is-validated-and-published' },
+    () => {
+      const replaced = endpoint()
+        .headers(z.object({ 'x-tenant': z.string() }))
+        .headers({ 'x-tenant': String })
+        .handle(() => undefined);
+      expect(replaced.schemas?.standard).toBeUndefined();
+      expect(replaced.schemas?.headers).toEqual({ 'x-tenant': String });
+    },
+  );
+
+  specTest(
     'a native slot replaces a Standard Schema validator, and a native endpoint carries none',
     { feature, requirement, check: 'a-native-endpoint-keeps-its-compiled-validation' },
     async () => {

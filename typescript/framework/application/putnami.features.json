@@ -646,7 +646,24 @@
               "the-contract-publishes-the-validators-json-schema",
               "the-generated-client-types-a-standard-schema-operation",
               "a-validator-without-a-json-schema-fails-publication",
-              "a-native-endpoint-keeps-its-compiled-validation"
+              "a-native-endpoint-keeps-its-compiled-validation",
+              "a-standard-schema-headers-validator-is-validated-and-published"
+            ]
+          }
+        },
+        {
+          "id": "typed-cookies",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-declared-cookie-is-validated-and-typed",
+              "an-invalid-cookie-answers-400",
+              "a-handler-writes-a-declared-cookie-typed-and-signed",
+              "a-cookie-signed-with-an-older-secret-verifies",
+              "a-tampered-or-unsigned-signed-cookie-reads-as-absent",
+              "the-contract-publishes-cookie-parameters"
             ]
           }
         },

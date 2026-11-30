@@ -21,12 +21,13 @@ endpoints, DI and plugin lifecycle.
 |--------|---------|
 | `.params(schema)` | Path parameters, coerced from strings |
 | `.headers(schema)` | Typed request headers |
+| `.cookies(schema, { signed? })` | Typed, optionally signed cookies |
 | `.query(schema)` | Query string parameters, coerced from strings |
 | `.body(schema, options?)` | Request body: JSON by default, form-encoded with `{ contentType: 'application/x-www-form-urlencoded' }` |
 | `.body(Binary({ mediaType?, maxBytes }))` | Raw bounded bytes; `await ctx.body()` returns a `Uint8Array` |
 | `.body(BinaryStream({ maxBytes }))` | Raw bounded upload; `await ctx.body()` returns a `ReadableStream<Uint8Array>` |
 | `.returns(schema)` | Success schema: OpenAPI 200 and dev-mode validation; `Stream(T)` for a stream |
-| `.returns(Binary({ mediaType?, maxBytes }))` | Raw bytes: return `new HttpResponse(bytes, { status, headers: { 'Content-Type': mediaType } })`; a returned `Uint8Array` would take the JSON path |
+| `.returns(Binary({ mediaType?, maxBytes }))` | Raw bytes: return `new HttpResponse(bytes, { headers: { 'Content-Type': mediaType } })`, not a `Uint8Array` |
 | `.returns(BinaryStream({ maxBytes }))` | Bounded raw response: return `new HttpResponse(reader, { headers: { 'Content-Type': concreteType } })` |
 | `.response(status, ...)` | Another documented status |
 | `.throws(status, desc, schema?)` | Documented error response |
@@ -120,7 +121,7 @@ matching route answer, and 404 when none does.
 | Combinators | `Optional(T)`, `ArrayOf(T)`, `Default(T, value)`, `OneOf(...values)`, `Desc(text, T)` |
 | Nested | `{ address: { street: String, city: String } }` |
 | Shared | `schema({ name: String, email: Email })` and `InferSchema<typeof MySchema>` |
-| Standard Schema | A Zod, Valibot or other Standard Schema validator in `.params()`, `.query()`, `.body()` or `.returns()`; params and query reach it as strings (`doc/standard-schema.md`) |
+| Standard Schema | A Zod, Valibot or other validator in any slot; non-body inputs reach it as strings (`doc/standard-schema.md`) |
 
 ## File-based routing
 

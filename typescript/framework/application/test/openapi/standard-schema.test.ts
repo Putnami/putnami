@@ -95,6 +95,33 @@ describe('the contract of a Standard Schema endpoint', () => {
   );
 
   specTest(
+    'a Standard Schema headers validator publishes header parameters, and a framework-owned one is refused',
+    { feature, requirement, check: 'a-standard-schema-headers-validator-is-validated-and-published' },
+    () => {
+      const list = endpoint()
+        .headers(z.object({ 'x-tenant': z.string(), 'x-page-size': z.coerce.number().int().optional() }))
+        .handle(() => undefined);
+      const operation = document([route('GET', '/tenants', list)]).paths['/tenants']['get'];
+      expect(operation.parameters).toEqual([
+        { name: 'x-tenant', in: 'header', required: true, schema: { type: 'string' } },
+        expect.objectContaining({ name: 'x-page-size', in: 'header', required: false }),
+      ]);
+
+      const owned = endpoint()
+        .headers(z.object({ authorization: z.string() }))
+        .handle(() => undefined);
+      expect(() => document([route('GET', '/owned', owned)])).toThrow(
+        "header parameter 'authorization' is framework-owned",
+      );
+
+      const mixed = endpoint()
+        .headers(z.object({ 'X-Tenant': z.string() }))
+        .handle(() => undefined);
+      expect(() => document([route('GET', '/mixed', mixed)], false)).toThrow('declare "X-Tenant" as "x-tenant"');
+    },
+  );
+
+  specTest(
     'a Valibot endpoint wrapped for JSON Schema publishes its body and response',
     { feature, requirement, check: 'the-contract-publishes-the-validators-json-schema' },
     () => {

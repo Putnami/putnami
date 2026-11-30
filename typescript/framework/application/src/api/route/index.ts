@@ -8,8 +8,10 @@ export type {
   InferQuery,
   InferBody,
   InferHeaders,
+  InferCookies,
   InferReturns,
 } from './endpoint';
+export type { ClearCookieOptions, CookieOptions } from './typed-cookies';
 export type {
   DeclaredError,
   DeclaredErrorArgs,
@@ -19,6 +21,7 @@ export type {
   EndpointStateUpdate,
   InjectMap,
   StandardSchemas,
+  DeclaredCookies,
 } from './endpoint.types';
 export type {
   EndpointMeta,

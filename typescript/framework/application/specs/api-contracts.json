@@ -160,8 +160,16 @@
     {
       "id": "standard-schema-validators",
       "text": [
-        "params, query, body and returns of a unary endpoint accept a Standard Schema validator: it types the handler's context and validates the input, params and query as raw strings, and a rejected input answers 400 with one error per issue.",
+        "params, query, headers, body and returns of a unary endpoint accept a Standard Schema validator: it types the handler's context and validates the input, params, query and lowercase-named headers as raw strings, and a rejected input answers 400 with one error per issue.",
         "The contract and the generated client read its JSON Schema through the Standard JSON Schema interface where the document is built; a validator without it, or a keyword or union the contract cannot carry, fails publication."
+      ]
+    },
+    {
+      "id": "typed-cookies",
+      "text": [
+        "endpoint().cookies(schema, { signed }) types ctx.cookieParams(), ctx.setCookie and ctx.clearCookie by a native or Standard Schema; an invalid cookie answers 400.",
+        "A signed cookie carries an HMAC-SHA256 of its name and value by the first secret of cookies.secrets, verified against each in constant time; one that does not verify reads as absent.",
+        "OpenAPI publishes cookies as in: cookie parameters, except in a first-party client contract. A route with no cookie pays nothing."
       ]
     },
     {

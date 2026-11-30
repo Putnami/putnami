@@ -219,6 +219,42 @@ export default endpoint()
 
 Declared headers are also emitted as OpenAPI `in: "header"` parameters. A missing required header is rejected with a `400`, exactly like `.params()`/`.query()`.
 
+A [Standard Schema validator](standard-schema.md) works too: it receives every request header as a string keyed by its lowercase name.
+
+### `.cookies(schema, options?)`
+
+Declare the request cookies. `ctx.cookieParams()` returns them validated and typed: a native schema coerces each value from its string, and a [Standard Schema validator](standard-schema.md) receives every request cookie as a string. An invalid or missing required cookie answers `400`, like any input. `ctx.setCookie(name, value, options?)` and `ctx.clearCookie(name)` write a declared cookie with the response: a string, a number or a boolean, written as its string. Any other value throws: a cookie is read back as a string, so serialize it to one the schema reads.
+
+```typescript
+// src/api/prefs/get.ts
+export default endpoint()
+  .cookies({ theme: Optional(OneOf('light', 'dark')), cart: Optional(String) }, { signed: ['cart'] })
+  .handle((ctx) => {
+    const { theme = 'light', cart } = ctx.cookieParams(); // cart: string | undefined, verified
+    if (!cart) ctx.setCookie('cart', crypto.randomUUID(), { maxAge: 86_400 });
+    return { theme };
+  });
+```
+
+A written cookie defaults to `Path=/`, `HttpOnly`, `SameSite=Lax`, and `Secure` when the request came over HTTPS; `options` sets `maxAge`, `path`, `domain`, `secure`, `httpOnly`, `sameSite` and `priority`.
+
+A cookie named in `signed` carries an HMAC-SHA256 of its name and value, computed through Web Crypto. Configure the secrets as an ordered list: the first signs every cookie written, and each verifies a cookie read, in constant time. To rotate, put a new secret first and keep the previous one second until the cookies it signed have expired.
+
+```yaml
+cookies:
+  secrets:
+    - '...'  # signs: crypto.randomBytes(32).toString('base64url')
+    - '...'  # the previous secret, which still verifies
+```
+
+A signed cookie whose signature does not verify, or that carries none, reads as absent: an optional one is `undefined`, a required one answers `400`, and a warning names the cookie, never its value. A browser holding a cookie signed with a retired secret is never locked out of the route that writes it again. A secret holds at least 32 characters; an application that declares a signed cookie without one fails to start.
+
+A signature proves the server wrote the value, not which host set the cookie: a sibling subdomain can plant a validly signed cookie of the same name. Name a signed cookie with the `__Host-` prefix (`'__Host-cart'`), which browsers accept only with `Secure`, `Path=/` and no `Domain`, so only this host sets it.
+
+`ctx.setCookie` refuses a `path` or `domain` holding `;` or a control character, `SameSite=None` without `Secure`, and a `Set-Cookie` line over 4096 bytes, which a browser would drop silently.
+
+Declared cookies are emitted as OpenAPI `in: "cookie"` parameters. A first-party client contract (`api({ client })`) omits them: the browser carries cookies, and a generated client never sends the `Cookie` header. A route that declares no cookie runs no cookie code. The session store's encrypted cookies are separate: see [Sessions](sessions.md).
+
 ### `.body(schema, options?)`
 
 Validate the request body. By default, bodies are parsed as `application/json` with no coercion — types must match exactly.

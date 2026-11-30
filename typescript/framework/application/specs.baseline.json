@@ -21,6 +21,7 @@
     "typescript/api-contracts#provider-owned-websocket-wires",
     "typescript/api-contracts#standard-schema-validators",
     "typescript/api-contracts#streamed-binary-payloads",
+    "typescript/api-contracts#typed-cookies",
     "typescript/api-contracts#typed-error-statuses",
     "typescript/api-contracts#websocket-wire-conformance",
     "typescript/application-lifecycle#bootstrap-guard",

@@ -13,8 +13,8 @@ const DEV_MODE = process.env.NODE_ENV !== 'production';
  * then call the handler. Only an endpoint that declares one is wrapped, so a
  * native endpoint runs none of this.
  *
- * Params and query reach the validator as the raw strings of the request, the
- * body as its parsed value; each slot is replaced by the validator's output. A
+ * Params, query and headers reach the validator as the raw strings of the
+ * request, headers keyed by lowercase name, the body as its parsed value; each slot is replaced by the validator's output. A
  * validator that answers synchronously costs no promise; one that answers with
  * a promise delays the handler until it settles. A rejected input throws the
  * same 400 the native validation throws, one error per issue. In development,
@@ -22,7 +22,7 @@ const DEV_MODE = process.env.NODE_ENV !== 'production';
  * native `returns` schema does.
  */
 export function validatingStandardSchemas(handler: RouteHandler, standard: StandardSchemas): RouteHandler {
-  const { params, query, body, returns } = standard;
+  const { params, query, headers, body, returns } = standard;
   const answer: RouteHandler =
     DEV_MODE && returns
       ? (ctx) =>
@@ -54,8 +54,20 @@ export function validatingStandardSchemas(handler: RouteHandler, standard: Stand
         ctx.queryParams = () => value as Record<string, string>;
       });
     }
+    if (headers) {
+      pending = settle(validateStandard(headers, requestHeaders(ctx.headers), 'headers'), pending, (value) => {
+        (ctx as unknown as { headerParams: () => unknown }).headerParams = () => value;
+      });
+    }
     return pending ? pending.then(() => answer(ctx)) : answer(ctx);
   }
+}
+
+/** The request headers as a record of strings, keyed by lowercase name, as `Headers` iterates them. */
+function requestHeaders(headers: Headers): Record<string, string> {
+  const record: Record<string, string> = {};
+  for (const [name, value] of headers) record[name] = value;
+  return record;
 }
 
 /** Apply a settled outcome at once, or once it and the outcomes before it settle. */

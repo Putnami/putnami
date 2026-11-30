@@ -13,6 +13,11 @@ emit a lossy or ambiguous client: an unsupported schema constraint, a security a
 than the route's own `.secure()` guard, or an idempotency key header that collides with a
 framework-owned header (`Authorization`, `X-Client-Id`, …) all reject at spec-generation time.
 
+Cookies an endpoint declares with `.cookies()` are not part of the contract: the browser carries
+them, and a generated client never sends the framework-owned `Cookie` header. A first-party
+document publishes no cookie parameter, required ones included, so a generated client called
+outside a browser does not send a cookie the endpoint requires: such an operation answers 400 to it.
+
 `openapi()` documents every `api()` registered on the module it resolves (that module, else the
 closest ancestor that uses `api()`): the routes each plugin registered and the routes it scanned,
 at build time and at runtime. To publish a contract for a subset of a workload's routes, give that

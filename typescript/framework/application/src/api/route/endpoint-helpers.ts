@@ -12,6 +12,7 @@ import type { EndpointMeta, ResponseDeclarations } from './response-meta';
 import { validateSchema } from './validate';
 import { extractResponseBody } from './response-body';
 import { validatingStandardSchemas } from './standard-validation';
+import { validatingCookies } from './typed-cookies';
 import { applyInputValidation } from './validation';
 import { isConcreteBinaryContentType } from './binary';
 
@@ -31,6 +32,7 @@ export function buildDefinition(
 
   let finalHandler = needsWrapping ? wrapWithValidation(handler, schemas) : handler;
   if (schemas?.standard) finalHandler = validatingStandardSchemas(finalHandler, schemas.standard);
+  finalHandler = withDeclaredCookies(finalHandler, schemas);
   if (hasMiddleware) {
     finalHandler = wrapWithMiddleware(finalHandler, middleware);
   }
@@ -82,8 +84,20 @@ export function buildHttpEndpointHandler(def: EndpointDefinition, aot?: AotValid
     validated = validatingInput(raw, def.schemas, compiled) ?? wrapWithValidation(raw, def.schemas, compiled);
   }
   if (def.schemas?.standard) validated = validatingStandardSchemas(validated, def.schemas.standard);
+  validated = withDeclaredCookies(validated, def.schemas);
   const answered = answeringNoContent(validated);
   return middleware.length > 0 ? wrapWithMiddleware(answered, middleware) : answered;
+}
+
+/** The handler, wrapped to read and write its declared cookies when the endpoint declares any. */
+function withDeclaredCookies(handler: RouteHandler, schemas: EndpointDefinition['schemas']): RouteHandler {
+  const standard = schemas?.standard?.cookies;
+  if (!schemas?.cookies && !standard) return handler;
+  return validatingCookies(handler, {
+    schema: schemas?.cookies,
+    standard,
+    signed: new Set(schemas?.signedCookies ?? []),
+  });
 }
 
 /**

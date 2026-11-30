@@ -4,6 +4,7 @@ import type { HttpRequestContext } from '../../http/http-context.type';
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import type { RouteHandler } from '../../http/route.type';
 import type { BinaryMeta } from './binary';
+import type { ClearCookieOptions, CookieOptions } from './typed-cookies';
 import type { EndpointMeta, ResponseDeclarations } from './response-meta';
 
 // ---------------------------------------------------------------------------
@@ -34,6 +35,8 @@ export interface EndpointState {
   query: unknown;
   body: unknown;
   headers: unknown;
+  /** The cookies `.cookies()` declared, each to the type its schema gives. */
+  cookies: unknown;
   returns: unknown;
   bodyStream: boolean;
   returnsStream: boolean;
@@ -54,6 +57,7 @@ export interface EndpointInitialState {
   query: undefined;
   body: undefined;
   headers: undefined;
+  cookies: undefined;
   returns: unknown;
   bodyStream: false;
   returnsStream: false;
@@ -77,6 +81,8 @@ export const ENDPOINT_MARKER = 'putnami:endpoint' as const;
 export interface StandardSchemas {
   readonly params?: StandardSchemaV1;
   readonly query?: StandardSchemaV1;
+  readonly headers?: StandardSchemaV1;
+  readonly cookies?: StandardSchemaV1;
   readonly body?: StandardSchemaV1;
   readonly returns?: StandardSchemaV1;
 }
@@ -97,6 +103,9 @@ export interface EndpointDefinition {
     /** Raw octet request payload: its media type and its byte bound. */
     readonly bodyBinary?: BinaryMeta;
     readonly headers?: SchemaDefinition;
+    readonly cookies?: SchemaDefinition;
+    /** The declared cookies `.cookies(schema, { signed })` signs, by name. */
+    readonly signedCookies?: readonly string[];
 
     readonly returns?: SchemaDefinition;
     /** Raw octet success payload, mirroring `bodyBinary`. */
@@ -183,6 +192,8 @@ export type DeclaredError<TErrors> = <TStatus extends keyof TErrors & number>(
  *   typed header values (the raw `headers: Headers` object stays untouched).
  * - `deps` is added when `.inject()` was called, typed by the inject token map.
  * - `error(status, body)` answers a status declared with `.throws()`, typed by its schema.
+ * - `cookieParams()`, `setCookie()` and `clearCookie()` are added when `.cookies()` was called,
+ *   typed by its schema.
  */
 export type EndpointRequestContext<
   TParams = undefined,
@@ -191,6 +202,7 @@ export type EndpointRequestContext<
   TInject = undefined,
   THeaders = undefined,
   TErrors = Record<never, never>,
+  TCookies = undefined,
 > = Context &
   OmitDeclared<HttpRequestContext, 'params' | 'queryParams' | 'body'> & {
     params: TParams extends undefined ? Record<string, string> | undefined : TParams;
@@ -198,7 +210,22 @@ export type EndpointRequestContext<
     body: TBody extends undefined ? <T>() => Promise<T | undefined> : () => Promise<TBody>;
     error: DeclaredError<TErrors>;
   } & (TInject extends InjectMap ? { deps: ResolvedMap<TInject> } : Record<never, never>) &
-  (THeaders extends undefined ? Record<never, never> : { headerParams: () => THeaders });
+  (THeaders extends undefined ? Record<never, never> : { headerParams: () => THeaders }) &
+  (TCookies extends undefined ? Record<never, never> : DeclaredCookies<TCookies>);
+
+/** The cookie accessors of an endpoint that declares cookies, typed by its schema. */
+export interface DeclaredCookies<TCookies> {
+  /** The declared request cookies, validated; a signed one that does not verify reads as absent. */
+  cookieParams: () => TCookies;
+  /**
+   * Writes a declared cookie with the response: a string, a number or a
+   * boolean, as its string. A cookie the endpoint signs is signed with the first secret of
+   * `cookies.secrets`.
+   */
+  setCookie: <K extends keyof TCookies & string>(name: K, value: TCookies[K], options?: CookieOptions) => void;
+  /** Expires a declared cookie in the browser. */
+  clearCookie: (name: keyof TCookies & string, options?: ClearCookieOptions) => void;
+}
 
 // ---------------------------------------------------------------------------
 // Stream handler context types — conditional on TBodyStream / TReturnsStream

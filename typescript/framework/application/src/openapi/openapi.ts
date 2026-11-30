@@ -133,7 +133,7 @@ export interface OpenApiOperation {
 
 interface OpenApiParameter {
   name: string;
-  in: 'path' | 'query' | 'header';
+  in: 'path' | 'query' | 'header' | 'cookie';
   required: boolean;
   schema: OpenApiSchema;
 }
@@ -341,6 +341,7 @@ function buildOperation(
   // Parameters a Standard Schema validator declares: one per property of its object schema.
   addStandardParameters(parameters, route, 'params', projection);
   addStandardParameters(parameters, route, 'query', projection);
+  addStandardParameters(parameters, route, 'headers', projection);
 
   // Path parameters
   if (route.schemas?.params) {
@@ -372,6 +373,21 @@ function buildOperation(
       parameters.push({
         name,
         in: 'header',
+        required: !isOptionalProp(prop),
+        schema: primitiveToSchema(prop, projection),
+      });
+    }
+  }
+
+  // Cookie parameters. The browser carries cookies, and a generated client
+  // never sends the framework-owned Cookie header, so a first-party client
+  // contract describes none: it documents what its clients send.
+  if (!client) {
+    addStandardParameters(parameters, route, 'cookies', projection);
+    for (const [name, prop] of Object.entries(route.schemas?.cookies ?? {})) {
+      parameters.push({
+        name,
+        in: 'cookie',
         required: !isOptionalProp(prop),
         schema: primitiveToSchema(prop, projection),
       });
@@ -1038,7 +1054,7 @@ function validateClientOperation(
   if (operation.idempotency.keyHeader && isFrameworkOwnedClientHeader(operation.idempotency.keyHeader)) {
     throw clientContractError(route, 'idempotency.keyHeader is framework-owned');
   }
-  for (const header of Object.keys(route.schemas?.headers ?? {})) {
+  for (const header of declaredHeaderNames(route)) {
     if (isFrameworkOwnedClientHeader(header)) {
       throw clientContractError(route, `header parameter '${header}' is framework-owned`);
     }
@@ -1140,7 +1156,7 @@ function validateClientCachePolicy(
         : section === 'query'
           ? name in (schemas?.query ?? standardProperties(route, 'query'))
           : section === 'header'
-            ? Object.keys(schemas?.headers ?? {}).some((header) => header.toLowerCase() === name.toLowerCase())
+            ? declaredHeaderNames(route).some((header) => header.toLowerCase() === name.toLowerCase())
             : section === 'body'
               ? schemas?.standard?.body !== undefined
                 ? name === '' || name in standardProperties(route, 'body')
@@ -1463,16 +1479,23 @@ function standardSlotSchema(
   return standardJsonSchema(validator, slot === 'returns' ? 'output' : 'input', where, strict);
 }
 
+/** The header names an endpoint declares, with a native schema or a Standard Schema validator. */
+function declaredHeaderNames(route: DiscoveredRoute): string[] {
+  return Object.keys(route.schemas?.headers ?? standardProperties(route, 'headers'));
+}
+
 /** The named properties of a Standard Schema slot, empty when the slot declares none. */
 function standardProperties(route: DiscoveredRoute, slot: keyof StandardSchemas): Record<string, OpenApiSchema> {
   return standardSlotSchema(route, slot, true)?.properties ?? {};
 }
 
-/** One parameter per property of the object schema a Standard Schema validator declares for params or query. */
+const STANDARD_PARAMETER_LOCATIONS = { params: 'path', query: 'query', headers: 'header', cookies: 'cookie' } as const;
+
+/** One parameter per property of the object schema a Standard Schema validator declares for params, query, headers or cookies. */
 function addStandardParameters(
   parameters: OpenApiParameter[],
   route: DiscoveredRoute,
-  slot: 'params' | 'query',
+  slot: keyof typeof STANDARD_PARAMETER_LOCATIONS,
   projection: ContractProjection,
 ): void {
   const schema = standardSlotSchema(route, slot, projection.strict);
@@ -1484,9 +1507,16 @@ function addStandardParameters(
   }
   const required = new Set(schema.required ?? []);
   for (const [name, property] of Object.entries(schema.properties)) {
+    // The validator receives header names as `Headers` iterates them, in
+    // lowercase: a mixed-case property would never match a request.
+    if (slot === 'headers' && name !== name.toLowerCase()) {
+      throw new Error(
+        `endpoint ${route.method.toUpperCase()} ${toOpenApiPath(route.path)} headers: a Standard Schema validator receives lowercase header names; declare ${JSON.stringify(name)} as ${JSON.stringify(name.toLowerCase())}`,
+      );
+    }
     parameters.push({
       name,
-      in: slot === 'params' ? 'path' : 'query',
+      in: STANDARD_PARAMETER_LOCATIONS[slot],
       required: required.has(name),
       schema: property,
     });

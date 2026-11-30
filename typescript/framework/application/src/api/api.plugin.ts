@@ -35,6 +35,7 @@ import type { DiscoveredRoute } from './discovered-route.type';
 import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
 import { isEndpointDefinition } from './route';
 import { buildDefinition, buildHttpEndpointHandler } from './route/endpoint-helpers';
+import { assertCookieSecrets } from '../session/cookie-signing';
 import type { EndpointMeta, ResponseDeclarations, ResponseMeta } from './route/response-meta';
 import type { StreamEndpointDefinition } from './route/stream-endpoint';
 import { isStreamEndpointDefinition } from './route/stream-endpoint';
@@ -760,6 +761,14 @@ export class ApiPlugin implements Plugin {
    */
   get missingGeneratedRoutes(): MissingGeneratedRoutesError | undefined {
     return this._missingLoader;
+  }
+
+  /**
+   * Start: an application that declares a signed cookie needs its signing
+   * secrets, checked now rather than on the first request that reads one.
+   */
+  start(): void {
+    if (this._routes.some((route) => (route.schemas?.signedCookies?.length ?? 0) > 0)) assertCookieSecrets();
   }
 
   /**

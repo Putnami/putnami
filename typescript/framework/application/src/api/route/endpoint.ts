@@ -44,6 +44,7 @@ import {
   RESERVED_SUBPROTOCOL_PREFIX,
 } from './byte-stream';
 import { buildDefinition, wrapWithInjection } from './endpoint-helpers';
+import { assertCookieName } from './typed-cookies';
 
 export type { BodyContentType, BodyOptions, EndpointDefinition, EndpointRequestContext } from './endpoint.types';
 export { isEndpointDefinition } from './endpoint.types';
@@ -73,6 +74,9 @@ export type InferBody<T> = T extends EndpointBuilder<infer S> ? S['body'] : neve
 
 /** Extract the headers type from an EndpointBuilder */
 export type InferHeaders<T> = T extends EndpointBuilder<infer S> ? S['headers'] : never;
+
+/** Extract the cookies type from an EndpointBuilder */
+export type InferCookies<T> = T extends EndpointBuilder<infer S> ? S['cookies'] : never;
 
 /** Extract the returns type from an EndpointBuilder */
 export type InferReturns<T> = T extends EndpointBuilder<infer S> ? S['returns'] : never;
@@ -145,7 +149,15 @@ type HandlerForState<S extends EndpointState> = S['wire'] extends true
           ctx: StreamHandlerContext<S['params'], S['query'], S['body'], S['returns'], false, true>,
         ) => void | Promise<void>
       : (
-          ctx: EndpointRequestContext<S['params'], S['query'], S['body'], S['inject'], S['headers'], S['errors']>,
+          ctx: EndpointRequestContext<
+            S['params'],
+            S['query'],
+            S['body'],
+            S['inject'],
+            S['headers'],
+            S['errors'],
+            S['cookies']
+          >,
         ) => Promise<RouteHandlerResult> | RouteHandlerResult;
 
 type DefinitionForState<S extends EndpointState> = S['bodyStream'] extends true
@@ -168,6 +180,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _query?: SchemaDefinition;
   private _body?: SchemaDefinition;
   private _headers?: SchemaDefinition;
+  private _cookies?: SchemaDefinition;
+  private _signedCookies?: readonly string[];
   private _bodyContentType?: BodyContentType;
   private _bodyBinary?: BinaryMeta;
   private _returnsBinary?: BinaryMeta;
@@ -263,8 +277,11 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   }
 
   /**
-   * Declare and validate request headers. Values are coerced from strings
-   * automatically (like `.params()` and `.query()`).
+   * Declare and validate request headers, with a native schema or a Standard
+   * Schema validator. A native schema coerces values from strings (like
+   * `.params()` and `.query()`); a Standard Schema validator receives every
+   * request header as a string, keyed by its lowercase name, and coerces them
+   * itself.
    *
    * The validated, typed headers are exposed on `ctx.headerParams()`; the raw
    * `ctx.headers` (a `Headers` object) is left untouched. Declared headers are
@@ -280,9 +297,73 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    *   });
    * ```
    */
-  headers<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { headers: InferSchema<T> }>> {
-    this._headers = schema;
-    return this as unknown as EndpointBuilder<EndpointStateUpdate<S, { headers: InferSchema<T> }>>;
+  headers<T extends StandardSchemaV1>(
+    schema: T,
+  ): EndpointBuilder<EndpointStateUpdate<S, { headers: StandardSchemaV1.InferOutput<T> }>>;
+  headers<T extends SchemaDefinition>(schema: T): EndpointBuilder<EndpointStateUpdate<S, { headers: InferSchema<T> }>>;
+  // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
+  headers(schema: SchemaDefinition | StandardSchemaV1): EndpointBuilder<any> {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    this._headers = standard ? undefined : (schema as SchemaDefinition);
+    this.standardSlot('headers', standard);
+    return this;
+  }
+
+  /**
+   * Declare the request cookies, with a native schema or a Standard Schema
+   * validator, and the ones the endpoint signs.
+   *
+   * `ctx.cookieParams()` returns them validated and typed: a native schema
+   * coerces each value from its string, a Standard Schema validator receives
+   * every request cookie as a string. An invalid cookie answers 400 like any
+   * input. `ctx.setCookie(name, value)` and `ctx.clearCookie(name)` write a
+   * declared cookie with the response.
+   *
+   * A cookie named in `signed` carries an HMAC-SHA256 of its name and value,
+   * signed with the first secret of `cookies.secrets` and verified against
+   * each of them, so a secret rotated to second place still verifies. A
+   * signed cookie that does not verify reads as absent. Declared cookies are
+   * published as OpenAPI `in: "cookie"` parameters.
+   *
+   * @example
+   * ```ts
+   * endpoint()
+   *   .cookies({ theme: Optional(OneOf('light', 'dark')), cart: Optional(String) }, { signed: ['cart'] })
+   *   .handle((ctx) => {
+   *     const { theme = 'light', cart } = ctx.cookieParams();
+   *     if (!cart) ctx.setCookie('cart', crypto.randomUUID(), { maxAge: 86_400 });
+   *     return { theme };
+   *   });
+   * ```
+   */
+  cookies<T extends StandardSchemaV1>(
+    schema: T,
+    options?: { readonly signed?: readonly (keyof StandardSchemaV1.InferOutput<T> & string)[] },
+  ): EndpointBuilder<EndpointStateUpdate<S, { cookies: StandardSchemaV1.InferOutput<T> }>>;
+  cookies<T extends SchemaDefinition>(
+    schema: T,
+    options?: { readonly signed?: readonly (keyof T & string)[] },
+  ): EndpointBuilder<EndpointStateUpdate<S, { cookies: InferSchema<T> }>>;
+  cookies(
+    schema: SchemaDefinition | StandardSchemaV1,
+    options?: { readonly signed?: readonly string[] },
+    // biome-ignore lint/suspicious/noExplicitAny: implementation signature widens overloads
+  ): EndpointBuilder<any> {
+    const standard = isStandardSchema(schema) ? schema : undefined;
+    const signed = [...new Set(options?.signed ?? [])];
+    for (const name of signed) assertCookieName(name);
+    if (!standard) {
+      for (const name of Object.keys(schema)) assertCookieName(name);
+      for (const name of signed) {
+        if (!Object.hasOwn(schema, name)) {
+          throw new Error(`endpoint.cookies: the signed cookie ${JSON.stringify(name)} is not in the schema`);
+        }
+      }
+    }
+    this._cookies = standard ? undefined : (schema as SchemaDefinition);
+    this._signedCookies = signed.length > 0 ? signed : undefined;
+    this.standardSlot('cookies', standard);
+    return this;
   }
 
   /**
@@ -815,7 +896,14 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    */
   handle(handler: HandlerForState<S>): DefinitionForState<S> {
     assertNativeSchemas(
-      { params: this._params, query: this._query, body: this._body, headers: this._headers, returns: this._returns },
+      {
+        params: this._params,
+        query: this._query,
+        body: this._body,
+        headers: this._headers,
+        cookies: this._cookies,
+        returns: this._returns,
+      },
       this._provenance,
     );
     if (this._problemDetails) assertProblemMembers(this._throws);
@@ -825,6 +913,9 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         throw new Error(
           'endpoint: a Standard Schema validator is accepted on a unary endpoint only; declare the slots of a stream with native schemas',
         );
+      }
+      if (this._cookies) {
+        throw new Error('endpoint: .cookies() is accepted on a unary endpoint only');
       }
       let mode: StreamMode;
       if (this._bodyStream && this._returnsStream) {
@@ -897,6 +988,8 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
         bodyContentType: this._bodyContentType,
         bodyBinary: this._bodyBinary,
         headers: this._headers,
+        ...(this._cookies ? { cookies: this._cookies } : {}),
+        ...(this._signedCookies ? { signedCookies: this._signedCookies } : {}),
         returns: this._returns,
         returnsBinary: this._returnsBinary,
         ...(this._standard ? { standard: { ...this._standard } } : {}),

@@ -338,6 +338,19 @@ session:
 | `memory` | Server-side with TTL expiration |
 | `database` | PostgreSQL backend (requires `@putnami/database`) |
 
+## Signed Cookie Configuration
+
+The cookies an endpoint declares as signed (`.cookies(schema, { signed })`) are signed with HMAC-SHA256 by the first secret of an ordered list and verified against each of them:
+
+```yaml
+cookies:
+  secrets:
+    - '...'                 # Signs: crypto.randomBytes(32).toString('base64url')
+    - '...'                 # The previous secret, kept while its cookies live
+```
+
+Each secret holds at least 32 characters, and the list is sensitive. See [`.cookies()`](endpoint-builder.md#cookiesschema-options).
+
 ## Environment-Based Configuration
 
 Use environment variables and conditions for different environments:

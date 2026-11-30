@@ -23,6 +23,9 @@ export interface DiscoveredRoute {
     /** Raw octet request payload: its media type and its byte bound. */
     readonly bodyBinary?: BinaryMeta;
     readonly headers?: SchemaDefinition;
+    readonly cookies?: SchemaDefinition;
+    /** The declared cookies the endpoint signs, by name. */
+    readonly signedCookies?: readonly string[];
     readonly returns?: SchemaDefinition;
     /** Raw octet success payload, mirroring `bodyBinary`. */
     readonly returnsBinary?: BinaryMeta;
