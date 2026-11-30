@@ -83,7 +83,8 @@ func RequestID() Middleware {
 			traceID = generateRequestID()
 		}
 		ctx.RequestID = traceID
-		idCtx := &requestIDContext{Context: ctx.Context(), id: traceID, header: [1]string{traceID}}
+		idCtx := ctx.allocRequestIDContext()
+		*idCtx = requestIDContext{Context: ctx.Context(), id: traceID, header: [1]string{traceID}}
 		ctx.SetContext(idCtx)
 		// A full slice of the context's own array: an append to the header
 		// copies it, and the ID the context answers is a field of its own, so
@@ -183,7 +184,7 @@ func Logging(opts LoggerOptions) Middleware {
 		bagCtx, _ := logger.NewFieldBagContext(ctx.Context())
 		ctx.SetContext(bagCtx)
 
-		writer, written := newStatusWriter(ctx.Writer)
+		writer, written := ctx.allocStatusWriter(ctx.Writer)
 		ctx.Writer = writer
 
 		// The record counts from the server's start of the request; a Context
@@ -330,6 +331,14 @@ type flushHijackStatusWriter struct {
 	statusHijacker
 }
 
+// wrap sets sw up over w, which flushes through flusher and hijacks through
+// hijacker, with no status recorded.
+func (sw *flushHijackStatusWriter) wrap(w http.ResponseWriter, flusher http.Flusher, hijacker http.Hijacker) {
+	sw.statusWriter = statusWriter{ResponseWriter: w}
+	sw.statusFlusher = statusFlusher{&sw.statusWriter, flusher}
+	sw.statusHijacker = statusHijacker{hijacker}
+}
+
 // flushStatusWriter is a statusWriter over a writer that flushes.
 type flushStatusWriter struct {
 	statusWriter
@@ -350,8 +359,8 @@ func newStatusWriter(w http.ResponseWriter) (http.ResponseWriter, *statusWriter)
 	hijacker, canHijack := w.(http.Hijacker)
 	switch {
 	case canFlush && canHijack:
-		sw := &flushHijackStatusWriter{statusWriter: statusWriter{ResponseWriter: w}, statusHijacker: statusHijacker{hijacker}}
-		sw.statusFlusher = statusFlusher{&sw.statusWriter, flusher}
+		sw := &flushHijackStatusWriter{}
+		sw.wrap(w, flusher, hijacker)
 		return sw, &sw.statusWriter
 	case canFlush:
 		sw := &flushStatusWriter{statusWriter: statusWriter{ResponseWriter: w}}

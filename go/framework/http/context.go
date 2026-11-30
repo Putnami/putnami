@@ -53,6 +53,9 @@ type Context struct {
 	// the request deadline and the access record. Zero means the Context was
 	// built outside a server.
 	startedAt time.Time
+	// state is the storage the server allocated this Context in. Nil means the
+	// Context was built outside a server.
+	state *requestState
 }
 
 type forwardedBearerContextKey struct{}
@@ -73,18 +76,23 @@ func ForwardedBearerTokenFromContext(ctx context.Context) (string, bool) {
 
 // NewContext creates a request context from an HTTP request.
 func NewContext(w http.ResponseWriter, r *http.Request) *Context {
+	c := &Context{}
+	c.init(w, r)
+	return c
+}
+
+// init sets up c, which nothing uses yet, as NewContext states.
+func (c *Context) init(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	authorization := strings.TrimSpace(firstHeaderValue(r.Header, "Authorization"))
 	if scheme, token, ok := strings.Cut(authorization, " "); ok && strings.EqualFold(scheme, "Bearer") && strings.TrimSpace(token) != "" {
 		ctx = ContextWithForwardedBearer(ctx, token)
 	}
-	return &Context{
-		Request: r,
-		Writer:  w,
-		Method:  r.Method,
-		Path:    r.URL.Path,
-		ctx:     ctx,
-	}
+	c.Request = r
+	c.Writer = w
+	c.Method = r.Method
+	c.Path = r.URL.Path
+	c.ctx = ctx
 }
 
 // Context returns the underlying context.Context (for DI scope, cancellation, etc.).

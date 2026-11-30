@@ -118,19 +118,22 @@ func probeCancelCtxKey() any {
 // requestContext states. The caller cancels it with cancel once the request
 // is done.
 func newRequestContext(parent context.Context, timeout time.Duration) *requestContext {
-	return newRequestContextAt(parent, timeout, time.Now())
+	c := &requestContext{}
+	c.init(parent, timeout, time.Now())
+	return c
 }
 
-// newRequestContextAt is newRequestContext for a request that started at now.
-func newRequestContextAt(parent context.Context, timeout time.Duration, now time.Time) *requestContext {
-	c := &requestContext{Context: parent, deadline: now.Add(timeout)}
+// init sets up c, which nothing uses yet, as newRequestContext states for a
+// request that started at now.
+func (c *requestContext) init(parent context.Context, timeout time.Duration, now time.Time) {
+	c.Context = parent
+	c.deadline = now.Add(timeout)
 	if cur, ok := parent.Deadline(); ok && cur.Before(c.deadline) {
 		c.deadline = cur
 	}
 	if cancelCtxKey == nil {
 		c.arm()
 	}
-	return c
 }
 
 // arm returns the inner context, creating it on the first call.

@@ -554,6 +554,7 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		// and the access record; a refusal above reads none.
 		startedAt := time.Now()
 		route := routeKey(matchedMethod, match.Pattern)
+		state := &requestState{}
 		if !longLivedRequest(r) {
 			deadline := requestDeadline
 			if timeout := p.routeWriteTimeouts[route]; timeout > 0 {
@@ -565,12 +566,15 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 				deadline = deadlineWithin(timeout)
 			}
 			if deadline > 0 {
-				reqCtx := newRequestContextAt(r.Context(), deadline, startedAt)
+				reqCtx := &state.deadline
+				reqCtx.init(r.Context(), deadline, startedAt)
 				defer reqCtx.cancel()
 				r = r.WithContext(reqCtx)
 			}
 		}
-		ctx := NewContext(w, r)
+		ctx := &state.ctx
+		ctx.init(w, r)
+		ctx.state = state
 		ctx.startedAt = startedAt
 		ctx.Route = match.Pattern
 		ctx.Params = match.Params
@@ -581,7 +585,8 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		// A request without a body has nothing to bound.
 		var body *maxBytesBody
 		if r.Body != nil && r.Body != http.NoBody {
-			body = &maxBytesBody{ReadCloser: http.MaxBytesReader(w, r.Body, bodyLimit)}
+			body = &state.body
+			body.ReadCloser = http.MaxBytesReader(w, r.Body, bodyLimit)
 			r.Body = body
 		}
 		// RawBody reads up to the same limit the reader above enforces.
