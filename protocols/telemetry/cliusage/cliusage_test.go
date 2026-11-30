@@ -249,11 +249,12 @@ func TestValidateRecordAcceptsExtensionCommands(t *testing.T) {
 }
 
 // TestValidateRecordAcceptsTheDevWorkloadCommands holds the vocabulary to the
-// compose and qualify groups of @putnami/dev and the commands they run.
+// compose and qualify groups of @putnami/dev, the commands they run, and
+// serve-up, the supervisor of the serve verb.
 func TestValidateRecordAcceptsTheDevWorkloadCommands(t *testing.T) {
 	spectest.Proves(t, "telemetry/otlp-push-contract", "released-command-names-stay", "released-names-stay-in-the-vocabulary")
 	t.Parallel()
-	for _, command := range []string{"compose", "compose-up", "qualify", "qualify-run"} {
+	for _, command := range []string{"compose", "compose-up", "qualify", "qualify-run", "serve-up"} {
 		if !IsCommand(command) {
 			t.Errorf("%q is not in the command vocabulary", command)
 		}

@@ -62,6 +62,13 @@ type JobContextProjectRef struct {
 	// is, so the architecture contract leaves those edges out of the project
 	// dependencies it observes.
 	ModuleGraphDependencies []string `json:"moduleGraphDependencies,omitempty"`
+	// BoundProvider is, for a generated client, the project the core binds it
+	// to: the one other project whose committed contract declares the
+	// client's service, as the graph's contract edge resolves it
+	// (DependencyGraph.ContractProviderOf). Set on
+	// workspaceProjects only, as Config is; empty for a project that is no
+	// client and for a client no single project declares the service of.
+	BoundProvider string `json:"boundProvider,omitempty"`
 }
 
 // JobContextVersion describes the computed version metadata in the context file.
@@ -327,6 +334,10 @@ func NewWorkspaceMembership(ws *workspace.Workspace) *WorkspaceMembership {
 			// The direct edges no source of the project reads (protocols/
 			// workspace ADR 0010). They stay in Dependencies above.
 			ModuleGraphDependencies: moduleGraphDependencyIDs(ws, project, moduleGraph[project.ID]),
+			// The provider the contract edge binds a generated client to,
+			// never the client itself, so a supervisor reads it rather than
+			// resolving a service itself.
+			BoundProvider: ws.Graph.ContractProviderOf(project.ID),
 		})
 	}
 	return &WorkspaceMembership{projects: members, refs: refs}

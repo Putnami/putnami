@@ -1,0 +1,144 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+
+	"go.putnami.dev/protocol/features/spectest"
+	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/cli/internal/extension"
+)
+
+// supervisedExtensions returns a vocabulary whose serve verb names serve-up,
+// and a second extension that declares a serve job and its own, later,
+// supervisor for the same verb.
+func supervisedExtensions() []*extension.ExtensionDescription {
+	dev := &extension.ExtensionDescription{
+		Name:  "@acme/dev",
+		Verbs: []extension.VerbDefinition{{Name: "serve", Description: "Serve.", Supervisor: "serve-up"}, {Name: "build", Description: "Build."}},
+		Jobs: map[string]*extension.JobDefinition{
+			"serve-up": {Name: "serve-up", ExtensionName: "@acme/dev", Flags: map[string]extension.FlagDefinition{"ready-timeout": {Type: "string"}}},
+		},
+	}
+	lang := &extension.ExtensionDescription{
+		Name:  "@acme/lang",
+		Verbs: []extension.VerbDefinition{{Name: "serve", Description: "Lang serve.", Supervisor: "lang-up"}},
+		Jobs: map[string]*extension.JobDefinition{
+			"serve":   {Name: "serve", ExtensionName: "@acme/lang", Flags: map[string]extension.FlagDefinition{"inspect": {Type: "boolean"}}},
+			"lang-up": {Name: "lang-up", ExtensionName: "@acme/lang"},
+		},
+	}
+	return []*extension.ExtensionDescription{lang, dev}
+}
+
+// Only the verb typed alone, outside a member run, a preview and a placed
+// run, reaches its supervisor; every other command line plans through the
+// engine.
+func TestSupervisorOf_RoutesOnlyTheVerbTypedAlone(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "other-invocations-plan-through-the-engine")
+	t.Parallel()
+	extensions := supervisedExtensions()
+	for _, tc := range []struct {
+		name     string
+		commands []string
+		global   GlobalFlags
+		cfg      *wsproto.Config
+		want     bool
+	}{
+		{name: "the verb alone", commands: []string{"serve"}, want: true},
+		{name: "the verb alone, placed locally", commands: []string{"serve"}, global: GlobalFlags{Where: "local"}, want: true},
+		{name: "combined with another command", commands: []string{"build", "serve"}},
+		{name: "a supervised member run", commands: []string{"serve"}, global: GlobalFlags{ServeEnv: "-"}},
+		// Previews and placements reach the supervised path, which refuses
+		// what it cannot honor (refuseSupervisedInvocation).
+		{name: "a plan preview", commands: []string{"serve"}, global: GlobalFlags{Plan: true}, want: true},
+		{name: "a dry run", commands: []string{"serve"}, global: GlobalFlags{DryRun: true}, want: true},
+		{name: "a placed run", commands: []string{"serve"}, global: GlobalFlags{Where: "remote"}, want: true},
+		{name: "a verb without a supervisor", commands: []string{"build"}},
+		{name: "a disabled declarer", commands: []string{"serve"},
+			cfg: &wsproto.Config{Disable: &wsproto.DisableConfig{Extensions: []string{"@acme/dev"}}}},
+		{name: "a disabled supervisor command", commands: []string{"serve"},
+			cfg: &wsproto.Config{Disable: &wsproto.DisableConfig{Jobs: []string{"@acme/dev:serve-up"}}}},
+	} {
+		got := supervisorOf(&ParsedArgs{Commands: tc.commands, Global: tc.global}, tc.cfg, extensions)
+		if (got != nil) != tc.want {
+			t.Errorf("%s: supervisor = %+v, want one: %v", tc.name, got, tc.want)
+			continue
+		}
+		// The declarer is the first vocabulary by extension name, so @acme/dev
+		// names serve-up and @acme/lang's lang-up never applies.
+		if got != nil && (got.extension.Name != "@acme/dev" || got.command != "serve-up") {
+			t.Errorf("%s: supervisor = %s %s, want @acme/dev serve-up", tc.name, got.extension.Name, got.command)
+		}
+	}
+}
+
+// The supervised invocation accepts the supervisor's flags and those of
+// every job of the verb.
+func TestVerbSupervisor_FlagSurface(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
+	t.Parallel()
+	extensions := supervisedExtensions()
+	supervisor := supervisorOf(&ParsedArgs{Commands: []string{"serve"}}, nil, extensions)
+	flags := supervisor.flags(extensions)
+	for _, name := range []string{"ready-timeout", "inspect"} {
+		if _, ok := flags[name]; !ok {
+			t.Errorf("flag %q missing from the supervised surface %v", name, flags)
+		}
+	}
+	if err := rejectUndeclaredFlags("serve", []string{"--undeclared"}, flags, false); err == nil {
+		t.Error("an undeclared flag was accepted")
+	}
+}
+
+// The supervised path follows the interactive preview rules, refuses
+// --impacted whatever the preview flags, refuses a placement off this machine,
+// and refuses the verb inside its own supervisor.
+func TestRefuseSupervisedInvocation(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
+	t.Parallel()
+	plain := map[string]extension.FlagDefinition{"inspect": {Type: "boolean"}}
+	withDryRun := map[string]extension.FlagDefinition{"dry-run": {Type: "boolean"}}
+	for _, tc := range []struct {
+		name      string
+		global    GlobalFlags
+		flags     map[string]extension.FlagDefinition
+		inherited string
+		refused   bool
+	}{
+		{name: "the verb alone", flags: plain},
+		{name: "--plan", global: GlobalFlags{Plan: true}, flags: plain, refused: true},
+		{name: "--dry-run undeclared", global: GlobalFlags{DryRun: true}, flags: plain, refused: true},
+		{name: "--dry-run declared", global: GlobalFlags{DryRun: true}, flags: withDryRun},
+		{name: "--impacted with a declared --dry-run", global: GlobalFlags{Impacted: true, DryRun: true}, flags: withDryRun, refused: true},
+		{name: "--where remote", global: GlobalFlags{Where: "remote"}, flags: plain, refused: true},
+		{name: "--where local", global: GlobalFlags{Where: "local"}, flags: plain},
+		{name: "inside its supervisor", flags: plain, inherited: "serve", refused: true},
+		{name: "inside another verb's supervisor", flags: plain, inherited: "run"},
+	} {
+		var stderr strings.Builder
+		if got := refuseSupervisedInvocation(&stderr, tc.global, "serve", tc.flags, tc.inherited); got != tc.refused {
+			t.Errorf("%s: refused = %v, want %v (%s)", tc.name, got, tc.refused, stderr.String())
+		}
+		if tc.refused && !strings.Contains(stderr.String(), "refused") {
+			t.Errorf("%s: stderr = %q, want a refusal", tc.name, stderr.String())
+		}
+	}
+}
+
+// Whether a dry run reaches the supervisor reads the supervisor command's own
+// flags: a job of the verb that declares dry-run never runs on this path, so
+// its declaration does not let the supervisor run for real.
+func TestRunVerbSupervisor_DryRunReadsOnlyTheSupervisorsFlags(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
+	t.Parallel()
+	extensions := supervisedExtensions()
+	extensions[0].Jobs["serve"].Flags["dry-run"] = extension.FlagDefinition{Type: "boolean"}
+	parsed := &ParsedArgs{Commands: []string{"serve"}, Global: GlobalFlags{DryRun: true}}
+	supervisor := supervisorOf(parsed, nil, extensions)
+	var stderr strings.Builder
+	code := (&App{}).runVerbSupervisor(t.Context(), parsed, nil, t.TempDir(), supervisor, nil, false, extensions, nil, &stderr, &stderr)
+	if code != ExitUsage || !strings.Contains(stderr.String(), "--dry-run is refused") {
+		t.Fatalf("exit = %d, stderr = %q; want the dry run refused", code, stderr.String())
+	}
+}

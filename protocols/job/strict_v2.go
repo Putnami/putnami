@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -30,12 +31,17 @@ type contextPresence struct {
 	userScope                bool
 	invocationDir            bool
 	workspaceWarnings        bool
+	supervisor               bool
+	supervisorSets           [3]bool
 	tree                     bool
 	treeTrackedFiles         bool
 	treeIgnoredDirectories   bool
 	treeCandidateFiles       bool
 	treeCandidateDirectories bool
 }
+
+// supervisorVerbFormat is the command-name grammar a supervised verb follows.
+var supervisorVerbFormat = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 // v2 validation rules. Validate (strict.go) checks every document against the
 // v1 requirements — those are unchanged and still apply at v2 — and then calls
@@ -138,6 +144,10 @@ func validateVersioned(ctx *Context) []diag.Diagnostic {
 			diags = append(diags, diag.Errorf(ErrorCodeUnexpectedField, "workspaceWarnings",
 				"workspaceWarnings requires protocolVersion %d", ProtocolVersion2))
 		}
+		if ctx.presence.supervisor || ctx.Supervisor != nil {
+			diags = append(diags, diag.Errorf(ErrorCodeUnexpectedField, "supervisor",
+				"supervisor requires protocolVersion %d", ProtocolVersion2))
+		}
 		if ctx.presence.tree || ctx.Tree != nil {
 			diags = append(diags, diag.Errorf(ErrorCodeUnexpectedField, "tree",
 				"tree requires protocolVersion %d", ProtocolVersion2))
@@ -203,6 +213,11 @@ func validateVersioned(ctx *Context) []diag.Diagnostic {
 					fmt.Sprintf("selectedProjects[%d].moduleGraphDependencies", i),
 					"selectedProjects[].moduleGraphDependencies requires protocolVersion %d", ProtocolVersion2))
 			}
+			if project.BoundProvider != "" {
+				diags = append(diags, diag.Errorf(ErrorCodeUnexpectedField,
+					fmt.Sprintf("selectedProjects[%d].boundProvider", i),
+					"selectedProjects[].boundProvider requires protocolVersion %d", ProtocolVersion2))
+			}
 		}
 	case ProtocolVersion2:
 		diags = append(diags, validateWorkspaceOptions(
@@ -226,6 +241,7 @@ func validateVersioned(ctx *Context) []diag.Diagnostic {
 		diags = append(diags, validateInvocationDir(ctx.InvocationDir, ctx.presence.invocationDir)...)
 		diags = append(diags, validateWorkspaceWarnings(ctx.WorkspaceWarnings, ctx.presence.workspaceWarnings)...)
 		diags = append(diags, validateSelection(ctx.Selection, ctx.presence.selection)...)
+		diags = append(diags, validateSupervisor(ctx.Supervisor, ctx.presence.supervisor, ctx.presence.supervisorSets)...)
 		diags = append(diags, validateTree(ctx.Tree, ctx.presence.tree, treeListings{
 			tracked:              ctx.presence.treeTrackedFiles,
 			ignored:              ctx.presence.treeIgnoredDirectories,
@@ -601,12 +617,91 @@ func validateWorkspaceProjects(projects []ProjectRef, present bool) []diag.Diagn
 		}
 		diags = append(diags, validateProjectRefConfig(prefix, project.Config)...)
 		diags = append(diags, validateModuleGraphDependencies(prefix, project)...)
+		diags = append(diags, validateBoundProvider(prefix, project, projects)...)
 	}
 	for i := 1; i < len(projects); i++ {
 		if projects[i-1].ID >= projects[i].ID {
 			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, "workspaceProjects",
 				"workspaceProjects must be sorted by id and free of duplicates; %q precedes %q",
 				projects[i-1].ID, projects[i].ID))
+			break
+		}
+	}
+	return diags
+}
+
+// validateBoundProvider checks that a reference's bound provider is another
+// member of the workspace: the orchestrator binds a client to a project it
+// loaded, and never to the client itself.
+func validateBoundProvider(prefix string, project ProjectRef, members []ProjectRef) []diag.Diagnostic {
+	if project.BoundProvider == "" {
+		return nil
+	}
+	field := prefix + ".boundProvider"
+	if project.BoundProvider == project.ID {
+		return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidValue, field,
+			"%s names the project itself", field)}
+	}
+	if !slices.ContainsFunc(members, func(member ProjectRef) bool { return member.ID == project.BoundProvider }) {
+		return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidValue, field,
+			"%s names %q, which is no member of workspaceProjects", field, project.BoundProvider)}
+	}
+	return nil
+}
+
+// validateSupervisor checks the sets of a supervisor launch: a verb named
+// like a command, and three non-null sets of non-blank project ids, each
+// sorted and free of duplicates, with no selected project excluded. A
+// present-but-null member, or set, is neither answer and is rejected.
+func validateSupervisor(supervisor *Supervisor, present bool, setsPresent [3]bool) []diag.Diagnostic {
+	present = present || supervisor != nil
+	if !present {
+		return nil
+	}
+	if supervisor == nil {
+		return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidValue, "supervisor",
+			"supervisor must be omitted or contain a non-null object")}
+	}
+	var diags []diag.Diagnostic
+	if !supervisorVerbFormat.MatchString(supervisor.Verb) {
+		diags = append(diags, diag.Errorf(ErrorCodeMissingField, "supervisor.verb",
+			"supervisor.verb is required: a command name of lowercase letters, digits and hyphens"))
+	}
+	for i, set := range []struct {
+		name string
+		ids  []string
+	}{
+		{"serveable", supervisor.Serveable},
+		{"selected", supervisor.Selected},
+		{"excluded", supervisor.Excluded},
+	} {
+		field := "supervisor." + set.name
+		if set.ids == nil {
+			if setsPresent[i] {
+				diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, field,
+					"%s must be an array of project ids, not null", field))
+			} else {
+				diags = append(diags, diag.Errorf(ErrorCodeMissingField, field, "%s is required", field))
+			}
+			continue
+		}
+		for j, id := range set.ids {
+			if strings.TrimSpace(id) == "" || id != strings.TrimSpace(id) {
+				diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, fmt.Sprintf("%s[%d]", field, j),
+					"%s[%d] must be a project id", field, j))
+				continue
+			}
+			if j > 0 && set.ids[j-1] >= id {
+				diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, field,
+					"%s must be sorted and free of duplicates; %q precedes %q", field, set.ids[j-1], id))
+				break
+			}
+		}
+	}
+	for _, id := range supervisor.Excluded {
+		if slices.Contains(supervisor.Selected, id) {
+			diags = append(diags, diag.Errorf(ErrorCodeInvalidValue, "supervisor.excluded",
+				"supervisor.excluded names %q, which supervisor.selected also names", id))
 			break
 		}
 	}

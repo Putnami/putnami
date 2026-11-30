@@ -44,6 +44,13 @@
     {
       "id": "the-cli-produces-a-conforming-context",
       "text": "The context the CLI builds for a job passes the strict reader as version 2. It carries the plan node's typed identity and key, the run's resolved selection byte for byte and no staging tree, and a numeric string parameter still reads as its number on the consumer side."
+    },
+    {
+      "id": "a-supervisor-launch-names-what-it-supervises",
+      "text": [
+        "The launch of a verb supervisor carries supervisor: the verb and the sorted project ids of its serveable, selected and excluded sets, which only that launch carries.",
+        "A workspaceProjects entry of a generated client carries boundProvider, the id of the one project whose committed contract declares its service, and none when no project or several declare it."
+      ]
     }
   ],
   "decisions": [

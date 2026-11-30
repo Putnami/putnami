@@ -110,6 +110,23 @@
             "a-killed-supervisor-stops-the-serve-step"
           ]
         }
+      },
+      {
+        "id": "the-bare-verb-runs-its-supervisor",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-bare-verb-runs-the-supervisor-once",
+            "the-selection-follows-the-flags",
+            "refusals-come-before-the-supervisor",
+            "other-invocations-plan-through-the-engine",
+            "the-declarer-names-the-supervisor"
+          ]
+        }
       }
     ]
   }

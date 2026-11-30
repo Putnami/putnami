@@ -126,6 +126,12 @@ type Context struct {
 	// command that writes a result envelope carries them in its
 	// workspaceWarnings. Absent means the load warned of nothing.
 	WorkspaceWarnings []cliproto.WorkspaceWarning `json:"workspaceWarnings,omitempty"`
+	// Supervisor names what a verb's supervisor supervises: the verb and the
+	// serveable, selected and excluded projects the orchestrator resolved for
+	// the invocation it handed over (context_v2.go). v2 only and optional: the
+	// orchestrator sets it on the interactive launch of a verb's supervisor,
+	// and on no other job.
+	Supervisor *Supervisor `json:"supervisor,omitempty"`
 	// Tree is the set of tree facts the task declared, each the value its
 	// cache key holds (context_tree.go). v2 only and optional: absent for a
 	// task that declares none.
@@ -463,6 +469,19 @@ type ProjectRef struct {
 	// project is such an edge, or the CLI predates the member and every edge
 	// keeps the standing it had. v2 only, for the reason Config is.
 	ModuleGraphDependencies []string `json:"moduleGraphDependencies,omitempty"`
+	// BoundProvider is, for a generated client, the id of the project the
+	// orchestrator binds it to: the one project whose committed contract
+	// declares the service the client's `generatedFrom` names, the provider
+	// whose contract the client's cache key folds. A supervisor reads it to
+	// start a client's provider with the workloads that call it, without
+	// reading a contract or applying a rule of its own.
+	//
+	// The orchestrator populates it on WorkspaceProjects, as RunsWith. Inside
+	// WorkspaceProjects an entry without it is no generated client, or a
+	// client that no project, or several, declares the service of: such a
+	// client binds to nothing, and its service may be external. Config tells
+	// the two apart. v2 only, for the reason Config is.
+	BoundProvider string `json:"boundProvider,omitempty"`
 }
 
 // GetBinString returns the bin field as a string if it's a simple string value.

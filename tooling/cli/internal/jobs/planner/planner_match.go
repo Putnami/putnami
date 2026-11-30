@@ -339,3 +339,53 @@ func UnusedExtensions(commands []string, projects []*workspace.Project, extensio
 	}
 	return unused
 }
+
+// ProjectsPlanning returns, in the order given, the projects for which the
+// planner plans at least one step of command when each is named directly: a
+// job of command matches the project (the extension it uses, its activation
+// files, the workspace's and the project's disabled jobs, the runnable rule of
+// a library) and its pipeline keeps a step for it. It plans no dependency and
+// runs nothing.
+//
+// A verb's supervisor reads it as the verb's serveable projects (extension
+// protocol ADR 0023), which is why it takes the projects whole: the
+// workspace's default tag exclusions select what a run serves, not what can
+// be served.
+func ProjectsPlanning(
+	ws *workspace.Workspace,
+	command string,
+	projects []*workspace.Project,
+	extensions []*extension.ExtensionDescription,
+	commandParams extension.ParamMap,
+	disabledJobs []string,
+	disabledExtensions []string,
+) ([]*workspace.Project, error) {
+	jobMap := extension.BuildJobMap(extensions)
+	disabledJobSet, disabledExtSet := toSet(disabledJobs), toSet(disabledExtensions)
+	cache := newPlanCache(ws)
+	// A pipeline condition reads which commands a project runs and with what
+	// params, as Plan primes them: the command and the commands it also runs,
+	// for the workspace and each project. The facts are keyed by project, so
+	// priming every project at once answers each as if it were named alone.
+	primeEffectiveCommands(ws, extension.ExpandAlsoRunCommands([]string{command}, jobMap), projects,
+		extensions, jobMap, disabledJobSet, disabledExtSet, commandParams, cache)
+	var planning []*workspace.Project
+	for _, proj := range projects {
+		jobDefs := excludeWorkspaceOnceJobs(matchJobs(command, proj, jobMap, disabledJobSet, disabledExtSet, ws.Root, cache))
+		for _, jobDef := range jobDefs {
+			ext := extension.FindExtensionByName(extensions, jobDef.ExtensionName)
+			if ext == nil {
+				continue
+			}
+			planned, err := expandJob(ws, proj, ext, command, jobDef, commandParams, len(jobDefs) > 1, cache)
+			if err != nil {
+				return nil, err
+			}
+			if len(planned) > 0 {
+				planning = append(planning, proj)
+				break
+			}
+		}
+	}
+	return planning, nil
+}

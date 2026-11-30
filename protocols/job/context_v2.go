@@ -277,6 +277,32 @@ type SelectionReusedMember struct {
 	Version    string `json:"version"`
 }
 
+// Supervisor is what the launch of a verb's supervisor supervises: the
+// verb, and three sets of project ids the orchestrator resolved for the
+// invocation it handed over (extension protocol ADR 0023). Each set is
+// sorted and free of duplicates, and an empty set is an answer.
+//
+// The sets are resolved here, not by the supervisor, because they read the
+// selector grammar, the tag filters and the planner, which a subprocess must
+// not own (ADR 0001).
+type Supervisor struct {
+	// Verb is the verb whose invocation the supervisor runs, such as serve.
+	Verb string `json:"verb"`
+	// Serveable are the projects for which the orchestrator plans a step of
+	// the verb when the project is named directly, whatever the workspace's
+	// default tag exclusions.
+	Serveable []string `json:"serveable"`
+	// Selected are what the invocation selects, from the whole workspace
+	// whatever the directory it was typed in. With no selector, the projects
+	// the verb with --all plans a step for under the same --tag, --exclude-tag
+	// and --exclude; with --projects or a positional, what the selector
+	// resolves to under the same flags, serveable or not.
+	Selected []string `json:"selected"`
+	// Excluded are the projects --exclude names. No selected project is
+	// excluded.
+	Excluded []string `json:"excluded"`
+}
+
 // PathFor returns the staging directory a declared-output root resolves to, or
 // "" for a root this contract does not know. The empty result is the honest
 // answer: a consumer must not invent a path for a root the orchestrator did not

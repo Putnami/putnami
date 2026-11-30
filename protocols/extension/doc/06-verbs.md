@@ -249,10 +249,12 @@ An extension can give meaning to verbs that other extensions run. Its
 | `aliases` | no | Short names that resolve to the verb. |
 | `traits` | no | The default traits of every job of the verb whose command declares none. |
 | `related` | no | The commands `putnami help <verb>` suggests, in order. |
+| `supervisor` | no | A command of the same manifest, other than the verb, that runs the verb typed alone. See [A verb's supervisor](#a-verbs-supervisor). |
 
-A vocabulary runs nothing and adds no job. The jobs of a verb stay the
-commands each extension declares under that name. So a vocabulary changes a
-plan only through the default traits of its verbs.
+A vocabulary adds no job. The jobs of a verb stay the commands each extension
+declares under that name, so a vocabulary changes a plan only through the
+default traits of its verbs. The one thing a vocabulary runs is a verb's
+supervisor, and only for the verb typed alone.
 
 The CLI reads the vocabularies of the loaded extensions:
 
@@ -286,6 +288,63 @@ The CLI reads the vocabularies of the loaded extensions:
 Without a loaded vocabulary, help, aliases, completion and traits come from
 the core alone, as before.
 
+### A verb's supervisor
+
+A verb may name its `supervisor`: a command of the extension that declares the
+verb, which runs the verb's invocation
+([ADR 0023](adr/0023-a-verb-may-name-its-supervisor.md)). `@putnami/dev`'s
+`serve` verb names `serve-up`, which starts the whole system.
+
+```json
+{
+  "name": "@acme/dev",
+  "verbs": [
+    { "name": "serve", "description": "Serve the system.", "supervisor": "serve-up" }
+  ],
+  "commands": {
+    "serve-up": { "traits": { "workload": "serve" }, "run": [{ "id": "up", "task": "serve-up" }] }
+  }
+}
+```
+
+- **Its declarer's.** The verb's declarer is the first vocabulary that declares
+  it, in extension-name order, so a verb has at most one supervisor. A later
+  vocabulary's supervisor for the same verb never applies.
+- **The verb typed alone.** `putnami <verb>`, with its flags and its
+  selection, runs the supervisor's command once, as the CLI runs an
+  interactive subcommand of a group: in the workspace root, uncached,
+  inheriting the terminal, with the job context of an interactive launch.
+  The flags it accepts are the supervisor's own and those of every job of the
+  verb; any other is a usage error. The preview flags follow the interactive
+  rules: `--plan` is refused, and `--dry-run` reaches the supervisor only when
+  its own command declares a `dry-run` flag, whatever the verb's jobs
+  declare. `--impacted`, whatever the preview flags, a placement off this
+  machine (`--where`) and a selection that matches no project are refused.
+  The resolved deployment profile (`dev` unless `--profile` names another)
+  reaches the supervisor as the `profile` param, for the member runs it
+  starts.
+- **No relaunch.** The launch sets `PUTNAMI_SUPERVISOR` to the verb in the
+  supervisor's environment, no planned job carries it, and a run of that verb
+  that inherits it without `--serve-env` is refused, so a supervisor never
+  starts itself again.
+- **Everything else plans the verb.** The verb combined with other commands
+  (`build,serve`), a supervised member run (`--serve-env`) and a workspace
+  that disables the declarer or its supervisor command plan the verb's jobs
+  through the engine, as without a supervisor. A member run a supervisor
+  starts is such a run.
+- **What it supervises.** The launch's job context carries `supervisor`: the
+  verb and the `serveable`, `selected` and `excluded` project ids the CLI
+  resolved, and each generated client among `workspaceProjects` names its
+  `boundProvider` (see the [job protocol](../../job/README.md)).
+
+Strict validation refuses a supervisor that is not a command name
+(`invalid-verb-supervisor`), and one that names the verb itself or no command
+of the manifest (`unknown-verb-supervisor`). A manifest whose verb names a
+supervisor requires CLI contract 33 (`VerbSupervisorContract`) wherever it
+loads from; the packagers stamp it 33, and a CLI below 33 refuses it with
+"requires 33 for a verb that names its supervisor". A workspace whose loaded
+vocabulary names no supervisor runs every verb as before.
+
 Strict validation checks the section when it is present:
 
 | Rule | Code |
@@ -299,6 +358,7 @@ Strict validation checks the section when it is present:
 | `traits.sideEffects` is `registry` or `cloud`. | `invalid-enum` |
 | `traits.kind` is `verification`, `criteria`, `diagnostics` or `files`, and `traits.workload` is `serve` or `once`. | `invalid-enum` |
 | A related command is a path of lowercase words, other than the verb itself, and appears once. | `invalid-verb-related` |
+| A supervisor is a command name, other than the verb, of a command the manifest declares. | `invalid-verb-supervisor`, `unknown-verb-supervisor` |
 
 A manifest that declares only a vocabulary is complete: it needs no command,
 provider or agent content. Declaring `verbs` requires CLI contract 9

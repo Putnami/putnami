@@ -93,8 +93,12 @@ type JobCommandContext struct {
 	// once, which the launch already wrote on stderr unless --quiet. A planned
 	// job omits it.
 	WorkspaceWarnings []protocolcli.WorkspaceWarning `json:"workspaceWarnings,omitempty"`
-	OutputPath        string                         `json:"outputPath"`
-	CacheRoot         string                         `json:"cacheRoot"`
+	// Supervisor is present exactly when the job is the interactive launch of
+	// a verb's supervisor: the verb and the serveable, selected and excluded
+	// projects the launch resolved. A planned job omits it.
+	Supervisor *protocoljob.Supervisor `json:"supervisor,omitempty"`
+	OutputPath string                  `json:"outputPath"`
+	CacheRoot  string                  `json:"cacheRoot"`
 	// storeRoot is the store root of the run that spawns the job, which
 	// BuildEnvVars names as the parent of the shared OCI layer cache. It is no
 	// member of the context file. Empty, BuildEnvVars resolves it.
@@ -303,6 +307,8 @@ func buildJobContext(
 		InvocationDir: job.InvocationDir,
 		// Run state of an interactive launch, as InvocationDir is.
 		WorkspaceWarnings: job.WorkspaceWarnings,
+		// Run state of a supervisor's launch, as InvocationDir is.
+		Supervisor: job.Supervisor,
 	}
 	if ws.Config != nil {
 		ctx.Workspace.Options = ws.Config.Options
@@ -543,6 +549,13 @@ const CallerDirEnv = "PUTNAMI_CALLER_DIR"
 // outer command's directory. Unlike CallerDirEnv it says nothing about whether
 // a workspace exists.
 const InvocationDirEnv = "PUTNAMI_INVOCATION_DIR"
+
+// SupervisorEnv is set to the verb on the launch of a verb's supervisor
+// (extension protocol ADR 0023), and on no other job: the launch restates it
+// last, and every other job's environment drops it. A run of that verb that
+// inherits it without --serve-env is refused, so a supervisor never starts
+// itself again.
+const SupervisorEnv = "PUTNAMI_SUPERVISOR"
 
 // ProvidersEnv names the invocation providers a CLI process enables when its
 // command line has no --providers. The choice holds for one process: the

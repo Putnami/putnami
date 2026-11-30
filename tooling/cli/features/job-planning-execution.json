@@ -1697,6 +1697,21 @@
             "an-interactive-job-keeps-the-cli-dispositions"
           ]
         }
+      },
+      {
+        "id": "a-workspace-hook-is-never-held-by-its-terminal",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-hook-that-sets-the-terminal-ends-before-its-timeout",
+            "a-hook-that-reads-the-terminal-gets-eio",
+            "a-hook-stopped-by-job-control-is-reported-as-stopped"
+          ]
+        }
       }
     ]
   }

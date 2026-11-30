@@ -402,6 +402,14 @@ producer's key and plan no edge for the binding, so the floor binds a manifest
 wherever it loads from. Only a manifest with such a port is stamped 32. A
 `^step` binding of a port that folds no artifact stays inert, as contracts
 below 32 read it, and raises no stamp.
+Contract `33` (`VerbSupervisorContract`) is additive for a verb vocabulary
+whose verb names a `supervisor`, a command of the same manifest
+(extension protocol ADR 0023). From 33 on, the verb typed alone, outside a
+`--serve-env` run, runs that command once as an interactive command whose job
+context names the projects it supervises; the verb combined with other
+commands plans as before. A reader below 33 would plan the verb's steps
+itself, so the floor binds a manifest wherever it loads from. Only a manifest
+whose verb names a supervisor is stamped 33.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

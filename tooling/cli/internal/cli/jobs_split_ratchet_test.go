@@ -228,6 +228,9 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/git",
 			"go.putnami.dev/tooling/cli/internal/hooks",
 			"go.putnami.dev/tooling/cli/internal/iox",
+			// Job control of a job in the background of the run's terminal,
+			// a leaf it shares with the workspace hooks.
+			"go.putnami.dev/tooling/cli/internal/jobcontrol",
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/jobs/machineprobe",
 			"go.putnami.dev/tooling/cli/internal/jobs/planner",

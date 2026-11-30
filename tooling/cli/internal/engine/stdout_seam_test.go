@@ -351,8 +351,8 @@ func TestTheSelectionDiagnosticQuotesTheRequestNotTheOutcome(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := describeProjectSelection(tc.flags); got != tc.want {
-				t.Errorf("describeProjectSelection = %q, want %q", got, tc.want)
+			if got := DescribeProjectSelection(tc.flags); got != tc.want {
+				t.Errorf("DescribeProjectSelection = %q, want %q", got, tc.want)
 			}
 		})
 	}

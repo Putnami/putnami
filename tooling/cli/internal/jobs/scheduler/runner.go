@@ -28,6 +28,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobcontrol"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
@@ -355,6 +356,14 @@ func buildJobInvocation(
 	// its result cannot depend on a call its cache key does not cover. An
 	// inherited value would name the channel of an outer launch, and a
 	// manifest's names none, so both go before this launch's is restated.
+	// The supervisor marker is a fact about the spawn too: only the launch of
+	// a verb's supervisor names it, in extraEnv. A planned job, such as a
+	// member's serve step and the application it serves, never inherits it,
+	// and a manifest cannot restate it.
+	env = removeEnvKey(env, SupervisorEnv)
+	if envHasKey(extraEnv, SupervisorEnv) {
+		env = append(env, SupervisorEnv+"="+envLastValue(extraEnv, SupervisorEnv))
+	}
 	for _, key := range []string{hostrpcproto.SocketEnv, hostrpcproto.TokenEnv} {
 		env = removeEnvKey(env, key)
 		if envHasKey(extraEnv, key) {
@@ -756,8 +765,8 @@ func runJob(
 	// while excluding context construction and output-directory preparation.
 	spawnedAt := time.Now()
 	// The job runs in the background of the run's terminal: job control must
-	// not stop it (startOutsideJobControl).
-	if err := inv.startJob(job, func() error { return startOutsideJobControl(tree.Start) }); err != nil {
+	// not stop it (jobcontrol.StartInTheBackground).
+	if err := inv.startJob(job, func() error { return jobcontrol.StartInTheBackground(tree.Start) }); err != nil {
 		_ = stdoutWriter.Close()
 		_ = stderrWriter.Close()
 		if missingWorkingDir(inv.cwd) {
@@ -777,10 +786,10 @@ func runJob(
 	// A process of the job that job control stopped in the background of the
 	// run's terminal would hold the run for good: the watch ends the job, and
 	// the result says which process stopped, by which signal.
-	var stoppedByJobControl atomic.Pointer[stoppedProcess]
-	unwatch := watchJobControlStops(tree.ID(), func(p stoppedProcess) {
+	var stoppedByJobControl atomic.Pointer[jobcontrol.Stopped]
+	unwatch := jobcontrol.WatchStops(tree.ID(), func(p jobcontrol.Stopped) {
 		stoppedByJobControl.Store(&p)
-		endStoppedGroup(tree.ID())
+		jobcontrol.EndGroup(tree.ID())
 		go forceKillProcessGroupAfter(waitDone, tree, processGroupKillDelay)
 	})
 	defer unwatch()
@@ -878,7 +887,7 @@ func runJob(
 
 	if p := stoppedByJobControl.Load(); p != nil {
 		result.Status = "failed"
-		result.Error = &JobError{Code: jobControlStopCode, Message: p.message()}
+		result.Error = &JobError{Code: jobControlStopCode, Message: jobControlStopMessage(*p)}
 	}
 
 	if waitErr != nil {

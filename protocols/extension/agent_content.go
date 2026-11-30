@@ -99,7 +99,8 @@ func (c AgentContentContribution) Packaged() bool {
 }
 
 // RequiredCLIContract returns the lowest CLI contract whose vocabulary covers
-// the manifest: ArtifactInputsContract for a task input port that declares
+// the manifest: VerbSupervisorContract for a verb that names its supervisor,
+// ArtifactInputsContract for a task input port that declares
 // fold or a task output port that declares artifactExcludes,
 // SelectionFreeTaskContract for a task that declares selection none,
 // RuntimeEntriesContract for runtime entries, compiled inputs or a task that
@@ -276,6 +277,11 @@ func RequiredLoadContract(m *Manifest) int {
 	// whatever origin the manifest loads from.
 	if DeclaresArtifactInputs(m) {
 		required = max(required, protocolcli.ArtifactInputsContract)
+	}
+	// A verb's supervisor takes the verb's invocation only in a reader that
+	// hands it over, whatever origin the manifest loads from.
+	if DeclaresVerbSupervisor(m) {
+		required = max(required, protocolcli.VerbSupervisorContract)
 	}
 	return required
 }

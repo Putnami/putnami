@@ -1,6 +1,6 @@
 //go:build linux && (amd64 || arm64)
 
-package scheduler
+package jobcontrol
 
 import (
 	"sync"
@@ -36,26 +36,26 @@ var (
 	}
 )
 
-// startOutsideJobControl runs start, which starts a job that is not
-// interactive, with SIGTTOU and SIGTTIN ignored in the job. Such a job runs in
-// a process group of its own, in the background of the run's terminal, where
-// the kernel stops a process that sets the terminal's attributes, or writes to
-// it under tostop, with SIGTTOU, and one that reads it with SIGTTIN. Nothing
-// would resume it, and the run would wait for good. With the signals ignored,
-// the kernel lets the job set the attributes and write, and a read fails with
-// EIO: the job ends and the run reports it.
+// StartInTheBackground runs start, which starts a job that is not
+// interactive or a workspace hook, with SIGTTOU and SIGTTIN ignored in it.
+// Such a job runs in a process group of its own, in the background of the
+// run's terminal, where the kernel stops a process that sets the terminal's
+// attributes, or writes to it under tostop, with SIGTTOU, and one that reads
+// it with SIGTTIN. Nothing would resume it, and the run would wait for good.
+// With the signals ignored, the kernel lets the job set the attributes and
+// write, and a read fails with EIO: the job ends and the run reports it.
 //
 // A child inherits the dispositions of the process that forks it, and an
 // ignored signal stays ignored across exec and through a shell, which resets
 // a blocked one. A disposition belongs to the whole process: this process
 // ignores the signals while a job that is not interactive starts, so another
-// process it starts meanwhile (a hook, a provider, git) inherits them too, in
-// the background as well. The Go runtime handles neither signal, so their
+// process it starts meanwhile (a provider, git) inherits them too, in the
+// background as well. The Go runtime handles neither signal, so their
 // disposition is this process's to set. An interactive job starts with
-// startInTheForeground and never inherits them. A process of the job may
+// StartInTheForeground and never inherits them. A process of the job may
 // restore them, as Node and Bun do for the processes they spawn: the watch of
-// jobstop_linux.go then ends the job and says why.
-func startOutsideJobControl(start func() error) error {
+// stop_linux.go then lets the caller end it and say why.
+func StartInTheBackground(start func() error) error {
 	jobStarts.RLock()
 	defer jobStarts.RUnlock()
 	ignoreStopSignals()
@@ -63,10 +63,10 @@ func startOutsideJobControl(start func() error) error {
 	return start()
 }
 
-// startInTheForeground runs start, which starts an interactive job, while no
+// StartInTheForeground runs start, which starts an interactive job, while no
 // job that is not interactive starts: the interactive job inherits this
 // process's own dispositions, and takes the terminal's foreground with it.
-func startInTheForeground(start func() error) error {
+func StartInTheForeground(start func() error) error {
 	jobStarts.Lock()
 	defer jobStarts.Unlock()
 	return start()

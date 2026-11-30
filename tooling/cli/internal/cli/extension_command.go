@@ -333,7 +333,7 @@ func (a *App) runExtensionStructuredCommand(
 		return runInteractiveExtensionCommand(
 			ctx, ws, job, group+" "+sub, commandParams, versions,
 			hostRPCBinding{root: wsRoot, config: cfg, extensions: extensions, tree: tree},
-			stdin, stdout, stderr,
+			nil, stdin, stdout, stderr,
 		)
 	}
 	return runPlannedExtensionAlias(ctx, parsed, cfg, resolved, commandParams, wsRoot)
@@ -492,6 +492,7 @@ func runInteractiveExtensionCommand(
 	commandParams map[string]any,
 	versions cachekey.RunVersions,
 	binding hostRPCBinding,
+	env []string,
 	stdin io.Reader,
 	stdout, stderr io.Writer,
 ) int {
@@ -502,6 +503,7 @@ func runInteractiveExtensionCommand(
 
 	hostEnv, closeHostRPC := startHostRPC(ctx, binding, stderr)
 	defer closeHostRPC()
+	hostEnv = append(hostEnv, env...)
 	result, err := scheduler.RunJobInteractiveWithStreams(
 		ctx, ws, job, commandParams, configDefaults, versions, stdin, stdout, stderr, hostEnv...,
 	)

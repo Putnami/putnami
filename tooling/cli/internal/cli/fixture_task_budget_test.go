@@ -39,7 +39,12 @@ const portableTaskDeadline = "PortableTaskDeadlineMs"
 //     extension subcommand passes. Its child sleeps for 30 s and never finishes
 //     in time, so a loaded host only reaches the deadline sooner, and the
 //     verdict (exit 1 and the deadline line) does not change.
+//   - hookTerminalUseFixture declares the 600 s timeout of a workspace hook
+//     that uses the terminal. The test waits two minutes for the run, so a run
+//     that ends proves the hook did not wait the timeout out; a loaded host
+//     only brings the two minutes closer, never the timeout.
 var budgetIsTheSubject = map[string]bool{
+	"hookTerminalUseFixture":    true,
 	"userScopeDeadlineManifest": true,
 }
 

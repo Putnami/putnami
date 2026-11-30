@@ -640,7 +640,9 @@ when its name matches one in the vocabulary. Only a name in the closed
 vocabulary can leave the machine. A structured subcommand
 (`putnami <group> <sub>`, such as `putnami cloud deploy`) runs without an
 observer and records nothing; only a flat command, such as
-`putnami cloud-deploy`, is recorded. The receiver drops a record that names a
+`putnami cloud-deploy`, is recorded. A verb that a supervisor runs, such as
+`putnami serve` handed to `@putnami/dev`'s `serve-up`, records the verb, with
+the count of selected projects and one job. The receiver drops a record that names a
 command outside the vocabulary, so a receiver that knows a new command must be
 deployed before a CLI that sends it.
 

@@ -224,6 +224,7 @@ var Commands = []string{
 	"log-reporter",
 	"qualify",
 	"qualify-run",
+	"serve-up",
 	"session-reporter",
 	"validate-workspace",
 	"version",
