@@ -12,11 +12,12 @@ import { SessionConfig } from '../session/session.config';
 import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteDispatcher } from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
+import { DeferredWork } from './deferred-work';
 import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import {
   attachRequestScope,
   buildHttpContext,
-  closeRequestScope,
+  endRequestScope,
   type RequestLifetime,
   DEFAULT_MAX_BODY_SIZE_BYTES,
 } from './http-context.builder';
@@ -242,6 +243,10 @@ export class HttpPlugin implements Plugin {
    * `ServerPlugin.drainSignal()`.
    */
   private _drain = new AbortController();
+  /** The work the requests of this server deferred with `ctx.defer`; a graceful stop waits for it. */
+  private readonly _deferredWork = new DeferredWork();
+  /** How long a graceful stop waits for in-flight requests and deferred work; see {@link DRAIN_TIMEOUT_MS}. */
+  private readonly drainTimeoutMs = DRAIN_TIMEOUT_MS;
   private router = new RouteController<HttpRequestContext>();
   private server: Server<WsDataType> | undefined;
   private options: ServerOptions;
@@ -521,9 +526,14 @@ export class HttpPlugin implements Plugin {
       return new HttpResponse('Internal Server Error', { status: 500 });
     };
 
+    // The request's scope ends with endRequestScope: at once when it deferred
+    // no work, as most do; otherwise once its deferred work, started after
+    // the response, ran.
+    const deferredWork = this._deferredWork;
+
     // The request failed outside the chain's own answer: its scope closes, then the error goes on.
     const failResponse = (context: HttpRequestContextInternal, error: unknown): Promise<never> => {
-      const closed = closeRequestScope(context);
+      const closed = endRequestScope(context, deferredWork);
       return closed === undefined ? Promise.reject(error) : closed.then(() => Promise.reject(error));
     };
 
@@ -542,21 +552,21 @@ export class HttpPlugin implements Plugin {
           response = res.get();
           if (context.__rawHttpStreamResponse && response.body && !lifetime?.timedOut) {
             // The stream owns the scope from here, and closes it.
-            return retainRawHttpStreamScope(response, context, () => closeRequestScope(context));
+            return retainRawHttpStreamScope(response, context, () => endRequestScope(context, deferredWork));
           }
           if (lifetime?.timedOut && response.body) {
             const answered = response;
             return response.body
               .cancel()
               .catch(() => {})
-              .then(() => closeRequestScope(context))
+              .then(() => endRequestScope(context, deferredWork))
               .then(() => answered);
           }
         }
       } catch (error) {
         return failResponse(context, error);
       }
-      const closed = closeRequestScope(context);
+      const closed = endRequestScope(context, deferredWork);
       return closed === undefined ? response : closed.then(() => response);
     };
 
@@ -852,7 +862,9 @@ export class HttpPlugin implements Plugin {
   /**
    * Gracefully drains the HTTP server during shutdown:
    * 1. Stop accepting new connections and let in-flight requests finish
-   *    (`server.stop(false)`), bounded by {@link DRAIN_TIMEOUT_MS}.
+   *    (`server.stop(false)`), then the work they deferred with `ctx.defer`,
+   *    both bounded by {@link DRAIN_TIMEOUT_MS}; deferred work still pending
+   *    then is abandoned and logged.
    * 2. Force-close any stragglers still active past the deadline
    *    (`server.stop(true)`).
    *
@@ -871,12 +883,20 @@ export class HttpPlugin implements Plugin {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, DRAIN_TIMEOUT_MS);
+      timer = setTimeout(resolve, this.drainTimeoutMs);
       (timer as unknown as { unref?: () => void }).unref?.();
     });
 
     try {
       await Promise.race([Promise.resolve(server.stop(false)), deadline]);
+      // The work the answered requests deferred, within the same deadline.
+      // Each abandoned run is logged in its own context: its request's route and trace.
+      const abandoned = await this._deferredWork.settle(deadline);
+      for (const context of abandoned) {
+        runInContext(context, () =>
+          useLogger('putnami').warn('Deferred work abandoned at shutdown', { drainTimeoutMs: this.drainTimeoutMs }),
+        );
+      }
     } finally {
       if (timer) clearTimeout(timer);
       // Force-close anything still active past the drain deadline.

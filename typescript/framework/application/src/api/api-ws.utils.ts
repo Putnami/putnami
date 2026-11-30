@@ -28,6 +28,7 @@ export function upgradeToWebSocket(context: HttpRequestContext, options?: { subp
         path: context.path,
         query: context.query,
         secured: context.secured,
+        defer: context.defer,
         user: context.user,
       } as Omit<WebSocketContext, 'ws'>,
     },

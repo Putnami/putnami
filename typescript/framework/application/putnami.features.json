@@ -1246,6 +1246,22 @@
           }
         },
         {
+          "id": "deferred-work",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "deferred-work-runs-after-the-response-in-order",
+              "a-deferred-failure-is-logged-in-the-request-context",
+              "a-graceful-stop-waits-for-deferred-work",
+              "a-stop-past-its-deadline-logs-abandoned-deferred-work",
+              "a-request-that-defers-nothing-builds-nothing",
+              "deferred-work-runs-before-the-request-scope-closes"
+            ]
+          }
+        },
+        {
           "id": "wildcard-accept",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

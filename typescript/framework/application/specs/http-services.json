@@ -59,6 +59,14 @@
       ]
     },
     {
+      "id": "deferred-work",
+      "text": [
+        "A handler, middleware, page loader or action hands work to ctx.defer(fn); the work starts once the response is handed to the server, in registration order, inside the request's async context, so its logger and trace are the request's, and the request's DI scope closes after it. A failure is logged with that context and never changes the response.",
+        "A request that defers nothing pays nothing for it.",
+        "A graceful stop waits for pending deferred work within the drain deadline, then logs the work it abandons."
+      ]
+    },
+    {
       "id": "error-answers",
       "text": [
         "A thrown HttpException answers its own status, and a thrown HttpResponse is sent as is.",

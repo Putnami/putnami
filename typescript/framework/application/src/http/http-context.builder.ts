@@ -1,7 +1,14 @@
-import { BadRequestException, type ContainerContext, type DetachedScope, type ScopeContext } from '@putnami/runtime';
+import {
+  BadRequestException,
+  type ContainerContext,
+  type Context,
+  type DetachedScope,
+  type ScopeContext,
+} from '@putnami/runtime';
 import { SCOPE_CONTAINER_KEY } from '@putnami/runtime/inject';
 import { parseQueryString } from '@putnami/utils';
 import { declaredError } from './declared-error';
+import { type DeferredRun, type DeferredTask, DeferredTasks, type DeferredWork } from './deferred-work';
 import { HttpAbortException } from './http.exception';
 import type { HttpRequestContext, Server } from './http-context.type';
 import type { HttpMethod } from './http-method.type';
@@ -135,6 +142,12 @@ class HttpContext {
   private _cachedQuery?: Record<string, string>;
   private _scopeContainerContext?: ContainerContext;
   private _scope?: DetachedScope;
+  /**
+   * The work the request deferred, built on its first `defer`; once the
+   * response went out with nothing deferred, the runner a later `defer`
+   * starts at once. One slot: a request pays one field for the feature.
+   */
+  declare private _deferred: DeferredTasks | DeferredWork | undefined;
 
   constructor(args: BuildContextArgs) {
     const req = args.req;
@@ -175,6 +188,7 @@ class HttpContext {
     this._logMethod = undefined;
     this._scopeContainerContext = undefined;
     this._scope = undefined;
+    this._deferred = undefined;
     this.__requestError = undefined;
     this.__requestErrorLogged = false;
     this.__callbacks = undefined;
@@ -411,6 +425,93 @@ class HttpContext {
     return declaredError(status, body);
   }
 
+  /**
+   * Hands a task to run once the response is handed to the server, inside the request's
+   * context. Each read gives a function bound to the request's own context,
+   * so it keeps working once destructured and a derived context defers to
+   * the request; a request that never reads it pays nothing for it.
+   */
+  get defer(): (task: DeferredTask) => void {
+    const owner = requestOf(this);
+    return (task) => owner.deferTask(task);
+  }
+
+  /** Replaces `defer` on this context alone, as an assignment does on a plain context. */
+  set defer(defer: (task: DeferredTask) => void) {
+    Object.defineProperty(this, 'defer', { value: defer, writable: true, enumerable: true, configurable: true });
+  }
+
+  private deferTask(task: DeferredTask): void {
+    if (typeof task !== 'function') throw new TypeError('ctx.defer expects a function');
+    const deferred = this._deferred;
+    if (deferred instanceof DeferredTasks) {
+      deferred.add(task);
+      return;
+    }
+    const tasks = new DeferredTasks(task);
+    this._deferred = tasks;
+    // The response already went out: the task starts now, after nothing.
+    if (deferred !== undefined) {
+      deferred.start(tasks, () => this.lateRun());
+    }
+  }
+
+  /** The work the request deferred, if any. */
+  deferredTasks(): DeferredTasks | undefined {
+    const deferred = requestOf(this)._deferred;
+    return deferred instanceof DeferredTasks ? deferred : undefined;
+  }
+
+  /**
+   * Ends the request's scope once its response is out: it closes now when
+   * the request deferred nothing; otherwise `work` starts the deferred tasks
+   * and the scope closes after them. A task deferred later starts at once.
+   */
+  endScope(work: DeferredWork): Promise<void> | void {
+    const deferred = this._deferred;
+    if (deferred === undefined) {
+      this._deferred = work;
+      return this.closeScope();
+    }
+    if (deferred instanceof DeferredTasks) {
+      work.start(deferred, (first) =>
+        first
+          ? { context: this.deferredContext(false) as unknown as Context, after: () => this.closeScope() }
+          : this.lateRun(),
+      );
+      return;
+    }
+    return this.closeScope();
+  }
+
+  /** A run of tasks deferred once the request's scope closed: its own scope, which it closes. */
+  private lateRun(): DeferredRun {
+    const context = this.deferredContext(true);
+    return { context: context as unknown as Context, after: () => context.closeScope() };
+  }
+
+  /**
+   * The context deferred work runs in: the request's, with a signal of its
+   * own that never aborts and no deadline nor abort hooks, so the work is not
+   * stopped by the request's end (its timeout, its client leaving). It reads
+   * the request's log context, trace, accessors and DI scope through it.
+   */
+  private deferredContext(ownScope: boolean): HttpContext {
+    const derived = Object.create(this) as HttpContext;
+    // A run after the request's scope closed opens a scope of its own, which it closes.
+    if (ownScope) Object.defineProperty(derived, '_scope', { value: undefined, writable: true });
+    Object.defineProperty(derived, 'signal', {
+      value: new AbortController().signal,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(derived, '_lifetime', { value: undefined });
+    derived[REQUEST_ABORT_HOOKS] = undefined;
+    derived.deadlineAt = undefined;
+    return derived;
+  }
+
   /** Records the DI context so a request scope can be materialised on demand. */
   attachScope(containerContext: ContainerContext): void {
     this._scopeContainerContext = containerContext;
@@ -423,6 +524,11 @@ class HttpContext {
    */
   resolveScope(): ScopeContext | undefined {
     if (this._scope === undefined) {
+      // A derived context (deferred work, a client call's scope) shares the
+      // scope of the nearest context that holds one: the request's, or a
+      // late deferred run's own.
+      const holder = scopeHolderOf(this);
+      if (holder !== this) return holder.resolveScope();
       if (this._scopeContainerContext === undefined) {
         return undefined;
       }
@@ -489,7 +595,7 @@ function ownerOf(ctx: HttpContext): HttpContext {
 /**
  * A copy of a request context, for a context that outlives the request (a
  * stream). A spread copies own fields only: this adds the request accessors,
- * the log context and the Authorization header. It does not carry `throw`,
+ * the log context, `defer` and the Authorization header. It does not carry `throw`,
  * `signal`, `__endRequest` or the request's DI scope; a stream sets its own
  * signal.
  */
@@ -504,8 +610,23 @@ export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext 
     path: ctx.path,
     query: ctx.query,
     logContext: ctx.logContext,
+    defer: ctx.defer,
     __authorizationHeader: (ctx as HttpRequestContext & { __authorizationHeader?: string }).__authorizationHeader,
   } as HttpRequestContext;
+}
+
+/**
+ * The context whose DI scope a context uses: itself, or the nearest
+ * prototype that holds a scope slot of its own.
+ */
+function scopeHolderOf(ctx: HttpContext): HttpContext {
+  let holder: HttpContext = ctx;
+  while (!Object.hasOwn(holder, '_scope')) {
+    const proto = Object.getPrototypeOf(holder) as HttpContext | null;
+    if (proto === null || proto === HttpContext.prototype) return ctx;
+    holder = proto;
+  }
+  return holder;
 }
 
 /**
@@ -526,6 +647,20 @@ function requestOf(ctx: HttpContext): HttpContext {
 /** Attach a DI context to a request so its scope is created lazily on first resolve. */
 export function attachRequestScope(ctx: HttpRequestContext, containerContext: ContainerContext): void {
   (ctx as unknown as HttpContext).attachScope(containerContext);
+}
+
+/** The work a request served by the pipeline deferred with `ctx.defer`, if any. */
+export function deferredTasksOf(ctx: HttpRequestContext): DeferredTasks | undefined {
+  return (ctx as unknown as HttpContext).deferredTasks();
+}
+
+/**
+ * Ends a served request's scope once its response is out: closes it now when
+ * the request deferred nothing, otherwise starts its deferred work and closes
+ * the scope after it. A task deferred later starts at once.
+ */
+export function endRequestScope(ctx: HttpRequestContext, work: DeferredWork): Promise<void> | void {
+  return (ctx as unknown as HttpContext).endScope(work);
 }
 
 /** Close a request's DI scope if it was materialised; a no-op otherwise. */

@@ -232,6 +232,7 @@ const REQUEST_SCOPED_KEYS = new Set<string>([
   'session',
   'body',
   'formData',
+  'defer',
 ]);
 
 /**

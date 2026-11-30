@@ -54,6 +54,16 @@ export type HttpRequestContext = Context & {
   user?: Principal;
 
   /**
+   * Hands work to run once the response is handed to the server, while a
+   * streamed body may still stream: an audit record, a cache eviction, an
+   * outgoing call. The work runs in registration order, inside
+   * the request's context (its logger and trace), before the request's DI
+   * scope closes; a failure is logged and never changes the response. A
+   * graceful stop waits for pending work within its drain deadline.
+   */
+  defer: (task: () => unknown) => void;
+
+  /**
    * Abort request processing and respond with given status.
    * @throws HttpAbortException
    */

@@ -266,5 +266,7 @@ export function buildDispatchContext(
   if (ctx.user) {
     apiCtx.user = ctx.user;
   }
+  // Deferred work belongs to the HTTP request the call runs in: it runs once that one answered.
+  apiCtx.defer = ctx.defer;
   return apiCtx;
 }

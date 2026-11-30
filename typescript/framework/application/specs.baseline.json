@@ -78,6 +78,7 @@
     "typescript/grpc-services#transport-negotiation",
     "typescript/http-services#cleartext-http2",
     "typescript/http-services#cross-origin",
+    "typescript/http-services#deferred-work",
     "typescript/http-services#error-answers",
     "typescript/http-services#malformed-json-body",
     "typescript/http-services#method-fallbacks",

@@ -12,7 +12,7 @@ endpoints, DI and plugin lifecycle.
 | `.require(token)` | Module contract: the parent must provide `token` |
 | `.path(prefix)` | URL prefix of the routes the module mounts |
 | `.secure(options \| guard)` | Guard every route of the module |
-| `.feature(definition, composition?)` | Declare the product outcome the module implements; `definition.proves` and the `{ modules, sources }` composition are in `doc/features.md` |
+| `.feature(definition, composition?)` | Declare the product outcome the module implements (`doc/features.md`) |
 | `.register(registration)` | Register a prepared provider, such as `provideRepository(T)` of `@putnami/database` |
 | `.onStop(hook)` | Run a cleanup hook on shutdown |
 | `.start()` / `.stop()` | Run the lifecycle (applications only) |
@@ -27,8 +27,8 @@ endpoints, DI and plugin lifecycle.
 | `.body(Binary({ mediaType?, maxBytes }))` | Raw bounded bytes; `await ctx.body()` returns a `Uint8Array` |
 | `.body(BinaryStream({ maxBytes }))` | Raw bounded upload; `await ctx.body()` returns a `ReadableStream<Uint8Array>` |
 | `.returns(schema)` | Success schema: OpenAPI 200 and dev-mode validation; `Stream(T)` for a stream |
-| `.returns(Binary({ mediaType?, maxBytes }))` | Raw bytes: return `new HttpResponse(bytes, { headers: { 'Content-Type': mediaType } })`, not a `Uint8Array` |
-| `.returns(BinaryStream({ maxBytes }))` | Bounded raw response: return `new HttpResponse(reader, { headers: { 'Content-Type': concreteType } })` |
+| `.returns(Binary({ mediaType?, maxBytes }))` | Raw bytes: return an `HttpResponse` with its `Content-Type`; a returned `Uint8Array` takes the JSON path |
+| `.returns(BinaryStream({ maxBytes }))` | Bounded raw response: return an `HttpResponse` over a reader, with its `Content-Type` |
 | `.response(status, ...)` | Another documented status |
 | `.throws(status, desc, schema?)` | Documented error response |
 | `.mayThrow(...codes)` | Stable framework error codes the operation may answer |
@@ -95,8 +95,9 @@ first: `loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
 | `ctx.deps` | Injected providers |
 | `ctx.user` | Authenticated identity, when `.secure()` resolved one |
 | `ctx.req` | Raw HTTP request |
-| `json(data, init?)` / `redirect(url, status?)` | Response helpers, imported from `@putnami/application` (`return json(item, { status: 201 })`) |
+| `json(data, init?)` / `redirect(url, status?)` | Response helpers from `@putnami/application` (`return json(item, { status: 201 })`) |
 | `ctx.send(message)` / `ctx.messages()` / `ctx.signal` | Streams ([WebSockets and SSE](doc/websockets.md)) |
+| `ctx.defer(fn)` | Run `fn` once the response is handed to the server ([deferred work](doc/http-server.md#deferred-work)) |
 
 ### What an endpoint answers
 
@@ -231,9 +232,9 @@ expect(res.status).toBe(200);
 | Test utilities | `doc/testing.md` |
 | `bun test` without the CLI: `createTestApp` generates stale pages, the lock | `doc/testing.md` |
 | `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
-| `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI; a start without generated routes fails | `doc/dev.md` |
+| `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI | `doc/dev.md` |
 | `putnami-build`: the production executable and its image with Bun alone | `doc/build.md` |
-| Plugin and build-producer authoring: capability contributions, generated loaders, build hooks, the event trace convention | [doc/contributing/authoring.md](doc/contributing/authoring.md), in the repository |
+| Plugin and build-producer authoring: capabilities, loaders, build hooks | [doc/contributing/authoring.md](doc/contributing/authoring.md) |
 
 ## Maintained contract
 

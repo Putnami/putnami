@@ -140,5 +140,7 @@ function buildWsContextBase(ws: ServerWebSocket<WsDataType>): WsContextBase {
     domain: () => urlScanner.domain,
     path: () => urlScanner.path,
     query: () => urlScanner.query,
+    // Deferred work belongs to the upgrade request; its response is out, so the work starts at once.
+    defer: ws.data.context.defer,
   };
 }

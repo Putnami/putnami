@@ -100,6 +100,7 @@ function createHttpContext(): HttpRequestContext {
   const req = new Request('https://app.test/callback');
   return {
     body: async () => undefined,
+    defer: () => {},
     domain: () => 'https://app.test',
     headers: req.headers,
     host: () => 'app.test',

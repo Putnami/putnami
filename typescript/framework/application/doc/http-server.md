@@ -259,6 +259,7 @@ you need first.
 | `secured()` | `boolean` | Is HTTPS? |
 | `signal` | `AbortSignal` | Aborts when the request ends: its client left or it passed `requestTimeoutMs` |
 | `deadlineAt` | `number \| undefined` | Epoch milliseconds at which the request times out |
+| `defer(fn)` | `void` | Run `fn` once the response is handed to the server; see [Deferred work](#deferred-work) |
 
 ### Request timeout
 
@@ -277,6 +278,49 @@ request answers 408. A stop is the signal's own reason, an `AbortError`, a
 or as a `cause`, and a `ClientDeadlineError` when the request reached its
 deadline. Any other error is logged, recorded and passed to `onError` as it
 would be during the request, and the request still answers 408.
+
+### Deferred work
+
+`ctx.defer(fn)` hands work to run once the response is handed to the server: an audit record,
+a cache eviction, an outgoing call the client should not wait for. A
+middleware, an endpoint, and a page `loader()` or `action()` of
+`@putnami/web` all reach it on their context.
+
+```typescript
+httpPlugin.post('/orders', async (ctx) => {
+  const order = await ctx.body<{ id: string }>();
+  ctx.defer(async () => {
+    await fetch('https://audit.example.com/events', { method: 'POST', body: JSON.stringify(order) });
+  });
+  return { accepted: true };
+});
+```
+
+The tasks start once the response is handed to the server, one after the
+other in registration order, whatever the response's status. Each runs in the
+request's context, so `useLogger()` writes the request's trace and log
+context, and before the request's DI scope closes, so its request-scoped
+providers are still open. A task that throws or rejects is logged as
+`Deferred work failed` and the next one runs; the response is already sent
+and does not change. A task deferred while the tasks run joins them; one
+deferred once they ran, or once the response went out with nothing deferred
+(from a stream, a WebSocket handler or background work), starts at once; such a run
+opens a DI scope of its own and closes it after; the request's scope stays
+closed. `ctx.defer` keeps working
+once destructured.
+
+Deferred work is not bound to the request's end: the context it runs in
+(`useContext()`, what the database and the generated clients read) has a
+signal of its own that never aborts, and no deadline. A request that answered
+408 or lost its client still runs its deferred work to the end. The handler's
+own `ctx.signal`, captured in a closure, may have aborted by then: do not pass
+it to deferred work.
+
+A graceful stop waits for pending deferred work within the same drain deadline
+as in-flight requests (eight seconds), then logs `Deferred work abandoned at
+shutdown` once per abandoned run, in that run's context (its request's log
+context and trace). A request that defers nothing
+pays nothing for it.
 
 ## Response Handling
 
