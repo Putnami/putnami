@@ -68,6 +68,13 @@ EXTENSION_REF_PATTERN="^@[${LOWER_ALPHA}${DIGITS}][${LOWER_ALPHA}${DIGITS}._-]{0
 COMMAND_MAP_ENTRY_PATTERN="^([^${BLANKS}]+)[${BLANKS}]+([^${BLANKS}]+)\$"
 # The largest command map the installer reads, in bytes.
 COMMAND_MAP_MAX_BYTES=1048576
+# A user name account_home passes to eval: letters, digits, . _ and -, not
+# starting with -.
+USER_NAME_PATTERN="^[${LOWER_ALPHA}${UPPER_ALPHA}${DIGITS}._][${LOWER_ALPHA}${UPPER_ALPHA}${DIGITS}._-]*\$"
+
+# Set by main: true when $HOME is the home directory of the account that runs
+# the installer. See may_write.
+HOME_IS_ACCOUNT_HOME=false
 
 # Host and binary targets this script installs: the darwin|linux x amd64|arm64
 # part of the repository's First Public-Release Contract. Windows support is
@@ -550,7 +557,9 @@ verify_binary_stamp() {
 }
 
 # Normalize version selector:
-# - semver inputs become v-prefixed (1.2.3 -> v1.2.3)
+# - semver inputs lose a leading v (v1.2.3 -> 1.2.3): the registry serves an
+#   exact version under its bare name only, and `putnami upgrade` installs it
+#   as putnami-go-1.2.3
 # - channel/tag inputs are kept as-is (canary, dev, latest)
 normalize_tag() {
     local version="$1"
@@ -559,13 +568,9 @@ normalize_tag() {
         return 0
     fi
 
-    # Semver (optionally already prefixed with v)
+    # Semver (optionally prefixed with v)
     if [[ "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9._-]+)?$ ]]; then
-        if [[ "$version" == v* ]]; then
-            echo "$version"
-        else
-            echo "v${version}"
-        fi
+        echo "${version#v}"
         return 0
     fi
 
@@ -719,6 +724,37 @@ path_contains() {
     esac
 }
 
+# The home directory the user database gives the account that runs the
+# installer, or nothing when it cannot tell. Bash expands ~name from that
+# database, never from $HOME, so HOME=/tmp/side does not change the answer.
+account_home() {
+    local user=""
+    user="$(id -un 2>/dev/null)" || return 0
+    [[ "$user" =~ $USER_NAME_PATTERN ]] || return 0
+    local home=""
+    eval "home=~${user}"
+    [[ "$home" == "~"* ]] && return 0
+    printf '%s\n' "$home"
+}
+
+# An install into another HOME (HOME=/tmp/side bash install.sh) must leave the
+# account's own CLI, completions and startup files alone. So a path under $HOME
+# is always a candidate, and a path outside $HOME only when $HOME is the
+# account's home.
+may_write() {
+    case "$1" in
+        "${HOME%/}"/*) return 0 ;;
+    esac
+    [[ "$HOME_IS_ACCOUNT_HOME" == true ]]
+}
+
+# The .zshrc zsh reads: under $ZDOTDIR when it is set, else under $HOME.
+zshrc_path() {
+    local dir="${ZDOTDIR:-$HOME}"
+    may_write "${dir%/}/.zshrc" || dir="$HOME"
+    printf '%s\n' "${dir%/}/.zshrc"
+}
+
 # Append a block to a shell startup file exactly once, keyed on a marker the
 # block itself contains. The installer only ever appends: rewriting somebody's
 # dotfile in place makes a failed install cost them their configuration.
@@ -751,7 +787,7 @@ configure_shell_path() {
     local path_line=""
     case "$shell_name" in
         zsh)
-            profile="${ZDOTDIR:-$HOME}/.zshrc"
+            profile="$(zshrc_path)"
             path_line="export PATH=\"${install_dir}:\$PATH\""
             ;;
         bash)
@@ -796,6 +832,7 @@ link_into_path_dir() {
     local link_dir
     for link_dir in "${HOME}/.local/bin" "${HOME}/bin" "/usr/local/bin"; do
         path_contains "$link_dir" || continue
+        may_write "$link_dir" || continue
         # A neutral HOME commonly has ~/.local/bin on PATH before the directory
         # exists. Create only the two user-owned candidates; this is what makes
         # the curl-pipe install immediately discoverable in that same shell
@@ -889,10 +926,13 @@ install_shell_completions() {
         zsh)
             # oh-my-zsh's custom completions directory is already in fpath, and
             # so is any writable user directory zsh reported. Only the ~/.zfunc
-            # fallback needs a line in .zshrc.
+            # fallback needs a line in .zshrc. An oh-my-zsh directory that
+            # may_write refuses belongs to another HOME.
             if [[ -n "${ZSH:-}" && -d "${ZSH}" ]]; then
                 comp_dir="${ZSH_CUSTOM:-${ZSH}/custom}/completions"
-            else
+                may_write "$comp_dir" || comp_dir=""
+            fi
+            if [[ -z "$comp_dir" ]]; then
                 comp_dir="$(writable_user_fpath_dir)"
             fi
             if [[ -z "$comp_dir" ]]; then
@@ -934,7 +974,7 @@ install_shell_completions() {
     if [[ "$shell_name" == "zsh" ]]; then
         if [[ "$needs_fpath_line" == true ]]; then
             local fpath_line="fpath=(${comp_dir} \$fpath)"
-            append_once "${ZDOTDIR:-$HOME}/.zshrc" "$fpath_line" \
+            append_once "$(zshrc_path)" "$fpath_line" \
                 "${fpath_line}
 autoload -Uz compinit && compinit" || true
         fi
@@ -1520,6 +1560,14 @@ main() {
     fi
 
     echo ""
+
+    # finish_install writes links, completions and startup files. Outside $HOME
+    # it writes only when $HOME is the account's own (see may_write).
+    local own_home=""
+    own_home="$(account_home)"
+    if [[ -n "$own_home" && "$own_home" -ef "$HOME" ]]; then
+        HOME_IS_ACCOUNT_HOME=true
+    fi
 
     finish_install "${INSTALL_DIR}/${BINARY_NAME}"
 

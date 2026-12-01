@@ -83,6 +83,7 @@ type registryOptions struct {
 	statusCode int    // defaults to 200
 	commandMap string // body of /install-commands.txt; empty serves 404
 	tls        bool   // serve over https with the httptest certificate
+	channel    string // when set, a download for any other channel gets 404
 }
 
 func newRegistry(t *testing.T, opts registryOptions) *httptest.Server {
@@ -109,6 +110,10 @@ func newRegistry(t *testing.T, opts registryOptions) *httptest.Server {
 		// can only come from the caller.
 		if r.URL.Query().Get("plain") == "1" {
 			_, _ = w.Write(opts.body)
+			return
+		}
+		if opts.channel != "" && r.URL.Query().Get("channel") != opts.channel {
+			http.NotFound(w, r)
 			return
 		}
 		if opts.integrity != "" {
@@ -1083,18 +1088,64 @@ func TestInstallHonorsVariantAndExactVersion(t *testing.T) {
 	}
 
 	binDir := filepath.Join(e.home, ".putnami", "bin")
-	// normalize_tag v-prefixes a bare semver, matching `putnami cli use`.
-	if _, err := os.Stat(filepath.Join(binDir, "putnami-ts-v1.2.3")); err != nil {
+	// The binary carries the bare version, as `putnami upgrade` names it.
+	if _, err := os.Stat(filepath.Join(binDir, "putnami-ts-1.2.3")); err != nil {
 		t.Fatalf("versioned binary was not installed: %v\n%s", err, res.output)
 	}
 	target, err := os.Readlink(filepath.Join(binDir, "putnami"))
 	if err != nil {
 		t.Fatalf("active symlink was not created: %v\n%s", err, res.output)
 	}
-	if target != "putnami-ts-v1.2.3" {
-		t.Fatalf("active symlink = %q, want a relative putnami-ts-v1.2.3", target)
+	if target != "putnami-ts-1.2.3" {
+		t.Fatalf("active symlink = %q, want a relative putnami-ts-1.2.3", target)
 	}
 	e.assertNeverEscalated(t)
+}
+
+// The registry serves an exact version under its bare name only: channel=0.5.0
+// answers 200 and channel=v0.5.0 answers 404. So the installer sends the bare
+// name for a version given with or without its v, a release or a canary build.
+func TestInstallSendsAnExactVersionWithoutItsV(t *testing.T) {
+	requireBash(t)
+	for _, tc := range []struct {
+		name    string
+		version string
+		flag    bool // pass --version instead of PUTNAMI_VERSION
+		want    string
+	}{
+		{"release from the environment", "0.5.0", false, "0.5.0"},
+		{"release with a v from the environment", "v0.5.0", false, "0.5.0"},
+		{"release with a v from the flag", "v0.5.0", true, "0.5.0"},
+		{"canary from the environment", "0.6.0-20261201103630-ac54d4ab", false, "0.6.0-20261201103630-ac54d4ab"},
+		{"canary with a v from the flag", "v0.6.0-20261201103630-ac54d4ab", true, "0.6.0-20261201103630-ac54d4ab"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := stubCLI(tc.want)
+			server := newRegistry(t, registryOptions{
+				body:      body,
+				integrity: "sha256:" + sha256Hex(body),
+				resolved:  tc.want,
+				channel:   tc.want,
+			})
+			e := newEnv(t).set("PUTNAMI_REGISTRY_URL", server.URL)
+
+			var res result
+			if tc.flag {
+				res = e.run(t, "--version", tc.version)
+			} else {
+				e.set("PUTNAMI_VERSION", tc.version)
+				res = e.run(t)
+			}
+			if res.exitCode != 0 {
+				t.Fatalf("install of %s failed (exit %d):\n%s", tc.version, res.exitCode, res.output)
+			}
+			binary := filepath.Join(e.home, ".putnami", "bin", "putnami-go-"+tc.want)
+			if _, err := os.Stat(binary); err != nil {
+				t.Fatalf("%s was not installed: %v\n%s", binary, err, res.output)
+			}
+			e.assertNeverEscalated(t)
+		})
+	}
 }
 
 // Without a SHA-256 tool the installer cannot compare anything, so it refuses
@@ -1451,4 +1502,86 @@ func TestInstallKeepsWorkingCompletionsWhenRegenerationFails(t *testing.T) {
 	if string(got) != working {
 		t.Fatalf("a failed regeneration replaced working completions with %q\n%s", got, res.output)
 	}
+}
+
+// An install into another HOME (HOME=/tmp/side bash install.sh) leaves the
+// account's own files alone. oh-my-zsh exports ZSH, and a shell can export
+// ZSH_CUSTOM and ZDOTDIR: each names a directory outside the HOME the install
+// goes into, so the installer writes its completion and its .zshrc lines under
+// that HOME. A test HOME is never the account's home, so every run here is
+// such an install.
+func TestInstallIntoAnotherHomeWritesNothingOutsideIt(t *testing.T) {
+	requireBash(t)
+	server, _ := defaultRegistry(t)
+
+	for _, withCustom := range []bool{false, true} {
+		name := "ZSH"
+		if withCustom {
+			name = "ZSH_CUSTOM"
+		}
+		t.Run(name, func(t *testing.T) {
+			outside := t.TempDir()
+			omz := filepath.Join(outside, "oh-my-zsh")
+			custom := filepath.Join(outside, "custom")
+			zdotdir := filepath.Join(outside, "zdotdir")
+			for _, dir := range []string{omz, custom, zdotdir} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e := newEnv(t).
+				set("PUTNAMI_REGISTRY_URL", server.URL).
+				set("SHELL", "/bin/zsh").
+				set("ZSH", omz).
+				set("ZDOTDIR", zdotdir)
+			if withCustom {
+				e.set("ZSH_CUSTOM", custom)
+			}
+			before := listTree(t, outside)
+
+			res := e.run(t)
+			if res.exitCode != 0 {
+				t.Fatalf("install failed (exit %d):\n%s", res.exitCode, res.output)
+			}
+
+			if after := listTree(t, outside); !slices.Equal(before, after) {
+				t.Fatalf("an install into %s wrote outside it:\nbefore %q\nafter  %q\n%s", e.home, before, after, res.output)
+			}
+			completion := filepath.Join(e.home, ".zfunc", "_putnami")
+			if _, err := os.Stat(completion); err != nil {
+				t.Fatalf("completion was not written under HOME: %v\n%s", err, res.output)
+			}
+			zshrc, err := os.ReadFile(filepath.Join(e.home, ".zshrc"))
+			if err != nil {
+				t.Fatalf(".zshrc was not written under HOME: %v\n%s", err, res.output)
+			}
+			for _, line := range []string{
+				"export PATH=\"" + filepath.Join(e.home, ".putnami", "bin") + ":$PATH\"",
+				"fpath=(" + filepath.Join(e.home, ".zfunc") + " $fpath)",
+			} {
+				if !strings.Contains(string(zshrc), line) {
+					t.Fatalf(".zshrc does not hold %q:\n%s\n%s", line, zshrc, res.output)
+				}
+			}
+			e.assertNeverEscalated(t)
+		})
+	}
+}
+
+// listTree names every file and directory under root, sorted.
+func listTree(t *testing.T, root string) []string {
+	t.Helper()
+	var paths []string
+	err := filepath.Walk(root, func(path string, _ os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		paths = append(paths, path)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(paths)
+	return paths
 }

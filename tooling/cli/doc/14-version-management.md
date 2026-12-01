@@ -590,7 +590,7 @@ version, and how it relates to the layouts above:
 # Install the newest stable Go variant into the versioned ~/.putnami/bin layout
 curl -fsSL https://putnami.dev/install.sh | bash
 
-# Install a specific variant and version (a bare semver is v-prefixed)
+# Install a specific variant and version (installs putnami-go-1.2.0; v1.2.0 does the same)
 curl -fsSL https://putnami.dev/install.sh | bash -s -- --variant go --version 1.2.0
 
 # Install under the plain name in a directory you manage yourself

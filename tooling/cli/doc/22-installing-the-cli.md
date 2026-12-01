@@ -424,7 +424,7 @@ Every flag has an environment equivalent. The flag wins.
 
 | Flag | Environment | Default | What it does |
 |---|---|---|---|
-| `--version <tag>` | `PUTNAMI_VERSION` | `latest` | Channel (`latest`, `stable`, `canary`, a branch) or exact version. A bare semver is `v`-prefixed, matching `putnami cli use`. |
+| `--version <tag>` | `PUTNAMI_VERSION` | `latest` | Channel (`latest`, `stable`, `canary`, a branch) or exact version. A leading `v` is dropped (`v1.2.3` installs `1.2.3`): the registry names an exact version without it, and the binary is `putnami-<variant>-1.2.3`, as `putnami upgrade` names it. |
 | `--install-dir <dir>` | `PUTNAMI_INSTALL_DIR` | `~/.putnami/bin` | Install under the plain name `putnami` in this directory instead of the versioned layout. |
 | `--variant <go\|ts>` | `PUTNAMI_VARIANT` | `go` | Names the binary `putnami-<variant>-<version>` in the versioned layout. |
 | `--download-url <url>` | `PUTNAMI_DOWNLOAD_URL` | — | Fetch an explicit asset URL instead of resolving a channel. Requires `--sha256` unless the URL advertises a digest. |
@@ -528,6 +528,16 @@ the CLI works without them.
 
 Only the `~/.zfunc` fallback needs a line in `.zshrc`, and it is appended with
 its own `compinit` rather than inserted before yours.
+
+### An install into another `HOME`
+
+`HOME=/tmp/side bash install.sh` installs into `/tmp/side` and writes no file
+outside it, so the CLI, completion and startup files of your own home stay as
+they are. The installer compares `HOME` with the home directory of your account.
+When they differ, it skips `/usr/local/bin`, an oh-my-zsh directory
+(`$ZSH_CUSTOM`, `$ZSH/custom`) and a `$ZDOTDIR` outside that `HOME`. The zsh
+completion then goes to `~/.zfunc/_putnami` and the startup lines to `~/.zshrc`,
+both under that `HOME`. With your own `HOME`, nothing changes.
 
 ## Windows is suspended
 
