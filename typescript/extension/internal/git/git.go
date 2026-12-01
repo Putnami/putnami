@@ -3,13 +3,16 @@ package git
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"go.putnami.dev/sdk/extension/exec"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/typescript/extension/internal/errs"
 )
 
@@ -92,8 +95,9 @@ func GetVersionInfo(workspaceRoot string) (*VersionInfo, error) {
 	return info, nil
 }
 
-// NoCommitSuffix is the suffix of a version read in a repository before its
-// first commit. The Go extension falls back to the same word.
+// NoCommitSuffix is the suffix of a version git has no commit for: a
+// repository before its first commit, a directory outside every repository,
+// or a host with no git program. The Go extension falls back to the same word.
 const NoCommitSuffix = "nogit"
 
 // HasCommit reports whether HEAD in workspaceRoot names a commit. It answers
@@ -146,10 +150,13 @@ func BoundRevision() string {
 }
 
 // GetImageVersionInfo is GetVersionInfo for an image, whose version is
-// advisory: its identity is the content hash. Where HEAD names no commit yet
+// advisory: its identity is the content hash. Where git has no commit to give
 // and no SourceRevisionEnv binds one, it answers the NoCommitSuffix instead of
-// failing, so a fresh workspace packages an image. Any other git failure is
-// an error, as in GetVersionInfo.
+// failing, so the image packages: before the first commit, outside every
+// repository (a source archive, a copy without .git), and with no git
+// program, as the Go extension does. Any other git failure, such as an
+// untrusted or broken repository, is an error, as in GetVersionInfo: the
+// workspace has a commit that git cannot read, and nogit would hide it.
 func GetImageVersionInfo(workspaceRoot string) (*VersionInfo, error) {
 	info, err := GetVersionInfo(workspaceRoot)
 	if err == nil {
@@ -158,10 +165,44 @@ func GetImageVersionInfo(workspaceRoot string) (*VersionInfo, error) {
 	if BoundRevision() != "" {
 		return nil, err
 	}
-	if committed, commitErr := HasCommit(workspaceRoot); commitErr != nil || committed {
-		return nil, err
+	if !noRepository(workspaceRoot) {
+		if committed, commitErr := HasCommit(workspaceRoot); commitErr != nil || committed {
+			return nil, err
+		}
 	}
 	return &VersionInfo{SHA: NoCommitSuffix, Suffix: NoCommitSuffix}, nil
+}
+
+// noRepository reports whether git has no repository to read for dir: no git
+// program is on PATH, or dir is outside every repository. gitread.Unmanaged
+// answers both, the rule the CLI applies too. Git also calls a .git whose HEAD
+// it cannot read "not a git repository", so a .git in dir or above it, or a
+// GIT_DIR, means a broken repository instead.
+func noRepository(dir string) bool {
+	var unmanaged *gitread.UnmanagedError
+	if !errors.As(gitread.Unmanaged(dir), &unmanaged) {
+		return false
+	}
+	if errors.Is(unmanaged, gitread.ErrNoProgram) {
+		return true
+	}
+	if os.Getenv("GIT_DIR") != "" {
+		return false
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(abs, ".git")); err == nil {
+			return false
+		}
+		parent := filepath.Dir(abs)
+		if parent == abs {
+			return true
+		}
+		abs = parent
+	}
 }
 
 // boundCommit answers the short SHA and committer time the suffix is built

@@ -1183,6 +1183,7 @@
             "kind": "acceptance",
             "checks": [
               "an-image-packages-before-the-first-commit",
+              "an-image-packages-outside-a-repository",
               "the-image-runs-the-executable-compiled-for-the-platform",
               "a-docker-tag-with-a-repository-is-the-whole-reference",
               "the-image-port-is-the-project-port"

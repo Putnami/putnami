@@ -403,8 +403,61 @@ func TestGetImageVersionInfo_ABrokenRepositoryStillFails(t *testing.T) {
 	if _, err := GetImageVersionInfo(dir); err == nil {
 		t.Fatal("GetImageVersionInfo() succeeded on a repository with an unreadable HEAD, want the git failure")
 	}
+	// Git calls that .git "not a git repository" too: a workspace below it is
+	// still in a broken repository, not outside every repository.
+	sub := filepath.Join(dir, "workspace")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GetImageVersionInfo(sub); err == nil {
+		t.Fatal("GetImageVersionInfo() succeeded below a repository with an unreadable HEAD, want the git failure")
+	}
+}
+
+// A workspace with no .git above it, such as a source archive, has no commit
+// to give: the image takes the nogit suffix, as the Go extension's does.
+func TestGetImageVersionInfo_OutsideARepositoryTakesTheNoCommitSuffix(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	t.Setenv(SourceRevisionEnv, "")
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "file.txt"), []byte("hello"), 0o644)
+
+	if _, err := GetVersionInfo(dir); err == nil {
+		t.Fatal("GetVersionInfo succeeded outside a repository; the fallback is not exercised")
+	}
+	info, err := GetImageVersionInfo(dir)
+	if err != nil {
+		t.Fatalf("GetImageVersionInfo() error = %v, want the no-commit fallback", err)
+	}
+	if info.Suffix != NoCommitSuffix || info.SHA != NoCommitSuffix {
+		t.Errorf("GetImageVersionInfo() = %+v, want suffix and SHA %q", info, NoCommitSuffix)
+	}
+}
+
+// With no git program on PATH, git has no commit to give either.
+func TestGetImageVersionInfo_WithNoGitProgramTakesTheNoCommitSuffix(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	t.Setenv(SourceRevisionEnv, "")
+	dir := initTestRepo(t)
+	t.Setenv("PATH", t.TempDir())
+
+	info, err := GetImageVersionInfo(dir)
+	if err != nil {
+		t.Fatalf("GetImageVersionInfo() error = %v, want the no-commit fallback", err)
+	}
+	if info.Suffix != NoCommitSuffix {
+		t.Errorf("GetImageVersionInfo().Suffix = %q, want %q", info.Suffix, NoCommitSuffix)
+	}
+}
+
+// A publication bound to a commit must read that commit: outside a repository
+// the git failure stays an error, even with the commit time given.
+func TestGetImageVersionInfo_ABoundRevisionOutsideARepositoryStillFails(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "image-on-a-fresh-workspace", "an-image-packages-outside-a-repository")
+	t.Setenv(SourceRevisionEnv, strings.Repeat("a", 40))
+	t.Setenv(SourceCommitTimeEnv, "1700000000")
 	if _, err := GetImageVersionInfo(t.TempDir()); err == nil {
-		t.Fatal("GetImageVersionInfo() succeeded outside a repository, want the git failure")
+		t.Fatal("GetImageVersionInfo() succeeded outside a repository with a bound revision, want the git failure")
 	}
 }
 

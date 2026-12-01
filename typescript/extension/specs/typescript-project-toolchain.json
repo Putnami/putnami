@@ -326,7 +326,7 @@
     },
     {
       "id": "image-on-a-fresh-workspace",
-      "text": "package --docker gives a runnable image on a fresh workspace: before the first commit its advisory version ends in nogit, other git failures still fail; it runs the executable compiled for --platform, a missing one fails naming the platform and paths searched; a --docker-tag holding ':' or '/' is the whole reference; PORT is --port or options.package.port, else putnami.port of conf/.env.production.yaml then conf/.env.yaml, else options.serve.port, else 3000."
+      "text": "package --docker gives a runnable image on a fresh workspace: with no commit, no repository or no git its advisory version ends in nogit, but a bound revision or an unreadable repository fails; it runs the executable compiled for --platform, a missing one fails naming the platform and paths searched; a --docker-tag holding ':' or '/' is the whole reference; PORT is --port or options.package.port, else putnami.port of conf/.env.production.yaml then conf/.env.yaml, else options.serve.port, else 3000."
     },
     {
       "id": "tsc-compiler-choice",

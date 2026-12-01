@@ -113,7 +113,8 @@ func runPackageDocker(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (st
 	} else {
 		// As with package-npm, surface a git failure instead of discarding it so
 		// the image version is never derived from silently-missing metadata;
-		// only a checkout with no commit yet takes the no-commit suffix.
+		// only a workspace git has no commit for (none yet, no repository, no
+		// git program) takes the no-commit suffix.
 		var err error
 		versionInfo, err = git.GetImageVersionInfo(ctx.WorkspaceRoot)
 		if err != nil {

@@ -55,9 +55,13 @@ A value that is not an integer between 1 and 65535 is skipped.
 `http()` listens on `PORT` unless the code passes a `port` option, so leave
 that option out.
 
-A repository with no commit yet packages an image too: its advisory version
-ends in `nogit`, as the image's identity is its content hash. Any other git
-failure, such as a directory outside a repository, stops the docker channel.
+A workspace with no commit packages an image too: its advisory version ends in
+`nogit`, as the image's identity is its content hash. This covers a repository
+before its first commit, a directory outside every repository (a source
+archive, a CI copy without `.git`), and a host with no git program, as on Go.
+With `PUTNAMI_SOURCE_REVISION` set, a git failure stops the docker channel. So
+does an untrusted or broken repository, because it has a commit git cannot
+read.
 
 ### Common Patterns
 
