@@ -1,6 +1,7 @@
 # ADR 0005 — A request pays only for the per-request work it uses
 
-- **Status**: accepted
+- **Status**: accepted; the request deadline is amended by
+  [ADR 0006](0006-a-request-context-follows-its-parent-by-polling.md)
 - **Scope**: `go.putnami.dev/http` (`go/framework/http`), `go.putnami.dev/inject`
 
 ## Context
