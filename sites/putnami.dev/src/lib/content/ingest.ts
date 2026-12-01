@@ -5,8 +5,8 @@
  * CI/CD cycle: fetch by digest → verify (the exact contract checks the baked
  * pipeline enforces, reused from `verify.ts`) → materialize a complete docs
  * tree (baked content + the bundle's mounts, bundle wins per mount) into a
- * per-digest version directory → rebuild the search index → finalize on disk
- * with an atomic rename → flip the in-memory active pointer.
+ * version directory keyed by all of its sources → rebuild the search index →
+ * finalize on disk with an atomic rename → flip the in-memory active pointer.
  *
  * Trust model: unlike generate-time materialization (pinned by the committed
  * lock digest), the runtime target digest comes from the registry's channel
@@ -20,14 +20,14 @@
  * (overlay or baked) keeps serving. Markdown is NOT pre-rendered here — the
  * docs loader's `renderMarkdown()` fallback renders overlay pages on demand.
  */
-import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { revalidateTag } from '@putnami/web';
 import { fileExists } from '@putnami/utils';
 import { invalidateNavCache } from '../docs/navigation.server';
 import { buildSearchIndex } from '../search/build-index';
 import type { LockBundle } from './lock';
-import { activeContentDigest, overlayVersionsDir, setActive } from './overlay';
+import { activeContentDigest, OVERLAY_SCOPE_ROOT_FILE, overlayVersionsDir, setActive } from './overlay';
 import { fetchBundleBlobFromRegistry } from './registry';
 import { type Diagnostic, validDigest } from './sitecontent';
 import { sha256Hex, type VerifiedBundle, verifyBundleArchive } from './verify';
@@ -68,7 +68,10 @@ export interface IngestOptions {
   bakedMounts?: string[];
   /** Max accepted blob size — tmpfs/memory footprint guard. */
   sizeCapBytes: number;
-  /** Version-directory location; defaults to {@link overlayVersionsDir}. */
+  /**
+   * Version-directory location; defaults to {@link overlayVersionsDir}. Each
+   * version lands at {@link overlayVersionDir} beneath it.
+   */
   versionsDir?: string;
   /** Blob fetcher; defaults to the put-registry fetch-by-digest client. */
   fetchBlob?: BlobFetch;
@@ -97,6 +100,75 @@ const VERSION_COMPLETE_MARKER = '.complete';
  */
 function isVersionComplete(versionDir: string): boolean {
   return fileExists(join(versionDir, VERSION_COMPLETE_MARKER));
+}
+
+const textBytes = (text: string) => new TextEncoder().encode(text);
+
+/**
+ * Layout of a materialized version. Part of the version key, so a change to
+ * how versions are materialized (the search index, the mount clearing) never
+ * reuses a version the previous code built. Bump it with such a change.
+ */
+const VERSION_FORMAT = 1;
+
+/**
+ * Digest of a baked docs tree: every file's relative path and content, and
+ * every symbolic link's target (the copy keeps links as links), in sorted
+ * order. An absent root digests as the empty tree.
+ */
+function treeDigest(root: string): string {
+  const lines: string[] = [];
+  const walk = (dir: string, prefix: string) => {
+    let entries: { name: string; isDirectory(): boolean; isFile(): boolean; isSymbolicLink(): boolean }[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const path = join(dir, entry.name);
+      const rel = `${prefix}${entry.name}`;
+      if (entry.isDirectory()) walk(path, `${rel}/`);
+      else if (entry.isFile()) lines.push(`${rel}\0${sha256Hex(readFileSync(path))}`);
+      else if (entry.isSymbolicLink()) lines.push(`${rel}\0->${readlinkSync(path)}`);
+    }
+  };
+  walk(root, '');
+  return sha256Hex(textBytes(lines.join('\n')));
+}
+
+/**
+ * Where the overlay version built from these sources lives.
+ *
+ * A version copies the baked docs root and clears the baked mounts before it
+ * writes the bundle, so the bundle digest alone does not identify it: two
+ * servers with different baked trees, or one server rebuilt after a docs edit,
+ * would share a version and serve another tree's baked pages. The directory
+ * name therefore covers all three sources: the bundle digest, the baked tree's
+ * content and the baked mounts, plus the {@link VERSION_FORMAT}.
+ *
+ * Versions are also grouped per baked docs root (by its resolved path), so the
+ * garbage collection of one server never removes the active version of
+ * another server on the same machine. Reading the baked tree may throw.
+ */
+export function overlayVersionDir(
+  versionsDir: string,
+  digest: string,
+  bakedDocsRoot: string,
+  bakedMounts: string[] = [],
+): string {
+  const scope = sha256Hex(textBytes(resolve(bakedDocsRoot))).slice(0, 16);
+  const id = sha256Hex(
+    textBytes(
+      JSON.stringify({
+        format: VERSION_FORMAT,
+        bundle: digest,
+        baked: treeDigest(bakedDocsRoot),
+        mounts: [...bakedMounts].sort(),
+      }),
+    ),
+  );
+  return join(versionsDir, scope, id);
 }
 
 function formatDiagnostics(diags: Diagnostic[]): string {
@@ -234,9 +306,18 @@ export async function ingestBundle(options: IngestOptions): Promise<IngestOutcom
   }
 
   const versionsDir = options.versionsDir ?? overlayVersionsDir();
-  const versionDir = join(versionsDir, digest);
+  let versionDir: string;
+  try {
+    versionDir = overlayVersionDir(versionsDir, digest, bakedDocsRoot, options.bakedMounts ?? []);
+    // The scope names its baked docs root, so another server's collection can
+    // tell when that root is gone and the scope is abandoned.
+    mkdirSync(dirname(versionDir), { recursive: true });
+    writeFileSync(join(dirname(versionDir), OVERLAY_SCOPE_ROOT_FILE), resolve(bakedDocsRoot));
+  } catch (error) {
+    return rejected('fetch-failed', `materialization failed: ${(error as Error).message}`);
+  }
   if (!isVersionComplete(versionDir)) {
-    const staging = join(versionsDir, `.staging-${digest}`);
+    const staging = join(dirname(versionDir), `.staging-${basename(versionDir)}`);
     try {
       rmSync(staging, { recursive: true, force: true });
       mkdirSync(staging, { recursive: true });
@@ -256,7 +337,7 @@ export async function ingestBundle(options: IngestOptions): Promise<IngestOutcom
       if (!isVersionComplete(versionDir)) {
         return rejected('fetch-failed', `materialization failed: ${(error as Error).message}`);
       }
-      // A concurrent writer finalized the same digest first — content-addressed
+      // A concurrent writer finalized the same version first — content-addressed
       // dirs are interchangeable, adopt theirs (first-writer-wins).
     }
   }

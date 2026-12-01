@@ -208,7 +208,7 @@ class ContentOverlayPlugin implements Plugin {
     const active = getActiveDocsRoot(bakedDocsRoot);
     const candidates: string[] = [];
     if (active !== bakedDocsRoot) {
-      // Version layout: <versionsDir>/<digest>/{docs,search/index.json}.
+      // Version layout: <versionsDir>/<scope>/<version>/{docs,search/index.json}.
       candidates.push(joinPath(active, '..', 'search', 'index.json'));
     }
     candidates.push(joinPath(projectRoot, '.gen', 'public', 'search', 'index.json'));

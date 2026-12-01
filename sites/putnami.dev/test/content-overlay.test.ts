@@ -11,12 +11,21 @@
  * with `bundle.json` at the root, addressed by one sha256 digest.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileExists } from '@putnami/utils';
 import { authorizeRefresh, type RefreshTokenVerifier } from '../src/plugins/content-overlay.plugin';
-import { ingestBundle } from '../src/lib/content/ingest';
+import { ingestBundle, overlayVersionDir } from '../src/lib/content/ingest';
 import type { LockBundle } from '../src/lib/content/lock';
 import { forceCheckAndConverge, maybeCheckAndConverge, resetConvergeStateForTest } from '../src/lib/content/newness';
 import { activeContentDigest, getActiveDocsRoot, resetOverlayForTest, setActive } from '../src/lib/content/overlay';
@@ -128,13 +137,13 @@ describe('ingest pipeline', () => {
     expect(swaps).toBe(1); // post-swap invalidation was awaited
 
     const active = getActiveDocsRoot(baked);
-    expect(active).toBe(join(versionsDir, digest, 'docs'));
+    expect(active).toBe(join(overlayVersionDir(versionsDir, digest, baked), 'docs'));
     // Baked-only doc is preserved (union), bundle-owned docs are present.
     expect(existsSync(join(active, '01-intro.md'))).toBe(true);
     expect(existsSync(join(active, '99-cloud/index.md'))).toBe(true);
     expect(existsSync(join(active, '99-cloud/guides/start.md'))).toBe(true);
     // The search index was rebuilt over the unioned tree, beside docs/.
-    expect(existsSync(join(versionsDir, digest, 'search', 'index.json'))).toBe(true);
+    expect(existsSync(join(overlayVersionDir(versionsDir, digest, baked), 'search', 'index.json'))).toBe(true);
   });
 
   it('runs the default post-swap invalidation without throwing (nav cache + revalidateTag)', async () => {
@@ -269,22 +278,24 @@ describe('ingest pipeline', () => {
     const blob = blobFor(CLOUD_FILES);
     const digest = sha256Hex(blob);
     const versionsDir = mkTmp('versions');
+    const baked = bakedRootWithIntro();
     await ingestBundle({
       bundle: IDENTITY,
       digest,
-      bakedDocsRoot: bakedRootWithIntro(),
+      bakedDocsRoot: baked,
       sizeCapBytes: SIZE_CAP,
       versionsDir,
       fetchBlob: async () => blob,
       log: () => {},
     });
-    const entries = readdirSync(versionsDir);
-    expect(entries).toContain(digest);
+    const versionDir = overlayVersionDir(versionsDir, digest, baked);
+    const entries = readdirSync(dirname(versionDir));
+    expect(entries).toContain(basename(versionDir));
     expect(entries.some((e) => e.startsWith('.staging-'))).toBe(false);
     // The finalized dir is complete (docs + search) — the pointer only flips
     // after the rename, so a reader never observes a partial version.
-    expect(existsSync(join(versionsDir, digest, 'docs'))).toBe(true);
-    expect(existsSync(join(versionsDir, digest, 'search', 'index.json'))).toBe(true);
+    expect(existsSync(join(versionDir, 'docs'))).toBe(true);
+    expect(existsSync(join(versionDir, 'search', 'index.json'))).toBe(true);
   });
 
   it('re-materializes a version an OS temp reaper emptied instead of adopting the skeleton', async () => {
@@ -305,7 +316,7 @@ describe('ingest pipeline', () => {
       });
 
     expect((await converge()).outcome).toBe('updated');
-    const versionDir = join(versionsDir, digest);
+    const versionDir = overlayVersionDir(versionsDir, digest, baked);
 
     // Versions live under the OS temp dir, whose reaper deletes FILES past its
     // retention and leaves the directory tree standing.
@@ -332,8 +343,9 @@ describe('ingest pipeline', () => {
     const versionsDir = mkTmp('versions');
     // Finalized by an older build: populated, but carrying no completeness proof.
     // The rename also has to survive a NON-EMPTY target (rename(2) refuses one).
-    mkdirSync(join(versionsDir, digest, 'docs'), { recursive: true });
-    writeFileSync(join(versionsDir, digest, 'docs', 'stale.md'), '# stale\n');
+    const versionDir = overlayVersionDir(versionsDir, digest, baked);
+    mkdirSync(join(versionDir, 'docs'), { recursive: true });
+    writeFileSync(join(versionDir, 'docs', 'stale.md'), '# stale\n');
 
     const outcome = await ingestBundle({
       bundle: IDENTITY,
@@ -350,6 +362,82 @@ describe('ingest pipeline', () => {
     const active = getActiveDocsRoot(baked);
     expect(existsSync(join(active, '99-cloud/index.md'))).toBe(true);
     expect(existsSync(join(active, 'stale.md'))).toBe(false); // replaced wholesale, never merged
+  });
+
+  it('never serves a version built from another baked docs tree (two worktrees, one machine)', async () => {
+    const blob = blobFor(CLOUD_FILES);
+    const digest = sha256Hex(blob);
+    // Both servers share the machine's versions directory, as under the OS temp dir.
+    const versionsDir = mkTmp('versions');
+    const worktreeA = bakedRootWithIntro();
+    const worktreeB = mkTmp('baked');
+    writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nworktree B intro\n');
+    const converge = (baked: string) =>
+      ingestBundle({
+        bundle: IDENTITY,
+        digest,
+        bakedDocsRoot: baked,
+        sizeCapBytes: SIZE_CAP,
+        versionsDir,
+        fetchBlob: async () => blob,
+        onSwap: async () => {},
+        log: () => {},
+      });
+
+    // Server A activates the overlay first.
+    expect((await converge(worktreeA)).outcome).toBe('updated');
+    const activeA = getActiveDocsRoot(worktreeA);
+
+    // Server B, a separate process with another baked tree, converges to the same bundle.
+    resetOverlayForTest();
+    expect((await converge(worktreeB)).outcome).toBe('updated');
+    const activeB = getActiveDocsRoot(worktreeB);
+    expect(activeB).not.toBe(activeA);
+    expect(readFileSync(join(activeB, '01-intro.md'), 'utf8')).toBe('# Intro\nworktree B intro\n');
+    // B's activation leaves A's version alone: A keeps serving its own pages.
+    expect(readFileSync(join(activeA, '01-intro.md'), 'utf8')).toBe('# Intro\nbaked intro\n');
+
+    // A rebuild of worktree B after a docs edit does not reuse its previous version.
+    writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nedited intro\n');
+    resetOverlayForTest();
+    expect((await converge(worktreeB)).outcome).toBe('updated');
+    const rebuilt = getActiveDocsRoot(worktreeB);
+    expect(readFileSync(join(rebuilt, '01-intro.md'), 'utf8')).toBe('# Intro\nedited intro\n');
+    expect(existsSync(activeB)).toBe(false); // the superseded version is collected
+  });
+
+  it('collects the scope of a removed worktree, and keys a version by the baked mounts', async () => {
+    const blob = blobFor(CLOUD_FILES);
+    const digest = sha256Hex(blob);
+    const versionsDir = mkTmp('versions');
+    const worktreeA = bakedRootWithIntro();
+    const worktreeB = bakedRootWithIntro();
+    const converge = (baked: string, bakedMounts: string[] = []) =>
+      ingestBundle({
+        bundle: IDENTITY,
+        digest,
+        bakedDocsRoot: baked,
+        bakedMounts,
+        sizeCapBytes: SIZE_CAP,
+        versionsDir,
+        fetchBlob: async () => blob,
+        onSwap: async () => {},
+        log: () => {},
+      });
+
+    expect((await converge(worktreeA)).outcome).toBe('updated');
+    const scopeA = dirname(overlayVersionDir(versionsDir, digest, worktreeA));
+    // Same tree content, other baked mounts: another version.
+    expect(overlayVersionDir(versionsDir, digest, worktreeA, ['/docs/99-cloud'])).not.toBe(
+      overlayVersionDir(versionsDir, digest, worktreeA),
+    );
+
+    // Worktree A is removed; server B's next activation collects A's scope.
+    rmSync(worktreeA, { recursive: true, force: true });
+    resetOverlayForTest();
+    expect((await converge(worktreeB, ['/docs/99-cloud'])).outcome).toBe('updated');
+    expect(existsSync(scopeA)).toBe(false);
+    expect(existsSync(join(overlayVersionDir(versionsDir, digest, worktreeB, ['/docs/99-cloud']), 'docs'))).toBe(true);
   });
 });
 
@@ -379,8 +467,8 @@ describe('empty-overlay degradation', () => {
     // the case the ingest-side marker cannot catch.
     const versionsDir = mkTmp('versions');
     const digest = 'a'.repeat(64);
-    mkdirSync(join(versionsDir, digest, 'docs'), { recursive: true });
-    setActive(join(versionsDir, digest, 'docs'), digest);
+    mkdirSync(join(versionsDir, 'scope', digest, 'docs'), { recursive: true });
+    setActive(join(versionsDir, 'scope', digest, 'docs'), digest);
     invalidateNavCache();
     expect(getActiveDocsRoot(baked)).not.toBe(baked);
 

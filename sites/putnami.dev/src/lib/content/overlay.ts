@@ -9,8 +9,8 @@
  * shared state, no cross-instance coordination.
  *
  * Atomicity model:
- * - ON DISK, a version is materialized entirely into a `.staging-<digest>`
- *   sibling, marked complete, and then `rename(2)`d to `versions/<digest>`.
+ * - ON DISK, a version is materialized entirely into a `.staging-<version>`
+ *   sibling, marked complete, and then `rename(2)`d to its final path.
  *   The MARKER is the completeness proof, not the directory: these live under
  *   the OS temp dir, whose reaper deletes files past its retention and leaves
  *   the directory tree standing, so a bare directory proves nothing.
@@ -19,25 +19,36 @@
  *   one, never a half-materialized directory. A version emptied AFTER it was
  *   activated is caught on the read side — see {@link deactivateOverlay}.
  */
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 let activeDocsRoot: string | null = null;
 let activeDigest: string | null = null;
 
 /**
- * Machine-local directory holding finalized overlay versions, one directory
- * per bundle digest. Lives under the OS temp dir: overlay state is a cache of
- * registry content, losing it on restart just means serving baked content
- * until the next newness check converges again.
+ * File in each scope directory that names the baked docs root the scope
+ * belongs to. A scope whose root no longer exists (a removed worktree) is
+ * collected by any other server's activation.
+ */
+export const OVERLAY_SCOPE_ROOT_FILE = '.root';
+
+/**
+ * Machine-local directory holding finalized overlay versions: one scope
+ * directory per baked docs root and, beneath it, one directory per set of
+ * sources a version is built from (see `overlayVersionDir` in ingest.ts). It
+ * is not the `versions` directory of the earlier per-digest layout, so a
+ * server still running that layout never collects these versions. Lives
+ * under the OS temp dir: overlay state is a cache of registry content, losing
+ * it on restart just means serving baked content until the next newness
+ * check converges again.
  *
  * That reasoning covers a TOTAL loss. It does not cover the PARTIAL loss a
  * temp reaper produces — files gone, directories left — which is why
  * completeness is proven by a marker and re-checked on the read side.
  */
 export function overlayVersionsDir(baseDir: string = tmpdir()): string {
-  return join(baseDir, 'putnami-site-content-overlay', 'versions');
+  return join(baseDir, 'putnami-site-content-overlay', 'scopes');
 }
 
 /** The docs root readers must serve from: the overlay when active, else baked. */
@@ -53,15 +64,19 @@ export function activeContentDigest(): string | null {
 /**
  * Flip the in-memory pointer to a finalized version's docs root. Callers must
  * only pass directories that have been fully materialized and renamed to their
- * final `versions/<digest>` path (see the atomicity model above). Older
+ * final version path (see the atomicity model above). Older
  * version directories are then GC'd best-effort — the current version is kept
  * and baked content is never touched.
  */
 export function setActive(versionDocsRoot: string, digest: string): void {
   activeDocsRoot = versionDocsRoot;
   activeDigest = digest;
-  // versionDocsRoot = <versionsDir>/<digest>/docs → GC siblings of <digest>.
-  gcVersions(dirname(dirname(versionDocsRoot)), digest);
+  // versionDocsRoot = <versions dir>/<scope>/<version>/docs → GC siblings of
+  // <version>, then the scopes whose baked docs root is gone.
+  const versionDir = dirname(versionDocsRoot);
+  const scopeDir = dirname(versionDir);
+  gcVersions(scopeDir, basename(versionDir));
+  gcAbandonedScopes(dirname(scopeDir), basename(scopeDir));
 }
 
 /**
@@ -96,7 +111,7 @@ export function resetOverlayForTest(): void {
 }
 
 /** Best-effort removal of every non-active version (and stale staging dirs). */
-function gcVersions(versionsDir: string, keepDigest: string): void {
+function gcVersions(versionsDir: string, keepVersion: string): void {
   let entries: string[];
   try {
     entries = readdirSync(versionsDir);
@@ -105,11 +120,36 @@ function gcVersions(versionsDir: string, keepDigest: string): void {
     return;
   }
   for (const entry of entries) {
-    if (entry === keepDigest) continue;
+    if (entry === keepVersion || entry === OVERLAY_SCOPE_ROOT_FILE) continue;
     try {
       rmSync(join(versionsDir, entry), { recursive: true, force: true });
     } catch {
       // best-effort cleanup — a busy file just leaves a stale dir for next GC
+    }
+  }
+}
+
+/**
+ * Best-effort removal of the scopes whose baked docs root no longer exists. A
+ * scope without a root file is left alone: it may be one another server is
+ * writing right now.
+ */
+function gcAbandonedScopes(versionsDir: string, keepScope: string): void {
+  let entries: string[];
+  try {
+    entries = readdirSync(versionsDir);
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry === keepScope) continue;
+    try {
+      const root = readFileSync(join(versionsDir, entry, OVERLAY_SCOPE_ROOT_FILE), 'utf8');
+      if (root !== '' && !existsSync(root)) {
+        rmSync(join(versionsDir, entry), { recursive: true, force: true });
+      }
+    } catch {
+      // no root file, or a busy file: keep the scope for a later collection
     }
   }
 }
