@@ -175,7 +175,8 @@ var ValidOutputDriftPolicies = []string{
 // record, machine output and the terminal like any other; under
 // OutputDriftFail it is also the failed task's error code. An output that held
 // no bytes before the run is a first generation: under OutputDriftFail it stays
-// a warning unless the run is in CI or hosted.
+// a warning unless the run is hosted, or in CI with a file Git tracks under the
+// output's root or an index the run cannot read.
 const OutputDriftDiagnosticCode = "generated-output-drift"
 
 // HostUnsupportedFailureCode is the error code of a failed task result that

@@ -8,6 +8,9 @@
   requirement `generated-output-drift` of feature
   `cli/job-planning-execution`
 
+In CI, a first generation now fails only when Git tracks the output's root:
+see [ADR 0143](0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md).
+
 ## Context
 
 Under ADR 0034, a task whose `drift: "fail"` output differs from the bytes

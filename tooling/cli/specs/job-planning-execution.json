@@ -143,7 +143,7 @@
     },
     {
       "id": "generated-output-drift",
-      "text": "A declared output with a drift policy is compared with the bytes at its path immediately before the task wrote it, on execution and on a hit. A difference is the diagnostic generated-output-drift naming the paths; fail fails the task with its outputs still written, warn keeps its status. Under fail, an output with no prior bytes warns, and fails in CI or a hosted run. A pathFrom output is judged inside a digest of its project root. Neither reference nor verdict reaches a key, an entry or the failure cache."
+      "text": "A drift policy compares an output with the bytes at its path before the task wrote it, on execution and on a hit. A difference is the diagnostic generated-output-drift naming the paths; fail fails the task with its outputs written, warn keeps its status. Under fail, an output with no prior bytes warns; it fails in a hosted run, or in CI unless Git tracks no file under its root. A pathFrom output is judged in a digest of its project root. No reference or verdict reaches a key, an entry or the failure cache."
     },
     {
       "id": "generated-output-drift-refresh",
@@ -478,6 +478,7 @@
     "tooling/cli/doc/adr/0034-a-declared-output-polices-its-own-drift.md",
     "tooling/cli/doc/adr/0142-a-run-that-stops-only-on-drift-runs-again-outside-ci.md",
     "tooling/cli/doc/adr/0084-a-first-generation-warns-outside-ci.md",
+    "tooling/cli/doc/adr/0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md",
     "tooling/cli/doc/adr/0058-a-hit-no-job-reads-is-restored-without-its-files.md",
     "tooling/cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md",
     "tooling/cli/doc/adr/0061-channel-and-ci-commands-leave-the-core-cli.md",

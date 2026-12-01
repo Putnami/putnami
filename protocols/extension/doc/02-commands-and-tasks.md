@@ -707,8 +707,12 @@ output:
 
 An output that held no bytes before the run is a first generation. Under `fail`
 it is a warning that says to commit the output, and the task keeps its status.
-In a run with the `CI` environment variable set or a hosted run, it fails like
-any other difference.
+A hosted run fails it like any other difference. A run with the `CI`
+environment variable set fails it only when Git tracks a file under the
+output's root, the project directory or the workspace root: a project the run
+created warns. A workspace outside Git, or a host without `git`, counts as
+untracked. Any other error of the read keeps the failure, and the diagnostic
+names it.
 
 The engine takes the reference **immediately before the task writes**: for an
 executed task, before its process starts; for a cache hit, before the recorded

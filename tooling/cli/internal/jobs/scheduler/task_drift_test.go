@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +11,7 @@ import (
 	"go.putnami.dev/cli/model/workspace"
 	proto "go.putnami.dev/protocol/extension"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
@@ -101,55 +103,39 @@ func TestExecutedDriftFailsOnStaleBytesAndPassesOnEqualBytes(t *testing.T) {
 }
 
 // TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI is a new project's first
-// run: the output held nothing, so outside CI it is a warning that asks for the
-// commit, and in CI, where a missing output is one nobody committed, it fails.
+// run: the output held nothing, so on a developer's machine it is a warning
+// that asks for the commit. A hosted run fails, and so does CI when Git tracks
+// the output's root, because a missing output there is one nobody committed.
 // An executed task and a restored hit reach the same verdict, and a directory
 // that already held a file is not a first generation.
 func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-first-generation-warns-locally-and-fails-in-ci")
 	for _, test := range []struct {
-		name       string
-		ci         bool
-		wantStatus string
-		wantLevel  string
+		name        string
+		fails       bool
+		trackedOnly bool
+		root        string
+		project     string
+		wantStatus  string
+		wantLevel   string
+		wantReads   bool
 	}{
-		{"local", false, "success", "warning"},
-		{"ci", true, "failed", "error"},
+		{"local", false, false, "", captureTestProject, "success", "warning", false},
+		{"hosted", true, false, "", captureTestProject, "failed", "error", false},
+		{"ci in a tracked project", true, true, "", captureTestProject, "failed", "error", true},
+		{"ci, a workspace output in a tracked workspace", true, true, extension.OutputRootWorkspace, captureTestProject, "failed", "error", true},
+		{"ci, a project at the workspace root in a tracked workspace", true, true, "", "", "failed", "error", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			job := driftJob(extension.OutputDriftFail, "schema", "")
+			reads := stubTrackedPaths(t, []string{"api/go.mod", captureTestProject + "/package.json"}, nil)
+			job := firstGenerationJob(test.root, test.project)
 			f := newCaptureFixture(t, job)
-			f.sched.cfg.FirstGenerationFails = test.ci
-			spec := filepath.Join(f.ws.Root, captureTestProject, "schema", "http-routes.json")
+			f.sched.cfg.FirstGenerationFails = test.fails
+			f.sched.cfg.FirstGenerationTrackedOnly = test.trackedOnly
 
-			reference := f.sched.snapshotExecutedDrift(job)
-			writeFileAt(t, spec, `{"v":1}`)
-			result := f.sched.judgeExecutedDrift(job, capturedResult(nil), reference)
-
-			if result.Status != test.wantStatus {
-				t.Fatalf("status = %s, want %s: %+v", result.Status, test.wantStatus, result.Error)
-			}
-			events := driftDiagnostics(result)
-			if len(events) != 1 || events[0].Data["severity"] != test.wantLevel {
-				t.Fatalf("want one %s diagnostic, got %+v", test.wantLevel, events)
-			}
-			if !strings.Contains(events[0].Message, "commit the generated files") {
-				t.Errorf("message does not ask for the commit: %q", events[0].Message)
-			}
-
-			// A checkout without the file, served from the cache.
-			if !f.sched.storeDeclaredCapture(job, capturedResult(nil), captureHashA) {
-				t.Fatal("declared capture did not publish an entry")
-			}
-			if err := os.Remove(spec); err != nil {
-				t.Fatal(err)
-			}
-			result = f.hitOrFail(t, job, captureHashA)
-			if result.Status != test.wantStatus || !result.ReuseKind().CacheHit() {
-				t.Fatalf("restored: status=%s hit=%t, want %s", result.Status, result.ReuseKind().CacheHit(), test.wantStatus)
-			}
-			if events := driftDiagnostics(result); len(events) != 1 || events[0].Data["severity"] != test.wantLevel {
-				t.Fatalf("restored: want one %s diagnostic, got %+v", test.wantLevel, events)
+			assertFirstGenerationVerdict(t, f, job, test.root, test.wantStatus, test.wantLevel)
+			if got := *reads > 0; got != test.wantReads {
+				t.Errorf("read the Git index: %t, want %t (%d reads)", got, test.wantReads, *reads)
 			}
 		})
 	}
@@ -188,6 +174,214 @@ func TestDriftOnAFirstGenerationWarnsLocallyAndFailsInCI(t *testing.T) {
 			t.Fatalf("an added file beside committed ones must fail: %s", result.Status)
 		}
 	})
+}
+
+// TestFirstGenerationPolicyFollowsTheRunContext pins the settings the engine
+// derives from a run's context for a first generation under `fail`: a
+// developer's machine warns, a hosted run fails, and CI fails only in a root
+// Git tracks. A hosted run in CI stays hosted.
+func TestFirstGenerationPolicyFollowsTheRunContext(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-first-generation-warns-locally-and-fails-in-ci")
+	for _, test := range []struct {
+		name                       string
+		inCI, hosted               bool
+		wantFails, wantTrackedOnly bool
+	}{
+		{"local", false, false, false, true},
+		{"ci", true, false, true, true},
+		{"hosted", false, true, true, false},
+		{"hosted in ci", true, true, true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fails, trackedOnly := FirstGenerationPolicy(test.inCI, test.hosted)
+			if fails != test.wantFails || trackedOnly != test.wantTrackedOnly {
+				t.Fatalf("FirstGenerationPolicy(%t, %t) = (%t, %t), want (%t, %t)",
+					test.inCI, test.hosted, fails, trackedOnly, test.wantFails, test.wantTrackedOnly)
+			}
+		})
+	}
+}
+
+// TestDriftOnAFirstGenerationInCIWarnsInAnUntrackedRoot is a project the CI run
+// created, as `putnami init` in a release smoke does: Git tracks no file under
+// its directory, so a first generation under `fail` warns, on execution and on
+// a hit. A tracked path that only shares the project's name as a prefix is
+// outside the project.
+func TestDriftOnAFirstGenerationInCIWarnsInAnUntrackedRoot(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-first-generation-in-ci-warns-in-an-untracked-root")
+	for _, test := range []struct {
+		name    string
+		root    string
+		project string
+		tracked []string
+	}{
+		{"an empty index", "", captureTestProject, nil},
+		{"another project tracked", "", captureTestProject, []string{"api/go.mod"}},
+		{"a sibling sharing the prefix", "", captureTestProject, []string{captureTestProject + "2/go.mod", captureTestProject + ".md"}},
+		{"a workspace output in an empty index", extension.OutputRootWorkspace, captureTestProject, nil},
+		{"a project at the workspace root in an empty index", "", "", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			stubTrackedPaths(t, test.tracked, nil)
+			job := firstGenerationJob(test.root, test.project)
+			f := newCaptureFixture(t, job)
+			f.sched.cfg.FirstGenerationFails = true
+			f.sched.cfg.FirstGenerationTrackedOnly = true
+
+			assertFirstGenerationVerdict(t, f, job, test.root, "success", "warning")
+		})
+	}
+}
+
+// TestDriftOnAFirstGenerationCountsARootOutsideGitAsUntracked pins that a
+// workspace outside every Git work tree tracks nothing, with or without a git
+// program on PATH: a first generation in CI warns, and the read fails no task.
+func TestDriftOnAFirstGenerationCountsARootOutsideGitAsUntracked(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "a-root-outside-git-counts-as-untracked")
+	for _, test := range []struct {
+		name      string
+		noProgram bool
+	}{
+		{"outside Git", false},
+		{"outside Git, with no git program", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			job := firstGenerationJob("", captureTestProject)
+			f := newCaptureFixture(t, job)
+			if err := gitread.Unmanaged(f.ws.Root); err == nil {
+				t.Fatalf("the fixture workspace %s is inside a Git work tree", f.ws.Root)
+			}
+			if test.noProgram {
+				t.Setenv("PATH", "")
+			}
+			f.sched.cfg.FirstGenerationFails = true
+			f.sched.cfg.FirstGenerationTrackedOnly = true
+
+			assertFirstGenerationVerdict(t, f, job, "", "success", "warning")
+		})
+	}
+}
+
+// TestDriftOnAFirstGenerationKeepsFailingOnAnUnreadableIndex pins that an
+// error of the read other than "outside Git" or "no git program", such as a
+// corrupt index, a refused owner or a gitfile that names a missing directory,
+// is no proof that Git tracks nothing: a first generation in CI fails as ADR
+// 0084 says, and the diagnostic names the error on one bounded line.
+func TestDriftOnAFirstGenerationKeepsFailingOnAnUnreadableIndex(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "an-unreadable-index-keeps-a-first-generation-failing")
+	long := strings.Repeat("x", driftReadCauseMax+10)
+	for _, test := range []struct {
+		name    string
+		err     error
+		want    string
+		notWant string
+	}{
+		{"a read error", errors.New("index file corrupt"), "index file corrupt", ""},
+		{"a multi-line error keeps its first line", errors.New("fatal: detected dubious ownership\n\tgit config --global --add safe.directory /w"), "fatal: detected dubious ownership", "safe.directory"},
+		{"a long error is cut", errors.New(long), strings.Repeat("x", driftReadCauseMax) + "…", strings.Repeat("x", driftReadCauseMax+1)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reads := stubTrackedPaths(t, nil, test.err)
+			job := firstGenerationJob("", captureTestProject)
+			f := newCaptureFixture(t, job)
+			f.sched.cfg.FirstGenerationFails = true
+			f.sched.cfg.FirstGenerationTrackedOnly = true
+
+			message := assertFirstGenerationVerdict(t, f, job, "", "failed", "error")
+			if *reads == 0 {
+				t.Fatal("the verdict did not read the index")
+			}
+			if !strings.Contains(message, "the Git index could not be read") || !strings.Contains(message, test.want) {
+				t.Errorf("the diagnostic does not name the read error %q: %q", test.want, message)
+			}
+			if test.notWant != "" && strings.Contains(message, test.notWant) {
+				t.Errorf("the diagnostic carries %q past its bound: %q", test.notWant, message)
+			}
+		})
+	}
+	t.Run("a gitfile that names a missing directory", func(t *testing.T) {
+		job := firstGenerationJob("", captureTestProject)
+		f := newCaptureFixture(t, job)
+		writeFileAt(t, filepath.Join(f.ws.Root, ".git"), "gitdir: "+filepath.Join(t.TempDir(), "missing", ".git")+"\n")
+		f.sched.cfg.FirstGenerationFails = true
+		f.sched.cfg.FirstGenerationTrackedOnly = true
+
+		message := assertFirstGenerationVerdict(t, f, job, "", "failed", "error")
+		if !strings.Contains(message, "the Git index could not be read") {
+			t.Errorf("the diagnostic does not name the read error: %q", message)
+		}
+	})
+}
+
+// firstGenerationJob is a generator task of the project at the workspace path
+// project whose schema output, under the `fail` policy, lies under root: the
+// project directory when root is empty.
+func firstGenerationJob(root, project string) *ScheduledJob {
+	job := driftJob(extension.OutputDriftFail, "schema", "")
+	job.Project.Path = project
+	declaration := job.Extension.Tasks["generate"].Declares
+	output := declaration.Outputs["client"]
+	output.Root = root
+	declaration.Outputs["client"] = output
+	return job
+}
+
+// assertFirstGenerationVerdict runs a first generation of the schema output of
+// job, as firstGenerationJob builds it under root: executed, then restored
+// from the cache into a checkout without the file. Both reach the status and
+// the diagnostic severity wanted, and the diagnostic asks for the commit. It
+// returns the executed diagnostic's message.
+func assertFirstGenerationVerdict(t *testing.T, f *captureFixture, job *ScheduledJob, root, wantStatus, wantLevel string) string {
+	t.Helper()
+	base := filepath.Join(f.ws.Root, filepath.FromSlash(job.Project.Path))
+	if root == extension.OutputRootWorkspace {
+		base = f.ws.Root
+	}
+	spec := filepath.Join(base, "schema", "http-routes.json")
+
+	reference := f.sched.snapshotExecutedDrift(job)
+	writeFileAt(t, spec, `{"v":1}`)
+	result := f.sched.judgeExecutedDrift(job, capturedResult(nil), reference)
+	if result.Status != wantStatus {
+		t.Fatalf("status = %s, want %s: %+v", result.Status, wantStatus, result.Error)
+	}
+	events := driftDiagnostics(result)
+	if len(events) != 1 || events[0].Data["severity"] != wantLevel {
+		t.Fatalf("want one %s diagnostic, got %+v", wantLevel, events)
+	}
+	message := events[0].Message
+	if !strings.Contains(message, "commit the generated files") {
+		t.Errorf("message does not ask for the commit: %q", message)
+	}
+
+	if !f.sched.storeDeclaredCapture(job, capturedResult(nil), captureHashA) {
+		t.Fatal("declared capture did not publish an entry")
+	}
+	if err := os.Remove(spec); err != nil {
+		t.Fatal(err)
+	}
+	result = f.hitOrFail(t, job, captureHashA)
+	if result.Status != wantStatus || !result.ReuseKind().CacheHit() {
+		t.Fatalf("restored: status=%s hit=%t, want %s", result.Status, result.ReuseKind().CacheHit(), wantStatus)
+	}
+	if events := driftDiagnostics(result); len(events) != 1 || events[0].Data["severity"] != wantLevel {
+		t.Fatalf("restored: want one %s diagnostic, got %+v", wantLevel, events)
+	}
+	return message
+}
+
+// stubTrackedPaths makes every read of the Git index answer paths and err,
+// and returns the count of the reads made.
+func stubTrackedPaths(t *testing.T, paths []string, err error) *int {
+	t.Helper()
+	reads := new(int)
+	saved := trackedPaths
+	trackedPaths = func(string) ([]string, error) {
+		*reads++
+		return paths, err
+	}
+	t.Cleanup(func() { trackedPaths = saved })
+	return reads
 }
 
 // TestExecutedDriftWarnReportsWithoutFailing pins the `warn` policy: the

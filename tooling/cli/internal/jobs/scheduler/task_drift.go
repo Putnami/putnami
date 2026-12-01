@@ -36,9 +36,14 @@
 // An output that held no bytes before the run has nothing to drift from: it is
 // a new project's first generation, or an output nobody committed. Only the
 // run's context tells them apart, so on a developer's machine it is a warning
-// that asks for the commit, and in CI or a hosted run
-// (SchedulerConfig.FirstGenerationFails), where the checkout is what the
-// repository holds, `fail` keeps failing.
+// that asks for the commit. In a hosted run, where the checkout is what the
+// repository holds, `fail` keeps failing (SchedulerConfig.FirstGenerationFails).
+// In CI it fails only when the Git index tracks a file under the output's root
+// (SchedulerConfig.FirstGenerationTrackedOnly, ADR 0143): a project Git does
+// not track is one the run created, as `putnami init` in a release smoke does.
+// A workspace outside Git, or a host without git, tracks nothing. An index the
+// run cannot read for another reason keeps the failure, and the diagnostic
+// names the error.
 //
 // # What never happens here
 //
@@ -54,6 +59,7 @@ package scheduler
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -65,7 +71,9 @@ import (
 	"strings"
 
 	runtimeproto "go.putnami.dev/protocol/runtime"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
@@ -439,8 +447,8 @@ func compareDriftTrees(before, after driftTree) driftDiff {
 
 // applyDriftVerdict turns one output's diff into the declared consequence: no
 // diff, nothing; `warn`, one warning diagnostic; `fail`, one error diagnostic
-// and a failed result whose error carries the same code. Outside CI, a first
-// generation under `fail` is treated as `warn`.
+// and a failed result whose error carries the same code. A first generation
+// under `fail` is treated as `warn` unless firstGenerationFails says otherwise.
 func (s *Scheduler) applyDriftVerdict(
 	job *ScheduledJob,
 	result *JobResult,
@@ -453,7 +461,13 @@ func (s *Scheduler) applyDriftVerdict(
 	}
 	location := driftOutputLocation(job, root, rel)
 	message := driftMessage(id, location, diff)
-	fails := output.Drift == extension.OutputDriftFail && (!diff.first || s.cfg.FirstGenerationFails)
+	fails := output.Drift == extension.OutputDriftFail
+	if fails && diff.first {
+		var unread error
+		if fails, unread = s.firstGenerationFails(job, root); unread != nil {
+			message += "; the Git index could not be read, so the output counts as committed: " + driftReadCause(unread)
+		}
+	}
 	severity := runtimeproto.SeverityWarning
 	if fails {
 		severity = runtimeproto.SeverityError
@@ -478,6 +492,75 @@ func (s *Scheduler) applyDriftVerdict(
 		slog.Info("declared output drift failed the task", "job", job.Key(), "output", id, "path", location)
 	}
 	return result
+}
+
+// FirstGenerationPolicy is the SchedulerConfig a run's context gives a first
+// generation under `fail` (ADR 0084, ADR 0143): FirstGenerationFails in CI or
+// a hosted run, narrowed by FirstGenerationTrackedOnly in a run that is not
+// hosted. So it warns on a developer's machine, fails in a hosted run, and in
+// CI fails only in a root Git tracks. A hosted run in CI stays hosted.
+func FirstGenerationPolicy(inCI, hosted bool) (fails, trackedOnly bool) {
+	return inCI || hosted, !hosted
+}
+
+// firstGenerationFails reports whether a first generation of an output under
+// root fails (ADR 0084, ADR 0143): never on a developer's machine, always in a
+// hosted run, and in CI only when the Git index tracks a file under the
+// output's root, the workspace root for a workspace output and the project
+// directory otherwise. It answers from the run's read of the index
+// (trackedIndexPaths). A workspace outside a Git work tree, or a host without
+// git (gitread.UnmanagedError), tracks nothing. A Git entry at or above the
+// workspace root that Git calls no repository, such as a gitfile naming a
+// missing directory, is a broken checkout, not an absent one. It and any other
+// error of the read fail as ADR 0084 does, and are returned so the diagnostic
+// names them.
+func (s *Scheduler) firstGenerationFails(job *ScheduledJob, root string) (bool, error) {
+	if !s.cfg.FirstGenerationFails {
+		return false, nil
+	}
+	if !s.cfg.FirstGenerationTrackedOnly {
+		return true, nil
+	}
+	workspaceRoot := s.outputRoots().Root
+	if workspaceRoot == "" {
+		return false, nil
+	}
+	paths, err := s.trackedIndexPaths(workspaceRoot)
+	var unmanaged *gitread.UnmanagedError
+	if errors.As(err, &unmanaged) {
+		if _, inside := putnamigit.WorkTreeEntry(workspaceRoot); !inside || errors.Is(err, gitread.ErrNoProgram) {
+			return false, nil
+		}
+	}
+	if err != nil {
+		return true, err
+	}
+	rel := "."
+	if root != extension.OutputRootWorkspace {
+		rel = cachekey.ProjectRelPath(job)
+	}
+	if rel == "." {
+		return len(paths) > 0, nil
+	}
+	return len(putnamigit.TrackedPathsUnder(paths, rel)) > 0, nil
+}
+
+// driftReadCauseMax bounds the read error a drift diagnostic carries, so the
+// message stays one bounded line.
+const driftReadCauseMax = 200
+
+// driftReadCause is the first line of a Git index read error, cut to
+// driftReadCauseMax runes: git's refusals span several lines and repeat the
+// repository path, and the first line names the cause.
+func driftReadCause(err error) string {
+	cause := strings.TrimSpace(err.Error())
+	if line, _, cut := strings.Cut(cause, "\n"); cut {
+		cause = strings.TrimSpace(line)
+	}
+	if runes := []rune(cause); len(runes) > driftReadCauseMax {
+		cause = string(runes[:driftReadCauseMax]) + "…"
+	}
+	return cause
 }
 
 // driftOutputLocation is the workspace-relative path of the output in slash

@@ -22,9 +22,10 @@ var trackedPaths = putnamigit.TrackedPaths
 // trackedIndex is the run's read of the Git index (ADR 0068 point 6): the
 // paths it tracks under the workspace root, and the stamp of the index file
 // taken before that read. The first read is the run's tree facts'
-// (cachekey.TreeFacts), so the emptied outputs and the trackedFiles fact of
-// every job context share it; the index is read again only when the index
-// file changed since, as a task that stages a file changes it.
+// (cachekey.TreeFacts), so the emptied outputs, the drift verdict of a first
+// generation and the trackedFiles fact of every job context share it; the
+// index is read again only when the index file changed since, as a task that
+// stages a file changes it, or when its stamp cannot be taken.
 type trackedIndex struct {
 	mu    sync.Mutex
 	read  bool
@@ -39,6 +40,17 @@ type trackedIndex struct {
 // location cannot be found: a stat answers whether it changed, and only a
 // change starts git.
 func (s *Scheduler) trackedUnder(root, rel string) ([]string, error) {
+	paths, err := s.trackedIndexPaths(root)
+	if err != nil {
+		return nil, err
+	}
+	return putnamigit.TrackedPathsUnder(paths, rel), nil
+}
+
+// trackedIndexPaths is every path the index tracks under root, from the run's
+// read of the index, read again when the index file changed since that read.
+// The list is never modified once read, so a caller reads it without the lock.
+func (s *Scheduler) trackedIndexPaths(root string) ([]string, error) {
 	s.tracked.mu.Lock()
 	defer s.tracked.mu.Unlock()
 	if !s.tracked.read {
@@ -53,7 +65,7 @@ func (s *Scheduler) trackedUnder(root, rel string) ([]string, error) {
 	if s.tracked.err != nil {
 		return nil, s.tracked.err
 	}
-	return putnamigit.TrackedPathsUnder(s.tracked.paths, rel), nil
+	return s.tracked.paths, nil
 }
 
 // refuseTrackedEmptiedOutputs fails when an output of job that declares

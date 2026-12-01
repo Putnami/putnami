@@ -363,8 +363,10 @@ func (e *Engine) executeSession(
 	versionInfo := req.runVersions(ws)
 
 	// Build scheduler config
+	firstGenerationFails, firstGenerationTrackedOnly := scheduler.FirstGenerationPolicy(cachekey.InCI(), runcredential.Hosted())
 	schedCfg := scheduler.SchedulerConfig{
-		FirstGenerationFails: cachekey.InCI() || runcredential.Hosted(),
+		FirstGenerationFails:       firstGenerationFails,
+		FirstGenerationTrackedOnly: firstGenerationTrackedOnly,
 
 		MaxParallel:       req.Global.MaxParallel,
 		MaxParallelMode:   req.Global.MaxParallelMode,

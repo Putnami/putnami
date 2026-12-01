@@ -520,10 +520,13 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
+            "a-first-generation-in-ci-warns-in-an-untracked-root",
             "a-first-generation-warns-locally-and-fails-in-ci",
             "a-path-from-output-is-judged-inside-the-project-reference",
             "a-restored-entry-is-judged-against-the-checkout-it-lands-in",
+            "a-root-outside-git-counts-as-untracked",
             "an-executed-task-fails-on-stale-bytes-and-passes-on-equal-bytes",
+            "an-unreadable-index-keeps-a-first-generation-failing",
             "the-reference-and-the-verdict-never-reach-the-cache-key-or-the-failure-cache",
             "warn-reports-without-failing"
           ]

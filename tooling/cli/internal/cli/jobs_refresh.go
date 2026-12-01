@@ -33,8 +33,9 @@ type driftRefresh struct {
 	clients []string
 }
 
-// ciOrHosted reports CI or a hosted run, which keep the drift failure, as they
-// make a first generation fail (ADR 0084).
+// ciOrHosted reports CI or a hosted run, which keep the drift failure: there,
+// the checkout is what the repository holds, and a first generation fails in a
+// hosted run or in a root Git tracks (ADR 0084, ADR 0143).
 func ciOrHosted() bool {
 	return cachekey.InCI() || runcredential.Hosted()
 }

@@ -64,9 +64,17 @@ type SchedulerConfig struct {
 	// FirstGenerationFails fails a task under a `fail` drift policy when its
 	// output held no bytes before the run. A CI or hosted run sets it: there, a
 	// missing output is one nobody committed. On a developer's machine it is a new
-	// project's first generation, which warns (task_drift.go).
+	// project's first generation, which warns (task_drift.go). In CI,
+	// FirstGenerationTrackedOnly narrows it.
 	FirstGenerationFails bool
-	Debug                bool
+	// FirstGenerationTrackedOnly narrows FirstGenerationFails to an output
+	// whose root holds a file the Git index tracks (ADR 0143). A run that is
+	// not hosted sets it: in CI, a project Git does not track is one the run
+	// created, not one whose output nobody committed. A workspace outside a Git
+	// work tree, or a host without git, counts as untracked; an index the run
+	// cannot read for another reason does not.
+	FirstGenerationTrackedOnly bool
+	Debug                      bool
 	// CacheVerification enables observation-only cache checks. Verification
 	// forces singleton execution at the engine boundary and records each task's
 	// project-tree writes; it never changes cache identity or entry formats.
@@ -193,8 +201,9 @@ type Scheduler struct {
 	// emptied outputs (refuseTrackedEmptiedOutputs) start from its read. It
 	// is the cache manager's, so the key computation reads the same object.
 	tree *cachekey.TreeFacts
-	// tracked is the emptied outputs' view of the index: the tree facts' read,
-	// read again when the index file changed (trackedUnder).
+	// tracked is the view of the index that the emptied outputs and the drift
+	// verdict of a first generation share: the tree facts' read, read again
+	// when the index file changed (trackedIndexPaths).
 	tracked trackedIndex
 	// cacheStats is present for every cache-enabled run, including local-only
 	// runs. A configured remote cache shares this exact accumulator so the final

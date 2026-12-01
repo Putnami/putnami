@@ -1166,11 +1166,18 @@ to commit.
 
 An output that held no bytes before the run is a **first generation**: a new
 project has nothing to drift from. Under `fail` it is a warning that says to
-commit the output, and the task keeps its status. In a run with the `CI`
-environment variable set or a hosted run, the checkout is what the repository
-holds, so the output is one nobody committed and the task fails
-([ADR 0084](adr/0084-a-first-generation-warns-outside-ci.md)). A `warn` output
-is unchanged.
+commit the output, and the task keeps its status. In a hosted run, the
+checkout is what the repository holds, so the output is one nobody committed
+and the task fails ([ADR 0084](adr/0084-a-first-generation-warns-outside-ci.md)).
+In a run with the `CI` environment variable set, it fails only when the Git
+index tracks a file under the output's root: the project directory, or the
+workspace root for a `workspace` output. A project Git does not track is one
+the run created, as `putnami init` in a release smoke does, so it warns
+([ADR 0143](adr/0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md)).
+The answer comes from the run's one read of the index, shared with the emptied
+outputs. A workspace outside a Git work tree, or a host without `git`, counts
+as untracked. Any other error of the read keeps the failure, and the
+diagnostic names the error. A `warn` output is unchanged.
 
 For a literal `path` the reference is that path. For a `pathFrom` output the
 path is unknown before the run, so the reference is a digest of the **project
