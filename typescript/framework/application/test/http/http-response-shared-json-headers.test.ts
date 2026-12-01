@@ -28,6 +28,14 @@ describe('HttpResponse.json headers, without the security middleware', () => {
     expect(second.get().headers.get('set-cookie')).toBeNull();
   });
 
+  it('keeps a header set on one sent response from reaching the next', () => {
+    const sent = HttpResponse.json({ n: 1 }).get();
+    sent.headers.set('X-Late', '1');
+    const next = HttpResponse.json({ n: 2 }).get().headers;
+    expect(next.get('x-late')).toBeNull();
+    expect([...next.keys()]).toEqual(['content-type']);
+  });
+
   it('keeps a content type it replaces from reaching the next response', () => {
     const first = HttpResponse.json({ n: 1 });
     first.setHeader('Content-Type', 'application/problem+json');

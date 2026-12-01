@@ -85,7 +85,8 @@ type BuildContextArgs = {
  */
 class HttpContext {
   readonly req: Request;
-  readonly headers: Headers;
+  /** The request's headers once read: Bun builds them on the first read of `req.headers`. */
+  private _headers: Headers | undefined;
   readonly method: HttpMethod;
   readonly url: string;
   readonly server?: Server;
@@ -164,9 +165,9 @@ class HttpContext {
       this._signalSource = undefined;
     }
     // Each read of a native request field builds its value again: read each
-    // once, and not at all when the caller already read it.
-    const headers = req.headers;
-    this.headers = headers;
+    // once, and not at all when the caller already read it. The headers are
+    // read on first use: a request no code asks a header of never builds them.
+    this._headers = undefined;
     this.method = args.method ?? (req.method as HttpMethod);
     this.url = args.url ?? req.url;
     this.server = args.server;
@@ -202,6 +203,16 @@ class HttpContext {
     this._domain = undefined;
     this._path = undefined;
     this._query = undefined;
+  }
+
+  /** The request's headers, read from the request on first use. */
+  get headers(): Headers {
+    let headers = this._headers;
+    if (headers === undefined) {
+      headers = this.req.headers;
+      this._headers = headers;
+    }
+    return headers;
   }
 
   /** The scanner of the request's URL, built on first use. */
@@ -595,13 +606,14 @@ function ownerOf(ctx: HttpContext): HttpContext {
 /**
  * A copy of a request context, for a context that outlives the request (a
  * stream). A spread copies own fields only: this adds the request accessors,
- * the log context, `defer` and the Authorization header. It does not carry `throw`,
+ * the headers, the log context, `defer` and the Authorization header. It does not carry `throw`,
  * `signal`, `__endRequest` or the request's DI scope; a stream sets its own
  * signal.
  */
 export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext {
   return {
     ...ctx,
+    headers: ctx.headers,
     queryParams: ctx.queryParams,
     body: ctx.body,
     secured: ctx.secured,

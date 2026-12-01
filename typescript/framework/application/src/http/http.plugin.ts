@@ -460,6 +460,9 @@ export class HttpPlugin implements Plugin {
     const requestTimeoutMs = typeof this.options.requestTimeoutMs === 'number' ? this.options.requestTimeoutMs : 30_000;
 
     const httpDispatcher = new HttpDispatcher(this.router);
+    const contentNegotiation = this.options.contentNegotiation !== false;
+    httpDispatcher.contentNegotiation = contentNegotiation;
+    this.router.contentNegotiation = contentNegotiation;
     // One timer for the deadlines of every request this run serves.
     const deadlines = requestTimeoutMs > 0 ? new RequestDeadlines(requestTimeoutMs) : undefined;
     if (this._drain.signal.aborted) this._drain = new AbortController();
@@ -1038,6 +1041,7 @@ export class HttpPlugin implements Plugin {
         endpoint,
         serveRequest,
         typeof compiled === 'string' ? undefined : compiled,
+        this.options.contentNegotiation !== false,
       );
       empty = false;
     }
@@ -1454,8 +1458,13 @@ function nativeEndpointHandler(
   endpoint: NativeEndpoint,
   serveRequest: ServeRequest,
   compiled: CompiledServe | undefined,
+  negotiate: boolean,
 ): BunNativeHandler {
   const { method, match, slashes, hasParams, route } = endpoint;
+  // No Accept header refuses a route that declares no media type or `*​/*`, nor
+  // any route of a server that does not negotiate: a compiled route then reads
+  // no header to match.
+  const answersAnyAccept = !negotiate || match.accept.size === 0 || match.accept.has('*/*');
   return (req, server) => {
     // Bun serves HEAD from the GET route: the pipeline derives HEAD itself.
     if (req.method !== method) return serveRequest(req, server);
@@ -1478,7 +1487,8 @@ function nativeEndpointHandler(
     } else if (pathEnd - pathStart !== route.length || !url.startsWith(route, pathStart)) {
       return serveRequest(req, server);
     }
-    const accepted = acceptScore(match.accept, requestAcceptOf(req.headers.get('Accept')));
+    if (compiled !== undefined && answersAnyAccept) return compiled(req, server, params, url);
+    const accepted = acceptScore(match.accept, requestAcceptOf(negotiate ? req.headers.get('Accept') : null));
     if (accepted === 0) return serveRequest(req, server);
     if (compiled !== undefined) return compiled(req, server, params, url);
     const matched = [

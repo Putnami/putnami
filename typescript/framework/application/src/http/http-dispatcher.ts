@@ -48,6 +48,13 @@ export class HttpDispatcher {
    */
   readonly devErrors = devErrorsEnabled();
 
+  /**
+   * Whether an object answer takes the format the request's `Accept` header
+   * asks for; `false` answers JSON and reads no header: the server's
+   * `contentNegotiation` option.
+   */
+  contentNegotiation = true;
+
   constructor(private router: RouteController<HttpRequestContext>) {}
 
   /** Builds an HTTP context from a raw request and dispatches it through the router. */
@@ -142,7 +149,11 @@ export class HttpDispatcher {
   ): CompiledAnswer {
     let wrapped: HttpResponse | undefined;
     try {
-      wrapped = wrapResponse(parts === undefined ? value : parts.answer(httpContext, value), httpContext);
+      wrapped = wrapResponse(
+        parts === undefined ? value : parts.answer(httpContext, value),
+        httpContext,
+        this.contentNegotiation,
+      );
     } catch (e) {
       return this.routeError(e, httpContext, continuation);
     }
@@ -221,7 +232,7 @@ export class HttpDispatcher {
       return Promise.resolve(result).then((value) => {
         let wrapped: HttpResponse | undefined;
         try {
-          wrapped = wrapResponse(value, context);
+          wrapped = wrapResponse(value, context, this.contentNegotiation);
         } catch (e) {
           return answerError(e);
         }
@@ -230,7 +241,7 @@ export class HttpDispatcher {
     }
     let wrapped: HttpResponse | undefined;
     try {
-      wrapped = wrapResponse(result, context);
+      wrapped = wrapResponse(result, context, this.contentNegotiation);
     } catch (e) {
       return answerError(e);
     }
@@ -422,10 +433,10 @@ function firstPartyErrorBody(e: HttpException, status: number): FirstPartyErrorB
  * Wrap handler return value into HttpResponse.
  * - HttpResponse: return as-is
  * - string: wrap as text response
- * - object/array: negotiate content type based on Accept header
+ * - object/array: negotiate content type based on Accept header, or JSON when `negotiate` is false
  * - undefined: return as-is (no response)
  */
-const wrapResponse = (result: unknown, context: HttpRequestContext): HttpResponse | undefined => {
+const wrapResponse = (result: unknown, context: HttpRequestContext, negotiate: boolean): HttpResponse | undefined => {
   if (result === undefined || result === null) {
     return undefined;
   }
@@ -436,8 +447,8 @@ const wrapResponse = (result: unknown, context: HttpRequestContext): HttpRespons
     return new HttpResponse(result);
   }
   // Object, array, or other — negotiate based on Accept header
-  const accept = context.headers.get('Accept');
-  return negotiateResponse(result, accept);
+  if (!negotiate) return HttpResponse.json(result);
+  return negotiateResponse(result, context.headers.get('Accept'));
 };
 
 const flushContext = <R = undefined | HttpResponse | Promise<HttpResponse>>(r: R | undefined): R => {

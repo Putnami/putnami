@@ -6,10 +6,13 @@ const EMPTY_HEADERS: readonly [string, string][] = [];
 /** The init of a JSON response built with none: read by the constructor, never changed. */
 const JSON_OK_INIT: ResponseInit = Object.freeze({ status: 200, statusText: undefined });
 
-/** The header list of a JSON response built without headers: shared, never mutated (see `sharedHeaders`). */
+/** The header list of a JSON response built without headers: shared, never mutated (see `useHeaderTemplate`). */
 const JSON_HEADERS: readonly [string, string][] = Object.freeze([
   Object.freeze(['Content-Type', 'application/json']) as unknown as [string, string],
 ]);
+
+/** {@link JSON_HEADERS}, prebuilt once: the native `Response` copies it instead of reading the list again. */
+const JSON_HEADERS_TEMPLATE = new Headers(JSON_HEADERS as [string, string][]);
 
 type XMLHttpRequestBodyInit = Blob | BufferSource | FormData | URLSearchParams | string;
 type BodyInit = ReadableStream | XMLHttpRequestBodyInit;
@@ -31,12 +34,6 @@ export class HttpResponse {
    * instead of rebuilding the header list; any header change drops it.
    */
   private headerTemplate?: Headers;
-
-  /**
-   * Whether {@link headers} is a list shared between responses, which a
-   * header change copies first, as it copies a template's entries.
-   */
-  private sharedHeaders = false;
 
   readonly status?;
 
@@ -191,16 +188,14 @@ export class HttpResponse {
    */
   useHeaderTemplate(entries: readonly [string, string][], template: Headers): HttpResponse {
     this.headers = entries as [string, string][];
-    this.sharedHeaders = false;
     this.headerTemplate = template;
     return this;
   }
 
-  /** Before a header change: copy shared template entries, or a shared list, and stop using the template. */
+  /** Before a header change: copy the shared template entries and stop using the template. */
   private detachHeaderTemplate(): void {
-    if (this.headerTemplate || this.sharedHeaders) {
+    if (this.headerTemplate) {
       this.headerTemplate = undefined;
-      this.sharedHeaders = false;
       this.headers = this.headers ? [...this.headers] : undefined;
     }
   }
@@ -247,9 +242,8 @@ export class HttpResponse {
         JSON.stringify(data),
         init === undefined ? JSON_OK_INIT : { status: init.status ?? 200, statusText: init.statusText },
       );
-      // The shared list, set directly: a header change copies it first.
-      rh.headers = JSON_HEADERS as [string, string][];
-      rh.sharedHeaders = true;
+      // The shared list and its prebuilt template: a header change copies the list first.
+      rh.useHeaderTemplate(JSON_HEADERS, JSON_HEADERS_TEMPLATE);
       rh._rawData = data;
       return rh;
     }

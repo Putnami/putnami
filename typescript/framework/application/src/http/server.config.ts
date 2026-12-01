@@ -102,6 +102,15 @@ export interface ServerOptions {
    */
   problemDetails?: boolean;
   /**
+   * Choose the answer's format from the request's `Accept` header. On by
+   * default: an object answer is JSON, YAML, HTML or XML, as the client asks,
+   * and a route answers only the media types it declares. `false` reads no
+   * `Accept` header: every object answer is JSON, and each route answers
+   * whatever the client accepts. Turn it off for a JSON-only API, where the
+   * header changes nothing but still costs a read on each request.
+   */
+  contentNegotiation?: boolean;
+  /**
    * Enable response compression (gzip/deflate) for compressible content types.
    *
    * Disabled by default. When enabled, the server compresses text-based

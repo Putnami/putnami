@@ -7,6 +7,11 @@ import { type HandlerResult, Router } from './router';
 /** Manages per-method route trees and dispatches lookups to the appropriate router. */
 export class RouteController<CONTEXT extends HttpRequestContext = HttpRequestContext> {
   protected routes?: Record<string, Router<RouteHandler<CONTEXT>>>;
+  /**
+   * Whether {@link find} matches a route on the request's `Accept` header;
+   * `false` reads no header and matches as for `*​/*`.
+   */
+  contentNegotiation = true;
 
   /** Creates a new RouteController by merging this controller's routes with another's. */
   merge<C extends HttpRequestContext = CONTEXT>(router: RouteController<C>): RouteController<CONTEXT> {
@@ -56,7 +61,7 @@ export class RouteController<CONTEXT extends HttpRequestContext = HttpRequestCon
   find<FC extends CONTEXT = CONTEXT>(context: CONTEXT): HandlerResult<RouteHandler<FC>>[] {
     const router = this.routes?.[context.method];
     if (router === undefined) return [];
-    const requestAccept = requestAcceptOf(context.headers.get('Accept'));
+    const requestAccept = requestAcceptOf(this.contentNegotiation ? context.headers.get('Accept') : null);
     // A pipeline request context gives its path with the leading slash the
     // router matches, so the router need not prefix one again.
     const pathname = (context as { __pathname?: () => string }).__pathname;

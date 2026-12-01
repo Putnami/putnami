@@ -72,6 +72,27 @@ describe('the request fields a context reads', () => {
     expect(reads.signal).toBe(0);
   });
 
+  it('reads the headers of the request on their first use, once', () => {
+    const target = new Request('http://localhost/a', { headers: { Accept: 'text/plain' } });
+    let reads = 0;
+    const req = new Proxy(target, {
+      get(request, key) {
+        if (key === 'headers') reads++;
+        const value = Reflect.get(request, key, request);
+        return typeof value === 'function' ? value.bind(request) : value;
+      },
+    });
+    const ctx = buildHttpContext<HttpRequestContextInternal>({ req, url: 'http://localhost/a', method: 'GET' });
+    expect(reads).toBe(0);
+    expect(ctx.headers.get('Accept')).toBe('text/plain');
+    expect(ctx.headers).toBe(ctx.headers);
+    expect(reads).toBe(1);
+    // A context derived from it, as deferred work runs in, reads the same headers.
+    expect((Object.create(ctx) as HttpRequestContextInternal).headers).toBe(ctx.headers);
+    expect(copyRequestContext(ctx).headers.get('Accept')).toBe('text/plain');
+    expect(reads).toBe(1);
+  });
+
   it('keeps a rewritten URL apart from the request', () => {
     const ctx = buildHttpContext<HttpRequestContextInternal>({
       req: new Request('http://localhost/old?q=1'),
