@@ -103,7 +103,32 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/architecture"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/capabilities"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
           "producerProject": "/protocols/clientcontract"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/config"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/contracts"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/database"
         },
         {
           "kind": "project-dependency",
@@ -113,12 +138,47 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/events"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
           "producerProject": "/protocols/features"
         },
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/http-routes"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/identity"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/infra"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/migration"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
           "producerProject": "/protocols/platform"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/runtime"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/api",
+          "producerProject": "/protocols/storage"
         },
         {
           "kind": "project-dependency",

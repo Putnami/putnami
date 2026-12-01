@@ -84,4 +84,5 @@ additions; its mechanism is ADR 0003's.
 - `TestTheCommandFailsOnAKeyThatDoesNotHoldTheClosure`
   (`keyclosure/cmd/keyclosure`).
 - The key closure test of each project that runs the check:
-  `TestTheKeyHoldsTheClientClosureTheInteropTestCompiles` (`go.putnami.dev/grpc`).
+  `TestTheKeyHoldsTheClientClosureTheInteropTestCompiles` (`go.putnami.dev/grpc`),
+  `TestTheKeyHoldsTheClientClosureTheCompileTestsBuild` (`go.putnami.dev/api`).

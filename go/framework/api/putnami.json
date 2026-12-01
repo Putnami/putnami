@@ -29,12 +29,24 @@
     "test": {
       "filePatterns": [
         "../../../protocols/clientcontract/fixtures/**",
-        "../client/*.go",
-        "../client/go.mod",
-        "../client/go.sum",
-        "../openapi/*.go",
-        "../openapi/go.mod",
-        "../openapi/go.sum"
+        "git:../client/**/*.go",
+        "git:../openapi/**/*.go",
+        "git:../*/go.mod",
+        "git:../*/go.sum",
+        "git:../../../protocols/*/go.mod",
+        "git:../../../protocols/*/go.sum",
+        "git:../../../protocols/clientcontract/**/*.go",
+        "git:../../../protocols/contracts/**/*.go",
+        "git:../../../protocols/workspace/**/*.go",
+        "git:../../../tooling/cli-repository/keyclosure/**/*.go",
+        "../../../tooling/cli-repository/go.mod",
+        "../../../tooling/cli-repository/go.sum",
+        "!../client/**/*_test.go",
+        "!../openapi/**/*_test.go",
+        "!../../../protocols/contracts/**/*_test.go",
+        "!../../../protocols/clientcontract/**/*_test.go",
+        "!../../../protocols/workspace/**/*_test.go",
+        "!../../../tooling/cli-repository/keyclosure/**/*_test.go"
       ]
     },
     "publish": {
