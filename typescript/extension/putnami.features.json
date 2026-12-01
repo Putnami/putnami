@@ -1352,6 +1352,22 @@
               "serve-hands-the-served-process-the-binding-of-its-development-database"
             ]
           }
+        },
+        {
+          "id": "a-test-run-keys-on-the-javascript-its-dependencies-emit",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-type-or-comment-change-keeps-the-emit-manifest",
+              "what-runs-moves-the-emit-manifest",
+              "a-transforming-hook-keys-every-module-on-its-bytes",
+              "the-test-environment-relays-what-generate-wrote"
+            ]
+          }
         }
       ]
     }

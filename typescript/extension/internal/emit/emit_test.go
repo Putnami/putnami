@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -69,6 +71,7 @@ func encoded(t *testing.T, m Manifest) string {
 }
 
 func TestManifestHoldsForATypeOrCommentChange(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "a-type-or-comment-change-keeps-the-emit-manifest")
 	bun := requireBun(t)
 	ws, members := fixture(t)
 	before := build(t, ws, members, bun)
@@ -94,6 +97,7 @@ export function area(s: Readonly<Shape>): number {
 }
 
 func TestManifestMovesWithWhatRuns(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "what-runs-moves-the-emit-manifest")
 	bun := requireBun(t)
 	cases := map[string]func(ws string){
 		"emitted JS": func(ws string) {
@@ -141,6 +145,7 @@ func TestDeclarationFilesAreNotKeyed(t *testing.T) {
 }
 
 func TestATransformingHookKeysEveryModuleOnItsBytes(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "a-transforming-hook-keys-every-module-on-its-bytes")
 	bun := requireBun(t)
 	hooks := map[string]func(ws string){
 		"a Bun plugin": func(ws string) {
@@ -151,6 +156,9 @@ func TestATransformingHookKeysEveryModuleOnItsBytes(t *testing.T) {
 		},
 		"a project preload": func(ws string) {
 			writeFile(t, filepath.Join(ws, "app", "bunfig.toml"), "[test]\npreload = [\"./test/setup.ts\"]\n")
+		},
+		"decorator metadata": func(ws string) {
+			writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": "../tsconfig.base.json", "compilerOptions": { "experimentalDecorators": true, "emitDecoratorMetadata": true } }`)
 		},
 		"a workspace preload": func(ws string) {
 			writeFile(t, filepath.Join(ws, "bunfig.toml"), "preload = [\"./setup.ts\"]\n")

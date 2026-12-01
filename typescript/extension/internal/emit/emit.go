@@ -254,6 +254,30 @@ func Build(opts Options) (Manifest, error) {
 			}
 		}
 	}
+	// A tsconfig's paths and baseUrl let a module name a file through an
+	// alias that no literal spells, resolved with the config of the module
+	// that imports it, through its whole extends chain. Only a held module
+	// runs, so only a held module's config can name a file this way: when the
+	// config Bun reads for one declares either, or cannot be read within the
+	// key, every file of the closure is held (ADR 0016, decision 5).
+	holdAll := false
+	for _, file := range files {
+		if holdAll {
+			break
+		}
+		if !file.held || file.data == nil {
+			continue
+		}
+		switch strings.ToLower(path.Ext(file.rel)) {
+		case ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs":
+			holdAll = configs.aliasesReach(filepath.Dir(file.abs))
+		}
+	}
+	if holdAll {
+		for _, file := range files {
+			file.held = true
+		}
+	}
 	for _, file := range files {
 		member, rel, abs := file.member, file.rel, file.abs
 		if !file.held {
@@ -273,6 +297,13 @@ func Build(opts Options) (Manifest, error) {
 		manifest.Files = append(manifest.Files, entry)
 		if loader := Loader(rel); loader != "" {
 			if id, ok := configs.governing(filepath.Dir(abs)); ok {
+				if manifest.Mode == ModeEmit && configs.options[id]["emitDecoratorMetadata"] == true {
+					// tsc writes each decorated signature's types into the
+					// JavaScript, resolving them across files: a type-only edit
+					// elsewhere can change the output of a library tsc compiles,
+					// which Bun's per-file transpile does not reproduce.
+					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" is compiled with emitDecoratorMetadata"
+				}
 				request.Configs[id] = configs.options[id]
 				request.Files = append(request.Files, File{Path: abs, Loader: loader, Config: id})
 				modules = append(modules, pending{entry: len(manifest.Files) - 1, abs: abs})
@@ -306,7 +337,9 @@ func workspaceConfigs(root string) []string {
 	var out []string
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() && (name == "bunfig.toml" || isTsconfig(strings.ToLower(name))) {
+		// The key reads the root's tsconfig*.json by exact name, so only those
+		// are read here.
+		if !entry.IsDir() && (name == "bunfig.toml" || isTsconfig(name)) {
 			out = append(out, name)
 		}
 	}

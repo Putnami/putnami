@@ -259,6 +259,47 @@ func TestAReferencedOrOwnFileStaysInTheManifest(t *testing.T) {
 			},
 			edit: "lib/specs/area.json",
 		},
+		// A paths alias declared in a config the key does not read can name
+		// the file: every file of the closure stays.
+		"a dependency config extending one outside the closure": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "shared", "tsconfig.json"), `{ "compilerOptions": { "paths": { "h": ["../lib/test/helpers.ts"] } } }`)
+				writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": "../shared/tsconfig.json" }`)
+			},
+			edit: "lib/test/helpers.ts",
+		},
+		"a root config extending one that declares paths": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "configs", "paths.json"), `{ "compilerOptions": { "paths": { "#hh": ["../lib/test/helpers.ts"] } } }`)
+				writeFile(t, filepath.Join(ws, "tsconfig.json"), `{ "extends": "./configs/paths.json" }`)
+			},
+			edit: "lib/test/helpers.ts",
+		},
+		"a test directory config extending one outside the closure": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "shared", "tsconfig.json"), `{ "compilerOptions": { "paths": { "h": ["../lib/test/helpers.ts"] } } }`)
+				writeFile(t, filepath.Join(ws, "lib", "test", "tsconfig.json"), `{ "extends": "../../shared/tsconfig.json" }`)
+				// A held module of lib/test imports through the alias.
+				writeFile(t, filepath.Join(ws, "lib", "src", "use.ts"), "import '../test/setup';\n")
+				writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "import 'h';\n")
+			},
+			edit: "lib/test/helpers.ts",
+		},
+		"paths resolved from an inherited baseUrl": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "lib", "tsconfig.base.json"), `{ "compilerOptions": { "baseUrl": "./test" } }`)
+				writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": "./tsconfig.base.json", "compilerOptions": { "paths": { "#hh": ["./helpers.ts"] } } }`)
+			},
+			edit: "lib/test/helpers.ts",
+		},
+		"a jsconfig in a test directory": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "lib", "test", "jsconfig.json"), `{ "compilerOptions": { "paths": { "#hh": ["./helpers.ts"] } } }`)
+				writeFile(t, filepath.Join(ws, "lib", "src", "use.ts"), "import '../test/setup';\n")
+				writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "import '#hh';\n")
+			},
+			edit: "lib/test/helpers.ts",
+		},
 		"a dependency subpath the project imports": {
 			setup: func(ws string) {
 				writeFile(t, filepath.Join(ws, "app", "test", "area.test.ts"), "import { data } from 'lib/test/helpers';\n")
@@ -338,5 +379,32 @@ func TestWithoutAProjectEveryFileStays(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ws, "lib", "README.md")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Two bases that extend one config form no cycle: the chain is read, and a
+// closure whose configs declare no alias keeps its narrowing.
+func TestADiamondExtendsKeepsTheNarrowing(t *testing.T) {
+	bun := requireBun(t)
+	ws, members := fixture(t)
+	writeFile(t, filepath.Join(ws, "lib", "tsconfig.common.json"), `{ "compilerOptions": { "strict": true } }`)
+	writeFile(t, filepath.Join(ws, "lib", "tsconfig.a.json"), `{ "extends": "./tsconfig.common.json" }`)
+	writeFile(t, filepath.Join(ws, "lib", "tsconfig.b.json"), `{ "extends": "./tsconfig.common.json" }`)
+	writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": ["./tsconfig.a.json", "./tsconfig.b.json"] }`)
+	writeFile(t, filepath.Join(ws, "lib", "test", "area.test.ts"), "// one\n")
+	if m := build(t, ws, members, bun); m.Excluded == 0 {
+		t.Fatal("a diamond extends turned the narrowing off")
+	}
+}
+
+// Bun ignores an extends whose file does not exist, and the key reads whether
+// it does: such a chain is read, and keeps the narrowing.
+func TestAMissingExtendsKeepsTheNarrowing(t *testing.T) {
+	bun := requireBun(t)
+	ws, members := fixture(t)
+	writeFile(t, filepath.Join(ws, "lib", "tsconfig.json"), `{ "extends": "./missing.json" }`)
+	writeFile(t, filepath.Join(ws, "lib", "test", "area.test.ts"), "// one\n")
+	if m := build(t, ws, members, bun); m.Excluded == 0 {
+		t.Fatal("a missing extends turned the narrowing off")
 	}
 }

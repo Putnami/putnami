@@ -8,6 +8,7 @@ import (
 	testjob "go.putnami.dev/go/extension/internal/jobs/test"
 	protocolcli "go.putnami.dev/protocol/cli"
 	proto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 // These tests pin the wiring of ADR 0017: the test step keys on the identity
@@ -26,6 +27,7 @@ func testSteps(t *testing.T, m *proto.Manifest) map[string]proto.PipelineStep {
 }
 
 func TestTestStepFoldsTheIdentityAndTheArtifactsOfItsProducers(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "the-test-step-folds-the-identity-not-its-producers-keys")
 	m := loadExtensionManifest(t)
 	if m.CLIContract < protocolcli.ArtifactInputsContract {
 		t.Fatalf("cliContract = %d, want at least %d: test-exec declares artifact inputs", m.CLIContract, protocolcli.ArtifactInputsContract)

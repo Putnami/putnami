@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -77,5 +78,74 @@ func TestASearchThatLeavesItsMemberBelowTheRootKeysOnBytes(t *testing.T) {
 				t.Errorf("app/src/index.ts keyed as %s, want %s", got, KindJS)
 			}
 		})
+	}
+}
+
+// A case-insensitive file system opens TSConfig.json at the workspace root
+// under tsconfig.json, which the key reads by exact name only: such a config
+// is not one the key holds.
+func TestARootConfigIsKeyedUnderItsExactName(t *testing.T) {
+	ws := t.TempDir()
+	writeFile(t, filepath.Join(ws, "TSConfig.json"), "{}")
+	writeFile(t, filepath.Join(ws, "tsconfig.base.json"), "{}")
+	r := newConfigResolver(ws, []Member{{Path: "lib", Root: filepath.Join(ws, "lib")}})
+	if r.namedAsKeyed(filepath.Join(ws, "tsconfig.json")) {
+		t.Error("tsconfig.json is keyed although the root spells it TSConfig.json")
+	}
+	if !r.namedAsKeyed(filepath.Join(ws, "tsconfig.base.json")) {
+		t.Error("tsconfig.base.json is not keyed under its exact name")
+	}
+	if !r.namedAsKeyed(filepath.Join(ws, "lib", "TSConfig.json")) {
+		t.Error("a closure member's config is keyed whatever its spelling")
+	}
+}
+
+// Bun takes paths from the nearest tsconfig.json or jsconfig.json above a
+// module. The search reads the members and the workspace root, which the key
+// holds; it does not read a directory between them (ADR 0016, decision 5).
+func TestAnAliasSearchReadsOnlyWhatTheKeyHolds(t *testing.T) {
+	ws := t.TempDir()
+	member := filepath.Join(ws, "lib")
+	writeFile(t, filepath.Join(member, "src", "index.ts"), "export {};\n")
+	writeFile(t, filepath.Join(ws, "tsconfig.json"), "{}")
+	members := []Member{{Path: "lib", Root: member}}
+	if newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
+		t.Fatal("a root config with no alias reaches the member's modules")
+	}
+	writeFile(t, filepath.Join(ws, "tsconfig.json"), `{ "compilerOptions": { "baseUrl": "." } }`)
+	if !newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
+		t.Fatal("a root baseUrl does not reach the member's modules")
+	}
+	nested := filepath.Join(ws, "pkgs", "lib")
+	writeFile(t, filepath.Join(nested, "src", "index.ts"), "export {};\n")
+	if !newConfigResolver(ws, []Member{{Path: "pkgs/lib", Root: nested}}).aliasesReach(filepath.Join(nested, "src")) {
+		t.Fatal("a root baseUrl does not reach the modules of a member under pkgs/, through which the search passes")
+	}
+	writeFile(t, filepath.Join(member, "jsconfig.json"), `{ "compilerOptions": { "paths": { "x": ["./x.ts"] } } }`)
+	writeFile(t, filepath.Join(ws, "tsconfig.json"), "{}")
+	if !newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
+		t.Fatal("the member's jsconfig.json declares paths, and does not reach its modules")
+	}
+}
+
+// A missing extends target reads as empty only where creating it would move
+// the key: a file Git ignores, or one under node_modules, would not.
+func TestAMissingExtendsTargetCountsOnlyWhereTheKeyListsIt(t *testing.T) {
+	ws := t.TempDir()
+	if err := exec.Command("git", "-C", ws, "init", "-q").Run(); err != nil {
+		t.Skip("git is not available")
+	}
+	writeFile(t, filepath.Join(ws, ".gitignore"), "ignored/\n")
+	member := filepath.Join(ws, "lib")
+	members := []Member{{Path: "lib", Root: member}}
+	writeFile(t, filepath.Join(member, "tsconfig.json"), `{ "extends": "./absent.json" }`)
+	if newConfigResolver(ws, members).namesAliases(filepath.Join(member, "tsconfig.json")) {
+		t.Fatal("a missing target Git would list made the chain unreadable")
+	}
+	for _, target := range []string{"./ignored/base.json", "./node_modules/base/tsconfig.json"} {
+		writeFile(t, filepath.Join(member, "tsconfig.json"), `{ "extends": "`+target+`" }`)
+		if !newConfigResolver(ws, members).namesAliases(filepath.Join(member, "tsconfig.json")) {
+			t.Fatalf("a missing target at %s, which the key does not list, read as empty", target)
+		}
 	}
 }

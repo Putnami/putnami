@@ -4,6 +4,7 @@
   "executableRequirements": [
     "typescript/typescript-project-toolchain#a-check-only-lint-skips-what-putnami-writes",
     "typescript/typescript-project-toolchain#a-passing-test-reports-its-counts",
+    "typescript/typescript-project-toolchain#a-test-run-keys-on-the-javascript-its-dependencies-emit",
     "typescript/typescript-project-toolchain#api-compatibility-marker",
     "typescript/typescript-project-toolchain#batch-equals-solo",
     "typescript/typescript-project-toolchain#batch-failure-isolation",

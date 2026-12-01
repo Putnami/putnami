@@ -471,6 +471,13 @@
     {
       "id": "test-infra-flags",
       "text": "`putnami test` declares --infra-down, a boolean that defaults to false on every run, and --infra, one of auto, require or skip with no default, so test-env-up keeps choosing require on CI and auto elsewhere; test-env-up reads both from the command params, --infra-down enters the key of no task that does not read it apart from the tests that consume the test environment, whose keys fold the inputs of its producer, and the test environment's teardown is never pruned under it."
+    },
+    {
+      "id": "a-test-run-keys-on-the-identity-of-its-test-binaries",
+      "text": [
+        "A test run keys on the trimmed content IDs of its test binaries' link closures, listed with the compile flags of the run, and on what its project's own steps wrote, not on the keys of those steps: a dependency edit that compiles to the same bytes leaves the test's key unchanged.",
+        "A closure that does not compile leaves the identity unresolved, and the test then runs under a key no other run shares."
+      ]
     }
   ],
   "decisions": [
@@ -487,6 +494,7 @@
     "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md",
     "tooling/cli/doc/adr/0089-test-outcomes-are-summaries-transcripts-are-session-detail.md",
     "protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md",
-    "go/extension/doc/adr/0016-a-go-job-reads-the-tree-from-its-context.md"
+    "go/extension/doc/adr/0016-a-go-job-reads-the-tree-from-its-context.md",
+    "go/extension/doc/adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md"
   ]
 }

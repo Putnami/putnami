@@ -1140,6 +1140,21 @@
               "test-processes-keep-their-vcs-stamp"
             ]
           }
+        },
+        {
+          "id": "a-test-run-keys-on-the-identity-of-its-test-binaries",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-identity-names-every-test-binary-by-its-link-closure",
+              "the-identity-lists-with-the-compile-flags-of-the-run",
+              "a-broken-closure-leaves-the-identity-unresolved",
+              "the-test-step-folds-the-identity-not-its-producers-keys",
+              "the-identity-names-what-the-binaries-compile-to"
+            ]
+          }
         }
       ]
     },

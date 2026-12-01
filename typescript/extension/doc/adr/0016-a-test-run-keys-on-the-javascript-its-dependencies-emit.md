@@ -57,6 +57,16 @@ JavaScript.
    - So is a module whose tsconfig chain reaches a package (`extends:
      "@tsconfig/bun"`), or a config the task's key does not read. Such a
      config is anywhere other than a closure member or the workspace root.
+     At the workspace root, the key reads the `tsconfig*.json` files by
+     exact name: a config a case-insensitive file system opens under
+     another spelling, such as `TSConfig.json` for `tsconfig.json`, is one
+     the key does not read.
+   - When a config that governs a closure module sets
+     `emitDecoratorMetadata`, every module of the manifest is keyed on its
+     bytes. tsc then writes each decorated signature's types into the
+     JavaScript, resolving them across files, so a type-only edit in one file
+     can change what a library tsc compiles runs, which Bun's per-file
+     transpile does not show.
    - So is a module whose search for its nearest `tsconfig.json` leaves its
      closure member below the workspace root. The key does not read whether a
      directory between the member and the root holds one, so adding one there
@@ -166,6 +176,30 @@ JavaScript.
    declares it in its project's `test.filePatterns`, which `test-run`'s key
    reads, as `doc-examples` and `templates/proof` do here.
    `ManifestVersion` moves to 2.
+
+   A `paths` alias or a `baseUrl` lets a module name a file that no literal
+   spells. Bun resolves it with the config of the importing module: the
+   nearest `tsconfig.json`, else `jsconfig.json`, from its directory up, with
+   its whole `extends` chain. Only a held module runs, so when the config of
+   a held module declares either, or its chain cannot be read within the
+   key, every file of the closure is held. The search reads the closure's
+   members and the workspace root, whose `tsconfig.json` and `jsconfig.json`
+   the key of `build-emit` reads under any letter case. It passes a directory
+   between a member and the root without reading it, since the key does not
+   read whether one holds a config there, and stops at the root. An
+   `extends` whose file does not exist is read as empty, as Bun reads it,
+   when Git would list that file in the member. No config here declares
+   either alias, and none triggers the fallback. Not read, and followed up
+   on their own: a config between a member and the root or above the root,
+   aliases from `BUN_OPTIONS` (`--tsconfig-override`, `--conditions`), and a
+   `package.json` `imports` map.
+
+   Two costs are kept, since each reruns and never serves a stale verdict:
+   outside Git, the walk of a member also lists its build outputs, such as
+   `dist/`, which no `.gitignore` excludes there; and a dependency's tests
+   that write into its own `.gen`, as `@putnami/application`'s write about
+   ten files there (`custom-api.proto`, `custom-openapi.json`, `schema/*`),
+   add files to its dependents' manifests until its `generate` runs again.
 
    ```mermaid
    flowchart TD

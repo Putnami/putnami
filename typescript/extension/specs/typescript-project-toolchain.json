@@ -370,6 +370,14 @@
         "putnami serve of a project whose closure declares a database starts or reuses its own serve-labelled Postgres container, apart from the test server, its data in a named volume; it makes one database per datasource, named after the workspace, project and datasource, and passes every datasource through DATABASE_BINDINGS.",
         "It starts none on CI, without Docker, in production, under CONFIG_DATA, or when DATABASE_BINDINGS or DATABASE_URL is set."
       ]
+    },
+    {
+      "id": "a-test-run-keys-on-the-javascript-its-dependencies-emit",
+      "text": [
+        "A test run keys on the JavaScript its dependency closure emits: a type-only or comment-only edit in a dependency leaves the dependents' test keys unchanged, a change to what runs moves them.",
+        "A preload of the project's or workspace's bunfig.toml, a Bun plugin or decorator metadata keys every module on its bytes; an unread config, the modules it governs.",
+        "The test environment relays what generate wrote, not its key."
+      ]
     }
   ],
   "decisions": [
@@ -388,6 +396,7 @@
     "protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md",
     "tooling/cli/doc/adr/0069-a-source-bound-entry-is-stored-at-its-binding.md",
     "typescript/extension/doc/adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md",
-    "typescript/extension/doc/adr/0012-an-extension-archive-bundles-the-entry-points-its-manifest-names.md"
+    "typescript/extension/doc/adr/0012-an-extension-archive-bundles-the-entry-points-its-manifest-names.md",
+    "typescript/extension/doc/adr/0016-a-test-run-keys-on-the-javascript-its-dependencies-emit.md"
   ]
 }

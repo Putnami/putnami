@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 )
@@ -148,6 +149,7 @@ func decodeIdentity(t *testing.T, data []byte) IdentityManifest {
 }
 
 func TestIdentityManifestNamesEveryTestBinaryAndPackageByItsLinkClosure(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "the-identity-names-every-test-binary-by-its-link-closure")
 	g := &identityGo{listing: encodeListing(t, identityFixture())}
 	g.install(t)
 	data := runIdentity(t, identityProject(t, pctx.Params{"coverage": json.RawMessage("false")}))
@@ -214,6 +216,7 @@ func TestIdentityManifestNamesEveryTestBinaryAndPackageByItsLinkClosure(t *testi
 // of a build ID leave it unchanged; a dependency's content ID moves the
 // closures that link it, and those alone.
 func TestIdentityIsIndependentOfListingOrderAndActionIDs(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "the-identity-names-what-the-binaries-compile-to")
 	base := identityFixture()
 	shuffled := slices.Clone(base)
 	slices.Reverse(shuffled)
@@ -257,6 +260,7 @@ func TestIdentityIsIndependentOfListingOrderAndActionIDs(t *testing.T) {
 // manifest names them. A coverage or race variant of a run therefore names
 // other binaries than the default run.
 func TestIdentityListsWithTheCompileFlagsOfTheTestRun(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "the-identity-lists-with-the-compile-flags-of-the-run")
 	t.Setenv(envDatabaseTestBindings, "")
 	cases := []struct {
 		name   string
@@ -361,6 +365,7 @@ func compileFlagsOf(args []string) []string {
 // job reports a skip, which the engine does not store. A closure that does not
 // link the broken package keeps its digest.
 func TestIdentityOfABrokenClosureIsUnresolved(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "a-test-run-keys-on-the-identity-of-its-test-binaries", "a-broken-closure-leaves-the-identity-unresolved")
 	original := identityNonce
 	identityNonce = func() (string, error) { return "drawn", nil }
 	t.Cleanup(func() { identityNonce = original })

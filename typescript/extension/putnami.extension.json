@@ -1515,7 +1515,9 @@
           "from": "workspace",
           "files": [
             "bunfig.toml",
-            "tsconfig*.json"
+            "tsconfig*.json",
+            "[tT][sS][cC][oO][nN][fF][iI][gG]*.[jJ][sS][oO][nN]",
+            "[jJ][sS][cC][oO][nN][fF][iI][gG].[jJ][sS][oO][nN]"
           ]
         },
         "runner": {
