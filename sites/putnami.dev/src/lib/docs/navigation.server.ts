@@ -2,18 +2,24 @@
  * Server-only navigation functions.
  * These use Bun APIs and cannot be imported in browser code.
  */
+import { readFileSync } from 'node:fs';
 import { Glob } from 'bun';
 import { useConfig, useLogger } from '@putnami/runtime';
 import { getProjectRoot, joinPath } from '@putnami/utils';
 import { SiteConfig } from '../../config';
 import { activeContentDigest, deactivateOverlay, getActiveDocsRoot } from '../content/overlay';
-import type { NavItem } from './navigation';
+import { parseInlineSync, toPlainTextFromHtml } from '../markdown-utils';
+import { surfaceOfDocsRoot } from '../tools';
+import { type DocsCrumb, type NavItem, toUrlPath } from './navigation';
 
 const NAV_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const FIRST_PAGE_NAME = 'Getting Started';
 
 let _navTreeCache: NavItem[] | undefined;
 let _navTreeCacheExpiresAt = 0;
+// The title of every node, by its URL path without `/docs/`, folders without
+// a page included. Built with the nav tree, so the two never disagree.
+let _titleByUrl = new Map<string, string>();
 
 /**
  * List the markdown under the docs root every reader must resolve through,
@@ -67,6 +73,59 @@ function normalizeName(name: string): string {
 }
 
 /**
+ * A folder name in sentence case, for a folder without a page of its own:
+ * "how-it-works" reads "How it works".
+ */
+function sentenceCase(name: string): string {
+  const words = name.replace(/[-_]/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The first H1 of a docs page as plain text ("Getting started with
+ * `@putnami/sdd`" reads without the backticks), skipping fenced code, so a
+ * `# comment` in a shell block is never taken for the title.
+ */
+function readPageTitle(contentPath: string): string | undefined {
+  const file = contentPath.endsWith('.md') ? contentPath : `${contentPath}/index.md`;
+  let text: string;
+  try {
+    text = readFileSync(joinPath(getDocsRoot(), file), 'utf8');
+  } catch {
+    return undefined;
+  }
+  let fence: string | undefined;
+  for (const line of text.split('\n')) {
+    const marker = line.match(/^\s*(```|~~~)/)?.[1];
+    if (marker) {
+      fence = fence === marker ? undefined : (fence ?? marker);
+      continue;
+    }
+    if (!fence && line.startsWith('# ')) {
+      return toPlainTextFromHtml(parseInlineSync(line.slice(2).trim())) || undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Give every node the title a visitor reads. A section root that is a product
+ * surface takes the surface's name, so the sidebar and the breadcrumb say
+ * what the site header says. Any other page takes its own H1, and a folder
+ * without a page takes its name in sentence case.
+ */
+function assignTitles(nodes: NavItem[], folderNames: Map<NavItem, string>): void {
+  for (const node of nodes) {
+    const surface = node.contentPath ? surfaceOfDocsRoot(toUrlPath(node.contentPath)) : undefined;
+    node.title =
+      surface?.name ??
+      (node.contentPath ? readPageTitle(node.contentPath) : undefined) ??
+      sentenceCase(folderNames.get(node) ?? node.name);
+    if (node.children) assignTitles(node.children, folderNames);
+  }
+}
+
+/**
  * Build navigation tree from generated public docs.
  *
  * Source of truth:
@@ -83,6 +142,8 @@ export async function getNavTree(_config = useConfig(SiteConfig)): Promise<NavIt
   files.sort();
 
   const nodeMap = new Map<string, NavItem>();
+  const folderNames = new Map<NavItem, string>();
+  const urlOf = new Map<NavItem, string>();
   const root: NavItem[] = [];
 
   for (const filePath of files) {
@@ -114,6 +175,14 @@ export async function getNavTree(_config = useConfig(SiteConfig)): Promise<NavIt
           children: [],
         };
         node.children ??= [];
+        folderNames.set(node, name);
+        urlOf.set(
+          node,
+          folderPath
+            .split('/')
+            .map((part) => parseOrderedName(part).name)
+            .join('/'),
+        );
         nodeMap.set(folderPath, node);
         if (!existingNode) {
           currentLevel.push(node);
@@ -159,7 +228,19 @@ export async function getNavTree(_config = useConfig(SiteConfig)): Promise<NavIt
     }
   };
   sortNodes(root);
+  assignTitles(root, folderNames);
 
+  const titleByUrl = new Map<string, string>();
+  const index = (nodes: NavItem[]) => {
+    for (const node of nodes) {
+      const url = urlOf.get(node) ?? toUrlPath(node.contentPath).replace(/^\/docs\//, '');
+      if (node.title && url !== '#') titleByUrl.set(url, node.title);
+      if (node.children) index(node.children);
+    }
+  };
+  index(root);
+
+  _titleByUrl = titleByUrl;
   _navTreeCache = root;
   _navTreeCacheExpiresAt = Date.now() + NAV_CACHE_TTL_MS;
   return _navTreeCache;
@@ -167,6 +248,22 @@ export async function getNavTree(_config = useConfig(SiteConfig)): Promise<NavIt
 
 function sortLabel(item: NavItem): string {
   return item.name === FIRST_PAGE_NAME ? '' : item.name;
+}
+
+/**
+ * The breadcrumb of a docs page, from `/docs` down to the page itself. Each
+ * step reads the title the sidebar shows for it, and links only when a page
+ * answers that path, so a crumb never leads to a 404.
+ */
+export async function docsBreadcrumbs(segments: string[]): Promise<DocsCrumb[]> {
+  await getNavTree();
+  const crumbs: DocsCrumb[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const url = segments.slice(0, i + 1).join('/');
+    const label = _titleByUrl.get(url) ?? sentenceCase(segments[i]);
+    crumbs.push((await resolveContentPath(url)) ? { label, href: `/docs/${url}` } : { label });
+  }
+  return crumbs;
 }
 
 /**

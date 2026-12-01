@@ -2,11 +2,14 @@
  * Product-surface information architecture — the backbone of the "un-blobbed"
  * docs navigation.
  *
- * Organizing axis: workflow surface first. Tooling, TypeScript, Go, Python,
- * and the managed Platform are first-level entry points because those are the
- * questions readers arrive with. Platform graduated from secondary once its
- * docs shipped as a real section (deploys, build cache, registries, runtime
- * services) via the site-content bundle.
+ * Organizing axis: workflow surface first. The CLI, TypeScript, Go, Python
+ * and Cloud are first-level entry points because those are the questions
+ * readers arrive with. Cloud graduated from secondary once its docs shipped
+ * as a real section via the site-content bundle.
+ *
+ * This file is the one source of a surface's name: the site header, the docs
+ * hub, the sidebar and the command palette all read it, so they never name a
+ * section differently (`test/site-shell.test.tsx` checks the rendered pages).
  *
  * Client-safe: no server-only imports, so islands (command palette, mobile
  * drawer) and statically rendered pages can both consume it.
@@ -19,8 +22,10 @@ export interface Tool {
   id: string;
   /** Full display name, e.g. "TypeScript". */
   name: string;
-  /** Short label used in chips, switchers, nav links, and the home strip. */
+  /** Short label used in the site header, the sidebar switcher and the command palette. */
   short: string;
+  /** What the section holds, in two or three words, under its name in the sidebar and the command palette. */
+  subtitle: string;
   /** Monospace glyph rendered in the tool badge. */
   glyph: string;
   /** Brand accent used to tint the glyph badge. */
@@ -37,14 +42,8 @@ export interface Tool {
    * subject here also keeps this module client-safe.
    */
   supportSubject: SupportSubject | null;
-  /** Approximate page count, shown as a quiet quantity cue. */
-  pages: number;
   /** Entry-point URL for this surface's documentation. */
   href: string;
-  /** First practical guide for readers who already chose this surface. */
-  startHref?: string;
-  /** One-line description for the surface-specific start guide. */
-  startBlurb?: string;
 }
 
 export const TOOLS: Record<string, Tool> = {
@@ -52,63 +51,58 @@ export const TOOLS: Record<string, Tool> = {
     id: 'ts',
     name: 'TypeScript',
     short: 'TypeScript',
+    subtitle: 'language docs',
     glyph: 'TS',
     accent: '#3178c6',
     blurb: 'HTTP, React SSR, SQL and DI as minimal, opinionated primitives.',
     supportSubject: { kind: 'package', id: '@putnami/typescript' },
-    pages: 35,
     href: '/docs/frameworks/typescript',
-    startHref: '/docs/frameworks/typescript/getting-started',
-    startBlurb: 'Create a web app or API service and run it locally.',
   },
   go: {
     id: 'go',
     name: 'Go',
     short: 'Go',
+    subtitle: 'language docs',
     glyph: 'GO',
     accent: '#00add8',
     blurb: 'The same workspace model and conventions, compiled and concurrent.',
     supportSubject: { kind: 'package', id: '@putnami/go' },
-    pages: 25,
     href: '/docs/frameworks/go',
-    startHref: '/docs/frameworks/go/getting-started',
-    startBlurb: 'Create a Go service, run tests, and serve it from the workspace.',
   },
   py: {
     id: 'py',
     name: 'Python',
     short: 'Python',
+    subtitle: 'experimental',
     glyph: 'PY',
     accent: '#ffd343',
-    blurb: 'Experimental, explicit opt-in workspace jobs and templates for Python experiments.',
+    blurb:
+      'Experimental workspace jobs and templates. Opt in explicitly: never on by default, and without Go or TypeScript parity.',
     supportSubject: { kind: 'package', id: '@putnami/python' },
-    pages: 5,
     href: '/docs/frameworks/python',
-    startHref: '/docs/frameworks/python/getting-started',
-    startBlurb: 'Explicitly create a FastAPI service or package experiment in the shared graph.',
   },
   tooling: {
     id: 'tooling',
-    name: 'Tooling & workspace',
-    short: 'Tooling',
+    name: 'CLI',
+    short: 'CLI',
+    subtitle: 'workspace and jobs',
     glyph: 'CLI',
     accent: '#3fb950',
     blurb: 'The CLI, build system and test runner that drive every workspace.',
     supportSubject: { kind: 'package', id: '@putnami/cli' },
-    pages: 6,
     href: '/docs/tooling-%26-workspace',
   },
   cloud: {
     id: 'cloud',
-    name: 'Platform',
-    short: 'Platform',
-    glyph: 'PLT',
+    name: 'Cloud',
+    short: 'Cloud',
+    subtitle: 'hosted service',
+    glyph: 'CLD',
     accent: '#2dd4bf',
-    blurb: 'Deploys, build cache, registries, and managed runtime services.',
+    blurb: 'Deploys, environments, build cache, CI and agents, as a hosted service.',
     // The managed platform is a hosted service, not a package or protocol you
     // depend on, so the support catalog deliberately classifies nothing for it.
     supportSubject: null,
-    pages: 14,
     href: '/docs/platform',
   },
 };
@@ -116,7 +110,7 @@ export const TOOLS: Record<string, Tool> = {
 /**
  * Display order for tool grids, the home strip, and the command palette.
  *
- * Python keeps its documented position between Go and the Platform rather than
+ * Python keeps its documented position between Go and Cloud rather than
  * being appended last, so the reading order stays language-then-platform.
  */
 export const TOOL_ORDER = ['tooling', 'ts', 'go', 'py', 'cloud'] as const;
@@ -138,21 +132,21 @@ export function statusMeta(status: SupportStatus): { color: string; label: strin
   return { color: STATUS_COLORS[status], label: statusLabel(status) };
 }
 
+/**
+ * The surface whose docs section starts at a `/docs/...` path, if any. A
+ * section root shows that surface's name in the sidebar and the breadcrumb,
+ * so they match the site header, whatever the root page's own H1 says
+ * ("Putnami Cloud"). Python keeps its H1, which states
+ * that it is experimental (`python-is-marked-experimental` in the spec).
+ */
+export function surfaceOfDocsRoot(path: string): Tool | undefined {
+  const wanted = path.replace(/\/+$/, '');
+  return toolList().find((tool) => tool.id !== 'py' && decodeURIComponent(tool.href) === wanted);
+}
+
 /** Ordered list of tools for iteration. */
 export function toolList(): Tool[] {
   return TOOL_ORDER.map((id) => TOOLS[id]);
-}
-
-/**
- * Ordered list of language surfaces with a dedicated start guide.
- *
- * Feeds the docs hub start path. Python is listed with the other two because a
- * listing may present it — its blurb states experimental — but it never gets
- * an anchor of its own in the site header: that would imply a parity the
- * workspace does not offer (`python-is-browseable-not-anchored` in the spec).
- */
-export function frameworkStartList(): Tool[] {
-  return [TOOLS['ts'], TOOLS['go'], TOOLS['py']];
 }
 
 /**

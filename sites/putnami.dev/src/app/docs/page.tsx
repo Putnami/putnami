@@ -2,24 +2,9 @@ import { Box, styled } from '@putnami/ui';
 import { Link, page, useLoaderData } from '@putnami/web';
 import { PageMeta } from '../../components/page-meta';
 import { StatusDot, ToolGlyph } from '../../components/tool-glyph';
-import { frameworkStartList, pageCountLabel, toolList } from '../../lib/tools';
+import { toolList } from '../../lib/tools';
 import type { DocsHubData } from './loader';
 import HubSearchIsland from './search-trigger.island';
-
-const START_CARDS = [
-  {
-    href: '/docs/getting-started',
-    code: 'WS',
-    title: 'Workspace start',
-    desc: 'Install the CLI, create a workspace, and run your first project.',
-  },
-  ...frameworkStartList().map((tool) => ({
-    href: tool.startHref ?? tool.href,
-    code: tool.glyph,
-    title: `${tool.short} start`,
-    desc: tool.startBlurb ?? tool.blurb,
-  })),
-];
 
 // The cross-cutting model pages, in reading order: the bet, the layers, the
 // contracts that make the layers checkable, and what all of it enables.
@@ -52,9 +37,10 @@ const MODEL_CARDS = [
   },
 ];
 
-// The docs "front door": a hub of tool cards + a start-here path, not a wall of
-// links. You choose context (a tool, or the cross-cutting concepts) before you
-// see depth — the scoped sidebar only appears once you're inside a section.
+// The docs front door. A new visitor sees one way in, Getting started; the
+// model row and the surface grid below it hold the rest. Each surface card
+// takes its name from lib/tools.ts, like the site header and the sidebar, so
+// the three name a section the same way.
 export default page()
   .static({ revalidate: { seconds: 3600, tags: ['docs'] } })
   .render(() => {
@@ -63,42 +49,31 @@ export default page()
       <Box as='main'>
         <PageMeta
           title='Documentation — Putnami'
-          description='One site, every Putnami surface. Start with the workspace model, then choose Tooling, TypeScript, Go, experimental Python, or the Platform.'
+          description='Start with Getting started: install the CLI, create an app and run it. Then read the docs of the CLI, TypeScript, Go, experimental Python or Cloud.'
           url='/docs'
         />
 
         <Hub>
-          {/* Hero */}
           <header className='hub-hero'>
             <span className='kicker'>Documentation</span>
-            <h1>One site. Pick the surface you are working in.</h1>
+            <h1>Start here. Then pick your surface.</h1>
             <p className='lede'>
-              Putnami documents a polyglot system in one place. Start with the shared model, then narrow the docs to
-              Tooling, TypeScript, Go, experimental Python, or the Platform.
+              Getting started takes you from the install to a running app. The sections below hold the rest: the CLI,
+              TypeScript, Go, experimental Python and Cloud.
             </p>
             <HubSearchIsland />
           </header>
 
-          {/* New here? Start with a concrete path. */}
-          <section className='start-path' aria-label='Getting started'>
-            <div className='start-head'>
-              <BoltIcon />
-              <span className='start-title'>New to Putnami? Pick a first path.</span>
-              <Link to='/docs/getting-started' className='start-link'>
-                global quickstart →
-              </Link>
-            </div>
-            <div className='start-steps'>
-              {START_CARDS.map((step) => (
-                <Link key={step.href} to={step.href} className='start-step'>
-                  <span className='step-num'>{step.code}</span>
-                  <span>
-                    <span className='step-title'>{step.title}</span>
-                    <span className='step-desc'>{step.desc}</span>
-                  </span>
-                </Link>
-              ))}
-            </div>
+          {/* The one way in. */}
+          <section aria-label='Start here'>
+            <Link to='/docs/getting-started' className='start-card'>
+              <span className='start-kicker'>New to Putnami? Start here.</span>
+              <span className='start-name'>Getting started</span>
+              <span className='start-desc'>
+                Install the CLI, create a web app, run it, and see it answer in your browser.
+              </span>
+              <span className='start-go'>Open getting started →</span>
+            </Link>
           </section>
 
           {/* The cross-cutting model: read once, applies to every surface below. */}
@@ -118,11 +93,13 @@ export default page()
             </div>
           </section>
 
-          {/* Choose a product surface */}
+          {/* The product surfaces, in the sidebar's order and with its names. */}
           <section aria-label='Product surfaces'>
             <div className='section-row'>
               <h2>Choose your surface</h2>
-              <span className='section-hint'>the sidebar narrows after this choice</span>
+              <span className='section-hint'>
+                the badge is the reviewed <Link to='/docs/support'>support status</Link>
+              </span>
             </div>
             <div className='tool-grid'>
               {toolList().map((tool) => (
@@ -138,10 +115,6 @@ export default page()
                     <ArrowUpRight />
                   </div>
                   <p className='tc-blurb'>{tool.blurb}</p>
-                  <div className='tc-foot'>
-                    <span className='tc-pages'>{pageCountLabel(tool.pages)}</span>
-                    <span className='tc-go'>Open docs →</span>
-                  </div>
                 </Link>
               ))}
             </div>
@@ -159,64 +132,10 @@ export default page()
               support status.
             </p>
           </section>
-
-          {/* Agent strip */}
-          <section className='agent-strip' aria-label='For agents'>
-            <div className='agent-copy'>
-              <div className='agent-head'>
-                <BotIcon />
-                <span>Readable by agents, by design</span>
-              </div>
-              <p>
-                Stable URL prefixes per surface. Every page offers <strong>Copy as Markdown</strong> and a
-                machine-readable <code>llms.txt</code>. The structure agents read is the structure you read.
-              </p>
-              <p>
-                The system itself is contracted the same way — orientation, blast radius, and what a tool is allowed to
-                mutate. <Link to='/docs/agents'>See how agents operate a workspace →</Link>
-              </p>
-              <p>
-                Python documentation is experimental: the extension requires an explicit workspace opt-in, is never
-                enabled by default, and carries no Go or TypeScript parity promise.
-              </p>
-            </div>
-            <pre className='code-block agent-urls'>{`putnami.dev/docs/tooling-&-workspace/...
-putnami.dev/docs/frameworks/typescript/...
-putnami.dev/docs/frameworks/go/...
-putnami.dev/docs/frameworks/python/...
-putnami.dev/docs/labs/...
-putnami.dev/llms.txt`}</pre>
-          </section>
-
-          {/* What each badge above actually promises. */}
-          <section className='support-note' aria-label='Support status'>
-            <p>
-              The badge on each card is that surface&apos;s reviewed public support status. What every status commits
-              to, and the full package and protocol catalog, is on <Link to='/docs/support'>Support status</Link>.
-            </p>
-          </section>
         </Hub>
       </Box>
     );
   });
-
-function BoltIcon() {
-  return (
-    <svg
-      width='16'
-      height='16'
-      viewBox='0 0 24 24'
-      fill='none'
-      stroke='var(--color-primary)'
-      strokeWidth='2'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      aria-hidden='true'
-    >
-      <path d='m12 3-1.9 5.8a2 2 0 0 1-1.287 1.288L3 12l5.8 1.9a2 2 0 0 1 1.288 1.287L12 21l1.9-5.8a2 2 0 0 1 1.287-1.288L21 12l-5.8-1.9a2 2 0 0 1-1.288-1.287Z' />
-    </svg>
-  );
-}
 
 function CompassIcon() {
   return (
@@ -320,8 +239,6 @@ function BotIcon() {
 }
 
 const Hub = styled.div`
-  max-width: 1200px;
-
   .hub-hero {
     margin-bottom: var(--space-2xl);
   }
@@ -351,99 +268,48 @@ const Hub = styled.div`
     margin-bottom: var(--space-lg);
   }
 
-  /* Start path */
-  .start-path {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: var(--color-surface);
-  }
-
-  .start-head {
+  /* The one way in */
+  .start-card {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .start-title {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  .start-link {
-    margin-left: auto;
-    font-size: 0.82rem;
-    color: var(--color-primary);
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .start-steps {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .start-step {
-    display: flex;
-    gap: 12px;
-    padding: 16px;
-    border-top: 1px solid var(--color-border);
+    padding: var(--space-lg);
+    border: 1px solid var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
     color: inherit;
     text-decoration: none;
     transition: background var(--transition-fast);
   }
 
-  .start-step:nth-child(-n + 2) {
-    border-top: none;
+  .start-card:hover {
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
   }
 
-  .start-step:nth-child(odd) {
-    border-right: 1px solid var(--color-border);
+  .start-kicker {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
   }
 
-  /* An odd last card spans the row, so the two-column grid keeps no hole. */
-  .start-step:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    border-right: none;
-  }
-
-  .start-step:hover {
-    background: var(--color-bg);
-  }
-
-  .step-num {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    color: var(--color-primary);
-    font-family: var(--font-mono);
-    font-weight: 600;
-  }
-
-  .step-title {
-    display: block;
-    font-size: 0.85rem;
-    font-weight: 600;
+  .start-name {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
     color: var(--color-text);
   }
 
-  .step-desc {
-    display: block;
-    font-size: 0.8rem;
+  .start-desc {
+    font-size: 0.95rem;
+    line-height: 1.55;
     color: var(--color-text-muted);
-    margin-top: 2px;
+    max-width: 600px;
   }
 
-  /* Tool grid */
+  .start-go {
+    margin-top: 4px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
   section {
     margin-top: var(--space-2xl);
   }
@@ -452,6 +318,7 @@ const Hub = styled.div`
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+    gap: var(--space-md);
     margin-bottom: var(--space-md);
   }
 
@@ -463,6 +330,10 @@ const Hub = styled.div`
   .section-hint {
     font-size: 0.8rem;
     color: var(--color-text-dim);
+  }
+
+  .section-hint a {
+    color: var(--color-primary);
   }
 
   .tool-grid {
@@ -528,11 +399,6 @@ const Hub = styled.div`
     transform: translate(2px, -2px);
   }
 
-  .concepts-card {
-    background: var(--color-bg);
-    border-style: dashed;
-  }
-
   .tc-head {
     display: flex;
     align-items: center;
@@ -551,14 +417,8 @@ const Hub = styled.div`
     line-height: 1.2;
   }
 
-  .tc-status,
-  .tc-cross {
+  .tc-status {
     margin-top: 4px;
-  }
-
-  .tc-cross {
-    font-size: 0.75rem;
-    color: var(--color-text-dim);
   }
 
   .concepts-glyph {
@@ -587,91 +447,14 @@ const Hub = styled.div`
     flex: 1;
   }
 
-  .tc-foot {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--color-border);
-  }
-
-  .tc-pages {
-    font-size: 0.75rem;
-    color: var(--color-text-dim);
-    font-family: var(--font-mono);
-  }
-
-  .tc-go {
-    margin-left: auto;
-    font-size: 0.8rem;
-    color: var(--color-text-muted);
-    font-weight: 500;
-  }
-
-  .tc-go.primary {
-    margin-left: 0;
-    color: var(--color-primary);
-  }
-
-  .tool-card:hover .tc-go {
-    color: var(--color-primary);
-  }
-
-  /* Agent strip */
-  .agent-strip {
-    display: flex;
-    align-items: center;
-    gap: var(--space-lg);
-    padding: var(--space-lg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-  }
-
-  .agent-copy {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .agent-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  .agent-copy p {
-    font-size: 0.82rem;
-    color: var(--color-text-muted);
-    line-height: 1.55;
-    margin: 0;
-    max-width: 520px;
-  }
-
-  .agent-copy code {
-    font-size: 0.78rem;
-  }
-
-  .agent-urls {
-    margin: 0;
-    font-size: 0.72rem;
-    flex: 0 0 auto;
-    max-width: 340px;
-  }
-
-  .labs-note p,
-  .support-note p {
+  .labs-note p {
     margin: 0;
     font-size: 0.82rem;
     color: var(--color-text-muted);
     line-height: 1.55;
   }
 
-  .labs-note a,
-  .support-note a {
+  .labs-note a {
     color: var(--color-primary);
   }
 
@@ -700,26 +483,6 @@ const Hub = styled.div`
     }
     .model-grid {
       grid-template-columns: 1fr;
-    }
-    .start-steps {
-      grid-template-columns: 1fr;
-    }
-    .start-step:nth-child(-n + 2) {
-      border-top: 1px solid var(--color-border);
-    }
-    .start-step:first-child {
-      border-top: none;
-    }
-    .start-step {
-      border-right: none;
-    }
-    .agent-strip {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .agent-urls {
-      max-width: 100%;
-      width: 100%;
     }
   }
 `;

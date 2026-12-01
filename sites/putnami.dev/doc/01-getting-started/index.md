@@ -1,4 +1,4 @@
-# Getting Started
+# Getting started
 
 From an empty directory, paste this block into your shell:
 
@@ -9,27 +9,72 @@ putnami init webapp
 putnami serve webapp
 ```
 
-Open the URL that `putnami serve` prints: a React web app, rendered on the
-server, answers. The second line makes `putnami` reachable in the shell you
-are in. This project is TypeScript. The same CLI runs Go, Python, Java, Rust
-and more.
+The first line installs the `putnami` CLI under `~/.putnami`. The second line
+makes `putnami` reachable in the shell you are in. `putnami init webapp`
+creates a workspace with a web app named `webapp`, and `putnami serve webapp`
+runs it.
 
-## How long it takes
+## See it
 
-From an empty home directory to the first `200`, on an Apple M1 Pro with 32 GB
-and macOS 26, over a 400 Mbit/s connection:
+This is the same block, run in an empty directory named `hello`, from a new
+home directory, and sped up. `…` marks output left out.
 
-| Run | Install | `init` | `serve` ready | First `200` |
-| --- | --- | --- | --- | --- |
-| 1 | 3.6 s | 17.8 s | 1.7 s | 23.2 s |
-| 2 | 3.3 s | 24.6 s | 1.5 s | 29.4 s |
-| 3 | 3.5 s | 34.8 s | 1.7 s | 40.1 s |
-| 4 | 3.2 s | 35.7 s | 1.8 s | 40.8 s |
-| 5 | 3.7 s | 37.4 s | 2.3 s | 43.5 s |
+```recording
+$ curl -fsSL https://putnami.dev/install.sh | bash
+→ Downloading Putnami CLI...
+✓ Downloaded
+✓ Integrity verified (sha256:267007c2fdfc6c2afe962fc18a2fdec7a2435c9d93fb0e64533813c183b8e40c)
+…
+✓ putnami 0.6.0-20261201105123-2cd04c26
+…
+✨ Done
+$ export PATH="$HOME/.putnami/bin:$PATH"
+$ putnami init webapp
+  → Initializing workspace…
+  ✓ Git repository initialized
+  …
+  ✓ @putnami/typescript@0.6.0-20261201095113-8bae7da1
+  …
+  ✓ Installed bun 1.4.5 under the Putnami home
+  …
+  Created project webapp from template typescript-web (@putnami/typescript)
+  …
+  ✓ Workspace ready: hello
+  …
+$ putnami serve webapp
+  [watch] starting...
+  …
+  serve(webapp) ● [putnami] 🤖 ready
+  system 0bad961728843348: 1 member(s) (isolation none, primary run)
+    index http://localhost:3000/
+    /webapp  http://127.0.0.1:25796  ready in 111ms  (no injected configuration, watch)
+      http://webapp.localhost:3000/
+--- browser http://webapp.localhost:3000/
+Welcome to Putnami
+Your React application is up and running.
+```
 
-The median is 40 s. Most of `init` downloads Bun and the starter's packages, so
-the network sets most of the total. Each run used a new empty `HOME`, a `PATH`
-of system directories only, and telemetry off.
+Open `http://webapp.localhost:3000/`, the last URL that `putnami serve`
+prints: a React web app, rendered on the server, answers. `init` takes about
+40 s the first time, because it downloads Bun and the starter's packages.
+
+This project is TypeScript. The same CLI runs Go, Python, Java, Rust and more.
+
+## Change it
+
+Keep `putnami serve` running. Open `webapp/src/app/page.tsx`, change the text
+`Welcome to Putnami` to your own words, and save. The terminal shows the
+restart:
+
+```text
+  [watch] restarting server...
+    changed: webapp/src/app/page.tsx
+  …
+  serve(webapp) ● [putnami] 🤖 ready
+```
+
+Refresh the page in your browser: it shows your words. The page does not
+reload by itself.
 
 ## What you need
 
@@ -45,7 +90,11 @@ covers versions, upgrades and every install option.
 
 ## Next
 
-- In another empty directory, `putnami init api --template server` starts a TypeScript API instead, and `putnami init api --template go-server` a Go service.
-- [TypeScript getting started](/docs/frameworks/typescript/getting-started) and [Go getting started](/docs/frameworks/go/getting-started) build on the starter.
-- [Labs](/docs/labs): an existing repository, other languages, monorepo tools, and what else is not stable yet.
-- [Python getting started](/docs/frameworks/python/getting-started): Experimental Python requires an explicit workspace opt-in: `putnami deps add @putnami/python`, then `putnami extensions install`.
+- [TypeScript](/docs/frameworks/typescript/getting-started): build on the starter you run now.
+- [Go](/docs/frameworks/go/getting-started): `putnami init --extension go --project api` starts a Go service, in another empty directory.
+- [Cloud](/docs/platform): deploy the workspace, with environments, build cache, CI and agents, as a hosted service.
+
+[Labs](/docs/labs) covers an existing repository, other languages, monorepo
+tools, and what else is not stable yet. [Python](/docs/frameworks/python/getting-started)
+is experimental. Experimental Python requires an explicit workspace opt-in:
+`putnami deps add @putnami/python`, then `putnami extensions install`.

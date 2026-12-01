@@ -1,17 +1,18 @@
 import { darkColors, type Theme } from '@putnami/ui';
 
-/** Content width of the designed pages, the header and the footer. */
-export const SITE_MAX_WIDTH = '1200px';
-
-/** Content width of the documentation shell: a sidebar, the page and its table of contents. */
-export const DOCS_MAX_WIDTH = '1400px';
+/**
+ * The content width of every page: the header, the footer, the designed
+ * sections and the documentation shell. One width, so the header and the
+ * footer never move when a visitor changes section. A page without a sidebar
+ * centers its content inside it and keeps its own readable text columns.
+ */
+export const PAGE_MAX_WIDTH = '1400px';
 
 /**
- * The outer widths of the two shells, side padding included, for a
- * container that sizes its border box: it aligns with the header.
+ * The outer width of the page, side padding included, for a container that
+ * sizes its border box: it aligns with the header.
  */
-export const SITE_SHELL_WIDTH = `calc(${SITE_MAX_WIDTH} + 48px)`;
-export const DOCS_SHELL_WIDTH = `calc(${DOCS_MAX_WIDTH} + 48px)`;
+export const PAGE_SHELL_WIDTH = `calc(${PAGE_MAX_WIDTH} + 48px)`;
 
 /**
  * Sticky offset for the docs rails (left nav, on-this-page TOC). The header

@@ -6,7 +6,7 @@
  * the site does not serve.
  */
 import { joinPath } from '@putnami/utils';
-import { type NavItem, toUrlPath } from './navigation';
+import { type NavItem, navLabel, toUrlPath } from './navigation';
 import { getDocsRoot, resolveContentPath } from './navigation.server';
 
 export const BASE_URL = 'https://putnami.dev';
@@ -14,7 +14,7 @@ export const BASE_URL = 'https://putnami.dev';
 /** The content path of the TypeScript framework section in the docs tree. */
 export const TYPESCRIPT_SECTION = '09-frameworks/01-typescript';
 
-/** A page of the nav tree: its name and its `/docs/...` URL path. */
+/** A page of the nav tree: the title a visitor reads and its `/docs/...` URL path. */
 export interface DocPage {
   name: string;
   path: string;
@@ -30,7 +30,7 @@ export function collectPages(items: NavItem[], pages: DocPage[] = []): DocPage[]
   for (const item of items) {
     const path = toUrlPath(item.contentPath);
     if (path !== '#') {
-      pages.push({ name: item.name, path });
+      pages.push({ name: navLabel(item), path });
     }
     if (item.children?.length) {
       collectPages(item.children, pages);
@@ -46,7 +46,7 @@ export function sectionPages(navTree: NavItem[], section: string): DocPage[] {
     for (const item of items) {
       const contentPath = item.contentPath;
       if (contentPath && (contentPath === section || contentPath.startsWith(`${section}/`))) {
-        pages.push({ name: item.name, path: toUrlPath(contentPath) });
+        pages.push({ name: navLabel(item), path: toUrlPath(contentPath) });
       }
       if (item.children?.length) {
         visit(item.children);

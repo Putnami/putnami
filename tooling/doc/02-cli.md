@@ -1,4 +1,4 @@
-# CLI
+# Commands
 
 The Putnami CLI is the single entry point for your workspace. It abstracts the underlying toolchains and provides a consistent interface for developers, CI systems, and AI agents.
 

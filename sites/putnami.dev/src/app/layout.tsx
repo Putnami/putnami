@@ -1,68 +1,18 @@
 import { Favicon, HeaderLink, layout, Meta, Outlet, Style, useLocale, useT } from '@putnami/web';
 import { ThemeProvider } from '@putnami/ui';
 import { PageMeta } from '../components/page-meta';
-import { Footer, type FooterContent } from '../components/footer';
+import { Footer } from '../components/footer';
 import { SiteHeader } from '../components/site-header';
 import { SITE_CSS } from '../design/site-css';
-import { DOCS_SHELL_WIDTH, putnamiTheme, SITE_SHELL_WIDTH } from '../theme';
+import { PAGE_SHELL_WIDTH, putnamiTheme } from '../theme';
 import LocaleSuggestionIsland from './locale-suggestion.island';
 import ReleaseVersionIsland from './release-version.island';
 import SearchIsland from './search.island';
 import layoutMessages from './layout.messages';
 
-/**
- * Whether a page belongs to the documentation shell: the docs pages take a
- * wider header and footer, aligned with the sidebar and the table of
- * contents. The Labs index is a designed page and keeps the design width.
- */
-function isDocsShell(path: string): boolean {
-  return (path === '/docs' || path.startsWith('/docs/')) && path !== '/docs/labs';
-}
-
-/** The footer of a page that names its own surface; the site-wide footer otherwise. */
-const SURFACE_FOOTERS: Record<string, FooterContent> = {
-  '/typescript': {
-    label: 'putnami / typescript',
-    links: [
-      { label: 'TypeScript docs', to: '/docs/frameworks/typescript' },
-      { label: 'Guides', to: '/docs/how-to' },
-      { label: 'Getting started', to: '/docs/frameworks/typescript/getting-started' },
-      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
-    ],
-  },
-  '/go': {
-    label: 'putnami / go',
-    links: [
-      { label: 'Go docs', to: '/docs/frameworks/go' },
-      { label: 'Guides', to: '/docs/how-to' },
-      { label: 'Getting started', to: '/docs/frameworks/go/getting-started' },
-      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
-    ],
-  },
-  '/cli': {
-    label: 'putnami / cli',
-    links: [
-      { label: 'CLI reference', to: '/docs/tooling-&-workspace/cli' },
-      { label: 'Caching', to: '/docs/tooling-&-workspace/jobs-&-caching' },
-      { label: 'Telemetry', to: '/docs/concepts/cli-telemetry' },
-      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
-    ],
-  },
-  '/docs/labs': {
-    label: 'putnami / labs',
-    links: [
-      { label: 'Languages', to: '/docs/labs/languages' },
-      { label: 'Monorepo tools', to: '/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo' },
-      { label: 'Support status', to: '/docs/support' },
-      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
-    ],
-  },
-};
-
 export default layout().render(() => {
   const t = useT(layoutMessages);
   const { path } = useLocale();
-  const wide = isDocsShell(path);
 
   return (
     <ThemeProvider theme={putnamiTheme} colorMode='dark'>
@@ -118,13 +68,15 @@ putnami-island[data-island='release-version'] > putnami-island-root {
 ${SITE_CSS}`,
       })}
 
-      <SiteHeader path={path} wide={wide} />
+      {/* One page width on every page: the header, the footer and every page
+          take it from theme.ts, so nothing moves when a visitor changes section. */}
+      <SiteHeader path={path} />
       <SearchIsland />
-      <div style={{ maxWidth: wide ? DOCS_SHELL_WIDTH : SITE_SHELL_WIDTH, margin: '0 auto', padding: '0 24px' }}>
+      <div style={{ maxWidth: PAGE_SHELL_WIDTH, margin: '0 auto', padding: '0 24px' }}>
         <LocaleSuggestionIsland />
       </div>
       <Outlet />
-      <Footer release={<ReleaseVersionIsland />} content={SURFACE_FOOTERS[path]} wide={wide} />
+      <Footer release={<ReleaseVersionIsland />} />
     </ThemeProvider>
   );
 });

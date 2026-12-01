@@ -1,4 +1,4 @@
-# Jobs & Caching
+# Jobs & caching
 
 Extensions expose functionality through **commands** (the user-facing API) and implement it with **tasks** (atomic executable units). The CLI orchestrates tasks across projects and uses caching to avoid redundant work.
 

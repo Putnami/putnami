@@ -1,3 +1,4 @@
+import { RECORDING_MAX_SLOT, RECORDING_SLOT_MS, RECORDING_TYPING_SLOTS } from '../lib/recording';
 import { MONO_FONT, SANS_FONT, SITE_COLORS as C } from '../theme';
 
 /**
@@ -64,6 +65,19 @@ html {
   color: ${C.white};
   border-bottom: 2px solid ${C.accent};
   padding-bottom: 2px;
+}
+/* The footer: 3 columns of the same width on every screen, so a visitor
+   scans them in one look. */
+.t-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 200px));
+  gap: 24px;
+}
+@media (max-width: 479px) {
+  .t-footer-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
 }
 .t-locale {
   color: ${C.muted};
@@ -331,6 +345,132 @@ ${[1, 2, 3, 4]
   white-space: nowrap;
 }
 
+/* A terminal recording in a docs page (lib/recording.ts): each line shows
+   at its delay, a command types itself out, then the browser frame shows
+   the page that answers. */
+.rec {
+  margin: 24px 0;
+  display: grid;
+  gap: 16px;
+}
+.rec-term,
+.rec-browser {
+  border: 1px solid ${C.border};
+  background: ${C.surface};
+  min-width: 0;
+}
+.rec-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid ${C.border};
+  font-family: ${MONO_FONT};
+  font-size: 12px;
+  color: ${C.muted};
+}
+.rec-dots {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: ${C.border};
+  box-shadow: 14px 0 0 ${C.border}, 28px 0 0 ${C.border};
+  margin-right: 28px;
+}
+.rec-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 10px;
+  background: ${C.bg};
+  color: ${C.textSoft};
+}
+.rec-screen {
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: ${MONO_FONT};
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: ${C.textSoft};
+  white-space: pre;
+}
+.rec-cmd {
+  color: ${C.white};
+}
+.rec-prompt {
+  color: ${C.accent};
+}
+.rec-ok {
+  color: ${C.green};
+}
+.rec-elided {
+  color: ${C.muted};
+}
+.rec-typed {
+  display: inline-block;
+  vertical-align: bottom;
+  overflow: hidden;
+}
+.rec-page {
+  padding: 32px 20px;
+  text-align: center;
+  background: #ffffff;
+  color: #1f2328;
+}
+.rec-heading {
+  font-family: ${SANS_FONT};
+  color: #1f2328;
+  font-size: 28px;
+  font-weight: 700;
+}
+.rec-text {
+  margin-top: 8px;
+  font-family: ${SANS_FONT};
+  font-size: 17px;
+  color: #59636e;
+}
+@keyframes rec-show {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@keyframes rec-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes rec-open {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rec-line {
+  animation: rec-show 1ms linear both;
+}
+.rec-typed {
+  animation: rec-type ${RECORDING_TYPING_SLOTS * RECORDING_SLOT_MS}ms steps(24) both;
+}
+.rec-browser {
+  animation: rec-open 400ms ease-out both;
+}
+${Array.from(
+  { length: RECORDING_MAX_SLOT + 1 },
+  (_, at) => `.rec [data-at='${at}'] { animation-delay: ${at * RECORDING_SLOT_MS}ms; }`,
+).join('\n')}
+@media (prefers-reduced-motion: reduce) {
+  .rec-line,
+  .rec-typed,
+  .rec-browser {
+    animation: none;
+  }
+}
 .t-docs-tree {
   margin-bottom: 24px;
   border: 1px solid ${C.border};

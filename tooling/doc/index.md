@@ -1,6 +1,6 @@
-# Tooling & Workspace
+# CLI
 
-Tooling is Putnami's control plane inside your repository. It discovers projects, builds the dependency graph, runs jobs, manages templates, and gives humans and automation one command surface.
+The CLI is Putnami's control plane inside your repository. It discovers projects, builds the dependency graph, runs jobs, manages templates, and gives humans and automation one command surface.
 
 > The promise: if the workspace can explain what changed, Putnami can run only the work that matters.
 
@@ -35,7 +35,7 @@ putnami projects create api --template go-server
 
 ## What belongs in this surface
 
-Use Tooling & Workspace when the question is about how the repository operates:
+Read the CLI docs when the question is about how the repository operates:
 
 - how projects are discovered and selected
 - how impacted work is calculated

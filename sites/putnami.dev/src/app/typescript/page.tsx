@@ -1,6 +1,7 @@
 import { page } from '@putnami/web';
 import { PageMeta } from '../../components/page-meta';
 import { SITE_COLORS as C } from '../../theme';
+import { HeroBand, Section } from '../../design/blocks';
 
 /**
  * The TypeScript door. It follows the terminal-first design; its code panels
@@ -16,225 +17,221 @@ export default page()
         description='API, pages, data, auth, events and jobs in one Bun app, rendered with React and typed end to end.'
         url='/typescript'
       />
-      <section className='t-grid' style={{ borderBottom: `1px solid ${C.border}` }}>
-        <div
-          style={{
-            maxWidth: 1200,
-            margin: '0 auto',
-            padding: '80px 24px 72px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 48,
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
-            <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
-              <span>putnami / typescript</span>
-            </div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 'clamp(40px, 5.6vw, 68px)',
-                lineHeight: 1.04,
-                letterSpacing: '-0.03em',
-                fontWeight: 700,
-              }}
-            >
-              Full-stack TypeScript.
-              <br />
-              Nothing left to <span style={{ color: C.accent }}>wire</span>.
-            </h1>
-            <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
-              API, pages, data, auth, events and jobs in one app. It runs on Bun and renders pages with React. Built so
-              a coding agent can write it, test it and run it.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <div
-                className='t-mono'
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  border: `1px solid ${C.border}`,
-                  background: C.surface,
-                  padding: '13px 16px',
-                  fontSize: 14,
-                }}
-              >
-                <span style={{ color: C.muted }}>$</span>
-                <span>bun create @putnami my-app</span>
-              </div>
-              <a
-                href='/docs/frameworks/typescript'
-                style={{
-                  border: `1px solid ${C.border}`,
-                  color: C.text,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  padding: '13px 18px',
-                }}
-              >
-                Read the docs →
-              </a>
-            </div>
+      <HeroBand
+        inner={{
+          padding: '80px 24px 72px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 48,
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
+            <span>putnami / typescript</span>
           </div>
-          <div
-            className='t-tabs'
+          <h1
             style={{
-              flex: '1 1 520px',
-              minWidth: 0,
-              border: `1px solid ${C.border}`,
-              background: C.raised,
-              boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+              margin: 0,
+              fontSize: 'clamp(40px, 5.6vw, 68px)',
+              lineHeight: 1.04,
+              letterSpacing: '-0.03em',
+              fontWeight: 700,
             }}
           >
-            <input type='radio' name='code' id='c-api' defaultChecked />
-            <input type='radio' name='code' id='c-loader' />
-            <input type='radio' name='code' id='c-page' />
-            <div className='t-tabbar t-mono'>
-              <label htmlFor='c-api'>tasks/api/get.ts</label>
-              <label htmlFor='c-loader'>tasks/web/loader.ts</label>
-              <label htmlFor='c-page'>tasks/web/page.tsx</label>
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='1'
-            >
-              <span className='t-c'>{'// the API route'}</span>
-              {'\n'}
-              <span className='t-k'>{'export const'}</span>
-              {' GET = '}
-              <span className='t-f'>{'endpoint'}</span>
-              {'()\n  .'}
-              <span className='t-f'>{'query'}</span>
-              {'({ projectId: '}
-              <span className='t-f'>{'Optional'}</span>
-              {'(String), limit: '}
-              <span className='t-f'>{'Optional'}</span>
-              {'(Number) })\n  .'}
-              <span className='t-f'>{'inject'}</span>
-              {'({ taskService: TaskService })\n  .'}
-              <span className='t-f'>{'handle'}</span>
-              {'('}
-              <span className='t-k'>{'async'}</span>
-              {' (ctx) => {\n    '}
-              <span className='t-k'>{'const'}</span>
-              {' { taskService } = ctx.deps;\n    '}
-              <span className='t-k'>{'const'}</span>
-              {' query = ctx.'}
-              <span className='t-f'>{'queryParams'}</span>
-              {'();\n    '}
-              <span className='t-k'>{'if'}</span>
-              {' (query.projectId) {\n      '}
-              <span className='t-k'>{'return'}</span>
-              {' { tasks: '}
-              <span className='t-k'>{'await'}</span>
-              {' taskService.'}
-              <span className='t-f'>{'listTasks'}</span>
-              {'(query.projectId) };\n    }\n    '}
-              <span className='t-k'>{'return'}</span>
-              {' { tasks: '}
-              <span className='t-k'>{'await'}</span>
-              {' taskService.'}
-              <span className='t-f'>{'listRecentTasks'}</span>
-              {'(query.limit ?? 100) };\n  });'}
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='2'
-            >
-              <span className='t-c'>{'// the page data, on the server only'}</span>
-              {'\n'}
-              <span className='t-k'>{'export default'}</span> <span className='t-f'>{'loader'}</span>
-              {'()\n  .'}
-              <span className='t-f'>{'inject'}</span>
-              {'({ taskService: TaskService, projectService: ProjectService })\n  .'}
-              <span className='t-f'>{'handle'}</span>
-              {'('}
-              <span className='t-k'>{'async'}</span>
-              {' ({ taskService, projectService }) => {\n    '}
-              <span className='t-k'>{'const'}</span>
-              {' [tasks, projects] = '}
-              <span className='t-k'>{'await'}</span>
-              {' Promise.'}
-              <span className='t-f'>{'all'}</span>
-              {'([\n      taskService.'}
-              <span className='t-f'>{'listRecentTasks'}</span>
-              {'(100),\n      projectService.'}
-              <span className='t-f'>{'listProjects'}</span>
-              {'(),\n    ]);\n    '}
-              <span className='t-k'>{'const'}</span>
-              {' projectNames = Object.'}
-              <span className='t-f'>{'fromEntries'}</span>
-              {'(\n      projects.'}
-              <span className='t-f'>{'map'}</span>
-              {'((project) => [project.id, project.name]),\n    );\n    '}
-              <span className='t-k'>{'return'}</span>
-              {' { tasks, projectNames };\n  });'}
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='3'
-            >
-              <span className='t-c'>{'// the page, rendered on the server; … marks a cut'}</span>
-              {'\n'}
-              <span className='t-k'>{'export default function'}</span> <span className='t-f'>{'TasksBoardPage'}</span>
-              {'() {\n  '}
-              <span className='t-k'>{'const'}</span>
-              {' { tasks, projectNames } = '}
-              <span className='t-f'>{'useLoaderData'}</span>
-              {'<{ tasks: Task[]; projectNames: Record<string, string> }>();\n  '}
-              <span className='t-k'>{'return'}</span>
-              {' (\n    …\n    <ul>\n      {tasks.'}
-              <span className='t-f'>{'map'}</span>
-              {
-                '((task) => (\n        <li key={task.id}>\n          <strong>{task.title}</strong> … {projectNames[task.projectId] ?? task.projectId} …\n          <'
-              }
-              <span className='t-f'>{'Form'}</span>
-              {' method='}
-              <span className='t-s'>{"'post'"}</span>
-              {'>\n            <'}
-              <span className='t-f'>{'CsrfInput'}</span>
-              {' />\n            <input type='}
-              <span className='t-s'>{"'hidden'"}</span>
-              {' name='}
-              <span className='t-s'>{"'taskId'"}</span>
-              {' value={task.id} />\n            <button type='}
-              <span className='t-s'>{"'submit'"}</span>
-              {'>{task.status.'}
-              <span className='t-f'>{'replace'}</span>
-              {'('}
-              <span className='t-s'>{"'_'"}</span>
-              {', '}
-              <span className='t-s'>{"' '"}</span>
-              {')}</button>\n          </'}
-              <span className='t-f'>{'Form'}</span>
-              {'>\n        </li>\n      ))}\n    </ul>\n  );\n}'}
-            </div>
+            Full-stack TypeScript.
+            <br />
+            Nothing left to <span style={{ color: C.accent }}>wire</span>.
+          </h1>
+          <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
+            API, pages, data, auth, events and jobs in one app. It runs on Bun and renders pages with React. Built so a
+            coding agent can write it, test it and run it.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <div
               className='t-mono'
               style={{
                 display: 'flex',
-                flexWrap: 'wrap',
-                gap: '8px 18px',
-                borderTop: `1px solid ${C.border}`,
-                padding: '12px 22px',
-                fontSize: 12,
-                color: C.muted,
+                alignItems: 'center',
+                gap: 12,
+                border: `1px solid ${C.border}`,
+                background: C.surface,
+                padding: '13px 16px',
+                fontSize: 14,
               }}
             >
-              <span>one TaskService, injected in the API and the page</span>
-              <span style={{ color: C.text }}>samples/13-fullstack-app</span>
+              <span style={{ color: C.muted }}>$</span>
+              <span>bun create @putnami my-app</span>
             </div>
+            <a
+              href='/docs/frameworks/typescript'
+              style={{
+                border: `1px solid ${C.border}`,
+                color: C.text,
+                textDecoration: 'none',
+                fontWeight: 600,
+                padding: '13px 18px',
+              }}
+            >
+              Read the docs →
+            </a>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '88px 24px 40px' }}>
+        <div
+          className='t-tabs'
+          style={{
+            flex: '1 1 520px',
+            minWidth: 0,
+            border: `1px solid ${C.border}`,
+            background: C.raised,
+            boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+          }}
+        >
+          <input type='radio' name='code' id='c-api' defaultChecked />
+          <input type='radio' name='code' id='c-loader' />
+          <input type='radio' name='code' id='c-page' />
+          <div className='t-tabbar t-mono'>
+            <label htmlFor='c-api'>tasks/api/get.ts</label>
+            <label htmlFor='c-loader'>tasks/web/loader.ts</label>
+            <label htmlFor='c-page'>tasks/web/page.tsx</label>
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='1'
+          >
+            <span className='t-c'>{'// the API route'}</span>
+            {'\n'}
+            <span className='t-k'>{'export const'}</span>
+            {' GET = '}
+            <span className='t-f'>{'endpoint'}</span>
+            {'()\n  .'}
+            <span className='t-f'>{'query'}</span>
+            {'({ projectId: '}
+            <span className='t-f'>{'Optional'}</span>
+            {'(String), limit: '}
+            <span className='t-f'>{'Optional'}</span>
+            {'(Number) })\n  .'}
+            <span className='t-f'>{'inject'}</span>
+            {'({ taskService: TaskService })\n  .'}
+            <span className='t-f'>{'handle'}</span>
+            {'('}
+            <span className='t-k'>{'async'}</span>
+            {' (ctx) => {\n    '}
+            <span className='t-k'>{'const'}</span>
+            {' { taskService } = ctx.deps;\n    '}
+            <span className='t-k'>{'const'}</span>
+            {' query = ctx.'}
+            <span className='t-f'>{'queryParams'}</span>
+            {'();\n    '}
+            <span className='t-k'>{'if'}</span>
+            {' (query.projectId) {\n      '}
+            <span className='t-k'>{'return'}</span>
+            {' { tasks: '}
+            <span className='t-k'>{'await'}</span>
+            {' taskService.'}
+            <span className='t-f'>{'listTasks'}</span>
+            {'(query.projectId) };\n    }\n    '}
+            <span className='t-k'>{'return'}</span>
+            {' { tasks: '}
+            <span className='t-k'>{'await'}</span>
+            {' taskService.'}
+            <span className='t-f'>{'listRecentTasks'}</span>
+            {'(query.limit ?? 100) };\n  });'}
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='2'
+          >
+            <span className='t-c'>{'// the page data, on the server only'}</span>
+            {'\n'}
+            <span className='t-k'>{'export default'}</span> <span className='t-f'>{'loader'}</span>
+            {'()\n  .'}
+            <span className='t-f'>{'inject'}</span>
+            {'({ taskService: TaskService, projectService: ProjectService })\n  .'}
+            <span className='t-f'>{'handle'}</span>
+            {'('}
+            <span className='t-k'>{'async'}</span>
+            {' ({ taskService, projectService }) => {\n    '}
+            <span className='t-k'>{'const'}</span>
+            {' [tasks, projects] = '}
+            <span className='t-k'>{'await'}</span>
+            {' Promise.'}
+            <span className='t-f'>{'all'}</span>
+            {'([\n      taskService.'}
+            <span className='t-f'>{'listRecentTasks'}</span>
+            {'(100),\n      projectService.'}
+            <span className='t-f'>{'listProjects'}</span>
+            {'(),\n    ]);\n    '}
+            <span className='t-k'>{'const'}</span>
+            {' projectNames = Object.'}
+            <span className='t-f'>{'fromEntries'}</span>
+            {'(\n      projects.'}
+            <span className='t-f'>{'map'}</span>
+            {'((project) => [project.id, project.name]),\n    );\n    '}
+            <span className='t-k'>{'return'}</span>
+            {' { tasks, projectNames };\n  });'}
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='3'
+          >
+            <span className='t-c'>{'// the page, rendered on the server; … marks a cut'}</span>
+            {'\n'}
+            <span className='t-k'>{'export default function'}</span> <span className='t-f'>{'TasksBoardPage'}</span>
+            {'() {\n  '}
+            <span className='t-k'>{'const'}</span>
+            {' { tasks, projectNames } = '}
+            <span className='t-f'>{'useLoaderData'}</span>
+            {'<{ tasks: Task[]; projectNames: Record<string, string> }>();\n  '}
+            <span className='t-k'>{'return'}</span>
+            {' (\n    …\n    <ul>\n      {tasks.'}
+            <span className='t-f'>{'map'}</span>
+            {
+              '((task) => (\n        <li key={task.id}>\n          <strong>{task.title}</strong> … {projectNames[task.projectId] ?? task.projectId} …\n          <'
+            }
+            <span className='t-f'>{'Form'}</span>
+            {' method='}
+            <span className='t-s'>{"'post'"}</span>
+            {'>\n            <'}
+            <span className='t-f'>{'CsrfInput'}</span>
+            {' />\n            <input type='}
+            <span className='t-s'>{"'hidden'"}</span>
+            {' name='}
+            <span className='t-s'>{"'taskId'"}</span>
+            {' value={task.id} />\n            <button type='}
+            <span className='t-s'>{"'submit'"}</span>
+            {'>{task.status.'}
+            <span className='t-f'>{'replace'}</span>
+            {'('}
+            <span className='t-s'>{"'_'"}</span>
+            {', '}
+            <span className='t-s'>{"' '"}</span>
+            {')}</button>\n          </'}
+            <span className='t-f'>{'Form'}</span>
+            {'>\n        </li>\n      ))}\n    </ul>\n  );\n}'}
+          </div>
+          <div
+            className='t-mono'
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px 18px',
+              borderTop: `1px solid ${C.border}`,
+              padding: '12px 22px',
+              fontSize: 12,
+              color: C.muted,
+            }}
+          >
+            <span>one TaskService, injected in the API and the page</span>
+            <span style={{ color: C.text }}>samples/13-fullstack-app</span>
+          </div>
+        </div>
+      </HeroBand>
+      <Section padding='88px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
           <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -375,8 +372,8 @@ export default page()
             </p>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div className='t-mono t-kicker' style={{ marginBottom: 14 }}>
           on by default
         </div>
@@ -487,8 +484,8 @@ export default page()
             </ul>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'flex-start' }}>
           <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>polyglot</div>
@@ -636,8 +633,8 @@ export default page()
             </div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div className='t-mono t-kicker' style={{ marginBottom: 14 }}>
           the rest of the app
         </div>
@@ -728,8 +725,8 @@ export default page()
             </p>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 96px' }}>
+      </Section>
+      <Section padding='72px 24px 96px'>
         <div
           style={{
             border: `1px solid ${C.border}`,
@@ -774,6 +771,6 @@ export default page()
             {' putnami compose my-app'}
           </div>
         </div>
-      </section>
+      </Section>
     </main>
   ));

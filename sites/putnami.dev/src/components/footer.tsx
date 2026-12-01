@@ -1,80 +1,102 @@
 import type { ReactNode } from 'react';
 import { Link, LocaleSwitcher, useT } from '@putnami/web';
-import { SITE_COLORS as C, DOCS_MAX_WIDTH, SITE_MAX_WIDTH } from '../theme';
+import { TOOLS } from '../lib/tools';
+import { SITE_COLORS as C, PAGE_MAX_WIDTH } from '../theme';
 import footer from './footer.messages';
 import { GITHUB_URL } from './site-header';
 
 /** A footer link: a site path, or an absolute URL. */
-export interface FooterLink {
+interface FooterLink {
   label: string;
   to: string;
 }
 
-/** The label and the links of a footer. A page that names its own surface sets them. */
-export interface FooterContent {
-  label: string;
+/** A column of the footer: a title over its links. */
+interface FooterColumn {
+  title: string;
   links: FooterLink[];
 }
 
-// `release` is the island that shows the latest Putnami version (see
-// app/release-version.island.tsx); the footer itself stays server-rendered.
-export const Footer = ({
-  release,
-  content,
-  wide = false,
-}: {
-  release?: ReactNode;
-  /** The label and the links; the site-wide ones when absent. */
-  content?: FooterContent;
-  wide?: boolean;
-}) => {
+function FooterLinkItem({ link }: { link: FooterLink }) {
+  return link.to.startsWith('http') ? (
+    <a className='t-navlink' href={link.to}>
+      {link.label}
+    </a>
+  ) : (
+    <Link className='t-navlink' to={link.to}>
+      {link.label}
+    </Link>
+  );
+}
+
+/**
+ * The site footer: the same 3 columns on every page (Product, Docs,
+ * Community), then one line with the version, the license, the privacy page
+ * and the language. It has the one page width, so it never moves. The
+ * product names come from `lib/tools.ts`, like the header's.
+ *
+ * `release` is the island that shows the latest Putnami version (see
+ * app/release-version.island.tsx); the footer itself stays server-rendered.
+ */
+export const Footer = ({ release }: { release?: ReactNode }) => {
   const t = useT(footer);
-  const label = content?.label ?? t.label();
-  const links = content?.links ?? [
-    { label: t.docs(), to: '/docs' },
-    { label: 'Labs', to: '/docs/labs' },
-    { label: t.why(), to: '/docs/why' },
-    { label: t.telemetry(), to: '/docs/concepts/cli-telemetry' },
-    { label: 'GitHub', to: GITHUB_URL },
+  const columns: FooterColumn[] = [
+    {
+      title: t.product(),
+      links: [
+        { label: TOOLS['ts'].short, to: '/typescript' },
+        { label: TOOLS['go'].short, to: '/go' },
+        { label: TOOLS['tooling'].short, to: '/cli' },
+        { label: TOOLS['cloud'].short, to: TOOLS['cloud'].href },
+      ],
+    },
+    {
+      title: t.docs(),
+      links: [
+        { label: t.getStarted(), to: '/docs/getting-started' },
+        { label: 'Labs', to: '/docs/labs' },
+        { label: t.why(), to: '/docs/why' },
+      ],
+    },
+    {
+      title: t.community(),
+      links: [{ label: 'GitHub', to: GITHUB_URL }],
+    },
   ];
   return (
     <footer className='t-root' style={{ borderTop: `1px solid ${C.border}` }}>
-      <div
-        style={{
-          maxWidth: wide ? DOCS_MAX_WIDTH : SITE_MAX_WIDTH,
-          margin: '0 auto',
-          padding: '32px 24px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 24,
-          alignItems: 'center',
-          fontSize: 14,
-          color: C.muted,
-        }}
-      >
-        <span className='t-mono'>{label}</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, flex: '1 1 auto', justifyContent: 'flex-end' }}>
-          {links.map((link) =>
-            link.to.startsWith('http') ? (
-              <a key={link.to} className='t-navlink' href={link.to}>
-                {link.label}
-              </a>
-            ) : (
-              <Link key={link.to} className='t-navlink' to={link.to}>
-                {link.label}
-              </Link>
-            ),
-          )}
+      <div style={{ maxWidth: PAGE_MAX_WIDTH, margin: '0 auto', padding: '40px 24px 32px', fontSize: 14 }}>
+        <div className='t-footer-cols'>
+          {columns.map((column) => (
+            <nav key={column.title} aria-label={column.title}>
+              <div
+                className='t-mono'
+                style={{ fontSize: 12, color: C.muted, textTransform: 'lowercase', marginBottom: 14 }}
+              >
+                {column.title}
+              </div>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
+                {column.links.map((link) => (
+                  <li key={link.to}>
+                    <FooterLinkItem link={link} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
         <div
           className='t-mono'
           style={{
-            flex: '1 1 100%',
+            marginTop: 36,
+            paddingTop: 20,
+            borderTop: `1px solid ${C.border}`,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: '8px 20px',
             fontSize: 12,
+            color: C.muted,
           }}
         >
           <span>

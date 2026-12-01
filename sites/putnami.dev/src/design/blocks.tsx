@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { Link } from '@putnami/web';
-import { SITE_COLORS as C, SITE_MAX_WIDTH } from '../theme';
+import { SITE_COLORS as C, PAGE_MAX_WIDTH } from '../theme';
 
 /*
  * The building blocks of the terminal-first pages. Each one carries the
@@ -8,7 +8,7 @@ import { SITE_COLORS as C, SITE_MAX_WIDTH } from '../theme';
  * lists) live in design/site-css.ts.
  */
 
-/** A section of a designed page, at the design width. */
+/** A section of a designed page, at the one page width (theme.ts). */
 export function Section({
   padding,
   className,
@@ -20,17 +20,24 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={className} style={{ maxWidth: SITE_MAX_WIDTH, margin: '0 auto', padding }}>
+    <section className={className} style={{ maxWidth: PAGE_MAX_WIDTH, margin: '0 auto', padding }}>
       {children}
     </section>
   );
 }
 
-/** The full-width band of a hero, on the grid background. */
-export function HeroBand({ inner, children }: { inner: CSSProperties; children: ReactNode }) {
+/**
+ * The full-width band of a hero, on the grid background; its content takes
+ * the one page width. Other attributes (a `data-*` marker) go on the band.
+ */
+export function HeroBand({
+  inner,
+  children,
+  ...attributes
+}: { inner: CSSProperties; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return (
-    <section className='t-grid' style={{ borderBottom: `1px solid ${C.border}` }}>
-      <div style={{ maxWidth: SITE_MAX_WIDTH, margin: '0 auto', ...inner }}>{children}</div>
+    <section {...attributes} className='t-grid' style={{ borderBottom: `1px solid ${C.border}` }}>
+      <div style={{ maxWidth: PAGE_MAX_WIDTH, margin: '0 auto', ...inner }}>{children}</div>
     </section>
   );
 }

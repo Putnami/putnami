@@ -1,4 +1,4 @@
-# Generated Clients
+# Generated clients
 
 A Putnami provider declares each operation once. The workspace turns that
 declaration into typed Go and TypeScript clients, generates them before every

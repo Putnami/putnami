@@ -71,4 +71,4 @@ putnami lint,test,build --impacted
 
 - [Go overview](/docs/frameworks/go/overview) for the package map.
 - [Extension](/docs/frameworks/go/extension) for Go-specific build, test, serve, and packaging behavior.
-- [Tooling & Workspace](/docs/tooling-&-workspace) for project selection, impacted work, and caching.
+- [CLI](/docs/tooling-&-workspace) for project selection, impacted work, and caching.

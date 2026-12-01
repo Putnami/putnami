@@ -1,13 +1,15 @@
 import { HttpResponse, endpoint } from '@putnami/application';
 import { BASE_URL, collectPages, markdownUrl, tokenEstimate, typescriptFullText } from '../../lib/docs/llms.server';
 import { getNavTree } from '../../lib/docs/navigation.server';
-import { LANGUAGES, MONOREPO_TOOLS } from '../../lib/tools';
+import { navLabel } from '../../lib/docs/navigation';
+import { LANGUAGES, MONOREPO_TOOLS, TOOLS } from '../../lib/tools';
 
 // The languages and tools come from the lists the languages page renders, so
 // this summary names exactly what that page lists.
 const SUMMARY =
   'Branch-native, local-first monorepo tooling. One workspace structure from laptop to preview to production, ' +
-  'documented as one site across Tooling, TypeScript, Go, the managed Platform surface, Python, and the other ' +
+  `documented as one site across the ${TOOLS['tooling'].name}, ${TOOLS['ts'].name}, ${TOOLS['go'].name}, ` +
+  `${TOOLS['cloud'].name} (the hosted service), ${TOOLS['py'].short}, and the other ` +
   'languages and monorepo tools it runs. ' +
   `Languages: ${LANGUAGES.map((target) => target.name).join(', ')}. ` +
   `Monorepo tools: ${MONOREPO_TOOLS.map((target) => target.name).join(', ')}. ` +
@@ -38,7 +40,7 @@ export default endpoint(async () => {
   for (const section of navTree) {
     const pages = collectPages([section]);
     if (pages.length === 0) continue;
-    blocks.push(``, `## ${section.name}`, ...pages.map((page) => `- [${page.name}](${markdownUrl(page.path)})`));
+    blocks.push(``, `## ${navLabel(section)}`, ...pages.map((page) => `- [${page.name}](${markdownUrl(page.path)})`));
   }
 
   const body = `${blocks.join('\n')}\n`;

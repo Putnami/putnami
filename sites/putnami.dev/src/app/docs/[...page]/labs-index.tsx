@@ -9,6 +9,7 @@ import {
 } from '../../../lib/support/labs';
 import { MONOREPO_TOOLS } from '../../../lib/tools';
 import { SITE_COLORS as C } from '../../../theme';
+import { HeroBand, Section } from '../../../design/blocks';
 
 /** The catalog status of each extension the Labs index names, by extension id. */
 export type LabsStatuses = TargetStatuses;
@@ -20,153 +21,150 @@ export type LabsStatuses = TargetStatuses;
 export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
   return (
     <>
-      <section className='t-grid' style={{ borderBottom: `1px solid ${C.border}` }} data-labs-status='several'>
-        <div
-          style={{
-            maxWidth: 1200,
-            margin: '0 auto',
-            padding: '80px 24px 72px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 48,
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
-            <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
-              <span>putnami / labs</span>
-            </div>
-            <h1
+      <HeroBand
+        data-labs-status='several'
+        inner={{
+          padding: '80px 24px 72px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 48,
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
+            <span>putnami / labs</span>
+          </div>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 'clamp(40px, 5.6vw, 68px)',
+              lineHeight: 1.04,
+              letterSpacing: '-0.03em',
+              fontWeight: 700,
+            }}
+          >
+            Works today.
+            <br />
+            Not <span style={{ color: C.accent }}>stable</span> yet.
+          </h1>
+          <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
+            Labs holds what runs today but can change in a release, with no migration path. Each page shows its status.
+            When a surface becomes stable, it leaves Labs.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <div
+              className='t-mono'
               style={{
-                margin: 0,
-                fontSize: 'clamp(40px, 5.6vw, 68px)',
-                lineHeight: 1.04,
-                letterSpacing: '-0.03em',
-                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                border: `1px solid ${C.border}`,
+                background: C.surface,
+                padding: '13px 16px',
+                fontSize: 14,
               }}
             >
-              Works today.
-              <br />
-              Not <span style={{ color: C.accent }}>stable</span> yet.
-            </h1>
-            <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
-              Labs holds what runs today but can change in a release, with no migration path. Each page shows its
-              status. When a surface becomes stable, it leaves Labs.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <div
-                className='t-mono'
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  border: `1px solid ${C.border}`,
-                  background: C.surface,
-                  padding: '13px 16px',
-                  fontSize: 14,
-                }}
-              >
-                <span style={{ color: C.muted }}>$</span>
-                <span>putnami init --extension python</span>
-              </div>
-              <a
-                href='/docs/support'
-                style={{
-                  border: `1px solid ${C.border}`,
-                  color: C.text,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  padding: '13px 18px',
-                }}
-              >
-                Support status →
-              </a>
+              <span style={{ color: C.muted }}>$</span>
+              <span>putnami init --extension python</span>
+            </div>
+            <a
+              href='/docs/support'
+              style={{
+                border: `1px solid ${C.border}`,
+                color: C.text,
+                textDecoration: 'none',
+                fontWeight: 600,
+                padding: '13px 18px',
+              }}
+            >
+              Support status →
+            </a>
+          </div>
+        </div>
+        <div
+          style={{
+            flex: '1 1 520px',
+            minWidth: 0,
+            border: `1px solid ${C.border}`,
+            background: C.raised,
+            boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+          }}
+        >
+          <div
+            className='t-mono'
+            style={{ padding: '12px 20px', borderBottom: `1px solid ${C.border}`, fontSize: 12, color: C.muted }}
+          >
+            how a surface moves
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 0 }}>
+            <div
+              style={{
+                flex: '1 1 140px',
+                minWidth: 0,
+                padding: '22px 20px',
+                borderRight: `1px solid ${C.border}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <span className='t-mono t-st' style={{ alignSelf: 'flex-start' }}>
+                experimental
+              </span>
+              <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>It runs. Its shape can change.</span>
+            </div>
+            <div
+              style={{
+                flex: '1 1 140px',
+                minWidth: 0,
+                padding: '22px 20px',
+                borderRight: `1px solid ${C.border}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <span className='t-mono t-st t-pv' style={{ alignSelf: 'flex-start' }}>
+                preview
+              </span>
+              <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>
+                Usable. Each change is announced.
+              </span>
+            </div>
+            <div
+              style={{
+                flex: '1 1 140px',
+                minWidth: 0,
+                padding: '22px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <span className='t-mono t-st t-on' style={{ alignSelf: 'flex-start' }}>
+                stable
+              </span>
+              <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>It leaves Labs.</span>
             </div>
           </div>
           <div
+            className='t-mono'
             style={{
-              flex: '1 1 520px',
-              minWidth: 0,
-              border: `1px solid ${C.border}`,
-              background: C.raised,
-              boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+              borderTop: `1px solid ${C.border}`,
+              padding: '14px 20px',
+              fontSize: 12.5,
+              lineHeight: 1.8,
+              color: C.muted,
             }}
           >
-            <div
-              className='t-mono'
-              style={{ padding: '12px 20px', borderBottom: `1px solid ${C.border}`, fontSize: 12, color: C.muted }}
-            >
-              how a surface moves
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 0 }}>
-              <div
-                style={{
-                  flex: '1 1 140px',
-                  minWidth: 0,
-                  padding: '22px 20px',
-                  borderRight: `1px solid ${C.border}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <span className='t-mono t-st' style={{ alignSelf: 'flex-start' }}>
-                  experimental
-                </span>
-                <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>It runs. Its shape can change.</span>
-              </div>
-              <div
-                style={{
-                  flex: '1 1 140px',
-                  minWidth: 0,
-                  padding: '22px 20px',
-                  borderRight: `1px solid ${C.border}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <span className='t-mono t-st t-pv' style={{ alignSelf: 'flex-start' }}>
-                  preview
-                </span>
-                <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>
-                  Usable. Each change is announced.
-                </span>
-              </div>
-              <div
-                style={{
-                  flex: '1 1 140px',
-                  minWidth: 0,
-                  padding: '22px 20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <span className='t-mono t-st t-on' style={{ alignSelf: 'flex-start' }}>
-                  stable
-                </span>
-                <span style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.5 }}>It leaves Labs.</span>
-              </div>
-            </div>
-            <div
-              className='t-mono'
-              style={{
-                borderTop: `1px solid ${C.border}`,
-                padding: '14px 20px',
-                fontSize: 12.5,
-                lineHeight: 1.8,
-                color: C.muted,
-              }}
-            >
-              <div>one step at a time, with the evidence in the pull request</div>
-              <div>a step back can skip steps and is immediate</div>
-            </div>
+            <div>one step at a time, with the evidence in the pull request</div>
+            <div>a step back can skip steps and is immediate</div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '88px 24px 40px' }}>
+      </HeroBand>
+      <Section padding='88px 24px 40px'>
         <div className='t-mono t-kicker' style={{ marginBottom: 14 }}>
           workflows
         </div>
@@ -193,8 +191,8 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
             </div>
           ))}
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'flex-start' }}>
           <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>languages</div>
@@ -266,8 +264,8 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
             </p>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
           <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>your monorepo tool</div>
@@ -333,8 +331,8 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
             </div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 96px' }}>
+      </Section>
+      <Section padding='72px 24px 96px'>
         <div
           style={{
             border: `1px solid ${C.border}`,
@@ -390,7 +388,7 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
             {' putnami extensions install @putnami/contributor'}
           </div>
         </div>
-      </section>
+      </Section>
     </>
   );
 }

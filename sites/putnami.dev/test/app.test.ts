@@ -636,7 +636,7 @@ describe('putnami.dev', () => {
         }
         expect(modelSection).not.toContain('tc-pages');
         expect(modelSection).not.toContain('tc-status');
-        for (const glyph of ['>CLI<', '>TS<', '>GO<', '>PY<', '>PLT<']) {
+        for (const glyph of ['>CLI<', '>TS<', '>GO<', '>PY<', '>CLD<']) {
           expect(modelSection).not.toContain(glyph);
         }
       },

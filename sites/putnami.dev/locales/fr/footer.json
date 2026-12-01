@@ -1,13 +1,18 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
+  "community": {
+    "text": "Communauté",
+    "source": "Community",
+    "state": "draft"
+  },
   "docs": {
     "text": "Docs",
     "source": "Docs",
     "state": "draft"
   },
-  "label": {
-    "text": "putnami · source disponible",
-    "source": "putnami · source available",
+  "getStarted": {
+    "text": "Commencer",
+    "source": "Get started",
     "state": "draft"
   },
   "language": {
@@ -25,9 +30,9 @@
     "source": "Privacy",
     "state": "draft"
   },
-  "telemetry": {
-    "text": "Télémétrie",
-    "source": "Telemetry",
+  "product": {
+    "text": "Produit",
+    "source": "Product",
     "state": "draft"
   },
   "why": {

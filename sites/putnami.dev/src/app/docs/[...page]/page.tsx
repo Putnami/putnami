@@ -9,6 +9,7 @@ import DocEnhancerIsland from './doc-enhancer.island';
 import DocTocIsland from './doc-toc.island';
 import { LabsIndex } from './labs-index';
 import type { DocLoaderData, LabsBanner } from './loader';
+import type { DocsCrumb } from '../../../lib/docs/navigation';
 
 // Materialize every lock-pinned content bundle before enumerating doc paths.
 // The web generate hook runs before the application generate hook, so doing
@@ -23,18 +24,18 @@ async function docsStaticPaths(): Promise<Array<{ '*': string }>> {
   return (await getMaterializedDocsPaths()).map((splat) => ({ '*': splat }));
 }
 
-function buildJsonLd(title: string, description: string, path: string[]) {
+function buildJsonLd(title: string, description: string, path: string[], crumbs: DocsCrumb[]) {
   const pageUrl = `${BASE_URL}/docs/${path.join('/')}`;
 
-  const breadcrumbItems = [
-    { '@type': 'ListItem', position: 1, name: 'Docs', item: `${BASE_URL}/docs` },
-    ...path.map((segment, index) => ({
+  // Only the steps a page answers: a folder without a page has no URL to give.
+  const breadcrumbItems = [{ label: 'Docs', href: '/docs' }, ...crumbs]
+    .filter((crumb) => crumb.href)
+    .map((crumb, index) => ({
       '@type': 'ListItem',
-      position: index + 2,
-      name: formatSegment(segment),
-      item: `${BASE_URL}/docs/${path.slice(0, index + 1).join('/')}`,
-    })),
-  ];
+      position: index + 1,
+      name: crumb.label,
+      item: `${BASE_URL}${crumb.href}`,
+    }));
 
   return {
     '@context': 'https://schema.org',
@@ -61,7 +62,7 @@ function buildJsonLd(title: string, description: string, path: string[]) {
 export default page()
   .static({ paths: docsStaticPaths, revalidate: { seconds: 3600 * 24, tags: ['docs'] } })
   .render(() => {
-    const { html, toc, path, title, description, labs, labsIndex } = useLoaderData<DocLoaderData>();
+    const { html, toc, path, crumbs, title, description, labs, labsIndex } = useLoaderData<DocLoaderData>();
 
     // The Labs index is a designed page. The Markdown that renderLabsPage
     // writes stays its agent-readable form.
@@ -73,7 +74,7 @@ export default page()
             description={description}
             url={`/docs/${path.join('/')}`}
             type='article'
-            jsonLd={buildJsonLd(title, description, path)}
+            jsonLd={buildJsonLd(title, description, path, crumbs)}
           />
           <LabsIndex statuses={labsIndex} />
         </main>
@@ -87,21 +88,21 @@ export default page()
           description={description}
           url={`/docs/${path.join('/')}`}
           type='article'
-          jsonLd={buildJsonLd(title, description, path)}
+          jsonLd={buildJsonLd(title, description, path, crumbs)}
         />
         <Flex mb='lg' alignItems='center' justifyContent='space-between' gap='md' wrap='wrap'>
           <Breadcrumb>
             <BreadcrumbItem>
               <BreadcrumbLink to='/docs'>Docs</BreadcrumbLink>
             </BreadcrumbItem>
-            {path.map((segment, index) => (
-              <BreadcrumbItem key={segment}>
-                {index === path.length - 1 ? (
-                  <BreadcrumbCurrent>{formatSegment(segment)}</BreadcrumbCurrent>
+            {crumbs.map((crumb, index) => (
+              <BreadcrumbItem key={`${index}-${crumb.label}`}>
+                {index === crumbs.length - 1 ? (
+                  <BreadcrumbCurrent>{crumb.label}</BreadcrumbCurrent>
+                ) : crumb.href ? (
+                  <BreadcrumbLink to={crumb.href}>{crumb.label}</BreadcrumbLink>
                 ) : (
-                  <BreadcrumbLink to={`/docs/${path.slice(0, index + 1).join('/')}`}>
-                    {formatSegment(segment)}
-                  </BreadcrumbLink>
+                  <BreadcrumbStep>{crumb.label}</BreadcrumbStep>
                 )}
               </BreadcrumbItem>
             ))}
@@ -170,13 +171,6 @@ const Notice = styled.p`
   }
 `;
 
-function formatSegment(segment: string): string {
-  return segment
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
 const BreadcrumbLink = styled(Link)`
   color: var(--color-text-muted);
   text-decoration: none;
@@ -185,6 +179,10 @@ const BreadcrumbLink = styled(Link)`
   &:hover {
     color: var(--color-text);
   }
+`;
+
+const BreadcrumbStep = styled.span`
+  color: var(--color-text-muted);
 `;
 
 const BreadcrumbCurrent = styled.span`

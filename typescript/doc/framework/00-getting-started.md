@@ -283,4 +283,4 @@ Start with the project shape, then add framework depth only when the app needs i
 
 - [TypeScript overview](/docs/frameworks/typescript/overview) for the package map and runtime model.
 - [Extension](/docs/frameworks/typescript/extension) for build, test, lint, serve, publish, and Docker behavior.
-- [Tooling & Workspace](/docs/tooling-&-workspace) for the shared graph and CLI model.
+- [CLI](/docs/tooling-&-workspace) for the shared graph and CLI model.

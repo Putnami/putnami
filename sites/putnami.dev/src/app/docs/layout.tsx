@@ -2,7 +2,7 @@ import { layout, Outlet, useLoaderData, useLocation } from '@putnami/web';
 import { Box, Flex } from '@putnami/ui';
 import { Sidebar } from '../../components/sidebar';
 import type { NavItem } from '../../lib/docs/navigation';
-import { DOCS_SHELL_WIDTH, DOCS_STICKY_TOP } from '../../theme';
+import { PAGE_SHELL_WIDTH, DOCS_STICKY_TOP } from '../../theme';
 import SearchTriggerIsland from './search-trigger.island';
 
 interface LoaderData {
@@ -17,26 +17,27 @@ export default layout().render(() => {
   // zero JS: no island is needed.
   const { pathname } = useLocation();
 
-  // The /docs hub is the un-blobbed front door: tool cards, not a global tree.
-  // It renders full-width; the scoped sidebar only appears once you're inside a
-  // tool/section, where local wayfinding is what you actually need.
+  // The /docs hub is the front door: one start, then the sections the
+  // sidebar lists. It has no sidebar, so it centers its content in the page
+  // width; the sidebar appears once you're inside a section.
   const isHub = pathname === '/docs' || pathname === '/docs/';
 
-  // The Labs index is a designed page: it sets its own width and sections.
+  // The Labs index is a designed page: it lays out its own sections, at the
+  // page width of design/blocks.tsx.
   if (pathname === '/docs/labs' || pathname === '/docs/labs/') {
     return <Outlet />;
   }
 
   if (isHub) {
     return (
-      <Box as='div' style={{ maxWidth: DOCS_SHELL_WIDTH, margin: '0 auto', padding: '32px 24px 64px' }}>
+      <Box as='div' style={{ maxWidth: PAGE_SHELL_WIDTH, margin: '0 auto', padding: '32px 24px 64px' }}>
         <Outlet />
       </Box>
     );
   }
 
   return (
-    <Box as='div' style={{ maxWidth: DOCS_SHELL_WIDTH, margin: '0 auto', padding: '24px 24px 64px' }}>
+    <Box as='div' style={{ maxWidth: PAGE_SHELL_WIDTH, margin: '0 auto', padding: '24px 24px 64px' }}>
       <Box mb='lg'>
         <SearchTriggerIsland />
       </Box>

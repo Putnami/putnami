@@ -1,4 +1,4 @@
-# Error Handling
+# Error handling
 
 Putnami provides structured error output and built-in reliability mechanisms for both interactive development and CI pipelines.
 

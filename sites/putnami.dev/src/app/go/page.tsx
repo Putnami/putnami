@@ -1,6 +1,7 @@
 import { page } from '@putnami/web';
 import { PageMeta } from '../../components/page-meta';
 import { SITE_COLORS as C } from '../../theme';
+import { HeroBand, Section } from '../../design/blocks';
 
 /**
  * The Go door. It follows the terminal-first design; its code panels quote
@@ -16,278 +17,274 @@ export default page()
         description='One endpoint declaration gives the HTTP route and typed clients. Data, events, auth and telemetry come with it.'
         url='/go'
       />
-      <section className='t-grid' style={{ borderBottom: `1px solid ${C.border}` }}>
-        <div
-          style={{
-            maxWidth: 1200,
-            margin: '0 auto',
-            padding: '80px 24px 72px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 48,
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
-            <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
-              <span>putnami / go</span>
-            </div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 'clamp(40px, 5.6vw, 68px)',
-                lineHeight: 1.04,
-                letterSpacing: '-0.03em',
-                fontWeight: 700,
-              }}
-            >
-              Go services.
-              <br />
-              Declared <span style={{ color: C.accent }}>once</span>.
-            </h1>
-            <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
-              One endpoint declaration gives the HTTP route, typed clients and, with plugins, OpenAPI and gRPC. Data,
-              events, auth and telemetry come with it. Built so a coding agent can write it, test it and run it.
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <div
-                className='t-mono'
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  border: `1px solid ${C.border}`,
-                  background: C.surface,
-                  padding: '13px 16px',
-                  fontSize: 14,
-                }}
-              >
-                <span style={{ color: C.muted }}>$</span>
-                <span>putnami init --extension go --project api</span>
-              </div>
-              <a
-                href='/docs/frameworks/go'
-                style={{
-                  border: `1px solid ${C.border}`,
-                  color: C.text,
-                  textDecoration: 'none',
-                  fontWeight: 600,
-                  padding: '13px 18px',
-                }}
-              >
-                Read the docs →
-              </a>
-            </div>
+      <HeroBand
+        inner={{
+          padding: '80px 24px 72px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 48,
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ flex: '1 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span aria-hidden='true' style={{ width: 8, height: 8, background: C.accent }}></span>
+            <span>putnami / go</span>
           </div>
-          <div
-            className='t-tabs'
+          <h1
             style={{
-              flex: '1 1 520px',
-              minWidth: 0,
-              border: `1px solid ${C.border}`,
-              background: C.raised,
-              boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+              margin: 0,
+              fontSize: 'clamp(40px, 5.6vw, 68px)',
+              lineHeight: 1.04,
+              letterSpacing: '-0.03em',
+              fontWeight: 700,
             }}
           >
-            <input type='radio' name='code' id='c-api' defaultChecked />
-            <input type='radio' name='code' id='c-main' />
-            <input type='radio' name='code' id='c-call' />
-            <div className='t-tabbar t-mono'>
-              <label htmlFor='c-api'>service/service.go</label>
-              <label htmlFor='c-main'>go-server/main.go</label>
-              <label htmlFor='c-call'>consumer/consumer.go</label>
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='1'
-            >
-              <span className='t-c'>{'// declared once: route, input, output, errors'}</span>
-              {'\napiPlugin := api.'}
-              <span className='t-f'>{'New'}</span>
-              {'(httpServer, '}
-              <span className='t-f'>{'ClientContract'}</span>
-              {'())\n\napiPlugin.'}
-              <span className='t-f'>{'Register'}</span>
-              {'(api.'}
-              <span className='t-f'>{'Endpoint'}</span>
-              {'('}
-              <span className='t-s'>{'"GET"'}</span>
-              {', '}
-              <span className='t-s'>{'"/items/{id}"'}</span>
-              {').\n    '}
-              <span className='t-f'>{'Description'}</span>
-              {'('}
-              <span className='t-s'>{'"Get a single item by id"'}</span>
-              {').\n    '}
-              <span className='t-f'>{'Params'}</span>
-              {'(api.'}
-              <span className='t-f'>{'Type'}</span>
-              {'['}
-              <span className='t-t'>{'GetItemParams'}</span>
-              {']()).\n    '}
-              <span className='t-f'>{'Returns'}</span>
-              {'(api.'}
-              <span className='t-f'>{'Type'}</span>
-              {'['}
-              <span className='t-t'>{'Item'}</span>
-              {']()).\n    '}
-              <span className='t-f'>{'MayThrow'}</span>
-              {'(perrors.CodeNotFound).\n    '}
-              <span className='t-f'>{'Handle'}</span>
-              {'(getItem))\n\napiPlugin.'}
-              <span className='t-f'>{'Register'}</span>
-              {'(api.'}
-              <span className='t-f'>{'Endpoint'}</span>
-              {'('}
-              <span className='t-s'>{'"POST"'}</span>
-              {', '}
-              <span className='t-s'>{'"/items"'}</span>
-              {').\n    '}
-              <span className='t-f'>{'Body'}</span>
-              {'(api.'}
-              <span className='t-f'>{'Type'}</span>
-              {'['}
-              <span className='t-t'>{'CreateItemBody'}</span>
-              {']()).\n    '}
-              <span className='t-f'>{'ReturnsStatus'}</span>
-              {'('}
-              <span className='t-t'>{'201'}</span>
-              {', '}
-              <span className='t-s'>{'"Created"'}</span>
-              {', api.'}
-              <span className='t-f'>{'Type'}</span>
-              {'['}
-              <span className='t-t'>{'Item'}</span>
-              {']()).\n    '}
-              <span className='t-c'>{'// … the retry policy that its clients read'}</span>
-              {'\n    '}
-              <span className='t-f'>{'Handle'}</span>
-              {'(createItem))'}
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='2'
-            >
-              <span className='t-c'>{'// the composition root: main and its tests share it; … marks a cut'}</span>
-              {'\n'}
-              <span className='t-k'>{'func'}</span> <span className='t-f'>{'newApp'}</span>
-              {'(cfg '}
-              <span className='t-t'>{'ServerConfig'}</span>
-              {') (*app.'}
-              <span className='t-t'>{'Application'}</span>
-              {', *http.'}
-              <span className='t-t'>{'ServerPlugin'}</span>
-              {') {\n    server := http.'}
-              <span className='t-f'>{'NewServerPlugin'}</span>
-              {'(http.'}
-              <span className='t-t'>{'ServerConfig'}</span>
-              {'{Port: cfg.Port})\n    server.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(http.'}
-              <span className='t-f'>{'Recovery'}</span>
-              {'())\n    server.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(http.'}
-              <span className='t-f'>{'RequestID'}</span>
-              {'())\n    server.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(http.'}
-              <span className='t-f'>{'Logging'}</span>
-              {'(http.'}
-              <span className='t-t'>{'LoggerOptions'}</span>
-              {'{\n        Exclude: []'}
-              <span className='t-k'>{'string'}</span>
-              {'{'}
-              <span className='t-s'>{'"/_/health"'}</span>
-              {', '}
-              <span className='t-s'>{'"/livez"'}</span>
-              {', '}
-              <span className='t-s'>{'"/healthz"'}</span>
-              {', '}
-              <span className='t-s'>{'"/readyz"'}</span>
-              {'},\n    }))\n\n    …\n\n    a := app.'}
-              <span className='t-f'>{'New'}</span>
-              {'('}
-              <span className='t-s'>{'"server"'}</span>
-              {')\n    a.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(server)\n    a.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(platform.'}
-              <span className='t-f'>{'NewPlugin'}</span>
-              {'(platform.'}
-              <span className='t-t'>{'Config'}</span>
-              {'{})) '}
-              <span className='t-c'>{'// /livez /healthz /readyz /version'}</span>
-              {'\n    a.'}
-              <span className='t-f'>{'Use'}</span>
-              {'(http.'}
-              <span className='t-f'>{'NewHealthPlugin'}</span>
-              {'())\n    '}
-              <span className='t-k'>{'return'}</span>
-              {' a, server\n}'}
-            </div>
-            <div
-              className='t-panel t-mono'
-              style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
-              data-tab='3'
-            >
-              <span className='t-c'>{'// another service calls it: generated and typed,'}</span>
-              {'\n'}
-              <span className='t-c'>{'// no URL to format, no JSON to decode; … marks a cut'}</span>
-              {'\n'}
-              <span className='t-k'>{'func'}</span> <span className='t-f'>{'FetchItem'}</span>
-              {'(…) (*itemsclient.'}
-              <span className='t-t'>{'Item'}</span>
-              {', '}
-              <span className='t-k'>{'error'}</span>
-              {') {\n    '}
-              <span className='t-k'>{'return'}</span>
-              {' items.'}
-              <span className='t-f'>{'GetItems'}</span>
-              {'(ctx, itemsclient.'}
-              <span className='t-t'>{'GetItemsInput'}</span>
-              {'{\n        Path: itemsclient.'}
-              <span className='t-t'>{'GetItemsPath'}</span>
-              {'{Id: id},\n    })\n}\n\n'}
-              <span className='t-k'>{'func'}</span> <span className='t-f'>{'CreateItem'}</span>
-              {'(…) (*itemsclient.'}
-              <span className='t-t'>{'Item'}</span>
-              {', '}
-              <span className='t-k'>{'error'}</span>
-              {') {\n    '}
-              <span className='t-k'>{'return'}</span>
-              {' items.'}
-              <span className='t-f'>{'CreateItems'}</span>
-              {'(ctx, itemsclient.'}
-              <span className='t-t'>{'CreateItemsInput'}</span>
-              {'{\n        Body: itemsclient.'}
-              <span className='t-t'>{'CreateItemBody'}</span>
-              {'{Name: name, Price: &price},\n    })\n}\n\n'}
-              <span className='t-c'>{'// the binding adds the credential the provider declared'}</span>
-            </div>
+            Go services.
+            <br />
+            Declared <span style={{ color: C.accent }}>once</span>.
+          </h1>
+          <p style={{ margin: 0, fontSize: 19, lineHeight: 1.6, color: C.textSoft, maxWidth: 540 }}>
+            One endpoint declaration gives the HTTP route, typed clients and, with plugins, OpenAPI and gRPC. Data,
+            events, auth and telemetry come with it. Built so a coding agent can write it, test it and run it.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <div
               className='t-mono'
               style={{
                 display: 'flex',
-                flexWrap: 'wrap',
-                gap: '8px 18px',
-                borderTop: `1px solid ${C.border}`,
-                padding: '12px 22px',
-                fontSize: 12,
-                color: C.muted,
+                alignItems: 'center',
+                gap: 12,
+                border: `1px solid ${C.border}`,
+                background: C.surface,
+                padding: '13px 16px',
+                fontSize: 14,
               }}
             >
-              <span>one declaration → route, openapi, proto, clients</span>
-              <span style={{ color: C.text }}>samples/service-to-service</span>
+              <span style={{ color: C.muted }}>$</span>
+              <span>putnami init --extension go --project api</span>
             </div>
+            <a
+              href='/docs/frameworks/go'
+              style={{
+                border: `1px solid ${C.border}`,
+                color: C.text,
+                textDecoration: 'none',
+                fontWeight: 600,
+                padding: '13px 18px',
+              }}
+            >
+              Read the docs →
+            </a>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '88px 24px 40px' }}>
+        <div
+          className='t-tabs'
+          style={{
+            flex: '1 1 520px',
+            minWidth: 0,
+            border: `1px solid ${C.border}`,
+            background: C.raised,
+            boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+          }}
+        >
+          <input type='radio' name='code' id='c-api' defaultChecked />
+          <input type='radio' name='code' id='c-main' />
+          <input type='radio' name='code' id='c-call' />
+          <div className='t-tabbar t-mono'>
+            <label htmlFor='c-api'>service/service.go</label>
+            <label htmlFor='c-main'>go-server/main.go</label>
+            <label htmlFor='c-call'>consumer/consumer.go</label>
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='1'
+          >
+            <span className='t-c'>{'// declared once: route, input, output, errors'}</span>
+            {'\napiPlugin := api.'}
+            <span className='t-f'>{'New'}</span>
+            {'(httpServer, '}
+            <span className='t-f'>{'ClientContract'}</span>
+            {'())\n\napiPlugin.'}
+            <span className='t-f'>{'Register'}</span>
+            {'(api.'}
+            <span className='t-f'>{'Endpoint'}</span>
+            {'('}
+            <span className='t-s'>{'"GET"'}</span>
+            {', '}
+            <span className='t-s'>{'"/items/{id}"'}</span>
+            {').\n    '}
+            <span className='t-f'>{'Description'}</span>
+            {'('}
+            <span className='t-s'>{'"Get a single item by id"'}</span>
+            {').\n    '}
+            <span className='t-f'>{'Params'}</span>
+            {'(api.'}
+            <span className='t-f'>{'Type'}</span>
+            {'['}
+            <span className='t-t'>{'GetItemParams'}</span>
+            {']()).\n    '}
+            <span className='t-f'>{'Returns'}</span>
+            {'(api.'}
+            <span className='t-f'>{'Type'}</span>
+            {'['}
+            <span className='t-t'>{'Item'}</span>
+            {']()).\n    '}
+            <span className='t-f'>{'MayThrow'}</span>
+            {'(perrors.CodeNotFound).\n    '}
+            <span className='t-f'>{'Handle'}</span>
+            {'(getItem))\n\napiPlugin.'}
+            <span className='t-f'>{'Register'}</span>
+            {'(api.'}
+            <span className='t-f'>{'Endpoint'}</span>
+            {'('}
+            <span className='t-s'>{'"POST"'}</span>
+            {', '}
+            <span className='t-s'>{'"/items"'}</span>
+            {').\n    '}
+            <span className='t-f'>{'Body'}</span>
+            {'(api.'}
+            <span className='t-f'>{'Type'}</span>
+            {'['}
+            <span className='t-t'>{'CreateItemBody'}</span>
+            {']()).\n    '}
+            <span className='t-f'>{'ReturnsStatus'}</span>
+            {'('}
+            <span className='t-t'>{'201'}</span>
+            {', '}
+            <span className='t-s'>{'"Created"'}</span>
+            {', api.'}
+            <span className='t-f'>{'Type'}</span>
+            {'['}
+            <span className='t-t'>{'Item'}</span>
+            {']()).\n    '}
+            <span className='t-c'>{'// … the retry policy that its clients read'}</span>
+            {'\n    '}
+            <span className='t-f'>{'Handle'}</span>
+            {'(createItem))'}
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='2'
+          >
+            <span className='t-c'>{'// the composition root: main and its tests share it; … marks a cut'}</span>
+            {'\n'}
+            <span className='t-k'>{'func'}</span> <span className='t-f'>{'newApp'}</span>
+            {'(cfg '}
+            <span className='t-t'>{'ServerConfig'}</span>
+            {') (*app.'}
+            <span className='t-t'>{'Application'}</span>
+            {', *http.'}
+            <span className='t-t'>{'ServerPlugin'}</span>
+            {') {\n    server := http.'}
+            <span className='t-f'>{'NewServerPlugin'}</span>
+            {'(http.'}
+            <span className='t-t'>{'ServerConfig'}</span>
+            {'{Port: cfg.Port})\n    server.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(http.'}
+            <span className='t-f'>{'Recovery'}</span>
+            {'())\n    server.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(http.'}
+            <span className='t-f'>{'RequestID'}</span>
+            {'())\n    server.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(http.'}
+            <span className='t-f'>{'Logging'}</span>
+            {'(http.'}
+            <span className='t-t'>{'LoggerOptions'}</span>
+            {'{\n        Exclude: []'}
+            <span className='t-k'>{'string'}</span>
+            {'{'}
+            <span className='t-s'>{'"/_/health"'}</span>
+            {', '}
+            <span className='t-s'>{'"/livez"'}</span>
+            {', '}
+            <span className='t-s'>{'"/healthz"'}</span>
+            {', '}
+            <span className='t-s'>{'"/readyz"'}</span>
+            {'},\n    }))\n\n    …\n\n    a := app.'}
+            <span className='t-f'>{'New'}</span>
+            {'('}
+            <span className='t-s'>{'"server"'}</span>
+            {')\n    a.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(server)\n    a.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(platform.'}
+            <span className='t-f'>{'NewPlugin'}</span>
+            {'(platform.'}
+            <span className='t-t'>{'Config'}</span>
+            {'{})) '}
+            <span className='t-c'>{'// /livez /healthz /readyz /version'}</span>
+            {'\n    a.'}
+            <span className='t-f'>{'Use'}</span>
+            {'(http.'}
+            <span className='t-f'>{'NewHealthPlugin'}</span>
+            {'())\n    '}
+            <span className='t-k'>{'return'}</span>
+            {' a, server\n}'}
+          </div>
+          <div
+            className='t-panel t-mono'
+            style={{ padding: '20px 22px', fontSize: 13, lineHeight: 1.85, overflowX: 'auto', whiteSpace: 'pre' }}
+            data-tab='3'
+          >
+            <span className='t-c'>{'// another service calls it: generated and typed,'}</span>
+            {'\n'}
+            <span className='t-c'>{'// no URL to format, no JSON to decode; … marks a cut'}</span>
+            {'\n'}
+            <span className='t-k'>{'func'}</span> <span className='t-f'>{'FetchItem'}</span>
+            {'(…) (*itemsclient.'}
+            <span className='t-t'>{'Item'}</span>
+            {', '}
+            <span className='t-k'>{'error'}</span>
+            {') {\n    '}
+            <span className='t-k'>{'return'}</span>
+            {' items.'}
+            <span className='t-f'>{'GetItems'}</span>
+            {'(ctx, itemsclient.'}
+            <span className='t-t'>{'GetItemsInput'}</span>
+            {'{\n        Path: itemsclient.'}
+            <span className='t-t'>{'GetItemsPath'}</span>
+            {'{Id: id},\n    })\n}\n\n'}
+            <span className='t-k'>{'func'}</span> <span className='t-f'>{'CreateItem'}</span>
+            {'(…) (*itemsclient.'}
+            <span className='t-t'>{'Item'}</span>
+            {', '}
+            <span className='t-k'>{'error'}</span>
+            {') {\n    '}
+            <span className='t-k'>{'return'}</span>
+            {' items.'}
+            <span className='t-f'>{'CreateItems'}</span>
+            {'(ctx, itemsclient.'}
+            <span className='t-t'>{'CreateItemsInput'}</span>
+            {'{\n        Body: itemsclient.'}
+            <span className='t-t'>{'CreateItemBody'}</span>
+            {'{Name: name, Price: &price},\n    })\n}\n\n'}
+            <span className='t-c'>{'// the binding adds the credential the provider declared'}</span>
+          </div>
+          <div
+            className='t-mono'
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px 18px',
+              borderTop: `1px solid ${C.border}`,
+              padding: '12px 22px',
+              fontSize: 12,
+              color: C.muted,
+            }}
+          >
+            <span>one declaration → route, openapi, proto, clients</span>
+            <span style={{ color: C.text }}>samples/service-to-service</span>
+          </div>
+        </div>
+      </HeroBand>
+      <Section padding='88px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
           <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker' style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -382,8 +379,8 @@ export default page()
             </div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
           <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>built for agents</div>
@@ -518,8 +515,8 @@ export default page()
             </p>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'flex-start' }}>
           <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>what it saves</div>
@@ -624,8 +621,8 @@ export default page()
             </div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div className='t-mono t-kicker' style={{ marginBottom: 14 }}>
           secure, operable, tested
         </div>
@@ -736,8 +733,8 @@ export default page()
             </ul>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'flex-start' }}>
           <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className='t-mono t-kicker'>polyglot</div>
@@ -850,8 +847,8 @@ export default page()
             </div>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 40px' }}>
+      </Section>
+      <Section padding='72px 24px 40px'>
         <div className='t-mono t-kicker' style={{ marginBottom: 14 }}>
           the rest of the service
         </div>
@@ -942,8 +939,8 @@ export default page()
             </p>
           </div>
         </div>
-      </section>
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '72px 24px 96px' }}>
+      </Section>
+      <Section padding='72px 24px 96px'>
         <div
           style={{
             border: `1px solid ${C.border}`,
@@ -991,6 +988,6 @@ export default page()
             {' putnami lint,test,build --impacted'}
           </div>
         </div>
-      </section>
+      </Section>
     </main>
   ));

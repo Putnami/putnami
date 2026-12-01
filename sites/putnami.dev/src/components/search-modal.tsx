@@ -6,7 +6,7 @@ import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useMemo, 
 import { createPortal } from 'react-dom';
 import { copyPageAsMarkdown } from '../lib/page-markdown';
 import type { SearchResult } from '../lib/search/types';
-import { pageCountLabel, TOOL_ORDER, TOOLS } from '../lib/tools';
+import { TOOL_ORDER, TOOLS } from '../lib/tools';
 import { ToolGlyph } from './tool-glyph';
 
 // Debounce delay in ms
@@ -56,7 +56,7 @@ const TOOL_ROWS: ToolRowData[] = TOOL_ORDER.map((id) => ({
   kind: 'tool',
   id,
   label: `${TOOLS[id].short} docs`,
-  hint: pageCountLabel(TOOLS[id].pages),
+  hint: TOOLS[id].subtitle,
   href: TOOLS[id].href,
 }));
 

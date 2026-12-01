@@ -22,7 +22,11 @@ const docs = [
     label: 'Forms & Actions',
     desc: 'Server-side form handling',
   },
-  { href: 'https://putnami.dev/docs/tooling/cli', label: 'CLI Reference', desc: 'Workspace commands and tooling' },
+  {
+    href: 'https://putnami.dev/docs/tooling-&-workspace/cli',
+    label: 'CLI commands',
+    desc: 'Workspace commands and tooling',
+  },
 ];
 
 export default page().render(function HomePage() {

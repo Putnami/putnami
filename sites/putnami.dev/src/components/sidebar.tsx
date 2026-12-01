@@ -1,6 +1,6 @@
 import { Box, styled } from '@putnami/ui';
 import type { ComponentProps } from 'react';
-import { type NavItem, toUrlPath } from '../lib/docs/navigation';
+import { type NavItem, navLabel, toUrlPath } from '../lib/docs/navigation';
 import { pageCountLabel, toolList } from '../lib/tools';
 import { ToolGlyph } from './tool-glyph';
 
@@ -121,9 +121,9 @@ function itemsForScope(rootItem: NavItem): NavItem[] {
   return rootItem.children?.length ? rootItem.children : [rootItem];
 }
 
-function countScopePages(scope: NavScope): number {
-  if (scope.rootItem) return countPages(scope.rootItem);
-  return scope.items.reduce((sum, item) => sum + countPages(item), 0);
+/** The pages a scope's sidebar lists: the count and the list come from one source. */
+function countScopePages(scope: NavScope, navItems: NavItem[]): number {
+  return itemsForSidebarScope(scope, navItems).reduce((sum, item) => sum + countPages(item), 0);
 }
 
 function scopeHasActive(scope: NavScope, currentPath: string): boolean {
@@ -147,19 +147,23 @@ function guideGroup(navItems: NavItem[], scopeId: string): NavItem | undefined {
 
   const guideNames = GUIDE_NAMES_BY_SCOPE[scopeId] ?? GUIDE_NAMES_BY_SCOPE['start'];
   const children = childrenNamed(howTo, guideNames);
-  return navGroup('How To / Guides', 1, children.length > 0 ? children : (howTo.children ?? []), howTo.contentPath);
+  // The group opens the how-to index, so it shows that page's title.
+  return {
+    ...navGroup('How To / Guides', 1, children.length > 0 ? children : (howTo.children ?? []), howTo.contentPath),
+    title: navLabel(howTo),
+  };
 }
 
 function compact<T>(items: Array<T | undefined>): T[] {
   return items.filter((item): item is T => Boolean(item));
 }
 
+// A scope lists its own pages only. The CLI, TypeScript, Go and Python pages
+// each have their own scope in the switcher, so no other scope repeats them.
 function buildStartItems(navItems: NavItem[]): NavItem[] {
   return compact([
     findRoot(navItems, 'Getting Started'),
     guideGroup(navItems, 'start'),
-    findRoot(navItems, 'Frameworks'),
-    findRoot(navItems, 'Tooling & Workspace'),
     findRoot(navItems, 'Concepts'),
     findRoot(navItems, 'Principles'),
   ]);
@@ -168,14 +172,12 @@ function buildStartItems(navItems: NavItem[]): NavItem[] {
 function buildToolingItems(scope: NavScope, navItems: NavItem[]): NavItem[] {
   const root = scope.rootItem;
   const toolingChildren = root?.children ?? [];
-  const frameworks = findRoot(navItems, 'Frameworks');
 
   return compact([
-    navLeaf('Getting Started', 0, root?.contentPath),
+    navLeaf('Overview', 0, root?.contentPath),
     guideGroup(navItems, 'tooling'),
     navGroup('Workspace Model', 2, childrenNamed(root, ['Workspace', 'Cli', 'Jobs & Caching'])),
     navGroup('Extension Capabilities', 3, childrenNamed(root, ['Extensions', 'Templates', 'Error Handling'])),
-    frameworks ? navGroup('Frameworks', 4, frameworks.children ?? [], frameworks.contentPath) : undefined,
     ...toolingChildren.filter(
       (item) =>
         !['Workspace', 'Cli', 'Jobs & Caching', 'Extensions', 'Templates', 'Error Handling'].includes(item.name),
@@ -322,7 +324,7 @@ function buildDocScopes(navItems: NavItem[]): NavScope[] {
         id: tool.id,
         name: tool.short,
         href: tool.href,
-        subtitle: 'workspace docs',
+        subtitle: tool.subtitle,
         toolId: tool.id,
         rootItem: tooling,
         items: itemsForScope(tooling),
@@ -336,7 +338,7 @@ function buildDocScopes(navItems: NavItem[]): NavScope[] {
         id: tool.id,
         name: tool.short,
         href: tool.href,
-        subtitle: 'managed platform',
+        subtitle: tool.subtitle,
         toolId: tool.id,
         rootItem: platform,
         items: itemsForScope(platform),
@@ -350,7 +352,7 @@ function buildDocScopes(navItems: NavItem[]): NavScope[] {
       id: tool.id,
       name: tool.short,
       href: tool.href,
-      subtitle: 'language docs',
+      subtitle: tool.subtitle,
       toolId: tool.id,
       rootItem: framework,
       items: itemsForScope(framework),
@@ -388,8 +390,8 @@ export function Sidebar({ navItems, currentPath = '', ...props }: SidebarProps) 
   const activeScope = scopes.find((scope) => scopeHasActive(scope, currentPath));
   const scopeItems = activeScope ? itemsForSidebarScope(activeScope, navItems) : [];
   const totalPages = activeScope
-    ? countScopePages(activeScope)
-    : scopes.reduce((sum, scope) => sum + countScopePages(scope), 0);
+    ? countScopePages(activeScope, navItems)
+    : scopes.reduce((sum, scope) => sum + countScopePages(scope, navItems), 0);
 
   return (
     <Box as='aside' width='260px' flexShrink={0} {...props}>
@@ -413,7 +415,7 @@ export function Sidebar({ navItems, currentPath = '', ...props }: SidebarProps) 
               className='switch-row'
             >
               <span>{scope.name}</span>
-              <span className='switch-count'>{countScopePages(scope)}</span>
+              <span className='switch-count'>{countScopePages(scope, navItems)}</span>
             </a>
           ))}
         </div>
@@ -449,7 +451,7 @@ function NavNode({ item, currentPath, depth }: { item: NavItem; currentPath: str
   if (children.length === 0) {
     return (
       <LeafLink href={itemPath} data-active={isActive} style={{ paddingLeft: `${10 + depth * 12}px` }}>
-        {item.name}
+        {navLabel(item)}
       </LeafLink>
     );
   }
@@ -465,10 +467,10 @@ function NavNode({ item, currentPath, depth }: { item: NavItem; currentPath: str
       <summary>
         <ChevronRight className='grp-chevron' />
         {itemPath === '#' ? (
-          <span className='grp-label'>{item.name}</span>
+          <span className='grp-label'>{navLabel(item)}</span>
         ) : (
           <GroupLink href={itemPath} data-active={isActive} onClick={(e) => e.stopPropagation()}>
-            {item.name}
+            {navLabel(item)}
           </GroupLink>
         )}
         <span className='grp-count'>{pages}</span>

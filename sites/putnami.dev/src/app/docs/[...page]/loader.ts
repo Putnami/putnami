@@ -4,7 +4,8 @@ import { fileExists, joinPath } from '@putnami/utils';
 import type { Tokens } from 'marked';
 import { marked } from 'marked';
 import { resolveDocsPath } from '../../../lib/docs/moved-pages';
-import { getDocsRoot, resolveContentPath } from '../../../lib/docs/navigation.server';
+import type { DocsCrumb } from '../../../lib/docs/navigation';
+import { docsBreadcrumbs, getDocsRoot, resolveContentPath } from '../../../lib/docs/navigation.server';
 import { extractToc } from '../../../lib/docs-loader';
 import { type SupportStatus, statusOf } from '../../../lib/support/catalog';
 import { bundledSupportCatalog } from '../../../lib/support/catalog.bundled';
@@ -41,6 +42,8 @@ export interface DocLoaderData {
   html: string;
   toc: TocItem[];
   path: string[];
+  /** From `/docs` down to this page, named like the sidebar names each step. */
+  crumbs: DocsCrumb[];
   title: string;
   description: string;
   /** Present on every Labs page, and only there. */
@@ -147,5 +150,6 @@ export default loader()
     const description = firstParagraph ? toPlainText(firstParagraph.raw).slice(0, 160) : `Documentation for ${title}`;
 
     const labsIndex = urlPath === LABS_PATH ? labsIndexStatuses(bundledSupportCatalog()) : undefined;
-    return { html, toc, path: pathSegments, title, description, labs: labsBanner(urlPath), labsIndex };
+    const crumbs = await docsBreadcrumbs(pathSegments);
+    return { html, toc, path: pathSegments, crumbs, title, description, labs: labsBanner(urlPath), labsIndex };
   });

@@ -2,6 +2,7 @@ import type { TocItem } from '@putnami/ui';
 import type { Tokens } from 'marked';
 import { marked } from 'marked';
 import { createSlugger, MARKED_OPTIONS, parseInlineSync, toPlainTextFromHtml } from './markdown-utils';
+import { renderRecording } from './recording';
 
 export type Highlighter = (code: string, lang: string) => Promise<string> | string;
 
@@ -134,6 +135,10 @@ export async function renderMarkdown(markdown: string, highlight: Highlighter = 
 
     if (lang === 'mermaid') {
       return `<div class="mermaid-diagram">${escapeHtml(code)}</div>`;
+    }
+
+    if (lang === 'recording') {
+      return renderRecording(code);
     }
 
     const id = `__CODE_BLOCK_${codeBlockId++}__`;

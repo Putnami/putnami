@@ -16,7 +16,7 @@ TypeScript.
 | First experiment | [Getting Started](/docs/frameworks/python/getting-started) | Explicitly create a service or library experiment through Putnami |
 | Project lifecycle | [Extension phases](/docs/frameworks/python/extension) | Detection, dependency sync, test, lint, serve, Docker, uv, Ruff, pytest |
 | New services and libraries | [Templates](/docs/tooling-&-workspace/templates) | `python-server` and `python-library` start with workspace conventions |
-| Workspace orchestration | [Tooling & Workspace](/docs/tooling-&-workspace) | Explicitly configured Python projects participate in graph selection and impacted jobs |
+| Workspace orchestration | [CLI](/docs/tooling-&-workspace) | Explicitly configured Python projects participate in graph selection and impacted jobs |
 | Automation output | [CLI](/docs/tooling-&-workspace/cli) | Deterministic command output for CI and agents |
 | Fast feedback loops | [Jobs & caching](/docs/tooling-&-workspace/jobs-&-caching) | Cache-aware test/lint/serve behavior inside the shared runner |
 

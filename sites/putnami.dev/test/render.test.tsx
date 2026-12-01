@@ -140,7 +140,8 @@ describe('router-free shell components', () => {
     const html = ssr(<Sidebar navItems={productNavItems} currentPath='/docs/frameworks/typescript/overview' />);
 
     const start = html.indexOf('Getting Started');
-    const guides = html.indexOf('How To / Guides');
+    // The guides group shows the how-to index's title.
+    const guides = html.indexOf('>How To<');
     const extension = html.indexOf('Extension');
     const capabilities = html.indexOf('Framework / Capabilities');
 
@@ -224,7 +225,7 @@ describe('designed pages', () => {
   });
 
   it('marks the current section in the site header', () => {
-    const html = ssr(<SiteHeader path='/go' wide={false} />);
+    const html = ssr(<SiteHeader path='/go' />);
     expect(html).toMatch(/<a[^>]*href="\/go"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/go"/);
     expect(html).toContain('href="/docs/platform"');
   });
