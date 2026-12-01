@@ -331,6 +331,7 @@ var spawnSites = map[string]spawnSite{
 	"cli/clitest/clitest.go:GitOutput":                                {spawns: 1, verdict: testSupport},
 	"cli/clitest/clitest.go:Main":                                     {spawns: 1, verdict: testSupport},
 	"cli/clitest/clitest.go:RunGit":                                   {spawns: 1, verdict: testSupport},
+	"cli/clitest/orchestration.go:SettleWorkTree":                     {spawns: 2, verdict: testSupport},
 	"cli/clitest/pnpmworkspace.go:PnpmInstall":                        {spawns: 1, verdict: testSupport},
 	"cli/clitest/pnpmworkspace.go:RequirePnpm":                        {spawns: 1, verdict: testSupport},
 	"cli/clitest/runnerfixture.go:(*fixtureProvider).startSupervisor": {spawns: 1, verdict: testSupport},

@@ -65,9 +65,10 @@ type extensionCase struct {
 	// executed: each count of the run is at most its count here.
 	cold string
 	// plan is the ceiling ledger of planning the unchanged workspace, the
-	// same command with --dry-run, which executes nothing. A dry run keys its
-	// plan to show what the cache serves: a case with keyed tasks reads Git's
-	// configuration once for the candidate listings, as a run does.
+	// same command with --dry-run, which executes nothing, after that run in
+	// a settled work tree (clitest.SettleWorkTree). A dry run keys its plan
+	// to show what the cache serves, from the Git answers the run before it
+	// kept in the input record while their witnesses hold.
 	plan string
 	// settles is whether the case holds that a run after a run of the
 	// unchanged workspace executes no task but everyRun.
@@ -165,9 +166,9 @@ var extensionCases = []extensionCase{
 		files:       goFiles,
 		setup:       [][]string{{"projects", "sync"}},
 		command:     []string{"lint,test,build", "--all", "--max-parallel", "1"},
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold:    "engine job 9 · cli 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
 		settles: true,
 	},
 	{
@@ -182,9 +183,12 @@ var extensionCases = []extensionCase{
 		files:      typescriptFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"lint,test,build", "--all", "--max-parallel", "1"},
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
-		cold:    "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
+		cold: "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// plan ls-files 1: the run with every task executed writes its outputs
+		// again in a directory the listing of the ignored directories reads,
+		// so planning after it lists them again.
+		plan:    "engine git 2 | engine git ls-files 1 · status 1 | jobs none | jobs git none",
 		settles: true,
 	},
 	{
@@ -196,7 +200,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 13 · git 14 | engine git check-ignore 1 · config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 9 | engine git config 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The breaking-marker and coverage-ratchet checks read Git history,
 		// which no key holds (sdd ADR 0001, protocols/job ADR 0003 point 4), so
@@ -223,8 +227,10 @@ var extensionCases = []extensionCase{
 		command:    []string{"client-generate", "--projects", "client", "--max-parallel", "1"},
 		framework:  true,
 		cold:       "engine job 1 · control 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
-		plan:    "engine git 11 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// plan ls-files 1: the run with every task executed writes its outputs
+		// again in a directory the listing of the ignored directories reads,
+		// so planning after it lists them again.
+		plan:    "engine git 3 | engine git diff 1 · ls-files 1 · status 1 | jobs none | jobs git none",
 		settles: true,
 	},
 	{
@@ -252,7 +258,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"test", "--all", "--max-parallel", "1"},
 		cold:       "engine job 2 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine git 2 | engine git diff 1 · status 1 | jobs none | jobs git none",
 	},
 	{
 		name:        "web",
@@ -269,9 +275,12 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"build", "--all", "--max-parallel", "1"},
 		framework:  true,
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold: "engine job 5 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan: "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// plan ls-files 1: the run with every task executed writes its outputs
+		// again in a directory the listing of the ignored directories reads,
+		// so planning after it lists them again.
+		plan: "engine git 2 | engine git ls-files 1 · status 1 | jobs none | jobs git none",
 	},
 	{
 		name:       "cloud",
@@ -282,7 +291,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine git 2 | engine git diff 1 · status 1 | jobs none | jobs git none",
 	},
 	{
 		name:       "bazel",
@@ -293,7 +302,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -308,7 +317,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -322,9 +331,9 @@ var extensionCases = []extensionCase{
 		files:      moonFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold:    "engine job 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine git 11 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
 		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -339,7 +348,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -354,7 +363,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -369,7 +378,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
@@ -392,9 +401,9 @@ var extensionCases = []extensionCase{
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		// config 1: the witness of the Git answers the run keeps reads the
 		// configuration, which no other read of this run opens (ADR 0136).
-		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold:    "engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine git 10 | engine git diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine none | engine git none | jobs none | jobs git none",
 		settles: true,
 	},
 }
@@ -458,6 +467,9 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 				t.Fatalf("putnami %v exit %d:\n%s", tc.command, code, out)
 			}
 			clitest.ForgetTaskHistory(t, root)
+			// The counted runs follow a workspace left as the first run left
+			// it, and keep in the input record what they read from it.
+			clitest.SettleWorkTree(t, root)
 			cold := clitest.RunCounts(t, root, append(tc.command, "--no-cache")...)
 			clitest.ForgetTaskHistory(t, root)
 			plan := clitest.PlanCounts(t, root, tc.command...)
@@ -555,6 +567,9 @@ func prepareExtensionCase(t *testing.T, home string, tc extensionCase) string {
 	t.Setenv("PATH", strings.Join(append(dirs, os.Getenv("PATH")), string(os.PathListSeparator)))
 	t.Setenv("PUTNAMI_STORE_DIR", t.TempDir())
 	root := extensionWorkspace(t, tc)
+	// Dated before the runs that prepare the case, the repository's state is
+	// settled by the time the counted runs start.
+	clitest.AntedateGitState(t, root)
 	for _, args := range tc.setup {
 		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
 			t.Fatalf("putnami %v exit %d:\n%s", args, code, out)

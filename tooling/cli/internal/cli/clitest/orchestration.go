@@ -2,8 +2,11 @@ package clitest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -13,7 +16,9 @@ import (
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	extensionproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/sdk/extension/gitread"
 	"go.putnami.dev/sdk/extension/procstat"
+	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
@@ -134,7 +139,7 @@ func UnsetHostRunEnvironment(t *testing.T) {
 // first.
 func RunCounts(t *testing.T, wsRoot string, args ...string) Counts {
 	t.Helper()
-	antedateGitState(t, wsRoot)
+	AntedateGitState(t, wsRoot)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	code, out := RunGateArgs(t, wsRoot, append(args, "--output=json")...)
@@ -202,7 +207,7 @@ func ForgetTaskHistory(t *testing.T, wsRoot string) {
 // not measured.
 func PlanCounts(t *testing.T, wsRoot string, args ...string) Counts {
 	t.Helper()
-	antedateGitState(t, wsRoot)
+	AntedateGitState(t, wsRoot)
 	engine, jobs := procstat.Take(), procstat.TakeReported()
 	code, out := RunGateArgs(t, wsRoot, append(args, "--dry-run")...)
 	if code != 0 {
@@ -226,18 +231,97 @@ func PlanCounts(t *testing.T, wsRoot string, args ...string) Counts {
 	return counts
 }
 
-// antedateGitState dates the repository's configuration and HEAD at wsRoot an
+// AntedateGitState dates the repository's configuration and HEAD at wsRoot an
 // hour back, as a clone's are when a run starts. A process keeps a reading of
 // Git's configuration only when its files changed no less than a second
 // before (tooling/cli ADR 0112); a fixture built a moment before its run
-// would read it again at each in-process read of the cut.
-func antedateGitState(t *testing.T, wsRoot string) {
+// would read it again at each in-process read of the cut. A file whose
+// modification time already lies 59 minutes back or more is left as it is:
+// setting its times again would change it, and the Git answers an earlier
+// run kept with its stat would no longer hold (tooling/cli ADR 0136).
+func AntedateGitState(t *testing.T, wsRoot string) {
 	t.Helper()
 	past := time.Now().Add(-time.Hour)
 	for _, file := range []string{"config", "HEAD"} {
-		if err := os.Chtimes(filepath.Join(wsRoot, ".git", file), past, past); err != nil && !os.IsNotExist(err) {
+		path := filepath.Join(wsRoot, ".git", file)
+		info, err := os.Stat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
 			t.Fatal(err)
 		}
+		if !info.ModTime().After(past.Add(time.Minute)) {
+			continue
+		}
+		if err := os.Chtimes(path, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// SettleWorkTree waits until every path under wsRoot, its .git directory
+// included, changed more than the input record's margin (fileindex.Margin)
+// ago, waiting no more than settleMaxWait at a time for a time ahead of the
+// clock, then has Git refresh the index as the CLI's own reads do, and returns
+// once a refresh leaves the index as it is. A run keeps a value in the input
+// record only when every file it read changed before that margin (tooling/cli
+// ADR 0113), and Git rewrites an index whose entries changed in the second it
+// was written at its next status: without the wait, a run that follows the
+// runs that prepared a fixture keeps none of the values it reads, unlike a
+// run of a workspace left unchanged for a while.
+func SettleWorkTree(t *testing.T, wsRoot string) {
+	t.Helper()
+	index := filepath.Join(wsRoot, ".git", "index")
+	for range 3 {
+		settleChanges(t, wsRoot)
+		before, _ := fileindex.LstatAny(index)
+		// The status runs with the environment the CLI gives Git, the
+		// user's configuration included: a setting it reads, such as
+		// core.fsmonitor, decides what the index holds.
+		cmd := exec.Command(gitread.Executable(), "status", "--porcelain")
+		cmd.Dir = wsRoot
+		cmd.Env = gitread.RepositoryEnvironment(os.Environ())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git status in %s: %v\n%s", wsRoot, err, out)
+		}
+		if after, _ := fileindex.LstatAny(index); after == before {
+			return
+		}
+	}
+	t.Fatalf("each status of %s rewrites its index", wsRoot)
+}
+
+// settleMaxWait bounds one wait of settleChanges: a time ahead of the clock
+// is waited for no longer.
+const settleMaxWait = 5 * time.Second
+
+// settleChanges returns once every path under root changed more than
+// fileindex.Margin ago, or after settleMaxWait. A path removed during the
+// walk is skipped.
+func settleChanges(t *testing.T, root string) {
+	t.Helper()
+	var latest int64
+	err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if st, ok := fileindex.LstatAny(path); ok {
+			latest = max(latest, st.ModNano, st.ChangeNano)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The record reads its clock from the file system, whose times may lag
+	// the process's clock by a tick.
+	wait := time.Until(time.Unix(0, latest).Add(fileindex.Margin + 100*time.Millisecond))
+	if wait > 0 {
+		time.Sleep(min(wait, settleMaxWait))
 	}
 }
 

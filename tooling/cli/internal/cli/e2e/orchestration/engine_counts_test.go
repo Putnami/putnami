@@ -114,8 +114,8 @@ func TestAnUnchangedRunStartsNoGitProcess(t *testing.T) {
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami/\n")
 	clitest.RunGit(t, root, "add", ".gitignore")
 	clitest.RunGit(t, root, "commit", "-m", "ignore .putnami")
-	// RunCounts antedates HEAD before each run, which moves its stat; these
-	// runs leave the repository as they find it.
+	// RunCounts dates HEAD back when it is recent, which moves its stat;
+	// these runs leave the repository as they find it.
 	run := func() clitest.Counts {
 		code, out := clitest.RunGateArgs(t, root, "lint,test,build", "--all", "--output=json")
 		if code != 0 {
