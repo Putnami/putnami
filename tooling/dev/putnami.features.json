@@ -729,7 +729,66 @@
               "a-kept-database-name-carries-the-worktree-and-a-hash",
               "a-kept-database-survives-the-stop-and-the-reap",
               "reset-databases-recreates-the-selected-members-databases",
-              "reset-databases-is-refused-on-a-provided-server"
+              "reset-databases-is-refused-on-a-provided-server",
+              "a-kept-database-is-recorded-and-collected"
+            ]
+          }
+        },
+        {
+          "id": "members-are-reached-at-stable-addresses",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-member-address-survives-a-restart",
+              "a-dependant-receives-the-upstream-addresses",
+              "the-front-proxy-routes-the-members-names"
+            ]
+          }
+        },
+        {
+          "id": "a-second-run-of-a-worktree-runs-beside-the-first",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-second-run-takes-ephemeral-ports-and-no-front-proxy",
+              "a-second-run-drops-its-own-databases",
+              "qualify-runs-as-a-second-run"
+            ]
+          }
+        },
+        {
+          "id": "an-excluded-upstream-keeps-its-address",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-excluded-upstream-keeps-its-busy-port",
+              "a-dependant-receives-the-excluded-address"
+            ]
+          }
+        },
+        {
+          "id": "the-start-document-names-addresses-and-urls",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-start-document-names-addresses-and-urls",
+              "every-code-is-a-serve-code"
             ]
           }
         }
@@ -752,7 +811,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-record-is-versioned-and-keyed-by-the-worktree-root"
+              "the-record-is-versioned-and-keyed-by-the-worktree-root",
+              "the-worktree-key-resolves-symbolic-links"
             ]
           }
         },
@@ -794,7 +854,9 @@
             "kind": "acceptance",
             "checks": [
               "a-remembered-port-is-kept-while-free",
-              "an-exhausted-range-fails-with-no-free-port"
+              "an-exhausted-range-fails-with-no-free-port",
+              "a-kept-port-stays-while-busy",
+              "a-forgotten-port-is-checked-again"
             ]
           }
         },
@@ -877,6 +939,33 @@
             "kind": "acceptance",
             "checks": [
               "the-proxy-package-imports-no-supervisor"
+            ]
+          }
+        },
+        {
+          "id": "listeners-answer-loopback-hosts-only",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-member-listener-refuses-a-foreign-host",
+              "closing-a-listener-cuts-hijacked-connections"
+            ]
+          }
+        },
+        {
+          "id": "a-record-is-written-whole",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-interrupted-write-leaves-no-record"
             ]
           }
         }

@@ -111,17 +111,17 @@ func (a *App) runVerbSupervisor(
 		printCommandError(stderr, err)
 		return ExitUsage
 	}
-	if err := refuseMisplacedSelector(verb, parsed.RawJobArgs, flags); err != nil {
-		printCommandError(stderr, err)
-		return ExitUsage
-	}
 	engine.ApplyEnvOverrides(&parsed.Global, cfg)
-	commandParams := buildExtensionCommandParams(parsed, flags)
+	commandParams := supervisorParams(parsed, flags)
 
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {
 		iox.Fprintf(stderr, "putnami: load workspace: %v\n", err)
 		return ExitError
+	}
+	if err := refuseMisplacedSelector(verb, parsed.RawJobArgs, flags, projectNamer(ws)); err != nil {
+		printCommandError(stderr, err)
+		return ExitUsage
 	}
 	warnings := launchWarnings(ws, parsed.Global.Quiet, stderr)
 	if supervisor.extension.Runtime != nil && supervisor.extension.RuntimeExecutable == "" {
@@ -213,6 +213,30 @@ func (a *App) runVerbSupervisor(
 		[]string{SupervisorEnv + "=" + verb},
 		stdin, stdout, stderr,
 	)
+}
+
+// supervisorParams are the params of a supervised invocation: those of the
+// words before the passthrough separator only. The words after it are the
+// supervisor's arguments as typed, which it hands on; read as params they
+// would set the supervisor's own flags, so `putnami serve <p> -- --x` would
+// turn on an --x the user meant for the jobs.
+func supervisorParams(parsed *ParsedArgs, flags map[string]extension.FlagDefinition) extension.ParamMap {
+	before := *parsed
+	before.RawJobArgs = parsed.RawJobArgs[:passthroughCut(parsed.RawJobArgs)]
+	return buildExtensionCommandParams(&before, flags)
+}
+
+// projectNamer reports whether a word names a project of ws by its name or
+// its id.
+func projectNamer(ws *workspace.Workspace) func(string) bool {
+	return func(word string) bool {
+		for _, project := range ws.Projects {
+			if project != nil && (project.Name == word || project.ID == word) {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // refuseSupervisedInvocation refuses, before anything loads, what a
@@ -344,8 +368,10 @@ func projectIDs(projects []*workspace.Project) []string {
 // <project>` binds the project to --race and selects nothing, which serves
 // the whole workspace; a supervisor that reads its own flags from the params
 // would also read a reset or a watch the user never asked for. Words after
-// "--" belong to the jobs and are left alone.
-func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]extension.FlagDefinition) error {
+// "--" belong to the jobs and are left alone. The refusal names the project
+// first only when the word reads as a selector (looksLikeSelector); any other
+// word is said to be no boolean.
+func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]extension.FlagDefinition, isProject func(string) bool) error {
 	shorts := shortAliasTargets(flags)
 	for i := 0; i < len(rawArgs); i++ {
 		arg := rawArgs[i]
@@ -368,10 +394,25 @@ func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]ext
 			i++
 			continue
 		}
-		return cmderr.Usagef("%q follows the switch %s, which takes no such value: write the project first, `putnami %s %s <flags>`, or select it with --projects",
-			word, arg, verb, word)
+		if looksLikeSelector(word, isProject) {
+			return cmderr.Usagef("%q follows the switch %s, which takes no such value: write the project first, `putnami %s %s <flags>`, or select it with --projects",
+				word, arg, verb, word)
+		}
+		return cmderr.Usagef("%q is not a boolean for the switch %s (true, false, 1, 0, yes, no, on, off); write %s alone, or %s=<boolean>",
+			word, arg, arg, arg)
 	}
 	return nil
+}
+
+// looksLikeSelector reports whether word reads as a project selector: a
+// workspace path or an alias (/…, @…, ./…), a wildcard, or the name or id of
+// a project.
+func looksLikeSelector(word string, isProject func(string) bool) bool {
+	if strings.HasPrefix(word, "/") || strings.HasPrefix(word, "@") || strings.HasPrefix(word, "./") ||
+		strings.Contains(word, "*") {
+		return true
+	}
+	return isProject != nil && isProject(word)
 }
 
 // isBooleanWord reports whether word is a value the job context's params read

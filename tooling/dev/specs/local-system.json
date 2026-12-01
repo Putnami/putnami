@@ -6,10 +6,10 @@
     "A developer starts the whole system, or the projects they select and everything they call, with one command: putnami serve",
     "A project joins a system through its own files: its tags, its runsWith and the generated clients it depends on, never a central list",
     "A member that fails leaves the rest of the system running, and a watched member comes back on the next change to its files",
-    "A member's databases survive a restart of the system in the same worktree, until the developer asks for fresh ones"
+    "A member's databases survive a restart of the system in the same worktree, until the developer asks for fresh ones",
+    "Every member keeps the same address from one run of a worktree to the next, and a second run of the same worktree runs beside the first"
   ],
   "nonGoals": [
-    "Stable member addresses, derived ports, names and the front proxy, which ADR 0005 §7 settles for a later unit",
     "Starting an excluded project on its address with the system's configuration",
     "Serving the impacted projects: a running system is not a diff"
   ],
@@ -54,13 +54,13 @@
       "id": "per-project-flags-reach-the-selected-members",
       "text": [
         "The serve verb's per-project flags the invocation carries, such as --inspect, --race, --args and --entrypoint, reach the member runs of the selected projects, and the deployment profile reaches every member run as --profile.",
-        "--port with one selected project is that member's proxy port; with several it is a usage error. --ready-timeout bounds each member's ready event, 60s by default."
+        "--port with one selected project sets that member's port for the run; with several it is a usage error. --ready-timeout bounds each member's ready event, 60s by default."
       ]
     },
     {
       "id": "a-failed-member-keeps-the-system-running",
       "text": [
-        "A member that fails, before or after it was ready, is reported with its code, phase and last lines, its proxy answers 503 with the readiness envelope, and the other members keep running.",
+        "A member that fails, before or after it was ready, is reported with its code, phase and last lines, its address answers 503 with the readiness envelope, and the other members keep running.",
         "A watched member keeps its serve run, so the next change to its files restarts it; an unwatched one stays down.",
         "The run exits 1 when it stops if a member was down at that moment."
       ]
@@ -68,9 +68,38 @@
     {
       "id": "databases-are-kept-per-worktree",
       "text": [
-        "On a provider that isolates, putnami serve names a member datasource's database serve_<worktree>_<slug>_<datasource>_<hash>, with the first 8 hex digits of the SHA-256 of the worktree root and of the project id and datasource, cut before _<hash> past 63 bytes.",
-        "It creates a missing database and drops none at its stop or at a reap.",
-        "--reset-databases drops and recreates the selected members' databases before they start, and is refused on a provided server, whose database members share."
+        "On a provider that isolates, a member datasource's database is serve_<worktree>_<slug>_<datasource>_<hash>: <worktree> is the worktree record's key, <hash> the first 8 hex digits of the SHA-256 of the project id and datasource, cut before _<hash> past 63 bytes.",
+        "A missing one is created and named in the worktree's record; none is dropped at a stop or a reap, and a collected record's databases are dropped.",
+        "--reset-databases recreates the selected members' databases, and is refused on a provided server."
+      ]
+    },
+    {
+      "id": "members-are-reached-at-stable-addresses",
+      "text": [
+        "The primary run of a worktree opens each member's address on its derived member port, the one the worktree's record remembers, before any member starts, and a member's address does not change when its serve step restarts.",
+        "A dependant receives in CONFIG_DATA the address of each member upstream of it, never the port its serve step bound.",
+        "The front proxy of the worktree routes each member's full and short names to its address and answers the index."
+      ]
+    },
+    {
+      "id": "a-second-run-of-a-worktree-runs-beside-the-first",
+      "text": [
+        "A putnami serve that cannot take the worktree's lock is a secondary run: it opens its members' addresses on ephemeral ports, except the one --port sets for a single selected project, opens no front proxy, gives each datasource a database of its own that it drops at its end, writes no record, and says so in its start document.",
+        "putnami qualify --target local always runs that way."
+      ]
+    },
+    {
+      "id": "an-excluded-upstream-keeps-its-address",
+      "text": [
+        "An excluded project upstream of a member gets its address from the allocation like a member, keeps it while the port is busy, and its dependants receive that address in CONFIG_DATA.",
+        "The run opens no listener for it and starts nothing; the index and the start document name its address and the command that starts it there."
+      ]
+    },
+    {
+      "id": "the-start-document-names-addresses-and-urls",
+      "text": [
+        "The start document lists each member with its address, its front URLs, its state and its readiness time, the excluded projects with their addresses, the selected projects it skipped, the front proxy's URL and whether the run is primary or secondary.",
+        "Every error code serve-up and its composition report starts with serve."
       ]
     }
   ],

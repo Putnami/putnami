@@ -162,6 +162,7 @@ func (r *commandRun) wait(t *testing.T) (int, []string) {
 // 0 included: a member can claim readiness within a millisecond.
 var (
 	loopbackPort  = regexp.MustCompile(`127\.0\.0\.1:[0-9]+`)
+	localhostPort = regexp.MustCompile(`localhost:[0-9]+/`)
 	compositionID = regexp.MustCompile(`\b[0-9a-f]{16}\b`)
 	portMember    = regexp.MustCompile(`"(backendPort|port)":[1-9][0-9]*`)
 	timingMember  = regexp.MustCompile(`"(readyMs|durationMs|pid)":[0-9]+`)
@@ -181,6 +182,7 @@ func normalizeDocument(t *testing.T, root, line string) string {
 	}
 	line = strings.ReplaceAll(line, root, "<root>")
 	line = loopbackPort.ReplaceAllString(line, "127.0.0.1:<port>")
+	line = localhostPort.ReplaceAllString(line, "localhost:<front>/")
 	line = compositionID.ReplaceAllString(line, "<composition>")
 	line = portMember.ReplaceAllString(line, `"$1":"<port>"`)
 	return timingMember.ReplaceAllString(line, `"$1":"<$1>"`)
@@ -212,6 +214,7 @@ func assertGolden(t *testing.T, name string, code int, documents []string) {
 func TestRun_TheStartAndExitDocumentsKeepTheirBytes(t *testing.T) {
 	spectest.Proves(t, "tooling/workload-qualification", serveRunRequirement, "the-start-exit-and-verdict-documents-keep-their-bytes")
 	spectest.Proves(t, "tooling/workload-qualification", serveRunRequirement, "the-environment-document-reaches-no-session-file")
+	spectest.Proves(t, "tooling/local-system", "the-start-document-names-addresses-and-urls", "the-start-document-names-addresses-and-urls")
 	fixture := newCompositionFixture(t,
 		fixtureProject{id: "/provider", name: "provider"},
 		fixtureProject{id: "/app", name: "app", runsWith: []string{"provider"}},
@@ -227,7 +230,7 @@ func TestRun_TheStartAndExitDocumentsKeepTheirBytes(t *testing.T) {
 	if err := json.Unmarshal([]byte(start), &envelope); err != nil || len(envelope.Data.Members) != 2 {
 		t.Fatalf("start document = %s (%v)\nstderr:\n%s", start, err, run.stderr.String())
 	}
-	if code, body := get(t, envelope.Data.Members[1].ProxyURL+"/whoami"); code != 200 || !strings.HasPrefix(body, "/app host=127.0.0.1:") {
+	if code, body := get(t, envelope.Data.Members[1].Address+"/whoami"); code != 200 || !strings.HasPrefix(body, "/app host=127.0.0.1:") {
 		t.Errorf("the target's proxy answered %d %q", code, body)
 	}
 	if record := fixture.record(t, "/app"); len(record.ServiceKeys) != 2 || record.ConfigSections[0] != SectionClients {
@@ -306,14 +309,14 @@ func TestRun_AMemberThatFailsLeavesTheOthersRunning(t *testing.T) {
 				t.Fatalf("start document = %s (%v)\nstderr:\n%s", start, err, run.stderr.String())
 			}
 			provider, app := envelope.Data.Members[0], envelope.Data.Members[1]
-			wantCode := "compose." + strings.ReplaceAll(tc.name, "-", "_")
+			wantCode := "serve." + strings.ReplaceAll(tc.name, "-", "_")
 			if provider.State != StateDown || provider.Failure == nil || provider.Failure.Code != wantCode || app.State != StateReady {
 				t.Errorf("members = %+v, want the provider down with %s and the app ready", envelope.Data.Members, wantCode)
 			}
-			if code, body := get(t, app.ProxyURL+"/whoami"); code != 200 || !strings.HasPrefix(body, "/app host=") {
+			if code, body := get(t, app.Address+"/whoami"); code != 200 || !strings.HasPrefix(body, "/app host=") {
 				t.Errorf("the app's proxy answered %d %q", code, body)
 			}
-			if code, _ := get(t, provider.ProxyURL+"/whoami"); code != 503 {
+			if code, _ := get(t, provider.Address+"/whoami"); code != 503 {
 				t.Errorf("the failed provider's proxy answered %d, want 503", code)
 			}
 			if want := "putnami: " + wantCode + ": /provider: "; !strings.Contains(run.stderr.String(), want) {
@@ -408,16 +411,22 @@ func TestRun_AMemberThatExitsAfterReadyIsReportedAndTheRunExitsOne(t *testing.T)
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", mode: fixtureListenThenExit})
 	run := startCommand(t, fixture, "", "app", "--port", "0", "--no-watch")
 	table := run.line(t)
-	if !strings.HasPrefix(table, "  system ") || !strings.HasSuffix(table, ": 1 member(s) (isolation none)") {
+	if !strings.HasPrefix(table, "  system ") || !strings.HasSuffix(table, ": 1 member(s) (isolation none, primary run)") {
 		t.Fatalf("start table = %q", table)
+	}
+	if index := run.line(t); !strings.HasPrefix(index, "    index http://localhost:") {
+		t.Fatalf("index line = %q", index)
 	}
 	member := run.line(t)
 	proxyURL := strings.Fields(member)[1]
+	if url := run.line(t); !strings.HasPrefix(strings.TrimSpace(url), "http://app.localhost:") {
+		t.Fatalf("url line = %q", url)
+	}
 	if code, _ := get(t, proxyURL+"/exit"); code != 200 {
 		t.Fatalf("GET /exit answered %d", code)
 	}
 	deadline := time.Now().Add(hangDetector)
-	for !strings.Contains(run.stderr.String(), "putnami: compose.member_exited: /app: ") {
+	for !strings.Contains(run.stderr.String(), "putnami: serve.member_exited: /app: ") {
 		if time.Now().After(deadline) {
 			t.Fatalf("the member's exit was not reported:\n%s", run.stderr.String())
 		}

@@ -20,6 +20,7 @@ import (
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/sdk/extension/procstat"
 	"go.putnami.dev/sdk/extension/proctree"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 // A member runs as an ordinary serve run of the putnami CLI:
@@ -105,11 +106,11 @@ func serveRunArgs(member *Member, opts Options) []string {
 	return args
 }
 
-// memberRuntime is a running member: its proxy, its serve run, and what the
-// run's session stream said about it.
+// memberRuntime is a running member: its address, its serve run, and what
+// the run's session stream said about it.
 type memberRuntime struct {
 	member   *Member
-	proxy    *proxy
+	address  *proxy.Member
 	env      map[string]string
 	sections []string
 	watch    bool
@@ -127,6 +128,9 @@ type memberRuntime struct {
 	// start time. releaseProcess is told each group once its process ended.
 	observeProcess func(pgid int, leaderStart string)
 	releaseProcess func(pgid int)
+	// stateChanged is told the member's state each time it may have changed
+	// (publishState), as the front proxy's index shows it. Nil tells none.
+	stateChanged func(state string)
 
 	tree     *proctree.Tree
 	stopping atomic.Bool
@@ -222,6 +226,33 @@ func (rt *memberRuntime) claimStartFailure() {
 // isServing reports whether the member is up now.
 func (rt *memberRuntime) isServing() bool { return rt.serving.Load() }
 
+// publishState tells stateChanged the member's state: ready while it serves,
+// starting until its start is over, down after that.
+func (rt *memberRuntime) publishState() {
+	if rt.stateChanged == nil {
+		return
+	}
+	switch {
+	case rt.isServing():
+		rt.stateChanged(proxy.StateReady)
+	case rt.startOver.Load():
+		rt.stateChanged(proxy.StateDown)
+	default:
+		rt.stateChanged(proxy.StateStarting)
+	}
+}
+
+// waitPrepared returns once the member's preparation is over: its serve step
+// started, or its serve run failed or ended first, or ctx is done.
+func (rt *memberRuntime) waitPrepared(ctx context.Context) {
+	select {
+	case <-rt.spawned:
+	case <-rt.prepareFailed:
+	case <-rt.exited:
+	case <-ctx.Done():
+	}
+}
+
 // setStartErr records why the member failed its start.
 func (rt *memberRuntime) setStartErr(err error) {
 	var composeErr *Error
@@ -280,10 +311,10 @@ func (rt *memberRuntime) reportDown(message string) {
 	down(err)
 }
 
-func newMemberRuntime(member *Member, p *proxy, env map[string]string, sections []string, watchMode bool) *memberRuntime {
+func newMemberRuntime(member *Member, address *proxy.Member, env map[string]string, sections []string, watchMode bool) *memberRuntime {
 	return &memberRuntime{
 		member:   member,
-		proxy:    p,
+		address:  address,
 		env:      env,
 		sections: sections,
 		watch:    watchMode,
@@ -426,9 +457,10 @@ func (rt *memberRuntime) observeClaim(claim *runtimeproto.ReadyData) {
 		return
 	}
 	if port := claimedPort(claim); port > 0 {
-		rt.proxy.setBackend(port)
+		rt.address.SetBackend(port)
 	}
 	rt.serving.Store(true)
+	rt.publishState()
 	// A member that failed its start, as on a ready timeout, and is up now
 	// has recovered: its start failure no longer describes it.
 	rt.mu.Lock()
@@ -492,7 +524,8 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 	rt.mu.Unlock()
 	if serve {
 		rt.serving.Store(false)
-		rt.proxy.setBackend(0)
+		rt.address.SetBackend(0)
+		rt.publishState()
 		for _, group := range groups {
 			rt.releaseProcess(group)
 		}
@@ -514,7 +547,8 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 // canceled step is one the run stopped, not the step's verdict.
 func (rt *memberRuntime) serveRunEnded(err error) {
 	rt.serving.Store(false)
-	rt.proxy.setBackend(0)
+	rt.address.SetBackend(0)
+	rt.publishState()
 	code := 0
 	var exitErr *exec.ExitError
 	switch {

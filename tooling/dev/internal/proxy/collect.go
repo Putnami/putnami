@@ -9,11 +9,12 @@ import (
 	"go.putnami.dev/sdk/extension/filelock"
 )
 
-// DropDatabases drops the kept databases of a stale record. It returns nil
+// DropDatabases drops the kept databases of the stale record of the worktree
+// whose key is key. It returns nil
 // once the databases are gone, or when nothing can drop them because the
 // provider's server does not run; an error keeps the record for a later
 // collection.
-type DropDatabases func(ctx context.Context, record Record) error
+type DropDatabases func(ctx context.Context, key string, record Record) error
 
 // Collected is the outcome of collecting one stale record.
 type Collected struct {
@@ -77,7 +78,7 @@ func (w *Worktree) collectOne(ctx context.Context, key string, drop DropDatabase
 			result.Err = errors.New("the record keeps databases and nothing drops them")
 			return result
 		}
-		if err := drop(ctx, record); err != nil {
+		if err := drop(ctx, key, record); err != nil {
 			result.Err = err
 			return result
 		}

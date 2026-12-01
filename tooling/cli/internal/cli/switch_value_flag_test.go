@@ -145,3 +145,37 @@ func TestParseArgs_ValueFlagBeforePassthroughHasNoValue(t *testing.T) {
 		t.Errorf("ParseArgs = %v, want a usage error naming --projects", parsed.Err)
 	}
 }
+
+// `serve <p> --watch false` and `-w false` read as `--watch=false` on a
+// command that owns its watch flag: the switch takes no value, so the word
+// stayed behind as a stray positional and the run was refused. A word that is
+// no boolean keeps the old reading, and a command without the serve workload
+// keeps it too.
+func TestParseArgs_WatchTakesASpacedBooleanOnAServeWorkload(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "workload-lifecycle", "a-serve-workload-command-owns-no-watch")
+	aliases := serveWorkloadAliases(t)
+	for _, tc := range []struct {
+		args  []string
+		watch bool
+		param any
+	}{
+		{args: []string{"serve", "/app", "--watch", "false"}, param: false},
+		{args: []string{"serve", "/app", "-w", "off"}, param: false},
+		{args: []string{"serve", "/app", "--watch", "true"}, watch: true},
+		{args: []string{"serve", "/app", "-w", "1"}, watch: true},
+	} {
+		parsed := parseArgs(tc.args, aliases, nil)
+		if parsed.Err != nil {
+			t.Fatalf("%v: %v", tc.args, parsed.Err)
+		}
+		params := buildCommandParams(parsed.RawJobArgs)
+		if parsed.Global.Watch != tc.watch || params["watch"] != tc.param || parsed.Global.Projects != "/app" {
+			t.Errorf("%v: watch=%v params=%v projects=%q, want watch=%v param=%v", tc.args, parsed.Global.Watch, params, parsed.Global.Projects, tc.watch, tc.param)
+		}
+	}
+	parsed := parseArgs([]string{"build", "--watch", "false"}, aliases, nil)
+	if !parsed.Global.Watch {
+		t.Errorf("build --watch false: the global watch is off, want the old reading on a command without the workload")
+	}
+}

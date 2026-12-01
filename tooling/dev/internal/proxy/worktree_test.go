@@ -400,7 +400,7 @@ func TestAStaleRecordIsCollectedUnderItsWorktreeLock(t *testing.T) {
 	}
 
 	// A failing drop keeps the record.
-	failing := w.Collect(context.Background(), allocation.Stale, time.Second, func(context.Context, Record) error {
+	failing := w.Collect(context.Background(), allocation.Stale, time.Second, func(context.Context, string, Record) error {
 		return errors.New("server unreachable")
 	})
 	if failing[0].Removed || failing[0].Err == nil {
@@ -408,7 +408,10 @@ func TestAStaleRecordIsCollectedUnderItsWorktreeLock(t *testing.T) {
 	}
 
 	var dropped []string
-	results = w.Collect(context.Background(), allocation.Stale, time.Second, func(_ context.Context, r Record) error {
+	results = w.Collect(context.Background(), allocation.Stale, time.Second, func(_ context.Context, droppedKey string, r Record) error {
+		if droppedKey != key {
+			t.Errorf("drop told key %q, want %q", droppedKey, key)
+		}
 		dropped = append(dropped, r.Databases...)
 		return nil
 	})
@@ -444,7 +447,7 @@ func TestARecreatedRootIsNotCollected(t *testing.T) {
 	if err := os.Mkdir(root, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	results := w.Collect(context.Background(), allocation.Stale, time.Second, func(context.Context, Record) error {
+	results := w.Collect(context.Background(), allocation.Stale, time.Second, func(context.Context, string, Record) error {
 		t.Fatal("dropped the databases of a recreated worktree")
 		return nil
 	})

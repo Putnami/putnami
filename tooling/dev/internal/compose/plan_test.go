@@ -202,7 +202,7 @@ func TestUp_AMemberRequestsTheServeVerb(t *testing.T) {
 	library := newCompositionFixture(t, fixtureProject{id: "/lib", name: "lib"})
 	library.projects["/lib"].Type = "library"
 	if _, err := upWith(library, library.projects["/lib"]); composeError(t, err).Code != CodeNotServeable {
-		t.Errorf("a library member: %v, want compose.not_serveable", err)
+		t.Errorf("a library member: %v, want serve.not_serveable", err)
 	}
 	if _, err := os.Stat(filepath.Join(library.root, "lib", fakeCLIArgsFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a serve run started for a member that cannot serve")

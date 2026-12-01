@@ -148,9 +148,25 @@ func keepsInlineToken(spelling, value string) bool {
 // stayed behind as a stray token while the switch turned ON, whatever it said.
 // Any other inline value on a switch is a usage error. Like splitInlineValues,
 // it reads only the tokens before the passthrough separator.
+//
+// On a command that owns its watch flag, `--watch <boolean>` and
+// `-w <boolean>` read as `--watch=<boolean>`: the switch never takes a value,
+// so the word would stay behind as a stray positional and refuse the run.
 func resolveSwitchValues(args []string, opts flagParseOptions) ([]string, error) {
 	resolved := make([]string, 0, len(args))
-	for _, arg := range args {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if opts.ownWatch && (arg == "--watch" || arg == "-w") && i+1 < len(args) {
+			if on, known := watchWord(args[i+1]); known {
+				i++
+				if on {
+					resolved = append(resolved, "--watch")
+				} else {
+					resolved = append(resolved, "--no-watch")
+				}
+				continue
+			}
+		}
 		spelling, value, inline := strings.Cut(arg, "=")
 		spec, known := globalFlagSpec(spelling)
 		if !inline || !strings.HasPrefix(arg, "--") || !known || spec.Type == commandmeta.FlagValue ||
@@ -170,6 +186,18 @@ func resolveSwitchValues(args []string, opts flagParseOptions) ([]string, error)
 		}
 	}
 	return resolved, nil
+}
+
+// watchWord reads a boolean word after --watch as the job context's params
+// read a boolean (job.Params.Bool), and reports whether it is one.
+func watchWord(word string) (on, known bool) {
+	switch word {
+	case "true", "1", "yes", "on":
+		return true, true
+	case "false", "0", "no", "off":
+		return false, true
+	}
+	return false, false
 }
 
 // switchOpposite is the spelling `<switch>=false` stands for when leaving the

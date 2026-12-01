@@ -64,9 +64,12 @@ func (r Record) ports() []int {
 }
 
 // WorktreeKey is the name of a worktree's record and lock: the first eight
-// hexadecimal digits of the SHA-256 of its cleaned root.
+// hexadecimal digits of the SHA-256 of its canonical root, absolute, cleaned
+// and with its symbolic links resolved when it exists, so one worktree reached
+// by two paths has one key. The databases putnami serve keeps for the
+// worktree carry it too.
 func WorktreeKey(root string) string {
-	sum := sha256.Sum256([]byte(filepath.Clean(root)))
+	sum := sha256.Sum256([]byte(canonicalRoot(root)))
 	return hex.EncodeToString(sum[:])[:worktreeKeyLength]
 }
 
@@ -139,7 +142,7 @@ func writeRecord(path string, record Record) error {
 	}
 	data = append(data, '\n')
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*"+temporaryRecordSuffix)
 	if err != nil {
 		return err
 	}
@@ -163,6 +166,26 @@ func writeRecord(path string, record Record) error {
 		return err
 	}
 	return filelock.SyncDir(dir)
+}
+
+// temporaryRecordSuffix ends the name of a record being written (writeRecord).
+const temporaryRecordSuffix = ".tmp"
+
+// removeTemporaryRecords removes the temporary files of record writes under
+// dir. The caller holds the allocation lock, under which every write runs, so
+// none of them belongs to a write in progress.
+func removeTemporaryRecords(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && strings.HasPrefix(name, ".") &&
+			strings.Contains(name, recordExtension+".") && strings.HasSuffix(name, temporaryRecordSuffix) {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
 }
 
 // recordKeys lists the keys of the records under dir, sorted.

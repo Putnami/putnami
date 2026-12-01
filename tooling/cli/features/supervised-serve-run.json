@@ -127,6 +127,20 @@
             "the-declarer-names-the-supervisor"
           ]
         }
+      },
+      {
+        "id": "supervisor-params-stop-at-the-separator",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-params-stop-at-the-separator",
+            "a-misplaced-word-is-named-for-what-it-is"
+          ]
+        }
       }
     ]
   }

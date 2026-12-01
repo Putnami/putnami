@@ -73,23 +73,27 @@ of which none is serveable is refused before anything starts:
 | Code | Meaning |
 | --- | --- |
 | `serve.nothing_to_serve` | The selection names no serveable project |
-| `compose.unknown_member` | A `runsWith` entry names no project |
-| `compose.invalid_requirements` | A member's `infra/requirements.json` or client contract is invalid |
+| `serve.unknown_member` | A `runsWith` entry names no project |
+| `serve.invalid_requirements` | A member's `infra/requirements.json` or client contract is invalid |
 | `serve.reset_refused` | `--reset-databases` on a provider that shares one database between members |
 
 `--impacted` is refused: a running system is not a diff.
 
 ### Start order and readiness
 
-1. Orphaned compositions are reaped (see [Recovery](#recovery)).
+1. Orphaned compositions are reaped (see [Recovery](#recovery)), and the
+   worktree's addresses are allocated (see [Addresses](#addresses)).
 2. Databases are provisioned.
-3. One reverse proxy starts per member, so every URL is known.
+3. Every member's address opens, so every dependant's configuration is
+   complete before any member starts.
 4. Members start in waves: a member starts once every member upstream of it
    is ready or has failed. Members that form a `runsWith` cycle start in the
    same wave. A wave prepares at most as many members at once as the machine
-   has CPUs. A member is ready on the runtime protocol's typed `ready` event
-   (v2, target `server` or `workload`); the proxy forwards to the port of the
-   event's first `http` or `https` endpoint, else of its first endpoint.
+   has CPUs: a member holds its slot until its serve step starts, not until
+   it is ready. A member is ready on the runtime protocol's typed `ready`
+   event (v2, target `server` or `workload`); its address forwards to the
+   port of the event's first `http` or `https` endpoint, else of its first
+   endpoint.
 
 Each member is an ordinary serve run, for that member alone, of the `putnami`
 executable that launched `serve-up` (putnami names it in
@@ -120,10 +124,10 @@ the environment of `serve-up` without `PUTNAMI_INTERACTIVE`.
 
 Readiness is never inferred from a log line or a TCP poll. A serve run that
 fails before its serve step starts, on a usage error or a failed finite step,
-fails its member at once (`compose.prepare_failed`). A member whose serve step
-exits before its ready event fails at once (`compose.member_exited`); one that
+fails its member at once (`serve.prepare_failed`). A member whose serve step
+exits before its ready event fails at once (`serve.member_exited`); one that
 stays silent fails after `--ready-timeout`, default `60s`, counted from the
-start of its serve step (`compose.ready_timeout`).
+start of its serve step (`serve.ready_timeout`).
 
 ### Watch, failures and restarts
 
@@ -131,12 +135,12 @@ The selected members watch: every member when no selector is given, the
 tagged or selected projects otherwise. Members the closure adds run
 production-mode (`NODE_ENV=production`) without watch. `--no-watch` turns watch
 off for every member. A watched member's change re-plans its pipeline and
-restarts its serve step behind the same proxy URL, and `serve-up` follows the
+restarts its serve step behind the same address, and `serve-up` follows the
 new step's process group and port.
 
 A member that fails, before or after it was ready, leaves the system running:
 stderr names it with its code and phase and, in text output, its last lines,
-and its proxy answers `503`. Its dependants still start. A watched member keeps
+and its address answers `503`. Its dependants still start. A watched member keeps
 its serve run, so the next change to its files rebuilds and restarts it; an
 unwatched member stays down until the next `putnami serve`. A member reports
 how its serve last ended: the serve step's own exit status, else the run's exit
@@ -147,23 +151,65 @@ also receives `APP_ENV=local`, unless you exported `APP_ENV` yourself, so it
 reads `conf/.env.local.yaml` and `conf/.secrets.local.yaml` as it does under
 `putnami serve` of one project.
 
-### Proxies
+### Addresses
 
 Every member binds port `0` (`PORT=0` and the serve run's `--port 0`) and is
-reached through a proxy on `127.0.0.1`. Dependants hold the proxy URL, which stays
-the same across every restart of the member. While the member has no bound port —
-starting, restarting, or gone — the proxy answers `503` with the platform
-readiness envelope:
+reached at its address, `http://127.0.0.1:<member port>`, a listener that
+forwards to the port its serve step bound. Dependants hold the address, which
+stays the same across every restart of the member. While the member has no
+bound port — starting, restarting, or gone — the address answers `503` with
+the platform readiness envelope:
 
 ```json
-{"status":"unavailable","checks":{"compose":"backend not ready"}}
+{"status":"unavailable","checks":{"serve":"backend not ready"}}
 ```
 
-The proxy passes `Host` through unchanged. With one selected project, its proxy
-port is `--port`, else `options.serve.port`, else `3000`; `--port 0` picks an
-ephemeral port. With several, every proxy takes an ephemeral port and `--port`
-is a usage error. The members the closure adds always get ephemeral proxy
-ports.
+An address passes `Host` through unchanged, and answers `421` to a `Host`
+other than `127.0.0.1`, `localhost`, `::1`, a name under `.localhost` or
+`host.docker.internal`, the name a Docker Desktop container reaches the host
+by, so a page whose name rebinds to the loopback reaches no member. Closing an address
+also cuts the streams it carries, such as WebSockets.
+
+No project declares a port, and `options.serve.port` places no member. The
+run that takes the worktree's serve lock is its **primary run**:
+
+- A member's port is derived from its project id, `20000 + (n mod 10000)`
+  where `n` is the first four bytes of the SHA-256 of the id, the next free one
+  when another worktree holds it, and the worktree's record remembers it, so
+  the address is the same from one `putnami serve` to the next.
+- The front proxy of the worktree, `http://localhost:<front port>/`, answers
+  an index of the members, their names, addresses and states, and routes two
+  names per member: the full name, the project's path reversed
+  (`/go/samples/application` is `application.samples.go.localhost`), and the
+  short name, its last segment (`application.localhost`), when no other
+  serveable project shares it. The front port is chosen from 3000 at the
+  worktree's first run and remembered.
+- Each member's databases are kept for the worktree (see
+  [Databases](#databases)).
+
+The Putnami home (`PUTNAMI_HOME`, else `~/.putnami`, else `.putnami` under the workspace root) holds the records in
+`serve/worktrees/<worktree>.json`; a record whose worktree is gone frees its
+ports and is collected, with its kept databases, by the next primary run of
+any worktree.
+
+A `putnami serve` that cannot take the lock, because the worktree is already
+served, or for a few seconds while another run collects the record a deleted
+worktree left at the same path, is a **secondary run**: its members take ephemeral ports, it opens no
+front proxy, gives each datasource a database of its own that it drops at its
+end, writes no record, and says `secondary` in its start document.
+`qualify --target local` always runs that way.
+
+`--port <n>` with one selected project places that member's address on `n`
+for the run, without recording it; `--port 0` picks an ephemeral port. With
+several selected projects `--port` is a usage error.
+
+An excluded project upstream of a member (`--exclude`) starts nowhere, but
+gets an address like a member, which it keeps while its port is busy: its
+dependants receive it, and the index and the start document name it with the
+command that serves it there: a second, secondary `putnami serve` of that
+project alone, whose upstream takes ephemeral addresses. You can instead run
+it on that port yourself, in a debugger, while the rest of the system is
+served.
 
 ### Injected configuration
 
@@ -177,7 +223,8 @@ both runtimes read at priority 60, above every configuration file:
 }
 ```
 
-- `clients.services` has one entry per member upstream of the workload, under
+- `clients.services` has one entry per member upstream of the workload, and
+  per excluded project upstream of it, each at its address, under
   the service id of the provider's client contract (`x-putnami-client.service.id`
   in `schema/openapi.json`), under the service id of each of the workload's
   generated clients bound to it, and under the provider's project name. A
@@ -193,10 +240,10 @@ in the project tree, a session record, a job context, a cache key, the lease,
 an error, or the output, which name sections and datasources only. A member's own output is not held to that: a workload can print
 what it received, so its log lines stay out of every error message, structured
 failure document and verdict, and reach stderr only. A system started from an environment that already carries `CONFIG_DATA`
-is refused (`compose.config_data_conflict`) rather than merged. A serve task that
+is refused (`serve.config_data_conflict`) rather than merged. A serve task that
 declares `CONFIG_DATA` in its own manifest `env` is refused by the member's
 serve run, because `--serve-env` refuses a variable the task would replace, and
-the member fails as `compose.prepare_failed`.
+the member fails as `serve.prepare_failed`.
 
 ### Databases
 
@@ -204,7 +251,7 @@ the member fails as `compose.prepare_failed`.
 
 | Provider | Isolation | What happens |
 | --- | --- | --- |
-| Docker (default) | `database` | One server per host, reused. Each (member, datasource) keeps `serve_<worktree>_<slug>_<datasource>_<hash>` for the worktree: `<worktree>` is the first eight hexadecimal digits of the SHA-256 of the workspace root, `<slug>` the project id lowercased with every other byte replaced by `_`, and `<hash>` the first eight hexadecimal digits of the SHA-256 of the project id and the datasource. A name past 63 bytes is cut before `_<hash>`. A missing database is created; none is dropped when the system stops, and a reap never drops one, so a restart finds its data again while the server lives. `--reset-databases` drops and recreates the selected members' databases before they start. |
+| Docker (default) | `database` | One server per host, reused. Each (member, datasource) keeps `serve_<worktree>_<slug>_<datasource>_<hash>` for the worktree: `<worktree>` is the worktree record's key, the first eight hexadecimal digits of the SHA-256 of the worktree's root with its symbolic links resolved, `<slug>` the project id lowercased with every other byte replaced by `_`, and `<hash>` the first eight hexadecimal digits of the SHA-256 of the project id and the datasource. A name past 63 bytes is cut before `_<hash>`. A missing database is created and named in the worktree's record; none is dropped when the system stops, and a reap never drops one, so a restart finds its data again while the server lives. The kept databases of a worktree that no longer exists are dropped when its record is collected. A secondary run keeps none. `--reset-databases` drops and recreates the selected members' databases before they start. |
 | `PUTNAMI_TEST_PG_URL` | `none` | Members share the provided server's database. Nothing is created or dropped, and `--reset-databases` is refused. |
 
 `qualify --target local` keeps a database per run instead,
@@ -215,15 +262,22 @@ the pinned image ships (`docker exec`), so the CLI carries no database driver.
 
 ### Output
 
-Human output lists each member with its proxy URL, its state, its readiness
-time and its injected sections on stdout. Each member's serve run renders its
+Human output names the run, primary or secondary, and the index, then lists
+each member with its address, its state, its readiness time, its injected
+sections and its front URLs on stdout, then the excluded projects with the
+command that serves each on its address. Each member's serve run renders its
 serve log on stderr, as `putnami serve` does, in every output mode. With
 `--output=json` or `--output=jsonl`, stdout carries exactly two result
 documents:
 
 1. Once every member is ready or has failed: `data` is
-   `{id, selected, skipped, members[], isolation, reaped}`, each member
-   `{project, proxyUrl, backendPort, state, selected, watch, databases, configSections, readyMs, failure, notes}`.
+   `{id, run, front, selected, skipped, excluded[], members[], isolation, reaped}`:
+   `run` is `primary` or `secondary`, `front` the index's URL (absent on a
+   secondary run), each excluded project `{project, address, urls, command}`,
+   and each member
+   `{project, address, urls, backendPort, state, selected, watch, databases, configSections, readyMs, failure, notes}`,
+   where `address` is the stable address, for programs, and `urls` the front
+   proxy's, for people.
    `state` is `ready` or `down`, `failure` the `{code, phase, message}` of a
    member that failed its start, and `readyMs` counts from the start of the
    member's serve step.
@@ -246,6 +300,39 @@ putnami writes each warning of the workspace load that launches `serve-up` or
 command in its job context. Every result envelope either command writes, a
 failure's included, carries them in `workspaceWarnings`. Neither command, nor a
 member's serve run, writes them on stderr again.
+
+### Time to ready
+
+Each member is a serve run of the CLI that loads the workspace and prepares
+its own pipeline, so the time from `putnami serve` to every member ready or
+failed grows with the members over the machine's CPUs (ADR 0005 §10).
+Measured on 2026-12-01 on a 4-CPU Linux machine, from the command to the
+start document, each series after one run that warms the cache, both
+versions in worktrees of the same machine:
+
+| System | Before stable addresses (`a176d688`) | With them |
+| --- | --- | --- |
+| `putnami serve /go/samples/service-to-service/consumer-ts`, Go provider and TypeScript consumer | 5 warm runs: 8.5 to 10.6 s, median 9.1 s; load average 1.58 before, 1.17 after | 5 warm runs: 8.5 to 8.9 s, median 8.7 s; load average 1.17 before, 0.89 after |
+| `putnami serve`, all mode of the Putnami repository, 19 members | not measured | 2 warm runs: 69.8 s and 66.6 s (96.7 s for the warming run); load average 0.82 before, 10.74 after |
+
+The all mode of this repository is not dominated by the per-member cost §10
+assumed. Of its 19 members, 2 are services, `/sites/putnami.dev` and
+`/sites/telemetry.putnami.dev`, ready about a second after their serve step
+starts. 16 are CLI extensions, the CLI itself and `@putnami/application`,
+whose serve step runs a command-line program that exits; they settle within
+about 45 to 50 s, four preparations at a time, their runs also waiting for
+another putnami process to prepare the workspace index. The last member,
+`/typescript/framework/events`, starts its serve step at about 12 s and
+neither exits nor sends a typed ready event, so the start document waits for
+its 60 s ready timeout. A system of the two sites alone starts in about the
+time of the two-member sample. The same all mode on `main` before this change
+took 71.65 s, warm, with a load average of 5.9 at start.
+
+The §10 trigger, 30 s warm on 4 CPUs, is formally met. The first remedies are
+to stop serving the projects that are not services and to bound a member that
+stays silent, before the remedy §10 names, member runs on the machine process
+worker of their worktree, which amends ADR 0116 of `@putnami/cli`. These
+remedies follow in their own changes.
 
 ### Recovery
 
@@ -367,10 +454,11 @@ putnami qualify @example/go-items-consumer --target local --output=json
    composes, and stops at the first member that fails. The target and every
    member run production-mode (`NODE_ENV=production`) without
    watch, with the local config (`APP_ENV=local`), each on port `0` behind its
-   own proxy, with upstream URLs and per-run databases injected. A
+   address, as a secondary run of the worktree: ephemeral addresses, no front
+   proxy, upstream addresses and per-run databases injected. A
    watched target could rebuild itself during the smoke, and the verdict would
    no longer name one tree.
-3. It runs the contract against the target's proxy URL.
+3. It runs the contract against the target's address.
 4. It tears the composition down, whatever happened before.
 
 `--ready-timeout` bounds each member's typed ready event and then the readiness
@@ -406,14 +494,14 @@ A target that never reports completed startup within `--ready-timeout` is
 
 When the route inventory declares `GET <prefix>/readyz` as an exact route, or
 `--platform-prefix` names where the platform endpoints are mounted, readiness
-polls `<prefix>/readyz` through the target's proxy instead, as it does for a URL
+polls `<prefix>/readyz` through the target's address instead, as it does for a URL
 target. The platform plugin of both frameworks answers `503` there until the
 same completed startup, so a `200` proves the same thing as the claim.
 
 Serve logs are not part of the verdict: no verdict document, phase diagnostic
 or error carries a member's output, in any output mode. A composition
 failure's diagnostic names the member and the phase, and for
-`compose.prepare_failed` the step that failed; that step's own output reaches
+`serve.prepare_failed` the step that failed; that step's own output reaches
 stderr only, as described above.
 
 #### The tree binding
@@ -438,16 +526,16 @@ run itself writes.
 
 A composition that cannot start makes `resolve-target` `composition_failed`. Its
 diagnostic carries the composition's code, the member and its phase, for example
-`compose.ready_timeout: /go/samples/service-to-service: no typed ready event within 60s (phase readiness)`.
+`serve.ready_timeout: /go/samples/service-to-service: no typed ready event within 60s (phase readiness)`.
 A target that exits before it reports completed startup makes `readiness`
-`composition_failed` the same way, with `compose.member_exited`.
+`composition_failed` the same way, with `serve.member_exited`.
 The member's own output never enters the verdict, because a workload may print the
 configuration it received. Nothing is requested.
 
 `teardown` runs on every path: after a pass, after a failure, after a failed
 start and after `Ctrl-C`. The verdict's `cleanup` records what it released:
 
-- `clean`: every member stopped and every proxy, database and lease was released.
+- `clean`: every member stopped and every address, database and lease was released.
 - `partial`: `leftovers` names what survived. The `teardown` phase is `failed`,
   so the verdict is never `passed`, and the lease stays on disk.
 
@@ -476,7 +564,7 @@ phase passed; the others are `not_run`.
 | Phase | URL target | Local target | Non-pass state |
 | --- | --- | --- | --- |
 | `resolve-target` | one `HEAD` on the base URL, bounded at 5s | compose the workload | `target_unreachable` (URL: connection refused, DNS, TLS, timeout); `composition_failed` (local) |
-| `readiness` | `GET <prefix>/readyz` every 250 ms until `200` with `status: ok` | the application's completed-startup report (a typed `ready` event with target `workload`); `GET <prefix>/readyz` through the target's proxy when the inventory declares it | `timed_out` after `--ready-timeout` (default `60s`); `composition_failed` when a local target exits first |
+| `readiness` | `GET <prefix>/readyz` every 250 ms until `200` with `status: ok` | the application's completed-startup report (a typed `ready` event with target `workload`); `GET <prefix>/readyz` through the target's address when the inventory declares it | `timed_out` after `--ready-timeout` (default `60s`); `composition_failed` when a local target exits first |
 | `version-binding` | `GET <prefix>/version`, compare `sha` with `--expect-sha` | read the worktree fingerprint again | `digest_mismatch` when the sha differs or is absent, or when the worktree changed |
 | `smoke` | each request in order, `--request-timeout` each (default `5s`), bodies capped at 1 MiB | same | `failed` when any request answers `>= 500`, fails in transport or times out |
 | `teardown` | nothing to release | stop the composition | `failed` when resources are left behind |
@@ -516,8 +604,8 @@ verdict: digest_mismatch (/go/samples/task-api, url, artifact expected 3cc91b658
 A local verdict names its tree instead: `verdict: passed (/go/samples/migrations-feature, local, tree 5d41402abc4b dirty)`.
 
 `--output=json` prints the verdict as the result envelope's `data`, on success and
-on failure alike. A local verdict also carries `target.compositionId`, the proxy
-URL the smoke ran against, and `cleanup`.
+on failure alike. A local verdict also carries `target.compositionId`, the
+address the smoke ran against, and `cleanup`.
 
 ### The preview contract
 

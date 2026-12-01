@@ -115,6 +115,10 @@ func (w *Worktree) Close() error {
 type Request struct {
 	// Members are the project ids that need a member port.
 	Members []string
+	// Keep are project ids among Members whose remembered port stays theirs
+	// while it is busy, unless another record holds it: an excluded project
+	// that the developer runs on its address keeps that address.
+	Keep []string
 	// Front asks for the worktree's front port.
 	Front bool
 }
@@ -178,6 +182,15 @@ func (w *Worktree) Allocate(ctx context.Context, req Request) (Allocation, error
 	return result, err
 }
 
+// Forget drops port from the ports this run was given, so the next Allocate
+// checks it again before it keeps it: a listener that could not bind its
+// port, or one the run closed, hands it back.
+func (w *Worktree) Forget(port int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	delete(w.given, port)
+}
+
 // Update applies change to this worktree's record and writes it under the
 // allocation lock. It records what the run keeps, such as its databases.
 func (w *Worktree) Update(ctx context.Context, change func(*Record)) error {
@@ -202,6 +215,9 @@ func (w *Worktree) Update(ctx context.Context, change func(*Record)) error {
 // scanRecords reads every other record: the ports the live ones hold, and the
 // keys of the stale ones, marking stale each record whose root is gone.
 func (w *Worktree) scanRecords() (map[int]bool, []string, error) {
+	// Every record is written under the allocation lock this step holds, so
+	// a temporary file found now is what a write a crash interrupted left.
+	removeTemporaryRecords(w.layout.WorktreesDir())
 	keys, err := recordKeys(w.layout.WorktreesDir())
 	if err != nil {
 		return nil, nil, newError(CodeRecordFailed, "", "list the worktree records", err)
@@ -279,11 +295,15 @@ func (w *Worktree) choose(req Request, own Record, others map[int]bool) (Allocat
 	members := slices.Clone(req.Members)
 	slices.Sort(members)
 	members = slices.Compact(members)
+	kept := map[string]bool{}
+	for _, id := range req.Keep {
+		kept[id] = true
+	}
 
 	var pending []string
 	for _, id := range members {
 		port, remembered := own.Members[id]
-		if remembered && inMemberRange(port) && keepable(port) {
+		if remembered && inMemberRange(port) && (keepable(port) || (kept[id] && !takenElsewhere(port))) {
 			allocation.Members[id] = port
 			given[port] = true
 			continue

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	clientcontract "go.putnami.dev/protocol/clientcontract"
@@ -115,8 +116,8 @@ type databaseSection struct {
 	Databases       map[string]pdb.Database `json:"databases"`
 }
 
-// configData builds the CONFIG_DATA document of m: the proxy URL of every
-// member upstream of it, under each service id that member's client contract
+// configData builds the CONFIG_DATA document of m: the address of every
+// member upstream of it, and of every excluded project upstream of it, under each service id that member's client contract
 // declares, under the service id of each of m's generated clients the core
 // binds to it, and under its project name, and a database binding per
 // datasource. A section with nothing to say is omitted. The document is JSON,
@@ -131,14 +132,14 @@ func configData(m *Member, plan *Plan) ([]byte, []string, error) {
 	var document configDocument
 	var sections []string
 
-	if len(m.upstream) > 0 {
+	if providers := slices.Concat(m.upstream, m.excludedUpstream); len(providers) > 0 {
 		services := make(map[string]serviceBinding)
-		for _, provider := range m.upstream {
-			if provider.ProxyURL == "" {
+		for _, provider := range providers {
+			if provider.Address == "" {
 				return nil, nil, newError(CodeStartFailed, m.Project.ID, PhaseStart,
-					"provider "+provider.Project.ID+" has no proxy URL yet")
+					"provider "+provider.Project.ID+" has no address yet")
 			}
-			binding := serviceBinding{URL: provider.ProxyURL}
+			binding := serviceBinding{URL: provider.Address}
 			for _, id := range provider.serviceIDs {
 				services[id] = binding
 			}

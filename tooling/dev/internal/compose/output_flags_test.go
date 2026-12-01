@@ -85,7 +85,7 @@ func TestUp_FailuresReceiveOnlyAFailedPreparationsOutput(t *testing.T) {
 				ReadyTimeout: 10 * hangDetector, Failures: &failures,
 			}, fixture.deps(nil))
 			if composeErr := composeError(t, err); composeErr.Code != CodePrepareFailed {
-				t.Fatalf("error = %v, want compose.prepare_failed", err)
+				t.Fatalf("error = %v, want serve.prepare_failed", err)
 			}
 			if got := failures.String(); got != tc.want {
 				t.Errorf("failures:\n%s\nwant:\n%s", got, tc.want)

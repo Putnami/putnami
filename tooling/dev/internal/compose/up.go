@@ -5,14 +5,16 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"go.putnami.dev/sdk/extension/dbtestenv"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 // DefaultReadyTimeout bounds each member's wait for its typed ready event.
@@ -45,11 +47,18 @@ type Options struct {
 	// Selection is what the composition serves: its members are the selected
 	// serveable projects and their upstream (PlanSystem).
 	Selection Selection
-	// ProxyPort is the proxy port of the selected member when the selection
-	// has exactly one; 0 picks an ephemeral port. Every other member's proxy
-	// takes an ephemeral port. DefaultTargetProxyPort is the value a caller
-	// that was given none uses.
-	ProxyPort int
+	// Home is the Putnami home whose serve state the composition uses (ADR
+	// 0005 §7). With a home, the run that takes the worktree's serve lock is
+	// its primary run: its members' addresses are on the ports the worktree's
+	// record remembers, its front proxy routes their names, and their
+	// databases are kept for the worktree under KeepDatabases. Without one, or
+	// when another run holds the lock, the run is secondary: ephemeral ports,
+	// no front proxy, a database per run.
+	Home string
+	// TargetPort, when set, is the port of the selected member's address when
+	// the selection has exactly one, for this run only: 0 picks an ephemeral
+	// port, and the worktree's record keeps what it remembers.
+	TargetPort *int
 	// Watch has the selected members watch their files, and every member when
 	// the selection is the whole workspace. Other members never watch.
 	Watch bool
@@ -59,8 +68,9 @@ type Options struct {
 	// Up and tears everything down.
 	KeepRunning bool
 	// KeepDatabases keeps each member's databases for the worktree
-	// (keptDatabaseName) rather than dropping them at the end; ResetDatabases
-	// drops and recreates the selected members' kept databases first.
+	// (keptDatabaseName) rather than dropping them at the end, on a primary
+	// run only; ResetDatabases drops and recreates the selected members' kept
+	// databases first.
 	KeepDatabases  bool
 	ResetDatabases bool
 	// MemberArgs are the per-project flags of the serve verb the invocation
@@ -130,7 +140,7 @@ type Composition struct {
 	plan      *Plan
 	lease     *leaseHandle
 	databases *databaseSet
-	proxies   []*proxy
+	addresses *addresses
 	runtimes  []*memberRuntime
 	reaped    []ReapedLease
 
@@ -192,17 +202,32 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 		return nil, newError(CodeStartFailed, "", PhasePlan, "no putnami executable to start the members' serve runs with")
 	}
 
+	addrs, err := openWorktree(opts.Home, root)
+	if err != nil {
+		return nil, err
+	}
+	var fixed *Member
+	if opts.TargetPort != nil && plan.Target != nil {
+		fixed = plan.Target
+	}
+	if err := addrs.allocate(ctx, plan, fixed); err != nil {
+		_ = addrs.close(context.Background())
+		return nil, err
+	}
+
 	lease, err := createLease(root, strings.Join(plan.SelectedIDs(), ","))
 	if err != nil {
+		_ = addrs.close(context.Background())
 		return nil, newError(CodeLeaseFailed, "", PhasePlan, err.Error())
 	}
 	c := &Composition{
-		id:     lease.lease.ID,
-		root:   root,
-		plan:   plan,
-		lease:  lease,
-		reaped: reaped,
-		pgids:  make(map[int]trackedGroup),
+		id:        lease.lease.ID,
+		root:      root,
+		plan:      plan,
+		lease:     lease,
+		addresses: addrs,
+		reaped:    reaped,
+		pgids:     make(map[int]trackedGroup),
 	}
 	// fail tears down what the start acquired and reports that teardown on the
 	// error, so a caller that records cleanup (qualify --target local) states
@@ -221,31 +246,29 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 	}
 
 	mode := databaseMode{reset: opts.ResetDatabases}
-	if opts.KeepDatabases {
-		mode.keepRoot = worktreeRoot(root)
+	provider := deps.provider()
+	if opts.KeepDatabases && addrs.run == RunPrimary {
+		mode.keepKey = addrs.key
+		// On a provider that creates databases, the record names the kept
+		// ones before any is created, so one created by a provisioning that
+		// fails halfway is still collected with its worktree; dropping a name
+		// never created drops nothing. A shared server keeps none.
+		if _, isolates := provider.(dbtestenv.DatabaseIsolator); isolates {
+			if err := addrs.recordDatabases(ctx, keptDatabaseNames(addrs.key, plan)); err != nil {
+				return fail(err)
+			}
+		}
 	}
-	c.databases, err = provisionDatabases(ctx, c.id, plan, lease, deps.provider(), mode)
+	c.databases, err = provisionDatabases(ctx, c.id, plan, lease, provider, mode)
 	if err != nil {
 		return fail(err)
 	}
+	addrs.collect(c.databases.dropKept)
 
-	for _, member := range plan.Members {
-		port := 0
-		if member == plan.Target {
-			port = opts.ProxyPort
-		}
-		p, err := startProxy(member.Project.ID, port)
-		if err != nil {
-			return fail(err)
-		}
-		c.proxies = append(c.proxies, p)
-		member.ProxyURL = p.URL()
-		if err := lease.update(func(l *Lease) { l.ProxyPorts = append(l.ProxyPorts, p.port) }); err != nil {
-			return fail(newError(CodeLeaseFailed, member.Project.ID, PhaseProxies, err.Error()))
-		}
+	if err := c.openAddresses(ctx, opts, fixed); err != nil {
+		return fail(err)
 	}
 
-	index := 0
 	for _, wave := range plan.Waves {
 		runtimes := make([]*memberRuntime, 0, len(wave))
 		for _, member := range wave {
@@ -253,11 +276,11 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 			if err != nil {
 				return fail(err)
 			}
-			rt := newMemberRuntime(member, c.proxies[index], memberEnv(!member.Watch, document), sections, member.Watch)
-			index++
+			memberID := member.Project.ID
+			rt := newMemberRuntime(member, addrs.members[memberID], memberEnv(!member.Watch, document), sections, member.Watch)
+			rt.stateChanged = func(state string) { addrs.setState(memberID, state) }
 			rt.executable, rt.root, rt.logs, rt.failures = opts.Executable, root, opts.Logs, opts.Failures
 			rt.args = serveRunArgs(member, opts)
-			memberID := member.Project.ID
 			rt.observeProcess = func(pgid int, leaderStart string) { c.recordProcessGroup(memberID, pgid, leaderStart) }
 			rt.releaseProcess = c.releaseProcessGroup
 			if opts.MemberDown != nil {
@@ -271,9 +294,78 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 		}
 	}
 	for _, rt := range c.runtimes {
-		rt.member.BackendPort = rt.proxy.backendPort()
+		rt.member.BackendPort = rt.address.Backend()
 	}
 	return c, nil
+}
+
+// openAddresses opens the address of every member, the fixed member's first
+// so its port is its own, records the ports in the lease, gives each excluded
+// project upstream of a member its address, and opens the front proxy of a
+// primary run. Every dependant's CONFIG_DATA is complete once it returns.
+func (c *Composition) openAddresses(ctx context.Context, opts Options, fixed *Member) error {
+	addrs, plan := c.addresses, c.plan
+	order := slices.Clone(plan.Members)
+	if fixed != nil {
+		order = append([]*Member{fixed}, slices.DeleteFunc(order, func(m *Member) bool { return m == fixed })...)
+	}
+	for _, member := range order {
+		var port *int
+		if member == fixed {
+			port = opts.TargetPort
+		}
+		listener, err := addrs.listen(ctx, member, port)
+		if err != nil {
+			return err
+		}
+		addrs.members[member.Project.ID] = listener
+		member.Address = listener.Address()
+		if err := c.lease.update(func(l *Lease) { l.ProxyPorts = append(l.ProxyPorts, listener.Port()) }); err != nil {
+			return newError(CodeLeaseFailed, member.Project.ID, PhaseProxies, err.Error())
+		}
+	}
+	for _, excluded := range plan.Excluded {
+		excluded.Address = proxyAddress(addrs.excludedPort(opts.Home, excluded.Project.ID))
+	}
+
+	serveable := opts.Selection.Serveable
+	if serveable == nil {
+		serveable = plan.ProjectIDs()
+	}
+	named := slices.Concat(plan.ProjectIDs(), excludedIDs(plan))
+	addrs.names = proxy.DeriveNames(projectsOf(opts.Workspace, serveable), projectsOf(opts.Workspace, named))
+	if addrs.worktree == nil {
+		return nil
+	}
+	entries := make([]proxy.Entry, 0, len(named))
+	for _, member := range plan.Members {
+		entries = append(entries, proxy.Entry{
+			ProjectID: member.Project.ID, Path: member.Project.Path, Names: addrs.names[member.Project.ID],
+			Address: member.Address, State: proxy.StateStarting,
+		})
+	}
+	for _, excluded := range plan.Excluded {
+		entries = append(entries, proxy.Entry{
+			ProjectID: excluded.Project.ID, Path: excluded.Project.Path, Names: addrs.names[excluded.Project.ID],
+			Address: excluded.Address, State: proxy.StateExcluded,
+			Command: excludedCommand(excluded.Project.ID, portOf(excluded.Address)),
+		})
+	}
+	return addrs.openFront(ctx, entries)
+}
+
+// proxyAddress is the address of a member port.
+func proxyAddress(port int) string {
+	return "http://127.0.0.1:" + strconv.Itoa(port)
+}
+
+// excludedIDs are the ids of the plan's excluded upstream projects.
+func excludedIDs(plan *Plan) []string {
+	ids := make([]string, 0, len(plan.Excluded))
+	for _, excluded := range plan.Excluded {
+		ids = append(ids, excluded.Project.ID)
+	}
+	return ids
 }
 
 // markWatch has the selected members watch, and every member when the
@@ -295,18 +387,26 @@ func (c *Composition) startWave(ctx context.Context, runtimes []*memberRuntime, 
 	errs := make([]error, len(runtimes))
 	var firstMu sync.Mutex
 	first := -1
-	runBounded(waveCtx, opts.Concurrency, len(runtimes), func(i int) {
+	runBounded(waveCtx, opts.Concurrency, len(runtimes), func(i int, release func()) {
 		rt := runtimes[i]
 		if waveCtx.Err() != nil {
+			release()
 			errs[i] = canceledBeforeReady(rt.member.Project.ID, waveCtx.Err())
 			return
 		}
 		if err := rt.start(); err != nil {
+			release()
 			errs[i] = newError(CodeStartFailed, rt.member.Project.ID, PhaseStart, err.Error())
 		} else {
+			// The slot bounds the preparation: once the serve step started,
+			// or the run failed or ended first, another member prepares
+			// while this one waits for its ready event.
+			rt.waitPrepared(waveCtx)
+			release()
 			errs[i] = rt.waitReady(waveCtx, opts.ReadyTimeout)
 		}
 		rt.startOver.Store(true)
+		rt.publishState()
 		if errs[i] != nil && !opts.KeepRunning {
 			firstMu.Lock()
 			if first < 0 {
@@ -336,36 +436,29 @@ func (c *Composition) startWave(ctx context.Context, runtimes []*memberRuntime, 
 }
 
 // runBounded calls run for each index below n, at most limit at a time, and
-// returns once every call returned. A call waiting for its turn when ctx is
-// done still runs, so it can record why it did not start.
-func runBounded(ctx context.Context, limit, n int, run func(i int)) {
+// returns once every call returned. A call holds its slot until it calls
+// release, or returns; release may be called more than once. A call waiting
+// for its turn when ctx is done still runs, so it can record why it did not
+// start.
+func runBounded(ctx context.Context, limit, n int, run func(i int, release func())) {
 	slots := make(chan struct{}, max(limit, 1))
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			release := func() {}
 			select {
 			case slots <- struct{}{}:
-				defer func() { <-slots }()
+				var once sync.Once
+				release = func() { once.Do(func() { <-slots }) }
 			case <-ctx.Done():
 			}
-			run(i)
+			defer release()
+			run(i, release)
 		}()
 	}
 	wg.Wait()
-}
-
-// worktreeRoot is the root a composition keeps databases for: the workspace
-// root, absolute and with its symbolic links resolved when they resolve.
-func worktreeRoot(root string) string {
-	if abs, err := filepath.Abs(root); err == nil {
-		root = abs
-	}
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		root = resolved
-	}
-	return root
 }
 
 // trackedGroup is a member's process group as the composition recorded it: its
@@ -420,14 +513,21 @@ func (c *Composition) Isolation() string {
 	return c.databases.isolation
 }
 
-// Endpoint returns the stable proxy URL of a member.
+// Endpoint returns the stable address of a member.
 func (c *Composition) Endpoint(projectID string) (string, bool) {
 	member, ok := c.plan.Member(projectID)
-	if !ok || member.ProxyURL == "" {
+	if !ok || member.Address == "" {
 		return "", false
 	}
-	return member.ProxyURL, true
+	return member.Address, true
 }
+
+// Run is RunPrimary or RunSecondary.
+func (c *Composition) Run() string { return c.addresses.runKind() }
+
+// FrontURL is the index of the worktree's front proxy, empty on a secondary
+// run.
+func (c *Composition) FrontURL() string { return c.addresses.frontURL() }
 
 // Wait returns once ctx is done. A member that fails meanwhile leaves the
 // composition running: Options.MemberDown reports it, and Down names the
@@ -472,7 +572,7 @@ const (
 	// StateReady: the member's serve step announced readiness and runs.
 	StateReady = "ready"
 	// StateDown: the member failed, or its serve step stopped and has not
-	// announced readiness again; its proxy answers 503.
+	// announced readiness again; its address answers 503.
 	StateDown = "down"
 )
 
@@ -487,8 +587,12 @@ type MemberFailure struct {
 // MemberStatus is one member as a composition reports it. It carries no
 // configuration value, connection string or password.
 type MemberStatus struct {
-	Project        string         `json:"project"`
-	ProxyURL       string         `json:"proxyUrl"`
+	Project string `json:"project"`
+	// Address is the member's stable address, for programs.
+	Address string `json:"address"`
+	// URLs are the front proxy's URLs of the member, for people; none on a
+	// secondary run, or for a member without a name.
+	URLs           []string       `json:"urls"`
 	BackendPort    int            `json:"backendPort"`
 	State          string         `json:"state"`
 	Selected       bool           `json:"selected"`
@@ -500,33 +604,61 @@ type MemberStatus struct {
 	Notes          []string       `json:"notes,omitempty"`
 }
 
+// ExcludedStatus is an excluded project upstream of a member: its address,
+// which its dependants receive, its front URLs, and the command that serves
+// it there.
+type ExcludedStatus struct {
+	Project string   `json:"project"`
+	Address string   `json:"address"`
+	URLs    []string `json:"urls"`
+	Command string   `json:"command"`
+}
+
 // Status is the structured projection of a composition.
 type Status struct {
 	ID string `json:"id"`
+	// Run is RunPrimary or RunSecondary; Front the index of the worktree's
+	// front proxy, empty on a secondary run.
+	Run   string `json:"run"`
+	Front string `json:"front,omitempty"`
 	// Selected are the selected members; Skipped the selected projects that
-	// are not serveable, which the composition does not start.
-	Selected  []string       `json:"selected"`
-	Skipped   []string       `json:"skipped"`
-	Members   []MemberStatus `json:"members"`
-	Isolation string         `json:"isolation"`
-	Cleanup   *CleanupReport `json:"cleanup,omitempty"`
-	Reaped    []ReapedLease  `json:"reaped,omitempty"`
+	// are not serveable, which the composition does not start; Excluded the
+	// excluded projects upstream of a member.
+	Selected  []string         `json:"selected"`
+	Skipped   []string         `json:"skipped"`
+	Excluded  []ExcludedStatus `json:"excluded"`
+	Members   []MemberStatus   `json:"members"`
+	Isolation string           `json:"isolation"`
+	Cleanup   *CleanupReport   `json:"cleanup,omitempty"`
+	Reaped    []ReapedLease    `json:"reaped,omitempty"`
 }
 
 // Status reports the composition's members as they are now.
 func (c *Composition) Status() Status {
 	status := Status{
 		ID:        c.id,
+		Run:       c.addresses.runKind(),
+		Front:     c.addresses.frontURL(),
 		Selected:  c.plan.SelectedIDs(),
 		Skipped:   append([]string{}, c.plan.Skipped...),
+		Excluded:  make([]ExcludedStatus, 0, len(c.plan.Excluded)),
 		Members:   make([]MemberStatus, 0, len(c.plan.Members)),
 		Isolation: c.Isolation(),
 		Reaped:    c.reaped,
 	}
+	for _, excluded := range c.plan.Excluded {
+		status.Excluded = append(status.Excluded, ExcludedStatus{
+			Project: excluded.Project.ID,
+			Address: excluded.Address,
+			URLs:    c.addresses.urls(excluded.Project.ID),
+			Command: excludedCommand(excluded.Project.ID, portOf(excluded.Address)),
+		})
+	}
 	for i, member := range c.plan.Members {
 		entry := MemberStatus{
 			Project:        member.Project.ID,
-			ProxyURL:       member.ProxyURL,
+			Address:        member.Address,
+			URLs:           c.addresses.urls(member.Project.ID),
 			State:          StateDown,
 			Selected:       member.Selected,
 			Watch:          member.Watch,
@@ -539,7 +671,7 @@ func (c *Composition) Status() Status {
 		}
 		if i < len(c.runtimes) {
 			rt := c.runtimes[i]
-			entry.BackendPort = rt.proxy.backendPort()
+			entry.BackendPort = rt.address.Backend()
 			if rt.isServing() {
 				entry.State = StateReady
 			}
@@ -567,8 +699,9 @@ func (c *Composition) StartFailures() []*Error {
 }
 
 // Close tears the composition down: it stops the members' serve runs in
-// reverse start order (each run stops its serve step), closes the proxies,
-// drops the databases, and releases the lease. Anything that survives is named
+// reverse start order (each run stops its serve step), closes the members'
+// addresses and the front proxy, drops the databases of this run, releases
+// the lease, and lets the worktree's lock go. Anything that survives is named
 // in the report, whose state is then "partial", and stays recorded in the
 // lease for the next invocation to reap. Close is idempotent.
 func (c *Composition) Close(ctx context.Context) CleanupReport {
@@ -586,11 +719,7 @@ func (c *Composition) close(ctx context.Context) CleanupReport {
 		}
 	}
 
-	for _, p := range c.proxies {
-		if err := p.close(ctx); err != nil {
-			leftovers = append(leftovers, err.Error())
-		}
-	}
+	leftovers = append(leftovers, c.addresses.close(ctx)...)
 
 	dropCtx, drop := context.WithTimeout(ctx, reapDropTimeout)
 	dropLeftovers, undropped := c.databases.drop(dropCtx)

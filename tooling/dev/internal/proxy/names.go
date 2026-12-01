@@ -100,11 +100,13 @@ func DeriveNames(serveable, members []Project) map[string]Names {
 	return names
 }
 
-// URLs are the front proxy's URLs of a member, full name first.
+// URLs are the front proxy's URLs of a member, full name first. A short name
+// equal to the full name, as for a project at the top of the workspace, is
+// listed once.
 func (n Names) URLs(frontPort int) []string {
 	var urls []string
-	for _, name := range []string{n.Full, n.Short} {
-		if name != "" {
+	for i, name := range []string{n.Full, n.Short} {
+		if name != "" && (i == 0 || name != n.Full) {
 			urls = append(urls, nameURL(name, frontPort))
 		}
 	}

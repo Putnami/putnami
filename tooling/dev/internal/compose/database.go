@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
 	pdb "go.putnami.dev/protocol/database"
 	"go.putnami.dev/sdk/extension/dbtestenv"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 // databaseProvider is the part of dbtestenv.Provider a composition uses: one
@@ -59,24 +61,28 @@ func databaseName(id, projectID, datasource string) string {
 	return head + suffix
 }
 
+// keptDatabasesPrefix starts every database putnami serve keeps, whatever
+// the worktree.
+const keptDatabasesPrefix = "serve_"
+
 // keptDatabasePrefix is the prefix of every database putnami serve keeps
-// for the worktree whose root is worktreeRoot: serve_ and the first eight
-// hexadecimal digits of the SHA-256 of the root.
-func keptDatabasePrefix(worktreeRoot string) string {
-	sum := sha256.Sum256([]byte(worktreeRoot))
-	return "serve_" + hex.EncodeToString(sum[:])[:databaseNameHashBytes] + "_"
+// for the worktree whose record key is worktreeKey (proxy.WorktreeKey, the
+// first eight hexadecimal digits of the SHA-256 of its canonical root).
+func keptDatabasePrefix(worktreeKey string) string {
+	return keptDatabasesPrefix + worktreeKey + "_"
 }
 
 // keptDatabaseName is the database putnami serve keeps for a member's
 // datasource in a worktree (ADR 0005 §6):
-// serve_<worktree>_<slug>_<datasource>_<hash>, where hash is the first eight
+// serve_<worktree>_<slug>_<datasource>_<hash>, where <worktree> is the
+// worktree record's key and hash is the first eight
 // hexadecimal digits of the SHA-256 of the project id, a NUL byte and the
 // datasource, so two project ids that share a slug do not share a database.
 // A name past 63 bytes is cut before _<hash>, on a UTF-8 boundary.
-func keptDatabaseName(worktreeRoot, projectID, datasource string) string {
+func keptDatabaseName(worktreeKey, projectID, datasource string) string {
 	sum := sha256.Sum256([]byte(projectID + "\x00" + datasource))
 	suffix := "_" + hex.EncodeToString(sum[:])[:databaseNameHashBytes]
-	head := keptDatabasePrefix(worktreeRoot) + projectSlug(projectID) + "_" + datasource
+	head := keptDatabasePrefix(worktreeKey) + projectSlug(projectID) + "_" + datasource
 	if len(head)+len(suffix) > maxDatabaseNameBytes {
 		head = head[:maxDatabaseNameBytes-len(suffix)]
 		for len(head) > 0 && !utf8.ValidString(head) {
@@ -84,6 +90,18 @@ func keptDatabaseName(worktreeRoot, projectID, datasource string) string {
 		}
 	}
 	return head + suffix
+}
+
+// keptDatabaseNames are the databases the worktree whose record key is key
+// keeps for every datasource of the plan's members.
+func keptDatabaseNames(key string, plan *Plan) []string {
+	var names []string
+	for _, member := range plan.Members {
+		for _, binding := range member.Databases {
+			names = append(names, keptDatabaseName(key, member.Project.ID, binding.Datasource))
+		}
+	}
+	return names
 }
 
 func projectSlug(projectID string) string {
@@ -112,11 +130,11 @@ type databaseSet struct {
 
 // databaseMode is how a composition names and keeps its databases.
 type databaseMode struct {
-	// keepRoot, when set, keeps the databases for the worktree whose root it
-	// is (keptDatabaseName): created when missing, never dropped, never in the
-	// lease. Empty gives each datasource a database of this composition alone,
-	// recorded in the lease and dropped at its end.
-	keepRoot string
+	// keepKey, when set, keeps the databases for the worktree whose record
+	// key it is (keptDatabaseName): created when missing, never dropped, never
+	// in the lease. Empty gives each datasource a database of this
+	// composition alone, recorded in the lease and dropped at its end.
+	keepKey string
 	// reset drops and recreates the kept databases of the selected members
 	// before they start.
 	reset bool
@@ -162,8 +180,8 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 		set.isolation = IsolationDatabase
 	}
 	existing := map[string]bool{}
-	if isolates && mode.keepRoot != "" {
-		listed, err := isolator.ListDatabases(ctx, digest, keptDatabasePrefix(mode.keepRoot))
+	if isolates && mode.keepKey != "" {
+		listed, err := isolator.ListDatabases(ctx, digest, keptDatabasePrefix(mode.keepKey))
 		if err != nil {
 			return set, newError(CodeDatabaseFailed, first.Project.ID, PhaseDatabases, "list the kept databases: "+err.Error())
 		}
@@ -182,8 +200,8 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 				continue
 			}
 			var name string
-			if mode.keepRoot != "" {
-				name = keptDatabaseName(mode.keepRoot, member.Project.ID, binding.Datasource)
+			if mode.keepKey != "" {
+				name = keptDatabaseName(mode.keepKey, member.Project.ID, binding.Datasource)
 				if err := keepDatabase(ctx, isolator, digest, name, existing[name], mode.reset && member.Selected); err != nil {
 					return set, newError(CodeDatabaseFailed, member.Project.ID, PhaseDatabases,
 						"keep the database of datasource "+binding.Datasource+": "+err.Error())
@@ -219,6 +237,28 @@ func keepDatabase(ctx context.Context, isolator dbtestenv.DatabaseIsolator, dige
 		}
 	}
 	return isolator.CreateDatabase(ctx, digest, name)
+}
+
+// dropKept drops the kept databases a collected worktree record names
+// (proxy.DropDatabases), on the server this composition provisioned. A
+// composition that provisioned none cannot reach the server without starting
+// it, so it keeps the record for a later collection. Only a name kept for
+// that worktree, serve_<key>_, is dropped: any other name the record holds is
+// left alone.
+func (d *databaseSet) dropKept(ctx context.Context, key string, record proxy.Record) error {
+	if d == nil || d.isolator == nil || d.digest == "" {
+		return errors.New("this run provisioned no database server to drop the kept databases on")
+	}
+	prefix := keptDatabasePrefix(key)
+	for _, name := range record.Databases {
+		if !strings.HasPrefix(name, prefix) {
+			continue
+		}
+		if err := d.isolator.DropDatabase(ctx, d.digest, name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // drop drops every database the composition created and confirms none of

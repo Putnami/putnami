@@ -6,9 +6,10 @@
 // names, resolved by project name then by project id, and the provider the
 // core binds each generated client among its direct dependencies to. Members
 // start in waves, each once its upstream is ready. Every member binds an
-// ephemeral port behind a local reverse proxy whose URL stays stable across
-// restarts, receives the proxy URLs of its upstream and its own database
-// binding through CONFIG_DATA, and is ready when its typed ready event arrives.
+// ephemeral port behind its address, a listener of the proxy package that
+// stays stable across restarts, receives the addresses of its upstream and its
+// own database binding through CONFIG_DATA, and is ready when its typed ready
+// event arrives.
 // A composition that dies without tearing itself down leaves a lease the next
 // invocation reaps.
 package compose
@@ -60,9 +61,10 @@ type Member struct {
 	Selected bool
 	// Watch reports that the member's serve run watches its files. Up sets it.
 	Watch bool
-	// ProxyURL is http://127.0.0.1:<proxyPort>, stable for the composition's
-	// lifetime. Empty until the proxies phase ran.
-	ProxyURL string
+	// Address is http://127.0.0.1:<member port>, stable for the composition's
+	// lifetime, and from one run of the worktree to the next on its primary
+	// run. Empty until the proxies phase ran.
+	Address string
 	// BackendPort is the port the member announced in its typed ready event; 0
 	// while it is starting or restarting. Read it through Composition.Status
 	// once the composition is running: a live composition updates it.
@@ -74,6 +76,9 @@ type Member struct {
 	// in declaration order, then the providers its generated clients are bound
 	// to, in dependency order.
 	upstream []*Member
+	// excludedUpstream are the excluded projects this one calls: they start
+	// nowhere, but their address reaches this member like a provider's.
+	excludedUpstream []*Member
 	// clientServices are, per upstream member, the service ids of the
 	// member's generated clients the core binds to it.
 	clientServices map[*Member][]string
@@ -115,6 +120,9 @@ type Plan struct {
 	Waves [][]*Member
 	// Skipped are the selected projects that are not serveable, by id.
 	Skipped []string
+	// Excluded are the excluded projects upstream of a member, by project id:
+	// each gets an address its dependants receive, and nothing starts it.
+	Excluded []*Member
 }
 
 // Member returns the plan's member for a project id.
@@ -278,6 +286,7 @@ func PlanSystem(ws *Workspace, sel Selection) (*Plan, error) {
 	}
 
 	var members []*Member
+	excludedUpstream := map[*Member]bool{}
 	for _, member := range byID {
 		if excluded[member.Project.ID] {
 			continue
@@ -285,8 +294,9 @@ func PlanSystem(ws *Workspace, sel Selection) (*Plan, error) {
 		kept := member.upstream[:0:0]
 		for _, provider := range member.upstream {
 			if excluded[provider.Project.ID] {
-				member.notes = append(member.notes, fmt.Sprintf("upstream %s is excluded; it is not started", provider.Project.ID))
-				delete(member.clientServices, provider)
+				member.notes = append(member.notes, fmt.Sprintf("upstream %s is excluded; it is not started, and its address is %s's to serve", provider.Project.ID, provider.Project.ID))
+				member.excludedUpstream = append(member.excludedUpstream, provider)
+				excludedUpstream[provider] = true
 				continue
 			}
 			kept = append(kept, provider)
@@ -309,8 +319,13 @@ func PlanSystem(ws *Workspace, sel Selection) (*Plan, error) {
 		plan.Target = seeds[0]
 	}
 
+	for provider := range excludedUpstream {
+		plan.Excluded = append(plan.Excluded, provider)
+	}
+	sort.Slice(plan.Excluded, func(i, j int) bool { return plan.Excluded[i].Project.ID < plan.Excluded[j].Project.ID })
+
 	for _, member := range plan.Members {
-		for _, provider := range member.upstream {
+		for _, provider := range slices.Concat(member.upstream, member.excludedUpstream) {
 			if provider.serviceIDs != nil || slices.Contains(provider.notes, noContractNote) {
 				continue
 			}

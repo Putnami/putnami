@@ -162,7 +162,7 @@ func TestRefuseMisplacedSelectorNamesTheProjectFirst(t *testing.T) {
 		{"--reset-databases", "--race", "/typescript/samples/06-database"},
 		{"-r", "/app"},
 	} {
-		err := refuseMisplacedSelector("serve", args, flags)
+		err := refuseMisplacedSelector("serve", args, flags, nil)
 		if err == nil || !strings.Contains(err.Error(), "putnami serve "+args[len(args)-1]+" <flags>") {
 			t.Errorf("refuseMisplacedSelector(%q) = %v, want the project named first", args, err)
 		}
@@ -173,8 +173,63 @@ func TestRefuseMisplacedSelectorNamesTheProjectFirst(t *testing.T) {
 		{"--race", "--", "/app", "foo"},
 		{"--no-race", "--reset-databases=true"},
 	} {
-		if err := refuseMisplacedSelector("serve", args, flags); err != nil {
+		if err := refuseMisplacedSelector("serve", args, flags, nil); err != nil {
 			t.Errorf("refuseMisplacedSelector(%q) = %v, want nothing refused", args, err)
 		}
+	}
+}
+
+// A word a boolean flag would take is named as the project first only when it
+// reads as a selector: a path, an alias, a wildcard or a project's name or id.
+// Any other word, such as a port typed after a switch, is said to be no
+// boolean, never offered as a project.
+func TestRefuseMisplacedSelectorNamesAWordForWhatItIs(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "supervisor-params-stop-at-the-separator", "a-misplaced-word-is-named-for-what-it-is")
+	t.Parallel()
+	flags := map[string]extension.FlagDefinition{
+		"inspect": {Type: "boolean"},
+		"race":    {Type: "boolean"},
+	}
+	isProject := func(word string) bool { return word == "billing" || word == "/svc/billing" }
+	for _, args := range [][]string{
+		{"--race", "billing"},
+		{"--race", "app*"},
+		{"--inspect", "./svc"},
+	} {
+		err := refuseMisplacedSelector("serve", args, flags, isProject)
+		if err == nil || !strings.Contains(err.Error(), "putnami serve "+args[1]+" <flags>") {
+			t.Errorf("refuseMisplacedSelector(%q) = %v, want the project named first", args, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"--inspect", "9230"},
+		{"--race", "maybe"},
+	} {
+		err := refuseMisplacedSelector("serve", args, flags, isProject)
+		if err == nil || strings.Contains(err.Error(), "putnami serve "+args[1]) || !strings.Contains(err.Error(), "is not a boolean for the switch "+args[0]) {
+			t.Errorf("refuseMisplacedSelector(%q) = %v, want the word said to be no boolean", args, err)
+		}
+	}
+}
+
+// The supervisor's params come from the words before "--": a word after it,
+// even one that spells the supervisor's own flag, reaches its arguments only.
+func TestSupervisorParamsStopAtTheSeparator(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "supervisor-params-stop-at-the-separator", "the-params-stop-at-the-separator")
+	t.Parallel()
+	flags := map[string]extension.FlagDefinition{
+		"reset-databases": {Type: "boolean"},
+		"port":            {Type: "number"},
+	}
+	parsed := &ParsedArgs{RawJobArgs: []string{"--reset-databases", "false", "--", "--reset-databases", "--port", "9"}}
+	params := supervisorParams(parsed, flags)
+	if params["reset-databases"] != "false" {
+		t.Errorf("reset-databases = %#v, want the value typed before --", params["reset-databases"])
+	}
+	if _, set := params["port"]; set {
+		t.Errorf("port = %#v, want no param from a word after --", params["port"])
+	}
+	if len(parsed.RawJobArgs) != 6 {
+		t.Errorf("the arguments lost their words after --: %q", parsed.RawJobArgs)
 	}
 }

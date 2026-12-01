@@ -100,6 +100,8 @@ tests.
 - `internal/cli/e2e/bazeldelegation.TestTheWorkspaceAdoptsOnlyThePackagesBazelLoads`
 - `internal/cli/e2e/clientgencache.TestACachedTypeScriptClientGenerationRestoresTheTreeItsExecutionWrote`
 - `internal/cli/e2e/credentialcustody.TestReleaseSetE2EPublicationV1UploadsThroughTheProviderAndReleasesForwardOnly`
+- `internal/cli/e2e/devserve.TestServeKeepsAStableAddressThroughARestartAndStopsWithTheCLI`
+- `internal/cli/e2e/devserve.TestTwoWorktreesAllocateTheirAddressesConcurrently`
 - `internal/cli/e2e/devversion.TestTheContributorPrepareScriptIsTheDevOneUnderItsOwnNames`
 - `internal/cli/e2e/devversion.TestVersionGetRunsThroughTheDevExtensionBuiltFromSource`
 - `internal/cli/e2e/moonadoption.TestAChangeToOneMoonProjectRunsItAndItsDependentsThroughMoon`

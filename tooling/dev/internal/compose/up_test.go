@@ -71,7 +71,6 @@ func TestUp_StartsMembersInOrderAndWaitsForTypedReady(t *testing.T) {
 	comp, err := up(ctx, Options{
 		Workspace: fixture.ws, Executable: fixture.executable,
 		Selection:    selectOne(fixture.projects["/consumer"]),
-		ProxyPort:    0,
 		Watch:        true,
 		ReadyTimeout: hangDetector,
 	}, fixture.deps(isolator))
@@ -113,10 +112,10 @@ func TestUp_StartsMembersInOrderAndWaitsForTypedReady(t *testing.T) {
 	if providerRecord := fixture.record(t, "/provider"); providerRecord.NodeEnv != "production" || providerRecord.Port != "0" || len(providerRecord.ConfigSections) != 0 {
 		t.Errorf("dependency env = %+v, want production mode, port 0, no document", providerRecord)
 	}
-	if code, body := get(t, provider.ProxyURL+"/whoami"); code != 200 || !strings.HasPrefix(body, "/provider host=127.0.0.1:") {
+	if code, body := get(t, provider.Address+"/whoami"); code != 200 || !strings.HasPrefix(body, "/provider host=127.0.0.1:") {
 		t.Errorf("provider proxy answered %d %q", code, body)
 	}
-	if endpoint, ok := comp.Endpoint("/consumer"); !ok || endpoint != consumer.ProxyURL {
+	if endpoint, ok := comp.Endpoint("/consumer"); !ok || endpoint != consumer.Address {
 		t.Errorf("Endpoint(/consumer) = %q, %v", endpoint, ok)
 	}
 
@@ -180,7 +179,7 @@ func TestUp_ReadyTimeoutNamesMemberAndPhase(t *testing.T) {
 	}, fixture.deps(nil))
 	composeErr := composeError(t, err)
 	if composeErr.Code != CodeReadyTimeout || composeErr.Member != "/provider" || composeErr.Phase != PhaseReadiness {
-		t.Fatalf("error = %v, want compose.ready_timeout for /provider in readiness", err)
+		t.Fatalf("error = %v, want serve.ready_timeout for /provider in readiness", err)
 	}
 	if !slices.ContainsFunc(composeErr.Detail, func(line string) bool { return strings.Contains(line, "fixture /provider starting") }) {
 		t.Errorf("the error carries no output of the member: %q", composeErr.Detail)
@@ -219,7 +218,7 @@ func TestUp_MemberThatExitsBeforeReadyFailsWithoutWaitingForTheTimeout(t *testin
 		cancel()
 		composeErr := composeError(t, err)
 		if composeErr.Code != CodeMemberExited || composeErr.Member != "/app" || composeErr.Phase != PhaseReadiness {
-			t.Fatalf("watch=%v: error = %v, want compose.member_exited for /app", watchTarget, err)
+			t.Fatalf("watch=%v: error = %v, want serve.member_exited for /app", watchTarget, err)
 		}
 		if !strings.Contains(strings.Join(composeErr.Detail, "\n"), "cannot start") {
 			t.Errorf("watch=%v: error detail lacks the member's output: %q", watchTarget, composeErr.Detail)
@@ -248,7 +247,7 @@ func TestUp_TheExitDetailComesFromTheSessionStream(t *testing.T) {
 		cancel()
 		composeErr := composeError(t, err)
 		if composeErr.Code != CodeMemberExited || composeErr.Member != "/app" {
-			t.Fatalf("watch=%v: error = %v, want compose.member_exited for /app", watchTarget, err)
+			t.Fatalf("watch=%v: error = %v, want serve.member_exited for /app", watchTarget, err)
 		}
 		if !slices.Contains(composeErr.Detail, "error: fixture /app cannot start") {
 			t.Errorf("watch=%v: detail = %q, want the serve step's log from the session stream", watchTarget, composeErr.Detail)
@@ -308,7 +307,7 @@ func TestUp_AWorkloadClaimRecordsCompletedStartupAndKeepsTheBackend(t *testing.T
 		t.Errorf("WaitStartup(/provider) = %v, want the deadline: its server claim is not completed startup", err)
 	}
 	if composeErr := composeError(t, comp.WaitStartup(ctx, "/absent")); composeErr.Code != CodeUnknownMember {
-		t.Errorf("WaitStartup(/absent) = %v, want compose.unknown_member", composeErr)
+		t.Errorf("WaitStartup(/absent) = %v, want serve.unknown_member", composeErr)
 	}
 }
 
@@ -340,7 +339,7 @@ func TestUp_WaitStartupFailsWhenTheMemberExitsFirst(t *testing.T) {
 			// Only the exit can end this wait before the hang detector.
 			composeErr := composeError(t, <-waited)
 			if composeErr.Code != CodeMemberExited || composeErr.Member != "/app" || composeErr.Phase != PhaseReadiness {
-				t.Fatalf("error = %v, want compose.member_exited for /app in readiness", composeErr)
+				t.Fatalf("error = %v, want serve.member_exited for /app in readiness", composeErr)
 			}
 			if !strings.Contains(composeErr.Message, "completed startup") || !strings.Contains(composeErr.Message, "exit code 3") {
 				t.Errorf("message = %q, want the missing startup report and the exit status", composeErr.Message)

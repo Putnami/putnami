@@ -28,7 +28,7 @@
       "id": "a-member-is-reached-through-its-stable-proxy",
       "text": [
         "Each member of a composition runs behind a 127.0.0.1 proxy whose URL is known before any process starts and answers 503 until the member announces a port.",
-        "A dependant receives each upstream member's proxy URL under its client-contract service id, the service id of the client that binds it, and its project name."
+        "A dependant receives each upstream member's address under its client-contract service id, the service id of the client that binds it, and its project name."
       ]
     },
     {
@@ -121,7 +121,7 @@
       "id": "each-serve-step-is-followed-through-the-session-stream",
       "text": [
         "The composition reads each serve run's session stream for the serve step's process group, its readiness claims and its end.",
-        "A run that fails before its serve step starts is compose.prepare_failed, and --ready-timeout and readyMs count from the serve step's start, so the run's finite steps never count against them.",
+        "A run that fails before its serve step starts is serve.prepare_failed, and --ready-timeout and readyMs count from the serve step's start, so the run's finite steps never count against them.",
         "A member reports how its serve last ended: the serve step's own end, else the run's exit, never a step the run canceled to replace it."
       ]
     },

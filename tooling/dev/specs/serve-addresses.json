@@ -17,7 +17,7 @@
     {
       "id": "one-record-per-worktree",
       "text": [
-        "The Putnami home holds serve/worktrees/<worktree>.json for each worktree that served, where <worktree> is the first eight hexadecimal digits of the SHA-256 of the worktree's root.",
+        "The Putnami home holds serve/worktrees/<worktree>.json for each worktree that served, where <worktree> is the first eight hexadecimal digits of the SHA-256 of the worktree's root, made absolute with its symbolic links resolved, so one worktree reached by two paths has one key.",
         "A record carries version 1, the worktree root, the front port, the member ports by project id and the kept databases."
       ]
     },
@@ -39,6 +39,8 @@
       "id": "a-remembered-port-is-kept-while-free",
       "text": [
         "A remembered port is kept while it is free; one found busy is replaced by the same search and recorded.",
+        "A port the caller asks to keep, as for an excluded project, stays its own while busy, unless another record holds it.",
+        "A port the caller forgets is checked again by the next allocation of the run.",
         "A range with no port left fails with serve.no_free_port."
       ]
     },
@@ -75,6 +77,17 @@
     {
       "id": "the-proxy-package-stands-alone",
       "text": "The proxy package takes no dependency on the serve supervisor, so another host can run it."
+    },
+    {
+      "id": "listeners-answer-loopback-hosts-only",
+      "text": [
+        "A member listener answers only a request whose Host is 127.0.0.1, localhost, ::1, a name under .localhost or host.docker.internal, with or without a port, and answers 421 to any other, so a page whose name rebinds to the loopback reaches no member.",
+        "Closing a listener also cuts the connections it handed over, such as WebSockets."
+      ]
+    },
+    {
+      "id": "a-record-is-written-whole",
+      "text": "A record is replaced atomically, and the temporary file of a write a crash interrupted is removed by the next allocation, never read as a record."
     }
   ],
   "decisions": [

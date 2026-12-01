@@ -113,7 +113,7 @@ func TestClose_StopsMembersInReverseStartOrder(t *testing.T) {
 
 // A serve run that fails before its serve step starts — a usage error, or a
 // finite step of the serve pipeline — fails the composition as
-// compose.prepare_failed for that member, at once, with the last lines of the
+// serve.prepare_failed for that member, at once, with the last lines of the
 // failed step's output, else of the run's output, as detail and never in the
 // message.
 func TestUp_AServeRunThatFailsBeforeItsServeStepIsPrepareFailed(t *testing.T) {
@@ -141,7 +141,7 @@ func TestUp_AServeRunThatFailsBeforeItsServeStepIsPrepareFailed(t *testing.T) {
 			}, fixture.deps(nil))
 			composeErr := composeError(t, err)
 			if composeErr.Code != CodePrepareFailed || composeErr.Member != "/app" || composeErr.Phase != PhasePrepare {
-				t.Fatalf("error = %v, want compose.prepare_failed for /app in prepare", err)
+				t.Fatalf("error = %v, want serve.prepare_failed for /app in prepare", err)
 			}
 			if composeErr.Message != tc.message {
 				t.Errorf("message = %q, want %q", composeErr.Message, tc.message)
@@ -254,7 +254,7 @@ func TestUp_AWatchedMemberReportsHowItsServeRunEnded(t *testing.T) {
 		t.Fatal("the member's end was not reported")
 	}
 	if want := "its serve run ended (serve run ended, exit code 1)"; composeErr.Code != CodeMemberExited || composeErr.Member != "/app" || composeErr.Message != want {
-		t.Errorf("down = %v, want compose.member_exited with %q", composeErr, want)
+		t.Errorf("down = %v, want serve.member_exited with %q", composeErr, want)
 	}
 	if down := comp.Down(); !slices.Equal(down, []string{"/app"}) {
 		t.Errorf("Down = %v, want /app", down)

@@ -9,6 +9,8 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"strconv"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -55,6 +57,13 @@ func ListenMember(projectID string, port int) (*Member, error) {
 		ErrorHandler: unreachable,
 	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !loopbackHost(requestHost(r.Host)) {
+			// Member ports derive from public project ids: a page whose name
+			// rebinds to the loopback would otherwise reach the member past
+			// the front proxy's guard.
+			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
+			return
+		}
 		backend := int(m.backend.Load())
 		if backend == 0 {
 			writeUnavailable(w, BackendNotReadyBody)
@@ -91,6 +100,24 @@ func (m *Member) Backend() int { return int(m.backend.Load()) }
 // the rest.
 func (m *Member) Close(ctx context.Context) error { return m.server.close(ctx) }
 
+// dockerHostName is the name a Docker Desktop container reaches the host by.
+// Public DNS cannot serve it, since .internal is reserved, so a page whose
+// public name rebinds to the loopback cannot claim it; a hostile resolver of
+// this machine could, as it could any name.
+const dockerHostName = "host.docker.internal"
+
+// loopbackHost reports whether host, as requestHost returns it, names this
+// machine: 127.0.0.1, localhost, ::1, a name under .localhost, or
+// host.docker.internal, the host as a container sees it.
+func loopbackHost(host string) bool {
+	switch host {
+	case "127.0.0.1", "localhost", "::1", dockerHostName:
+		return true
+	}
+	name, ok := strings.CutSuffix(host, localhostSuffix)
+	return ok && name != ""
+}
+
 // addressOf is the address of a port of 127.0.0.1.
 func addressOf(port int) string {
 	return "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
@@ -112,10 +139,72 @@ func writeUnavailable(w http.ResponseWriter, body string) {
 
 // server is one HTTP listener on 127.0.0.1.
 type server struct {
-	name string
-	port int
-	http *http.Server
-	done chan struct{}
+	name  string
+	port  int
+	http  *http.Server
+	done  chan struct{}
+	conns *connSet
+}
+
+// connSet holds every connection a listener accepted and has not closed. A
+// connection the HTTP server hands over (a WebSocket, through the reverse
+// proxy's upgrade) is out of Shutdown's reach, so close cuts it here.
+type connSet struct {
+	mu    sync.Mutex
+	conns map[*trackedConn]struct{}
+}
+
+func (s *connSet) add(c *trackedConn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conns[c] = struct{}{}
+}
+
+func (s *connSet) remove(c *trackedConn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.conns, c)
+}
+
+// closeAll closes every connection still open.
+func (s *connSet) closeAll() {
+	s.mu.Lock()
+	conns := make([]*trackedConn, 0, len(s.conns))
+	for c := range s.conns {
+		conns = append(conns, c)
+	}
+	s.mu.Unlock()
+	for _, c := range conns {
+		_ = c.Close()
+	}
+}
+
+// trackedConn leaves its set when it closes, whoever closes it.
+type trackedConn struct {
+	net.Conn
+	set  *connSet
+	once sync.Once
+}
+
+func (c *trackedConn) Close() error {
+	c.once.Do(func() { c.set.remove(c) })
+	return c.Conn.Close()
+}
+
+// trackingListener records each connection it accepts in its set.
+type trackingListener struct {
+	net.Listener
+	set *connSet
+}
+
+func (l trackingListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	tracked := &trackedConn{Conn: conn, set: l.set}
+	l.set.add(tracked)
+	return tracked, nil
 }
 
 func listen(name string, port int, handler http.Handler) (*server, error) {
@@ -129,14 +218,15 @@ func listen(name string, port int, handler http.Handler) (*server, error) {
 		return nil, newError(CodeProxyFailed, name, "the listener has no TCP address", nil)
 	}
 	s := &server{
-		name: name,
-		port: address.Port,
-		http: &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout},
-		done: make(chan struct{}),
+		name:  name,
+		port:  address.Port,
+		http:  &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout},
+		done:  make(chan struct{}),
+		conns: &connSet{conns: map[*trackedConn]struct{}{}},
 	}
 	go func() {
 		defer close(s.done)
-		_ = s.http.Serve(listener)
+		_ = s.http.Serve(trackingListener{Listener: listener, set: s.conns})
 	}()
 	return s, nil
 }
@@ -147,6 +237,8 @@ func (s *server) close(ctx context.Context) error {
 	if err := s.http.Shutdown(shutdown); err != nil {
 		_ = s.http.Close()
 	}
+	// Shutdown neither waits for nor closes a hijacked connection.
+	s.conns.closeAll()
 	select {
 	case <-s.done:
 		return nil

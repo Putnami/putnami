@@ -690,7 +690,7 @@ func TestExecute_CompletedStartupThatNeverArrivesIsTimedOut(t *testing.T) {
 	// A workload that exits before its startup report fails as the target says.
 	exited := newStartupTarget(t, server.URL)
 	exited.err = &TargetError{State: qualifyproto.StateCompositionFailed, Code: qualifyproto.PhaseCodeCompositionFailed,
-		Err: errors.New("compose.member_exited: /app: the serve step exited before its application reported completed startup (phase readiness)")}
+		Err: errors.New("serve.member_exited: /app: the serve step exited before its application reported completed startup (phase readiness)")}
 	failed := execute(t, context.Background(), contractFor(t, "GET /items"), exited, fastOptions())
 	if got := phaseStates(failed); got != "resolve-target=passed readiness=composition_failed version-binding=not_run smoke=not_run teardown=passed" {
 		t.Errorf("exited: phases = %s", got)

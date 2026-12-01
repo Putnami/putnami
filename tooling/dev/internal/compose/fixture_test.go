@@ -85,10 +85,17 @@ func TestMain(m *testing.M) {
 	// scratch.New, not os.MkdirTemp: a killed binary cannot run the removal
 	// below, and the next run reclaims what it left.
 	dir, err := scratch.New("putnami-compose-test-")
-	if err == nil {
-		_ = os.Setenv("PUTNAMI_STORE_DIR", filepath.Join(dir.Path(), "store"))
-		_ = os.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(dir.Path(), "artifacts"))
+	if err != nil {
+		// Without a scratch home, a test would serve under the developer's
+		// own Putnami home and could collect their worktree records.
+		fmt.Fprintf(os.Stderr, "compose tests: create the scratch directory: %v\n", err)
+		os.Exit(1)
 	}
+	_ = os.Setenv("PUTNAMI_STORE_DIR", filepath.Join(dir.Path(), "store"))
+	_ = os.Setenv("PUTNAMI_ARTIFACT_DIR", filepath.Join(dir.Path(), "artifacts"))
+	// A system a test serves keeps its worktree records here, never under
+	// the developer's own Putnami home.
+	_ = os.Setenv("PUTNAMI_HOME", filepath.Join(dir.Path(), "home"))
 	code := m.Run()
 	_ = dir.Remove()
 	os.Exit(code)
@@ -408,6 +415,8 @@ type fakeIsolator struct {
 	existing map[string]bool
 	dropErr  error
 	listErr  error
+	// createErr, when set, fails every creation after the first.
+	createErr error
 }
 
 const fakePassword = "compose-fixture-password"
@@ -419,6 +428,9 @@ func (f *fakeIsolator) Provision() (pdb.Connection, string, error) {
 func (f *fakeIsolator) CreateDatabase(_ context.Context, _ string, name string) error {
 	if f.existing == nil {
 		f.existing = map[string]bool{}
+	}
+	if f.createErr != nil && len(f.created) > 0 {
+		return f.createErr
 	}
 	f.created = append(f.created, name)
 	f.existing[name] = true

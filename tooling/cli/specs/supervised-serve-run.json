@@ -75,6 +75,13 @@
         "Combined with other commands, under --serve-env, or with no supervisor named, the verb plans through the engine as before.",
         "--impacted, --plan, --where, an undeclared --dry-run or flag, an empty selection and a relaunch from inside the supervisor are refused first."
       ]
+    },
+    {
+      "id": "supervisor-params-stop-at-the-separator",
+      "text": [
+        "The supervisor's params are read from the words before --; the words after it reach the supervisor's arguments only, as typed.",
+        "A word a declared boolean flag would take as its value and that is no boolean is refused: when it reads as a selector, the refusal names the project first; otherwise it says the word is not a boolean."
+      ]
     }
   ]
 }

@@ -11,6 +11,7 @@ import (
 
 	pdb "go.putnami.dev/protocol/database"
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 func databasePlan() *Plan {
@@ -98,7 +99,7 @@ func TestProvisionDatabases_FailureNamesTheMemberAndPhase(t *testing.T) {
 	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, failingServer{}, databaseMode{})
 	composeErr := composeError(t, err)
 	if composeErr.Code != CodeDatabaseFailed || composeErr.Member != "/apps/api" || composeErr.Phase != PhaseDatabases {
-		t.Fatalf("error = %v, want compose.database_failed for /apps/api", err)
+		t.Fatalf("error = %v, want serve.database_failed for /apps/api", err)
 	}
 	if strings.Contains(err.Error(), fakePassword) {
 		t.Errorf("the error carries a password: %v", err)
@@ -136,19 +137,19 @@ func TestKeptDatabaseName_CarriesTheWorktreeAndAHash(t *testing.T) {
 	rootSum := sha256.Sum256([]byte(root))
 	idSum := sha256.Sum256([]byte("/apps/api\x00default"))
 	want := "serve_" + hex.EncodeToString(rootSum[:])[:8] + "__apps_api_default_" + hex.EncodeToString(idSum[:])[:8]
-	if got := keptDatabaseName(root, "/apps/api", "default"); got != want {
+	if got := keptDatabaseName(proxy.WorktreeKey(root), "/apps/api", "default"); got != want {
 		t.Errorf("keptDatabaseName = %q, want %q", got, want)
 	}
 	// Two project ids that share a slug keep distinct databases.
-	if keptDatabaseName(root, "/apps/a-b", "default") == keptDatabaseName(root, "/apps/a_b", "default") {
+	if keptDatabaseName(proxy.WorktreeKey(root), "/apps/a-b", "default") == keptDatabaseName(proxy.WorktreeKey(root), "/apps/a_b", "default") {
 		t.Error("two project ids that share a slug share a database")
 	}
 	// Another worktree keeps its own.
-	if keptDatabaseName("/home/dev/acme-2", "/apps/api", "default") == want {
+	if keptDatabaseName(proxy.WorktreeKey("/home/dev/acme-2"), "/apps/api", "default") == want {
 		t.Error("two worktrees share a database")
 	}
-	long := keptDatabaseName(root, "/apps/"+strings.Repeat("é", 40), "default")
-	if len(long) > maxDatabaseNameBytes || !strings.HasPrefix(long, keptDatabasePrefix(root)) {
+	long := keptDatabaseName(proxy.WorktreeKey(root), "/apps/"+strings.Repeat("é", 40), "default")
+	if len(long) > maxDatabaseNameBytes || !strings.HasPrefix(long, keptDatabasePrefix(proxy.WorktreeKey(root))) {
 		t.Errorf("long name %q (%d bytes)", long, len(long))
 	}
 	if suffix := long[len(long)-9:]; suffix[0] != '_' {
@@ -165,16 +166,16 @@ func TestProvisionDatabases_KeptDatabasesSurviveTheStopAndTheReap(t *testing.T) 
 		t.Fatalf("createLease: %v", err)
 	}
 	defer func() { _ = lease.release() }()
-	api := keptDatabaseName(root, "/apps/api", "default")
+	api := keptDatabaseName(proxy.WorktreeKey(root), "/apps/api", "default")
 	isolator := &fakeIsolator{existing: map[string]bool{api: true}}
 	plan := databasePlan()
 
-	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepRoot: root})
+	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepKey: proxy.WorktreeKey(root)})
 	if err != nil {
 		t.Fatalf("provisionDatabases: %v", err)
 	}
 	// The existing database is found again; the missing ones are created.
-	want := []string{keptDatabaseName(root, "/apps/worker", "default"), keptDatabaseName(root, "/apps/worker", "audit")}
+	want := []string{keptDatabaseName(proxy.WorktreeKey(root), "/apps/worker", "default"), keptDatabaseName(proxy.WorktreeKey(root), "/apps/worker", "audit")}
 	if !slices.Equal(isolator.created, want) {
 		t.Errorf("created %v, want %v", isolator.created, want)
 	}
@@ -198,14 +199,14 @@ func TestProvisionDatabases_ResetRecreatesTheSelectedMembersDatabases(t *testing
 		t.Fatalf("createLease: %v", err)
 	}
 	defer func() { _ = lease.release() }()
-	api := keptDatabaseName(root, "/apps/api", "default")
-	worker := keptDatabaseName(root, "/apps/worker", "default")
-	audit := keptDatabaseName(root, "/apps/worker", "audit")
+	api := keptDatabaseName(proxy.WorktreeKey(root), "/apps/api", "default")
+	worker := keptDatabaseName(proxy.WorktreeKey(root), "/apps/worker", "default")
+	audit := keptDatabaseName(proxy.WorktreeKey(root), "/apps/worker", "audit")
 	isolator := &fakeIsolator{existing: map[string]bool{api: true, worker: true, audit: true}}
 	plan := databasePlan()
 	plan.Members[0].Selected = true // the api is selected; the worker is upstream
 
-	if _, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepRoot: root, reset: true}); err != nil {
+	if _, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepKey: proxy.WorktreeKey(root), reset: true}); err != nil {
 		t.Fatalf("provisionDatabases: %v", err)
 	}
 	if !slices.Equal(isolator.dropped, []string{api}) || !slices.Equal(isolator.created, []string{api}) {
@@ -221,7 +222,7 @@ func TestProvisionDatabases_ResetIsRefusedOnAProvidedServer(t *testing.T) {
 		t.Fatalf("createLease: %v", err)
 	}
 	defer func() { _ = lease.release() }()
-	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, sharedServer{}, databaseMode{keepRoot: "/ws", reset: true})
+	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, sharedServer{}, databaseMode{keepKey: proxy.WorktreeKey("/ws"), reset: true})
 	if composeErr := composeError(t, err); composeErr.Code != CodeResetRefused {
 		t.Errorf("error = %v, want %s", err, CodeResetRefused)
 	}

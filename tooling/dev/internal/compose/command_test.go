@@ -25,7 +25,6 @@ func TestResolvePort(t *testing.T) {
 		want    int
 		wantErr bool
 	}{
-		{raw: "", want: 3911},
 		{raw: "0", want: 0},
 		{raw: " 4100 ", want: 4100},
 		{raw: "-1", wantErr: true},
@@ -34,15 +33,20 @@ func TestResolvePort(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got, err := resolvePort(tc.raw, ws, one)
-		if (err != nil) != tc.wantErr || (!tc.wantErr && got != tc.want) {
-			t.Errorf("resolvePort(%q) = %d, %v", tc.raw, got, err)
+		if (err != nil) != tc.wantErr || (!tc.wantErr && (got == nil || *got != tc.want)) {
+			t.Errorf("resolvePort(%q) = %v, %v", tc.raw, got, err)
 		}
 	}
+	// Without --port the member takes its derived port: options.serve.port
+	// places no member of a system.
+	if got, err := resolvePort("", ws, one); err != nil || got != nil {
+		t.Errorf("resolvePort without --port = %v, %v; want none", got, err)
+	}
 	// A selected project that is not serveable takes no port: the one
-	// serveable project keeps its own.
+	// serveable project takes --port.
 	withClient := Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/apps/api", "/apps/web"}}
-	if got, err := resolvePort("", ws, withClient); err != nil || got != 3911 {
-		t.Errorf("resolvePort with a skipped selection = %d, %v", got, err)
+	if got, err := resolvePort("4100", ws, withClient); err != nil || got == nil || *got != 4100 {
+		t.Errorf("resolvePort with a skipped selection = %v, %v", got, err)
 	}
 }
 
@@ -53,8 +57,8 @@ func TestResolvePort_SeveralSelectedProjectsTakeEphemeralPortsAndRefusePort(t *t
 		{ID: "/apps/web", Config: &wsproto.ProjectConfig{}}, {ID: "/apps/api", Config: &wsproto.ProjectConfig{}},
 	}}
 	sel := Selection{Serveable: []string{"/apps/api", "/apps/web"}, Selected: []string{"/apps/api", "/apps/web"}}
-	if got, err := resolvePort("", ws, sel); err != nil || got != 0 {
-		t.Errorf("resolvePort without --port = %d, %v; want an ephemeral port", got, err)
+	if got, err := resolvePort("", ws, sel); err != nil || got != nil {
+		t.Errorf("resolvePort without --port = %v, %v; want none", got, err)
 	}
 	_, err := resolvePort("4100", ws, sel)
 	if err == nil || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {
@@ -164,7 +168,7 @@ func TestWriteStatus_StructuredAndHuman(t *testing.T) {
 		Selected: []string{"/apps/web"},
 		Skipped:  []string{},
 		Members: []MemberStatus{{
-			Project: "/apps/web", ProxyURL: "http://127.0.0.1:3000", BackendPort: 51234, State: StateReady, Selected: true,
+			Project: "/apps/web", Address: "http://127.0.0.1:3000", BackendPort: 51234, State: StateReady, Selected: true,
 			Databases: []string{"default"}, ConfigSections: []string{"clients", "database"}, ReadyMs: 412,
 		}},
 		Isolation: IsolationDatabase,
@@ -182,7 +186,7 @@ func TestWriteStatus_StructuredAndHuman(t *testing.T) {
 	if err := json.Unmarshal(structured.Bytes(), &envelope); err != nil {
 		t.Fatalf("decode envelope: %v\n%s", err, structured.String())
 	}
-	if envelope.Command != CommandPath || envelope.Status != "success" || envelope.Data.Members[0].ProxyURL != "http://127.0.0.1:3000" {
+	if envelope.Command != CommandPath || envelope.Status != "success" || envelope.Data.Members[0].Address != "http://127.0.0.1:3000" {
 		t.Errorf("envelope = %+v", envelope)
 	}
 	if strings.Count(structured.String(), "\n") != 1 {

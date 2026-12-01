@@ -36,7 +36,7 @@ exit 1
           {
             "severity": "error",
             "code": "qualify.composition_failed",
-            "message": "compose.ready_timeout: /provider: no typed ready event within 2s (phase readiness)"
+            "message": "serve.ready_timeout: /provider: no typed ready event within 2s (phase readiness)"
           }
         ]
       },

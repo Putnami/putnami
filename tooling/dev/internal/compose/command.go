@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	protocolcli "go.putnami.dev/protocol/cli"
+	"go.putnami.dev/sdk/extension/putnamihome"
 	"go.putnami.dev/sdk/extension/resultv2"
 )
 
@@ -45,6 +47,10 @@ type Request struct {
 	Output protocolcli.OutputMode
 	// Executable is the putnami CLI the members' serve runs start.
 	Executable string
+	// Home is the Putnami home whose serve state the system uses; empty
+	// resolves it from the environment (PUTNAMI_HOME, else .putnami under
+	// the user's home directory, else under the workspace root).
+	Home string
 	// Verbose, Quiet and NoColor are the invocation's --verbose, --quiet and
 	// --no-color, which shape the members' serve logs.
 	Verbose bool
@@ -108,7 +114,7 @@ func Run(req Request) int {
 			parsed.readyTimeout = *flags.ReadyTimeout
 		}
 	}
-	proxyPort, err := resolvePort(parsed.port, req.Workspace, req.Selection)
+	targetPort, err := resolvePort(parsed.port, req.Workspace, req.Selection)
 	if err != nil {
 		return emit(nil, err)
 	}
@@ -129,7 +135,8 @@ func Run(req Request) int {
 	comp, err := Up(signals, Options{
 		Workspace:      req.Workspace,
 		Selection:      req.Selection,
-		ProxyPort:      proxyPort,
+		Home:           serveHome(req.Home, req.Workspace),
+		TargetPort:     targetPort,
 		Watch:          parsed.watch,
 		KeepRunning:    true,
 		KeepDatabases:  true,
@@ -403,11 +410,28 @@ func writeLastOutput(stderr io.Writer, err error, structured bool) {
 	}
 }
 
-// resolvePort is the proxy port of the one selected serveable project: the
-// --port value, else the project's options.serve.port, else 3000. With
-// several selected projects every member takes an ephemeral port, and --port
-// is a usage error.
-func resolvePort(raw string, ws *Workspace, sel Selection) (int, error) {
+// serveHome is the Putnami home whose serve state the system uses: home when
+// set, else the one the environment names, else .putnami under the workspace
+// root.
+func serveHome(home string, ws *Workspace) string {
+	if home != "" {
+		return home
+	}
+	if resolved := putnamihome.Resolve(os.Getenv); resolved != "" {
+		return resolved
+	}
+	if ws == nil {
+		return ""
+	}
+	return filepath.Join(ws.Root, putnamihome.DirName)
+}
+
+// resolvePort is the --port value for the one selected serveable project,
+// nil when the invocation names none: the member then takes its derived port
+// on a primary run and an ephemeral one on a secondary run. options.serve.port
+// places no member of a system (ADR 0005 §7). With several selected projects
+// --port is a usage error.
+func resolvePort(raw string, ws *Workspace, sel Selection) (*int, error) {
 	serveable := make(map[string]bool, len(sel.Serveable))
 	for _, id := range sel.Serveable {
 		serveable[id] = true
@@ -423,23 +447,17 @@ func resolvePort(raw string, ws *Workspace, sel Selection) (int, error) {
 		}
 	}
 	raw = strings.TrimSpace(raw)
-	if len(selected) > 1 {
-		if raw != "" {
-			return 0, protocolcli.Usagef("--port sets the port of one member: select one project (`putnami serve <project> --port <n>`)")
-		}
-		return 0, nil
-	}
 	if raw == "" {
-		if len(selected) == 1 {
-			return DefaultTargetProxyPort(selected[0]), nil
-		}
-		return 0, nil
+		return nil, nil
+	}
+	if len(selected) > 1 {
+		return nil, protocolcli.Usagef("--port sets the port of one member: select one project (`putnami serve <project> --port <n>`)")
 	}
 	port, err := strconv.Atoi(raw)
 	if err != nil || port < 0 || port > 65535 {
-		return 0, protocolcli.Usagef("--port %q is not a TCP port (0-65535; 0 picks an ephemeral port)", raw)
+		return nil, protocolcli.Usagef("--port %q is not a TCP port (0-65535; 0 picks an ephemeral port)", raw)
 	}
-	return port, nil
+	return &port, nil
 }
 
 func resolveReadyTimeout(raw string) (time.Duration, error) {
@@ -473,7 +491,12 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 				fmt.Fprintf(w, "    left behind: %s\n", leftover)
 			}
 		}
-		fmt.Fprintf(w, "  system %s: %d member(s) (isolation %s)\n", status.ID, len(status.Members), status.Isolation)
+		fmt.Fprintf(w, "  system %s: %d member(s) (isolation %s, %s run)\n", status.ID, len(status.Members), status.Isolation, status.Run)
+		if status.Front != "" {
+			fmt.Fprintf(w, "    index %s\n", status.Front)
+		} else {
+			fmt.Fprintf(w, "    secondary run: this worktree's serve lock is held, by another putnami serve of it or, for a few seconds, by a collection of the record a deleted worktree left at its path; ephemeral addresses, no front proxy, databases of this run\n")
+		}
 		for _, member := range status.Members {
 			sections := "no injected configuration"
 			if len(member.ConfigSections) > 0 {
@@ -483,13 +506,19 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 			if member.Watch {
 				watch = ", watch"
 			}
-			fmt.Fprintf(w, "    %s  %s  %s in %dms  (%s%s)\n", member.Project, member.ProxyURL, member.State, member.ReadyMs, sections, watch)
+			fmt.Fprintf(w, "    %s  %s  %s in %dms  (%s%s)\n", member.Project, member.Address, member.State, member.ReadyMs, sections, watch)
+			for _, url := range member.URLs {
+				fmt.Fprintf(w, "      %s\n", url)
+			}
 			if member.Failure != nil {
 				fmt.Fprintf(w, "      failed: %s (phase %s)\n", member.Failure.Code, member.Failure.Phase)
 			}
 			for _, note := range member.Notes {
 				fmt.Fprintf(w, "      note: %s\n", note)
 			}
+		}
+		for _, excluded := range status.Excluded {
+			fmt.Fprintf(w, "    %s  %s  excluded: start it there with `%s`\n", excluded.Project, excluded.Address, excluded.Command)
 		}
 		for _, skipped := range status.Skipped {
 			fmt.Fprintf(w, "    skipped %s: not serveable\n", skipped)

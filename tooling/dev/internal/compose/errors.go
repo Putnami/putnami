@@ -2,6 +2,8 @@ package compose
 
 import (
 	"strings"
+
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 // Composition phases a failure is attributed to. Every Error names one, so a
@@ -19,21 +21,26 @@ const (
 // Error codes. Stable: a caller branches on them, and the message around them
 // is free to change.
 const (
-	CodeNotServeable       = "compose.not_serveable"
-	CodeServeDisabled      = "compose.serve_disabled"
-	CodeUnknownMember      = "compose.unknown_member"
+	CodeNotServeable       = "serve.not_serveable"
+	CodeServeDisabled      = "serve.serve_disabled"
+	CodeUnknownMember      = "serve.unknown_member"
 	CodeNothingToServe     = "serve.nothing_to_serve"
-	CodeInvalidRequirement = "compose.invalid_requirements"
-	CodeConfigDataConflict = "compose.config_data_conflict"
-	CodePrepareFailed      = "compose.prepare_failed"
-	CodeDatabaseFailed     = "compose.database_failed"
-	CodeProxyFailed        = "compose.proxy_failed"
-	CodeStartFailed        = "compose.start_failed"
-	CodeMemberExited       = "compose.member_exited"
+	CodeInvalidRequirement = "serve.invalid_requirements"
+	CodeConfigDataConflict = "serve.config_data_conflict"
+	CodePrepareFailed      = "serve.prepare_failed"
+	CodeDatabaseFailed     = "serve.database_failed"
+	CodeProxyFailed        = "serve.proxy_failed"
+	CodeStartFailed        = "serve.start_failed"
+	CodeMemberExited       = "serve.member_exited"
 	CodeMemberDown         = "serve.member_down"
-	CodeReadyTimeout       = "compose.ready_timeout"
-	CodeLeaseFailed        = "compose.lease_failed"
+	CodeReadyTimeout       = "serve.ready_timeout"
+	CodeLeaseFailed        = "serve.lease_failed"
 	CodeResetRefused       = "serve.reset_refused"
+	// CodeNoFreePort and CodeRecordFailed are the proxy package's: a port
+	// range with no port left, and a worktree record or lock that could not
+	// be read, written or taken.
+	CodeNoFreePort   = proxy.CodeNoFreePort
+	CodeRecordFailed = proxy.CodeRecordFailed
 )
 
 // maxDetailLines bounds the workload output an Error carries.

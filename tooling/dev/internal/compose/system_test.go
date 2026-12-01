@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	runtimeproto "go.putnami.dev/protocol/runtime"
 	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 const localSystem = "tooling/local-system"
@@ -129,7 +130,7 @@ func TestPlanSystem_ABoundClientBringsItsProvider(t *testing.T) {
 	}
 	member, _ := plan.Member("/apps/consumer")
 	providerMember, _ := plan.Member("/apps/provider")
-	providerMember.ProxyURL = "http://127.0.0.1:41001"
+	providerMember.Address = "http://127.0.0.1:41001"
 	if !slices.Equal(member.clientServices[providerMember], []string{"items"}) {
 		t.Errorf("client services = %v, want items", member.clientServices)
 	}
@@ -210,25 +211,44 @@ func TestPlanSystem_MembersStartInWavesAndACycleSharesOne(t *testing.T) {
 
 func TestRunBounded_AWavePreparesAtMostItsLimitAtOnce(t *testing.T) {
 	spectest.Proves(t, localSystem, "members-start-in-waves", "a-wave-prepares-at-most-the-cpu-count")
-	var running, peak atomic.Int32
-	var mu sync.Mutex
-	var ran []int
-	runBounded(context.Background(), 2, 6, func(i int) {
-		now := running.Add(1)
+	var preparing, peak, waiting, peakWaiting atomic.Int32
+	raise := func(peak *atomic.Int32, now int32) {
 		for {
 			old := peak.Load()
 			if now <= old || peak.CompareAndSwap(old, now) {
-				break
+				return
 			}
 		}
+	}
+	var mu sync.Mutex
+	var ran []int
+	allWaiting := make(chan struct{})
+	var once sync.Once
+	runBounded(context.Background(), 2, 6, func(i int, release func()) {
+		raise(&peak, preparing.Add(1))
 		time.Sleep(20 * time.Millisecond)
-		running.Add(-1)
+		preparing.Add(-1)
+		// The preparation is over: the slot goes to another member while
+		// this one waits for its ready event.
+		release()
+		now := waiting.Add(1)
+		raise(&peakWaiting, now)
+		if now == 6 {
+			once.Do(func() { close(allWaiting) })
+		}
+		select {
+		case <-allWaiting:
+		case <-time.After(5 * time.Second):
+		}
 		mu.Lock()
 		ran = append(ran, i)
 		mu.Unlock()
 	})
 	if peak.Load() != 2 || len(ran) != 6 {
-		t.Errorf("peak %d, ran %v; want 2 at once and all 6", peak.Load(), ran)
+		t.Errorf("peak %d, ran %v; want 2 preparing at once and all 6", peak.Load(), ran)
+	}
+	if peakWaiting.Load() != 6 {
+		t.Errorf("%d members waited for readiness at once, want all 6: a slot bounds the preparation only", peakWaiting.Load())
 	}
 }
 
@@ -290,11 +310,11 @@ func TestServeRunArgs_TheSelectedMembersTakeTheVerbFlagsAndEveryMemberTheProfile
 // member that goes down while a later wave starts relies on.
 func TestMemberRuntime_AReadyWorkerIsUpAndItsEndIsReported(t *testing.T) {
 	spectest.Proves(t, localSystem, "a-failed-member-keeps-the-system-running", "a-member-down-at-stop-exits-one")
-	p, err := startProxy("/worker", 0)
+	p, err := proxy.ListenMember("/worker", 0)
 	if err != nil {
-		t.Fatalf("startProxy: %v", err)
+		t.Fatalf("ListenMember: %v", err)
 	}
-	defer func() { _ = p.close(context.Background()) }()
+	defer func() { _ = p.Close(context.Background()) }()
 	rt := newMemberRuntime(&Member{Project: &Project{ID: "/worker"}}, p, nil, nil, false)
 	rt.observeProcess, rt.releaseProcess = func(int, string) {}, func(int) {}
 	var downs []*Error
@@ -321,11 +341,11 @@ func TestMemberRuntime_AReadyWorkerIsUpAndItsEndIsReported(t *testing.T) {
 func TestMemberRuntime_AWatchedMemberThatFailsAgainBeforeReadyIsReported(t *testing.T) {
 	spectest.Proves(t, localSystem, "a-failed-member-keeps-the-system-running",
 		"a-member-that-fails-before-ready-leaves-the-others-running")
-	p, err := startProxy("/app", 0)
+	p, err := proxy.ListenMember("/app", 0)
 	if err != nil {
-		t.Fatalf("startProxy: %v", err)
+		t.Fatalf("ListenMember: %v", err)
 	}
-	defer func() { _ = p.close(context.Background()) }()
+	defer func() { _ = p.Close(context.Background()) }()
 	rt := newMemberRuntime(&Member{Project: &Project{ID: "/app"}}, p, nil, nil, true)
 	rt.observeProcess, rt.releaseProcess = func(int, string) {}, func(int) {}
 	var downs []*Error
@@ -352,11 +372,11 @@ func TestMemberRuntime_AWatchedMemberThatFailsAgainBeforeReadyIsReported(t *test
 func TestMemberRuntime_AMemberThatComesUpLateClearsItsStartFailure(t *testing.T) {
 	spectest.Proves(t, localSystem, "a-failed-member-keeps-the-system-running",
 		"a-member-that-fails-before-ready-leaves-the-others-running")
-	p, err := startProxy("/app", 0)
+	p, err := proxy.ListenMember("/app", 0)
 	if err != nil {
-		t.Fatalf("startProxy: %v", err)
+		t.Fatalf("ListenMember: %v", err)
 	}
-	defer func() { _ = p.close(context.Background()) }()
+	defer func() { _ = p.Close(context.Background()) }()
 	rt := newMemberRuntime(&Member{Project: &Project{ID: "/app"}}, p, nil, nil, true)
 	rt.observeProcess, rt.releaseProcess = func(int, string) {}, func(int) {}
 	rt.setStartErr(newError(CodeReadyTimeout, "/app", PhaseReadiness, "no typed ready event within 1s"))

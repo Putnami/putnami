@@ -14,7 +14,7 @@ import (
 
 	pdb "go.putnami.dev/protocol/database"
 	"go.putnami.dev/protocol/features/spectest"
-	wsproto "go.putnami.dev/protocol/workspace"
+	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
 func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
@@ -22,12 +22,12 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 		"the-document-carries-urls-and-bindings-and-the-status-carries-section-names-only")
 	provider := &Member{
 		Project:    &Project{ID: "/provider", Name: "go.acme.dev/provider"},
-		ProxyURL:   "http://127.0.0.1:41001",
+		Address:    "http://127.0.0.1:41001",
 		serviceIDs: []string{"items"},
 	}
 	consumer := &Member{
 		Project:  &Project{ID: "/consumer", Name: "consumer"},
-		ProxyURL: "http://127.0.0.1:41002",
+		Address:  "http://127.0.0.1:41002",
 		upstream: []*Member{provider},
 		// The consumer's generated client of service "catalog" is bound to
 		// the provider, beside the service id its own contract declares.
@@ -60,7 +60,7 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 		t.Fatalf("CONFIG_DATA is not JSON: %v", err)
 	}
 	for _, key := range []string{"items", "catalog", "go.acme.dev/provider"} {
-		if decoded.Clients.Services[key].URL != provider.ProxyURL {
+		if decoded.Clients.Services[key].URL != provider.Address {
 			t.Errorf("clients.services[%q].url = %q, want the provider proxy URL", key, decoded.Clients.Services[key].URL)
 		}
 	}
@@ -83,8 +83,16 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 	}
 
 	// The status a composition prints carries section and datasource names only.
-	proxyA := &proxy{member: "/provider", port: 41001}
-	proxyB := &proxy{member: "/consumer", port: 41002}
+	proxyA, err := proxy.ListenMember("/provider", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = proxyA.Close(t.Context()) }()
+	proxyB, err := proxy.ListenMember("/consumer", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = proxyB.Close(t.Context()) }()
 	c := &Composition{
 		id:   "0123456789abcdef",
 		plan: plan,
@@ -115,13 +123,13 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 // compose owns CONFIG_DATA: a composition started from an environment that
 // already carries one is refused before anything starts. A serve task that
 // declares it in its own env is the serve run's usage error
-// (compose.prepare_failed).
+// (serve.prepare_failed).
 func TestConfigData_RefusesAnEnvironmentThatAlreadyCarriesConfigData(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
 	t.Setenv(ConfigDataEnv, `{"clients":{}}`)
 	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"])}, fixture.deps(nil))
 	if err == nil || composeError(t, err).Code != CodeConfigDataConflict {
-		t.Fatalf("Up with an inherited %s = %v, want compose.config_data_conflict", ConfigDataEnv, err)
+		t.Fatalf("Up with an inherited %s = %v, want serve.config_data_conflict", ConfigDataEnv, err)
 	}
 	if dirs := leaseDirs(t, fixture.root); len(dirs) != 0 {
 		t.Errorf("a refused start left leases behind: %v", dirs)
@@ -140,25 +148,25 @@ func TestProxy_503UntilBackendKnown_ThenForwardsAndKeepsHost(t *testing.T) {
 	backendURL, _ := url.Parse(backend.URL)
 	backendPort, _ := strconv.Atoi(backendURL.Port())
 
-	p, err := startProxy("/app", 0)
+	p, err := proxy.ListenMember("/app", 0)
 	if err != nil {
-		t.Fatalf("startProxy: %v", err)
+		t.Fatalf("ListenMember: %v", err)
 	}
-	defer func() { _ = p.close(t.Context()) }()
+	defer func() { _ = p.Close(t.Context()) }()
 
-	resp, err := http.Get(p.URL() + "/readyz")
+	resp, err := http.Get(p.Address() + "/readyz")
 	if err != nil {
 		t.Fatalf("GET before backend: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusServiceUnavailable || string(body) != backendNotReadyBody {
+	if resp.StatusCode != http.StatusServiceUnavailable || string(body) != proxy.BackendNotReadyBody {
 		t.Fatalf("before the backend is known: %d %s", resp.StatusCode, body)
 	}
 
-	p.setBackend(backendPort)
-	request, _ := http.NewRequest(http.MethodGet, p.URL()+"/items?limit=2", nil)
-	request.Host = "consumer.example:3911"
+	p.SetBackend(backendPort)
+	request, _ := http.NewRequest(http.MethodGet, p.Address()+"/items?limit=2", nil)
+	request.Host = "consumer.localhost:3911"
 	resp, err = http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatalf("GET through the proxy: %v", err)
@@ -168,55 +176,31 @@ func TestProxy_503UntilBackendKnown_ThenForwardsAndKeepsHost(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || string(body) != "backend /items?limit=2" {
 		t.Fatalf("forwarded response: %d %s", resp.StatusCode, body)
 	}
-	if seenHost != "consumer.example:3911" {
+	if seenHost != "consumer.localhost:3911" {
 		t.Errorf("backend saw Host %q, want the caller's", seenHost)
 	}
 
 	// A backend that went away while its port is still recorded is
 	// unavailable, not a transport error.
 	backend.Close()
-	resp, err = http.Get(p.URL() + "/readyz")
+	resp, err = http.Get(p.Address() + "/readyz")
 	if err != nil {
 		t.Fatalf("GET after backend loss: %v", err)
 	}
 	body, _ = io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusServiceUnavailable || string(body) != backendUnreachableBody {
+	if resp.StatusCode != http.StatusServiceUnavailable || string(body) != proxy.BackendUnreachableBody {
 		t.Fatalf("after the backend left: %d %s", resp.StatusCode, body)
 	}
 
-	p.setBackend(0)
-	resp, err = http.Get(p.URL() + "/")
+	p.SetBackend(0)
+	resp, err = http.Get(p.Address() + "/")
 	if err != nil {
 		t.Fatalf("GET after restart began: %v", err)
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("a restarting backend answered %d", resp.StatusCode)
-	}
-}
-
-func TestDefaultTargetProxyPort(t *testing.T) {
-	withPort := func(port any) *Project {
-		return &Project{Config: &wsproto.ProjectConfig{Options: map[string]map[string]any{"serve": {"port": port}}}}
-	}
-	cases := []struct {
-		project *Project
-		want    int
-	}{
-		{nil, 3000},
-		{&Project{}, 3000},
-		{withPort(float64(3911)), 3911},
-		{withPort(3906), 3906},
-		{withPort("3803"), 3803},
-		{withPort(float64(39.5)), 3000},
-		{withPort(0), 3000},
-		{withPort(70000), 3000},
-	}
-	for _, tc := range cases {
-		if got := DefaultTargetProxyPort(tc.project); got != tc.want {
-			t.Errorf("DefaultTargetProxyPort(%+v) = %d, want %d", tc.project, got, tc.want)
-		}
 	}
 }
 

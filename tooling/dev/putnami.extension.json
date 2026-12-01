@@ -241,14 +241,14 @@
       "activationFiles": [
         "putnami.extension.json"
       ],
-      "description": "Supervise putnami serve: start the selected serveable projects and the closure of their upstream, the projects each runsWith names and the providers its generated clients are bound to, in waves, each as a serve run of putnami behind a local reverse proxy, until interrupted. The selected members watch, every member when nothing is selected; a member that fails leaves the others running, and the run exits 1 if a member is down when it stops. Databases declared in infra/requirements.json are kept per worktree. --output=json or jsonl prints the start and exit documents as result envelopes.",
+      "description": "Supervise putnami serve: start the selected serveable projects and the closure of their upstream, the projects each runsWith names and the providers its generated clients are bound to, in waves, each as a serve run of putnami behind a stable address on 127.0.0.1, with the worktree's front proxy routing their names, until interrupted. The selected members watch, every member when nothing is selected; a member that fails leaves the others running, and the run exits 1 if a member is down when it stops. Databases declared in infra/requirements.json are kept per worktree. --output=json or jsonl prints the start and exit documents as result envelopes.",
       "traits": {
         "workload": "serve"
       },
       "flags": {
         "port": {
           "type": "number",
-          "description": "Proxy port of the one selected project; default options.serve.port then 3000; 0 picks an ephemeral port. Refused with several selected projects."
+          "description": "Port of the one selected project's address for this run; without it the member takes its derived port, or an ephemeral one on a second run of the worktree; 0 picks an ephemeral port. Refused with several selected projects."
         },
         "watch": {
           "type": "boolean",

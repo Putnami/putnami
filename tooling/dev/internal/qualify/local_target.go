@@ -83,7 +83,6 @@ func NewLocalTarget(opts LocalOptions) (Target, error) {
 		options: compose.Options{
 			Workspace:    opts.Workspace,
 			Selection:    compose.Selection{Selected: []string{opts.Project.ID}},
-			ProxyPort:    0,
 			Watch:        false,
 			ReadyTimeout: opts.ReadyTimeout,
 			Executable:   opts.Executable,

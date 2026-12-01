@@ -813,3 +813,16 @@ func TestLocalTarget_ATargetThatExitsBeforeCompletedStartupIsCompositionFailed(t
 	}
 	fixture.assertStopped(t, "app")
 }
+
+// qualify --target local always runs as a secondary run: it names no Putnami
+// home, so it takes ephemeral ports, opens no front proxy, writes no worktree
+// record and keeps no database, and runs while the worktree's system is
+// served.
+func TestLocalTarget_RunsAsASecondaryRun(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "a-second-run-of-a-worktree-runs-beside-the-first", "qualify-runs-as-a-second-run")
+	fixture := newLocalFixture(t, localMember{name: "app", mode: fixtureServe})
+	target := fixture.target(t, hangDetector).(*localTarget)
+	if target.options.Home != "" || target.options.KeepDatabases || target.options.TargetPort != nil {
+		t.Fatalf("options = %+v, want no home, no kept database and no port: a secondary run", target.options)
+	}
+}
