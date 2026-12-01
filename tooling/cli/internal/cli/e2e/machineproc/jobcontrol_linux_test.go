@@ -168,8 +168,9 @@ func checkReports(t *testing.T, root, want string) {
 
 // runInAWorker runs the fixture that fixture writes for mode at a
 // pseudo-terminal through a worker, and returns the run's exit code, the
-// terminal's output and the fixture's root.
-func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode string) (int, string, string) {
+// terminal's output once it holds each of awaited (term.await), and the
+// fixture's root.
+func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode string, awaited ...string) (int, string, string) {
 	t.Helper()
 	clitest.RequireShell(t)
 	defaultStopSignals(t)
@@ -187,7 +188,7 @@ func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode st
 	case <-time.After(2 * time.Minute):
 		reportStuckRun(t, worker, root, term.output())
 	}
-	out := term.output()
+	out := term.await(awaited...)
 	if strings.Contains(out, "running it again") {
 		t.Fatalf("the run did not go through the worker:\n%s", out)
 	}
@@ -200,8 +201,9 @@ func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode st
 // runInItsOwnProcess runs the fixture that fixture writes for mode from a CLI
 // in a process of its own, the session leader of a pseudo-terminal it holds
 // in the foreground, as a person's shell starts it, and returns the run's
-// exit code, the terminal's output and the fixture's root.
-func runInItsOwnProcess(t *testing.T, fixture func(*testing.T, string) string, mode string) (int, string, string) {
+// exit code, the terminal's output once it holds each of awaited
+// (term.await), and the fixture's root.
+func runInItsOwnProcess(t *testing.T, fixture func(*testing.T, string) string, mode string, awaited ...string) (int, string, string) {
 	t.Helper()
 	clitest.RequireShell(t)
 	defaultStopSignals(t)
@@ -244,7 +246,7 @@ func runInItsOwnProcess(t *testing.T, fixture func(*testing.T, string) string, m
 		<-waited
 		t.Fatal("the run did not end")
 	}
-	return cmd.ProcessState.ExitCode(), term.output(), root
+	return cmd.ProcessState.ExitCode(), term.await(awaited...), root
 }
 
 // The jobs below are not interactive: each runs in a process group of its
@@ -282,6 +284,10 @@ func TestAJobThatReadsTheTerminalFailsToReadItInsteadOfStopping(t *testing.T) {
 	checkReports(t, root, "EIO")
 }
 
+// stoppedJobReport is what the run says of a job's process that job control
+// stopped.
+var stoppedJobReport = []string{"job control stopped process", "with SIGTTOU:"}
+
 // checkStoppedJobReported fails t unless the run failed and said which
 // process job control stopped, by which signal.
 func checkStoppedJobReported(t *testing.T, code int, out string) {
@@ -290,7 +296,7 @@ func checkStoppedJobReported(t *testing.T, code int, out string) {
 		t.Fatalf("exit 0 for jobs that job control stopped\n%s", out)
 	}
 	flat := strings.Join(strings.Fields(stripEscapes(out)), " ")
-	if !strings.Contains(flat, "job control stopped process") || !strings.Contains(flat, "with SIGTTOU:") {
+	if !containsAll(flat, stoppedJobReport...) {
 		t.Fatalf("the run did not report the stopped process and its signal:\n%s", flat)
 	}
 }
@@ -298,13 +304,13 @@ func checkStoppedJobReported(t *testing.T, code int, out string) {
 func TestAJobWhoseProcessRestoresTheStopSignalsIsReportedInAWorker(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-process-stopped-by-job-control-is-reported-and-ended")
-	code, out, _ := runInAWorker(t, terminalUseFixture, "set-default")
+	code, out, _ := runInAWorker(t, terminalUseFixture, "set-default", stoppedJobReport...)
 	checkStoppedJobReported(t, code, out)
 }
 
 func TestAJobWhoseProcessRestoresTheStopSignalsIsReportedInItsOwnProcess(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
 		"a-process-stopped-by-job-control-is-reported-and-ended")
-	code, out, _ := runInItsOwnProcess(t, terminalUseFixture, "set-default")
+	code, out, _ := runInItsOwnProcess(t, terminalUseFixture, "set-default", stoppedJobReport...)
 	checkStoppedJobReported(t, code, out)
 }

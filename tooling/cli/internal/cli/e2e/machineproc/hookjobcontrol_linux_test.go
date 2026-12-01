@@ -68,6 +68,9 @@ func checkHookReport(t *testing.T, root, want string) {
 	}
 }
 
+// stoppedHookReport is what the run says of a hook that job control stopped.
+var stoppedHookReport = []string{"hook hooks.cli.before was stopped by job control", "received SIGTTOU"}
+
 // checkStoppedHookReported fails t unless the run failed and said which hook
 // job control stopped, by which signal, and not that it timed out.
 func checkStoppedHookReported(t *testing.T, code int, out string) {
@@ -76,8 +79,7 @@ func checkStoppedHookReported(t *testing.T, code int, out string) {
 		t.Fatalf("exit 0 for a hook that job control stopped\n%s", out)
 	}
 	flat := strings.Join(strings.Fields(stripEscapes(out)), " ")
-	if !strings.Contains(flat, "hook hooks.cli.before was stopped by job control") ||
-		!strings.Contains(flat, "received SIGTTOU") {
+	if !containsAll(flat, stoppedHookReport...) {
 		t.Fatalf("the run did not report the stopped hook and its signal:\n%s", flat)
 	}
 	if strings.Contains(flat, "timed out") {
@@ -121,13 +123,13 @@ func TestAHookThatReadsTheTerminalFailsToReadItInsteadOfStopping(t *testing.T) {
 func TestAHookWhoseProcessRestoresTheStopSignalsIsReportedAsStopped(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
 		"a-hook-stopped-by-job-control-is-reported-as-stopped")
-	code, out, _ := runInItsOwnProcess(t, hookTerminalUseFixture, "set-default")
+	code, out, _ := runInItsOwnProcess(t, hookTerminalUseFixture, "set-default", stoppedHookReport...)
 	checkStoppedHookReported(t, code, out)
 }
 
 func TestAHookWhoseProcessRestoresTheStopSignalsIsReportedAsStoppedInAWorker(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "a-workspace-hook-is-never-held-by-its-terminal",
 		"a-hook-stopped-by-job-control-is-reported-as-stopped")
-	code, out, _ := runInAWorker(t, hookTerminalUseFixture, "set-default")
+	code, out, _ := runInAWorker(t, hookTerminalUseFixture, "set-default", stoppedHookReport...)
 	checkStoppedHookReported(t, code, out)
 }

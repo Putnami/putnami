@@ -82,6 +82,38 @@ func (term *terminal) output() string {
 	return term.out.String()
 }
 
+// awaitLimit bounds how long await waits for the output a run already wrote
+// to reach the master side, far beyond the kernel's delay on a loaded host.
+const awaitLimit = time.Minute
+
+// await returns the terminal's output once, its escapes stripped and its
+// spaces folded, it holds each of want, or what it holds after awaitLimit.
+// The command that wrote it has ended, yet its last writes may not have
+// reached the master side: the kernel moves what the slave side was given to
+// the master side later, and on a loaded host after the command's exit.
+// Without want it returns the output at once.
+func (term *terminal) await(want ...string) string {
+	deadline := time.Now().Add(awaitLimit)
+	for {
+		out := term.output()
+		if len(want) == 0 || containsAll(strings.Join(strings.Fields(stripEscapes(out)), " "), want...) ||
+			time.Now().After(deadline) {
+			return out
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// containsAll reports whether s contains each of subs.
+func containsAll(s string, subs ...string) bool {
+	for _, sub := range subs {
+		if !strings.Contains(s, sub) {
+			return false
+		}
+	}
+	return true
+}
+
 // run runs args at the terminal, as a person's command would, and returns
 // its exit code when it ends.
 func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int {

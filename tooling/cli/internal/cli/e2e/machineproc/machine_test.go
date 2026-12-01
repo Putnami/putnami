@@ -26,6 +26,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/engine"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
+	"go.putnami.dev/tooling/cli/internal/hometest"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/store"
@@ -127,6 +128,14 @@ func workerRuns(t *testing.T) (int, []int) {
 		pids = append(pids, w.PID)
 	}
 	return runs, pids
+}
+
+// aHomeOfItsOwn gives the test a home directory of its own until it ends: a
+// held run's decision witnesses the Putnami directories under the user's home
+// (outsideWitness), and in a home of its own only the test's runs write them.
+func aHomeOfItsOwn(t *testing.T) {
+	t.Helper()
+	hometest.Temp(t)
 }
 
 func startSupervisor(t *testing.T) {
@@ -372,6 +381,7 @@ func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 	}
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
 	root := clitest.WritingCountsFixture(t, 2)
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
 	clitest.RunGit(t, root, "add", "-A")
@@ -447,6 +457,7 @@ func TestAnUnchangedRunIsAnsweredFromMemory(t *testing.T) {
 	}
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
 	root := clitest.WritingCountsFixture(t, 2)
 	clitest.WriteFile(t, filepath.Join(root, ".gitignore"), ".putnami\n.gen\n")
 	clitest.RunGit(t, root, "add", "-A")
@@ -603,6 +614,7 @@ func TestABeforeHookThatWritesTheWorktreeWithdrawsTheHeldRun(t *testing.T) {
 	}
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
 	root := clitest.WritingCountsFixture(t, 2)
 	trigger := filepath.Join(t.TempDir(), "write")
 	configPath := filepath.Join(root, "putnami.workspace.json")
@@ -918,6 +930,7 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 	}
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
+	aHomeOfItsOwn(t)
 	root := gateFixture(t)
 	args := []string{"validate,test", "--all"}
 	type run struct {
