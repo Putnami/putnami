@@ -59,6 +59,33 @@ func databaseName(id, projectID, datasource string) string {
 	return head + suffix
 }
 
+// keptDatabasePrefix is the prefix of every database putnami serve keeps
+// for the worktree whose root is worktreeRoot: serve_ and the first eight
+// hexadecimal digits of the SHA-256 of the root.
+func keptDatabasePrefix(worktreeRoot string) string {
+	sum := sha256.Sum256([]byte(worktreeRoot))
+	return "serve_" + hex.EncodeToString(sum[:])[:databaseNameHashBytes] + "_"
+}
+
+// keptDatabaseName is the database putnami serve keeps for a member's
+// datasource in a worktree (ADR 0005 §6):
+// serve_<worktree>_<slug>_<datasource>_<hash>, where hash is the first eight
+// hexadecimal digits of the SHA-256 of the project id, a NUL byte and the
+// datasource, so two project ids that share a slug do not share a database.
+// A name past 63 bytes is cut before _<hash>, on a UTF-8 boundary.
+func keptDatabaseName(worktreeRoot, projectID, datasource string) string {
+	sum := sha256.Sum256([]byte(projectID + "\x00" + datasource))
+	suffix := "_" + hex.EncodeToString(sum[:])[:databaseNameHashBytes]
+	head := keptDatabasePrefix(worktreeRoot) + projectSlug(projectID) + "_" + datasource
+	if len(head)+len(suffix) > maxDatabaseNameBytes {
+		head = head[:maxDatabaseNameBytes-len(suffix)]
+		for len(head) > 0 && !utf8.ValidString(head) {
+			head = head[:len(head)-1]
+		}
+	}
+	return head + suffix
+}
+
 func projectSlug(projectID string) string {
 	lower := strings.ToLower(projectID)
 	slug := make([]byte, len(lower))
@@ -83,12 +110,25 @@ type databaseSet struct {
 	created   []string
 }
 
+// databaseMode is how a composition names and keeps its databases.
+type databaseMode struct {
+	// keepRoot, when set, keeps the databases for the worktree whose root it
+	// is (keptDatabaseName): created when missing, never dropped, never in the
+	// lease. Empty gives each datasource a database of this composition alone,
+	// recorded in the lease and dropped at its end.
+	keepRoot string
+	// reset drops and recreates the kept databases of the selected members
+	// before they start.
+	reset bool
+}
+
 // provisionDatabases gives every datasource of the plan a connection. It
 // provisions the server once, through the provider dbtestenv selects for this
-// host; on a provider that isolates, it creates one database per (member,
-// datasource), recording each name in the lease BEFORE creating it. On a
-// provided server every member shares the server's database.
-func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *leaseHandle, provider databaseProvider) (*databaseSet, error) {
+// host. On a provider that isolates, it gives each (member, datasource) its
+// own database: a kept one when mode keeps them, otherwise one of this
+// composition, recorded in the lease BEFORE it is created. On a provided
+// server every member shares the server's database, and a reset is refused.
+func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *leaseHandle, provider databaseProvider, mode databaseMode) (*databaseSet, error) {
 	set := &databaseSet{id: id, isolation: IsolationNone}
 	var first *Member
 	for _, member := range plan.Members {
@@ -103,6 +143,11 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 	if provider == nil {
 		return set, newError(CodeDatabaseFailed, first.Project.ID, PhaseDatabases, "no database provider is available")
 	}
+	isolator, isolates := provider.(dbtestenv.DatabaseIsolator)
+	if mode.reset && !isolates {
+		return set, newError(CodeResetRefused, first.Project.ID, PhaseDatabases,
+			"--reset-databases needs a provider that gives each datasource its own database; the provided server's database is shared")
+	}
 	conn, digest, err := provider.Provision()
 	if err != nil {
 		return set, newError(CodeDatabaseFailed, first.Project.ID, PhaseDatabases,
@@ -112,10 +157,19 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 	if err := lease.update(func(l *Lease) { l.ProvisionerDigest = digest }); err != nil {
 		return set, newError(CodeLeaseFailed, "", PhaseDatabases, err.Error())
 	}
-	isolator, isolates := provider.(dbtestenv.DatabaseIsolator)
 	if isolates {
 		set.isolator = isolator
 		set.isolation = IsolationDatabase
+	}
+	existing := map[string]bool{}
+	if isolates && mode.keepRoot != "" {
+		listed, err := isolator.ListDatabases(ctx, digest, keptDatabasePrefix(mode.keepRoot))
+		if err != nil {
+			return set, newError(CodeDatabaseFailed, first.Project.ID, PhaseDatabases, "list the kept databases: "+err.Error())
+		}
+		for _, name := range listed {
+			existing[name] = true
+		}
 	}
 
 	for _, member := range plan.Members {
@@ -127,21 +181,44 @@ func provisionDatabases(ctx context.Context, id string, plan *Plan, lease *lease
 				binding.connection = &connection
 				continue
 			}
-			name := databaseName(id, member.Project.ID, binding.Datasource)
-			if err := lease.update(func(l *Lease) { l.Databases = append(l.Databases, name) }); err != nil {
-				return set, newError(CodeLeaseFailed, member.Project.ID, PhaseDatabases, err.Error())
+			var name string
+			if mode.keepRoot != "" {
+				name = keptDatabaseName(mode.keepRoot, member.Project.ID, binding.Datasource)
+				if err := keepDatabase(ctx, isolator, digest, name, existing[name], mode.reset && member.Selected); err != nil {
+					return set, newError(CodeDatabaseFailed, member.Project.ID, PhaseDatabases,
+						"keep the database of datasource "+binding.Datasource+": "+err.Error())
+				}
+			} else {
+				name = databaseName(id, member.Project.ID, binding.Datasource)
+				if err := lease.update(func(l *Lease) { l.Databases = append(l.Databases, name) }); err != nil {
+					return set, newError(CodeLeaseFailed, member.Project.ID, PhaseDatabases, err.Error())
+				}
+				if err := isolator.CreateDatabase(ctx, digest, name); err != nil {
+					return set, newError(CodeDatabaseFailed, member.Project.ID, PhaseDatabases,
+						"create the database of datasource "+binding.Datasource+": "+err.Error())
+				}
+				set.created = append(set.created, name)
 			}
-			if err := isolator.CreateDatabase(ctx, digest, name); err != nil {
-				return set, newError(CodeDatabaseFailed, member.Project.ID, PhaseDatabases,
-					"create the database of datasource "+binding.Datasource+": "+err.Error())
-			}
-			set.created = append(set.created, name)
 			connection.Database = name
 			binding.Database = name
 			binding.connection = &connection
 		}
 	}
 	return set, nil
+}
+
+// keepDatabase makes a kept database exist: it creates a missing one, and
+// drops and recreates an existing one when reset asks for it.
+func keepDatabase(ctx context.Context, isolator dbtestenv.DatabaseIsolator, digest, name string, exists, reset bool) error {
+	if exists && !reset {
+		return nil
+	}
+	if exists {
+		if err := isolator.DropDatabase(ctx, digest, name); err != nil {
+			return err
+		}
+	}
+	return isolator.CreateDatabase(ctx, digest, name)
 }
 
 // drop drops every database the composition created and confirms none of

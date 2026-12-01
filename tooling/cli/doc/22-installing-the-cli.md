@@ -592,7 +592,7 @@ run on the downloaded script.
 | `LongPathsEnabled` set to `1` | Store paths exceed 260 characters, and the Git, Bun and Go processes Putnami starts open them. Setting it needs an administrator once. | `putnami doctor` reports it and prints the command that sets it. |
 | Git for Windows, with `core.longpaths` set to `true` | Workspace hooks run through `sh -c`, and `@putnami/contributor` skills run `sh`. Git for Windows provides `sh` in its `usr\bin` directory. | `putnami doctor` reports `core.longpaths`. A hook that finds no `sh` fails with an error that names Git for Windows. |
 | Microsoft Visual C++ Redistributable (x64) | `@putnami/typescript` runs Biome to lint TypeScript and to format generated clients. The Windows build of Biome imports `vcruntime140.dll`, and Windows does not start it without that file (exit status `0xC0000135`). Install it with `winget install --id Microsoft.VCRedist.2015+.x64`. | `putnami doctor` reports it and prints the command that installs it. |
-| Docker Desktop | `putnami compose` only. | `docker version` |
+| Docker Desktop | The databases `putnami serve` and `putnami qualify --target local` provision. | `docker version` |
 
 The installer and the golden path also need the same network access as on
 macOS and Linux: the public site and artifact registry, and the public package

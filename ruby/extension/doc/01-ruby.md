@@ -172,7 +172,7 @@ that makes it a Rack application. Any other component is a library. `serve`,
 
 | Command | What it runs |
 |---|---|
-| `putnami serve <project>` | `bundle exec rails server -b 0.0.0.0 -p <port>`, followed by the words of `--args`, in the project directory when it holds `bin/rails`, else `bundle exec rackup -o 0.0.0.0 -p <port>`. `--port` defaults to 3000, and 0 selects a free port; the port is also in `PORT`. It reports the server ready once the port accepts connections, so `putnami qualify` and compose can wait on it. It runs in the development environment. |
+| `putnami serve <project>` | `bundle exec rails server -b 0.0.0.0 -p <port>`, followed by the words of `--args`, in the project directory when it holds `bin/rails`, else `bundle exec rackup -o 0.0.0.0 -p <port>`. `--port` defaults to 3000, and 0 selects a free port; the port is also in `PORT`. It reports the server ready once the port accepts connections, so `putnami qualify` and the supervisor of `putnami serve` can wait on it. It runs in the development environment. |
 | `putnami run <project> --args "<arguments>"` | `bundle exec ruby <entrypoint> <arguments>` in the project directory, and exits with its exit code. `--entrypoint` defaults to `bin/rails`, so `--args "db:migrate"` runs a Rails command. |
 
 Both run the install step first, with the Ruby the toolchain check selects.

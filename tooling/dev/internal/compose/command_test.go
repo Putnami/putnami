@@ -9,11 +9,17 @@ import (
 	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
 func TestResolvePort(t *testing.T) {
-	target := &Project{Config: &wsproto.ProjectConfig{Options: map[string]map[string]any{"serve": {"port": float64(3911)}}}}
+	spectest.Proves(t, "tooling/local-system", "per-project-flags-reach-the-selected-members",
+		"port-sets-the-port-of-the-one-selected-member")
+	web := &Project{ID: "/apps/web", Config: &wsproto.ProjectConfig{Options: map[string]map[string]any{"serve": {"port": float64(3911)}}}}
+	api := &Project{ID: "/apps/api", Config: &wsproto.ProjectConfig{}}
+	ws := &Workspace{Config: &wsproto.Config{}, Projects: []*Project{web, api}}
+	one := Selection{Serveable: []string{"/apps/api", "/apps/web"}, Selected: []string{"/apps/web"}}
 	cases := []struct {
 		raw     string
 		want    int
@@ -27,10 +33,32 @@ func TestResolvePort(t *testing.T) {
 		{raw: "http", wantErr: true},
 	}
 	for _, tc := range cases {
-		got, err := resolvePort(tc.raw, target)
+		got, err := resolvePort(tc.raw, ws, one)
 		if (err != nil) != tc.wantErr || (!tc.wantErr && got != tc.want) {
 			t.Errorf("resolvePort(%q) = %d, %v", tc.raw, got, err)
 		}
+	}
+	// A selected project that is not serveable takes no port: the one
+	// serveable project keeps its own.
+	withClient := Selection{Serveable: []string{"/apps/web"}, Selected: []string{"/apps/api", "/apps/web"}}
+	if got, err := resolvePort("", ws, withClient); err != nil || got != 3911 {
+		t.Errorf("resolvePort with a skipped selection = %d, %v", got, err)
+	}
+}
+
+func TestResolvePort_SeveralSelectedProjectsTakeEphemeralPortsAndRefusePort(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "per-project-flags-reach-the-selected-members",
+		"port-with-several-selected-projects-is-refused")
+	ws := &Workspace{Config: &wsproto.Config{}, Projects: []*Project{
+		{ID: "/apps/web", Config: &wsproto.ProjectConfig{}}, {ID: "/apps/api", Config: &wsproto.ProjectConfig{}},
+	}}
+	sel := Selection{Serveable: []string{"/apps/api", "/apps/web"}, Selected: []string{"/apps/api", "/apps/web"}}
+	if got, err := resolvePort("", ws, sel); err != nil || got != 0 {
+		t.Errorf("resolvePort without --port = %d, %v; want an ephemeral port", got, err)
+	}
+	_, err := resolvePort("4100", ws, sel)
+	if err == nil || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {
+		t.Errorf("resolvePort --port with two selected projects = %v, want a usage error", err)
 	}
 }
 
@@ -48,27 +76,95 @@ func TestResolveReadyTimeout(t *testing.T) {
 	}
 }
 
-func TestResolveTarget_ByIDThenName(t *testing.T) {
-	api := &Project{ID: "/apps/api", Name: "@acme/api", Path: "apps/api", Config: &wsproto.ProjectConfig{}}
-	ws := &Workspace{Root: t.TempDir(), Config: &wsproto.Config{}, Projects: []*Project{api}}
-	for _, selector := range []string{"/apps/api", "@acme/api", " @acme/api "} {
-		if got, err := resolveTarget(ws, selector); err != nil || got != api {
-			t.Errorf("resolveTarget(%q) = %v, %v", selector, got, err)
+func TestParseServeArgs_KeepsTheVerbFlagsForTheMembers(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "per-project-flags-reach-the-selected-members",
+		"the-selected-members-receive-the-verb-flags-and-the-profile")
+	parsed, err := parseServeArgs([]string{"--race", "--port", "4100", "--args", "-v --fast", "--no-watch",
+		"--ready-timeout=2m", "--entrypoint", "./cmd/api", "--reset-databases", "--inspect=9230"})
+	if err != nil {
+		t.Fatalf("parseServeArgs: %v", err)
+	}
+	if parsed.port != "4100" || parsed.readyTimeout != "2m" || parsed.watch || !parsed.resetDatabases {
+		t.Errorf("own flags = %+v", parsed)
+	}
+	if want := []string{"--race", "--args", "-v --fast", "--entrypoint", "./cmd/api", "--inspect=9230"}; !reflect.DeepEqual(parsed.memberArgs, want) {
+		t.Errorf("member args = %q, want %q", parsed.memberArgs, want)
+	}
+	// putnami hands a job flag's inline value as its own word, and binds the
+	// word after a flag as its value: a boolean's value reads with the job
+	// context's vocabulary, and no member receives it.
+	for _, tc := range []struct {
+		args         []string
+		watch, reset bool
+		forwarded    []string
+	}{
+		{[]string{"--reset-databases", "false", "--race"}, true, false, []string{"--race"}},
+		{[]string{"--reset-databases", "true"}, true, true, nil},
+		{[]string{"--reset-databases", "0"}, true, false, nil},
+		{[]string{"--reset-databases", "no"}, true, false, nil},
+		{[]string{"--reset-databases", "off", "--race"}, true, false, []string{"--race"}},
+		{[]string{"--reset-databases", "1"}, true, true, nil},
+		{[]string{"--reset-databases=off"}, true, false, nil},
+		{[]string{"--no-watch", "true", "--race"}, false, false, []string{"--race"}},
+		// putnami reads any --no-watch as watch off.
+		{[]string{"--no-watch", "0"}, false, false, nil},
+		// Every word after "--" is the members' own.
+		{[]string{"--race", "--", "foo", "/apps/api", "--reset-databases"}, true, false, []string{"--race", "--", "foo", "/apps/api", "--reset-databases"}},
+		{[]string{"--watch", "false", "--inspect"}, false, false, []string{"--inspect"}},
+		{[]string{"--reset-databases", "--race"}, true, true, []string{"--race"}},
+		{[]string{"--entrypoint", "./cmd/api", "--race", "false"}, true, false, []string{"--entrypoint", "./cmd/api", "--race", "false"}},
+	} {
+		parsed, err := parseServeArgs(tc.args)
+		if err != nil || parsed.watch != tc.watch || parsed.resetDatabases != tc.reset || !reflect.DeepEqual(parsed.memberArgs, tc.forwarded) {
+			t.Errorf("parseServeArgs(%q) = watch %t, reset %t, members %q, %v; want %t, %t, %q",
+				tc.args, parsed.watch, parsed.resetDatabases, parsed.memberArgs, err, tc.watch, tc.reset, tc.forwarded)
 		}
 	}
-	for _, selector := range []string{"", "apps/api", "@acme/web"} {
-		if _, err := resolveTarget(ws, selector); err == nil {
-			t.Errorf("resolveTarget(%q) accepted", selector)
+	// A word that is no boolean after a boolean flag, or that no flag takes,
+	// can only be a project written after a flag: refused before anything
+	// starts, naming the fix.
+	for _, args := range [][]string{
+		{"--reset-databases", "/apps/api"},
+		{"--reset-databases", "maybe"},
+		{"--no-watch", "/apps/api"},
+		{"/apps/api"},
+		{"--reset-databases=maybe"},
+	} {
+		_, err := parseServeArgs(args)
+		if err == nil || protocolcli.ExitCodeForError(err) != protocolcli.ExitUsage {
+			t.Errorf("parseServeArgs(%q) = %v, want a usage error", args, err)
+		}
+	}
+	if _, err := parseServeArgs([]string{"--no-watch", "/apps/api"}); err == nil || !strings.Contains(err.Error(), "putnami serve /apps/api <flags>") {
+		t.Errorf("a stray project word: %v, want the fix named", err)
+	}
+	for _, args := range [][]string{{"--reset-databases=FALSE"}, {"--reset-databases", "maybe"}} {
+		if _, err := parseServeArgs(args); err == nil || !strings.Contains(err.Error(), "is not a boolean for --reset-databases") {
+			t.Errorf("parseServeArgs(%q) = %v, want the value called no boolean", args, err)
+		}
+	}
+	for _, args := range [][]string{{"--watch=false"}, {"--no-watch"}} {
+		if parsed, err := parseServeArgs(args); err != nil || parsed.watch {
+			t.Errorf("parseServeArgs(%q) = %+v, %v; want watch off", args, parsed, err)
+		}
+	}
+	if parsed, err := parseServeArgs(nil); err != nil || !parsed.watch || parsed.resetDatabases || parsed.port != "" {
+		t.Errorf("parseServeArgs() = %+v, %v; want the defaults", parsed, err)
+	}
+	for _, args := range [][]string{{"--port"}, {"--watch=maybe"}, {"--ready-timeout"}} {
+		if _, err := parseServeArgs(args); err == nil {
+			t.Errorf("parseServeArgs(%q) accepted", args)
 		}
 	}
 }
 
 func TestWriteStatus_StructuredAndHuman(t *testing.T) {
 	status := Status{
-		ID:     "0123456789abcdef",
-		Target: "/apps/web",
+		ID:       "0123456789abcdef",
+		Selected: []string{"/apps/web"},
+		Skipped:  []string{},
 		Members: []MemberStatus{{
-			Project: "/apps/web", ProxyURL: "http://127.0.0.1:3000", BackendPort: 51234,
+			Project: "/apps/web", ProxyURL: "http://127.0.0.1:3000", BackendPort: 51234, State: StateReady, Selected: true,
 			Databases: []string{"default"}, ConfigSections: []string{"clients", "database"}, ReadyMs: 412,
 		}},
 		Isolation: IsolationDatabase,
@@ -166,5 +262,27 @@ func TestFailure_NamesTheCompositionAndItsCleanupButNoMemberOutput(t *testing.T)
 	writeDetail(&stderr, err, false)
 	if !strings.Contains(stderr.String(), "last output of /apps/web:\n  | connect postgres://web:s3cret@127.0.0.1/web: refused") {
 		t.Errorf("text output stderr = %q, want the member output", stderr.String())
+	}
+}
+
+// A reset drops data, so only the command line asks for one: a
+// reset-databases a workspace option layer puts in the params is ignored.
+func TestRun_AResetComesFromTheCommandLineOnly(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "databases-are-kept-per-worktree",
+		"reset-databases-is-refused-on-a-provided-server")
+	t.Setenv(providedDatabaseEnv, "postgres://127.0.0.1:1/shared")
+	on := true
+	ws := &Workspace{Config: &wsproto.Config{}}
+	var stdout, stderr strings.Builder
+	// The params say reset; the command line does not: no reset is read, so
+	// no refusal, and the run stops at an empty selection.
+	code := Run(Request{Workspace: ws, Flags: &ServeFlags{ResetDatabases: &on}, Stdout: &stdout, Stderr: &stderr})
+	if strings.Contains(stderr.String(), "--reset-databases is refused") || code != protocolcli.ExitFailure {
+		t.Errorf("an option-layer reset was read: exit %d, stderr %q", code, stderr.String())
+	}
+	stderr.Reset()
+	code = Run(Request{Workspace: ws, Args: []string{"--reset-databases"}, Flags: &ServeFlags{ResetDatabases: &on}, Stdout: &stdout, Stderr: &stderr})
+	if code != protocolcli.ExitUsage || !strings.Contains(stderr.String(), "--reset-databases is refused") {
+		t.Errorf("a command-line reset: exit %d, stderr %q", code, stderr.String())
 	}
 }

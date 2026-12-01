@@ -68,6 +68,16 @@ func TestRefuseRemovedCoreRootRefusesOnlyWhatNoExtensionDeclares(t *testing.T) {
 	}
 }
 
+// TestRefuseRemovedComposeRootNamesServe pins the words a user who types the
+// removed compose command reads: the serve verb that replaced it.
+func TestRefuseRemovedComposeRootNamesServe(t *testing.T) {
+	t.Parallel()
+	err := refuseRemovedCoreRoot("compose", nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "use `putnami serve <project>`") {
+		t.Fatalf("error = %v, want the serve verb named", err)
+	}
+}
+
 // TestRefuseRemovedDevRootNamesTheNewSpellings pins the words a user who types
 // the deleted dev root reads: both new spellings, and no transition alias.
 func TestRefuseRemovedDevRootNamesTheNewSpellings(t *testing.T) {

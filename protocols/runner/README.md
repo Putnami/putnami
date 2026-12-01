@@ -172,7 +172,7 @@ reaches an engine with no submitting CLI in front of it, and the executing
 engine refuses a command whose traits, in the manifests it loads, declare a
 workload or `rewritesSources`, in both versions: a workload streams from the
 machine that runs it, and remote edits never return to the submitting
-worktree. `compose-up` and `qualify-run`, which `@putnami/dev` declares with
+worktree. `serve-up` and `qualify-run`, which `@putnami/dev` declares with
 the serve and once workloads, are refused that way.
 
 `CommitInputDigest` is `sha256:` over the canonical JSON of

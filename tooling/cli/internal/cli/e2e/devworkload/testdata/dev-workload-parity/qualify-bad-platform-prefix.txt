@@ -1,4 +1,0 @@
-exit 2
---- stdout ---
---- stderr ---
-putnami: --platform-prefix "/ops?x" must be a plain path such as /_ops

@@ -2,10 +2,11 @@
 //
 // A test environment binds a project's datasources to the server's own
 // database and lets the language runtime isolate each suite. A composition
-// (`putnami compose`) is not a test suite: it serves several workloads at once,
-// each applying its own migrations at boot, and two compositions of the same
-// workload may run side by side. Each needs its OWN physical database, created
-// before the workload starts and dropped when the composition ends.
+// (`putnami serve`, `putnami qualify --target local`) is not a test suite: it
+// serves several workloads at once, each applying its own migrations at boot,
+// and two compositions of the same workload may run side by side. Each needs
+// its OWN physical database, created before the workload starts, and dropped
+// when a qualification ends or kept for the worktree by serve.
 //
 // The CLI carries no PostgreSQL driver and adds none, so the statements run
 // through the `psql` the pinned postgres image already ships, invoked with

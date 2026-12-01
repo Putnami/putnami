@@ -218,9 +218,9 @@ func TestFirstPartyJobsKeepTheirTraitsUnderADevelopmentVocabulary(t *testing.T) 
 				t.Errorf("%s: %s traits = %+v, want %+v", name, key, got[key], want)
 			}
 		}
-		// The shipped manifest also declares the version, compose and
-		// qualify commands, which are its own jobs, not first-party jobs its
-		// vocabulary changes.
+		// The shipped manifest also declares the version and qualify
+		// commands and serve-up, which are its own jobs, not first-party jobs
+		// its vocabulary changes.
 		others := 0
 		for key := range got {
 			if !strings.HasPrefix(key, "@putnami/dev ") {
@@ -257,7 +257,7 @@ var selfDeclaredKinds = map[string]CommandTraits{
 // declare. The core reads the workload, never the name, to decide watch mode
 // and the portable refusal.
 var devDeclaredKinds = map[string]CommandTraits{
-	"@putnami/dev compose-up":  {Workload: proto.WorkloadServe},
+	"@putnami/dev serve-up":    {Workload: proto.WorkloadServe},
 	"@putnami/dev qualify-run": {Workload: proto.WorkloadOnce},
 }
 

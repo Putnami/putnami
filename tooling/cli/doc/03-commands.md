@@ -303,9 +303,10 @@ under `--quiet` as well: the run's envelope and the plan-only envelope of
 their own result and carry them too. They write each one once on stderr, unless
 `--quiet`. The launch of an interactive extension subcommand writes each
 warning of its load once on stderr, unless `--quiet`, and hands the warnings to
-the subcommand in its job context, so `compose` and `qualify` of
-`@putnami/dev`, `--target <url>` and `--print-contract` included, carry them in
-their envelope. The members of a composition write none of them again. The
+the subcommand in its job context, so `qualify` of `@putnami/dev`,
+`--target <url>` and `--print-contract` included, and the supervisor of
+`putnami serve` carry them in their envelope. The members of a composition
+write none of them again. The
 `doctor` envelope of a blocked production preflight carries them in either
 structured mode. The `--output=jsonl` session stream of a run carries no result
 envelope, so there the warnings are on stderr only.
@@ -1321,7 +1322,7 @@ The core CLI has no `proposals finalize` command: `putnami proposals finalize �
 
 ### Workload composition and qualification
 
-The core CLI has no `compose` or `qualify` command. `putnami compose <project>` and `putnami qualify <project>` run in `@putnami/dev`, which every language extension depends on; `putnami compose …` and `putnami qualify …` exit with a usage error unless an installed extension declares that root. [Workload qualification](../../dev/doc/01-workload-qualification.md) describes both commands, and [Commands that left the core CLI](../../doc/02-cli.md#commands-that-left-the-core-cli) lists the move.
+The core CLI has no `compose` or `qualify` command. `putnami qualify <project>` runs in `@putnami/dev`, which every language extension depends on, and so does `putnami serve`, whose supervisor `@putnami/dev` declares and which starts a workload with the workloads it calls. `putnami compose` is removed: `putnami compose …` exits with a usage error that names `putnami serve <project>`, and `putnami qualify …` exits with a usage error unless an installed extension declares that root. [Workload qualification](../../dev/doc/01-workload-qualification.md) describes both commands, and [Commands that left the core CLI](../../doc/02-cli.md#commands-that-left-the-core-cli) lists the move.
 
 ### `report`
 
@@ -1949,7 +1950,7 @@ stream names the process group of each serve-workload step in a `process` event
 before any event the step writes, and admits each `process` event and `ready` claim from
 the failure reserve, so they stay live until a run's failure records and
 priority events together spend it (see
-[Output and Rendering](08-output-and-rendering.md)). [`putnami compose`](../../dev/doc/01-workload-qualification.md#compose)
+[Output and Rendering](08-output-and-rendering.md)). The supervisor of [`putnami serve`](../../dev/doc/01-workload-qualification.md#putnami-serve)
 starts each member as such a run.
 
 A supervisor stops the run with `SIGTERM`. On Unix, the run also watches the
@@ -2009,7 +2010,7 @@ A global switch such as `--verbose` or `--watch` takes no value, but accepts
 an inline boolean: `--verbose=true` is `--verbose`, and `--verbose=false`
 leaves it off. `--color=false` is `--no-color`, and `--no-color=false` is
 `--color`. On a command whose traits declare the `serve` workload, such as
-`serve` and `compose up`, flat or through the command group that runs it,
+`serve` and its supervisor `serve-up`,
 `--watch=false` is `--no-watch`, which turns off the command's own `watch` flag
 and its restarts on changes. Any other
 inline value on a switch is a usage error. A supervisor that starts such a

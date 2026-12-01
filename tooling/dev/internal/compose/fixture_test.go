@@ -454,3 +454,9 @@ type sharedServer struct{}
 func (sharedServer) Provision() (pdb.Connection, string, error) {
 	return pdb.Connection{Host: "127.0.0.1", Port: 55432, Database: "shared", User: "putnami", Password: fakePassword}, "shareddigest", nil
 }
+
+// selectOne is the selection of one project, under compose's own serveable
+// rule, as qualify --target local composes it.
+func selectOne(project *Project) Selection {
+	return Selection{Selected: []string{project.ID}}
+}

@@ -14,7 +14,7 @@ const DEFAULT_PORT = 3910;
 
 /**
  * The port this instance serves: the caller's, else `PORT`, else the sample's
- * declared one. `PORT=0` asks for an ephemeral port — what `putnami compose`
+ * declared one. `PORT=0` asks for an ephemeral port — what `putnami serve`
  * and `putnami qualify` pass so two instances never collide. With an explicit
  * client binding, Bun can bind port zero atomically and announce its actual
  * port in the ready marker. Otherwise the provider binds its own client before

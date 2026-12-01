@@ -116,10 +116,11 @@ type databaseSection struct {
 }
 
 // configData builds the CONFIG_DATA document of m: the proxy URL of every
-// member it runs with, under each service id that member's client contract
-// declares and under its project name, and a database binding per datasource.
-// A section with nothing to say is omitted. The document is JSON, which both
-// runtimes' YAML readers accept.
+// member upstream of it, under each service id that member's client contract
+// declares, under the service id of each of m's generated clients the core
+// binds to it, and under its project name, and a database binding per
+// datasource. A section with nothing to say is omitted. The document is JSON,
+// which both runtimes' YAML readers accept.
 //
 // The second result names the sections the document carries: that list, never
 // the document, is what a composition reports.
@@ -130,15 +131,18 @@ func configData(m *Member, plan *Plan) ([]byte, []string, error) {
 	var document configDocument
 	var sections []string
 
-	if len(m.runsWith) > 0 {
+	if len(m.upstream) > 0 {
 		services := make(map[string]serviceBinding)
-		for _, provider := range m.runsWith {
+		for _, provider := range m.upstream {
 			if provider.ProxyURL == "" {
 				return nil, nil, newError(CodeStartFailed, m.Project.ID, PhaseStart,
 					"provider "+provider.Project.ID+" has no proxy URL yet")
 			}
 			binding := serviceBinding{URL: provider.ProxyURL}
 			for _, id := range provider.serviceIDs {
+				services[id] = binding
+			}
+			for _, id := range m.clientServices[provider] {
 				services[id] = binding
 			}
 			if provider.Project.Name != "" {

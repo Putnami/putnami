@@ -82,8 +82,8 @@ The native provider looks for `initdb`, `pg_ctl` and `postgres` beside the
   that user the provider reports why.
 - **Lifetime.** Like the container: a running server whose digest matches is
   reused, every other one is stopped and its directory removed first, and
-  `--infra-down` stops them all. `compose` isolates its databases on it through
-  the install's `psql`.
+  `--infra-down` stops them all. `putnami serve` and `qualify --target local`
+  isolate their databases on it through the install's `psql`.
 
 ## Provided-server mode
 
@@ -170,9 +170,11 @@ by running the pinned image's `psql` through `docker exec`, with quoted
 identifiers and no credential in the argv. `ProvidedServer` does not: a server
 the pipeline owns is shared, never carved up.
 
-`putnami compose` is the caller: it creates one database per (member,
-datasource) of a composition and drops them when the composition stops or when
-the next invocation reaps a composition that died.
+`putnami serve` and `putnami qualify --target local` are the callers. `serve`
+keeps one database per (member, datasource) for the worktree, creating the
+missing ones and dropping one only on `--reset-databases`; `qualify` creates one
+per (member, datasource) of its run and drops them when the run stops or when
+the next invocation reaps a run that died.
 
 ## Security
 

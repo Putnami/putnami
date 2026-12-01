@@ -107,8 +107,10 @@ The members are the selected serveable projects and the closure of their
 upstream within the serveable set, minus the excluded projects. The
 supervisor skips the selected projects that are not serveable, such as a
 generated client that a wildcard selects, and lists them in its start
-document; a selection with no serveable project is refused before anything
-starts (`serve.nothing_to_serve`). An excluded upstream project gets its
+document. The CLI refuses a selection that matches no project before the
+supervisor starts, in the engine's words, so `serve.nothing_to_serve` covers
+only a selection that matches projects of which none is serveable, which the
+supervisor refuses before anything starts. An excluded upstream project gets its
 address from the allocation of §7 like a member, and keeps it in its
 dependants' configuration even while the port is busy, since the developer
 is expected to run it there. The supervisor neither starts it nor opens its

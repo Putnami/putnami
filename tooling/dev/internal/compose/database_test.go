@@ -2,6 +2,8 @@ package compose
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -28,7 +30,7 @@ func TestProvisionDatabases_ProvidedServerIsSharedAndReportedAsIsolationNone(t *
 	defer func() { _ = lease.release() }()
 	plan := databasePlan()
 
-	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, sharedServer{})
+	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, sharedServer{}, databaseMode{})
 	if err != nil {
 		t.Fatalf("provisionDatabases: %v", err)
 	}
@@ -59,7 +61,7 @@ func TestProvisionDatabases_IsolatingProviderRecordsEachDatabaseBeforeCreatingIt
 	plan := databasePlan()
 	isolator := &recordingIsolator{lease: lease}
 
-	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator)
+	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{})
 	if err != nil {
 		t.Fatalf("provisionDatabases: %v", err)
 	}
@@ -93,7 +95,7 @@ func TestProvisionDatabases_FailureNamesTheMemberAndPhase(t *testing.T) {
 		t.Fatalf("createLease: %v", err)
 	}
 	defer func() { _ = lease.release() }()
-	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, failingServer{})
+	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, failingServer{}, databaseMode{})
 	composeErr := composeError(t, err)
 	if composeErr.Code != CodeDatabaseFailed || composeErr.Member != "/apps/api" || composeErr.Phase != PhaseDatabases {
 		t.Fatalf("error = %v, want compose.database_failed for /apps/api", err)
@@ -102,7 +104,7 @@ func TestProvisionDatabases_FailureNamesTheMemberAndPhase(t *testing.T) {
 		t.Errorf("the error carries a password: %v", err)
 	}
 
-	set, err := provisionDatabases(context.Background(), lease.lease.ID, &Plan{Members: []*Member{{Project: &Project{ID: "/web"}}}}, lease, nil)
+	set, err := provisionDatabases(context.Background(), lease.lease.ID, &Plan{Members: []*Member{{Project: &Project{ID: "/web"}}}}, lease, nil, databaseMode{})
 	if err != nil || set.isolation != IsolationNone {
 		t.Errorf("a composition without databases touched the provider: %v", err)
 	}
@@ -125,4 +127,108 @@ type failingServer struct{}
 
 func (failingServer) Provision() (pdb.Connection, string, error) {
 	return pdb.Connection{}, "", errors.New("docker: failed to start postgres test container")
+}
+
+func TestKeptDatabaseName_CarriesTheWorktreeAndAHash(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "databases-are-kept-per-worktree",
+		"a-kept-database-name-carries-the-worktree-and-a-hash")
+	root := "/home/dev/acme"
+	rootSum := sha256.Sum256([]byte(root))
+	idSum := sha256.Sum256([]byte("/apps/api\x00default"))
+	want := "serve_" + hex.EncodeToString(rootSum[:])[:8] + "__apps_api_default_" + hex.EncodeToString(idSum[:])[:8]
+	if got := keptDatabaseName(root, "/apps/api", "default"); got != want {
+		t.Errorf("keptDatabaseName = %q, want %q", got, want)
+	}
+	// Two project ids that share a slug keep distinct databases.
+	if keptDatabaseName(root, "/apps/a-b", "default") == keptDatabaseName(root, "/apps/a_b", "default") {
+		t.Error("two project ids that share a slug share a database")
+	}
+	// Another worktree keeps its own.
+	if keptDatabaseName("/home/dev/acme-2", "/apps/api", "default") == want {
+		t.Error("two worktrees share a database")
+	}
+	long := keptDatabaseName(root, "/apps/"+strings.Repeat("é", 40), "default")
+	if len(long) > maxDatabaseNameBytes || !strings.HasPrefix(long, keptDatabasePrefix(root)) {
+		t.Errorf("long name %q (%d bytes)", long, len(long))
+	}
+	if suffix := long[len(long)-9:]; suffix[0] != '_' {
+		t.Errorf("a cut name does not end with _<hash>: %q", long)
+	}
+}
+
+func TestProvisionDatabases_KeptDatabasesSurviveTheStopAndTheReap(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "databases-are-kept-per-worktree",
+		"a-kept-database-survives-the-stop-and-the-reap")
+	root := t.TempDir()
+	lease, err := createLease(root, "/apps/web")
+	if err != nil {
+		t.Fatalf("createLease: %v", err)
+	}
+	defer func() { _ = lease.release() }()
+	api := keptDatabaseName(root, "/apps/api", "default")
+	isolator := &fakeIsolator{existing: map[string]bool{api: true}}
+	plan := databasePlan()
+
+	set, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepRoot: root})
+	if err != nil {
+		t.Fatalf("provisionDatabases: %v", err)
+	}
+	// The existing database is found again; the missing ones are created.
+	want := []string{keptDatabaseName(root, "/apps/worker", "default"), keptDatabaseName(root, "/apps/worker", "audit")}
+	if !slices.Equal(isolator.created, want) {
+		t.Errorf("created %v, want %v", isolator.created, want)
+	}
+	if plan.Members[0].Databases[0].Database != api {
+		t.Errorf("api bound to %q, want its kept database", plan.Members[0].Databases[0].Database)
+	}
+	if recorded := lease.snapshot(); len(recorded.Databases) != 0 || len(set.created) != 0 {
+		t.Errorf("lease databases %v, created %v: a kept database must never be recorded for a drop", recorded.Databases, set.created)
+	}
+	if leftovers, _ := set.drop(context.Background()); len(leftovers) != 0 || len(isolator.dropped) != 0 {
+		t.Errorf("the stop dropped %v (leftovers %v)", isolator.dropped, leftovers)
+	}
+}
+
+func TestProvisionDatabases_ResetRecreatesTheSelectedMembersDatabases(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "databases-are-kept-per-worktree",
+		"reset-databases-recreates-the-selected-members-databases")
+	root := t.TempDir()
+	lease, err := createLease(root, "/apps/web")
+	if err != nil {
+		t.Fatalf("createLease: %v", err)
+	}
+	defer func() { _ = lease.release() }()
+	api := keptDatabaseName(root, "/apps/api", "default")
+	worker := keptDatabaseName(root, "/apps/worker", "default")
+	audit := keptDatabaseName(root, "/apps/worker", "audit")
+	isolator := &fakeIsolator{existing: map[string]bool{api: true, worker: true, audit: true}}
+	plan := databasePlan()
+	plan.Members[0].Selected = true // the api is selected; the worker is upstream
+
+	if _, err := provisionDatabases(context.Background(), lease.lease.ID, plan, lease, isolator, databaseMode{keepRoot: root, reset: true}); err != nil {
+		t.Fatalf("provisionDatabases: %v", err)
+	}
+	if !slices.Equal(isolator.dropped, []string{api}) || !slices.Equal(isolator.created, []string{api}) {
+		t.Errorf("dropped %v, created %v; want the selected api's database alone recreated", isolator.dropped, isolator.created)
+	}
+}
+
+func TestProvisionDatabases_ResetIsRefusedOnAProvidedServer(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "databases-are-kept-per-worktree",
+		"reset-databases-is-refused-on-a-provided-server")
+	lease, err := createLease(t.TempDir(), "/apps/web")
+	if err != nil {
+		t.Fatalf("createLease: %v", err)
+	}
+	defer func() { _ = lease.release() }()
+	_, err = provisionDatabases(context.Background(), lease.lease.ID, databasePlan(), lease, sharedServer{}, databaseMode{keepRoot: "/ws", reset: true})
+	if composeErr := composeError(t, err); composeErr.Code != CodeResetRefused {
+		t.Errorf("error = %v, want %s", err, CodeResetRefused)
+	}
+	t.Setenv(providedDatabaseEnv, "postgres://127.0.0.1:5432/shared")
+	var stdout, stderr strings.Builder
+	code := Run(Request{Args: []string{"--reset-databases"}, Workspace: &Workspace{}, Stdout: &stdout, Stderr: &stderr})
+	if code != 2 || !strings.Contains(stderr.String(), "--reset-databases is refused") {
+		t.Errorf("Run --reset-databases with a provided server = %d, %q", code, stderr.String())
+	}
 }

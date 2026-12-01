@@ -129,7 +129,7 @@ const devRoutes = `{
 `
 
 // devWorkspace writes a workspace that holds the @putnami/dev extension,
-// which runs compose and qualify, and one project, /app, which commits a
+// which supervises serve and runs qualify, and one project, /app, which commits a
 // route inventory with one safe route. When declaresJobs is true, its
 // putnami.json declares a `jobs` key, which the load warns about.
 func devWorkspace(t *testing.T, declaresJobs bool) string {

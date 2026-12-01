@@ -17,10 +17,10 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// The command tests run `putnami compose` as the dev runtime does, against a
-// fixture workspace whose members' serve runs are the fake CLI. They pin the
-// start, exit and failure documents byte for byte against the goldens the
-// core command recorded, after normalizing what differs between runs: the
+// The command tests run serve-up, the supervisor of `putnami serve`, as the
+// dev runtime does, against a fixture workspace whose members' serve runs are
+// the fake CLI. They pin the start, exit and failure documents byte for byte
+// against their goldens, after normalizing what differs between runs: the
 // composition id, ports and durations.
 //
 // PUTNAMI_UPDATE_COMPOSE_GOLDENS=1 rewrites the goldens.
@@ -85,10 +85,29 @@ func startCommand(t *testing.T, fixture *compositionFixture, mode protocolcli.Ou
 	return startRequest(t, fixture, Request{Args: args, Output: mode})
 }
 
+// selectFirst turns a leading positional of args, a project name or id, into
+// the selection putnami hands serve-up, as the CLI promotes it to the
+// selector, and returns the remaining arguments.
+func selectFirst(ws *Workspace, req Request) Request {
+	if req.Selection.Selected != nil || len(req.Args) == 0 || strings.HasPrefix(req.Args[0], "-") {
+		return req
+	}
+	project := ws.ProjectByName(req.Args[0])
+	if project == nil {
+		project = ws.ProjectByID(req.Args[0])
+	}
+	if project != nil {
+		req.Selection = Selection{Selected: []string{project.ID}}
+	}
+	req.Args = req.Args[1:]
+	return req
+}
+
 // startRequest runs req in the fixture's workspace, with the fixture's
 // executable and the run's own context and streams.
 func startRequest(t *testing.T, fixture *compositionFixture, req Request) *commandRun {
 	t.Helper()
+	req = selectFirst(fixture.ws, req)
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &commandRun{stdout: newDocumentLines(), stderr: &lockedBuffer{}, code: make(chan int, 1), cancel: cancel}
 	req.Ctx, req.Workspace, req.Executable = ctx, fixture.ws, fixture.executable
@@ -255,34 +274,65 @@ func assertHoldsNoDocument(t *testing.T, path string) {
 	}
 }
 
-func TestRun_TheFailureDocumentsKeepTheirBytes(t *testing.T) {
+// A member that fails before it is ready leaves the others running: its
+// dependant still starts, the start document marks it down with its failure,
+// stderr names it, and the run exits 1 at the stop since it is still down.
+func TestRun_AMemberThatFailsLeavesTheOthersRunning(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "a-failed-member-keeps-the-system-running",
+		"a-member-that-fails-before-ready-leaves-the-others-running")
+	spectest.Proves(t, "tooling/local-system", "a-failed-member-keeps-the-system-running",
+		"a-member-down-at-stop-exits-one")
 	spectest.Proves(t, "tooling/workload-qualification", serveRunRequirement, "the-start-exit-and-verdict-documents-keep-their-bytes")
 	for _, tc := range []struct {
 		name string
 		mode string
+		cli  string
 	}{
-		{"ready-timeout", fixtureNeverReady},
-		{"member-exited", fixtureExitEarly},
+		{"ready-timeout", fixtureNeverReady, ""},
+		{"member-exited", fixtureExitEarly, ""},
+		{"prepare-failed", "", fakeCLIFailPrepare},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newCompositionFixture(t,
-				fixtureProject{id: "/provider", name: "provider", mode: tc.mode},
+				fixtureProject{id: "/provider", name: "provider", mode: tc.mode, cli: tc.cli},
 				fixtureProject{id: "/app", name: "app", runsWith: []string{"provider"}},
 			)
 			run := startCommand(t, fixture, protocolcli.OutputJSONL, "app", "--port", "0", "--no-watch", "--ready-timeout", "2s")
-			code, documents := run.wait(t)
-			if code == 0 || len(documents) != 1 {
-				t.Fatalf("exit %d with documents %q\nstderr:\n%s", code, documents, run.stderr.String())
+			start := run.line(t)
+			var envelope struct {
+				Data Status `json:"data"`
 			}
-			assertGolden(t, tc.name, code, []string{normalizeDocument(t, fixture.root, documents[0])})
-			if want := "putnami: compose." + strings.ReplaceAll(tc.name, "-", "_") + ": /provider: "; !strings.Contains(run.stderr.String(), want) {
+			if err := json.Unmarshal([]byte(start), &envelope); err != nil || len(envelope.Data.Members) != 2 {
+				t.Fatalf("start document = %s (%v)\nstderr:\n%s", start, err, run.stderr.String())
+			}
+			provider, app := envelope.Data.Members[0], envelope.Data.Members[1]
+			wantCode := "compose." + strings.ReplaceAll(tc.name, "-", "_")
+			if provider.State != StateDown || provider.Failure == nil || provider.Failure.Code != wantCode || app.State != StateReady {
+				t.Errorf("members = %+v, want the provider down with %s and the app ready", envelope.Data.Members, wantCode)
+			}
+			if code, body := get(t, app.ProxyURL+"/whoami"); code != 200 || !strings.HasPrefix(body, "/app host=") {
+				t.Errorf("the app's proxy answered %d %q", code, body)
+			}
+			if code, _ := get(t, provider.ProxyURL+"/whoami"); code != 503 {
+				t.Errorf("the failed provider's proxy answered %d, want 503", code)
+			}
+			if want := "putnami: " + wantCode + ": /provider: "; !strings.Contains(run.stderr.String(), want) {
 				t.Errorf("stderr = %q, want the error line %q", run.stderr.String(), want)
 			}
-			if _, err := os.Stat(filepath.Join(fixture.root, "app", "record.json")); err == nil {
-				t.Error("the target started although the member it runs with never became ready")
+			// One failure, one report: the serve run's exit after its failed
+			// step is not told again.
+			time.Sleep(200 * time.Millisecond)
+			if got := strings.Count(run.stderr.String(), ": /provider: "); got != 1 {
+				t.Errorf("stderr reports the provider %d times, want once:\n%s", got, run.stderr.String())
 			}
+			run.cancel()
+			code, documents := run.wait(t)
+			if code != protocolcli.ExitFailure || len(documents) != 1 {
+				t.Fatalf("exit %d with documents %q\nstderr:\n%s", code, documents, run.stderr.String())
+			}
+			assertGolden(t, tc.name, code, []string{normalizeDocument(t, fixture.root, start), normalizeDocument(t, fixture.root, documents[0])})
 			if dirs := leaseDirs(t, fixture.root); len(dirs) != 0 {
-				t.Errorf("lease directories left after a failed start: %v", dirs)
+				t.Errorf("lease directories left after the stop: %v", dirs)
 			}
 		})
 	}
@@ -291,30 +341,31 @@ func TestRun_TheFailureDocumentsKeepTheirBytes(t *testing.T) {
 // A refused invocation exits 2 with its usage error before anything starts;
 // in text mode the error is the one line on stderr.
 func TestRun_RefusesAnInvocationBeforeAnythingStarts(t *testing.T) {
-	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
+	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"}, fixtureProject{id: "/lib", name: "lib"})
+	one := Selection{Selected: []string{"/app"}}
+	two := Selection{Selected: []string{"/app", "/lib"}}
 	cases := map[string]struct {
+		sel  Selection
 		args []string
 		want string
 	}{
-		"no project":         {nil, "compose takes exactly one project: putnami compose <project> [--port <n>] [--no-watch] [--ready-timeout <duration>]"},
-		"two projects":       {[]string{"app", "lib"}, "compose takes exactly one project"},
-		"unknown project":    {[]string{"nope"}, `compose: "nope" names no project of this workspace`},
-		"bad port":           {[]string{"app", "--port", "web"}, `--port "web" is not a TCP port`},
-		"bad ready timeout":  {[]string{"app", "--ready-timeout", "-5s"}, `--ready-timeout "-5s" is not a positive duration`},
-		"unknown flag":       {[]string{"app", "--watch"}, "unknown flag --watch for `putnami compose`"},
-		"flag without value": {[]string{"app", "--port"}, "flag --port requires a value"},
+		"bad port":            {one, []string{"--port", "web"}, `--port "web" is not a TCP port`},
+		"port of two members": {two, []string{"--port", "4100"}, "--port sets the port of one member"},
+		"bad ready timeout":   {one, []string{"--ready-timeout=-5s"}, `--ready-timeout "-5s" is not a positive duration`},
+		"bad watch":           {one, []string{"--watch=sometimes"}, `"sometimes" is not a boolean for --watch`},
+		"flag without value":  {one, []string{"--port"}, "flag --port requires a value"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(Request{Ctx: t.Context(), Workspace: fixture.ws, Args: tc.args, Executable: fixture.executable, Stdout: &stdout, Stderr: &stderr})
+			code := Run(Request{Ctx: t.Context(), Workspace: fixture.ws, Selection: tc.sel, Args: tc.args, Executable: fixture.executable, Stdout: &stdout, Stderr: &stderr})
 			if code != protocolcli.ExitUsage || stdout.Len() != 0 || !strings.HasPrefix(stderr.String(), "putnami: "+tc.want) {
 				t.Errorf("exit %d, stdout %q, stderr %q, want 2 and %q", code, stdout.String(), stderr.String(), tc.want)
 			}
 		})
 	}
 	var stdout, stderr bytes.Buffer
-	code := Run(Request{Ctx: t.Context(), Workspace: fixture.ws, Output: protocolcli.OutputJSON, Executable: fixture.executable, Stdout: &stdout, Stderr: &stderr})
+	code := Run(Request{Ctx: t.Context(), Workspace: fixture.ws, Selection: two, Args: []string{"--port", "1"}, Output: protocolcli.OutputJSON, Executable: fixture.executable, Stdout: &stdout, Stderr: &stderr})
 	var envelope protocolcli.ResultV2
 	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil || code != protocolcli.ExitUsage || envelope.Command != CommandPath ||
 		envelope.Error == nil || envelope.Error.Code != "usage" {
@@ -325,15 +376,39 @@ func TestRun_RefusesAnInvocationBeforeAnythingStarts(t *testing.T) {
 	}
 }
 
-// A target that stops on its own fails the run: in text mode the exit table
-// follows the start table, then the member's output tail and the error. The
-// members' serve logs reach stderr, as the core's compose rendered them:
-// stdout holds the tables alone.
-func TestRun_ATargetThatExitsFailsTheRunInText(t *testing.T) {
+// A selection whose projects are none of them serveable is refused before
+// anything starts, and names the projects it skipped.
+func TestRun_ASelectionWithNoServeableProjectIsRefused(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "members-are-the-selection-and-its-upstream",
+		"a-selection-with-no-serveable-project-is-refused")
+	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"}, fixtureProject{id: "/client", name: "client"})
+	var stdout, stderr bytes.Buffer
+	code := Run(Request{
+		Ctx: t.Context(), Workspace: fixture.ws, Executable: fixture.executable, Output: protocolcli.OutputJSON,
+		Selection: Selection{Serveable: []string{"/app"}, Selected: []string{"/client"}},
+		Stdout:    &stdout, Stderr: &stderr,
+	})
+	var envelope protocolcli.ResultV2
+	if err := json.Unmarshal(stdout.Bytes(), &envelope); err != nil || code != protocolcli.ExitFailure ||
+		!strings.Contains(stdout.String(), `"serve.nothing_to_serve"`) || !strings.Contains(stdout.String(), "not serveable: /client") {
+		t.Errorf("exit %d, envelope %s (%v)", code, stdout.String(), err)
+	}
+	if _, err := os.Stat(filepath.Join(fixture.root, "client", fakeCLIArgsFile)); err == nil {
+		t.Error("a refused selection started a serve run")
+	}
+}
+
+// A member that stops on its own after it was ready leaves the system
+// running: stderr reports it with its output tail, and the run exits 1 at the
+// stop since it is down. The members' serve logs reach stderr: stdout holds
+// the tables alone.
+func TestRun_AMemberThatExitsAfterReadyIsReportedAndTheRunExitsOne(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "a-failed-member-keeps-the-system-running",
+		"a-member-down-at-stop-exits-one")
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", mode: fixtureListenThenExit})
 	run := startCommand(t, fixture, "", "app", "--port", "0", "--no-watch")
 	table := run.line(t)
-	if !strings.HasPrefix(table, "  composition ") || !strings.HasSuffix(table, ": /app (isolation none)") {
+	if !strings.HasPrefix(table, "  system ") || !strings.HasSuffix(table, ": 1 member(s) (isolation none)") {
 		t.Fatalf("start table = %q", table)
 	}
 	member := run.line(t)
@@ -341,12 +416,20 @@ func TestRun_ATargetThatExitsFailsTheRunInText(t *testing.T) {
 	if code, _ := get(t, proxyURL+"/exit"); code != 200 {
 		t.Fatalf("GET /exit answered %d", code)
 	}
+	deadline := time.Now().Add(hangDetector)
+	for !strings.Contains(run.stderr.String(), "putnami: compose.member_exited: /app: ") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the member's exit was not reported:\n%s", run.stderr.String())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	run.cancel()
 	code, rest := run.wait(t)
 	if code != protocolcli.ExitFailure || len(rest) != 1 || !strings.HasSuffix(rest[0], "stopped: cleanup clean") {
 		t.Fatalf("exit %d with %q\nstderr:\n%s", code, rest, run.stderr.String())
 	}
 	stderr := run.stderr.String()
-	for _, want := range []string{"[/app:serve~generate] " + fakeCLIGenerated + "\n", "last output of /app:\n", "putnami: compose.member_exited: /app: "} {
+	for _, want := range []string{"[/app:serve~generate] " + fakeCLIGenerated + "\n", "last output of /app:\n", "putnami: serve.member_down: /app: down when the system stopped"} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr)
 		}

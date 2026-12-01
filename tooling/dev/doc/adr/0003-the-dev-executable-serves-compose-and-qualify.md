@@ -2,6 +2,9 @@
 
 - **Status**: accepted
 - **Date**: 2026-10-25
+- **Amended by**: [ADR 0005](0005-putnami-serve-starts-the-whole-system.md):
+  the `compose` command group is removed, and the executable supervises
+  `putnami serve` through `serve-up`
 - **Amended**: 2026-10-25, §2 and §4: the launch reader also reads the output
   flags `--verbose`, `--quiet` and `--no-color` from the job context, and each
   member's serve run takes them. Differences (a), (b) and (d) no longer hold:

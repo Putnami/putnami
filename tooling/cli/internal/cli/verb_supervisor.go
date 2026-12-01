@@ -111,6 +111,10 @@ func (a *App) runVerbSupervisor(
 		printCommandError(stderr, err)
 		return ExitUsage
 	}
+	if err := refuseMisplacedSelector(verb, parsed.RawJobArgs, flags); err != nil {
+		printCommandError(stderr, err)
+		return ExitUsage
+	}
 	engine.ApplyEnvOverrides(&parsed.Global, cfg)
 	commandParams := buildExtensionCommandParams(parsed, flags)
 
@@ -332,4 +336,50 @@ func projectIDs(projects []*workspace.Project) []string {
 	}
 	sort.Strings(ids)
 	return slices.Compact(ids)
+}
+
+// refuseMisplacedSelector refuses a word that a declared boolean flag of the
+// supervised invocation would take as its value when the word is no boolean.
+// The selector is promoted from the first word only, so `putnami serve --race
+// <project>` binds the project to --race and selects nothing, which serves
+// the whole workspace; a supervisor that reads its own flags from the params
+// would also read a reset or a watch the user never asked for. Words after
+// "--" belong to the jobs and are left alone.
+func refuseMisplacedSelector(verb string, rawArgs []string, flags map[string]extension.FlagDefinition) error {
+	shorts := shortAliasTargets(flags)
+	for i := 0; i < len(rawArgs); i++ {
+		arg := rawArgs[i]
+		if arg == "--" {
+			return nil
+		}
+		if !takesNextAsValue(rawArgs, i) {
+			continue
+		}
+		name := strings.TrimLeft(arg, "-")
+		if long, ok := shorts[name]; ok && !strings.HasPrefix(arg, "--") {
+			name = long
+		}
+		definition, declared := flags[name]
+		if !declared || definition.Type != "boolean" {
+			continue
+		}
+		word := rawArgs[i+1]
+		if isBooleanWord(word) {
+			i++
+			continue
+		}
+		return cmderr.Usagef("%q follows the switch %s, which takes no such value: write the project first, `putnami %s %s <flags>`, or select it with --projects",
+			word, arg, verb, word)
+	}
+	return nil
+}
+
+// isBooleanWord reports whether word is a value the job context's params read
+// as a boolean (job.Params.Bool).
+func isBooleanWord(word string) bool {
+	switch word {
+	case "true", "1", "yes", "on", "false", "0", "no", "off":
+		return true
+	}
+	return false
 }

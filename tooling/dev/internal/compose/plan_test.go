@@ -56,8 +56,8 @@ func TestPlanFor_ClosureIsTransitiveRunsWithInTopologicalOrder(t *testing.T) {
 		t.Errorf("target = %s, want /apps/web", plan.Target.Project.ID)
 	}
 	webMember, _ := plan.Member("/apps/web")
-	providers := make([]string, 0, len(webMember.runsWith))
-	for _, provider := range webMember.runsWith {
+	providers := make([]string, 0, len(webMember.upstream))
+	for _, provider := range webMember.upstream {
 		providers = append(providers, provider.Project.ID)
 	}
 	if !slices.Equal(providers, []string{"/apps/api", "/apps/auth"}) {
@@ -65,9 +65,9 @@ func TestPlanFor_ClosureIsTransitiveRunsWithInTopologicalOrder(t *testing.T) {
 	}
 }
 
-func TestPlanFor_RejectsLibraryImageUnknownAndCycle(t *testing.T) {
+func TestPlanFor_RefusesAnUnserveableTargetAndAnUnknownRunsWith(t *testing.T) {
 	spectest.Proves(t, "tooling/workload-qualification", "runs-with-closure-served-behind-stable-proxies",
-		"an-unserveable-member-is-refused-before-anything-starts")
+		"an-unknown-runs-with-is-refused-before-anything-starts")
 	cases := []struct {
 		name     string
 		projects func() []*Project
@@ -82,31 +82,11 @@ func TestPlanFor_RejectsLibraryImageUnknownAndCycle(t *testing.T) {
 			code: CodeNotServeable, member: "/lib",
 		},
 		{
-			name: "image dependency",
-			projects: func() []*Project {
-				return []*Project{
-					{ID: "/app", Name: "app", RunsWith: []string{"base"}},
-					{ID: "/base", Name: "base", Type: "image"},
-				}
-			},
-			code: CodeNotServeable, member: "/base",
-		},
-		{
 			name: "unknown member",
 			projects: func() []*Project {
 				return []*Project{{ID: "/app", Name: "app", RunsWith: []string{"@acme/missing"}}}
 			},
 			code: CodeUnknownMember, member: "/app",
-		},
-		{
-			name: "cycle",
-			projects: func() []*Project {
-				return []*Project{
-					{ID: "/a", Name: "a", RunsWith: []string{"b"}},
-					{ID: "/b", Name: "b", RunsWith: []string{"/a"}},
-				}
-			},
-			code: CodeCycle, member: "/a",
 		},
 		{
 			name: "serve disabled on the project",
@@ -135,6 +115,24 @@ func TestPlanFor_RejectsLibraryImageUnknownAndCycle(t *testing.T) {
 	ws.Config.Disable = &wsproto.DisableConfig{Jobs: []string{"serve"}}
 	if _, err := PlanFor(ws, app); composeError(t, err).Code != CodeServeDisabled {
 		t.Errorf("a workspace-level serve disable was not refused: %v", err)
+	}
+}
+
+func TestPlanFor_AnUpstreamProjectThatIsNotServeableIsNoMember(t *testing.T) {
+	spectest.Proves(t, "tooling/workload-qualification", "runs-with-closure-served-behind-stable-proxies",
+		"a-project-that-is-not-serveable-is-no-member")
+	app := &Project{ID: "/app", Name: "app", RunsWith: []string{"base"}}
+	base := &Project{ID: "/base", Name: "base", Type: "image"}
+	plan, err := PlanFor(planWorkspace(t, app, base), app)
+	if err != nil {
+		t.Fatalf("PlanFor: %v", err)
+	}
+	if got := plan.ProjectIDs(); !slices.Equal(got, []string{"/app"}) {
+		t.Errorf("members = %v, want the app alone", got)
+	}
+	appMember, _ := plan.Member("/app")
+	if len(appMember.notes) != 1 || !strings.Contains(appMember.notes[0], "runsWith /base is not serveable") {
+		t.Errorf("notes = %v, want the unserveable upstream named", appMember.notes)
 	}
 }
 
@@ -184,12 +182,10 @@ func TestPlanFor_ReadsDatabasesAndProviderServiceIDs(t *testing.T) {
 // serve run starts.
 func TestUp_AMemberRequestsTheServeVerb(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, "tooling/workload-qualification", "runs-with-closure-served-behind-stable-proxies",
-		"an-unserveable-member-is-refused-before-anything-starts")
 	upWith := func(fixture *compositionFixture, target *Project) (*Composition, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 		defer cancel()
-		return up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: target, ReadyTimeout: hangDetector}, fixture.deps(nil))
+		return up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(target), ReadyTimeout: hangDetector}, fixture.deps(nil))
 	}
 
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})

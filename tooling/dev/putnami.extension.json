@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/dev",
-  "cliContract": 15,
+  "cliContract": 33,
   "runtime": {
     "executable": "compiled/putnami-dev",
     "toolchains": {
@@ -134,33 +134,6 @@
         }
       }
     },
-    "compose": {
-      "description": "Serve a workload with the workloads it runs with.",
-      "default": "up",
-      "subcommands": {
-        "up": {
-          "description": "Serve the project with the transitive closure of its runsWith workloads, until interrupted.",
-          "command": "compose-up",
-          "interactive": true,
-          "positionals": [
-            {
-              "name": "project",
-              "required": true
-            }
-          ],
-          "examples": [
-            {
-              "command": "putnami compose @example/go-items-consumer",
-              "description": "Serve the consumer with the provider it runs with"
-            },
-            {
-              "command": "putnami compose /typescript/samples/06-database --port 0 --output=json",
-              "description": "Serve on an ephemeral port and print the start and exit documents"
-            }
-          ]
-        }
-      }
-    },
     "qualify": {
       "description": "Run a workload's derived smoke contract against a target and emit one verdict.",
       "default": "run",
@@ -264,33 +237,37 @@
         }
       ]
     },
-    "compose-up": {
+    "serve-up": {
       "activationFiles": [
         "putnami.extension.json"
       ],
-      "description": "Start the selected workload and the transitive closure of its runsWith projects in one invocation, each as a serve run of putnami. Every process binds an ephemeral port and answers behind a local reverse proxy whose URL stays stable across restarts; dependency URLs travel through the clients config block and databases declared in infra/requirements.json are provisioned per composition. Dependencies run production-mode without watch; the target watches by default. Stops every owned process, proxy and database on exit; the next invocation reaps what an ungraceful death left behind. --output=json or jsonl prints the start and exit documents as result envelopes.",
+      "description": "Supervise putnami serve: start the selected serveable projects and the closure of their upstream, the projects each runsWith names and the providers its generated clients are bound to, in waves, each as a serve run of putnami behind a local reverse proxy, until interrupted. The selected members watch, every member when nothing is selected; a member that fails leaves the others running, and the run exits 1 if a member is down when it stops. Databases declared in infra/requirements.json are kept per worktree. --output=json or jsonl prints the start and exit documents as result envelopes.",
       "traits": {
         "workload": "serve"
       },
       "flags": {
         "port": {
           "type": "number",
-          "description": "Proxy port of the target; default options.serve.port then 3000; 0 picks an ephemeral port."
+          "description": "Proxy port of the one selected project; default options.serve.port then 3000; 0 picks an ephemeral port. Refused with several selected projects."
         },
         "watch": {
           "type": "boolean",
           "default": true,
-          "description": "Watch the target; --no-watch runs it production-mode without watch, like its dependencies."
+          "description": "Watch the selected members, every member when nothing is selected; --no-watch runs every member production-mode without watch."
         },
         "ready-timeout": {
           "type": "string",
           "description": "Deadline for each member's typed ready event, as a Go duration; default 60s."
+        },
+        "reset-databases": {
+          "type": "boolean",
+          "description": "Drop and recreate the selected members' kept databases before they start; refused on a provided database server."
         }
       },
       "run": [
         {
           "id": "up",
-          "task": "compose-up"
+          "task": "serve-up"
         }
       ]
     },
@@ -298,14 +275,14 @@
       "activationFiles": [
         "putnami.extension.json"
       ],
-      "description": "Derive the smoke contract from the workload's route inventory, execute it against --target (local composes the workload with compose; a URL is any deployed environment), and print one verdict bound to the tested tree or to the deployed sha. Fails closed: unsupported, not_run, timed_out, canceled, target_unreachable, digest_mismatch and composition_failed are distinct from passed and exit 1; an invalid invocation exits 2.",
+      "description": "Derive the smoke contract from the workload's route inventory, execute it against --target (local composes the workload with its upstream, as putnami serve <project> does; a URL is any deployed environment), and print one verdict bound to the tested tree or to the deployed sha. Fails closed: unsupported, not_run, timed_out, canceled, target_unreachable, digest_mismatch and composition_failed are distinct from passed and exit 1; an invalid invocation exits 2.",
       "traits": {
         "workload": "once"
       },
       "flags": {
         "target": {
           "type": "string",
-          "description": "local composes the workload on this machine; an http(s) URL is a running deployment."
+          "description": "local composes the workload and its upstream on this machine; an http(s) URL is a running deployment."
         },
         "expect-sha": {
           "type": "string",
@@ -373,16 +350,21 @@
       "description": "Release one version line.",
       "timeoutMs": 600000
     },
-    "compose-up": {
+    "serve-up": {
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
-        "compose",
+        "serve",
         "up"
       ],
       "cwd": "{workspaceRoot}",
       "cache": false,
-      "description": "Serve a workload with the workloads it runs with.",
+      "declares": {
+        "effects": [
+          "process"
+        ]
+      },
+      "description": "Supervise putnami serve: start the system and keep it running.",
       "timeoutMs": -1
     },
     "qualify-run": {
@@ -425,6 +407,7 @@
       "description": "Run the project's dev server until interrupted.",
       "aliases": ["s"],
       "traits": {"requiresRunnable": true, "workload": "serve"},
+      "supervisor": "serve-up",
       "related": ["build", "run"]
     },
     {

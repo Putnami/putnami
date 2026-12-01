@@ -2,6 +2,10 @@
 
 - **Status**: accepted
 - **Date**: 2026-10-25
+- **Amended by**: [ADR 0005](../../../dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md)
+  of `@putnami/dev`: `putnami compose` is removed, `putnami serve` supervises
+  the members, and they start in waves rather than one after another (§5);
+  each member stays a serve run of the CLI
 - **Amended**: 2026-10-25, by
   [ADR 0079](0079-compose-and-qualify-move-to-putnami-dev.md): the packages and
   their goldens live in `@putnami/dev` (`tooling/dev/internal/compose` and

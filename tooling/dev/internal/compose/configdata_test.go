@@ -28,7 +28,10 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 	consumer := &Member{
 		Project:  &Project{ID: "/consumer", Name: "consumer"},
 		ProxyURL: "http://127.0.0.1:41002",
-		runsWith: []*Member{provider},
+		upstream: []*Member{provider},
+		// The consumer's generated client of service "catalog" is bound to
+		// the provider, beside the service id its own contract declares.
+		clientServices: map[*Member][]string{provider: {"catalog"}},
 		Databases: []DatabaseBinding{{
 			Datasource: "default",
 			Schema:     "app",
@@ -56,7 +59,7 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 	if err := json.Unmarshal(document, &decoded); err != nil {
 		t.Fatalf("CONFIG_DATA is not JSON: %v", err)
 	}
-	for _, key := range []string{"items", "go.acme.dev/provider"} {
+	for _, key := range []string{"items", "catalog", "go.acme.dev/provider"} {
 		if decoded.Clients.Services[key].URL != provider.ProxyURL {
 			t.Errorf("clients.services[%q].url = %q, want the provider proxy URL", key, decoded.Clients.Services[key].URL)
 		}
@@ -116,7 +119,7 @@ func TestConfigData_ServicesAndDatabasesNeverLeakIntoOutput(t *testing.T) {
 func TestConfigData_RefusesAnEnvironmentThatAlreadyCarriesConfigData(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
 	t.Setenv(ConfigDataEnv, `{"clients":{}}`)
-	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"]}, fixture.deps(nil))
+	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"])}, fixture.deps(nil))
 	if err == nil || composeError(t, err).Code != CodeConfigDataConflict {
 		t.Fatalf("Up with an inherited %s = %v, want compose.config_data_conflict", ConfigDataEnv, err)
 	}

@@ -38,14 +38,15 @@ func assertCarriesLaunchWarnings(t *testing.T, document string) {
 // refusal, the start and exit documents and a failure. putnami already wrote
 // them on stderr, so compose writes none of them there.
 func TestRun_EveryEnvelopeCarriesTheLaunchWarnings(t *testing.T) {
-	spectest.Proves(t, "tooling/workload-qualification", "compose-and-qualify-carry-their-launch-warnings",
+	spectest.Proves(t, "tooling/workload-qualification", "serve-and-qualify-carry-their-launch-warnings",
 		"every-envelope-carries-the-launch-warnings")
 
 	t.Run("usage refusal", func(t *testing.T) {
 		fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
 		var stdout, stderr bytes.Buffer
 		code := Run(Request{
-			Ctx: t.Context(), Workspace: fixture.ws, Args: []string{"missing"}, Output: protocolcli.OutputJSON,
+			Ctx: t.Context(), Workspace: fixture.ws, Selection: selectOne(fixture.projects["/app"]),
+			Args: []string{"--port", "web"}, Output: protocolcli.OutputJSON,
 			Executable: fixture.executable, Warnings: launchWarnings, Stdout: &stdout, Stderr: &stderr,
 		})
 		if code != protocolcli.ExitUsage {
@@ -79,6 +80,8 @@ func TestRun_EveryEnvelopeCarriesTheLaunchWarnings(t *testing.T) {
 		run := startRequest(t, fixture, Request{
 			Args: []string{"app", "--port", "0", "--no-watch"}, Output: protocolcli.OutputJSONL, Warnings: launchWarnings,
 		})
+		assertCarriesLaunchWarnings(t, run.line(t))
+		run.cancel()
 		code, documents := run.wait(t)
 		if code == 0 || len(documents) != 1 {
 			t.Fatalf("exit %d with documents %q\nstderr:\n%s", code, documents, run.stderr.String())

@@ -6,17 +6,18 @@
 //	putnami-dev version get [flags]             (putnami version get)
 //	putnami-dev version notes [flags]           (putnami version notes)
 //	putnami-dev version tag [flags]             (putnami version tag)
-//	putnami-dev compose up <project> [flags]    (putnami compose <project>)
+//	putnami-dev serve up [flags]                (putnami serve, its supervisor)
 //	putnami-dev qualify run <project> [flags]   (putnami qualify <project>)
 //
-// It answers the runtime handshake, serves the version, compose and qualify
-// commands, and refuses every other invocation. putnami launches each command
+// It answers the runtime handshake, serves the version and qualify commands,
+// supervises `putnami serve` (serve-up, the supervisor its serve verb names),
+// and refuses every other invocation. putnami launches each command
 // as an interactive subcommand in the workspace root and appends
 // --putnamiContext <file>; the command reads the output mode, --dry-run, the
 // output flags (--verbose, --quiet, --no-color), the workspace membership and
-// the warnings of putnami's workspace load from that job context. compose and
-// qualify start
-// each member of a composition as a serve run of the putnami executable that
+// the warnings of putnami's workspace load from that job context, and serve-up
+// the projects it supervises. serve-up and qualify start each member of a
+// composition as a serve run of the putnami executable that
 // launched them, which putnami names in PUTNAMI_CLI_EXECUTABLE. The
 // development verbs the manifest declares run in the language extensions,
 // never here.
@@ -74,10 +75,24 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case len(args) >= 2 && args[0] == "version" && slices.Contains([]string{"get", "notes", "tag"}, args[1]):
 		return runVersion(args[1], args[2:], contextFile, stdout, stderr)
-	case len(args) >= 2 && args[0] == "compose" && args[1] == "up":
+	case len(args) >= 2 && args[0] == "serve" && args[1] == "up":
 		return runWorkload(compose.CommandPath, args[2:], contextFile, stdout, stderr, func(launch workloadLaunch) int {
+			if launch.supervisor == nil {
+				return resultv2.EmitWithWarnings(stdout, stderr, launch.output, compose.CommandPath, "", nil,
+					errors.New("serve-up needs the supervisor launch of `putnami serve`, whose job context names the projects it serves; run `putnami serve`"),
+					launch.warnings)
+			}
 			return compose.Run(compose.Request{
 				Ctx: launch.ctx, Workspace: launch.workspace, Args: launch.args, Output: launch.output,
+				Selection: compose.Selection{
+					Serveable:      launch.supervisor.Serveable,
+					Selected:       launch.supervisor.Selected,
+					Excluded:       launch.supervisor.Excluded,
+					WholeWorkspace: launch.wholeWorkspace,
+				},
+				Profile:    launch.profile,
+				NoCache:    launch.noCache,
+				Flags:      launch.serveFlags,
 				Executable: launch.executable, Verbose: launch.verbose, Quiet: launch.quiet, NoColor: launch.noColor,
 				Warnings: launch.warnings, Stdout: stdout, Stderr: stderr,
 			})
@@ -91,7 +106,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			})
 		})
 	}
-	fmt.Fprintln(stderr, "putnami-dev: unknown invocation; this runtime answers the Putnami runtime handshake and the version get, notes and tag, compose up and qualify run commands")
+	fmt.Fprintln(stderr, "putnami-dev: unknown invocation; this runtime answers the Putnami runtime handshake and the version get, notes and tag, serve up and qualify run commands")
 	return 2
 }
 
@@ -99,7 +114,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // command. A composition starts its members' serve runs with it.
 const cliExecutableEnv = "PUTNAMI_CLI_EXECUTABLE"
 
-// workloadLaunch is what an interactive compose or qualify launch reads from
+// workloadLaunch is what an interactive serve-up or qualify launch reads from
 // putnami before the command runs.
 type workloadLaunch struct {
 	// ctx ends once the putnami process that launched the command is gone
@@ -122,9 +137,19 @@ type workloadLaunch struct {
 	workspace *compose.Workspace
 	// executable is the absolute path of the putnami executable.
 	executable string
+	// supervisor names the projects a supervisor launch supervises; nil on
+	// any other launch. wholeWorkspace reports that the invocation named no
+	// selector, and profile is the deployment profile putnami resolved.
+	supervisor     *job.Supervisor
+	wholeWorkspace bool
+	profile        string
+	noCache        bool
+	// serveFlags are serve-up's own flags as putnami resolved them into the
+	// job context's params.
+	serveFlags *compose.ServeFlags
 }
 
-// runWorkload reads a compose or qualify launch, then runs the command. It
+// runWorkload reads a serve-up or qualify launch, then runs the command. It
 // takes the host channel out of the environment first, so no serve run the
 // command starts inherits it. A launch that names no job context, no
 // workspace membership or no absolute putnami executable is refused before
@@ -143,12 +168,19 @@ func runWorkload(command string, args []string, contextFile string, stdout, stde
 		return protocolcli.ExitFailure
 	}
 	launch := workloadLaunch{
-		args:     args,
-		output:   protocolcli.OutputMode(launchContext.Params.String("output")),
-		verbose:  launchContext.Params.Bool("verbose", false),
-		quiet:    launchContext.Params.Bool("quiet", false),
-		noColor:  !launchContext.Params.Bool("color", true),
-		warnings: launchContext.WorkspaceWarnings,
+		args:           args,
+		output:         protocolcli.OutputMode(launchContext.Params.String("output")),
+		verbose:        launchContext.Params.Bool("verbose", false),
+		quiet:          launchContext.Params.Bool("quiet", false),
+		noColor:        !launchContext.Params.Bool("color", true),
+		warnings:       launchContext.WorkspaceWarnings,
+		supervisor:     launchContext.Supervisor,
+		wholeWorkspace: launchContext.Selection != nil && launchContext.Selection.Mode == job.SelectionModeAll,
+		profile:        launchContext.Params.String("profile"),
+		noCache:        launchContext.Params.Bool("no-cache", false),
+	}
+	if launch.supervisor != nil {
+		launch.serveFlags = serveFlagsOf(launchContext.Params)
 	}
 	launch.workspace, launch.executable, err = readWorkloadLaunch(command, launchContext)
 	if err != nil {
@@ -158,6 +190,29 @@ func runWorkload(command string, args []string, contextFile string, stdout, stde
 	defer stop()
 	launch.ctx = ctx
 	return run(launch)
+}
+
+// serveFlagsOf reads serve-up's own flags from the job context's params, which
+// putnami resolved with the framework's boolean vocabulary.
+func serveFlagsOf(params job.Params) *compose.ServeFlags {
+	flags := &compose.ServeFlags{}
+	if _, set := params["reset-databases"]; set {
+		reset := params.Bool("reset-databases", false)
+		flags.ResetDatabases = &reset
+	}
+	if _, set := params["watch"]; set {
+		watch := params.Bool("watch", true)
+		flags.Watch = &watch
+	}
+	if _, set := params["port"]; set {
+		port := params.String("port")
+		flags.Port = &port
+	}
+	if _, set := params["ready-timeout"]; set {
+		timeout := params.String("ready-timeout")
+		flags.ReadyTimeout = &timeout
+	}
+	return flags
 }
 
 // readWorkloadLaunch returns the workspace membership and the putnami

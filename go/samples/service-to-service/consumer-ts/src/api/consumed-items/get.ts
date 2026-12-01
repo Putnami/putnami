@@ -4,7 +4,7 @@ import { Optional } from '@putnami/runtime';
 
 // GET /consumed-items — the Go provider's catalog, read through the generated
 // client. No URL appears here: the binding (`clients.services.items`) supplies
-// it, and under `putnami compose` that is the provider's stable proxy URL.
+// it, and under `putnami serve` that is the provider's stable proxy URL.
 export const GET = endpoint()
   .query({ search: Optional(String) })
   .inject({ items: ItemsClient })

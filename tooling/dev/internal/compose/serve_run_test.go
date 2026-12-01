@@ -18,7 +18,7 @@ import (
 // run carries.
 const (
 	serveRunRequirement    = "each-member-is-an-ordinary-serve-run"
-	serveStreamRequirement = "compose-follows-each-serve-step-through-the-session-stream"
+	serveStreamRequirement = "each-serve-step-is-followed-through-the-session-stream"
 	serveOutputRequirement = "serve-run-output-reaches-stderr-only"
 	teardownRequirement    = "the-lease-and-the-teardown-cover-every-serve-run"
 )
@@ -42,8 +42,8 @@ func TestUp_EachMemberIsAnOrdinaryServeRun(t *testing.T) {
 	comp, err := up(ctx, Options{
 		Workspace:    fixture.ws,
 		Executable:   fixture.executable,
-		Target:       fixture.projects["/app"],
-		WatchTarget:  true,
+		Selection:    selectOne(fixture.projects["/app"]),
+		Watch:        true,
 		ReadyTimeout: hangDetector,
 		NoColor:      true,
 	}, fixture.deps(nil))
@@ -99,7 +99,7 @@ func TestClose_StopsMembersInReverseStartOrder(t *testing.T) {
 	)
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: hangDetector}, fixture.deps(nil))
+	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: hangDetector}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestUp_AServeRunThatFailsBeforeItsServeStepIsPrepareFailed(t *testing.T) {
 			defer cancel()
 			_, err := up(ctx, Options{
 				Workspace: fixture.ws, Executable: fixture.executable,
-				Target: fixture.projects["/app"],
+				Selection: selectOne(fixture.projects["/app"]),
 				// Far longer than the hang detector: only the failure can end the
 				// wait in time.
 				ReadyTimeout: 10 * hangDetector,
@@ -165,7 +165,7 @@ func TestUp_AStrayLineOfTheServeRunJoinsItsOutput(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", mode: fixtureExitEarly, cli: fakeCLIStrayLine})
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	_, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: 10 * hangDetector}, fixture.deps(nil))
+	_, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: 10 * hangDetector}, fixture.deps(nil))
 	composeErr := composeError(t, err)
 	if composeErr.Code != CodeMemberExited || composeErr.Message != "the serve step exited before its ready event (failed, exit code 3)" {
 		t.Fatalf("error = %v, want the serve step's exit", err)
@@ -184,7 +184,7 @@ func TestUp_TheReadyTimeoutCountsFromTheServeStepStart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
 	readyTimeout := fakeCLISlowPrepareDelay * 2 / 3
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: readyTimeout}, fixture.deps(nil))
+	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: readyTimeout}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up with a %s preparation and a %s ready timeout: %v", fakeCLISlowPrepareDelay, readyTimeout, err)
 	}
@@ -204,7 +204,7 @@ func TestUp_AWatchedTargetFollowsItsServeStepAcrossARestart(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", cli: fakeCLIRestart})
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], WatchTarget: true, ReadyTimeout: hangDetector}, fixture.deps(nil))
+	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), Watch: true, ReadyTimeout: hangDetector}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}
@@ -232,20 +232,32 @@ func TestUp_AWatchedTargetFollowsItsServeStepAcrossARestart(t *testing.T) {
 // A watched target's serve run that ends after it replaced its serve step
 // reports its own exit: the replaced step's cancellation is the run's doing,
 // and the step that replaced it never reported an end.
-func TestWait_AWatchedTargetReportsHowItsServeRunEnded(t *testing.T) {
+func TestUp_AWatchedMemberReportsHowItsServeRunEnded(t *testing.T) {
 	spectest.Proves(t, "tooling/workload-qualification", serveStreamRequirement,
 		"a-member-reports-how-its-serve-last-ended")
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", cli: fakeCLIRestartThenEnd})
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], WatchTarget: true, ReadyTimeout: hangDetector}, fixture.deps(nil))
+	downs := make(chan *Error, 4)
+	comp, err := up(ctx, Options{
+		Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), Watch: true,
+		ReadyTimeout: hangDetector, MemberDown: func(err *Error) { downs <- err },
+	}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}
 	defer comp.Close(context.Background())
-	composeErr := composeError(t, comp.Wait(ctx))
-	if want := "the target's serve step exited (serve run ended, exit code 1)"; composeErr.Code != CodeMemberExited || composeErr.Message != want {
-		t.Errorf("Wait = %v, want compose.member_exited with %q", composeErr, want)
+	var composeErr *Error
+	select {
+	case composeErr = <-downs:
+	case <-ctx.Done():
+		t.Fatal("the member's end was not reported")
+	}
+	if want := "its serve run ended (serve run ended, exit code 1)"; composeErr.Code != CodeMemberExited || composeErr.Member != "/app" || composeErr.Message != want {
+		t.Errorf("down = %v, want compose.member_exited with %q", composeErr, want)
+	}
+	if down := comp.Down(); !slices.Equal(down, []string{"/app"}) {
+		t.Errorf("Down = %v, want /app", down)
 	}
 	if groups := fixture.serveGroups(t, "/app"); len(groups) != 2 {
 		t.Errorf("serve steps = %v, want the replaced one and its replacement", groups)
@@ -262,7 +274,7 @@ func TestUp_AServeRunDoesNotInheritTheInteractiveMarker(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app"})
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: hangDetector}, fixture.deps(nil))
+	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: hangDetector}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}
@@ -341,7 +353,7 @@ func TestCompositionHolderUntilKilled(t *testing.T) {
 		t.Skip("child-only helper; driven by TestReapOrphans_StopsTheServeRunAndTheServeStepOfAKilledComposition")
 	}
 	fixture := newCompositionFixtureAt(t, root, fixtureProject{id: "/app", name: "app"})
-	comp, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: hangDetector}, fixture.deps(nil))
+	comp, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: hangDetector}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}

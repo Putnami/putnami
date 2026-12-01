@@ -142,3 +142,39 @@ func TestRunVerbSupervisor_DryRunReadsOnlyTheSupervisorsFlags(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q; want the dry run refused", code, stderr.String())
 	}
 }
+
+// A project written after a boolean flag is bound to the flag, so the
+// selection would be the whole workspace: the supervised invocation refuses
+// it before the supervisor starts. A boolean word stays the flag's value, a
+// flag that takes a value keeps its word, and words after "--" are the jobs'.
+func TestRefuseMisplacedSelectorNamesTheProjectFirst(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-bare-verb-runs-its-supervisor", "refusals-come-before-the-supervisor")
+	t.Parallel()
+	flags := map[string]extension.FlagDefinition{
+		"kill-port":       {Type: "boolean"},
+		"reset-databases": {Type: "boolean"},
+		"race":            {Type: "boolean", Short: "r"},
+		"entrypoint":      {Type: "string"},
+		"port":            {Type: "number"},
+	}
+	for _, args := range [][]string{
+		{"--kill-port", "@example/06-database"},
+		{"--reset-databases", "--race", "/typescript/samples/06-database"},
+		{"-r", "/app"},
+	} {
+		err := refuseMisplacedSelector("serve", args, flags)
+		if err == nil || !strings.Contains(err.Error(), "putnami serve "+args[len(args)-1]+" <flags>") {
+			t.Errorf("refuseMisplacedSelector(%q) = %v, want the project named first", args, err)
+		}
+	}
+	for _, args := range [][]string{
+		{"--race", "false", "--reset-databases", "0"},
+		{"--entrypoint", "./cmd/api", "--port", "4100"},
+		{"--race", "--", "/app", "foo"},
+		{"--no-race", "--reset-databases=true"},
+	} {
+		if err := refuseMisplacedSelector("serve", args, flags); err != nil {
+			t.Errorf("refuseMisplacedSelector(%q) = %v, want nothing refused", args, err)
+		}
+	}
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "tooling/local-system",
+  "outcomes": [
+    "A developer starts the whole system, or the projects they select and everything they call, with one command: putnami serve",
+    "A project joins a system through its own files: its tags, its runsWith and the generated clients it depends on, never a central list",
+    "A member that fails leaves the rest of the system running, and a watched member comes back on the next change to its files",
+    "A member's databases survive a restart of the system in the same worktree, until the developer asks for fresh ones"
+  ],
+  "nonGoals": [
+    "Stable member addresses, derived ports, names and the front proxy, which ADR 0005 §7 settles for a later unit",
+    "Starting an excluded project on its address with the system's configuration",
+    "Serving the impacted projects: a running system is not a diff"
+  ],
+  "requirements": [
+    {
+      "id": "serve-hands-the-invocation-to-serve-up",
+      "text": [
+        "The @putnami/dev manifest names serve-up as the supervisor of its serve verb and claims CLI contract 33. serve-up declares the serve workload and the flags port, watch, ready-timeout and reset-databases; its task runs the dev executable in the workspace root, uncached and without a deadline.",
+        "The manifest declares no compose command group, and the core's refusal of putnami compose names putnami serve <project>."
+      ]
+    },
+    {
+      "id": "members-are-the-selection-and-its-upstream",
+      "text": [
+        "serve-up reads the serveable, selected and excluded projects from the job context's supervisor object. The members are the selected serveable projects and the closure of their upstream within the serveable set, minus the excluded projects.",
+        "A selected project that is not serveable is skipped and listed in the start document; a selection with no serveable project is serve.nothing_to_serve, refused before anything starts."
+      ]
+    },
+    {
+      "id": "upstream-is-runs-with-and-bound-providers",
+      "text": [
+        "A member's upstream is the transitive closure, through members only, of the projects its runsWith names and of the bound provider the job context names for each generated client among its direct dependencies, without its module-graph dependencies.",
+        "A dependant receives each upstream member's URL under the service id of the client that binds it, under the provider's client-contract service id, and under its project name.",
+        "A client bound to no provider adds nothing, and the member's notes name it."
+      ]
+    },
+    {
+      "id": "members-start-in-waves",
+      "text": [
+        "A member starts once every member upstream of it is ready or has failed; members that form a cycle start in the same wave.",
+        "A wave prepares at most as many members at once as the machine has CPUs."
+      ]
+    },
+    {
+      "id": "the-selected-members-watch",
+      "text": [
+        "Every member watches when the invocation selects the whole workspace, and only the selected members otherwise; the members the closure adds run production-mode without watch.",
+        "--no-watch turns watch off for every member."
+      ]
+    },
+    {
+      "id": "per-project-flags-reach-the-selected-members",
+      "text": [
+        "The serve verb's per-project flags the invocation carries, such as --inspect, --race, --args and --entrypoint, reach the member runs of the selected projects, and the deployment profile reaches every member run as --profile.",
+        "--port with one selected project is that member's proxy port; with several it is a usage error. --ready-timeout bounds each member's ready event, 60s by default."
+      ]
+    },
+    {
+      "id": "a-failed-member-keeps-the-system-running",
+      "text": [
+        "A member that fails, before or after it was ready, is reported with its code, phase and last lines, its proxy answers 503 with the readiness envelope, and the other members keep running.",
+        "A watched member keeps its serve run, so the next change to its files restarts it; an unwatched one stays down.",
+        "The run exits 1 when it stops if a member was down at that moment."
+      ]
+    },
+    {
+      "id": "databases-are-kept-per-worktree",
+      "text": [
+        "On a provider that isolates, putnami serve names a member datasource's database serve_<worktree>_<slug>_<datasource>_<hash>, with the first 8 hex digits of the SHA-256 of the worktree root and of the project id and datasource, cut before _<hash> past 63 bytes.",
+        "It creates a missing database and drops none at its stop or at a reap.",
+        "--reset-databases drops and recreates the selected members' databases before they start, and is refused on a provided server, whose database members share."
+      ]
+    }
+  ],
+  "decisions": [
+    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md",
+    "protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md"
+  ]
+}

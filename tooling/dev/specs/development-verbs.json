@@ -9,14 +9,14 @@
   ],
   "nonGoals": [
     "Running a verb: the language extensions declare and run the jobs of every development verb",
-    "Serving a development verb: the runtime answers the handshake and serves the version commands, never a verb"
+    "Running a development verb's jobs: the runtime answers the handshake, serves the version and qualify commands, and supervises serve, whose member runs plan the language extensions' serve steps"
   ],
   "requirements": [
     {
       "id": "eleven-ordered-verbs",
       "text": [
         "The manifest declares build, test, lint, serve, run, format, package, publish, deploy, generate and validate in that order, each with the description, aliases and related commands help shows for it.",
-        "It declares no provider, hook or agent content, and no command, command group or task beyond the version, compose and qualify commands, claims CLI contract 15 and passes the strict validation of the package-time gate."
+        "It declares no provider, hook or agent content, and no command, command group or task beyond the version and qualify commands and serve-up, the supervisor its serve verb names, claims CLI contract 33 and passes the strict validation of the package-time gate."
       ]
     },
     {
@@ -38,7 +38,7 @@
       "id": "handshake-only-runtime",
       "text": [
         "The executable answers the runtime handshake with the extension's name, its stamped version, its platform and the contracts it was built against.",
-        "It refuses every invocation other than the handshake, the version commands and the compose up and qualify run commands with exit status 2 and nothing on standard output, and a handshake it cannot write exits 1."
+        "It refuses every invocation other than the handshake, the version commands and the serve up and qualify run commands with exit status 2 and nothing on standard output, and a handshake it cannot write exits 1."
       ]
     }
   ],
@@ -46,6 +46,7 @@
     "tooling/dev/doc/adr/0001-the-dev-extension-declares-the-development-verbs.md",
     "tooling/cli/doc/adr/0067-putnami-dev-declares-the-development-verbs.md",
     "tooling/cli/doc/adr/0066-an-extension-installs-and-loads-its-extension-dependencies.md",
-    "tooling/cli/doc/adr/0073-the-core-declares-no-development-verb.md"
+    "tooling/cli/doc/adr/0073-the-core-declares-no-development-verb.md",
+    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md"
   ]
 }

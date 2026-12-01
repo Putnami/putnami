@@ -22,7 +22,7 @@ const (
 	CodeNotServeable       = "compose.not_serveable"
 	CodeServeDisabled      = "compose.serve_disabled"
 	CodeUnknownMember      = "compose.unknown_member"
-	CodeCycle              = "compose.cycle"
+	CodeNothingToServe     = "serve.nothing_to_serve"
 	CodeInvalidRequirement = "compose.invalid_requirements"
 	CodeConfigDataConflict = "compose.config_data_conflict"
 	CodePrepareFailed      = "compose.prepare_failed"
@@ -30,8 +30,10 @@ const (
 	CodeProxyFailed        = "compose.proxy_failed"
 	CodeStartFailed        = "compose.start_failed"
 	CodeMemberExited       = "compose.member_exited"
+	CodeMemberDown         = "serve.member_down"
 	CodeReadyTimeout       = "compose.ready_timeout"
 	CodeLeaseFailed        = "compose.lease_failed"
+	CodeResetRefused       = "serve.reset_refused"
 )
 
 // maxDetailLines bounds the workload output an Error carries.

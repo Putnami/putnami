@@ -2,7 +2,7 @@
 // through the real CLI on a workspace with no index: each one reports the load
 // warning on stderr and in its result envelope's workspaceWarnings. A command
 // that runs jobs does the same on a workspace that loads with a warning, and
-// so do compose and qualify, which run in @putnami/dev, built from
+// so do serve and qualify, which run in @putnami/dev, built from
 // tooling/dev, and read the warnings of their launch from the job context.
 // These tests swap the process streams and the working directory, so they run
 // in their own test binary.

@@ -16,15 +16,18 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// workloadFeature names the feature compose and qualify prove.
-const workloadFeature = "tooling/workload-qualification"
+// workloadFeature names the feature serve-up and qualify prove, and
+// systemFeature the one serve-up proves alone.
+const (
+	workloadFeature = "tooling/workload-qualification"
+	systemFeature   = "tooling/local-system"
+)
 
-// workloadCommands are the manifest's compose and qualify commands and tasks,
-// sorted: one for each group's only subcommand.
-var workloadCommands = []string{"compose-up", "qualify-run"}
+// workloadCommands are the manifest's serve-up and qualify commands and
+// tasks, sorted.
+var workloadCommands = []string{"qualify-run", "serve-up"}
 
-// workloadGroup is what the manifest declares for one of the compose and
-// qualify groups.
+// workloadGroup is what the manifest declares for the qualify group.
 type workloadGroup struct {
 	group, sub, command string
 	args                []string
@@ -33,11 +36,6 @@ type workloadGroup struct {
 }
 
 var workloadGroups = []workloadGroup{
-	{
-		group: "compose", sub: "up", command: "compose-up", args: []string{"compose", "up"},
-		workload: extension.WorkloadServe,
-		flags:    map[string]string{"port": "number", "watch": "boolean", "ready-timeout": "string"},
-	},
 	{
 		group: "qualify", sub: "run", command: "qualify-run", args: []string{"qualify", "run"},
 		workload: extension.WorkloadOnce,
@@ -48,18 +46,52 @@ var workloadGroups = []workloadGroup{
 	},
 }
 
-// TestTheManifestDeclaresTheComposeAndQualifyGroups pins how putnami reaches
-// compose and qualify: each group defaults to its only subcommand, which is
-// interactive and takes the project as a required positional, so
-// `putnami compose <project>` and `putnami qualify <project>` run it. Each
-// runs the executable with its own arguments in the workspace root, uncached
-// and without a deadline. compose-up declares the serve workload, which makes
-// --watch its own flag and keeps it out of every portable or committed run;
-// qualify-run declares the once workload.
-func TestTheManifestDeclaresTheComposeAndQualifyGroups(t *testing.T) {
+// TestTheManifestDeclaresServeUpAndTheQualifyGroup pins how putnami reaches
+// serve-up and qualify. The qualify group defaults to its only subcommand,
+// which is interactive and takes the project as a required positional, so
+// `putnami qualify <project>` runs it; the serve verb names serve-up as its
+// supervisor, and the manifest declares no compose group. Each command runs
+// the executable with its own arguments in the workspace root, uncached and
+// without a deadline. serve-up declares the serve workload, which keeps it out
+// of every portable or committed run; qualify-run declares the once workload.
+func TestTheManifestDeclaresServeUpAndTheQualifyGroup(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, workloadFeature, "the-dev-extension-runs-compose-and-qualify", "the-manifest-declares-the-compose-and-qualify-groups")
+	spectest.Proves(t, workloadFeature, "the-dev-extension-supervises-serve-and-runs-qualify", "the-manifest-declares-serve-up-and-the-qualify-group")
+	spectest.Proves(t, systemFeature, "serve-hands-the-invocation-to-serve-up", "the-serve-verb-names-serve-up-at-contract-33")
+	spectest.Proves(t, systemFeature, "serve-hands-the-invocation-to-serve-up", "the-manifest-declares-no-compose-group")
 	manifest := readManifest(t)
+	if _, declared := manifest.CommandGroups["compose"]; declared {
+		t.Error("the manifest still declares the compose group")
+	}
+	var supervisor string
+	for _, verb := range manifest.Verbs {
+		if verb.Name == "serve" {
+			supervisor = verb.Supervisor
+		}
+	}
+	if supervisor != "serve-up" || !extension.DeclaresVerbSupervisor(manifest) || manifest.CLIContract != protocolcli.VerbSupervisorContract {
+		t.Errorf("serve supervisor %q at contract %d, want serve-up at %d", supervisor, manifest.CLIContract, protocolcli.VerbSupervisorContract)
+	}
+	serveUp := manifest.Commands["serve-up"]
+	if len(serveUp.Run) != 1 || serveUp.Run[0].Task != "serve-up" || serveUp.Traits == nil ||
+		*serveUp.Traits != (extension.CommandTraits{Workload: extension.WorkloadServe}) {
+		t.Errorf("serve-up = %+v, want the serve workload running its task", serveUp)
+	}
+	flags := make(map[string]string, len(serveUp.Flags))
+	for name, flag := range serveUp.Flags {
+		flags[name] = flag.Type
+	}
+	if want := map[string]string{"port": "number", "watch": "boolean", "ready-timeout": "string", "reset-databases": "boolean"}; !maps.Equal(flags, want) {
+		t.Errorf("serve-up flags %v, want %v", flags, want)
+	}
+	if watch := serveUp.Flags["watch"]; watch.Default != true {
+		t.Errorf("serve-up watch default %v, want true: the selected members watch unless --no-watch", watch.Default)
+	}
+	task := manifest.Tasks["serve-up"]
+	if task.Kind != "command" || task.Command != "{extensionRuntime}" || task.Cwd != "{workspaceRoot}" ||
+		!slices.Equal(task.Args, []string{"serve", "up"}) || task.Cache == nil || task.Cache.IsEnabled() || task.TimeoutMs != -1 {
+		t.Errorf("task serve-up = %+v, want the uncached runtime with serve up in the workspace root, without a deadline", task)
+	}
 	for _, want := range workloadGroups {
 		group, declared := manifest.CommandGroups[want.group]
 		if !declared || group.Default != want.sub {
@@ -104,25 +136,26 @@ func TestTheManifestDeclaresTheComposeAndQualifyGroups(t *testing.T) {
 			t.Errorf("task %s timeoutMs %v, want -1: the command runs until interrupted or its verdict", want.command, task.TimeoutMs)
 		}
 	}
-	if watch := manifest.Commands["compose-up"].Flags["watch"]; watch.Default != true {
-		t.Errorf("compose-up watch default %v, want true: the target watches unless --no-watch", watch.Default)
-	}
 }
 
-// TestRunDispatchesTheComposeAndQualifyCommands pins that the executable
-// serves `compose up` and `qualify run` from the job context putnami appends,
-// and refuses a launch it cannot run before anything starts: one without a
-// job context, one whose context carries no workspace membership, and one
-// without the absolute putnami executable the members' serve runs start.
-func TestRunDispatchesTheComposeAndQualifyCommands(t *testing.T) {
+// TestRunDispatchesServeUpAndQualifyRun pins that the executable serves
+// `serve up` and `qualify run` from the job context putnami appends, and
+// refuses a launch it cannot run before anything starts: one without a job
+// context, one whose context carries no workspace membership, one without the
+// absolute putnami executable the members' serve runs start, and a serve-up
+// launch whose context names no supervisor sets.
+func TestRunDispatchesServeUpAndQualifyRun(t *testing.T) {
 	t.Setenv(wire.SocketEnv, "")
 	t.Setenv(wire.TokenEnv, "")
-	spectest.Proves(t, workloadFeature, "the-dev-executable-reads-its-launch-from-the-job-context", "the-executable-dispatches-the-compose-and-qualify-commands")
+	spectest.Proves(t, workloadFeature, "the-dev-executable-reads-its-launch-from-the-job-context", "the-executable-dispatches-serve-up-and-qualify-run")
+	spectest.Proves(t, systemFeature, "serve-hands-the-invocation-to-serve-up", "the-executable-dispatches-serve-up")
 	root := t.TempDir()
 	member := `"workspaceRoot":` + quote(t, root) + `,"workspaceProjects":[{"id":"/app","name":"app","path":"app","type":"application"}]`
+	supervised := `,"supervisor":{"verb":"serve","serveable":["/app"],"selected":["/app"],"excluded":[]}`
 	noMembership := writeJobContext(t, `{}`)
-	text := writeLaunchContext(t, `{`+member+`,"params":{}}`)
-	structured := writeLaunchContext(t, `{`+member+`,"params":{"output":"json"}}`)
+	text := writeLaunchContext(t, `{`+member+supervised+`,"params":{}}`)
+	unsupervised := writeLaunchContext(t, `{`+member+`,"params":{"output":"json"}}`)
+	structured := writeLaunchContext(t, `{`+member+supervised+`,"params":{"output":"json"}}`)
 	executable := filepath.Join(root, "bin", "putnami")
 
 	for _, tc := range []struct {
@@ -133,18 +166,20 @@ func TestRunDispatchesTheComposeAndQualifyCommands(t *testing.T) {
 		stderr     string
 		envelope   bool
 	}{
-		{"compose without a job context", []string{"compose", "up", "app"}, executable, 1,
-			"putnami: compose needs the job context of an interactive launch by putnami; run `putnami compose <project>`\n", false},
+		{"serve without a job context", []string{"serve", "up"}, executable, 1,
+			"putnami: serve needs the job context of an interactive launch by putnami; run `putnami serve <project>`\n", false},
 		{"qualify without a job context", []string{"qualify", "run", "app"}, executable, 1,
 			"putnami: qualify needs the job context of an interactive launch by putnami; run `putnami qualify <project>`\n", false},
-		{"compose without membership", []string{"compose", "up", "app", "--putnamiContext", noMembership}, executable, 1,
-			"putnami: compose: the job context carries no workspace membership; run `putnami compose <project>` in a workspace\n", false},
-		{"compose without the executable", []string{"compose", "up", "app", "--putnamiContext", text}, "", 1,
-			"putnami: compose: PUTNAMI_CLI_EXECUTABLE names no absolute putnami executable to start the serve runs with; run `putnami compose <project>`\n", false},
+		{"serve without membership", []string{"serve", "up", "--putnamiContext", noMembership}, executable, 1,
+			"putnami: serve: the job context carries no workspace membership; run `putnami serve <project>` in a workspace\n", false},
+		{"serve without the executable", []string{"serve", "up", "--putnamiContext", text}, "", 1,
+			"putnami: serve: PUTNAMI_CLI_EXECUTABLE names no absolute putnami executable to start the serve runs with; run `putnami serve <project>`\n", false},
+		{"serve without the supervisor sets", []string{"serve", "up", "--putnamiContext", unsupervised}, executable, 1,
+			"putnami: serve-up needs the supervisor launch of `putnami serve`, whose job context names the projects it serves; run `putnami serve`\n", true},
 		{"qualify with a relative executable", []string{"qualify", "run", "app", "--putnamiContext", structured}, "putnami", 1,
 			"putnami: qualify: PUTNAMI_CLI_EXECUTABLE names no absolute putnami executable to start the serve runs with; run `putnami qualify <project>`\n", true},
-		{"compose reaches its own usage", []string{"compose", "up", "--putnamiContext", text}, executable, 2,
-			"putnami: compose takes exactly one project: putnami compose <project> [--port <n>] [--no-watch] [--ready-timeout <duration>]\n", false},
+		{"serve reaches its own usage", []string{"serve", "up", "--port", "web", "--putnamiContext", text}, executable, 2,
+			"putnami: --port \"web\" is not a TCP port (0-65535; 0 picks an ephemeral port)\n", false},
 		{"qualify reaches its own usage", []string{"qualify", "run", "--putnamiContext", structured}, executable, 2,
 			"putnami: qualify takes exactly one project: putnami qualify <project> --target <local|url>\n", true},
 	} {
@@ -171,6 +206,47 @@ func TestRunDispatchesTheComposeAndQualifyCommands(t *testing.T) {
 				t.Errorf("envelope %+v, want the failure of %s", envelope, tc.args[0])
 			}
 		})
+	}
+}
+
+// TestRunWorkloadReadsTheSupervisorLaunch pins that a serve-up launch takes
+// the supervisor sets, the deployment profile and whether the invocation
+// selected the whole workspace from the job context.
+func TestRunWorkloadReadsTheSupervisorLaunch(t *testing.T) {
+	t.Setenv(wire.SocketEnv, "")
+	t.Setenv(wire.TokenEnv, "")
+	spectest.Proves(t, systemFeature, "members-are-the-selection-and-its-upstream", "the-members-are-the-selected-serveable-projects-and-their-upstream")
+	root := t.TempDir()
+	t.Setenv(cliExecutableEnv, filepath.Join(root, "bin", "putnami"))
+	contextFile := writeLaunchContext(t, `{"workspaceRoot":`+quote(t, root)+`,`+
+		`"workspaceProjects":[{"id":"/app","name":"app","path":"app","type":"application","dependencies":["/client"]},`+
+		`{"id":"/client","name":"client","path":"client","type":"library","boundProvider":"/app"}],`+
+		`"selection":{"mode":"all","scoped":false,"projects":["/app"]},`+
+		`"supervisor":{"verb":"serve","serveable":["/app"],"selected":["/app"],"excluded":["/other"]},`+
+		`"params":{"profile":"staging","reset-databases":"0","watch":false,"port":4100}}`)
+	var launched workloadLaunch
+	var stdout, stderr bytes.Buffer
+	if code := runWorkload("serve", nil, contextFile, &stdout, &stderr, func(launch workloadLaunch) int {
+		launched = launch
+		return 0
+	}); code != 0 {
+		t.Fatalf("exit %d; stderr %q", code, stderr.String())
+	}
+	if launched.supervisor == nil || !slices.Equal(launched.supervisor.Selected, []string{"/app"}) ||
+		!slices.Equal(launched.supervisor.Excluded, []string{"/other"}) || !launched.wholeWorkspace || launched.profile != "staging" {
+		t.Errorf("launch = %+v (supervisor %+v)", launched, launched.supervisor)
+	}
+	// serve-up's own flags are read from the params putnami resolved, with
+	// the framework's boolean vocabulary: "0" is false.
+	flags := launched.serveFlags
+	if flags == nil || flags.ResetDatabases == nil || *flags.ResetDatabases || flags.Watch == nil || *flags.Watch ||
+		flags.Port == nil || *flags.Port != "4100" || flags.ReadyTimeout != nil {
+		t.Errorf("serve flags = %+v, want reset false, watch false, port 4100 and no ready timeout", flags)
+	}
+	client := launched.workspace.ProjectByID("/client")
+	app := launched.workspace.ProjectByID("/app")
+	if client == nil || client.BoundProvider != "/app" || app == nil || !slices.Equal(app.Dependencies, []string{"/client"}) {
+		t.Errorf("workspace projects = %+v, %+v; want the dependencies and the bound provider", app, client)
 	}
 }
 
@@ -221,7 +297,7 @@ func TestRunWorkloadReadsTheOutputFlagsFromTheJobContext(t *testing.T) {
 			contextFile := writeLaunchContext(t, `{`+member+`,"params":`+tc.params+`}`)
 			var launched workloadLaunch
 			var stdout, stderr bytes.Buffer
-			code := runWorkload("compose", []string{"app"}, contextFile, &stdout, &stderr, func(launch workloadLaunch) int {
+			code := runWorkload("serve", nil, contextFile, &stdout, &stderr, func(launch workloadLaunch) int {
 				launched = launch
 				return 0
 			})
@@ -244,7 +320,7 @@ func TestRunWorkloadReadsTheOutputFlagsFromTheJobContext(t *testing.T) {
 func TestRunWorkloadReadsTheWarningsFromTheJobContext(t *testing.T) {
 	t.Setenv(wire.SocketEnv, "")
 	t.Setenv(wire.TokenEnv, "")
-	spectest.Proves(t, workloadFeature, "compose-and-qualify-carry-their-launch-warnings", "the-executable-reads-the-warnings-from-the-job-context")
+	spectest.Proves(t, workloadFeature, "serve-and-qualify-carry-their-launch-warnings", "the-executable-reads-the-warnings-from-the-job-context")
 	root := t.TempDir()
 	member := `"workspaceRoot":` + quote(t, root) + `,"workspaceProjects":[{"id":"/app","name":"app","path":"app","type":"application"}]`
 	warnings := []protocolcli.WorkspaceWarning{
@@ -257,6 +333,7 @@ func TestRunWorkloadReadsTheWarningsFromTheJobContext(t *testing.T) {
 	}
 	warned := writeLaunchContext(t, `{`+member+`,"params":{"output":"json"},"workspaceWarnings":`+string(encoded)+`}`)
 	clean := writeLaunchContext(t, `{`+member+`,"params":{"output":"json"}}`)
+	warnedServe := writeLaunchContext(t, `{`+member+`,"supervisor":{"verb":"serve","serveable":["/app"],"selected":["/app"],"excluded":[]},"params":{"output":"json"},"workspaceWarnings":`+string(encoded)+`}`)
 
 	t.Run("launch", func(t *testing.T) {
 		t.Setenv(cliExecutableEnv, filepath.Join(root, "bin", "putnami"))
@@ -282,7 +359,7 @@ func TestRunWorkloadReadsTheWarningsFromTheJobContext(t *testing.T) {
 		executable string
 		code       int
 	}{
-		{"compose usage", []string{"compose", "up", "--putnamiContext", warned}, filepath.Join(root, "bin", "putnami"), protocolcli.ExitUsage},
+		{"serve usage", []string{"serve", "up", "--port", "web", "--putnamiContext", warnedServe}, filepath.Join(root, "bin", "putnami"), protocolcli.ExitUsage},
 		{"qualify usage", []string{"qualify", "run", "--putnamiContext", warned}, filepath.Join(root, "bin", "putnami"), protocolcli.ExitUsage},
 		{"qualify launch failure", []string{"qualify", "run", "app", "--putnamiContext", warned}, "putnami", protocolcli.ExitFailure},
 	} {

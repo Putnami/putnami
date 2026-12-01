@@ -99,13 +99,13 @@ func TestTheManifestDeclaresTheElevenVerbsInOrder(t *testing.T) {
 	}
 	commands := slices.Sorted(slices.Values(append(slices.Clone(versionCommands), workloadCommands...)))
 	if got := slices.Sorted(maps.Keys(manifest.Commands)); !slices.Equal(got, commands) {
-		t.Errorf("commands %v, want only the version, compose and qualify commands %v", got, commands)
+		t.Errorf("commands %v, want only the version and qualify commands and serve-up %v", got, commands)
 	}
 	if got := slices.Sorted(maps.Keys(manifest.Tasks)); !slices.Equal(got, commands) {
-		t.Errorf("tasks %v, want only the version, compose and qualify tasks %v", got, commands)
+		t.Errorf("tasks %v, want only the version and qualify tasks and serve-up %v", got, commands)
 	}
-	if got := slices.Sorted(maps.Keys(manifest.CommandGroups)); !slices.Equal(got, []string{"compose", "qualify", "version"}) {
-		t.Errorf("command groups %v, want only compose, qualify and version", got)
+	if got := slices.Sorted(maps.Keys(manifest.CommandGroups)); !slices.Equal(got, []string{"qualify", "version"}) {
+		t.Errorf("command groups %v, want only qualify and version", got)
 	}
 	if len(manifest.Providers) != 0 || manifest.AgentContent != nil || manifest.Hooks != nil {
 		t.Errorf("the manifest declares providers %v, agent content %+v or hooks %+v", manifest.Providers, manifest.AgentContent, manifest.Hooks)
@@ -115,14 +115,13 @@ func TestTheManifestDeclaresTheElevenVerbsInOrder(t *testing.T) {
 	}
 }
 
-// TestTheManifestPassesStrictValidationAtContract15 runs the verdict of the
+// TestTheManifestPassesStrictValidationAtContract33 runs the verdict of the
 // package-time gate on the source manifest, and holds its claimed contract to
-// the one the packager stamps: the default positionals contract, which the
-// compose and qualify groups require, since each default subcommand takes the
-// project as a positional.
-func TestTheManifestPassesStrictValidationAtContract15(t *testing.T) {
+// the one the packager stamps: the verb supervisor contract, which the serve
+// verb requires once it names serve-up.
+func TestTheManifestPassesStrictValidationAtContract33(t *testing.T) {
 	t.Parallel()
-	spectest.Proves(t, feature, "eleven-ordered-verbs", "the-manifest-passes-strict-validation-at-contract-15")
+	spectest.Proves(t, feature, "eleven-ordered-verbs", "the-manifest-passes-strict-validation-at-contract-33")
 	manifest := readManifest(t)
 	if errs := diag.Errors(extension.FullValidateManifest(manifest)); len(errs) > 0 {
 		t.Fatalf("the manifest fails the package-time validation: %v", errs)
@@ -130,9 +129,9 @@ func TestTheManifestPassesStrictValidationAtContract15(t *testing.T) {
 	if !extension.DeclaresContractSurface(manifest) {
 		t.Fatal("the vocabulary does not count as contract surface")
 	}
-	if got, want := manifest.CLIContract, extension.RequiredCLIContract(manifest); got != want || got != protocolcli.DefaultPositionalsContract {
-		t.Errorf("cliContract %d, want %d, the default positionals contract the packager stamps (%d)",
-			got, protocolcli.DefaultPositionalsContract, want)
+	if got, want := manifest.CLIContract, extension.RequiredCLIContract(manifest); got != want || got != protocolcli.VerbSupervisorContract {
+		t.Errorf("cliContract %d, want %d, the verb supervisor contract the packager stamps (%d)",
+			got, protocolcli.VerbSupervisorContract, want)
 	}
 }
 

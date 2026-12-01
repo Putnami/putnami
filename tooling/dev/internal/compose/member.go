@@ -24,7 +24,7 @@ import (
 
 // A member runs as an ordinary serve run of the putnami CLI:
 //
-//	putnami serve --projects <member> --port 0 [--no-watch] --serve-env - --output=jsonl [--no-color]
+//	putnami serve --projects <member> --port 0 [--no-watch] --serve-env - --output=jsonl [--no-color] [--profile <p>] [<flags>]
 //
 // Its environment document arrives on stdin and reaches only its serve step.
 // The run writes its session stream on stdout, which compose reads for the
@@ -73,12 +73,13 @@ const serveRunWaitDelay = 5 * time.Second
 const eventTypeProcess = "process"
 
 // serveRunArgs is the argument vector of a member's serve run after the
-// executable. Only a watched target watches; every member binds an ephemeral
+// executable. Only a watched member watches; every member binds an ephemeral
 // port and announces it. The run renders its text as opts.Verbose, opts.Quiet
-// and opts.NoColor ask.
-func serveRunArgs(projectID string, watch bool, opts Options) []string {
-	args := []string{serveCommand, "--projects", projectID, "--port", ephemeralPort}
-	if !watch {
+// and opts.NoColor ask, takes the deployment profile, and a selected member's
+// run takes the invocation's per-project flags (opts.MemberArgs).
+func serveRunArgs(member *Member, opts Options) []string {
+	args := []string{serveCommand, "--projects", member.Project.ID, "--port", ephemeralPort}
+	if !member.Watch {
 		args = append(args, "--no-watch")
 	}
 	args = append(args, "--serve-env", "-", "--output=jsonl")
@@ -89,10 +90,17 @@ func serveRunArgs(projectID string, watch bool, opts Options) []string {
 		{opts.Verbose, "--verbose"},
 		{opts.Quiet, "--quiet"},
 		{opts.NoColor, "--no-color"},
+		{opts.NoCache, "--no-cache"},
 	} {
 		if flag.set {
 			args = append(args, flag.name)
 		}
+	}
+	if opts.Profile != "" {
+		args = append(args, "--profile", opts.Profile)
+	}
+	if member.Selected {
+		args = append(args, opts.MemberArgs...)
 	}
 	return args
 }
@@ -184,6 +192,92 @@ type memberRuntime struct {
 	stepOutput   map[string][]string
 	failedOutput []string
 	failedStep   bool
+	// startErr is why the member failed its start under KeepRunning; nil
+	// otherwise. down is told each serve end once the start is over, and
+	// endReported records that the current serve step's end was told.
+	startErr    *Error
+	down        func(*Error)
+	endReported bool
+	// serving reports that the member's current serve step announced
+	// readiness and has not ended: the member is up, whether or not its claim
+	// named an endpoint the proxy forwards to.
+	serving atomic.Bool
+	// startOver reports that the composition's start of this member ended,
+	// ready or failed: from then on every end of its serve is told to down.
+	startOver atomic.Bool
+}
+
+// claimStartFailure records, while the member's start is not over and it
+// never was ready, that the end being observed belongs to the start, which
+// reports it (startErr): the down watcher is told neither this end nor the
+// serve run's exit that follows it. The next serve step's process event
+// clears it. The caller holds rt.mu, and calls it before it wakes a waiter, so
+// the start cannot end in between.
+func (rt *memberRuntime) claimStartFailure() {
+	if !rt.isReady() && !rt.startOver.Load() {
+		rt.endReported = true
+	}
+}
+
+// isServing reports whether the member is up now.
+func (rt *memberRuntime) isServing() bool { return rt.serving.Load() }
+
+// setStartErr records why the member failed its start.
+func (rt *memberRuntime) setStartErr(err error) {
+	var composeErr *Error
+	if !errors.As(err, &composeErr) {
+		composeErr = newError(CodeStartFailed, rt.member.Project.ID, PhaseStart, err.Error())
+	}
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.isServing() {
+		// It came up after the wait gave up on it: nothing failed.
+		return
+	}
+	rt.startErr = composeErr
+}
+
+// startError is why the member failed its start, or nil.
+func (rt *memberRuntime) startError() *Error {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.startErr
+}
+
+// watchDown has every end of the member's serve told to down once the
+// member was ready: the serve step's own end, or the serve run's exit, unless
+// the composition is stopping it. Up installs it before the member starts, so
+// a member that goes down while a later wave starts is told too.
+func (rt *memberRuntime) watchDown(down func(*Error)) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.down = down
+}
+
+// reportDown tells the down watcher that the member's serve ended, once per
+// serve step. The caller does not hold rt.mu.
+func (rt *memberRuntime) reportDown(message string) {
+	if rt.stopping.Load() || (!rt.isReady() && !rt.startOver.Load()) {
+		// A member whose start is not over and that never announced
+		// readiness is failing its start, which the start reports
+		// (startErr).
+		return
+	}
+	rt.mu.Lock()
+	down := rt.down
+	if down == nil || rt.endReported {
+		rt.mu.Unlock()
+		return
+	}
+	rt.endReported = true
+	rt.mu.Unlock()
+	status, tail := rt.exitDetail()
+	err := newError(CodeMemberExited, rt.member.Project.ID, PhaseStart, message)
+	if status != "" {
+		err.Message += " (" + status + ")"
+	}
+	err.Detail = tail
+	down(err)
 }
 
 func newMemberRuntime(member *Member, p *proxy, env map[string]string, sections []string, watchMode bool) *memberRuntime {
@@ -289,6 +383,7 @@ func (rt *memberRuntime) observeEvent(key string, event map[string]any) {
 		// preparation succeeded, so no step's output reports a failure.
 		rt.lastStatus, rt.stepVerdict = "", false
 		rt.serveEnded = false
+		rt.endReported = false
 		rt.stepOutput = nil
 		rt.mu.Unlock()
 		rt.observeProcess(int(group), leaderStart)
@@ -333,6 +428,12 @@ func (rt *memberRuntime) observeClaim(claim *runtimeproto.ReadyData) {
 	if port := claimedPort(claim); port > 0 {
 		rt.proxy.setBackend(port)
 	}
+	rt.serving.Store(true)
+	// A member that failed its start, as on a ready timeout, and is up now
+	// has recovered: its start failure no longer describes it.
+	rt.mu.Lock()
+	rt.startErr = nil
+	rt.mu.Unlock()
 	rt.readyOnce.Do(func() {
 		rt.readyMs.Store(time.Since(rt.spawnedAt).Milliseconds())
 		close(rt.ready)
@@ -368,6 +469,9 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 	rt.mu.Lock()
 	serve := key != "" && key == rt.serveKey
 	spawned := rt.serveKey != ""
+	if (serve && task.Status != protocolcli.TaskStatusCanceled) || task.Status == protocolcli.TaskStatusFailed {
+		rt.claimStartFailure()
+	}
 	var groups []int
 	if serve {
 		groups, rt.serveGroups = rt.serveGroups, nil
@@ -387,11 +491,15 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 	}
 	rt.mu.Unlock()
 	if serve {
+		rt.serving.Store(false)
 		rt.proxy.setBackend(0)
 		for _, group := range groups {
 			rt.releaseProcess(group)
 		}
 		rt.stepStopped()
+		if task.Status != protocolcli.TaskStatusCanceled {
+			rt.reportDown("its serve step stopped")
+		}
 		return
 	}
 	if failed {
@@ -405,6 +513,7 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 // last thing that happened: while a serve step runs no end describes it, and a
 // canceled step is one the run stopped, not the step's verdict.
 func (rt *memberRuntime) serveRunEnded(err error) {
+	rt.serving.Store(false)
 	rt.proxy.setBackend(0)
 	code := 0
 	var exitErr *exec.ExitError
@@ -415,6 +524,7 @@ func (rt *memberRuntime) serveRunEnded(err error) {
 		code = -1
 	}
 	rt.mu.Lock()
+	rt.claimStartFailure()
 	spawned := rt.serveKey != ""
 	if !rt.stepVerdict {
 		rt.lastStatus = "serve run ended, exit code " + strconv.Itoa(code)
@@ -424,6 +534,7 @@ func (rt *memberRuntime) serveRunEnded(err error) {
 		rt.failPreparation("the serve run exited before the serve step started (exit code " + strconv.Itoa(code) + ")")
 	}
 	rt.stepStopped()
+	rt.reportDown("its serve run ended")
 }
 
 // stepStopped signals the waiters of a claim that did not arrive, after the
@@ -626,20 +737,34 @@ func (rt *memberRuntime) waitReady(ctx context.Context, timeout time.Duration) e
 	case <-rt.prepareFailed:
 		return rt.notReady(id)
 	case <-rt.exited:
+		if rt.isReady() {
+			return nil
+		}
 		return rt.notReady(id)
 	case <-ctx.Done():
 		return canceledBeforeReady(id, ctx.Err())
 	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
+	// A claim that arrived before the end the select picked still counts:
+	// the member was ready, and its end is the down watcher's to report.
 	select {
 	case <-rt.ready:
 		return nil
 	case <-rt.prepareFailed:
+		if rt.isReady() {
+			return nil
+		}
 		return rt.notReady(id)
 	case <-rt.stoppedBeforeReady:
+		if rt.isReady() {
+			return nil
+		}
 		return rt.notReady(id)
 	case <-rt.exited:
+		if rt.isReady() {
+			return nil
+		}
 		return rt.notReady(id)
 	case <-timer.C:
 		_, tail := rt.exitDetail()

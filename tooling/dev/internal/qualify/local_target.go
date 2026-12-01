@@ -15,7 +15,8 @@ import (
 )
 
 // LocalOptions configure a local target: the workload compose serves on this
-// machine, together with the workloads it runs with.
+// machine, together with its upstream, as `putnami serve <project>` composes
+// it.
 type LocalOptions struct {
 	// Workspace is the workspace the composition runs in. The worktree that
 	// contains its root is what the verdict binds to.
@@ -81,9 +82,9 @@ func NewLocalTarget(opts LocalOptions) (Target, error) {
 	return &localTarget{
 		options: compose.Options{
 			Workspace:    opts.Workspace,
-			Target:       opts.Project,
+			Selection:    compose.Selection{Selected: []string{opts.Project.ID}},
 			ProxyPort:    0,
-			WatchTarget:  false,
+			Watch:        false,
 			ReadyTimeout: opts.ReadyTimeout,
 			Executable:   opts.Executable,
 			Logs:         opts.Logs,

@@ -1,12 +1,14 @@
 # `@putnami/dev`
 
-The development verb vocabulary, the version commands, and workload
-composition and qualification. The extension's manifest declares the eleven
-development verbs, in the order help lists them, with the description,
-aliases, related commands and default traits of each. It runs none of them:
-the language extensions declare and run the jobs of every verb. Its
+The development verb vocabulary, the version commands, the supervisor of
+`putnami serve`, and workload qualification. The extension's manifest declares
+the eleven development verbs, in the order help lists them, with the
+description, aliases, related commands and default traits of each. The
+language extensions declare and run the jobs of every verb; the serve verb
+names `serve-up` as its supervisor, which starts the whole system. Its
 executable serves `putnami version get`, `putnami version notes`,
-`putnami version tag`, `putnami compose` and `putnami qualify`.
+`putnami version tag`, `putnami serve` (through `serve-up`) and
+`putnami qualify`.
 
 The Go, TypeScript and Python extensions name `@putnami/dev` in their
 `extensionDependencies`, so installing any of them installs this extension
@@ -17,8 +19,10 @@ what this extension declares is [ADR 0001](doc/adr/0001-the-dev-extension-declar
 How it serves the version commands is
 [ADR 0002](doc/adr/0002-the-dev-extension-serves-version-get-and-tag.md) and
 [ADR 0004](doc/adr/0004-version-notes-writes-every-line-in-one-commit.md), and
-how it serves compose and qualify is
-[ADR 0003](doc/adr/0003-the-dev-executable-serves-compose-and-qualify.md).
+how it serves qualify is
+[ADR 0003](doc/adr/0003-the-dev-executable-serves-compose-and-qualify.md), and
+how `putnami serve` starts the whole system is
+[ADR 0005](doc/adr/0005-putnami-serve-starts-the-whole-system.md).
 
 ## The verbs
 
@@ -97,36 +101,39 @@ detached HEAD; `--dry-run` prints the notes there. The default branch is the
 one `origin/HEAD` points at, else `main` or `master`. A failure exits 1, as
 for `version tag`.
 
-## Compose and qualify
+## Serve and qualify
 
 | Command | What it does |
 |---|---|
-| `putnami compose <project> [--port <n>] [--no-watch] [--ready-timeout <duration>]` | Serves the workload together with the transitive closure of its `runsWith`, each member behind a stable proxy URL on `127.0.0.1`, with per-composition databases, until `SIGINT` or `SIGTERM`. `--output=json` and `--output=jsonl` print the start and exit documents. |
+| `putnami serve [<project> \| --projects <selector> \| --tag <tag>] [--exclude <projects>] [--port <n>] [--no-watch] [--ready-timeout <duration>] [--reset-databases]` | Starts every serveable project, or the selected ones and their upstream (their `runsWith` and the providers their generated clients are bound to), in waves, each member behind a proxy URL on `127.0.0.1`, with databases kept per worktree, until `SIGINT` or `SIGTERM`. A member that fails leaves the others running. `--output=json` and `--output=jsonl` print the start and exit documents. |
 | `putnami qualify <project> --print-contract` | Prints the smoke contract derived from the workload's route inventory, and runs nothing. |
-| `putnami qualify <project> --target local` | Composes the workload as `compose --no-watch --port 0` does, runs the contract against it, tears it down, and prints one verdict bound to the worktree fingerprint. |
+| `putnami qualify <project> --target local` | Composes the workload with its upstream as `putnami serve <project> --no-watch --port 0` does, runs the contract against it, tears it down, and prints one verdict bound to the worktree fingerprint. |
 | `putnami qualify <project> --target <url> --expect-sha <sha>` | Runs the contract against a deployment and binds the verdict to the sha its `/version` reports. |
 
-`putnami compose <project>` runs `compose up`, and `putnami qualify <project>`
-runs `qualify run`: each group's default subcommand takes the project as its
-positional. Both are interactive subcommands that putnami launches in the
-workspace root, uncached and without a deadline. The executable reads the
-workspace membership from the job context putnami appends, and starts each
-member as a `putnami serve` run of the putnami executable that launched it
-(`PUTNAMI_CLI_EXECUTABLE`). Only `passed` exits `0` for `qualify`; every
-other verdict exits `1`, and a usage error exits `2`.
+`putnami serve` typed alone, with its flags, runs `serve-up`, the supervisor
+the serve verb names, once; `putnami qualify <project>` runs `qualify run`,
+the group's default subcommand, which takes the project as its positional.
+putnami launches both as interactive commands in the workspace root, uncached
+and without a deadline. The executable reads the workspace membership, and
+for `serve-up` the serveable, selected and excluded projects, from the job
+context putnami appends, and starts each member as a `putnami serve --serve-env`
+run of the putnami executable that launched it (`PUTNAMI_CLI_EXECUTABLE`).
+Only `passed` exits `0` for `qualify`; every other verdict exits `1`, and a
+usage error exits `2`. `putnami compose` is removed: `putnami serve <project>`
+replaces it.
 
-`compose-up` declares the `serve` workload and `qualify-run` the `once`
-workload, so a portable or commit-addressed run refuses both. A hosted run (`--credential-fd`) refuses both
-groups, as it refuses every extension command group, so a hosted run does not
+`serve-up` declares the `serve` workload and `qualify-run` the `once`
+workload, so a portable or commit-addressed run refuses both. A hosted run (`--credential-fd`) refuses both, as it refuses
+every extension command group and the serve workload, so a hosted run does not
 qualify a URL target. [Workload qualification](doc/01-workload-qualification.md)
-describes the composition, the contract, the targets, the phases and the
+describes the system, the contract, the targets, the phases and the
 verdict.
 
 ## Runtime
 
 `cmd/putnami-dev` answers the runtime handshake
-(`putnami-dev __putnami runtime-info`), serves the version, compose and
-qualify commands, and refuses every other invocation with exit status 2. The manifest declares it as
+(`putnami-dev __putnami runtime-info`), serves the version commands,
+`serve up` and `qualify run`, and refuses every other invocation with exit status 2. The manifest declares it as
 the extension's `runtime`. In a workspace that loads the extension by path,
 `bin/prepare` builds it with the Go release `putnami.lock.json` pins.
 `@putnami/go` builds it and packages it into the extension archive that a

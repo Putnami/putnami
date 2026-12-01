@@ -26,7 +26,7 @@ var launchWarnings = []protocolcli.WorkspaceWarning{
 // stderr, so qualify writes none of them there. A launch without warnings
 // writes an envelope without the member.
 func TestRun_EveryEnvelopeCarriesTheLaunchWarnings(t *testing.T) {
-	spectest.Proves(t, "tooling/workload-qualification", "compose-and-qualify-carry-their-launch-warnings",
+	spectest.Proves(t, "tooling/workload-qualification", "serve-and-qualify-carry-their-launch-warnings",
 		"every-envelope-carries-the-launch-warnings")
 	sha := "0123456789abcdef0123456789abcdef01234567"
 	deployment := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -11,7 +11,7 @@ import (
 var testFlags = []Flag{{Long: "--port", ValueName: "<n>"}, {Long: "--no-watch"}}
 
 func TestParse_ReadsPositionalsSwitchesAndValuesInEitherSpelling(t *testing.T) {
-	parsed, err := Parse("compose", []string{"/app", "--port", "0", "--no-watch", "-5s", "--", "--port"}, testFlags)
+	parsed, err := Parse("qualify", []string{"/app", "--port", "0", "--no-watch", "-5s", "--", "--port"}, testFlags)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
@@ -22,7 +22,7 @@ func TestParse_ReadsPositionalsSwitchesAndValuesInEitherSpelling(t *testing.T) {
 		t.Errorf("flags = %+v", parsed)
 	}
 
-	inline, err := Parse("compose", []string{"--port=8080", "/app"}, testFlags)
+	inline, err := Parse("qualify", []string{"--port=8080", "/app"}, testFlags)
 	if err != nil {
 		t.Fatalf("Parse inline: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestParse_RefusesWhatTheCommandDoesNotAccept(t *testing.T) {
 	}{
 		"unknown flag": {
 			args: []string{"/app", "--prot", "1"},
-			want: "unknown flag --prot for `putnami compose`\n  Accepted: --port, --no-watch\n  Run `putnami help compose` for the accepted flags.",
+			want: "unknown flag --prot for `putnami qualify`\n  Accepted: --port, --no-watch\n  Run `putnami help qualify` for the accepted flags.",
 		},
 		"value without a flag value": {
 			args: []string{"/app", "--port"},
@@ -55,7 +55,7 @@ func TestParse_RefusesWhatTheCommandDoesNotAccept(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := Parse("compose", tc.args, testFlags)
+			_, err := Parse("qualify", tc.args, testFlags)
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}

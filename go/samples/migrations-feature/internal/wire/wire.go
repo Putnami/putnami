@@ -44,7 +44,7 @@ func BuildApp() *app.Application {
 	a.Use(database.NewPlugin(database.PluginConfig{
 		// Naming the datasource declared in infra/requirements.json lets a
 		// managed binding (the "database" config section a deployment or
-		// `putnami compose` injects) replace the DSN below; without one, the
+		// `putnami serve` injects) replace the DSN below; without one, the
 		// DSN stays the connection.
 		Datasource: "default",
 		Pool:       database.PoolConfig{DSN: dsn},

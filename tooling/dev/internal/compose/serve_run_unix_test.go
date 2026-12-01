@@ -24,7 +24,7 @@ func TestClose_WaitsForAKilledServeRunNoLongerThanItsDeadline(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", mode: fixtureOutliveParent, cli: fakeCLIIgnoreStop})
 	ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 	defer cancel()
-	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"], ReadyTimeout: hangDetector}, fixture.deps(nil))
+	comp, err := up(ctx, Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]), ReadyTimeout: hangDetector}, fixture.deps(nil))
 	if err != nil {
 		t.Fatalf("Up: %v", err)
 	}

@@ -293,7 +293,7 @@ either structured mode. A command that runs jobs inside its own result, such as
 run. An interactive extension subcommand receives the warnings of the load that
 launched it in `workspaceWarnings` of its
 [job context](../../job/README.md), and the envelope it writes carries them:
-`compose` and every `qualify` form of `@putnami/dev`, `--target <url>` and
+the supervisor of `putnami serve` and every `qualify` form of `@putnami/dev`, `--target <url>` and
 `--print-contract` included, fill the member that way. A warning that two loads
 of one command report appears once. The `--output=jsonl` session stream of a
 run writes no result envelope, so there its load warnings are on stderr only. A

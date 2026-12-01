@@ -16,7 +16,8 @@ import (
 var removedCoreRoots = []string{"channel", "ci", "change-plan", "infra", "dev", "contributor", "version", "compose", "qualify"}
 
 // removedRootSuccessors names, for a removed root whose commands the core still
-// serves under another spelling, where they went. The core serves them in any
+// serves under another spelling, where they went; for compose, the verb that
+// replaced it. The core serves them in any
 // workspace and outside one, so the refusal can name them without assuming
 // either. A root whose commands went partly to an extension names only the core
 // successors, and says an extension may provide the rest.
@@ -25,6 +26,10 @@ var removedRootSuccessors = map[string]string{
 		"and `putnami templates validate|test|package [path]` to validate, test or package a template",
 	"contributor": "use `putnami doctor --machine` to read the machine load, " +
 		"and an extension may provide the language check under its own command group",
+	// compose left the core for an extension, which then removed it: serve
+	// starts a workload with the workloads it calls (ADR 0005 of the
+	// development extension).
+	"compose": "use `putnami serve <project>` to start a workload with the workloads it calls",
 }
 
 // removedCoreSubcommands are the subcommands the core no longer serves under a

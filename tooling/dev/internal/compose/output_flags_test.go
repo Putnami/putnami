@@ -81,7 +81,7 @@ func TestUp_FailuresReceiveOnlyAFailedPreparationsOutput(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 			defer cancel()
 			_, err := up(ctx, Options{
-				Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"],
+				Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]),
 				ReadyTimeout: 10 * hangDetector, Failures: &failures,
 			}, fixture.deps(nil))
 			if composeErr := composeError(t, err); composeErr.Code != CodePrepareFailed {
@@ -98,7 +98,7 @@ func TestUp_FailuresReceiveOnlyAFailedPreparationsOutput(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 		defer cancel()
 		comp, err := up(ctx, Options{
-			Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"],
+			Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"]),
 			ReadyTimeout: hangDetector, Failures: &failures, Logs: &logs,
 		}, fixture.deps(nil))
 		if err != nil {

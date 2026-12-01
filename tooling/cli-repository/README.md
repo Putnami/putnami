@@ -102,9 +102,6 @@ tests.
 - `internal/cli/e2e/credentialcustody.TestReleaseSetE2EPublicationV1UploadsThroughTheProviderAndReleasesForwardOnly`
 - `internal/cli/e2e/devversion.TestTheContributorPrepareScriptIsTheDevOneUnderItsOwnNames`
 - `internal/cli/e2e/devversion.TestVersionGetRunsThroughTheDevExtensionBuiltFromSource`
-- `internal/cli/e2e/devworkload.TestComposeRestartsAWatchedTargetWithItsServeEnvironment`
-- `internal/cli/e2e/devworkload.TestComposeTearsDownOnceTheCLIIsKilled`
-- `internal/cli/e2e/devworkload.TestDevWorkloadCommandsMatchTheRecordedCore`
 - `internal/cli/e2e/moonadoption.TestAChangeToOneMoonProjectRunsItAndItsDependentsThroughMoon`
 - `internal/cli/e2e/moonadoption.TestAnEdgeTheMoonSyncWritesIsNoPhantom`
 - `internal/cli/e2e/moonadoption.TestAnImportWhoseInstallFailsFailsInit`
@@ -139,6 +136,8 @@ tests.
 - `internal/cli/e2e/turbodelegation.TestAnImportedTurborepoMovesOnlyTheTasksTypeScriptRunsAndListsTheOthers`
 - `internal/cli/e2e/turbodelegation.TestTheWorkspaceAdoptsOnlyThePackagesThePnpmWorkspaceLists`
 - `internal/cli/e2e/workspacewarnings.TestADevCommandEnvelopeCarriesTheWarningsOfItsOwnLoad`
+- `internal/cli/e2e/workspacewarnings.TestServeUpReadsItsBooleanFlagsAsTheCLIHandsThem`
+- `internal/cli/e2e/workspacewarnings.TestServeUpRefusesAProjectAfterAFlag`
 - `internal/commands/agentctx.TestChangeFinalizeMatchesProposalsFinalize`
 - `internal/commands/agentctx.TestChangeVerifyThroughPutnamiRunsTheContributorExecutable`
 - `internal/commands/agentctx.TestCommittedRecipeReferenceMatchesTheSampleIndexes`

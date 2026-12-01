@@ -198,8 +198,8 @@ func shippedDevManifest(t *testing.T) []byte {
 }
 
 // The shipped @putnami/dev manifest, installed by the checkout a version 2
-// request names: the executing engine refuses its compose-up by the workload
-// its traits declare. The group word compose names no command of any
+// request names: the executing engine refuses its serve-up by the workload
+// its traits declare. The removed word compose names no command of any
 // manifest, so it is refused as undeclared under an impacted selection, with
 // or without a change, as under all, before any selection is measured. No
 // refused request runs a task or records a session.
@@ -225,7 +225,7 @@ func TestPortableExecutingEngineRefusesTheShippedDevWorkloads(t *testing.T) {
 		selection           runner.RequestedSelection
 		want                string
 	}{
-		{"compose-up", "compose-up", "", all, `portable execution refused: "compose-up" streams a live workload and is not portable`},
+		{"serve-up", "serve-up", "", all, `portable execution refused: "serve-up" streams a live workload and is not portable`},
 		{"compose under all", "compose", "", all, undeclared},
 		{"compose under impacted with a change", "compose", first, impacted, undeclared},
 		{"compose under impacted without a change", "compose", second, impacted, undeclared},

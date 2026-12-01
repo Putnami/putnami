@@ -52,7 +52,7 @@ func TestRunAnswersTheRuntimeHandshake(t *testing.T) {
 }
 
 // TestRunRefusesEveryOtherInvocation pins that the runtime does nothing
-// beyond the handshake and the version, compose up and qualify run commands:
+// beyond the handshake and the version, serve up and qualify run commands:
 // any other argument list, a verb of the vocabulary included, exits 2 and
 // writes nothing to stdout.
 func TestRunRefusesEveryOtherInvocation(t *testing.T) {

@@ -21,7 +21,7 @@
             "kind": "acceptance",
             "checks": [
               "the-manifest-declares-the-eleven-verbs-in-order",
-              "the-manifest-passes-strict-validation-at-contract-15",
+              "the-manifest-passes-strict-validation-at-contract-33",
               "each-verb-declares-its-presentation"
             ]
           }
@@ -282,7 +282,7 @@
       "id": "tooling/workload-qualification",
       "type": "feature",
       "name": "Workload qualification",
-      "outcome": "A user or agent runs a changed workload the way it is shipped, with the workloads and databases it needs, from one command, and proves with one derived smoke contract and one fail-closed verdict that it boots and serves real requests on the tree or deployed build it names",
+      "outcome": "A user or agent runs a changed workload the way it is shipped, with the workloads and databases it needs, and proves with one derived smoke contract and one fail-closed verdict that it boots and serves real requests on the tree or deployed build it names",
       "owner": "tooling",
       "target": "coded",
       "requirements": [
@@ -297,7 +297,8 @@
             "checks": [
               "the-closure-is-transitive-runs-with-in-topological-order",
               "a-provider-reported-runs-with-composes-its-provider",
-              "an-unserveable-member-is-refused-before-anything-starts"
+              "an-unknown-runs-with-is-refused-before-anything-starts",
+              "a-project-that-is-not-serveable-is-no-member"
             ]
           }
         },
@@ -338,7 +339,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-member-starts-only-after-the-one-before-it-announced-readiness",
+              "a-member-starts-only-after-its-upstream-announced-readiness",
               "a-member-that-never-announces-readiness-fails-naming-member-and-phase",
               "a-claim-without-an-endpoint-keeps-the-backend"
             ]
@@ -493,7 +494,7 @@
           }
         },
         {
-          "id": "compose-follows-each-serve-step-through-the-session-stream",
+          "id": "each-serve-step-is-followed-through-the-session-stream",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -555,7 +556,7 @@
           }
         },
         {
-          "id": "the-dev-extension-runs-compose-and-qualify",
+          "id": "the-dev-extension-supervises-serve-and-runs-qualify",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -563,7 +564,7 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-manifest-declares-the-compose-and-qualify-groups"
+              "the-manifest-declares-serve-up-and-the-qualify-group"
             ]
           }
         },
@@ -576,13 +577,13 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-executable-dispatches-the-compose-and-qualify-commands",
+              "the-executable-dispatches-serve-up-and-qualify-run",
               "the-executable-reads-the-output-flags-from-the-job-context"
             ]
           }
         },
         {
-          "id": "compose-and-qualify-carry-their-launch-warnings",
+          "id": "serve-and-qualify-carry-their-launch-warnings",
           "stage": "coded",
           "evidenceKinds": [
             "attestation"
@@ -598,10 +599,141 @@
       ],
       "surface": {
         "commands": [
-          "compose up",
           "qualify run"
         ]
       }
+    },
+    {
+      "id": "tooling/local-system",
+      "type": "feature",
+      "name": "Local system",
+      "outcome": "A developer starts the whole system, or the projects they select and every workload those call, with putnami serve, and a project joins a system through its own files",
+      "owner": "tooling",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "serve-hands-the-invocation-to-serve-up",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-serve-verb-names-serve-up-at-contract-33",
+              "the-manifest-declares-no-compose-group",
+              "the-executable-dispatches-serve-up"
+            ]
+          }
+        },
+        {
+          "id": "members-are-the-selection-and-its-upstream",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-members-are-the-selected-serveable-projects-and-their-upstream",
+              "an-excluded-project-is-no-member",
+              "a-selected-project-that-is-not-serveable-is-skipped-and-listed",
+              "a-selection-with-no-serveable-project-is-refused"
+            ]
+          }
+        },
+        {
+          "id": "upstream-is-runs-with-and-bound-providers",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-bound-client-brings-its-provider",
+              "a-library-or-module-graph-dependency-brings-no-provider",
+              "an-unbound-client-is-noted",
+              "a-dependant-reaches-a-bound-provider-under-the-client-service-id"
+            ]
+          }
+        },
+        {
+          "id": "members-start-in-waves",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-member-starts-once-its-upstream-is-ready-or-failed",
+              "a-cycle-starts-in-one-wave",
+              "a-wave-prepares-at-most-the-cpu-count"
+            ]
+          }
+        },
+        {
+          "id": "the-selected-members-watch",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-whole-workspace-watches-every-member",
+              "a-selection-watches-only-the-selected-members",
+              "no-watch-turns-watch-off"
+            ]
+          }
+        },
+        {
+          "id": "per-project-flags-reach-the-selected-members",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-selected-members-receive-the-verb-flags-and-the-profile",
+              "port-sets-the-port-of-the-one-selected-member",
+              "port-with-several-selected-projects-is-refused"
+            ]
+          }
+        },
+        {
+          "id": "a-failed-member-keeps-the-system-running",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-member-that-fails-before-ready-leaves-the-others-running",
+              "a-member-down-at-stop-exits-one"
+            ]
+          }
+        },
+        {
+          "id": "databases-are-kept-per-worktree",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-kept-database-name-carries-the-worktree-and-a-hash",
+              "a-kept-database-survives-the-stop-and-the-reap",
+              "reset-databases-recreates-the-selected-members-databases",
+              "reset-databases-is-refused-on-a-provided-server"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "tooling/serve-addresses",

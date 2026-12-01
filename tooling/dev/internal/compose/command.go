@@ -5,39 +5,42 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/signal"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/sdk/extension/resultv2"
-
-	"go.putnami.dev/tooling/dev/internal/cliargs"
 )
 
-// CommandPath is the `command` of every result envelope `putnami compose`
-// writes. The group's default subcommand answers it, so a consumer bound to
-// the documents of `putnami compose` reads the same documents.
-const CommandPath = "compose"
+// CommandPath is the `command` of every result envelope `putnami serve`
+// writes through its supervisor, serve-up.
+const CommandPath = "serve"
 
-// commandFlags are the flags `putnami compose` accepts after putnami consumed
-// its own: --watch=false reaches this command as --no-watch.
-var commandFlags = []cliargs.Flag{
-	{Long: "--port", ValueName: "<n>"},
-	{Long: "--no-watch"},
-	{Long: "--ready-timeout", ValueName: "<duration>"},
-}
-
-// Request is one `putnami compose` invocation.
+// Request is one `putnami serve` invocation, as putnami hands it to serve-up.
 type Request struct {
 	Ctx context.Context
-	// Workspace is the membership the composition plans against.
+	// Workspace is the membership the system plans against.
 	Workspace *Workspace
-	// Args are the invocation's arguments after the subcommand: the target's
-	// project id or name and the command's flags.
+	// Selection is what the invocation selects: the job context's supervisor
+	// sets, and whether it named no selector.
+	Selection Selection
+	// Args are the invocation's flags after putnami consumed its own: those of
+	// serve-up, and the serve verb's per-project flags, which reach the
+	// selected members' runs as they are.
 	Args []string
+	// Profile is the deployment profile putnami resolved, which every member
+	// run takes as --profile.
+	Profile string
+	// NoCache is the invocation's --no-cache, which every member run takes.
+	NoCache bool
+	// Flags are serve-up's own flags from the job context's params; nil reads
+	// them from Args, as a direct run of serve-up gives them.
+	Flags *ServeFlags
 	// Output is the output mode putnami resolved for the invocation.
 	Output protocolcli.OutputMode
 	// Executable is the putnami CLI the members' serve runs start.
@@ -55,21 +58,25 @@ type Request struct {
 	Stderr   io.Writer
 }
 
-// Run composes the selected workload and blocks until its target exits or the
-// process receives SIGINT or SIGTERM, then tears the composition down. It
-// returns the exit code.
+// providedDatabaseEnv names the Postgres server a pipeline provides, which
+// every member shares: no database is created or dropped on it.
+const providedDatabaseEnv = "PUTNAMI_TEST_PG_URL"
+
+// Run starts the system the invocation selects and blocks until the process
+// receives SIGINT or SIGTERM, then tears it down. It returns the exit code.
 //
-// The documents are the composition at start and at exit: the result
-// envelope in a structured output mode, a short member table otherwise. They
-// are compose.Status projections, which carry section names, never
-// configuration values. A failure is one envelope whose data names the
-// composition, the failed member and what the teardown left behind. Every
+// The documents are the system at start and at exit: the result envelope in a
+// structured output mode, a short member table otherwise. They are
+// compose.Status projections, which carry section names, never configuration
+// values. A member that fails, before or after it was ready, leaves the others
+// running: its code, phase and last lines go to stderr, and the start document
+// marks it down. A failure of the whole start is one envelope whose data names
+// the composition, the failed member and what the teardown left behind. Every
 // envelope carries the launch's workspace load warnings, Request.Warnings, in
 // workspaceWarnings.
 //
-// The exit status is success only when the composition stopped on a signal
-// and its teardown left nothing behind: a target that exits on its own and a
-// partial cleanup are failures.
+// The exit status is success only when no member was down at the stop and
+// the teardown left nothing behind.
 func Run(req Request) int {
 	stdout, stderr := req.Stdout, req.Stderr
 	ctx := req.Ctx
@@ -81,24 +88,36 @@ func Run(req Request) int {
 		return resultv2.EmitWithWarnings(stdout, stderr, req.Output, CommandPath, "", data, err, req.Warnings)
 	}
 
-	parsed, err := cliargs.Parse(CommandPath, req.Args, commandFlags)
+	parsed, err := parseServeArgs(req.Args)
 	if err != nil {
 		return emit(nil, err)
 	}
-	if len(parsed.Positionals) != 1 {
-		return emit(nil, protocolcli.Usagef("compose takes exactly one project: putnami compose <project> [--port <n>] [--no-watch] [--ready-timeout <duration>]"))
+	if flags := req.Flags; flags != nil {
+		// A reset drops data: only the command line asks for one, never a
+		// default a workspace option layer puts in the params.
+		if flags.ResetDatabases != nil && parsed.resetSet {
+			parsed.resetDatabases = *flags.ResetDatabases
+		}
+		if flags.Watch != nil {
+			parsed.watch = *flags.Watch
+		}
+		if flags.Port != nil {
+			parsed.port, parsed.portSet = *flags.Port, true
+		}
+		if flags.ReadyTimeout != nil {
+			parsed.readyTimeout = *flags.ReadyTimeout
+		}
 	}
-	target, err := resolveTarget(req.Workspace, parsed.Positionals[0])
+	proxyPort, err := resolvePort(parsed.port, req.Workspace, req.Selection)
 	if err != nil {
 		return emit(nil, err)
 	}
-	proxyPort, err := resolvePort(parsed.Value("--port"), target)
+	readyTimeout, err := resolveReadyTimeout(parsed.readyTimeout)
 	if err != nil {
 		return emit(nil, err)
 	}
-	readyTimeout, err := resolveReadyTimeout(parsed.Value("--ready-timeout"))
-	if err != nil {
-		return emit(nil, err)
+	if parsed.resetDatabases && os.Getenv(providedDatabaseEnv) != "" {
+		return emit(nil, protocolcli.Usagef("--reset-databases is refused while %s provides the database server: the members share its database, which putnami neither creates nor drops", providedDatabaseEnv))
 	}
 
 	signals, stopSignals := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
@@ -108,28 +127,38 @@ func Run(req Request) int {
 	// invocation's output flags ask, and it reaches this stderr as it arrives;
 	// stdout stays the start and exit documents.
 	comp, err := Up(signals, Options{
-		Workspace:    req.Workspace,
-		Target:       target,
-		ProxyPort:    proxyPort,
-		WatchTarget:  !parsed.Has("--no-watch"),
-		ReadyTimeout: readyTimeout,
-		Executable:   req.Executable,
-		Logs:         stderr,
-		Verbose:      req.Verbose,
-		Quiet:        req.Quiet,
-		NoColor:      structured || req.NoColor,
+		Workspace:      req.Workspace,
+		Selection:      req.Selection,
+		ProxyPort:      proxyPort,
+		Watch:          parsed.watch,
+		KeepRunning:    true,
+		KeepDatabases:  true,
+		ResetDatabases: parsed.resetDatabases,
+		MemberArgs:     parsed.memberArgs,
+		Profile:        req.Profile,
+		NoCache:        req.NoCache,
+		ReadyTimeout:   readyTimeout,
+		Executable:     req.Executable,
+		Logs:           stderr,
+		MemberDown:     func(err *Error) { writeMemberDown(stderr, err, structured) },
+		Verbose:        req.Verbose,
+		Quiet:          req.Quiet,
+		NoColor:        structured || req.NoColor,
 	})
 	if err != nil {
 		writeDetail(stderr, err, structured)
 		return emit(failureData(err), err)
+	}
+	for _, failure := range comp.StartFailures() {
+		writeMemberDown(stderr, failure, structured)
 	}
 
 	if err := writeStatus(stdout, req.Output, comp.Status(), req.Warnings); err != nil {
 		fmt.Fprintf(stderr, "putnami: %v\n", err)
 	}
 
-	waitErr := comp.Wait(signals)
-	writeDetail(stderr, waitErr, structured)
+	comp.Wait(signals)
+	down := comp.Down()
 
 	teardown, cancel := context.WithTimeout(context.WithoutCancel(ctx), teardownTimeout)
 	report := comp.Close(teardown)
@@ -140,8 +169,8 @@ func Run(req Request) int {
 	status.Reaped = nil
 	var runErr error
 	switch {
-	case waitErr != nil:
-		runErr = waitErr
+	case len(down) > 0:
+		runErr = newError(CodeMemberDown, strings.Join(down, ", "), PhaseStart, "down when the system stopped")
 	case report.State != CleanupClean:
 		runErr = fmt.Errorf("composition %s stopped with a partial cleanup: %s", comp.ID(), strings.Join(report.Leftovers, "; "))
 	}
@@ -157,6 +186,158 @@ func Run(req Request) int {
 		return protocolcli.ExitSuccess
 	}
 	return emit(nil, runErr)
+}
+
+// serveArgs are a `putnami serve` invocation's flags: serve-up's own, and
+// every other one, in order, for the selected members' runs.
+type serveArgs struct {
+	port    string
+	portSet bool
+	// resetSet reports that the command line names --reset-databases.
+	resetSet       bool
+	readyTimeout   string
+	watch          bool
+	resetDatabases bool
+	memberArgs     []string
+}
+
+// parseServeArgs reads serve-up's own flags, --port, --watch (and --no-watch),
+// --ready-timeout and --reset-databases, and keeps every other argument, in
+// order, for the selected members' serve runs.
+//
+// It binds words to flags as putnami does (buildCommandParams): a flag with
+// neither an inline value nor the no- prefix takes the next word as its value
+// when that word is no flag, and putnami hands an inline value as its own word,
+// so `--reset-databases=0` arrives as `--reset-databases 0`. A boolean flag's
+// value reads as the job context's params read it: true, 1, yes or on, and
+// false, 0, no or off. Any other value of a boolean flag, and a word no flag
+// takes, can only be a project written after a flag, which putnami promotes to
+// the selector only in first position: both are usage errors, before anything
+// starts. putnami consumes --watch as a global switch, so serve-up receives
+// --no-watch, or --watch only when it runs directly.
+func parseServeArgs(args []string) (serveArgs, error) {
+	parsed := serveArgs{watch: true}
+	strayWord := func(word string) error {
+		return protocolcli.Usagef("%q is no flag value: write the project first, `putnami serve %s <flags>`, or select it with --projects", word, word)
+	}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			// Every word after "--" is the members' own, as typed.
+			parsed.memberArgs = append(parsed.memberArgs, args[i:]...)
+			break
+		}
+		if !strings.HasPrefix(arg, "-") {
+			return parsed, strayWord(arg)
+		}
+		name, inline, hasInline := strings.Cut(arg, "=")
+		negated := strings.HasPrefix(name, "--no-")
+		// next is the word putnami binds as this flag's value, if any.
+		next := func() (string, bool) {
+			if hasInline {
+				return inline, true
+			}
+			if negated || i+1 >= len(args) || !isFlagValueWord(args[i+1]) {
+				return "", false
+			}
+			i++
+			return args[i], true
+		}
+		boolean := func() (bool, error) {
+			value, ok := next()
+			if !ok {
+				return true, nil
+			}
+			on, known := paramBool(value)
+			if !known && hasInline {
+				return false, protocolcli.Usagef("%q is not a boolean for %s (true, false, 1, 0, yes, no, on, off)", value, name)
+			}
+			if !known {
+				return false, protocolcli.Usagef("%q is not a boolean for %s (true, false, 1, 0, yes, no, on, off); a project goes first: `putnami serve %s <flags>`", value, name, value)
+			}
+			return on, nil
+		}
+		switch name {
+		case "--port", "--ready-timeout":
+			value, ok := next()
+			if !ok {
+				return parsed, protocolcli.Usagef("flag %s requires a value", name)
+			}
+			if name == "--port" {
+				parsed.port, parsed.portSet = value, true
+			} else {
+				parsed.readyTimeout = value
+			}
+		case "--watch":
+			on, err := boolean()
+			if err != nil {
+				return parsed, err
+			}
+			parsed.watch = on
+		case "--no-watch":
+			if hasInline {
+				off, known := paramBool(inline)
+				if !known {
+					return parsed, protocolcli.Usagef("%s=%s is not a boolean (true, false, 1, 0, yes, no, on, off)", name, inline)
+				}
+				parsed.watch = !off
+				continue
+			}
+			parsed.watch = false
+			// `--no-watch=true` arrives as `--no-watch true`: putnami binds
+			// no value to a no- flag and reads it as watch off whatever the
+			// word, so the word is the negation's own and changes nothing.
+			if i+1 < len(args) {
+				if _, known := paramBool(args[i+1]); known {
+					i++
+				}
+			}
+		case "--reset-databases":
+			on, err := boolean()
+			if err != nil {
+				return parsed, err
+			}
+			parsed.resetDatabases, parsed.resetSet = on, true
+		default:
+			// A member's flag, with the word putnami binds as its value.
+			parsed.memberArgs = append(parsed.memberArgs, arg)
+			if value, ok := next(); ok && !hasInline {
+				parsed.memberArgs = append(parsed.memberArgs, value)
+			}
+		}
+	}
+	return parsed, nil
+}
+
+// isFlagValueWord reports whether putnami binds word as the value of the flag
+// before it (isFlagValue in the CLI): it is no flag, or it holds a space.
+func isFlagValueWord(word string) bool {
+	return !strings.HasPrefix(word, "-") || strings.ContainsFunc(word, unicode.IsSpace)
+}
+
+// paramBool reads a boolean as the job context's params read one
+// (job.Params.Bool), and reports whether value is in that vocabulary.
+func paramBool(value string) (on, known bool) {
+	switch value {
+	case "true", "1", "yes", "on":
+		return true, true
+	case "false", "0", "no", "off":
+		return false, true
+	}
+	return false, false
+}
+
+// ServeFlags are serve-up's own flags as putnami resolved them into the job
+// context's params. Run reads them in place of its argv reading.
+type ServeFlags struct {
+	// Each is nil when the params carry no value for the flag, which then
+	// keeps the value Run read from its arguments. ResetDatabases applies only
+	// when the arguments name --reset-databases: the params also carry the
+	// workspace's option layers, and a reset is never a default.
+	ResetDatabases *bool
+	Watch          *bool
+	Port           *string
+	ReadyTimeout   *string
 }
 
 // structuredOutput reports whether mode writes documents rather than text.
@@ -199,6 +380,19 @@ type failureDocument struct {
 // configuration it received, so it stays out of the error message and out of
 // every structured document.
 func writeDetail(stderr io.Writer, err error, structured bool) {
+	writeLastOutput(stderr, err, structured)
+}
+
+// writeMemberDown reports on stderr a member that failed or stopped while the
+// system keeps running: its code, phase and message, then, in text output,
+// its last lines.
+func writeMemberDown(stderr io.Writer, err *Error, structured bool) {
+	fmt.Fprintf(stderr, "putnami: %s\n", err.Error())
+	writeLastOutput(stderr, err, structured)
+}
+
+// writeLastOutput prints the last lines of a failed member's output.
+func writeLastOutput(stderr io.Writer, err error, structured bool) {
 	var composeErr *Error
 	if structured || !errors.As(err, &composeErr) || len(composeErr.Detail) == 0 {
 		return
@@ -209,25 +403,39 @@ func writeDetail(stderr io.Writer, err error, structured bool) {
 	}
 }
 
-func resolveTarget(ws *Workspace, selector string) (*Project, error) {
-	selector = strings.TrimSpace(selector)
-	if selector == "" {
-		return nil, protocolcli.Usagef("compose needs exactly one project: putnami compose <project>")
+// resolvePort is the proxy port of the one selected serveable project: the
+// --port value, else the project's options.serve.port, else 3000. With
+// several selected projects every member takes an ephemeral port, and --port
+// is a usage error.
+func resolvePort(raw string, ws *Workspace, sel Selection) (int, error) {
+	serveable := make(map[string]bool, len(sel.Serveable))
+	for _, id := range sel.Serveable {
+		serveable[id] = true
 	}
-	if project := ws.ProjectByID(selector); project != nil {
-		return project, nil
+	excluded := make(map[string]bool, len(sel.Excluded))
+	for _, id := range sel.Excluded {
+		excluded[id] = true
 	}
-	if project := ws.ProjectByName(selector); project != nil {
-		return project, nil
+	var selected []*Project
+	for _, id := range sortedUnique(sel.Selected) {
+		if project := ws.ProjectByID(id); project != nil && !excluded[id] && (sel.Serveable == nil || serveable[id]) {
+			selected = append(selected, project)
+		}
 	}
-	return nil, protocolcli.Usagef("compose: %q names no project of this workspace; pass a project id (/path/to/project) or name", selector)
-}
-
-func resolvePort(raw string, target *Project) (int, error) {
-	if strings.TrimSpace(raw) == "" {
-		return DefaultTargetProxyPort(target), nil
+	raw = strings.TrimSpace(raw)
+	if len(selected) > 1 {
+		if raw != "" {
+			return 0, protocolcli.Usagef("--port sets the port of one member: select one project (`putnami serve <project> --port <n>`)")
+		}
+		return 0, nil
 	}
-	port, err := strconv.Atoi(strings.TrimSpace(raw))
+	if raw == "" {
+		if len(selected) == 1 {
+			return DefaultTargetProxyPort(selected[0]), nil
+		}
+		return 0, nil
+	}
+	port, err := strconv.Atoi(raw)
 	if err != nil || port < 0 || port > 65535 {
 		return 0, protocolcli.Usagef("--port %q is not a TCP port (0-65535; 0 picks an ephemeral port)", raw)
 	}
@@ -265,16 +473,26 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 				fmt.Fprintf(w, "    left behind: %s\n", leftover)
 			}
 		}
-		fmt.Fprintf(w, "  composition %s: %s (isolation %s)\n", status.ID, status.Target, status.Isolation)
+		fmt.Fprintf(w, "  system %s: %d member(s) (isolation %s)\n", status.ID, len(status.Members), status.Isolation)
 		for _, member := range status.Members {
 			sections := "no injected configuration"
 			if len(member.ConfigSections) > 0 {
 				sections = strings.Join(member.ConfigSections, ", ")
 			}
-			fmt.Fprintf(w, "    %s  %s  ready in %dms  (%s)\n", member.Project, member.ProxyURL, member.ReadyMs, sections)
+			watch := ""
+			if member.Watch {
+				watch = ", watch"
+			}
+			fmt.Fprintf(w, "    %s  %s  %s in %dms  (%s%s)\n", member.Project, member.ProxyURL, member.State, member.ReadyMs, sections, watch)
+			if member.Failure != nil {
+				fmt.Fprintf(w, "      failed: %s (phase %s)\n", member.Failure.Code, member.Failure.Phase)
+			}
 			for _, note := range member.Notes {
 				fmt.Fprintf(w, "      note: %s\n", note)
 			}
+		}
+		for _, skipped := range status.Skipped {
+			fmt.Fprintf(w, "    skipped %s: not serveable\n", skipped)
 		}
 		return nil
 	}

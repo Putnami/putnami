@@ -50,7 +50,7 @@ func leaseDirs(t *testing.T, root string) []string {
 
 func TestUp_StartsMembersInOrderAndWaitsForTypedReady(t *testing.T) {
 	spectest.Proves(t, "tooling/workload-qualification", "typed-readiness-bounds-every-member",
-		"a-member-starts-only-after-the-one-before-it-announced-readiness")
+		"a-member-starts-only-after-its-upstream-announced-readiness")
 	spectest.Proves(t, "tooling/workload-qualification", "a-member-is-reached-through-its-stable-proxy",
 		"dependants-reach-a-provider-through-its-injected-proxy-url")
 	spectest.Proves(t, "tooling/workload-qualification", "ephemeral-databases-per-composition",
@@ -70,9 +70,9 @@ func TestUp_StartsMembersInOrderAndWaitsForTypedReady(t *testing.T) {
 	defer cancel()
 	comp, err := up(ctx, Options{
 		Workspace: fixture.ws, Executable: fixture.executable,
-		Target:       fixture.projects["/consumer"],
+		Selection:    selectOne(fixture.projects["/consumer"]),
 		ProxyPort:    0,
-		WatchTarget:  true,
+		Watch:        true,
 		ReadyTimeout: hangDetector,
 	}, fixture.deps(isolator))
 	if err != nil {
@@ -86,7 +86,7 @@ func TestUp_StartsMembersInOrderAndWaitsForTypedReady(t *testing.T) {
 	}()
 
 	status := comp.Status()
-	if len(status.Members) != 2 || status.Isolation != IsolationDatabase || status.Target != "/consumer" {
+	if len(status.Members) != 2 || status.Isolation != IsolationDatabase || !slices.Equal(status.Selected, []string{"/consumer"}) {
 		t.Fatalf("status = %+v", status)
 	}
 	provider, consumer := status.Members[0], status.Members[1]
@@ -175,7 +175,7 @@ func TestUp_ReadyTimeoutNamesMemberAndPhase(t *testing.T) {
 	defer cancel()
 	_, err := up(ctx, Options{
 		Workspace: fixture.ws, Executable: fixture.executable,
-		Target:       fixture.projects["/consumer"],
+		Selection:    selectOne(fixture.projects["/consumer"]),
 		ReadyTimeout: 2 * time.Second,
 	}, fixture.deps(nil))
 	composeErr := composeError(t, err)
@@ -210,8 +210,8 @@ func TestUp_MemberThatExitsBeforeReadyFailsWithoutWaitingForTheTimeout(t *testin
 		ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 		_, err := up(ctx, Options{
 			Workspace: fixture.ws, Executable: fixture.executable,
-			Target:      fixture.projects["/app"],
-			WatchTarget: watchTarget,
+			Selection: selectOne(fixture.projects["/app"]),
+			Watch:     watchTarget,
 			// Far longer than the test's own hang detector: only the exit can
 			// end this wait in time.
 			ReadyTimeout: 10 * hangDetector,
@@ -241,8 +241,8 @@ func TestUp_TheExitDetailComesFromTheSessionStream(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), hangDetector)
 		_, err := up(ctx, Options{
 			Workspace: fixture.ws, Executable: fixture.executable,
-			Target:       fixture.projects["/app"],
-			WatchTarget:  watchTarget,
+			Selection:    selectOne(fixture.projects["/app"]),
+			Watch:        watchTarget,
 			ReadyTimeout: 10 * hangDetector,
 		}, fixture.deps(nil))
 		cancel()
@@ -259,7 +259,7 @@ func TestUp_TheExitDetailComesFromTheSessionStream(t *testing.T) {
 func TestUp_ReportsOrphansReapedBeforeAFailure(t *testing.T) {
 	fixture := newCompositionFixture(t, fixtureProject{id: "/app", name: "app", mode: fixtureExitEarly})
 	orphan := writeOrphanLease(t, fixture.root, Lease{PGIDs: []int{}})
-	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Target: fixture.projects["/app"]}, fixture.deps(nil))
+	_, err := up(t.Context(), Options{Workspace: fixture.ws, Executable: fixture.executable, Selection: selectOne(fixture.projects["/app"])}, fixture.deps(nil))
 	composeErr := composeError(t, err)
 	if len(composeErr.Reaped) != 1 || composeErr.Reaped[0].ID != orphan {
 		t.Fatalf("reaped on failure = %+v, want the orphan %s", composeErr.Reaped, orphan)
@@ -279,7 +279,7 @@ func TestUp_AWorkloadClaimRecordsCompletedStartupAndKeepsTheBackend(t *testing.T
 	defer cancel()
 	comp, err := up(ctx, Options{
 		Workspace: fixture.ws, Executable: fixture.executable,
-		Target:       fixture.projects["/app"],
+		Selection:    selectOne(fixture.projects["/app"]),
 		ReadyTimeout: hangDetector,
 	}, fixture.deps(nil))
 	if err != nil {
@@ -322,8 +322,8 @@ func TestUp_WaitStartupFailsWhenTheMemberExitsFirst(t *testing.T) {
 			defer cancel()
 			comp, err := up(ctx, Options{
 				Workspace: fixture.ws, Executable: fixture.executable,
-				Target:       fixture.projects["/app"],
-				WatchTarget:  watchTarget,
+				Selection:    selectOne(fixture.projects["/app"]),
+				Watch:        watchTarget,
 				ReadyTimeout: hangDetector,
 			}, fixture.deps(nil))
 			if err != nil {

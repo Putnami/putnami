@@ -5,7 +5,10 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,14 +42,38 @@ type Options struct {
 	// Workspace is the membership the composition plans against; its root is
 	// the workspace the composition runs in.
 	Workspace *Workspace
-	// Target is the workload to compose, a project of Workspace.
-	Target *Project
-	// ProxyPort is the target's proxy port; 0 picks an ephemeral port.
-	// DefaultTargetProxyPort is the value a caller that was given none uses.
+	// Selection is what the composition serves: its members are the selected
+	// serveable projects and their upstream (PlanSystem).
+	Selection Selection
+	// ProxyPort is the proxy port of the selected member when the selection
+	// has exactly one; 0 picks an ephemeral port. Every other member's proxy
+	// takes an ephemeral port. DefaultTargetProxyPort is the value a caller
+	// that was given none uses.
 	ProxyPort int
-	// WatchTarget restarts the target on file changes. Dependencies never
-	// watch.
-	WatchTarget bool
+	// Watch has the selected members watch their files, and every member when
+	// the selection is the whole workspace. Other members never watch.
+	Watch bool
+	// KeepRunning keeps the composition up when a member fails before it is
+	// ready: the member is reported, its dependants still start, and Up
+	// returns the composition. Without it, the first member that fails fails
+	// Up and tears everything down.
+	KeepRunning bool
+	// KeepDatabases keeps each member's databases for the worktree
+	// (keptDatabaseName) rather than dropping them at the end; ResetDatabases
+	// drops and recreates the selected members' kept databases first.
+	KeepDatabases  bool
+	ResetDatabases bool
+	// MemberArgs are the per-project flags of the serve verb the invocation
+	// carries, which the selected members' serve runs take as they are.
+	MemberArgs []string
+	// Profile is the deployment profile every member's serve run takes as
+	// --profile; empty passes none.
+	Profile string
+	// NoCache has every member's serve run take --no-cache.
+	NoCache bool
+	// Concurrency bounds the members a wave prepares at once; zero is the
+	// machine's CPU count.
+	Concurrency int
 	// ReadyTimeout bounds each member's wait for its ready event; zero is
 	// DefaultReadyTimeout.
 	ReadyTimeout time.Duration
@@ -65,6 +92,10 @@ type Options struct {
 	// none. A caller that discards Logs sets it so a failed preparation still
 	// says why.
 	Failures io.Writer
+	// MemberDown is told each time a member's serve ends while the
+	// composition runs, once its start is over: the serve step's own end, or
+	// the serve run's exit. Nil reports none.
+	MemberDown func(*Error)
 	// Verbose, Quiet and NoColor are the caller's --verbose, --quiet and
 	// --no-color, which each member's serve run takes as its own: they shape
 	// the text it renders on stderr.
@@ -112,12 +143,13 @@ type Composition struct {
 	report    CleanupReport
 }
 
-// Up starts a composition: it reaps orphaned compositions, provisions the
-// databases, starts one proxy per member, then starts each member as an
-// ordinary serve run of the putnami CLI, in topological order, each only once
-// the one before it announced readiness. The serve run prepares the member's
-// serve pipeline and starts its serve step: only the engine starts a serve
-// step.
+// Up starts a composition: it reaps orphaned compositions, plans the
+// members, provisions the databases, starts one proxy per member, then starts
+// each member as an ordinary serve run of the putnami CLI, wave by wave: a
+// member starts once every member upstream of it is ready, or has failed under
+// Options.KeepRunning, and a wave prepares at most Options.Concurrency members
+// at once. The serve run prepares the member's serve pipeline and starts its
+// serve step: only the engine starts a serve step.
 //
 // On failure everything already started is torn down before Up returns the
 // error, a *Error which names the member and the phase and, once anything was
@@ -134,35 +166,35 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 			composeErr.Reaped = reaped
 		}
 	}()
-	if opts.Target == nil || opts.Workspace == nil {
-		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace or target project")
+	if opts.Workspace == nil {
+		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace to compose")
 	}
 	if opts.ReadyTimeout <= 0 {
 		opts.ReadyTimeout = DefaultReadyTimeout
 	}
+	if opts.Concurrency <= 0 {
+		opts.Concurrency = runtime.NumCPU()
+	}
 	if os.Getenv(ConfigDataEnv) != "" {
-		return nil, newError(CodeConfigDataConflict, opts.Target.ID, PhasePlan,
-			ConfigDataEnv+" is already set in this environment; compose injects it and refuses to merge or replace a value it does not own")
+		return nil, newError(CodeConfigDataConflict, "", PhasePlan,
+			ConfigDataEnv+" is already set in this environment; putnami injects it and refuses to merge or replace a value it does not own")
 	}
 
 	root := opts.Workspace.Root
 	reaped = deps.reap(root)
 
-	target := opts.Workspace.ProjectByID(opts.Target.ID)
-	if target == nil {
-		return nil, newError(CodeUnknownMember, opts.Target.ID, PhasePlan, "the target is not a project of this workspace")
-	}
-	plan, err := PlanFor(opts.Workspace, target)
+	plan, err := PlanSystem(opts.Workspace, opts.Selection)
 	if err != nil {
 		return nil, err
 	}
+	markWatch(plan, opts.Watch, opts.Selection.WholeWorkspace)
 	if opts.Executable == "" {
-		return nil, newError(CodeStartFailed, target.ID, PhasePlan, "no putnami executable to start the members' serve runs with")
+		return nil, newError(CodeStartFailed, "", PhasePlan, "no putnami executable to start the members' serve runs with")
 	}
 
-	lease, err := createLease(root, target.ID)
+	lease, err := createLease(root, strings.Join(plan.SelectedIDs(), ","))
 	if err != nil {
-		return nil, newError(CodeLeaseFailed, target.ID, PhasePlan, err.Error())
+		return nil, newError(CodeLeaseFailed, "", PhasePlan, err.Error())
 	}
 	c := &Composition{
 		id:     lease.lease.ID,
@@ -181,14 +213,18 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 		report := c.Close(teardown)
 		var composeErr *Error
 		if !errors.As(err, &composeErr) {
-			composeErr = newError(CodeStartFailed, target.ID, PhaseStart, err.Error())
+			composeErr = newError(CodeStartFailed, "", PhaseStart, err.Error())
 			err = composeErr
 		}
 		composeErr.ID, composeErr.Cleanup = c.id, &report
 		return nil, err
 	}
 
-	c.databases, err = provisionDatabases(ctx, c.id, plan, lease, deps.provider())
+	mode := databaseMode{reset: opts.ResetDatabases}
+	if opts.KeepDatabases {
+		mode.keepRoot = worktreeRoot(root)
+	}
+	c.databases, err = provisionDatabases(ctx, c.id, plan, lease, deps.provider(), mode)
 	if err != nil {
 		return fail(err)
 	}
@@ -209,30 +245,127 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 		}
 	}
 
-	for i, member := range plan.Members {
-		document, sections, err := configData(member, plan)
-		if err != nil {
+	index := 0
+	for _, wave := range plan.Waves {
+		runtimes := make([]*memberRuntime, 0, len(wave))
+		for _, member := range wave {
+			document, sections, err := configData(member, plan)
+			if err != nil {
+				return fail(err)
+			}
+			rt := newMemberRuntime(member, c.proxies[index], memberEnv(!member.Watch, document), sections, member.Watch)
+			index++
+			rt.executable, rt.root, rt.logs, rt.failures = opts.Executable, root, opts.Logs, opts.Failures
+			rt.args = serveRunArgs(member, opts)
+			memberID := member.Project.ID
+			rt.observeProcess = func(pgid int, leaderStart string) { c.recordProcessGroup(memberID, pgid, leaderStart) }
+			rt.releaseProcess = c.releaseProcessGroup
+			if opts.MemberDown != nil {
+				rt.watchDown(opts.MemberDown)
+			}
+			c.runtimes = append(c.runtimes, rt)
+			runtimes = append(runtimes, rt)
+		}
+		if err := c.startWave(ctx, runtimes, opts); err != nil {
 			return fail(err)
 		}
-		isTarget := member == plan.Target
-		watchMode := isTarget && opts.WatchTarget
-		rt := newMemberRuntime(member, c.proxies[i], memberEnv(!watchMode, document), sections, watchMode)
-		rt.executable, rt.root, rt.logs, rt.failures = opts.Executable, root, opts.Logs, opts.Failures
-		rt.args = serveRunArgs(member.Project.ID, watchMode, opts)
-		memberID := member.Project.ID
-		rt.observeProcess = func(pgid int, leaderStart string) { c.recordProcessGroup(memberID, pgid, leaderStart) }
-		rt.releaseProcess = c.releaseProcessGroup
-		c.runtimes = append(c.runtimes, rt)
-
-		if err := rt.start(); err != nil {
-			return fail(newError(CodeStartFailed, memberID, PhaseStart, err.Error()))
-		}
-		if err := rt.waitReady(ctx, opts.ReadyTimeout); err != nil {
-			return fail(err)
-		}
-		member.BackendPort = rt.proxy.backendPort()
+	}
+	for _, rt := range c.runtimes {
+		rt.member.BackendPort = rt.proxy.backendPort()
 	}
 	return c, nil
+}
+
+// markWatch has the selected members watch, and every member when the
+// selection is the whole workspace; nothing watches without watch.
+func markWatch(plan *Plan, watch, wholeWorkspace bool) {
+	for _, member := range plan.Members {
+		member.Watch = watch && (member.Selected || wholeWorkspace)
+	}
+}
+
+// startWave starts the members of one wave, at most opts.Concurrency at a
+// time, and waits for each one's ready event. Under opts.KeepRunning a member
+// that fails is recorded on its runtime (startErr) and the wave goes on;
+// otherwise the first failure stops the wave and is returned. A canceled ctx
+// always ends the start.
+func (c *Composition) startWave(ctx context.Context, runtimes []*memberRuntime, opts Options) error {
+	waveCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errs := make([]error, len(runtimes))
+	var firstMu sync.Mutex
+	first := -1
+	runBounded(waveCtx, opts.Concurrency, len(runtimes), func(i int) {
+		rt := runtimes[i]
+		if waveCtx.Err() != nil {
+			errs[i] = canceledBeforeReady(rt.member.Project.ID, waveCtx.Err())
+			return
+		}
+		if err := rt.start(); err != nil {
+			errs[i] = newError(CodeStartFailed, rt.member.Project.ID, PhaseStart, err.Error())
+		} else {
+			errs[i] = rt.waitReady(waveCtx, opts.ReadyTimeout)
+		}
+		rt.startOver.Store(true)
+		if errs[i] != nil && !opts.KeepRunning {
+			firstMu.Lock()
+			if first < 0 {
+				first = i
+				cancel()
+			}
+			firstMu.Unlock()
+		}
+	})
+	if err := ctx.Err(); err != nil {
+		for _, waveErr := range errs {
+			if waveErr != nil {
+				return waveErr
+			}
+		}
+		return newError(CodeStartFailed, "", PhaseReadiness, "canceled while starting: "+err.Error())
+	}
+	if first >= 0 {
+		return errs[first]
+	}
+	for i, err := range errs {
+		if err != nil {
+			runtimes[i].setStartErr(err)
+		}
+	}
+	return nil
+}
+
+// runBounded calls run for each index below n, at most limit at a time, and
+// returns once every call returned. A call waiting for its turn when ctx is
+// done still runs, so it can record why it did not start.
+func runBounded(ctx context.Context, limit, n int, run func(i int)) {
+	slots := make(chan struct{}, max(limit, 1))
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			case <-ctx.Done():
+			}
+			run(i)
+		}()
+	}
+	wg.Wait()
+}
+
+// worktreeRoot is the root a composition keeps databases for: the workspace
+// root, absolute and with its symbolic links resolved when they resolve.
+func worktreeRoot(root string) string {
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	return root
 }
 
 // trackedGroup is a member's process group as the composition recorded it: its
@@ -296,24 +429,25 @@ func (c *Composition) Endpoint(projectID string) (string, bool) {
 	return member.ProxyURL, true
 }
 
-// Wait returns when the target's serve run ends or ctx is done.
-func (c *Composition) Wait(ctx context.Context) error {
-	if len(c.runtimes) == 0 {
-		return nil
-	}
-	target := c.runtimes[len(c.runtimes)-1]
-	select {
-	case <-target.exited:
-		status, tail := target.exitDetail()
-		err := newError(CodeMemberExited, target.member.Project.ID, PhaseStart, "the target's serve step exited")
-		if status != "" {
-			err.Message += " (" + status + ")"
+// Wait returns once ctx is done. A member that fails meanwhile leaves the
+// composition running: Options.MemberDown reports it, and Down names the
+// members that are down when the composition stops.
+func (c *Composition) Wait(ctx context.Context) {
+	<-ctx.Done()
+}
+
+// Down lists, in start order, the members that are not up at this moment: a
+// member that failed, or one whose serve step stopped and has not announced
+// readiness again. A member up whose claim named no endpoint, such as a
+// worker, is not down.
+func (c *Composition) Down() []string {
+	var down []string
+	for _, rt := range c.runtimes {
+		if !rt.isServing() {
+			down = append(down, rt.member.Project.ID)
 		}
-		err.Detail = tail
-		return err
-	case <-ctx.Done():
-		return nil
 	}
+	return down
 }
 
 // WaitStartup returns once a member's application reported completed startup:
@@ -333,22 +467,46 @@ func (c *Composition) WaitStartup(ctx context.Context, projectID string) error {
 	return newError(CodeUnknownMember, projectID, PhaseReadiness, "the project is not a member of this composition")
 }
 
+// Member states a composition reports.
+const (
+	// StateReady: the member's serve step announced readiness and runs.
+	StateReady = "ready"
+	// StateDown: the member failed, or its serve step stopped and has not
+	// announced readiness again; its proxy answers 503.
+	StateDown = "down"
+)
+
+// MemberFailure is why a member failed its start: the code, the phase and
+// the message of its error, never its output.
+type MemberFailure struct {
+	Code    string `json:"code"`
+	Phase   string `json:"phase"`
+	Message string `json:"message"`
+}
+
 // MemberStatus is one member as a composition reports it. It carries no
 // configuration value, connection string or password.
 type MemberStatus struct {
-	Project        string   `json:"project"`
-	ProxyURL       string   `json:"proxyUrl"`
-	BackendPort    int      `json:"backendPort"`
-	Databases      []string `json:"databases"`
-	ConfigSections []string `json:"configSections"`
-	ReadyMs        int64    `json:"readyMs"`
-	Notes          []string `json:"notes,omitempty"`
+	Project        string         `json:"project"`
+	ProxyURL       string         `json:"proxyUrl"`
+	BackendPort    int            `json:"backendPort"`
+	State          string         `json:"state"`
+	Selected       bool           `json:"selected"`
+	Watch          bool           `json:"watch"`
+	Databases      []string       `json:"databases"`
+	ConfigSections []string       `json:"configSections"`
+	ReadyMs        int64          `json:"readyMs"`
+	Failure        *MemberFailure `json:"failure,omitempty"`
+	Notes          []string       `json:"notes,omitempty"`
 }
 
 // Status is the structured projection of a composition.
 type Status struct {
-	ID        string         `json:"id"`
-	Target    string         `json:"target"`
+	ID string `json:"id"`
+	// Selected are the selected members; Skipped the selected projects that
+	// are not serveable, which the composition does not start.
+	Selected  []string       `json:"selected"`
+	Skipped   []string       `json:"skipped"`
 	Members   []MemberStatus `json:"members"`
 	Isolation string         `json:"isolation"`
 	Cleanup   *CleanupReport `json:"cleanup,omitempty"`
@@ -359,7 +517,8 @@ type Status struct {
 func (c *Composition) Status() Status {
 	status := Status{
 		ID:        c.id,
-		Target:    c.plan.Target.Project.ID,
+		Selected:  c.plan.SelectedIDs(),
+		Skipped:   append([]string{}, c.plan.Skipped...),
 		Members:   make([]MemberStatus, 0, len(c.plan.Members)),
 		Isolation: c.Isolation(),
 		Reaped:    c.reaped,
@@ -368,6 +527,9 @@ func (c *Composition) Status() Status {
 		entry := MemberStatus{
 			Project:        member.Project.ID,
 			ProxyURL:       member.ProxyURL,
+			State:          StateDown,
+			Selected:       member.Selected,
+			Watch:          member.Watch,
 			Databases:      []string{},
 			ConfigSections: []string{},
 			Notes:          member.notes,
@@ -378,12 +540,30 @@ func (c *Composition) Status() Status {
 		if i < len(c.runtimes) {
 			rt := c.runtimes[i]
 			entry.BackendPort = rt.proxy.backendPort()
+			if rt.isServing() {
+				entry.State = StateReady
+			}
 			entry.ReadyMs = rt.readyMs.Load()
 			entry.ConfigSections = append(entry.ConfigSections, rt.sections...)
+			if err := rt.startError(); err != nil {
+				entry.Failure = &MemberFailure{Code: err.Code, Phase: err.Phase, Message: err.Message}
+			}
 		}
 		status.Members = append(status.Members, entry)
 	}
 	return status
+}
+
+// StartFailures are the errors of the members that failed their start under
+// Options.KeepRunning, in start order, with their output tails.
+func (c *Composition) StartFailures() []*Error {
+	var failures []*Error
+	for _, rt := range c.runtimes {
+		if err := rt.startError(); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return failures
 }
 
 // Close tears the composition down: it stops the members' serve runs in

@@ -9,7 +9,7 @@ import { app as consumer } from './consumer';
  *
  * `./consumer` stays client-only on purpose: the cross-language test starts it
  * in-process, and a listener there would bind a port the test never uses.
- * `putnami compose @example/go-items-consumer` serves this one, with the
+ * `putnami serve @example/go-items-consumer` serves this one, with the
  * provider's URL bound under `clients.services.items`.
  */
 export const app = () => consumer().use(logger()).use(platform()).use(api());

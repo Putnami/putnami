@@ -1,14 +1,16 @@
-// Package compose serves a workload together with the workloads it runs with.
+// Package compose is the supervisor of `putnami serve` and the composition
+// `putnami qualify --target local` serves (ADR 0005 of @putnami/dev).
 //
-// A composition is the transitive closure of `runsWith` (Project.RunsWith),
-// resolved by project name then by project id, and nothing else: the
-// dependency graph links a consumer to the generated client package it
-// compiles against, never to the provider workload it calls. Every member binds
-// an ephemeral port behind a local reverse proxy whose URL stays stable across
-// restarts, receives the proxy URLs of the members it runs with and its own
-// database binding through CONFIG_DATA, and is ready when its typed ready event
-// arrives. A composition that dies without tearing itself down leaves a lease
-// the next invocation reaps.
+// A composition's members are the selected serveable projects and the
+// transitive closure of their upstream: the projects each one's runsWith
+// names, resolved by project name then by project id, and the provider the
+// core binds each generated client among its direct dependencies to. Members
+// start in waves, each once its upstream is ready. Every member binds an
+// ephemeral port behind a local reverse proxy whose URL stays stable across
+// restarts, receives the proxy URLs of its upstream and its own database
+// binding through CONFIG_DATA, and is ready when its typed ready event arrives.
+// A composition that dies without tearing itself down leaves a lease the next
+// invocation reaps.
 package compose
 
 import (
@@ -17,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	pdb "go.putnami.dev/protocol/database"
@@ -37,9 +40,10 @@ type DatabaseBinding struct {
 	Datasource string
 	// Schema is the requirement's first schema, or "public".
 	Schema string
-	// Database is the physical database name: compose_<id>_<slug>_<datasource>
-	// on an isolating provider, the provided server's own database otherwise.
-	// Empty until the databases phase ran.
+	// Database is the physical database name: one the composition keeps for
+	// the worktree (keptDatabaseName) or one it drops at its end
+	// (databaseName) on an isolating provider, the provided server's own
+	// database otherwise. Empty until the databases phase ran.
 	Database string
 
 	// connection carries the credentials. Unexported so no output projection
@@ -51,6 +55,11 @@ type DatabaseBinding struct {
 type Member struct {
 	// Project is the member's workspace project.
 	Project *Project
+	// Selected reports that the invocation selected the member, rather than
+	// the upstream closure adding it.
+	Selected bool
+	// Watch reports that the member's serve run watches its files. Up sets it.
+	Watch bool
 	// ProxyURL is http://127.0.0.1:<proxyPort>, stable for the composition's
 	// lifetime. Empty until the proxies phase ran.
 	ProxyURL string
@@ -61,23 +70,51 @@ type Member struct {
 	// Databases are the member's datasources, one per database requirement.
 	Databases []DatabaseBinding
 
-	// runsWith are the resolved members this one runs with, in declaration
-	// order.
-	runsWith []*Member
+	// upstream are the members this one calls: the members its runsWith names,
+	// in declaration order, then the providers its generated clients are bound
+	// to, in dependency order.
+	upstream []*Member
+	// clientServices are, per upstream member, the service ids of the
+	// member's generated clients the core binds to it.
+	clientServices map[*Member][]string
 	// serviceIDs are the client-contract service ids this member declares as a
 	// provider; nil when it commits no contract.
 	serviceIDs []string
 	// notes are non-fatal planning observations, such as a provider without a
-	// committed client contract.
+	// committed client contract or a client bound to no provider.
 	notes []string
 }
 
-// Plan is a composition's members in start order.
+// Selection is what an invocation asks a composition to serve: the projects
+// it selects, the serveable projects of the workspace, and the projects it
+// excludes, each by project id.
+type Selection struct {
+	// Serveable are the projects the CLI plans a serve step for when the
+	// project is named directly. Nil applies compose's own rule
+	// (checkServeable), and a selected project it refuses is an error.
+	Serveable []string
+	// Selected are the projects the invocation selects.
+	Selected []string
+	// Excluded are the projects --exclude names: never members, even upstream.
+	Excluded []string
+	// WholeWorkspace reports that the invocation named no selector, so every
+	// member watches.
+	WholeWorkspace bool
+}
+
+// Plan is a composition's members, wave by wave.
 type Plan struct {
-	// Target is the member the composition was asked for.
+	// Target is the selected member when the selection has exactly one; nil
+	// otherwise.
 	Target *Member
-	// Members are in topological order: dependencies first, target last.
+	// Members are in start order: wave by wave, each wave by project id.
 	Members []*Member
+	// Waves are the members that start together: a member's wave follows the
+	// waves of every member upstream of it, except the members of its own
+	// cycle, which share its wave.
+	Waves [][]*Member
+	// Skipped are the selected projects that are not serveable, by id.
+	Skipped []string
 }
 
 // Member returns the plan's member for a project id.
@@ -99,77 +136,181 @@ func (p *Plan) ProjectIDs() []string {
 	return ids
 }
 
-// PlanFor resolves the composition of target: the transitive closure of
-// runsWith in topological order, each member's database requirements, and the
-// client-contract service ids of every member another one runs with.
-//
-// It rejects a member that cannot serve before anything starts: a library or
-// image project (compose.not_serveable), a project that disables the serve
-// command (compose.serve_disabled), a runsWith name that resolves to no project
-// (compose.unknown_member), and a runsWith cycle (compose.cycle). Whether an
-// extension serves a member at all is its serve run's answer: the run fails
-// before its serve step starts (compose.prepare_failed).
+// SelectedIDs lists the selected members' project ids in start order.
+func (p *Plan) SelectedIDs() []string {
+	ids := []string{}
+	for _, member := range p.Members {
+		if member.Selected {
+			ids = append(ids, member.Project.ID)
+		}
+	}
+	return ids
+}
+
+// PlanFor resolves the composition of one target, as `putnami qualify
+// --target local` composes it: PlanSystem of a selection of target alone,
+// under compose's own serveable rule. A target that rule refuses is an error.
 func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
 	if ws == nil || target == nil {
 		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace or target project")
 	}
-	const (
-		unvisited = iota
-		visiting
-		visited
-	)
-	state := make(map[string]int)
-	byID := make(map[string]*Member)
-	var order []*Member
-	var stack []string
+	return PlanSystem(ws, Selection{Selected: []string{target.ID}})
+}
 
-	var visit func(project *Project) error
-	visit = func(project *Project) error {
-		switch state[project.ID] {
-		case visited:
-			return nil
-		case visiting:
-			cycle := append(append([]string(nil), stack[slices.Index(stack, project.ID):]...), project.ID)
-			return newError(CodeCycle, project.ID, PhasePlan,
-				"runsWith forms a cycle: "+strings.Join(cycle, " -> "))
+// PlanSystem resolves the members of a selection (ADR 0005 §3 and §4): the
+// selected serveable projects and the transitive closure of their upstream
+// within the serveable set, minus the excluded projects. A member's upstream
+// is the projects its runsWith names and the provider the core binds each
+// generated client among its direct dependencies to, module-graph
+// dependencies aside. The closure goes through members only: a library a
+// member imports adds nothing.
+//
+// A selected project that is not serveable is skipped (Plan.Skipped); a
+// selection with no serveable project is CodeNothingToServe. A runsWith name
+// that resolves to no project is CodeUnknownMember. An upstream project that
+// is not serveable, a client bound to no provider and an excluded upstream
+// project are notes of the member that names them. Members that form a cycle
+// start in one wave.
+func PlanSystem(ws *Workspace, sel Selection) (*Plan, error) {
+	if ws == nil {
+		return nil, newError(CodeUnknownMember, "", PhasePlan, "no workspace")
+	}
+	serveable := func(project *Project) bool { return checkServeable(ws, project) == nil }
+	if sel.Serveable != nil {
+		set := make(map[string]bool, len(sel.Serveable))
+		for _, id := range sel.Serveable {
+			set[id] = true
 		}
-		if err := checkServeable(ws, project); err != nil {
-			return err
+		serveable = func(project *Project) bool { return set[project.ID] }
+	}
+	excluded := make(map[string]bool, len(sel.Excluded))
+	for _, id := range sel.Excluded {
+		excluded[id] = true
+	}
+
+	plan := &Plan{Skipped: []string{}}
+	byID := make(map[string]*Member)
+	var queue []*Member
+	add := func(project *Project) *Member {
+		if member, ok := byID[project.ID]; ok {
+			return member
 		}
-		state[project.ID] = visiting
-		stack = append(stack, project.ID)
-		member := &Member{Project: project}
-		for _, name := range project.RunsWith {
+		member := &Member{Project: project, clientServices: map[*Member][]string{}}
+		byID[project.ID] = member
+		queue = append(queue, member)
+		return member
+	}
+	var seeds []*Member
+	for _, id := range sortedUnique(sel.Selected) {
+		project := ws.ProjectByID(id)
+		if project == nil || excluded[id] {
+			continue
+		}
+		if sel.Serveable == nil {
+			if err := checkServeable(ws, project); err != nil {
+				return nil, err
+			}
+		}
+		if !serveable(project) {
+			plan.Skipped = append(plan.Skipped, id)
+			continue
+		}
+		member := add(project)
+		member.Selected = true
+		seeds = append(seeds, member)
+	}
+	if len(seeds) == 0 {
+		message := "the selection names no serveable project"
+		if len(plan.Skipped) > 0 {
+			message += "; not serveable: " + strings.Join(plan.Skipped, ", ")
+		}
+		return nil, newError(CodeNothingToServe, "", PhasePlan, message)
+	}
+
+	// The closure walks through excluded projects, whose upstream still
+	// serves the members that need it, and drops them afterwards.
+	for len(queue) > 0 {
+		member := queue[0]
+		queue = queue[1:]
+		link := func(project *Project, service string) {
+			if project.ID == member.Project.ID {
+				return
+			}
+			provider := add(project)
+			if !slices.Contains(member.upstream, provider) {
+				member.upstream = append(member.upstream, provider)
+			}
+			if service != "" && !slices.Contains(member.clientServices[provider], service) {
+				member.clientServices[provider] = append(member.clientServices[provider], service)
+			}
+		}
+		for _, name := range member.Project.RunsWith {
 			dependency := resolveRunsWith(ws, name)
 			if dependency == nil {
-				return newError(CodeUnknownMember, project.ID, PhasePlan,
+				return nil, newError(CodeUnknownMember, member.Project.ID, PhasePlan,
 					fmt.Sprintf("runsWith %q names no project of this workspace (looked up by name, then by id)", name))
 			}
-			if err := visit(dependency); err != nil {
-				return err
+			if !serveable(dependency) {
+				member.notes = append(member.notes, fmt.Sprintf("runsWith %s is not serveable; it is not started", dependency.ID))
+				continue
 			}
-			resolved := byID[dependency.ID]
-			if !slices.Contains(member.runsWith, resolved) {
-				member.runsWith = append(member.runsWith, resolved)
+			link(dependency, "")
+		}
+		for _, id := range member.Project.Dependencies {
+			if slices.Contains(member.Project.ModuleGraphDependencies, id) {
+				continue
+			}
+			client := ws.ProjectByID(id)
+			service := client.generatedService()
+			if service == "" {
+				continue
+			}
+			provider := ws.ProjectByID(client.BoundProvider)
+			switch {
+			case client.BoundProvider == "" || provider == nil:
+				member.notes = append(member.notes, fmt.Sprintf("client %s of service %s is bound to no provider of this workspace; its service may be external", client.ID, service))
+			case !serveable(provider):
+				member.notes = append(member.notes, fmt.Sprintf("provider %s of client %s is not serveable; it is not started", provider.ID, client.ID))
+			default:
+				link(provider, service)
 			}
 		}
-		databases, err := databaseRequirements(ws.Root, project)
-		if err != nil {
-			return err
-		}
-		member.Databases = databases
-		stack = stack[:len(stack)-1]
-		state[project.ID] = visited
-		byID[project.ID] = member
-		order = append(order, member)
-		return nil
-	}
-	if err := visit(target); err != nil {
-		return nil, err
 	}
 
-	for _, member := range order {
-		for _, provider := range member.runsWith {
+	var members []*Member
+	for _, member := range byID {
+		if excluded[member.Project.ID] {
+			continue
+		}
+		kept := member.upstream[:0:0]
+		for _, provider := range member.upstream {
+			if excluded[provider.Project.ID] {
+				member.notes = append(member.notes, fmt.Sprintf("upstream %s is excluded; it is not started", provider.Project.ID))
+				delete(member.clientServices, provider)
+				continue
+			}
+			kept = append(kept, provider)
+		}
+		member.upstream = kept
+		databases, err := databaseRequirements(ws.Root, member.Project)
+		if err != nil {
+			return nil, err
+		}
+		member.Databases = databases
+		members = append(members, member)
+	}
+	sort.Slice(members, func(i, j int) bool { return members[i].Project.ID < members[j].Project.ID })
+
+	plan.Waves = waves(members)
+	for _, wave := range plan.Waves {
+		plan.Members = append(plan.Members, wave...)
+	}
+	if len(seeds) == 1 {
+		plan.Target = seeds[0]
+	}
+
+	for _, member := range plan.Members {
+		for _, provider := range member.upstream {
 			if provider.serviceIDs != nil || slices.Contains(provider.notes, noContractNote) {
 				continue
 			}
@@ -184,7 +325,85 @@ func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
 			provider.serviceIDs = ids
 		}
 	}
-	return &Plan{Target: byID[target.ID], Members: order}, nil
+	return plan, nil
+}
+
+// waves groups members, sorted by project id, into start waves: the strongly
+// connected components of the upstream graph (Tarjan), each in the wave after
+// the latest wave of the components upstream of it. Each wave is sorted by
+// project id.
+func waves(members []*Member) [][]*Member {
+	index := make(map[*Member]int, len(members))
+	low := make(map[*Member]int, len(members))
+	onStack := make(map[*Member]bool, len(members))
+	component := make(map[*Member]int, len(members))
+	var stack []*Member
+	var components [][]*Member
+	next := 0
+	var connect func(member *Member)
+	connect = func(member *Member) {
+		index[member], low[member] = next, next
+		next++
+		stack = append(stack, member)
+		onStack[member] = true
+		for _, provider := range member.upstream {
+			if _, seen := index[provider]; !seen {
+				connect(provider)
+				low[member] = min(low[member], low[provider])
+			} else if onStack[provider] {
+				low[member] = min(low[member], index[provider])
+			}
+		}
+		if low[member] != index[member] {
+			return
+		}
+		var scc []*Member
+		for {
+			top := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			onStack[top] = false
+			component[top] = len(components)
+			scc = append(scc, top)
+			if top == member {
+				break
+			}
+		}
+		components = append(components, scc)
+	}
+	for _, member := range members {
+		if _, seen := index[member]; !seen {
+			connect(member)
+		}
+	}
+	// Tarjan completes a component only after every component it reaches,
+	// so components are already in upstream-first order.
+	level := make([]int, len(components))
+	depth := 0
+	for c, scc := range components {
+		for _, member := range scc {
+			for _, provider := range member.upstream {
+				if p := component[provider]; p != c {
+					level[c] = max(level[c], level[p]+1)
+				}
+			}
+		}
+		depth = max(depth, level[c]+1)
+	}
+	result := make([][]*Member, depth)
+	for c, scc := range components {
+		result[level[c]] = append(result[level[c]], scc...)
+	}
+	for _, wave := range result {
+		sort.Slice(wave, func(i, j int) bool { return wave[i].Project.ID < wave[j].Project.ID })
+	}
+	return result
+}
+
+// sortedUnique returns ids sorted and without duplicates.
+func sortedUnique(ids []string) []string {
+	out := slices.Clone(ids)
+	sort.Strings(out)
+	return slices.Compact(out)
 }
 
 // resolveRunsWith resolves a runsWith entry by project name, then by id.

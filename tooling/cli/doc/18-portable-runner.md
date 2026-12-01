@@ -54,8 +54,8 @@ configuration. An edit made after submission never reaches execution.
 
 Refused before submission, with a diagnostic: `--watch`, a command whose
 traits declare a `workload` or `rewritesSources` (the first-party `serve`,
-`run`, `format`, and `compose-up` and `qualify-run` of `@putnami/dev`, which
-`putnami compose` and `putnami qualify` run), whatever its name, an executing
+`run`, `format`, and `serve-up` and `qualify-run` of `@putnami/dev`, which
+`putnami serve` and `putnami qualify` run), whatever its name, an executing
 `--dry-run`, tasks with registry or cloud side effects, tasks whose declared
 cwd leaves the workspace, and cacheable tasks keyed on environment variables.
 Verification never publishes or deploys through this path.

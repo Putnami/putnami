@@ -152,7 +152,7 @@ product (`.executable(name:)`) or an executable target
 
 | Command | What it runs |
 |---|---|
-| `putnami serve <project>` | `swift run --force-resolved-versions <executable>`, with `-- <arguments>` from `--args`, in the package, with `PORT` set: `--port` defaults to 3000, and 0 selects a free port. The executable reads `PORT` to listen. The command reports the server ready once the port accepts a connection, so `putnami qualify` and compose can wait on it. There is no watcher. |
+| `putnami serve <project>` | `swift run --force-resolved-versions <executable>`, with `-- <arguments>` from `--args`, in the package, with `PORT` set: `--port` defaults to 3000, and 0 selects a free port. The executable reads `PORT` to listen. The command reports the server ready once the port accepts a connection, so `putnami qualify` and the supervisor of `putnami serve` can wait on it. There is no watcher. |
 | `putnami run <project> --args "<arguments>"` | `swift run --force-resolved-versions <executable> -- <arguments>`, and exits with its exit code. |
 
 Both resolve with the versions `Package.resolved` pins. The executable is the

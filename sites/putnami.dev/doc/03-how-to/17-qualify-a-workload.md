@@ -4,13 +4,13 @@ You will prove that a workload you changed boots through its production entrypoi
 
 `putnami lint,test,build,validate` proves a change statically. `putnami qualify` proves it by running it. Keep both: the gate is static evidence, the verdict is execution evidence.
 
-`qualify` and `compose` come with `@putnami/dev`, which every language extension installs.
+`qualify`, and the supervisor that lets `putnami serve` start a workload with the workloads it calls, come with `@putnami/dev`, which every language extension installs.
 
 ## Steps
 
 ### 1) Declare what the workload runs with
 
-A workload that calls another workload names it in `runsWith`, in its `putnami.json` (or under `putnami.runsWith` in a TypeScript `package.json`). `compose` and `qualify` read the list putnami resolves for each project, so both places work:
+A workload that calls another workload through a generated client needs nothing more: putnami binds the client to the provider whose contract declares its service, and `putnami serve` and `qualify` start that provider with it. A workload that calls another one any other way names it in `runsWith`, in its `putnami.json` (or under `putnami.runsWith` in a TypeScript `package.json`). `putnami serve` and `qualify` read the list putnami resolves for each project, so both places work:
 
 ```json
 {
@@ -19,17 +19,17 @@ A workload that calls another workload names it in `runsWith`, in its `putnami.j
 }
 ```
 
-Each entry resolves by project name, then by project id. That list, followed transitively, is the whole composition. Putnami never infers a runtime dependency from the build graph: compiling against a generated client does not mean you run the provider.
+Each entry resolves by project name, then by project id. Those lists and the bound providers, followed transitively through the workloads they bring, are the whole composition. A library the workload imports adds nothing.
 
-### 2) Develop against the composition with `compose`
+### 2) Develop against the composition with `putnami serve`
 
-For the daily loop, serve the workload together with everything it runs with:
+For the daily loop, serve the workload together with everything it calls:
 
 ```bash
-putnami compose @example/go-items-consumer
+putnami serve @example/go-items-consumer
 ```
 
-Every member binds an ephemeral port behind a local proxy whose URL stays stable across restarts. The provider's URL reaches the consumer through its `clients` configuration, and each datasource declared in `infra/requirements.json` gets its own database for the length of the run. Dependencies run production-mode; the target watches your edits. `Ctrl-C` stops every process and drops every database.
+Every member binds an ephemeral port behind a local proxy whose URL stays stable across restarts. The provider's URL reaches the consumer through its `clients` configuration, and each datasource declared in `infra/requirements.json` gets its own database, which the next `putnami serve` in the same worktree finds again; `--reset-databases` starts the selected workloads from empty ones. The providers run production-mode; the workload you selected watches your edits. A member that fails leaves the others running. `Ctrl-C` stops every process.
 
 ### 3) Qualify on your machine before a pull request
 
