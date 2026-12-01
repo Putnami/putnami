@@ -258,12 +258,42 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/architecture"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/capabilities"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
           "producerProject": "/protocols/clientcontract"
         },
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/config"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/contracts"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/database"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
           "producerProject": "/protocols/diagnostic"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/events"
         },
         {
           "kind": "project-dependency",
@@ -283,7 +313,37 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/identity"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/infra"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/keyring"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/migration"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
           "producerProject": "/protocols/platform"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/runtime"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/grpc",
+          "producerProject": "/protocols/storage"
         },
         {
           "kind": "project-dependency",

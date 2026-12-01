@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	wsproto "go.putnami.dev/protocol/workspace"
@@ -141,5 +142,94 @@ func TestAClosureThatDoesNotLoadFails(t *testing.T) {
 	roots := []Root{{Dir: "tooling/dev", Packages: []string{"./no-such-package"}, Env: []string{"GOWORK=off"}}}
 	if _, err := Missing(root, project, []string{"git:../../**"}, roots); err == nil {
 		t.Fatal("a closure that does not load passed")
+	}
+}
+
+// A root built with GOWORK=off chooses its build list from its own go.mod: the
+// workspace's go.work and the go.mod of a module only go.work uses are no
+// input of it, while its module's go.mod, go.sum and sources are.
+func TestARootBuiltWithoutTheWorkspaceReadsNoWorkspaceFile(t *testing.T) {
+	root := repositoryRoot(t)
+	project := filepath.Join(root, "tooling", "cli-repository")
+	roots := []Root{{Dir: "go/framework/client", Packages: []string{"./..."}, Env: []string{"GOWORK=off"}}}
+	missing, err := Missing(root, project, nil, roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"go/framework/client/client.go", "go/framework/client/go.mod", "go/framework/client/go.sum", "go/framework/errors/go.mod"} {
+		if !slices.Contains(missing, file) {
+			t.Errorf("missing does not name %s: %v", file, missing)
+		}
+	}
+	for _, file := range []string{"go.work", "go.work.sum", "go/samples/library/go.mod"} {
+		if slices.Contains(missing, file) {
+			t.Errorf("missing names %s, which a build without the workspace does not read", file)
+		}
+	}
+}
+
+// The files of a package the project's test binaries link are exempt, since
+// their identity keys them; the go.mod and go.sum of its module are not. This
+// project's tests link go.putnami.dev/protocol/diagnostic, which the client
+// compiles, and not the client.
+func TestWhatTheTestBinariesLinkIsExempt(t *testing.T) {
+	root := repositoryRoot(t)
+	project := filepath.Join(root, "tooling", "cli-repository")
+	linked, err := Linked(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !linked[filepath.Join(root, "protocols", "diagnostic", "diagnostic.go")] {
+		t.Fatal("go.putnami.dev/protocol/diagnostic, which this project's tests link, is not linked")
+	}
+	if linked[filepath.Join(root, "go", "framework", "client", "client.go")] {
+		t.Fatal("go.putnami.dev/client, which this project's tests do not link, is linked")
+	}
+	roots := []Root{{Dir: "go/framework/client", Packages: []string{"./..."}, Env: []string{"GOWORK=off"}}}
+	missing, err := MissingExcept(root, project, nil, roots, linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(missing, "protocols/diagnostic/diagnostic.go") {
+		t.Error("missing names a linked file")
+	}
+	for _, file := range []string{"go/framework/client/client.go", "protocols/diagnostic/go.mod"} {
+		if !slices.Contains(missing, file) {
+			t.Errorf("missing does not name %s: %v", file, missing)
+		}
+	}
+}
+
+// A root outside the repository, a module a test writes, is listed from its
+// absolute path: what it compiles inside the repository is named, its own
+// files are not.
+func TestARootOutsideTheRepositoryIsListedFromItsPath(t *testing.T) {
+	root := repositoryRoot(t)
+	module, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	diagnostic := filepath.Join(root, "protocols", "diagnostic")
+	files := map[string]string{
+		"go.mod":  "module example.test/probe\n\ngo 1.25.7\n\nrequire go.putnami.dev/protocol/diagnostic v0.0.0\n\nreplace go.putnami.dev/protocol/diagnostic => " + diagnostic + "\n",
+		"main.go": "package main\n\nimport _ \"go.putnami.dev/protocol/diagnostic\"\n\nfunc main() {}\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(module, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roots := []Root{{Dir: module, Packages: []string{"./..."}, Env: []string{"GOWORK=off", "GOFLAGS=-mod=mod"}}}
+	missing, err := Missing(root, filepath.Join(root, "tooling", "cli-repository"), nil, roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(missing, "protocols/diagnostic/diagnostic.go") || !slices.Contains(missing, "protocols/diagnostic/go.mod") {
+		t.Fatalf("missing does not name the module the root compiles: %v", missing)
+	}
+	for _, file := range missing {
+		if strings.HasPrefix(file, "..") || filepath.IsAbs(file) {
+			t.Errorf("missing names %s, outside the repository", file)
+		}
 	}
 }

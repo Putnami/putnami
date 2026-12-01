@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-run-time-closure-is-declared-and-checked-with-keyclosure",
+  "statement": "a Go project whose tests compile a module at run time declares that closure in options.test.filePatterns, and a test of it fails through keyclosure when the closure reaches past the declaration",
+  "settled": "2026-12-01",
+  "settledBy": "fdumay",
+  "adr": "tooling/cli-repository/doc/adr/0004-a-run-time-closure-is-declared-and-checked-with-keyclosure.md",
+  "reviewOnly": true
+}

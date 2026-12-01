@@ -10,7 +10,9 @@
 // closure grows past it: any growth edits a file the key already holds (an
 // import in a keyed source, a go.mod), so the key moves and the check runs.
 //
-// It is test support, imported only by _test.go files, and ships nothing.
+// It is test support: _test.go files import it, and its command
+// (cmd/keyclosure) runs it for a module that cannot require this one (ADR
+// 0004). Nothing publishes it.
 package keyclosure
 
 import (
@@ -39,14 +41,17 @@ const CLIModuleDir = "tooling/cli"
 // Root is one Go module the marked tests compile: tooling/cli with its tests,
 // or an extension a marked test builds from source.
 type Root struct {
-	// Dir is the module's directory, from the repository root.
+	// Dir is the module's directory, from the repository root, or an absolute
+	// path for a module outside it: a project a test renders.
 	Dir string
 	// Tests says the closure holds the module's tests: go test compiles them.
 	Tests bool
 	// Packages are the package patterns compiled, relative to Dir.
 	Packages []string
 	// Env is added to the environment the closure is listed in: an extension
-	// builds with GOWORK=off, as its prepare script does.
+	// builds with GOWORK=off, as its prepare script does. Without GOWORK=off
+	// the closure is listed in workspace mode, through the repository's
+	// go.work or, with GOWORK naming one, a copy of it.
 	Env []string
 	// Overlay is the package, relative to Dir, that the module's prepare
 	// script runs to write a go build overlay of generated sources before it
@@ -218,12 +223,23 @@ func declaredMains(repoRoot, projectDir, dir string, patterns []string, tracked 
 // Missing returns every file the Go toolchain reads to compile the roots'
 // closures inside the repository, from the project's directory, that the
 // patterns do not select: each package's compiled and embedded files, its
-// module's go.mod and go.sum, the workspace's go.work, and the go.mod of every
-// module go.work uses, which all take part in the workspace's build list. A
+// module's go.mod and go.sum, and, when a root is listed in workspace mode,
+// the workspace's go.work and the go.mod of every module go.work uses, which
+// all take part in the workspace's build list. A
 // file only a "git:" pattern selects must be one Git lists: tracked, or
 // untracked and not ignored. The project's own files are left out: its key
 // holds them without a declaration.
 func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]string, error) {
+	return MissingExcept(repoRoot, projectDir, patterns, roots, nil)
+}
+
+// MissingExcept is Missing without the files linked holds, absolute paths:
+// the files of the packages the project's own test binaries link, which the
+// identity of those binaries keys (go/extension ADR 0017). A module's go.mod
+// is never exempt: a root listed with GOWORK=off chooses its build list from
+// it, which the identity of a workspace build does not name. Its go.sum is
+// held with it, a superset of what the build verifies.
+func MissingExcept(repoRoot, projectDir string, patterns []string, roots []Root, linked map[string]bool) ([]string, error) {
 	repoRoot, err := filepath.EvalSymlinks(repoRoot)
 	if err != nil {
 		return nil, err
@@ -236,13 +252,15 @@ func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]st
 		return nil, err
 	}
 	files := map[string]bool{}
-	for _, name := range []string{"go.work", "go.work.sum"} {
-		if _, err := os.Stat(filepath.Join(repoRoot, name)); err == nil {
-			files[filepath.Join(repoRoot, name)] = true
+	if slices.ContainsFunc(roots, workspaceMode) {
+		for _, name := range []string{"go.work", "go.work.sum"} {
+			if _, err := os.Stat(filepath.Join(repoRoot, name)); err == nil {
+				files[filepath.Join(repoRoot, name)] = true
+			}
 		}
-	}
-	if err := workspaceModules(repoRoot, files); err != nil {
-		return nil, err
+		if err := workspaceModules(repoRoot, files); err != nil {
+			return nil, err
+		}
 	}
 	for _, root := range roots {
 		if err := closureFiles(repoRoot, root, files); err != nil {
@@ -251,6 +269,9 @@ func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]st
 	}
 	var missing []string
 	for file := range files {
+		if linked[file] {
+			continue
+		}
 		fromRoot, err := filepath.Rel(repoRoot, file)
 		if err != nil || strings.HasPrefix(fromRoot, "..") {
 			continue
@@ -266,6 +287,41 @@ func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]st
 	}
 	sort.Strings(missing)
 	return missing, nil
+}
+
+// workspaceMode reports whether root is listed in workspace mode: its build
+// list is chosen by go.work, the repository's or a copy of it.
+func workspaceMode(root Root) bool {
+	return !slices.Contains(root.Env, "GOWORK=off")
+}
+
+// Linked returns, as absolute paths, the compiled and embedded files of every
+// package the test binaries of the project in projectDir link, listed in
+// workspace mode as the Go extension builds them. The identity of those
+// binaries keys these files, so a project need not declare them.
+func Linked(projectDir string) (map[string]bool, error) {
+	pkgs, err := listPackages(projectDir, ".", []string{"GOWORK="}, []string{"list", "-e", "-deps", "-test", "-json", "./..."})
+	if err != nil {
+		return nil, err
+	}
+	linked := map[string]bool{}
+	for _, pkg := range pkgs {
+		if pkg.Error != nil {
+			return nil, fmt.Errorf("the test binaries of %s do not load: %s", projectDir, pkg.Error.Err)
+		}
+		if pkg.Standard || pkg.Dir == "" {
+			continue
+		}
+		for _, list := range [][]string{pkg.GoFiles, pkg.CgoFiles, pkg.CFiles, pkg.CXXFiles, pkg.HFiles, pkg.SFiles, pkg.SysoFiles, pkg.EmbedFiles} {
+			for _, name := range list {
+				if !filepath.IsAbs(name) {
+					name = filepath.Join(pkg.Dir, filepath.FromSlash(name))
+				}
+				linked[name] = true
+			}
+		}
+	}
+	return linked, nil
 }
 
 // workspaceModules adds the go.mod and go.sum of every module go.work uses: in
@@ -355,7 +411,7 @@ func closureFiles(repoRoot string, root Root, files map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	moduleDir := filepath.Join(repoRoot, filepath.FromSlash(root.Dir))
+	moduleDir := resolveDir(repoRoot, root.Dir)
 	var loadErrors []string
 	for _, pkg := range pkgs {
 		if pkg.Error != nil {
@@ -416,11 +472,26 @@ func overlayReplacements(overlayFile string) (map[string]bool, error) {
 	return replaced, nil
 }
 
-// runGo runs go with args in dir, a slash path from repoRoot, with env added
-// to the environment, and returns its standard output.
+// resolveDir returns dir, a slash path from repoRoot or an absolute path, as
+// an absolute path.
+func resolveDir(repoRoot, dir string) string {
+	if filepath.IsAbs(dir) {
+		// go list reports physical paths: a root reached through a symbolic
+		// link would otherwise read every file it compiles as outside the
+		// repository, and pass on nothing.
+		if physical, err := filepath.EvalSymlinks(dir); err == nil {
+			return physical
+		}
+		return dir
+	}
+	return filepath.Join(repoRoot, filepath.FromSlash(dir))
+}
+
+// runGo runs go with args in dir, a slash path from repoRoot or an absolute
+// path, with env added to the environment, and returns its standard output.
 func runGo(repoRoot, dir string, env, args []string) ([]byte, error) {
 	cmd := exec.Command("go", args...)
-	cmd.Dir = filepath.Join(repoRoot, filepath.FromSlash(dir))
+	cmd.Dir = resolveDir(repoRoot, dir)
 	cmd.Env = append(os.Environ(), env...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -535,4 +606,47 @@ func FilePatterns(manifest string) ([]string, error) {
 		return nil, fmt.Errorf("parse %s: %w", manifest, err)
 	}
 	return decoded.Options.Test.FilePatterns, nil
+}
+
+// The command a project runs with go run when its module cannot require this
+// one: a published module requires no module of the repository's tooling.
+const (
+	// CommandModuleDir is the module that holds the command, from the
+	// repository root.
+	CommandModuleDir = "tooling/cli-repository"
+	// CommandPackage is the command's package, relative to CommandModuleDir.
+	CommandPackage = "./keyclosure/cmd/keyclosure"
+)
+
+// CommandRoot is what go run compiles to run the command, with GOWORK=off as
+// the caller runs it: a project that runs it compiles it at run time, so its
+// key holds the command's closure too.
+func CommandRoot() Root {
+	return Root{Dir: CommandModuleDir, Packages: []string{CommandPackage}, Env: []string{"GOWORK=off"}}
+}
+
+// ProjectMissing returns every file of the roots' closures that the test key
+// of the project in projectDir does not hold: its putnami.json's
+// options.test.filePatterns, and, with exemptLinked, the files of the
+// packages its own test binaries link.
+func ProjectMissing(projectDir string, roots []Root, exemptLinked bool) ([]string, error) {
+	projectDir, err := filepath.EvalSymlinks(projectDir)
+	if err != nil {
+		return nil, err
+	}
+	repoRoot, err := RepositoryRoot(projectDir)
+	if err != nil {
+		return nil, err
+	}
+	patterns, err := FilePatterns(filepath.Join(projectDir, "putnami.json"))
+	if err != nil {
+		return nil, err
+	}
+	var linked map[string]bool
+	if exemptLinked {
+		if linked, err = Linked(projectDir); err != nil {
+			return nil, err
+		}
+	}
+	return MissingExcept(repoRoot, projectDir, patterns, roots, linked)
 }
