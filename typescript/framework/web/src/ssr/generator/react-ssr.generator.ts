@@ -12,6 +12,7 @@ import type { LocaleMessages } from '../../shared/i18n/messages';
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
 import type { StaticRouteMeta } from '../static';
 import type { BundleStyles, CompilationResult } from './build';
+import { canonicalRelativePath } from './canonical-path';
 
 interface ReactGeneratorFileOptions {
   routePrefix?: string;
@@ -144,7 +145,7 @@ export class ReactApplicationGenerator {
       this.stylesModule.appendHead(`import { adoptCssModule } from '@putnami/web';`);
     }
     modules.forEach(([path, classNames], i) => {
-      let specifier = toPosixPath(relativePath(getDirectoryName(this.stylesModulePath), path));
+      let specifier = toPosixPath(canonicalRelativePath(getDirectoryName(this.stylesModulePath), path));
       if (!specifier.startsWith('.')) specifier = `./${specifier}`;
       this.stylesModule.appendHead(`import cssModule${i} from ${JSON.stringify(specifier)};`);
       this.stylesModule.append(`adoptCssModule(cssModule${i}, ${JSON.stringify(classNames)});`);

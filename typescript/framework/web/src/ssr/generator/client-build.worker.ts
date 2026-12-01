@@ -21,6 +21,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { BunPlugin } from 'bun';
+import { canonicalPath } from './canonical-path';
 import { productionBuildsPlugin } from './production-builds';
 
 /** What `build.ts` asks for. */
@@ -183,8 +184,10 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     }
   }
   // Bun's stylesheet of the entry holds every CSS of the bundle; the entry's own goes apart.
+  // Bun names the entry by its resolved path, the request by the path under the project root.
+  const entrypoint = canonicalPath(request.entrypoint);
   const entryInput = Object.values(metafile.outputs ?? {}).find((output) =>
-    output.entryPoint ? resolve(output.entryPoint) === resolve(request.entrypoint) : false,
+    output.entryPoint ? canonicalPath(output.entryPoint) === entrypoint : false,
   )?.entryPoint;
   const { stylesheets: eager, modules: eagerModules } = entryInput
     ? eagerStylesheetInputs(metafile, entryInput)

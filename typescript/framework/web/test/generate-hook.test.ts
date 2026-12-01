@@ -36,10 +36,20 @@ interface FragmentRoute {
   provenance: { project: string; package: string; sourceKind: string; evidencePath?: string };
 }
 
-/** A consumer project outside the workspace, with the hook context the CLI runner writes. */
-function createProject(): { projectRoot: string; contextPath: string } {
-  const projectRoot = mkdtempSync(join(tmpdir(), 'putnami-web-hook-'));
+/**
+ * A consumer project outside the workspace, with the hook context the CLI runner writes. With
+ * `throughLink`, its root path goes through a symbolic link, as `/var` does to `/private/var` on
+ * macOS.
+ */
+function createProject(options: { throughLink?: boolean } = {}): { projectRoot: string; contextPath: string } {
+  let projectRoot = mkdtempSync(join(tmpdir(), 'putnami-web-hook-'));
   tempRoots.push(projectRoot);
+  if (options.throughLink) {
+    mkdirSync(join(projectRoot, 'real'));
+    symlinkSync(join(projectRoot, 'real'), join(projectRoot, 'link'), 'junction');
+    projectRoot = join(projectRoot, 'link', 'project');
+    mkdirSync(projectRoot);
+  }
   writeFileSync(join(projectRoot, 'package.json'), `${JSON.stringify({ name: 'web-hook-host' })}\n`);
   writeFileSync(join(projectRoot, 'putnami.json'), `${JSON.stringify({ name: projectName, tags: ['ts'] }, null, 2)}\n`);
   const contextPath = join(projectRoot, 'context.json');
@@ -190,6 +200,43 @@ describe('bin/generate.ts route evaluation', () => {
       });
       expect(readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-client.gen.tsx'), 'utf8')).toContain(
         'import.meta.hot.accept(',
+      );
+    },
+    120_000,
+  );
+  it.each([
+    ['in the repository workspace', false],
+    ['that is its own workspace', true],
+  ])(
+    'keys the stylesheets and imports the CSS Modules from the root of a linked project %s',
+    async (_, ownWorkspace) => {
+      const { projectRoot, contextPath } = createProject({ throughLink: true });
+      // A project built without the CLI is its own workspace: the client build then runs under the link.
+      if (ownWorkspace) withContext(contextPath, { workspaceRoot: projectRoot });
+      linkConsumerDependencies(projectRoot);
+      mkdirSync(join(projectRoot, 'src', 'app'), { recursive: true });
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'page.tsx'),
+        "import styles from './page.module.css';\nexport default function HomePage() {\n  return <h1 className={styles.title}>Home</h1>;\n}\n",
+      );
+      writeFileSync(join(projectRoot, 'src', 'app', 'page.module.css'), '.title { color: teal; }\n');
+      // The entry imports the not-found page eagerly: its stylesheet is the entry's own.
+      writeFileSync(
+        join(projectRoot, 'src', 'app', 'not-found.tsx'),
+        'import \'./not-found.css\';\nexport default function Missing() {\n  return <h1 className="nf">Missing</h1>;\n}\n',
+      );
+      writeFileSync(join(projectRoot, 'src', 'app', 'not-found.css'), '.nf { color: gray; }\n');
+
+      withContext(contextPath, { mode: 'serve', devClient: true });
+      expectCompleteEvaluation(await runHook(projectRoot, contextPath));
+      const sheets = JSON.parse(readFileSync(join(projectRoot, '.gen', 'putnami-dev', 'stylesheets.json'), 'utf8'));
+      expect(Object.keys(sheets)).toEqual(['entry#0', 'src/app/page.tsx#0']);
+      const styles = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-styles.gen.ts'), 'utf8');
+      expect(styles).toContain('import cssModule0 from "../../../src/app/page.module.css";');
+      // The page's route loads the stylesheet of the page's module, and every page the entry's own.
+      const application = readFileSync(join(projectRoot, '.gen', 'src', 'app', '.react-application.gen.tsx'), 'utf8');
+      expect(application).toMatch(
+        /\.reactStylesheets\(\{"[^"]+":\["\/react\/[^"]+\.css"\]\}, \["\/react\/eager\.[^"]+\.css"\]\)/,
       );
     },
     120_000,

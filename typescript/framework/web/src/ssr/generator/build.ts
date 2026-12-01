@@ -5,6 +5,7 @@ import { PutnamiConfig } from '@putnami/application';
 import { useConfig } from '@putnami/runtime';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { type BunMetafile, bundleModules } from './bundle-modules';
+import { canonicalPath } from './canonical-path';
 import type { ClientBuildReport, ClientBuildRequest } from './client-build.worker';
 import { findWebPackage } from './web-package';
 
@@ -180,12 +181,15 @@ export function bundleStyles(
   report: Pick<ClientBuildReport, 'cssModules' | 'eagerStylesheets' | 'eagerModules'>,
 ): BundleStyles {
   const byModule: Record<string, string[]> = {};
-  const eagerModules = new Set(report.eagerModules);
+  // The worker runs in the workspace root, and Bun names each module from its resolved form: the
+  // modules compare in their canonical form, whatever symbolic link the root path goes through.
+  const root = canonicalPath(workspaceRoot);
+  const eagerModules = new Set(report.eagerModules.map((path) => canonicalPath(path)));
   const route = (output: string) => `/${subdir}/${output.replace(/^\.\//, '')}`;
   for (const [name, output] of Object.entries(metafile.outputs ?? {})) {
     if (!name.endsWith('.js') || !output.cssBundle || !output.entryPoint) continue;
     if (name.replace(/^\.\//, '').startsWith(`${targetBase}.`)) continue;
-    const modulePath = resolvePath(workspaceRoot, output.entryPoint);
+    const modulePath = canonicalPath(resolvePath(root, output.entryPoint));
     // A module the entry imports eagerly (a not-found page) has its CSS in the eager stylesheets.
     if (eagerModules.has(modulePath)) continue;
     byModule[modulePath] = [route(output.cssBundle)];

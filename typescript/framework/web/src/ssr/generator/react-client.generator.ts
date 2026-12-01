@@ -15,6 +15,7 @@ import { generatePageId, notFoundCatchAll, RouteTreeHelper } from '../../shared/
 import { PutnamiReactConfig } from '../react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
 import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
+import { canonicalPath, canonicalRelativePath } from './canonical-path';
 
 /** Where generation writes what `putnami-dev` serves the development client from, under `.gen`. */
 export const DEV_CLIENT_DIR = 'putnami-dev';
@@ -297,7 +298,7 @@ export class ReactClientGenerator {
     const root = getProjectRoot();
     const sheets: Record<string, string> = {};
     for (const [modulePath, hrefs] of Object.entries(styles.byModule)) {
-      const key = toPosixPath(relativePath(root, modulePath));
+      const key = toPosixPath(canonicalRelativePath(root, modulePath));
       hrefs.forEach((href, rank) => {
         sheets[`${key}#${rank}`] = href;
       });
@@ -319,10 +320,13 @@ export class ReactClientGenerator {
    * module each route loads. A route whose module imports no CSS has no entry.
    */
   routeStylesheetMap(byModule: Record<string, string[]>): Record<string, string[]> {
+    // The bundle names each module by its resolved path, and a route by the path under the
+    // project root: both meet in their canonical form.
+    const byCanonicalModule = new Map(Object.entries(byModule).map(([path, hrefs]) => [canonicalPath(path), hrefs]));
     const map: Record<string, string[]> = {};
     const visit = (node: ClientRouteNode) => {
       const modulePath = (node as ExtendedClientRouteNode)._modulePath;
-      const hrefs = modulePath ? byModule[modulePath] : undefined;
+      const hrefs = modulePath ? byCanonicalModule.get(canonicalPath(modulePath)) : undefined;
       if (node.id && hrefs && hrefs.length > 0) map[node.id] = hrefs;
       for (const child of node.children ?? []) visit(child);
     };
