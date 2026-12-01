@@ -516,6 +516,22 @@
         }
       },
       {
+        "id": "generated-output-drift-refresh",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-run-that-stops-only-on-drift-runs-again-once",
+            "ci-a-hosted-run-and-fail-on-drift-keep-the-failure",
+            "another-failure-or-machine-output-keeps-the-failure",
+            "the-run-names-the-refreshed-outputs-and-their-clients"
+          ]
+        }
+      },
+      {
         "id": "spec-gate-records-an-empty-evaluation",
         "stage": "coded",
         "evidenceKinds": [

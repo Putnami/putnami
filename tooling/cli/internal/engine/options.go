@@ -40,7 +40,12 @@ type GlobalFlags struct {
 	// RetryFailed is --retry-failed: re-execute tasks whose last failure at the
 	// same cache key is recorded locally, instead of replaying it. It is
 	// execution policy and never a cache-key input, exactly like --max-parallel.
-	RetryFailed     bool
+	RetryFailed bool
+	// FailOnDrift is --fail-on-drift: a terminal run whose only failures are
+	// generated-output drift fails, as it does in CI, instead of running again
+	// on the outputs it refreshed (tooling/cli ADR 0142). It is read by the
+	// terminal adapter alone and never reaches a task param or a cache key.
+	FailOnDrift     bool
 	CacheTrust      string
 	MaxParallel     int
 	MaxParallelMode string

@@ -672,7 +672,9 @@ for package and deploy; a reader derives it from the routes
 routes therefore do not conflict on the file. The task fails on drift: when the inventory a build writes, or a cache hit restores, differs from
 the committed `schema/http-routes.json`, the build fails with
 `generated-output-drift`. The worktree then holds the regenerated inventory:
-commit it. A stale inventory never lands silently. When two pull requests that
+commit it. Outside CI, and without `--fail-on-drift`, a build, test or lint
+that stops only on that drift runs once more on the refreshed inventory (CLI
+ADR 0142). A stale inventory never lands silently. When two pull requests that
 change the same route conflict on the file, rebuild the project rather than
 merging the file by hand.
 

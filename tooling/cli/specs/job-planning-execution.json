@@ -142,6 +142,10 @@
       "text": "A declared output with a drift policy is compared with the bytes at its path immediately before the task wrote it, on execution and on a hit. A difference is the diagnostic generated-output-drift naming the paths; fail fails the task with its outputs still written, warn keeps its status. Under fail, an output with no prior bytes warns, and fails in CI or a hosted run. A pathFrom output is judged inside a digest of its project root. Neither reference nor verdict reaches a key, an entry or the failure cache."
     },
     {
+      "id": "generated-output-drift-refresh",
+      "text": "Outside CI and a hosted run, without --fail-on-drift, a terminal text run of a command without side effects or workload whose every failed task failed on generated-output-drift names each refreshed output and the planned clients bound to it, then runs once more, so the refreshed contract generates those clients and their consumers are checked. In CI, a hosted run, with --fail-on-drift, in machine output, on interrupt or when another task failed, it fails on the drift as before, with the same diagnostic."
+    },
+    {
       "id": "spec-gate-records-an-empty-evaluation",
       "text": "A session whose spec gate ran records a verdict with no group and no diagnostic when no selected project states a requirement: every selected project a criteria-projection producer applies to ran one that succeeded and none emitted a projection; a project no producer applies to states none. When a producer applies but did not run, or it failed, was canceled or was skipped, the session writes no record or one that carries only its collection findings."
     },
@@ -468,6 +472,7 @@
     "tooling/cli/doc/adr/0090-a-failed-task-is-cached-until-its-inputs-change.md",
     "tooling/cli/doc/adr/0031-scratch-generations-expire-between-consumers.md",
     "tooling/cli/doc/adr/0034-a-declared-output-polices-its-own-drift.md",
+    "tooling/cli/doc/adr/0142-a-run-that-stops-only-on-drift-runs-again-outside-ci.md",
     "tooling/cli/doc/adr/0084-a-first-generation-warns-outside-ci.md",
     "tooling/cli/doc/adr/0058-a-hit-no-job-reads-is-restored-without-its-files.md",
     "tooling/cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md",

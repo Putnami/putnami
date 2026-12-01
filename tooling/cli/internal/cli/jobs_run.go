@@ -15,6 +15,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/telemetry"
+	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // This file is the TERMINAL ADAPTER over engine.Run: it
@@ -67,7 +68,42 @@ func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wspro
 	req.HostedRemoteCache = hostedCache
 	req.HostedReporters = hostedReporters
 	result, _ := engine.New().Run(ctx, req, nil)
+	if again, ok := runAgainOnDrift(ctx, parsed, req, wsRoot, result, extensions, ciOrHosted(), os.Getenv("K_SERVICE") != "", engine.New().Run); ok {
+		return again
+	}
 	return result.ExitCode
+}
+
+// runAgainOnDrift runs the command line once more when the first run stopped
+// only on generated-output drift and refreshesOnDrift allows it (ADR 0142).
+// The second run is the same terminal request, which Run takes by value: it
+// loads the workspace again, so it reads the refreshed contract, and its
+// result is the command's. It records no second telemetry session start. ok
+// is false when it did not run.
+func runAgainOnDrift(ctx context.Context, parsed *ParsedArgs, req engine.Request, wsRoot string, first engine.SessionResult, extensions []*extension.ExtensionDescription, ci, cloudRun bool, run engineRun) (int, bool) {
+	// The output the run rendered also follows PUTNAMI_OUTPUT and the
+	// workspace's output setting, as the engine resolves it.
+	global := parsed.Global
+	engine.ApplyEnvOverrides(&global, req.Config)
+	// An auto or text output on Cloud Run (cloudRun: K_SERVICE is set) renders
+	// cloud-logging (autoDetectRenderer).
+	if (global.Output == "" || global.Output == "text") && cloudRun {
+		global.Output = "cloud-logging"
+	}
+	if ctx.Err() != nil || !refreshesOnDrift(&global, ci) || !runsAgainCommands(extensions, parsed.Commands) {
+		return 0, false
+	}
+	refresh := driftOnlyFailure(first)
+	if refresh == nil {
+		return 0, false
+	}
+	if ws, err := workspace.Load(wsRoot); err == nil {
+		refresh.clients = boundClients(ws, refresh.outputs, first.Plan)
+	}
+	reportDriftRefresh(os.Stderr, parsed.Commands, refresh)
+	req.Observer = nil
+	result, _ := run(ctx, req, nil)
+	return result.ExitCode, true
 }
 
 // terminalRequest is the whole terminal→engine mapping, in one named place so

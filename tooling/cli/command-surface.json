@@ -47,6 +47,10 @@
       "type": "value"
     },
     {
+      "long": "--fail-on-drift",
+      "type": "bool"
+    },
+    {
       "long": "--help",
       "short": "-h",
       "type": "bool"

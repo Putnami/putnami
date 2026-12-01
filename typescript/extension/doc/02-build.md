@@ -282,6 +282,14 @@ and the worktree holds the new inventory to commit. The first build of an
 application that has never committed its inventory warns and asks for the
 commit; in CI it fails.
 
+The committed contract `schema/openapi.json` follows the same rule. On a
+developer's machine, a `putnami build`, `test` or `lint` in text output that
+stops only on the drift of either file runs once more on the refreshed files:
+the selected clients whose `generatedFrom` names the project are generated
+from the new contract and their consumers type-checked in the same command.
+`publish`, `deploy` and `serve` do not run again. In CI, or with
+`--fail-on-drift`, the drift fails the run.
+
 A consumer tells pages from actions with the rule the protocol states: a
 `file-route` route with methods `GET` and `HEAD` is a page, and a `file-route`
 route with method `POST` at the same path is that page's action — see

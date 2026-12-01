@@ -296,6 +296,8 @@ func applyGlobalFlag(g *GlobalFlags, arg, value string) error {
 		g.NoCacheExplicit = true
 	case "--retry-failed":
 		g.RetryFailed = true
+	case "--fail-on-drift":
+		g.FailOnDrift = true
 	case "--plan":
 		g.Plan = true
 	case "--continue-on-error":

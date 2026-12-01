@@ -414,6 +414,22 @@ key, an entry or the failure cache. See
 and ADRs [0034](adr/0034-a-declared-output-polices-its-own-drift.md) and
 [0084](adr/0084-a-first-generation-warns-outside-ci.md).
 
+Outside CI and a hosted run, a terminal job run in text output of a command
+without side effects or workload (not `publish`, `deploy` or `serve`) that failed
+only on `generated-output-drift` does not stop there: it prints the outputs it
+refreshed and the planned clients whose `generatedFrom` names a provider whose
+contract is among them, then runs the same command once more. An interrupted
+run does not, and a run whose first failure is another task's stops before the
+drift under fail-fast, as before. The second run
+loads the workspace again, so it reads the refreshed contract, regenerates
+those clients and checks their consumers; its result is the command's. So one
+`putnami build` after a change to a provider's endpoints refreshes its
+contract and builds its consumers. In CI, in a hosted run, with
+`--fail-on-drift`, in machine-readable output, or when another task failed too,
+the run fails on the drift as before. The refreshed files stay uncommitted:
+commit them. See ADR
+[0142](adr/0142-a-run-that-stops-only-on-drift-runs-again-outside-ci.md).
+
 ## Scheduling
 
 The scheduler (`internal/jobs/scheduler/scheduler.go`) executes the planned DAG using a goroutine worker pool. The release-set, publication and deploy jobs come from `internal/jobs/publication`, which adds them to the plan with the in-process runners of its internal jobs; the scheduler runs the plan and never imports that package.

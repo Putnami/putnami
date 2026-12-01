@@ -244,6 +244,7 @@
     "cli/job-planning-execution#failure-replay-cache",
     "cli/job-planning-execution#flags-follow-the-command",
     "cli/job-planning-execution#generated-output-drift",
+    "cli/job-planning-execution#generated-output-drift-refresh",
     "cli/job-planning-execution#git-candidate-inputs",
     "cli/job-planning-execution#go-embed-cache-inputs",
     "cli/job-planning-execution#help-lists-command-groups",

@@ -57,6 +57,8 @@ putnami lint,test,build --impacted
 
 All commands share the same project selection and execution flags. They run sequentially in the order specified. If a command fails and `--continue-on-error` is not set, subsequent commands are skipped.
 
+Outside CI, a text run of a command without side effects or workload (so not `publish`, `deploy` or `serve`) that failed only because a committed generated output, such as a provider's `schema/openapi.json`, drifted runs the same command line once more on the refreshed files, so the selected clients generated from that contract are regenerated and their consumers checked in one command. It holds when the drift is the run's first failure. `--fail-on-drift`, machine output and CI keep the failure. See [Job execution](04-job-execution.md).
+
 ### Package with no channel on
 
 A packaging command, one whose traits inject the publish channels and declare
