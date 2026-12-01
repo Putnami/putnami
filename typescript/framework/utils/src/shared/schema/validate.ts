@@ -36,6 +36,13 @@ export interface ValidateResult {
  * - Validates arrays when using `ArrayOf()`
  * - Validates nested objects
  *
+ * The second call with the same schema object compiles its check with
+ * {@link compileAcceptedInput} and keeps it for the later calls: a valid input
+ * then costs one pass over the compiled fields, with no field path built. An
+ * input the compiled check rejects, and a schema it does not cover, go through
+ * the generic walk, so the errors stay the same. The compiled check reads the
+ * schema once: change no schema object after you validate with it.
+ *
  * @returns An object with the validated `data` and any `errors` found
  */
 export function validateSchema<S extends SchemaDefinition>(
@@ -43,6 +50,11 @@ export function validateSchema<S extends SchemaDefinition>(
   value: unknown,
   options: ValidateOptions = {},
 ): ValidateResult {
+  const accepted = cachedAcceptedInput(schema, options.coerce === true);
+  if (accepted !== undefined) {
+    const data = accepted(value);
+    if (data !== undefined) return { data, errors: [] };
+  }
   const errors: ValidationError[] = [];
   const label = options.label ?? 'field';
   const input = asInputObject(value);
@@ -54,88 +66,197 @@ export function validateSchema<S extends SchemaDefinition>(
  * The check of one schema, compiled once: for an input {@link validateSchema}
  * accepts it returns the `data` `validateSchema` returns, and `undefined` for
  * an input `validateSchema` rejects, whose errors `validateSchema` then reports.
+ * It also gives `undefined` for an array with holes, which `validateSchema`
+ * accepts: JSON has none, and the caller then validates with `validateSchema`.
  * Like `validateSchema`, it reads a non-object input as an empty object.
  */
 export type AcceptedInput = (value: unknown) => Record<string, unknown> | undefined;
 
-/** The base types a compiled check accepts a field of. */
-const COMPILED_BASE_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
-
-/** A scalar field of a compiled schema, with what its check needs read once. */
-interface ScalarField {
-  readonly key: string;
-  readonly expectedType: string;
-  readonly defaultValue: unknown;
-  readonly required: boolean;
-  readonly constraints: readonly SchemaConstraint[];
-}
-
 /**
- * Compiles the {@link AcceptedInput} of a schema whose fields are all scalars:
- * `String`, `Number`, `Boolean`, or a descriptor of base type `string`,
- * `number` or `boolean` with its constraints, `Optional` and `Default`. A
- * per-request caller then pays one loop over the fields for a valid input,
- * instead of walking the schema and building the field paths again; an input
- * it does not accept goes to `validateSchema`, so the errors stay those
+ * Compiles the {@link AcceptedInput} of a schema whose values all end in a
+ * scalar: `String`, `Number`, `Boolean`, or a descriptor of base type
+ * `string`, `number` or `boolean` with its constraints, `Optional` and
+ * `Default`; and `ArrayOf`, `MapOf` and nested objects of such values, at any
+ * depth. A caller then pays one pass over the compiled fields for a valid
+ * input, instead of walking the schema and building the field paths again; an
+ * input it does not accept goes to `validateSchema`, so the errors stay those
  * `validateSchema` reports. The constraints of such an input run twice, here
  * and in `validateSchema`; constraints are stateless, so both runs agree.
- * `undefined` for a schema with any other field (an array, a map, a nested
- * object, or another base type), which keeps `validateSchema` alone.
+ * `undefined` for a schema with a value of another base type at any depth, or
+ * with a nested schema that holds itself, which keeps `validateSchema` alone.
  */
 export function compileAcceptedInput(
   schema: SchemaDefinition,
   options: ValidateOptions = {},
 ): AcceptedInput | undefined {
-  const fields: ScalarField[] = [];
-  for (const [key, prop] of Object.entries(schema)) {
-    const descriptor = getDescriptor(prop);
-    // The branches validatePrimitive takes before the scalar one.
-    if (
-      (descriptor?.array && descriptor.items) ||
-      (descriptor?.map && descriptor.mapValue) ||
-      descriptor?.schema ||
-      isNestedSchema(prop)
-    ) {
-      return undefined;
-    }
-    // A scalar base type only: `unknown`, `object` or a custom one stays with validateSchema.
-    const expectedType = baseTypeName(prop);
-    if (!COMPILED_BASE_TYPES.has(expectedType)) {
-      return undefined;
-    }
-    fields.push({
-      key,
-      expectedType,
-      defaultValue: descriptor?.default,
-      required: isRequiredField(descriptor),
-      constraints: descriptor?.constraints ?? [],
-    });
+  const fields = compileFields(schema, options.coerce === true, new Set());
+  if (fields === undefined) return undefined;
+  return (value) => fields(asInputObject(value));
+}
+
+// ---------------------------------------------------------------------------
+// Compiled checks
+// ---------------------------------------------------------------------------
+
+/** What {@link validateSchema} knows of a schema object: seen once, compiled, or left to the walk. */
+type KnownSchema = AcceptedInput | 'seen-once' | 'walk';
+
+/** The schemas `validateSchema` saw, without and with string coercion. */
+const plainSchemas = new WeakMap<SchemaDefinition, KnownSchema>();
+const coercingSchemas = new WeakMap<SchemaDefinition, KnownSchema>();
+
+/**
+ * The compiled check of a schema, built at its second validation, so a schema
+ * built for one call (a partial schema, a literal in a handler) pays no
+ * compile. `undefined` at the first validation, and for a schema
+ * {@link compileAcceptedInput} does not cover.
+ */
+function cachedAcceptedInput(schema: SchemaDefinition, coerceStrings: boolean): AcceptedInput | undefined {
+  const known = coerceStrings ? coercingSchemas : plainSchemas;
+  const state = known.get(schema);
+  if (typeof state === 'function') return state;
+  if (state === 'walk') return undefined;
+  if (state === undefined) {
+    known.set(schema, 'seen-once');
+    return undefined;
   }
-  const coerceStrings = options.coerce === true;
-  return (value) => {
-    const input = asInputObject(value);
+  const compiled = compileAcceptedInput(schema, { coerce: coerceStrings });
+  known.set(schema, compiled ?? 'walk');
+  return compiled;
+}
+
+/** What a compiled check returns for a value `validateSchema` reports an error for. */
+const REJECTED: unique symbol = Symbol('rejected');
+
+/** The compiled check of one value: the value `validateSchema` returns for it, or {@link REJECTED}. */
+type ValueCheck = (raw: unknown) => unknown;
+
+/** The compiled check of an object's fields: the data `validateSchema` returns, or `undefined`. */
+type FieldsCheck = (input: Record<string, unknown>) => Record<string, unknown> | undefined;
+
+/** One field of a compiled object, with what its check needs read once. */
+interface CompiledField {
+  readonly key: string;
+  readonly check: ValueCheck;
+  readonly defaultValue: unknown;
+  readonly required: boolean;
+}
+
+/** The base types a compiled check accepts a scalar of, with their check as `checkBaseType` does it. */
+const COMPILED_BASE_TYPES: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
+  ['string', (value: unknown) => typeof value === 'string'],
+  ['number', (value: unknown) => typeof value === 'number' && !Number.isNaN(value)],
+  ['boolean', (value: unknown) => typeof value === 'boolean'],
+]);
+
+/**
+ * Compiles the fields of an object as `validateObjectFields` checks them:
+ * presence, default, then the value. `open` holds the schemas being compiled,
+ * so a schema that holds itself stays with the walk.
+ */
+function compileFields(
+  schema: SchemaDefinition,
+  coerceStrings: boolean,
+  open: Set<SchemaDefinition>,
+): FieldsCheck | undefined {
+  if (open.has(schema)) return undefined;
+  open.add(schema);
+  const fields: CompiledField[] = [];
+  for (const [key, prop] of Object.entries(schema)) {
+    const check = compileValue(prop, coerceStrings, open);
+    if (check === undefined) return undefined;
+    const descriptor = getDescriptor(prop);
+    fields.push({ key, check, defaultValue: descriptor?.default, required: isRequiredField(descriptor) });
+  }
+  open.delete(schema);
+  return (input) => {
     const data: Record<string, unknown> = {};
     for (const field of fields) {
-      if (!acceptField(field, input[field.key], coerceStrings, data)) return undefined;
+      const raw = input[field.key];
+      const value = isMissingValue(raw) ? field.defaultValue : raw;
+      if (isMissingValue(value)) {
+        if (field.required) return undefined;
+        continue;
+      }
+      const checked = field.check(value);
+      if (checked === REJECTED) return undefined;
+      data[field.key] = checked;
     }
     return data;
   };
 }
 
 /**
- * Checks one scalar field as {@link validateSchema} does and adds its value to
- * `data`; false when `validateSchema` reports an error for it.
+ * Compiles the check of one value, in the order of the branches
+ * `validatePrimitive` takes: array, map, nested object, then scalar.
  */
-function acceptField(field: ScalarField, raw: unknown, coerceStrings: boolean, data: Record<string, unknown>): boolean {
-  const value = isMissingValue(raw) ? field.defaultValue : raw;
-  if (isMissingValue(value)) return !field.required;
-  const checked = coerceStrings && typeof value === 'string' ? coerce(value, field.expectedType) : value;
-  if (!checkBaseType(checked, field.expectedType)) return false;
-  for (const constraint of field.constraints) {
-    if (!constraint.validate(checked)) return false;
+function compileValue(
+  prop: SchemaPrimitive,
+  coerceStrings: boolean,
+  open: Set<SchemaDefinition>,
+): ValueCheck | undefined {
+  const descriptor = getDescriptor(prop);
+  if (descriptor?.array && descriptor.items) {
+    const item = compileValue(descriptor.items as SchemaPrimitive, coerceStrings, open);
+    return item && ((raw) => acceptArray(raw, item));
   }
-  data[field.key] = checked;
-  return true;
+  if (descriptor?.map && descriptor.mapValue) {
+    const entry = compileValue(descriptor.mapValue as SchemaPrimitive, coerceStrings, open);
+    return entry && ((raw) => acceptMap(raw, entry));
+  }
+  const nested = descriptor?.schema ?? (isNestedSchema(prop) ? prop : undefined);
+  if (nested) {
+    const fields = compileFields(nested as SchemaDefinition, coerceStrings, open);
+    return fields && ((raw) => (isObjectRecord(raw) ? (fields(raw) ?? REJECTED) : REJECTED));
+  }
+  const expectedType = baseTypeName(prop);
+  const isBaseType = COMPILED_BASE_TYPES.get(expectedType);
+  if (isBaseType === undefined) return undefined;
+  return compileScalar(expectedType, isBaseType, descriptor?.constraints ?? [], coerceStrings);
+}
+
+/** The check of a scalar as `validateScalar` does it: coercion when asked, the base type, each constraint. */
+function compileScalar(
+  expectedType: string,
+  isBaseType: (value: unknown) => boolean,
+  constraints: readonly SchemaConstraint[],
+  coerceStrings: boolean,
+): ValueCheck {
+  if (constraints.length === 0 && !coerceStrings) {
+    return (raw) => (isBaseType(raw) ? raw : REJECTED);
+  }
+  return (raw) => {
+    const value = coerceStrings && typeof raw === 'string' ? coerce(raw, expectedType) : raw;
+    if (!isBaseType(value)) return REJECTED;
+    for (const constraint of constraints) {
+      if (!constraint.validate(value)) return REJECTED;
+    }
+    return value;
+  };
+}
+
+/** The items of an array, each checked, in a new array, as `validateArray` returns them. */
+function acceptArray(raw: unknown, item: ValueCheck): unknown {
+  if (!Array.isArray(raw)) return REJECTED;
+  const items: unknown[] = [];
+  for (let index = 0; index < raw.length; index++) {
+    const checked = item(raw[index]);
+    if (checked === REJECTED) return REJECTED;
+    items.push(checked);
+  }
+  return items;
+}
+
+/** The entries of a map, each checked, in a null-prototype object, as `validateMap` returns them. */
+function acceptMap(raw: unknown, entry: ValueCheck): unknown {
+  if (!isObjectRecord(raw)) return REJECTED;
+  const map: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(raw)) {
+    const checked = entry(raw[key]);
+    if (checked === REJECTED) return REJECTED;
+    map[key] = checked;
+  }
+  return map;
 }
 
 // ---------------------------------------------------------------------------

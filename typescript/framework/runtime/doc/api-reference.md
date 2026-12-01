@@ -301,6 +301,10 @@ function validateSchema<S extends SchemaDefinition>(
 
 **Returns:** `{ data: Record<string, unknown>, errors: ValidationError[] }`
 
+At the second call with the same schema object, `validateSchema` compiles a check of that schema and keeps it. A valid input then costs one pass over the compiled fields. An invalid input still gets the same errors. The check covers `String`, `Number` and `Boolean` values with their constraints, `Optional` and `Default`, and `ArrayOf`, `MapOf` and nested objects of them.
+
+Declare a schema once, for example at module level, so the later calls reuse its check. Do not change a schema object after you validate with it: the compiled check does not see the change.
+
 ### `InferSchema<S>`
 
 Utility type to infer TypeScript type from a schema definition.

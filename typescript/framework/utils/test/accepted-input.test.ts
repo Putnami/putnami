@@ -3,6 +3,7 @@ import {
   ArrayOf,
   compileAcceptedInput,
   Default,
+  Desc,
   Email,
   Int,
   MapOf,
@@ -65,6 +66,57 @@ const cases: { schema: SchemaDefinition; coerce: boolean; inputs: unknown[] }[] 
     coerce: false,
     inputs: [{ amount: 1 }, { amount: Number.NaN }, { amount: '1' }, { amount: 2, label: 'l' }],
   },
+  {
+    schema: { tags: ArrayOf(String), ids: Optional(ArrayOf(Int)), flags: ArrayOf(Boolean) },
+    coerce: true,
+    inputs: [
+      { tags: ['a', 'b'], ids: ['1', 2], flags: ['true', false] },
+      { tags: [], flags: [] },
+      { tags: ['a', null], flags: [] },
+      { tags: 'a', flags: [] },
+      { tags: ['a'], ids: ['1.5'], flags: [] },
+      { flags: [] },
+    ],
+  },
+  {
+    schema: { prices: MapOf(String, Number), labels: Optional(MapOf(String, MaxLength(3))) },
+    coerce: false,
+    inputs: [
+      { prices: { a: 1, b: 2 } },
+      { prices: {}, labels: { x: 'abc' } },
+      { prices: { a: '1' } },
+      { prices: { a: 1 }, labels: { x: 'abcd' } },
+      { prices: [1, 2] },
+      { prices: JSON.parse('{"__proto__": 1, "constructor": 2}') },
+      { prices: { a: undefined } },
+    ],
+  },
+  {
+    schema: {
+      name: String,
+      owner: { id: Int, email: Optional(Email) },
+      address: Desc('Where it ships', { city: String, zip: Default(String, '00000') }),
+      items: ArrayOf({ sku: String, quantity: Min(1) }),
+      limits: Default({ max: Int }, { max: 10 }),
+    },
+    coerce: false,
+    inputs: [
+      { name: 'n', owner: { id: 1 }, address: { city: 'c' }, items: [{ sku: 's', quantity: 2 }] },
+      {
+        name: 'n',
+        owner: { id: 1, email: 'a@example.com' },
+        address: { city: 'c', zip: '1' },
+        items: [],
+        limits: { max: 3 },
+      },
+      { name: 'n', owner: { id: 1.5 }, address: { city: 'c' }, items: [] },
+      { name: 'n', owner: [], address: { city: 'c' }, items: [] },
+      { name: 'n', owner: { id: 1 }, address: null, items: [] },
+      { name: 'n', owner: { id: 1 }, address: { city: 'c' }, items: [{ sku: 's', quantity: 0 }] },
+      { name: 'n', owner: { id: 1 }, address: { city: 'c' }, items: [null] },
+      { name: 'n', owner: { id: 1 }, address: { city: 'c' }, items: [], limits: { max: 'x' } },
+    ],
+  },
 ];
 
 describe('compileAcceptedInput', () => {
@@ -120,10 +172,99 @@ describe('compileAcceptedInput', () => {
     expect(compileAcceptedInput({ title: ofBaseType('string'), done: Boolean })).toBeDefined();
   });
 
-  it('compiles no schema with an array, a map or a nested object', () => {
-    expect(compileAcceptedInput({ tags: ArrayOf(String) })).toBeUndefined();
-    expect(compileAcceptedInput({ prices: MapOf(String, Number) })).toBeUndefined();
-    expect(compileAcceptedInput({ address: { city: String } })).toBeUndefined();
-    expect(compileAcceptedInput({ id: Uuid, tags: ArrayOf(String) })).toBeUndefined();
+  it('compiles no schema that holds itself, which the walk validates as before', () => {
+    const node: SchemaDefinition = { name: String };
+    node['children'] = Optional(ArrayOf(node));
+    expect(compileAcceptedInput(node)).toBeUndefined();
+    const input = { name: 'root', children: [{ name: 'leaf' }] };
+    for (let call = 0; call < 3; call++) {
+      expect(validateSchema(node, input)).toEqual({ data: input, errors: [] });
+    }
+  });
+
+  it('leaves an array with holes to validateSchema, which skips the holes', () => {
+    const schema = { tags: ArrayOf(String) };
+    // biome-ignore lint/suspicious/noSparseArray: the hole is the case under test
+    const input = { tags: [, 'a'] };
+    expect(compileAcceptedInput(schema)?.(input)).toBeUndefined();
+    for (let call = 0; call < 3; call++) {
+      expect(validateSchema(schema, input).errors).toEqual([]);
+    }
+  });
+
+  it('compiles a schema that holds the same nested schema twice', () => {
+    const address = { city: String };
+    expect(
+      compileAcceptedInput({ home: address, work: address })?.({ home: { city: 'a' }, work: { city: 'b' } }),
+    ).toEqual({ home: { city: 'a' }, work: { city: 'b' } });
+  });
+
+  it('compiles no schema with a value of another base type at any depth', () => {
+    expect(compileAcceptedInput({ tags: ArrayOf({}) })).toBeUndefined();
+    expect(compileAcceptedInput({ when: { at: Date as unknown as SchemaPrimitive } })).toBeUndefined();
+    expect(compileAcceptedInput({ meta: MapOf(String, Date as unknown as SchemaPrimitive) })).toBeUndefined();
+  });
+
+  it('returns new arrays and maps, never the input ones', () => {
+    const input = { tags: ['a'], prices: { a: 1 } };
+    const data = compileAcceptedInput({ tags: ArrayOf(String), prices: MapOf(String, Number) })?.(input);
+    expect(data?.['tags']).not.toBe(input.tags);
+    expect(Object.getPrototypeOf(data?.['prices'])).toBeNull();
+  });
+});
+
+describe('validateSchema with a compiled check', () => {
+  /** A schema that counts the reads of its keys: the walk reads them on every call, the compiler once. */
+  function counted(schema: SchemaDefinition): { schema: SchemaDefinition; reads: () => number } {
+    let reads = 0;
+    const proxy = new Proxy(schema, {
+      ownKeys(target) {
+        reads++;
+        return Reflect.ownKeys(target);
+      },
+    });
+    return { schema: proxy, reads: () => reads };
+  }
+
+  it('walks the schema at the first call, then compiles it once and reuses the check', () => {
+    const { schema, reads } = counted({ title: String, done: Optional(Boolean) });
+    for (let call = 0; call < 5; call++) {
+      expect(validateSchema(schema, { title: 't', done: true })).toEqual({
+        data: { title: 't', done: true },
+        errors: [],
+      });
+    }
+    // The first call walks, the second compiles: no later call reads the keys again.
+    expect(reads()).toBe(2);
+  });
+
+  it('reports the errors of the walk for an input the compiled check rejects', () => {
+    const schema = { title: String, tags: ArrayOf(Int) };
+    const walked = validateSchema(schema, { tags: [1, 'x'] }, { label: 'body' });
+    for (let call = 0; call < 3; call++) {
+      expect(validateSchema(schema, { tags: [1, 'x'] }, { label: 'body' })).toEqual(walked);
+    }
+    expect(walked.errors).toEqual([
+      { field: 'body.title', message: 'body.title is required' },
+      { field: 'body.tags[1]', message: 'body.tags[1] must be of type number' },
+    ]);
+  });
+
+  it('keeps the checks with and without coercion apart', () => {
+    const schema = { page: Int };
+    for (let call = 0; call < 3; call++) {
+      expect(validateSchema(schema, { page: '2' }, { coerce: true })).toEqual({ data: { page: 2 }, errors: [] });
+      expect(validateSchema(schema, { page: '2' }).errors).toHaveLength(1);
+    }
+  });
+
+  it('returns new data and errors on every call', () => {
+    const schema = { title: String };
+    const first = validateSchema(schema, { title: 't' });
+    first.data['title'] = 'changed';
+    first.errors.push({ field: 'x', message: 'x' });
+    for (let call = 0; call < 3; call++) {
+      expect(validateSchema(schema, { title: 't' })).toEqual({ data: { title: 't' }, errors: [] });
+    }
   });
 });
