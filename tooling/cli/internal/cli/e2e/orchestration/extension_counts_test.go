@@ -2,7 +2,9 @@ package orchestration
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -574,11 +576,143 @@ func unchangedRunWritesNothing(t *testing.T, root string, command []string) bool
 // no file in the work tree, failing t when it did.
 func runWritesNothing(t *testing.T, root string, command []string) bool {
 	t.Helper()
+	witness := filepath.Join(root, ".putnami", workspace.GlobWitnessFilename)
+	before, _ := os.ReadFile(witness)
 	if written := writtenBy(t, root, command); len(written) > 0 {
 		t.Errorf("a run of the unchanged workspace wrote %d files, want none: %v", len(written), written)
+		if slices.Contains(written, ".putnami/"+workspace.GlobWitnessFilename) {
+			after, _ := os.ReadFile(witness)
+			// One error a line: the hosted report keeps the lines that carry
+			// their test file's location, and only the first of them.
+			for _, change := range witnessChanges(before, after) {
+				t.Errorf("the run recorded its witnesses again: %s", change)
+			}
+		}
 		return false
 	}
 	return true
+}
+
+// witnessFile is the probe's witness file (workspace.GlobWitnessFilename), as
+// far as witnessChanges compares two of them.
+type witnessFile struct {
+	Version int    `json:"version"`
+	Program string `json:"program"`
+	Stamp   int64  `json:"stamp"`
+	Ignored string `json:"ignored"`
+	Paths   []struct {
+		Path string                 `json:"p"`
+		Stat map[string]json.Number `json:"s"`
+	} `json:"paths"`
+	Inputs []struct {
+		Pattern string `json:"pattern"`
+		Digest  string `json:"digest"`
+	} `json:"inputs"`
+}
+
+// programChange names the parts of a program identity that moved: its build
+// digest, its executable path and its file stat, which
+// fileindex.ExecutableIdentity separates by a NUL byte. A link to the
+// executable moves its stat although no byte of it changed.
+func programChange(was, now string) string {
+	names := []string{"build", "path", "stat"}
+	before, after := strings.Split(was, "\x00"), strings.Split(now, "\x00")
+	if len(before) != len(names) || len(after) != len(names) {
+		return fmt.Sprintf("program %q, was %q", now, was)
+	}
+	var moved []string
+	for i, name := range names {
+		if before[i] != after[i] {
+			moved = append(moved, fmt.Sprintf("%s %q, was %q", name, after[i], before[i]))
+		}
+	}
+	return "program " + strings.Join(moved, "; ")
+}
+
+// maxWitnessChanges bounds the paths witnessChanges names one by one: a hard
+// link that moves the status-change time of every output would fill the
+// report otherwise.
+const maxWitnessChanges = 5
+
+// witnessChanges names what differs between two witness files, before nil
+// when there was none: the format, the program and the ignored set, each
+// input added, removed or whose digest moved, and each path added, removed or
+// whose stat moved, with the fields that moved. A witness records a path's
+// status-change time, which a hard link to the file moves although the run
+// wrote nothing, so the fields name which time moved. A file recorded again
+// with nothing moved says so: the run did not read or did not hold the file
+// before.
+func witnessChanges(before, after []byte) []string {
+	var was, now witnessFile
+	if err := json.Unmarshal(after, &now); err != nil {
+		return []string{fmt.Sprintf("the file after the run does not parse: %v", err)}
+	}
+	if before == nil {
+		return []string{fmt.Sprintf("no file before the run; %d inputs and %d paths after it", len(now.Inputs), len(now.Paths))}
+	}
+	if err := json.Unmarshal(before, &was); err != nil {
+		return []string{fmt.Sprintf("the file before the run does not parse: %v", err)}
+	}
+	var changes []string
+	if was.Version != now.Version {
+		changes = append(changes, fmt.Sprintf("version %d, was %d", now.Version, was.Version))
+	}
+	if was.Program != now.Program {
+		changes = append(changes, programChange(was.Program, now.Program))
+	}
+	if was.Ignored != now.Ignored {
+		changes = append(changes, fmt.Sprintf("ignored set %q, was %q", now.Ignored, was.Ignored))
+	}
+	digests := map[string]string{}
+	for _, input := range was.Inputs {
+		digests[input.Pattern] = input.Digest
+	}
+	for _, input := range now.Inputs {
+		digest, held := digests[input.Pattern]
+		switch {
+		case !held:
+			changes = append(changes, "input "+input.Pattern+" added")
+		case digest != input.Digest:
+			changes = append(changes, "input "+input.Pattern+" digest moved")
+		}
+		delete(digests, input.Pattern)
+	}
+	for _, pattern := range slices.Sorted(maps.Keys(digests)) {
+		changes = append(changes, "input "+pattern+" removed")
+	}
+	stats := map[string]map[string]json.Number{}
+	for _, path := range was.Paths {
+		stats[path.Path] = path.Stat
+	}
+	var paths []string
+	for _, path := range now.Paths {
+		stat, held := stats[path.Path]
+		delete(stats, path.Path)
+		if !held {
+			paths = append(paths, "path "+path.Path+" added")
+			continue
+		}
+		var moved []string
+		for _, field := range slices.Sorted(maps.Keys(path.Stat)) {
+			if stat[field] != path.Stat[field] {
+				moved = append(moved, fmt.Sprintf("%s %s, was %s", field, path.Stat[field], stat[field]))
+			}
+		}
+		if len(moved) > 0 {
+			paths = append(paths, "path "+path.Path+": "+strings.Join(moved, "; "))
+		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(stats)) {
+		paths = append(paths, "path "+path+" removed")
+	}
+	if len(paths) > maxWitnessChanges {
+		paths = append(paths[:maxWitnessChanges], fmt.Sprintf("and %d more paths", len(paths)-maxWitnessChanges))
+	}
+	changes = append(changes, paths...)
+	if len(changes) == 0 {
+		changes = append(changes, "no input, path or stat moved: the run did not read or did not hold the file before")
+	}
+	return append(changes, fmt.Sprintf("written %dns after the file before, stamped %d", now.Stamp-was.Stamp, was.Stamp))
 }
 
 // writtenBy runs command once in root and returns, sorted, the work tree files
@@ -920,4 +1054,41 @@ func extensionWorkspace(t *testing.T, tc extensionCase) string {
 	clitest.PinToolchains(t, repoRoot, root, tc.toolchains...)
 	clitest.InitGitRepo(t, root)
 	return root
+}
+
+// A witness file recorded again names what moved: here the status-change time
+// of one path, as a hard link to the file moves it, in the last digit of a
+// time in nanoseconds, an input added and a path removed.
+func TestAWitnessRecordedAgainNamesWhatMoved(t *testing.T) {
+	before := `{"version": 2, "program": "p", "stamp": 10, "ignored": ".putnami",` +
+		` "inputs": [{"pattern": "**/*.ts", "digest": "sha256:a"}],` +
+		` "paths": [{"p": "lib", "s": {"ModNano": 1, "ChangeNano": 1}},` +
+		` {"p": "lib/a.ts", "s": {"ModNano": 2, "ChangeNano": 1764547200123456789}},` +
+		` {"p": "lib/b.ts", "s": {"ModNano": 3, "ChangeNano": 3}}]}`
+	after := `{"version": 2, "program": "p", "stamp": 25, "ignored": ".putnami",` +
+		` "inputs": [{"pattern": "**/*.ts", "digest": "sha256:a"}, {"pattern": "**/*.js", "digest": "sha256:b"}],` +
+		` "paths": [{"p": "lib", "s": {"ModNano": 1, "ChangeNano": 1}},` +
+		` {"p": "lib/a.ts", "s": {"ModNano": 2, "ChangeNano": 1764547200123456790}}]}`
+	want := []string{
+		"input **/*.js added",
+		"path lib/a.ts: ChangeNano 1764547200123456790, was 1764547200123456789",
+		"path lib/b.ts removed",
+		"written 15ns after the file before, stamped 10",
+	}
+	if got := witnessChanges([]byte(before), []byte(after)); !slices.Equal(got, want) {
+		t.Errorf("witnessChanges =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if got := witnessChanges([]byte(before), []byte(before)); got[0] != "no input, path or stat moved: the run did not read or did not hold the file before" {
+		t.Errorf("witnessChanges of an unchanged file = %q, want that nothing moved", got)
+	}
+	if got, want := programChange("h\x00/bin/putnami\x001:2:3:4:5", "h\x00/bin/putnami\x001:2:3:4:6"),
+		`program stat "1:2:3:4:6", was "1:2:3:4:5"`; got != want {
+		t.Errorf("programChange = %q, want %q", got, want)
+	}
+	if got, want := programChange("a", "b"), `program "b", was "a"`; got != want {
+		t.Errorf("programChange of an identity of another shape = %q, want %q", got, want)
+	}
+	if got := witnessChanges(nil, []byte(after)); got[0] != "no file before the run; 2 inputs and 2 paths after it" {
+		t.Errorf("witnessChanges with no file before = %q, want that there was none", got)
+	}
 }

@@ -199,6 +199,34 @@ type testResult struct {
 	output string
 }
 
+// transcript is the output of one marked test, each line with the (sub)test
+// that printed it, and the (sub)tests that failed.
+type transcript struct {
+	lines  []transcriptLine
+	failed map[string]bool
+}
+
+type transcriptLine struct {
+	test, text string
+}
+
+// String is the output with the lines of the failed (sub)tests first, in the
+// order they were printed, then the others. A report keeps the first lines of
+// a failure message: a marked test whose passing or skipped subtests log
+// before the one that fails would otherwise have its cause cut from the
+// summary, under the logs of the subtests that did not fail.
+func (tr *transcript) String() string {
+	var failing, rest strings.Builder
+	for _, line := range tr.lines {
+		if tr.failed[line.test] {
+			failing.WriteString(line.text)
+		} else {
+			rest.WriteString(line.text)
+		}
+	}
+	return failing.String() + rest.String()
+}
+
 // testEvent is one line of `go test -json`.
 type testEvent struct {
 	Action  string
@@ -209,7 +237,8 @@ type testEvent struct {
 
 // runMarkedTests runs the marked tests in one go test invocation over their
 // packages, their spec fragments written to fragmentDir, and returns the
-// outcome of each and the output of each package.
+// outcome of each, its output with the lines of its failed subtests first, and
+// the output of each package.
 func runMarkedTests(t *testing.T, cliDir string, marked []markedTest, fragmentDir string) (map[markedTest]testResult, map[string]string) {
 	t.Helper()
 	packages := map[string]bool{}
@@ -237,13 +266,25 @@ func runMarkedTests(t *testing.T, cliDir string, marked []markedTest, fragmentDi
 		}
 	}
 
+	results, packageOutput := foldTestEvents(stdout, marked)
+	if stderr.Len() > 0 {
+		for pkg := range packages {
+			packageOutput[pkg] += stderr.String()
+		}
+	}
+	return results, packageOutput
+}
+
+// foldTestEvents reads the `go test -json` stream of the marked tests: the
+// outcome of each marked test that ended, with its output, the lines of its
+// failed subtests first, and the output of each package outside any test.
+func foldTestEvents(stdout []byte, marked []markedTest) (map[markedTest]testResult, map[string]string) {
 	wanted := map[markedTest]bool{}
 	for _, test := range marked {
 		wanted[test] = true
 	}
-	outputs := map[markedTest]*strings.Builder{}
+	outputs := map[markedTest]*transcript{}
 	results := map[markedTest]testResult{}
-	packageOutput := map[string]string{}
 	pkgOut := map[string]*strings.Builder{}
 	scanner := bufio.NewScanner(bytes.NewReader(stdout))
 	scanner.Buffer(make([]byte, 0, 1<<20), 64<<20)
@@ -265,9 +306,14 @@ func runMarkedTests(t *testing.T, cliDir string, marked []markedTest, fragmentDi
 			continue
 		}
 		if outputs[key] == nil {
-			outputs[key] = &strings.Builder{}
+			outputs[key] = &transcript{failed: map[string]bool{}}
 		}
-		outputs[key].WriteString(event.Output)
+		if event.Output != "" {
+			outputs[key].lines = append(outputs[key].lines, transcriptLine{test: event.Test, text: event.Output})
+		}
+		if event.Action == "fail" {
+			outputs[key].failed[event.Test] = true
+		}
 		if event.Test == top && (event.Action == "pass" || event.Action == "fail" || event.Action == "skip") {
 			results[key] = testResult{action: event.Action}
 		}
@@ -276,13 +322,9 @@ func runMarkedTests(t *testing.T, cliDir string, marked []markedTest, fragmentDi
 		result.output = outputs[key].String()
 		results[key] = result
 	}
+	packageOutput := map[string]string{}
 	for pkg, out := range pkgOut {
 		packageOutput[pkg] = out.String()
-	}
-	if stderr.Len() > 0 {
-		for pkg := range packages {
-			packageOutput[pkg] += stderr.String()
-		}
 	}
 	return results, packageOutput
 }
@@ -449,4 +491,52 @@ func testFilePatterns(t *testing.T, manifest string) []string {
 		t.Fatalf("parse %s: %v", manifest, err)
 	}
 	return decoded.Options.Test.FilePatterns
+}
+
+// A failed marked test reports the lines of its failed subtests first, so the
+// first lines a report keeps name the subtest that failed and its error, ahead
+// of the logs of the subtests that passed or skipped before it. The stream is
+// what go test -json prints for such a test.
+func TestAFailedMarkedTestReportsItsFailedSubtestsFirst(t *testing.T) {
+	const pkg = "go.putnami.dev/tooling/cli/internal/counts"
+	var stream strings.Builder
+	for _, event := range []testEvent{
+		{"run", pkg, "TestCounts", ""},
+		{"output", pkg, "TestCounts", "=== RUN   TestCounts\n"},
+		{"output", pkg, "TestCounts/a", "    counts_test.go:10: a skipped\n"},
+		{"output", pkg, "TestCounts/a", "--- SKIP: TestCounts/a (0.00s)\n"},
+		{"skip", pkg, "TestCounts/a", ""},
+		{"output", pkg, "TestCounts/b", "    counts_test.go:12: b logs its ledger\n"},
+		{"output", pkg, "TestCounts/b", "    counts_test.go:14: b fails\n"},
+		{"output", pkg, "TestCounts/b", "--- FAIL: TestCounts/b (0.00s)\n"},
+		{"fail", pkg, "TestCounts/b", ""},
+		{"output", pkg, "TestCounts/c", "    counts_test.go:12: c logs its ledger\n"},
+		{"pass", pkg, "TestCounts/c", ""},
+		{"output", pkg, "TestCounts", "--- FAIL: TestCounts (0.00s)\n"},
+		{"fail", pkg, "TestCounts", ""},
+		{"output", pkg, "", "FAIL\n"},
+	} {
+		line, err := json.Marshal(event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream.Write(line)
+		stream.WriteByte('\n')
+	}
+	test := markedTest{pkg: pkg, name: "TestCounts"}
+	results, packageOutput := foldTestEvents([]byte(stream.String()), []markedTest{test})
+	want := "=== RUN   TestCounts\n" +
+		"    counts_test.go:12: b logs its ledger\n" +
+		"    counts_test.go:14: b fails\n" +
+		"--- FAIL: TestCounts/b (0.00s)\n" +
+		"--- FAIL: TestCounts (0.00s)\n" +
+		"    counts_test.go:10: a skipped\n" +
+		"--- SKIP: TestCounts/a (0.00s)\n" +
+		"    counts_test.go:12: c logs its ledger\n"
+	if got := results[test]; got.action != "fail" || got.output != want {
+		t.Errorf("result = %s:\n%s\nwant fail:\n%s", got.action, got.output, want)
+	}
+	if got := packageOutput[pkg]; got != "FAIL\n" {
+		t.Errorf("package output = %q, want %q", got, "FAIL\n")
+	}
 }
