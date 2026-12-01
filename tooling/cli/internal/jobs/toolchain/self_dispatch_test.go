@@ -13,12 +13,17 @@ import (
 	"time"
 
 	extensionproto "go.putnami.dev/protocol/extension"
+	"go.putnami.dev/tooling/cli/internal/fixtureproc"
 	"go.putnami.dev/tooling/cli/internal/repotest"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // placeSelfTool copies the built selftool to path, a file of its own with one
-// link, and writes its configuration beside it.
+// link, writes its configuration beside it, and warms the copy
+// (fixtureproc.Warm). A host that checks a new executable on its first launch
+// does so then, outside any probe. A dispatcher execs its target after its
+// own first instruction, so a probe deadline counts the host's check of a
+// target that never ran.
 func placeSelfTool(t *testing.T, path string, cfg selfToolConfig) string {
 	t.Helper()
 	builtSelfTool.once.Do(func() {
@@ -45,6 +50,7 @@ func placeSelfTool(t *testing.T, path string, cfg selfToolConfig) string {
 	if err := os.WriteFile(path+".json", config, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	fixtureproc.Warm(t, path)
 	return path
 }
 
@@ -199,6 +205,14 @@ func TestACwdSelectedVersionThatDiffersDuringTheCheckIsNotRecorded(t *testing.T)
 	if answers, _ := probeRecords(t, storeRoot); answers != 0 {
 		t.Fatalf("a cwd-selected dispatch recorded %d answers", answers)
 	}
+}
+
+// A warm run of a placed dispatcher exits before it execs: placing one whose
+// target does not exist passes, where an exec would fail the warm run.
+func TestAWarmRunOfADispatcherDoesNotExecItsTarget(t *testing.T) {
+	repotest.Require(t)
+	missing := filepath.Join(t.TempDir(), "missing")
+	placeSelfTool(t, filepath.Join(t.TempDir(), "bin", "compiler"), selfToolConfig{Exec: missing})
 }
 
 func TestAShimAnswersTheWorkspacePin(t *testing.T) {

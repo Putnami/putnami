@@ -284,6 +284,7 @@ tests.
 - `internal/jobs/toolchain.TestACwdSelectedVersionThatDiffersDuringTheCheckIsNotRecorded`
 - `internal/jobs/toolchain.TestAPassthroughDispatcherIsNotRecorded`
 - `internal/jobs/toolchain.TestARelativeSelfAnswerNamesNoFile`
+- `internal/jobs/toolchain.TestAWarmRunOfADispatcherDoesNotExecItsTarget`
 - `internal/jobs/toolchain.TestFirstPartyBunRuntimesResolveTheInstallUnderThePutnamiHome`
 - `internal/jobs/toolchain.TestFirstPartyUVRuntimeResolvesTheInstallUnderThePutnamiHome`
 - `internal/jobs/toolchain.TestFirstPartyWorkspaceInstallRunsBeforeTheLockPinsItsToolchain`

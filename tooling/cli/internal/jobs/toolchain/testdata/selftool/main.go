@@ -9,6 +9,9 @@
 //     file of the working directory names, or version; `root` prints root,
 //     or, with argv0Root, the directory above the directory of the real path
 //     of argv[0], as an answer read from argv[0] does.
+//
+// A run with FIXTUREPROC_WARM set, the run fixtureproc.Warm makes, exits 0
+// before it reads anything: it neither prints nor execs.
 package main
 
 import (
@@ -27,7 +30,13 @@ type config struct {
 	Argv0Root bool   `json:"argv0Root,omitempty"`
 }
 
+// warmEnv is the variable fixtureproc.Warm sets on its run.
+const warmEnv = "FIXTUREPROC_WARM"
+
 func main() {
+	if os.Getenv(warmEnv) != "" {
+		return
+	}
 	self, err := os.Executable()
 	if err != nil {
 		fail(err)

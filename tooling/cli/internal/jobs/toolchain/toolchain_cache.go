@@ -25,7 +25,9 @@ import (
 // before its first sample reads as running once it got past its loader, so a
 // wrapper waiting on a hung child stops at this deadline. The CPU wait of the
 // probe's children is not read: a wrapper waiting on a child that waits for a
-// CPU is charged for that time.
+// CPU is charged for that time. A dispatcher that execs its target stays the
+// probed process, past its first instruction: the host's check of a target
+// that never ran is charged to it too.
 const toolVersionProbeTimeout = 5 * time.Second
 
 // toolVersionProbeWaitDelay bounds the drain AFTER the deadline kills the child.
