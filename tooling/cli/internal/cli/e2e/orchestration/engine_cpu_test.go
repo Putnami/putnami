@@ -20,27 +20,47 @@ const engineCPUGrowth = 1.5
 // engine's CPU and its growth depend on it.
 const engineThreads = 4
 
-// engineCPUPerTask is the baseline: the engine's CPU per task recorded on the
-// larger plan, with coverage on a 4-core Linux container.
-const engineCPUPerTask = 900 * time.Microsecond
+// engineAllocsPerTask and engineAllocBytesPerTask are the baselines: the heap
+// objects the engine allocates per task on the larger plan, and their bytes,
+// each the least of three runs, read on a 4-core Linux container. Unlike a
+// time, neither moves with the host's speed or load: the same tree reads the
+// objects within 4 % and the bytes within 25 % whether the host is idle or
+// runs three times as many busy threads as it has CPUs, with coverage or
+// without. The bytes also follow path lengths and GOGC, so their margin is
+// wider; work that allocates few large buffers per task shows in them alone.
+const (
+	engineAllocsPerTask     = 1300
+	engineAllocBytesPerTask = 300_000
+)
 
-// engineCPUMargin is the largest ratio of the engine's CPU per task on the
-// larger plan to its baseline. A margin of 2 absorbs a slower host, which
-// costs every task alike; the growth above does not depend on the host.
-const engineCPUMargin = 2.0
+// engineAllocsMargin and engineAllocBytesMargin are the largest ratios,
+// either way, between the engine's allocations per task on the larger plan
+// and their baselines. A change that moves a count past its margin moves
+// the baseline in the same pull request and says why next to it.
+const (
+	engineAllocsMargin     = 1.25
+	engineAllocBytesMargin = 1.5
+)
 
-// TestTheEngineCPUPerTask holds the CPU the engine process spends per task
-// when the tasks themselves cost nothing: planning, dispatch, batching and the
+// TestTheEngineCPUPerTask holds what the engine process spends per task when
+// the tasks themselves cost nothing: planning, dispatch, batching and the
 // results of trivial batchable tasks, on plans of 300 and 1,200 tasks run in
 // batch processes on four workers. It runs with --no-cache, since writing cache
 // entries costs file system calls whose CPU depends on the disk, not on the
 // engine. Each plan reads the least of three runs after a first one, with the
 // engine on engineThreads threads.
 //
+// No reading is a time: a host's speed and load change the engine's CPU by a
+// factor of three on the same tree. Two readings stand for the engine's cost
+// instead. The growth of its CPU per task from one plan to the other is a
+// ratio of two readings of the same host and run. The heap objects it
+// allocates per task on the larger plan, and their bytes, are counts of its
+// work that no host changes, held against committed baselines.
+//
 // Work the scheduler repeats for each pending batchable candidate, such as
 // building its whole job context to compute its batch key, adds no process and
 // no git call: this test is what notices it, as CPU per task that grows with
-// the plan.
+// the plan. Work added to every task alike shows as allocations per task.
 func TestTheEngineCPUPerTask(t *testing.T) {
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
@@ -49,31 +69,47 @@ func TestTheEngineCPUPerTask(t *testing.T) {
 	}
 	previous := runtime.GOMAXPROCS(engineThreads)
 	t.Cleanup(func() { runtime.GOMAXPROCS(previous) })
-	small := leastCPUPerTask(t, 100)
-	large := leastCPUPerTask(t, 400)
-	growth := float64(large) / float64(small)
-	t.Logf("engine CPU per task: %s on 300 tasks, %s on 1,200 tasks, growth %.2f (baseline %s)",
-		small, large, growth, engineCPUPerTask)
+	small := leastPerTask(t, 100)
+	large := leastPerTask(t, 400)
+	growth := float64(large.cpu) / float64(small.cpu)
+	t.Logf("engine per task: %s, %d allocations, %d bytes on 300 tasks; %s, %d allocations, %d bytes on 1,200 tasks; CPU growth %.2f (baselines %d allocations, %d bytes)",
+		small.cpu, small.allocs, small.bytes, large.cpu, large.allocs, large.bytes, growth,
+		engineAllocsPerTask, engineAllocBytesPerTask)
 	if growth >= engineCPUGrowth {
 		t.Errorf("engine CPU per task grows %.2f times from 300 to 1,200 tasks, at least %.1f: the engine repeats work for each pending task; %s",
 			growth, engineCPUGrowth, countsHint)
 	}
-	if ratio := float64(large) / float64(engineCPUPerTask); ratio >= engineCPUMargin {
-		t.Errorf("engine CPU per task = %s on 1,200 tasks, %.2f times its baseline %s, at least %.1f; %s",
-			large, ratio, engineCPUPerTask, engineCPUMargin, countsHint)
+	holdPerTask(t, "allocations", "engineAllocsPerTask", large.allocs, engineAllocsPerTask, engineAllocsMargin)
+	holdPerTask(t, "allocated bytes", "engineAllocBytesPerTask", large.bytes, engineAllocBytesPerTask, engineAllocBytesMargin)
+}
+
+// holdPerTask fails the test when got, a count per task on the larger plan,
+// is more than margin times its baseline or less than baseline/margin.
+func holdPerTask(t *testing.T, what, constant string, got uint64, baseline, margin float64) {
+	t.Helper()
+	if ratio := float64(got) / baseline; ratio > margin || ratio < 1/margin {
+		t.Errorf("engine %s per task = %d on 1,200 tasks, %.2f times its baseline %.0f, beyond %.2f either way: a change that moves the engine's work per task moves %s in the same pull request and says why; %s",
+			what, got, ratio, baseline, margin, constant, countsHint)
 	}
 }
 
-// leastCPUPerTask is the least engine CPU per task of three runs of a plan of
-// projects projects, each with three batchable tasks, after a first run that
-// writes the workspace's index and first state.
-func leastCPUPerTask(t *testing.T, projects int) time.Duration {
+// perTask is the engine's cost per task on one plan: its CPU, the heap
+// objects it allocates and their bytes.
+type perTask struct {
+	cpu           time.Duration
+	allocs, bytes uint64
+}
+
+// leastPerTask is the least engine CPU, allocations and allocated bytes per
+// task, each of three runs of a plan of projects projects, each with three batchable
+// tasks, after a first run that writes the workspace's index and first state.
+func leastPerTask(t *testing.T, projects int) perTask {
 	t.Helper()
 	t.Setenv("PUTNAMI_STORE_DIR", t.TempDir())
 	root := clitest.CountsFixture(t, projects, true)
 	args := []string{"lint,test,build", "--all", "--no-cache", "--max-parallel", "4"}
 	clitest.RunCounts(t, root, args...)
-	least := time.Duration(0)
+	var least perTask
 	for range 3 {
 		run := clitest.RunCounts(t, root, args...)
 		if !run.CPUMeasured {
@@ -82,8 +118,14 @@ func leastCPUPerTask(t *testing.T, projects int) time.Duration {
 		if run.Tasks != 3*projects {
 			t.Fatalf("selected tasks = %d, want %d", run.Tasks, 3*projects)
 		}
-		if perTask := run.EngineCPU / time.Duration(run.Tasks); least == 0 || perTask < least {
-			least = perTask
+		if cpu := run.EngineCPU / time.Duration(run.Tasks); least.cpu == 0 || cpu < least.cpu {
+			least.cpu = cpu
+		}
+		if allocs := run.EngineAllocs / uint64(run.Tasks); least.allocs == 0 || allocs < least.allocs {
+			least.allocs = allocs
+		}
+		if bytes := run.EngineAllocBytes / uint64(run.Tasks); least.bytes == 0 || bytes < least.bytes {
+			least.bytes = bytes
 		}
 	}
 	return least

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,11 @@ type Counts struct {
 	// where the platform measures none.
 	EngineCPU   time.Duration
 	CPUMeasured bool
+	// EngineAllocs is the heap objects the test process allocated while the
+	// CLI ran in it, and EngineAllocBytes their bytes: counts of the engine's
+	// work that the host's speed and load do not change. The jobs' processes
+	// are not counted.
+	EngineAllocs, EngineAllocBytes uint64
 }
 
 // Ledger is the orchestration counts of c on one line, in canonical order:
@@ -119,7 +125,7 @@ func UnsetHostRunEnvironment(t *testing.T) {
 
 // RunCounts drives one invocation of the real CLI in the workspace at wsRoot
 // with --output=json, fails the test unless it exits 0, and returns the counts
-// of its run.orchestration report.
+// of its run.orchestration report, with the heap objects the run allocated.
 //
 // The report of the first run of a process covers the process since it
 // started; a test that compares counts first starts one orchestration clock
@@ -129,11 +135,17 @@ func UnsetHostRunEnvironment(t *testing.T) {
 func RunCounts(t *testing.T, wsRoot string, args ...string) Counts {
 	t.Helper()
 	antedateGitState(t, wsRoot)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
 	code, out := RunGateArgs(t, wsRoot, append(args, "--output=json")...)
+	runtime.ReadMemStats(&after)
 	if code != 0 {
 		t.Fatalf("putnami %s exit %d:\n%s", strings.Join(args, " "), code, out)
 	}
-	return ParseCounts(t, out)
+	counts := ParseCounts(t, out)
+	counts.EngineAllocs = after.Mallocs - before.Mallocs
+	counts.EngineAllocBytes = after.TotalAlloc - before.TotalAlloc
+	return counts
 }
 
 // ExecutedTasks drives one invocation of the real CLI in the workspace at

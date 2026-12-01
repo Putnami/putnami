@@ -299,7 +299,7 @@ manifest, are inputs of `@putnami/cli`'s test task, so a pull request that chang
 | Tasks a second run executes | The tasks a run of the unchanged workspace executes once a first run, on every worker in the order its tasks take there, filled the cache, read from its task records (`clitest.ExecutedTasks`). The Go, TypeScript, sdd and clientgen cases execute none, but the tasks a case names as never served from the cache, each with its reason: the sdd checks of the proposed squash message, which read an environment variable and Git history no key holds. A library's `build~infra` skip is cached as the manifest's absence. A `--no-cache` run stores nothing, so a run after it is served from what the runs before it stored. | A key reads only what the tree holds: a fixture ignores `.gen` as `putnami init` writes it, which also ignores Python's `__pycache__` and `*.egg-info`, no lint rewrites what another task generated, and a fixture's sources are written as its lint formats them, since a lint that fixes a source changes the tree the next run reads. |
 | CLI starts per job | The `putnami` processes the SDK jobs start, such as a registry credential a job resolves itself. The Go fixture's jobs start none: a task declares `nativeRegistryCredential`, and the engine materializes it once per origin and per 4-minute window, which its own ledger counts. | The engine materializes what jobs ask the CLI for once per run and hands it to them. |
 | Extension processes per run | The job, batch and control processes the engine starts. | Ready tasks share a batch process, or one extension process runs many jobs. |
-| Engine CPU per task | The CLI process's own CPU per task on 300 and on 1,200 trivial batchable tasks run with `--no-cache` on four workers, the least of three runs after a first one. The test fails when it grows 1.5 times from the smaller plan to the larger, and at twice its recorded baseline on the larger. | Work the engine repeats per task or per pending candidate is done once per run, or once per job. |
+| Engine cost per task | The CLI process's own CPU, and the heap objects and bytes it allocates, per task on 300 and on 1,200 trivial batchable tasks run with `--no-cache` on four workers, each the least of three runs after a first one. The test fails when the CPU per task grows 1.5 times from the smaller plan to the larger, and when the objects or bytes per task on the larger plan move more than 1.25 or 1.5 times, either way, from their committed baselines. | Work the engine repeats per task or per pending candidate is done once per run, or once per job. |
 
 Each extension case holds two ceiling ledgers, one line each: the run with
 `--no-cache`, every task executed, and the plan of the unchanged workspace. A
@@ -316,16 +316,33 @@ its ceiling, which a later change may lower. A pull request that raises a count
 raises its ceiling in the same pull request and says why next to it, in one
 short comment. When a test fails, it prints the ledger it got and each count
 above its ceiling.
-The growth of the engine's CPU per task does not depend on the host: an engine
-whose work per task is the same on any plan reads below 1.4 on a 4-core Linux
-container, most often below 1.0, and work repeated for each pending task reads
-1.6 to 2.3. The test runs the engine with `GOMAXPROCS` 4, since a Putnami job
-sets it to its CPU budget and the engine's CPU depends on it. The recorded baseline is measured with
-coverage on a 4-core Linux container. The test fails when the engine's CPU per
-task on the larger plan is twice the baseline or more: a slower host costs
-every task alike and stays within that margin, a regression of the engine does
-not. A change that raises the baseline says why next to it. The race detector multiplies the CPU, so a run with `-race`
-skips that test.
+The engine cost test reads no time against a fixed threshold: a host's speed
+and load change the engine's CPU per task by a factor of three on the same
+tree, so an absolute time means nothing across machines. Two readings stand
+for the engine's cost instead, and neither moves with the host's speed or
+load:
+
+- The growth of the engine's CPU per task from the smaller plan to the larger
+  is a ratio of two readings of the same host and run. An engine whose work
+  per task is the same on any plan reads below 1.4 on a 4-core Linux
+  container, most often below 1.0, and work repeated for each pending task
+  reads 1.6 to 2.3.
+- The heap objects the engine allocates per task on the larger plan, and
+  their bytes, count its work, whatever the host's speed or load: the same
+  tree reads the objects within 4 % and the bytes within 25 % on an idle
+  host, on one that runs three times as many busy threads as it has CPUs,
+  with coverage or without, and with another `GOGC` or a longer `TMPDIR`.
+  The test holds the objects within 1.25 times their committed baseline and
+  the bytes within 1.5 times theirs, either way. Work added to every task
+  alike raises them: a regression that builds and encodes a task's whole
+  context again for each completed task adds few objects but 1.8 times the
+  bytes. Unlike a ceiling, a count that falls past its margin also fails the
+  test: the change that lowers it lowers the baseline, so the margin keeps
+  its meaning. A change that moves a baseline says why next to it.
+
+The test runs the engine with `GOMAXPROCS` 4, since a Putnami job sets it to
+its CPU budget and the engine's CPU depends on it. The race detector
+multiplies the CPU, so a run with `-race` skips that test.
 
 ## Cache Economics Benchmark
 

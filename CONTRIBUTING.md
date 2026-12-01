@@ -128,14 +128,18 @@ fixture each. Every other extension is listed with the reason it holds no
 count, and a test fails when an extension is in neither list.
 They count the git calls per job, the processes that planning an unchanged
 workspace starts, the CLI starts per job and the extension processes per run.
-A further test holds the engine's CPU per task on plans of trivial tasks: it
-fails when it grows with the plan, and at twice its recorded baseline. These
+A further test holds the engine's cost per task on plans of trivial tasks,
+with no time threshold: it fails when the CPU per task grows with the plan,
+and when the heap objects or bytes allocated per task move more than 1.25 or
+1.5 times, either way, from their committed baselines. These
 tests run when this repository changes, never in a consumer workspace.
 
 Each count has a ceiling, and a run passes at or below it. A change that lowers
 a count edits no test. A change that raises a count above its ceiling raises
 the ceiling in the same pull request and says why next to it, in one short
-comment; a count that rises is first a regression to look at. A count is
+comment; a count that rises is first a regression to look at. The engine
+cost test is the exception: its allocations per task fail beyond their
+margin either way, so a change that lowers them lowers their baseline. A count is
 lowered by having the engine read once per run
 what jobs or plans read again, and hand it to them. The [profiling guide](tooling/cli/doc/12-profiling-and-telemetry.md#orchestration-counts)
 says what each count is and how it is lowered. Wall times are not tested here;

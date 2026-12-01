@@ -6,7 +6,9 @@
 //
 // A count below its ceiling passes with no edit. A pull request that raises a
 // count raises its ceiling here and says why next to it, in one short
-// comment. Wall times are not tested: they are read from the tooling bench.
+// comment. The engine's allocations per task (engine_cpu_test.go) are held
+// within a margin of their baseline either way, so a change that lowers them
+// past it lowers the baseline. Wall times are not tested: they are read from the tooling bench.
 //
 // The tests swap the process streams and the working directory, so they run
 // in their own test binary, one after another.
