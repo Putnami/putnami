@@ -26,6 +26,7 @@
         "../../framework/logger/**",
         "../../framework/migration/**",
         "../../framework/platform/**",
+        "../../../protocols/architecture/**",
         "../../../protocols/capabilities/**",
         "../../../protocols/config/**",
         "../../../protocols/database/**",
@@ -38,7 +39,15 @@
         "../../../protocols/migration/**",
         "../../../protocols/platform/**",
         "../../../protocols/runtime/**",
-        "../../../protocols/storage/**"
+        "../../../protocols/storage/**",
+        "../../../go.work",
+        "../../../go.work.sum",
+        "git:../../**/go.mod",
+        "git:../../**/go.sum",
+        "git:../../../protocols/workspace/**/*.go",
+        "git:../../../tooling/cli-repository/keyclosure/**/*.go",
+        "!../../../protocols/workspace/**/*_test.go",
+        "!../../../tooling/cli-repository/keyclosure/**/*_test.go"
       ]
     }
   }

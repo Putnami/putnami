@@ -85,4 +85,5 @@ additions; its mechanism is ADR 0003's.
   (`keyclosure/cmd/keyclosure`).
 - The key closure test of each project that runs the check:
   `TestTheKeyHoldsTheClientClosureTheInteropTestCompiles` (`go.putnami.dev/grpc`),
-  `TestTheKeyHoldsTheClientClosureTheCompileTestsBuild` (`go.putnami.dev/api`).
+  `TestTheKeyHoldsTheClientClosureTheCompileTestsBuild` (`go.putnami.dev/api`),
+  `TestTheKeyHoldsEveryGoFileARenderedProjectCompiles` (`@putnami/go-templates-proof`).

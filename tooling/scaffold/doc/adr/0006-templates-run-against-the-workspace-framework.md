@@ -53,7 +53,8 @@ under `--impacted`.
   `go.putnami.dev/protocol/template` for the render rule.
   `options.test.filePatterns` declares each template directory, every framework
   and protocol module the rendered projects compile, the extension's
-  `.golangci.yml` and `tools/versions.json`.
+  `.golangci.yml` and `tools/versions.json`, and `go.work`, `go.work.sum` and
+  every `go.mod` and `go.sum`, which choose the rendered workspace's build list.
 
 Each proof lists every template in its `putnami.json` `dependencies`. A
 template's spec gate reads the checks the proof observed only from a project
@@ -74,7 +75,9 @@ running the proof reads them from the proof's cached test result.
   when a framework package's `src/**`, `package.json`, `bin/**` or
   `putnami.extension.json` is not a declared input. The Go proof fails when a
   module inside this repository that a rendered project compiles
-  (`go list -deps -test`) is not a declared input. Both fail when a template
+  (`go list -deps -test`) is not a declared input, and when `keyclosure`
+  finds a file of the rendered closures the key does not hold
+  (tooling/cli-repository ADR 0004). Both fail when a template
   directory is not a declared input.
 - **Offline after one fetch.** The TypeScript proof reaches no registry. The Go
   proof fetches only the third-party modules the rendered project compiles, at

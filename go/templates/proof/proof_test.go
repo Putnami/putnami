@@ -165,6 +165,49 @@ func TestEveryModuleARenderedProjectCompilesIsADeclaredInput(t *testing.T) {
 	}
 }
 
+// TestTheKeyHoldsEveryGoFileARenderedProjectCompiles pins the cache key from
+// the rendered side (tooling/cli-repository ADR 0004): keyclosure lists what
+// each rendered template compiles and tests, in the rendered workspace whose
+// go.work copies this repository's, and fails on any file inside the
+// repository that options.test.filePatterns does not hold, so a change to it
+// reruns the proof. This module cannot require keyclosure's, so the test
+// runs its command.
+func TestTheKeyHoldsEveryGoFileARenderedProjectCompiles(t *testing.T) {
+	proofDir := workingDirectory(t)
+	root := workspaceRoot(t, proofDir)
+	type closureRoot struct {
+		Dir      string
+		Tests    bool
+		Packages []string
+		Env      []string
+	}
+	var roots []closureRoot
+	for _, tpl := range discoverTemplates(t, filepath.Dir(proofDir)) {
+		p := renderProject(t, tpl.name)
+		// Listed as the proof's steps build: offline, read-only, with no
+		// go env file, the local toolchain and no cache program, through the
+		// rendered workspace's go.work, the last GOWORK of its environment.
+		env := []string{"GOPROXY=off", "GOFLAGS=-mod=readonly", "GOENV=off", "GOTOOLCHAIN=local", "GOCACHEPROG="}
+		for i := len(p.env) - 1; i >= 0; i-- {
+			if strings.HasPrefix(p.env[i], "GOWORK=") {
+				env = append(env, p.env[i])
+				break
+			}
+		}
+		roots = append(roots, closureRoot{Dir: p.dir, Tests: true, Packages: []string{"./..."}, Env: env})
+	}
+	encoded, err := json.Marshal(roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("go", "run", "./keyclosure/cmd/keyclosure", "-project", proofDir, "-roots", string(encoded))
+	cmd.Dir = filepath.Join(root, "tooling", "cli-repository")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("keyclosure: %v\n%s", err, output)
+	}
+}
+
 // TestEveryGoTemplateDeclaresOneFeatureUnderProjectScaffolding pins ADR 0003 of
 // tooling/scaffold: each template declares one feature of its own, whose
 // parent is tooling/project-scaffolding.
