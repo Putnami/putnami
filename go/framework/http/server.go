@@ -171,7 +171,7 @@ func SingleServer(owner *app.Module, plugin string) (*ServerPlugin, error) {
 }
 
 // Route registers a handler for the given method and path.
-// handler can be a Handler (func(*Context) *Response) or an *InjectedHandler from http.Inject().
+// handler can be a Handler (func(*Context) *Response) or an *InjectedHandler from http.Inject1 to Inject4 or http.Inject.
 func (p *ServerPlugin) Route(method, path string, handler any, opts ...RouteOption) *ServerPlugin {
 	h := p.toHandler(handler)
 	cfg := routeConfig{}

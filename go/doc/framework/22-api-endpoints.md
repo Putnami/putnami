@@ -81,7 +81,7 @@ recorded on the request and logged, never returned.
 .Handle(func(ctx *fhttp.EndpointContext) *fhttp.Response { … })
 
 // DI-injected handler
-.Handle(fhttp.Inject(func(svc *UserService, ctx *fhttp.EndpointContext) *fhttp.Response { … }))
+.Handle(fhttp.Inject1(func(svc *UserService, ctx *fhttp.EndpointContext) *fhttp.Response { … }))
 
 // Raw handler — no validation pipeline, no injected map
 .HandleRaw(func(ctx *fhttp.Context) *fhttp.Response { … })

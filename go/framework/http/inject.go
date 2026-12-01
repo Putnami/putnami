@@ -29,26 +29,30 @@ var (
 // injectedParam describes a single parameter in an Inject-wrapped handler.
 type injectedParam struct {
 	index     int          // position in the function signature
+	typ       reflect.Type // parameter type
 	token     inject.Token // DI token (nil for context params)
 	isContext bool         // true if this is *Context or *EndpointContext
 	isScoped  bool         // true if this dep is scoped (resolved per-request)
 	isLazy    bool         // true if this singleton is resolved on call (lazy container)
 }
 
-// InjectedHandler holds the reflection metadata for a handler wrapped with Inject.
-// Before finalization, calling the handler panics. After finalization, singleton
+// InjectedHandler holds the metadata of a handler wrapped with Inject, or with
+// one of the typed constructors Inject1 to Inject4. Before finalization,
+// calling the handler panics. After finalization, singleton
 // deps are pre-resolved and cached; scoped deps are resolved per-request. On a
 // lazily started container (the build-time describe phase), singletons are not
 // pre-resolved: each call resolves them from the container, which builds a
 // singleton once and caches it.
 type InjectedHandler struct {
-	fn        reflect.Value
+	fn        reflect.Value // the handler Inject wraps; invalid for a typed handler
+	typed     typedCall     // the call of a typed handler; nil for Inject
 	params    []injectedParam
 	ctxIndex  int // index of the *Context / *EndpointContext param
 	finalized bool
 	hasScoped bool                     // true if any param is scoped
 	hasLazy   bool                     // true if any singleton param is resolved on call
-	resolved  []reflect.Value          // pre-resolved values (zero value placeholder for context and scoped slots)
+	resolved  []reflect.Value          // pre-resolved values (zero value placeholder for context and scoped slots); Inject only
+	values    []any                    // pre-resolved singletons (nil for context, scoped and lazy slots); typed handlers only
 	cc        *inject.ContainerContext // container used for finalization (for idempotency check)
 	argsPool  sync.Pool                // pool for []reflect.Value slices
 }
@@ -67,7 +71,9 @@ func (ih *InjectedHandler) DependencyTokens() []inject.Token {
 	return tokens
 }
 
-// Inject wraps a function with DI-resolved parameters.
+// Inject wraps a function with DI-resolved parameters. Inject1 to Inject4 do
+// the same for a handler with one to four dependencies followed by its
+// request context, and call it without reflection.
 //
 // The function must return *Response. One parameter must be *Context (or
 // *EndpointContext for use with the endpoint builder). All other parameters
@@ -105,11 +111,12 @@ func Inject(handler any) *InjectedHandler {
 				panic("http.Inject: function must have exactly one *Context or *EndpointContext parameter")
 			}
 			ctxFound = true
-			ih.params[i] = injectedParam{index: i, isContext: true}
+			ih.params[i] = injectedParam{index: i, typ: pt, isContext: true}
 			ih.ctxIndex = i
 		} else {
 			ih.params[i] = injectedParam{
 				index: i,
+				typ:   pt,
 				token: inject.TokenOf2(pt),
 			}
 		}
@@ -144,6 +151,9 @@ func (ih *InjectedHandler) Handle(ctx *Context) *Response {
 	if !ih.finalized {
 		panic("http.Inject: handler called before DI finalization — ensure the server plugin is used with app.Use()")
 	}
+	if ih.typed != nil {
+		return ih.typed(ih, ctx, ctx)
+	}
 
 	argsp := ih.argsPool.Get().(*[]reflect.Value) //nolint:errcheck // pool always returns *[]reflect.Value
 	args := *argsp
@@ -172,6 +182,9 @@ func (ih *InjectedHandler) HandleEndpoint(ctx *EndpointContext) *Response {
 	if !ih.finalized {
 		panic("http.Inject: handler called before DI finalization — ensure the server plugin is used with app.Use()")
 	}
+	if ih.typed != nil {
+		return ih.typed(ih, ctx, ctx.Context)
+	}
 
 	argsp := ih.argsPool.Get().(*[]reflect.Value) //nolint:errcheck // pool always returns *[]reflect.Value
 	args := *argsp
@@ -198,27 +211,37 @@ func (ih *InjectedHandler) HandleEndpoint(ctx *EndpointContext) *Response {
 // parameters from the request context's DI scope, and, on a lazily started
 // container, singleton parameters from the container.
 func (ih *InjectedHandler) resolvePerCall(args []reflect.Value, ctx context.Context) error {
-	for _, p := range ih.params {
-		if p.isLazy {
-			val, err := ih.cc.Get(p.token)
-			if err != nil {
-				return errors.Wrapf(err, CodeScope, "http.Inject: failed to resolve DI dependency",
-					errors.String("token", inject.TokenName(p.token)))
-			}
-			args[p.index] = injectedValue(val, ih.fn.Type().In(p.index))
+	for i := range ih.params {
+		p := &ih.params[i]
+		if !p.isLazy && !p.isScoped {
 			continue
 		}
-		if !p.isScoped {
-			continue
-		}
-		val, err := inject.ResolveFromContext(ctx, p.token)
+		val, err := ih.resolveParam(p, ctx)
 		if err != nil {
-			return errors.Wrapf(err, CodeScope, "scoped dependency resolution failed",
-				errors.String("token", inject.TokenName(p.token)))
+			return err
 		}
-		args[p.index] = injectedValue(val, ih.fn.Type().In(p.index))
+		args[p.index] = injectedValue(val, p.typ)
 	}
 	return nil
+}
+
+// resolveParam resolves one parameter that is not pre-resolved: a lazy
+// singleton from the container, a scoped one from the request scope.
+func (ih *InjectedHandler) resolveParam(p *injectedParam, ctx context.Context) (any, error) {
+	if p.isLazy {
+		val, err := ih.cc.Get(p.token)
+		if err != nil {
+			return nil, errors.Wrapf(err, CodeScope, "http.Inject: failed to resolve DI dependency",
+				errors.String("token", inject.TokenName(p.token)))
+		}
+		return val, nil
+	}
+	val, err := inject.ResolveFromContext(ctx, p.token)
+	if err != nil {
+		return nil, errors.Wrapf(err, CodeScope, "scoped dependency resolution failed",
+			errors.String("token", inject.TokenName(p.token)))
+	}
+	return val, nil
 }
 
 // Finalize resolves all DI parameters from the container. Singletons are
@@ -244,6 +267,7 @@ func (ih *InjectedHandler) Finalize(cc *inject.ContainerContext) error {
 	params := make([]injectedParam, len(ih.params))
 	copy(params, ih.params)
 	resolved := make([]reflect.Value, len(params))
+	values := make([]any, len(params))
 	hasScoped, hasLazy := false, false
 	lazy := cc != nil && cc.Lazy()
 
@@ -262,7 +286,7 @@ func (ih *InjectedHandler) Finalize(cc *inject.ContainerContext) error {
 				errors.String("token", inject.TokenName(p.token)))
 		}
 
-		paramType := ih.fn.Type().In(p.index)
+		paramType := p.typ
 
 		// Check if this is a scoped provider — resolve per-request instead of at startup
 		if cc.IsScopedProvider(p.token) {
@@ -293,9 +317,11 @@ func (ih *InjectedHandler) Finalize(cc *inject.ContainerContext) error {
 				errors.String("token", inject.TokenName(p.token)))
 		}
 		resolved[p.index] = injectedValue(val, paramType)
+		values[p.index] = val
 	}
 
 	ih.params = params
+	ih.values = values
 	ih.resolved = resolved
 	ih.hasScoped = hasScoped
 	ih.hasLazy = hasLazy

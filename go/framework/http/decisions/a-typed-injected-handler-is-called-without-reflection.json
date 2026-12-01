@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-typed-injected-handler-is-called-without-reflection",
+  "statement": "http.Inject1 to Inject4 call an injected handler without reflection, its dependencies resolved as http.Inject resolves them; http.Inject keeps its reflective call; no handler is called through Go's internal ABI with unsafe",
+  "settled": "2026-12-01",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

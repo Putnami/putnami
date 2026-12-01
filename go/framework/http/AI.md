@@ -133,22 +133,25 @@ request context is live logs at ERROR. Over HTTP/2, a failed write waits up to
 
 ## Handler Injection
 
-`http.Inject` wraps a function with DI-resolved parameters. Singleton deps are
-resolved once at startup (zero per-request cost), so a dependency that cannot
-be built, such as a `*database.Pool` with no connection, fails start-up before
-the server listens. Scoped deps (registered via `ProvideScopedFunc`) are
-resolved per-request from the DI scope automatically.
+`http.Inject1` to `http.Inject4` wrap a handler with one to four DI-resolved
+dependencies, followed by its request context (`*http.Context`, or
+`*http.EndpointContext` for an `api` endpoint). They call the handler without
+reflection. Singleton deps are resolved once at startup (zero per-request
+cost), so a dependency that cannot be built, such as a `*database.Pool` with no
+connection, fails start-up before the server listens. Scoped deps (registered
+via `ProvideScopedFunc`) are resolved per-request from the DI scope
+automatically.
 
 `putnami build` runs `main` in describe mode, on a lazily started container:
-there `http.Inject` checks that each dependency has a provider and builds
+there an injected handler checks that each dependency has a provider and builds
 none, so injecting `*database.Pool` builds and describes without a database.
 
 ```go
-server.GET("/users", http.Inject(func(svc *UserService, ctx *http.Context) *http.Response {
+server.GET("/users", http.Inject1(func(svc *UserService, ctx *http.Context) *http.Response {
     return http.JSON(svc.ListAll())
 }))
 
-server.POST("/users", http.Inject(func(svc *UserService, ctx *http.Context) *http.Response {
+server.POST("/users", http.Inject1(func(svc *UserService, ctx *http.Context) *http.Response {
     var body CreateInput
     if err := ctx.Body(&body); err != nil {
         return http.ErrorResponse(errors.BadRequest("Invalid request body"))
@@ -157,19 +160,21 @@ server.POST("/users", http.Inject(func(svc *UserService, ctx *http.Context) *htt
 }))
 ```
 
-`*Context` can appear at any position. All other parameters are resolved from DI.
-
 Scoped deps work transparently — same handler signature, resolved per-request:
 
 ```go
 // Register a scoped provider (new instance per HTTP request)
 a.ProvideScopedFunc(NewRequestLogger)
 
-server.GET("/users", http.Inject(func(log *RequestLogger, svc *UserService, ctx *http.Context) *http.Response {
+server.GET("/users", http.Inject2(func(log *RequestLogger, svc *UserService, ctx *http.Context) *http.Response {
     log.Info("listing users")     // log is unique per request
     return http.JSON(svc.ListAll()) // svc is a shared singleton
 }))
 ```
+
+`http.Inject(handler any)` takes any number of dependencies, with the request
+context at any position, and resolves them the same way; it calls the handler
+through `reflect`, which costs about 400 ns and one allocation per request.
 
 ## Streaming (SSE / WebSocket)
 
@@ -254,7 +259,7 @@ apiPlugin := api.New(httpServer)
 apiPlugin.Register(api.Endpoint("POST", "/users").
     Body(api.Type[CreateUserBody]()).
     Secure(&security.Options{Roles: []string{"admin"}}).
-    Handle(http.Inject(func(svc *UserService, ctx *http.EndpointContext) *http.Response {
+    Handle(http.Inject1(func(svc *UserService, ctx *http.EndpointContext) *http.Response {
         body, err := http.BodyAs[CreateUserBody](ctx)
         if err != nil {
             return http.ErrorResponse(errors.BadRequest("Invalid request body"))

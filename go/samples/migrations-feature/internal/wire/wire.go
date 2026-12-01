@@ -38,7 +38,7 @@ func BuildApp() *app.Application {
 	server.Use(http.Recovery())
 	server.Use(http.RequestID())
 	// The feature's business read: it answers from the migrated database.
-	server.GET(iam.UsersPath, http.Inject(iam.ListUsers))
+	server.GET(iam.UsersPath, http.Inject1(iam.ListUsers))
 
 	a := app.New("migrations-feature")
 	a.Use(database.NewPlugin(database.PluginConfig{
