@@ -34,6 +34,8 @@ func runBuildEmit(ctx *pctx.Context, emitter *jsonl.Emitter, _ []string) (string
 		ListFiles:     emitFiles(ctx),
 		Transpile:     emit.BunTranspiler(bunBin),
 		Runner:        emitRunner(filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path), ctx.Params.String("runner")),
+		// test-run's Bun inherits BUN_OPTIONS, and both tasks key on it.
+		BunOptions: os.Getenv("BUN_OPTIONS"),
 	})
 	if err != nil {
 		emitter.PhaseEnd("emit", "failed")

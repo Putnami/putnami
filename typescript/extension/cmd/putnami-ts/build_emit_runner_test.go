@@ -23,6 +23,18 @@ func TestBuildEmitKeysOnTheRunnerOfTheTests(t *testing.T) {
 	}
 }
 
+// BUN_OPTIONS reaches the Bun that test-run starts: a flag such as
+// --conditions changes what runs, and a preload makes build-emit key every
+// module on its bytes. Both tasks key on it.
+func TestBuildEmitAndTestRunKeyOnBunOptions(t *testing.T) {
+	manifest := readTscManifest(t)
+	for _, task := range []string{"build-emit", "test-run"} {
+		if input, ok := manifest.Tasks[task].Inputs["BUN_OPTIONS"]; !ok || input.From != "env" {
+			t.Errorf("%s does not key on BUN_OPTIONS: %+v", task, input)
+		}
+	}
+}
+
 // The emit step resolves the runner as test-run does, and only Bun narrows: a
 // parameter that names no runner is not Bun.
 func TestTheEmitRunnerIsTheParameterElseTheTestScriptElseBun(t *testing.T) {

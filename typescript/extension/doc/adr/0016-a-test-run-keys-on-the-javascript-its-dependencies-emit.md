@@ -46,10 +46,11 @@ JavaScript.
    - A declaration file (`.d.ts`, `.d.mts`, `.d.cts`) gets no entry, because
      Bun never runs one.
    - The task's key reads the closure's files, its own files, the workspace's
-     `bunfig.toml` and `tsconfig*.json`, the `runner` parameter, and its
-     `generate`. It reads each closure member's own files and nothing else of
-     the workspace: a `git:` pattern's `**` also matches `..`, so its project
-     and closure inputs exclude `../**`.
+     `bunfig.toml` and `tsconfig*.json`, the `runner` parameter, the
+     `BUN_OPTIONS` environment variable, and its `generate`. It reads each
+     closure member's own files and nothing else of the workspace: a `git:`
+     pattern's `**` also matches `..`, so its project and closure inputs
+     exclude `../**`.
 2. **Every narrowing falls back to bytes.** A narrowing that cannot be shown
    to hold keys on bytes, which costs a rerun and never a stale verdict:
    - A module that does not transpile is keyed on its bytes.
@@ -62,10 +63,21 @@ JavaScript.
      would change what Bun emits without moving the key.
    - When a `bunfig.toml` of the workspace or of the project itself declares
      a `preload`, every module of the manifest is keyed on its bytes. The same
-     applies when a closure module names `Bun.plugin` or imports `plugin` from
-     `bun`. In each case, code can transform modules before Bun runs them, so
-     what runs is no longer only what the transpiler emits. The manifest
-     records the mode and the reason.
+     applies when `BUN_OPTIONS` holds an argument other than `--smol`,
+     `--silent`, or `--define` (or `-d`) with its value after `=`: a preload
+     (`--preload`, `-r`, `--require`, `--import`), a bunfig (`--config`) whose
+     preload the key does not read, a `--tsconfig-override` under which
+     `emitDecoratorMetadata` reads types the transpiler strips, or
+     `--conditions`, under which Bun can run a declaration file the manifest
+     leaves out. The flags kept act on how Bun runs the emitted JavaScript,
+     never on the source text. The same applies when a closure module names
+     `Bun.plugin` or imports `plugin` from `bun`, whether Bun transpiles that
+     module or runs it as it is (`.js`, `.mjs`, `.cjs`, `.jsx`). In each case,
+     code can transform modules before Bun runs them, so what runs is no
+     longer only what the transpiler emits. The manifest records the mode and
+     the reason. A preload's own file is keyed where a key already reads it:
+     the project's sources and tests, a closure member, or a package the
+     lockfile pins.
    - A dependency's `bunfig.toml` does not count: Bun reads the `bunfig.toml`
      of the directory it starts in, the project's, and no other. With the
      pinned Bun 1.4.5, a test run in one directory does not run the `preload`
@@ -74,8 +86,8 @@ JavaScript.
      `@putnami/ui`, a test setup, keyed every module of
      `typescript/doc-examples` and `putnami.dev` on its bytes, so a comment in
      `@putnami/runtime` reran their tests (42 s and 11 s on a 4 vCPU machine).
-     A plugin that such a preload registers from a TypeScript module of the
-     closure still keys the manifest on bytes. The workspace root's
+     A plugin that such a preload registers from a TypeScript or JavaScript
+     module of the closure still keys the manifest on bytes. The workspace root's
      `bunfig.toml` still counts, although Bun did not read it either: a
      conservative fallback, since no test here needs the narrowing.
    - So is every module of a project whose tests run under Vitest or Jest:
@@ -90,11 +102,17 @@ JavaScript.
    - the `outDir` of `^tsc` and `^tsc-auto`, which is empty for a package that
      Bun compiles.
 
-   It keeps its own sources and tests as direct inputs. A change that leaves
-   every emitted module and every other closure file byte-identical reruns no
-   dependent test. A change that alters emitted JavaScript reruns every
-   dependent it reaches, and so does a change to a file read at run time, to a
-   config or to a manifest.
+   It keeps its own sources and tests as direct inputs, and reads
+   `BUN_OPTIONS`, which reaches the Bun process it starts. Both tasks read
+   that variable, each for what it decides. `build-emit` alone cannot see a
+   flag it keeps (`--define`), which changes what runs while its manifest
+   stays the same. `test-run` alone cannot see that a preload makes the emit
+   narrowing unsound: the manifest would hold through an edit the preload's
+   plugin reads. The keys read that variable by name, not the machine's whole
+   environment. A change that leaves every emitted module and every other
+   closure file byte-identical reruns no dependent test. A change that alters
+   emitted JavaScript reruns every dependent it reaches, and so does a change
+   to a file read at run time, to a config or to a manifest.
 4. **Type-checking keeps the sources.** `test-types` and `build-tsc` still
    fold their dependencies' keys. A declaration a dependent type-checks
    against still reruns that type-check.

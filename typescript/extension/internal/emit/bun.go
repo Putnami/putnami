@@ -41,6 +41,10 @@ func BunTranspiler(bunBin string) Transpiler {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, bunBin, "--no-install", script) //nolint:gosec // the resolved bun and a script this binary embeds
 		cmd.Dir = dir
+		// The transpiler reproduces Bun's transform alone: a preload or a
+		// relative --config that BUN_OPTIONS names for the tests is not its
+		// own to run, and Build reads that variable instead.
+		cmd.Env = withoutBunOptions(os.Environ())
 		cmd.Stdin = bytes.NewReader(input)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -53,4 +57,15 @@ func BunTranspiler(bunBin string) Transpiler {
 		}
 		return out, nil
 	}
+}
+
+// withoutBunOptions is env less its BUN_OPTIONS entries.
+func withoutBunOptions(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, "BUN_OPTIONS=") {
+			out = append(out, entry)
+		}
+	}
+	return out
 }

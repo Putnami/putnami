@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -154,6 +155,15 @@ func TestATransformingHookKeysEveryModuleOnItsBytes(t *testing.T) {
 		"a workspace preload": func(ws string) {
 			writeFile(t, filepath.Join(ws, "bunfig.toml"), "preload = [\"./setup.ts\"]\n")
 		},
+		"a JavaScript plugin module": func(ws string) {
+			writeFile(t, filepath.Join(ws, "lib", "src", "hook.js"), "Bun.plugin({ name: 'x', setup() {} });\n")
+		},
+		"an ES module plugin import": func(ws string) {
+			writeFile(t, filepath.Join(ws, "lib", "src", "hook.mjs"), "import { plugin } from 'bun';\nplugin({ name: 'x', setup() {} });\n")
+		},
+		"a CommonJS plugin module": func(ws string) {
+			writeFile(t, filepath.Join(ws, "app", "test", "hook.cjs"), "Bun.plugin({ name: 'x', setup() {} });\n")
+		},
 	}
 	for name, hook := range hooks {
 		t.Run(name, func(t *testing.T) {
@@ -253,5 +263,75 @@ func TestAConfigOutsideTheKeyKeysItsModulesOnTheirBytes(t *testing.T) {
 		if e.Project == "lib" && e.Path == "src/index.ts" && e.Kind != KindBytes {
 			t.Fatalf("src/index.ts keyed as %s under a config outside the key, want bytes", e.Kind)
 		}
+	}
+}
+
+// A preload BUN_OPTIONS names runs before every test module and can register
+// a plugin, as a bunfig.toml preload can, and a --tsconfig-override or a
+// --config changes what runs beyond what the transpiler emits: the manifest
+// keys every module on its bytes. A BUN_OPTIONS that holds only kept flags
+// keeps the emit.
+func TestABunOptionsThatCanTransformKeysEveryModuleOnItsBytes(t *testing.T) {
+	bun := requireBun(t)
+	manifest := func(ws string, members []Member, options string) Manifest {
+		m, err := Build(Options{WorkspaceRoot: ws, Members: members, Project: "app", Transpile: BunTranspiler(bun), Runner: RunnerBun, BunOptions: options})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	ws, members := fixture(t)
+	if m := manifest(ws, members, "--smol --define=process.env.X=1"); m.Mode != ModeEmit {
+		t.Fatalf("BUN_OPTIONS --smol --define=process.env.X=1: mode = %s (%q), want emit", m.Mode, m.Reason)
+	}
+	for _, options := range []string{"--smol --preload ./test/setup.ts", "--tsconfig-override=./tsconfig.test.json", "-c ./bunfig.test.toml"} {
+		t.Run(options, func(t *testing.T) {
+			ws, members := fixture(t)
+			before := manifest(ws, members, options)
+			if before.Mode != ModeBytes || !strings.HasPrefix(before.Reason, "BUN_OPTIONS holds ") {
+				t.Fatalf("mode = %s (%q), want bytes because of BUN_OPTIONS", before.Mode, before.Reason)
+			}
+			writeFile(t, filepath.Join(ws, "lib", "src", "shape.ts"), "export interface Shape { w: number; h: number; label?: string }\n")
+			if encoded(t, manifest(ws, members, options)) == encoded(t, before) {
+				t.Fatal("a type-only change kept the manifest of a closure BUN_OPTIONS can transform")
+			}
+		})
+	}
+}
+
+func TestBunOptionsReason(t *testing.T) {
+	for options, bytes := range map[string]bool{
+		"":                                false,
+		"--smol":                          false,
+		"  --smol   --silent ":            false,
+		"--define=process.env.X=1 -d=Y=2": false,
+		"--define process.env.X=1":        true,
+		"--define":                        true,
+		"--conditions=test":               true,
+		"--conditions test":               true,
+		`"--smol"`:                        false,
+		"--smol=1":                        true,
+		"--preload ./setup.ts":            true,
+		"--preload=./setup.ts":            true,
+		"-r ./setup.ts":                   true,
+		"--require ./setup.ts":            true,
+		"--import=./setup.ts":             true,
+		"--config ./bunfig.test.toml":     true,
+		"-c=./bunfig.test.toml":           true,
+		"--tsconfig-override ./tsc.json":  true,
+		"--smol --hot":                    true,
+	} {
+		if got := bunOptionsReason(options) != ""; got != bytes {
+			t.Errorf("bunOptionsReason(%q) keys on bytes = %v, want %v", options, got, bytes)
+		}
+	}
+}
+
+// The transpiler reproduces Bun's transform alone: the BUN_OPTIONS of the
+// tests does not reach it.
+func TestTheTranspilerRunsWithoutBunOptions(t *testing.T) {
+	got := withoutBunOptions([]string{"PATH=/bin", "BUN_OPTIONS=--preload ./x.ts", "BUN_OPTIONS_X=1"})
+	if strings.Join(got, "\n") != "PATH=/bin\nBUN_OPTIONS_X=1" {
+		t.Fatalf("withoutBunOptions = %q", got)
 	}
 }

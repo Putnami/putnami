@@ -124,10 +124,15 @@ type Options struct {
 	// Bun strips. Any other value, the empty one included, keys every module
 	// on its bytes.
 	Runner string
+	// BunOptions is the BUN_OPTIONS the tests run under. An argument other
+	// than a flag of bunOptionsKept and its value, such as a preload, keys
+	// every module on its bytes.
+	BunOptions string
 }
 
 // pluginPattern finds a module that can register a Bun plugin: a plugin's
-// onLoad hook may read what the transpiler strips.
+// onLoad hook may read what the transpiler strips. Every module Bun runs is
+// read for it, a JavaScript one included (runsAsModule).
 var pluginPattern = regexp.MustCompile(`\bBun\s*\.\s*plugin\b|import\s*\{[^}]*\bplugin\b[^}]*\}\s*from\s*['"]bun['"]`)
 
 // preloadPattern finds a bunfig.toml preload, which runs before every test
@@ -146,6 +151,8 @@ func Build(opts Options) (Manifest, error) {
 	} else if reason, err := preloadReason(opts.WorkspaceRoot, "bunfig.toml"); err != nil {
 		return Manifest{}, err
 	} else if reason != "" {
+		manifest.Mode, manifest.Reason = ModeBytes, reason
+	} else if reason := bunOptionsReason(opts.BunOptions); reason != "" {
 		manifest.Mode, manifest.Reason = ModeBytes, reason
 	}
 	configs := newConfigResolver(opts.WorkspaceRoot, opts.Members)
@@ -209,7 +216,7 @@ func Build(opts Options) (Manifest, error) {
 				if own && path.Base(rel) == "bunfig.toml" && preloadPattern.Match(data) {
 					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" declares a preload"
 				}
-				if loader := Loader(rel); loader != "" && pluginPattern.Match(data) {
+				if runsAsModule(rel) && pluginPattern.Match(data) {
 					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" can register a Bun plugin"
 				}
 			}
@@ -336,6 +343,48 @@ func Loader(rel string) string {
 		return "ts"
 	case ".tsx":
 		return "tsx"
+	}
+	return ""
+}
+
+// runsAsModule reports whether Bun runs a file as a module, transpiled or as
+// it is: a TypeScript module or a JavaScript one (.js, .mjs, .cjs, .jsx).
+func runsAsModule(rel string) bool {
+	if Loader(rel) != "" {
+		return true
+	}
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".js", ".mjs", ".cjs", ".jsx":
+		return true
+	}
+	return false
+}
+
+// bunOptionsKept are the BUN_OPTIONS flags under which the emit narrowing
+// holds, each with whether it takes a value, after "=": they act on how Bun
+// runs the emitted JavaScript, never on the source text. Any other argument
+// keys every module on its bytes: a preload, a --config whose preload the key
+// does not read, a --tsconfig-override under which emitDecoratorMetadata reads
+// the types the transpiler strips, or --conditions, under which Bun can run a
+// declaration file the manifest leaves out. A value apart from its flag is
+// another argument too: Bun takes the first such word for its command.
+var bunOptionsKept = map[string]bool{
+	"--smol":   false,
+	"--silent": false,
+	"--define": true,
+	"-d":       true,
+}
+
+// bunOptionsReason is the reason a manifest records when a BUN_OPTIONS value
+// holds an argument other than a kept flag, or "". Bun splits the value on
+// whitespace.
+func bunOptionsReason(options string) string {
+	for _, arg := range strings.Fields(options) {
+		arg = strings.Trim(arg, `"'`)
+		name, _, inline := strings.Cut(arg, "=")
+		if takesValue, kept := bunOptionsKept[name]; !kept || inline != takesValue {
+			return "BUN_OPTIONS holds " + arg + ", which can change what Bun runs"
+		}
 	}
 	return ""
 }
