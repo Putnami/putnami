@@ -487,6 +487,14 @@ An operation Source does not serve answers `unsupported` and sends nothing.
 `proposals find` answers one page: a request that names a page cursor
 answers `invalid` and sends nothing.
 
+Source's list read answers a pull request the merge queue merged as closed,
+while its status read answers it merged. `proposals find` therefore reads
+each proposal the list answers closed once more through the status route,
+until its answer holds the caller's page size, and answers the state that
+read answers. A find for merged proposals also
+asks Source for closed ones, on a page of 100, and answers only the states it
+was asked for. A status read that fails fails the find.
+
 The pull request that `proposals find`, `upsert`, `status` and `automerge`
 answer carries `pageUrl`, its change page on putnami.app
 (`https://putnami.app/w/<workspace>/pr-<number>`), so `putnami change

@@ -51,6 +51,7 @@
     "cloud/collaboration-provider#keeps-the-bearer-out-of-the-answer",
     "cloud/collaboration-provider#keeps-the-outcome-of-a-refusal",
     "cloud/collaboration-provider#never-repeats-an-uncertain-write",
+    "cloud/collaboration-provider#reads-a-merged-proposal-as-merged",
     "cloud/collaboration-provider#signed-in-session-wins",
     "cloud/collaboration-provider#uploads-screenshots-to-delivery",
     "cloud/compressed-session-reporting#gzip-only-after-an-advertising-answer",

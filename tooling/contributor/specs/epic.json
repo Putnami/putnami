@@ -38,6 +38,13 @@
       ]
     },
     {
+      "id": "epic-status-reads-a-merged-proposal-as-merged",
+      "text": [
+        "epic status reads again with proposals.status each proposal proposals.find answers closed, and the state that read answers wins.",
+        "A pull request the merge queue merged reads merged and blocks no dependent; a read that fails is reported, not guessed."
+      ]
+    },
+    {
       "id": "epic-cloud-child",
       "text": [
         "A cloud child runs build --push-only: it pushes its branch at each checkpoint, declarations first, and opens no proposal.",

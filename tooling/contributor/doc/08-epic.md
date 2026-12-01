@@ -134,8 +134,10 @@ exit 1.
    repository of the workspace's `origin` remote;
 3. its proposal, with `proposals.find` on its branch: the launch record's,
    else the newest session's. It looks against the launch base, then against
-   the epic's base, and keeps a merged proposal, else an open or draft one,
-   else a closed one.
+   the epic's base. Each proposal `proposals.find` answers closed is read
+   again with `proposals.status`, whose state wins: a provider's list read
+   may answer a pull request the merge queue merged as closed. It then keeps
+   a merged proposal, else an open or draft one, else a closed one.
 
 An issue is `merged` or `closed` when its proposal is; `ready` when its
 proposal is open for review; `closed` when its task is done or canceled with

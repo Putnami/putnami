@@ -53,6 +53,7 @@
     "tooling/epic#epic-cloud-child",
     "tooling/epic#epic-plan-validation",
     "tooling/epic#epic-status",
+    "tooling/epic#epic-status-reads-a-merged-proposal-as-merged",
     "tooling/epic#epic-waves"
   ]
 }

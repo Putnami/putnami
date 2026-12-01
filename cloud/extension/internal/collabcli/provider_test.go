@@ -80,6 +80,10 @@ type sourceCall struct {
 type fakeSource struct {
 	calls    []sourceCall
 	failures map[string]error
+	// listed, when set, is what FindProposals answers; states, by
+	// proposal id, is the state ProposalStatus answers.
+	listed []collab.Proposal
+	states map[string]collab.ProposalState
 }
 
 func (f *fakeSource) record(method string, input any) error {
@@ -104,6 +108,9 @@ func (f *fakeSource) FindProposals(_ context.Context, in *collab.ProposalFindInp
 	if err := f.record("FindProposals", in); err != nil {
 		return nil, err
 	}
+	if f.listed != nil {
+		return &collab.ProposalListResult{Items: slices.Clone(f.listed)}, nil
+	}
 	return &collab.ProposalListResult{Items: []collab.Proposal{proposal(in.Change.Base, in.Change.Head)}}, nil
 }
 
@@ -123,7 +130,11 @@ func (f *fakeSource) ProposalStatus(_ context.Context, in *collab.ProposalRefInp
 	if err := f.record("ProposalStatus", in); err != nil {
 		return nil, err
 	}
-	return &collab.ProposalStatusResult{Proposal: proposal("main", "topic"), Checks: collab.Checks{State: collab.ChecksStatePassing, Commit: "55e2a8e42"}}, nil
+	read := proposal("main", "topic")
+	if state, ok := f.states[in.Ref.ID]; ok {
+		read.Ref.ID, read.State = in.Ref.ID, state
+	}
+	return &collab.ProposalStatusResult{Proposal: read, Checks: collab.Checks{State: collab.ChecksStatePassing, Commit: "55e2a8e42"}}, nil
 }
 
 func (f *fakeSource) ProposalComments(_ context.Context, in *collab.ProposalCommentsInput) (*collab.ProposalCommentListResult, error) {

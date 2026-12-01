@@ -712,6 +712,19 @@
           }
         },
         {
+          "id": "epic-status-reads-a-merged-proposal-as-merged",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-closed-proposal-is-confirmed-by-its-status"
+            ]
+          }
+        },
+        {
           "id": "epic-cloud-child",
           "stage": "coded",
           "evidenceKinds": [

@@ -379,10 +379,36 @@ func (r *statusReader) proposal(ctx context.Context, plan estimate.EpicPlan, sta
 		if err != nil {
 			return err
 		}
+		for i := range found.Items {
+			if found.Items[i].State != collab.ProposalStateClosed {
+				continue
+			}
+			if err := r.confirmClosed(ctx, status.Key, &found.Items[i]); err != nil {
+				return err
+			}
+		}
 		if p, ok := preferred(found.Items); ok {
 			status.Proposal = &ProposalView{Ref: p.Ref, URL: p.URL, State: p.State, HeadCommit: p.Change.HeadCommit}
 			return nil
 		}
+	}
+	return nil
+}
+
+// confirmClosed reads again with proposals.status a proposal proposals.find
+// answered closed, and keeps the state that read answers. A read that fails
+// is reported, and the proposal keeps the state proposals.find answered.
+func (r *statusReader) confirmClosed(ctx context.Context, issue string, p *collab.Proposal) error {
+	var answer collab.ProposalStatusResult
+	err := r.do(ctx, issue, collab.ContractProposals, collab.OperationStatus, collab.ProposalRefInput{Ref: p.Ref}, &answer)
+	if errors.Is(err, errSkipped) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if state := answer.Proposal.State; state != "" {
+		p.State = state
 	}
 	return nil
 }

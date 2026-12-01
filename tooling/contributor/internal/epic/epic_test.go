@@ -139,10 +139,16 @@ func TestTheEpicPlanPrintsTextOrTheJSONResult(t *testing.T) {
 // provider answers the collaboration calls of a status from fixed state and
 // counts them.
 type provider struct {
-	tasks       map[string]collab.TaskState
-	sessions    map[string][]collab.MissionSession
-	proposals   map[string]collab.Proposal
-	heads       map[string]string
+	tasks     map[string]collab.TaskState
+	sessions  map[string][]collab.MissionSession
+	proposals map[string]collab.Proposal
+	// earlier, by head, are proposals proposals.find answers before the one
+	// in proposals.
+	earlier map[string][]collab.Proposal
+	heads   map[string]string
+	// statuses, by proposal id, is the state proposals.status answers when
+	// it differs from the one proposals.find answers.
+	statuses    map[string]collab.ProposalState
 	unsupported map[string]bool
 	// outcomes answers a call with an outcome other than ok, by
 	// contract.operation, or by tasks.get:<id> for one task.
@@ -196,6 +202,7 @@ func (p *provider) call(ctx context.Context, contract, operation string, input j
 		var in collab.ProposalFindInput
 		_ = json.Unmarshal(input, &in)
 		items := []collab.Proposal{}
+		items = append(items, p.earlier[in.Change.Head]...)
 		if found, ok := p.proposals[in.Change.Head]; ok && found.Change.Base == in.Change.Base {
 			items = append(items, found)
 		}
@@ -203,9 +210,16 @@ func (p *provider) call(ctx context.Context, contract, operation string, input j
 	case "proposals.status":
 		var in collab.ProposalRefInput
 		_ = json.Unmarshal(input, &in)
-		for _, found := range p.proposals {
+		all := []collab.Proposal{}
+		for head, found := range p.proposals {
+			all = append(append(all, p.earlier[head]...), found)
+		}
+		for _, found := range all {
 			if found.Ref == in.Ref {
 				found.Change.HeadCommit = p.heads[in.Ref.ID]
+				if state, ok := p.statuses[in.Ref.ID]; ok {
+					found.State = state
+				}
 				result = collab.ProposalStatusResult{Proposal: found}
 			}
 		}
@@ -232,7 +246,7 @@ func session(stage collab.LoopStage, branch string, tokens int64) collab.Mission
 
 func newProvider() *provider {
 	return &provider{tasks: map[string]collab.TaskState{}, sessions: map[string][]collab.MissionSession{},
-		proposals: map[string]collab.Proposal{}, heads: map[string]string{}, unsupported: map[string]bool{},
+		proposals: map[string]collab.Proposal{}, earlier: map[string][]collab.Proposal{}, heads: map[string]string{}, statuses: map[string]collab.ProposalState{}, unsupported: map[string]bool{},
 		outcomes: map[string]collab.Outcome{}, broken: map[string]bool{}, hang: map[string]bool{}, calls: map[string]int{}}
 }
 
@@ -549,6 +563,63 @@ func TestAClosedDependencyBlocksItsDependents(t *testing.T) {
 	}
 	if skill := issueByKey(t, result, "skill"); skill.BlockedBy != nil {
 		t.Fatalf("skill %+v; only a direct dependency blocks", skill)
+	}
+}
+
+// TestAClosedProposalIsConfirmedByItsStatus reads again with
+// proposals.status a proposal proposals.find answers closed: a pull request
+// the merge queue merged reads merged and its dependents launch, while a read
+// that fails is reported and keeps the state proposals.find answered.
+func TestAClosedProposalIsConfirmedByItsStatus(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, epicFeature, "epic-status-reads-a-merged-proposal-as-merged", "a-closed-proposal-is-confirmed-by-its-status")
+	root := workspace(t, 2, launch("read-contract", "b/read", "main"), launch("plan-command", "b/plan", "main"))
+	p := newProvider()
+	p.proposals["b/read"] = proposal("101", "b/read", collab.ProposalStateClosed)
+	p.proposals["b/plan"] = proposal("102", "b/plan", collab.ProposalStateMerged)
+	p.statuses["101"] = collab.ProposalStateMerged
+	result, text := runStatus(t, root, p)
+	if status := issueByKey(t, result, "read-contract"); status.State != StateMerged || status.Proposal.State != collab.ProposalStateMerged {
+		t.Fatalf("read-contract %+v; want merged", status)
+	}
+	if status := issueByKey(t, result, "status-command"); status.BlockedBy != nil {
+		t.Fatalf("status-command %+v; a merged dependency blocks nothing", status)
+	}
+	if len(result.Launchable) == 0 || result.Launchable[0].Issue != "status-command" || strings.Contains(text, "closed without a merge") {
+		t.Fatalf("launchable %+v, text %q", result.Launchable, text)
+	}
+	if p.calls["proposals.status"] != 1 {
+		t.Fatalf("calls %v; want one proposals.status, for the closed proposal alone", p.calls)
+	}
+
+	// A closed early proposal never hides the merged one that replaced it,
+	// when proposals.find answers both closed.
+	p = newProvider()
+	p.earlier["b/read"] = []collab.Proposal{proposal("100", "b/read", collab.ProposalStateClosed)}
+	p.proposals["b/read"] = proposal("101", "b/read", collab.ProposalStateClosed)
+	p.proposals["b/plan"] = proposal("102", "b/plan", collab.ProposalStateMerged)
+	p.statuses["101"] = collab.ProposalStateMerged
+	result, _ = runStatus(t, root, p)
+	if status := issueByKey(t, result, "read-contract"); status.State != StateMerged || status.Proposal.Ref.ID != "101" {
+		t.Fatalf("read-contract %+v; want the merged replacement", status)
+	}
+	if p.calls["proposals.status"] != 2 {
+		t.Fatalf("calls %v; want one proposals.status per closed proposal", p.calls)
+	}
+
+	p = newProvider()
+	p.proposals["b/read"] = proposal("101", "b/read", collab.ProposalStateClosed)
+	p.proposals["b/plan"] = proposal("102", "b/plan", collab.ProposalStateMerged)
+	p.statuses["101"] = collab.ProposalStateMerged
+	p.outcomes["proposals.status"] = collab.OutcomeUnavailable
+	result, _ = runStatus(t, root, p)
+	if status := issueByKey(t, result, "read-contract"); status.State != StateClosed {
+		t.Fatalf("read-contract %+v; want the state proposals.find answered", status)
+	}
+	want := Unavailable{Contract: collab.ContractProposals, Operation: collab.OperationStatus, Issue: "read-contract",
+		Outcome: string(collab.OutcomeUnavailable), Message: "proposals.status answered unavailable"}
+	if !reflect.DeepEqual(result.Unavailable, []Unavailable{want}) {
+		t.Fatalf("unavailable %+v; want the failed read reported", result.Unavailable)
 	}
 }
 

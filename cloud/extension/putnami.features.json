@@ -820,6 +820,19 @@
           }
         },
         {
+          "id": "reads-a-merged-proposal-as-merged",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "collab-provider-find-reads-merged"
+            ]
+          }
+        },
+        {
           "id": "keeps-the-outcome-of-a-refusal",
           "stage": "coded",
           "evidenceKinds": [

@@ -90,7 +90,7 @@ func (p *Provider) Handlers() map[collab.OperationKey]collab.Handler {
 		taskRead       = "read the task with tasks.get"
 	)
 	handlers := map[collab.OperationKey]collab.Handler{
-		key(collab.ContractProposals, collab.OperationFind):        served(p, "", Source.FindProposals),
+		key(collab.ContractProposals, collab.OperationFind):        served(p, "", findProposals),
 		key(collab.ContractProposals, collab.OperationUpsert):      served(p, proposalRead, Source.UpsertProposal),
 		key(collab.ContractProposals, collab.OperationStatus):      served(p, "", Source.ProposalStatus),
 		key(collab.ContractProposals, collab.OperationComments):    served(p, "", Source.ProposalComments),
