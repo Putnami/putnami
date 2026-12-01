@@ -18,6 +18,14 @@ export const app = () => application().use(
 );
 ```
 
+The runtime options, such as `csrf`, `securityHeaders`, `ssrTimeout` or
+`page`, reach the application that serves the pages. The build options, such
+as `minify` or `sourcemap`, and the folder the build writes to,
+`publicFolder`, are read by the generate step from the configuration files
+only. Every option can also be set under `putnami.react` (`putnami` for the
+shared ones) in a configuration file or in `CONFIG_DATA`; a value set there
+takes precedence over the one given to `react()`.
+
 ## Configuration Reference
 
 ### `scanFolder`
@@ -327,14 +335,9 @@ putnami:
     ssrTimeout: 5000      # react-specific
 ```
 
-You can still pass them via the `react()` constructor for convenience:
-
-```typescript
-react({
-  publicFolder: 'assets', // Forwarded to PutnamiConfig
-  skipLoading: true,      // Forwarded to PutnamiConfig
-})
-```
+Set `publicFolder` there, not in `react()`: the generate step reads it from the
+configuration files only, and the pages are served from the folder it wrote,
+so a `react({ publicFolder })` value is ignored.
 
 ## Configuration File
 

@@ -33,7 +33,7 @@ export const app = () =>
 react({
   scanFolder: 'app',        // Folder to scan for routes (default: 'app')
   autoScan: true,           // Auto-discover routes (default: true)
-  publicFolder: 'public',   // Static assets folder (default: 'public')
+  // publicFolder: set under `putnami:` in a config file; react() ignores it
   ssrTimeout: 3000,         // SSR render timeout in ms (default: 3000)
   crawlerUserAgents: '…',   // User agents that wait for every Suspense boundary (default: crawlers and link previews)
   minify: true,             // Minify client bundles (default: true)

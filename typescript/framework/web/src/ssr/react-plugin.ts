@@ -62,6 +62,9 @@ export class ReactPlugin implements Plugin {
   /** Set by warmup() when the page folder has pages and no generated loader. */
   private missingLoader?: MissingGeneratedRoutesError;
 
+  /** The config `react()` resolved, which the application serving the pages is built from. */
+  private readonly applicationConfig: ReactPluginConfig & PutnamiReactConfigExtras;
+
   constructor(config: ReactPluginConfig & PutnamiReactConfigExtras) {
     const projectRoot = getProjectRoot();
     const relativeScanDir = relativePath(projectRoot, config.scanPath || joinPath(projectRoot, 'src', 'app'));
@@ -69,7 +72,13 @@ export class ReactPlugin implements Plugin {
     const genScanDir = joinPath(projectRoot, '.gen', relativeScanDir);
     this.scanDir = config.scanRoots?.length ? undefined : joinPath(projectRoot, relativeScanDir);
     this.reactApplicationPath = joinPath(genScanDir, '.react-application.gen.tsx');
-    this.preloadedModule = config.preloadedModule;
+    const { preloadedModule, ...applicationConfig } = config;
+    this.preloadedModule = preloadedModule;
+    // The generate step writes the client scripts and the prerendered pages
+    // where the configuration files place them, never where react() would:
+    // the application serves them from that same place.
+    const built = useConfig(PutnamiConfig);
+    this.applicationConfig = { ...applicationConfig, publicFolder: built.publicFolder, assetsDir: built.assetsDir };
   }
 
   /**
@@ -133,7 +142,15 @@ export class ReactPlugin implements Plugin {
       log?.(`ReactPlugin.warmup: module exports: ${Object.keys(routeLoaders).join(', ')}`);
 
       const prefix = app.getPath();
-      for (const [key, reactApplication] of Object.entries(routeLoaders)) {
+      // A module generated with a factory builds the application from the
+      // config react() resolved; an older module only holds its default
+      // export, built from the config files.
+      const factory = routeLoaders['createReactApplication'];
+      const applications =
+        typeof factory === 'function'
+          ? { createReactApplication: (factory as (config: unknown) => unknown)(this.applicationConfig) }
+          : routeLoaders;
+      for (const [key, reactApplication] of Object.entries(applications)) {
         // Use duck typing instead of instanceof to handle cross-package instances
         if (isReactApplicationLike(reactApplication)) {
           log?.(`ReactPlugin.warmup: Found ReactApplication-like export '${key}', merging routes`);

@@ -49,7 +49,12 @@ export class ReactApplicationGenerator {
       .appendHead(`import './${STYLES_MODULE.replace(/\.ts$/, '')}';`)
       .appendHead(`import { ReactApplication } from '@putnami/web';`);
 
-    this.generator.append('export default new ReactApplication()');
+    // The factory builds the application from the config `react()` resolved, so
+    // its options reach the pages; the default export keeps the config files'.
+    this.generator.append(
+      'export function createReactApplication(config?: ConstructorParameters<typeof ReactApplication>[0]) {',
+    );
+    this.generator.append('  return new ReactApplication(config)');
   }
 
   /**
@@ -176,6 +181,8 @@ export class ReactApplicationGenerator {
 
   write() {
     this.generator.append('  ;');
+    this.generator.append('}');
+    this.generator.append('export default createReactApplication();');
     // Island id registrations run after construction but before any render.
     for (const island of this.islands) {
       this.generator.append(`registerIslandId(${island.moduleName}.default, ${JSON.stringify(island.id)});`);

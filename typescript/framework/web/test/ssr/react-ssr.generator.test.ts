@@ -67,7 +67,25 @@ describe('ReactApplicationGenerator', () => {
     resetMocks();
     createGenerator();
     expect(mockAppendHead).toHaveBeenCalled();
-    expect(mockAppend).toHaveBeenCalledWith('export default new ReactApplication()');
+    expect(mockAppend).toHaveBeenCalledWith(
+      'export function createReactApplication(config?: ConstructorParameters<typeof ReactApplication>[0]) {',
+    );
+    expect(mockAppend).toHaveBeenCalledWith('  return new ReactApplication(config)');
+  });
+
+  it('closes the factory and exports the application built from the config files by default', () => {
+    resetMocks();
+    const generator = createGenerator();
+    resetMocks();
+
+    generator.write();
+
+    // The styles module, written through the same mocked helper, closes last.
+    expect(mockAppend.mock.calls.map(([line]) => line).slice(0, 3)).toEqual([
+      '  ;',
+      '}',
+      'export default createReactApplication();',
+    ]);
   });
 
   describe('addLayout', () => {

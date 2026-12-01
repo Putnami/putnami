@@ -57,7 +57,8 @@
               "an-empty-nonce-emits-no-nonce-directive",
               "the-csrf-cookie-token-is-read-by-the-client",
               "the-default-policy-is-applied-when-no-options-are-given",
-              "the-nonce-reaches-the-script-src-directive"
+              "the-nonce-reaches-the-script-src-directive",
+              "the-react-options-turn-off-csrf-and-security-headers"
             ]
           }
         },
