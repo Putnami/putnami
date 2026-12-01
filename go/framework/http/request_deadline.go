@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -56,33 +57,64 @@ func hasPrefixFold(value, prefix string) bool {
 }
 
 // requestContext is a request context that ends with
-// context.DeadlineExceeded at its deadline and starts no timer until
-// something waits on it. Deadline and Err answer from the deadline instant and
-// the parent; the first Done, a lookup of the context package's cancellation
-// key, the first read after an end, or a cancel arms the inner context every
-// later call delegates to. Armed before its deadline, it ends as
-// context.WithDeadline does; armed at or past its deadline, it ends with
-// context.DeadlineExceeded even when its parent ended before the deadline,
-// unless it was canceled before.
+// context.DeadlineExceeded at its deadline, with its parent, or when the
+// server cancels it, and starts no runtime timer of its own. It owns its done
+// channel, created on the first Done, and implements AfterFunc, so a context
+// derived from it, or a watch such as pgx's, registers on it without a
+// goroutine. Once something waits on it, the shared sweeper ends it at its
+// deadline, and learns of its parent's end by polling it every
+// parentPollInterval (ADR 0006). A read of Err ends it at once when its
+// deadline passed or its parent ended.
+//
+// It fixes how it ends on the first observation: past its deadline, it ends
+// with context.DeadlineExceeded even when its parent ended too; before it,
+// with its parent's error. The server's cancel ends it with context.Canceled
+// unless one of those ends came first.
 type requestContext struct {
 	context.Context
 	deadline time.Time
 
-	inner    atomic.Pointer[armedContext]
-	mu       sync.Mutex
-	canceled bool
+	// end is the context's end: running, canceled or deadline exceeded. It is
+	// written under mu and read without it.
+	end atomic.Uint32
+
+	mu         sync.Mutex
+	done       chan struct{} // nil until the first Done
+	afterFuncs []afterFunc
+	inline     [2]afterFunc // backs afterFuncs for the usual one or two watches
+	nextFunc   uint64
+	watched    bool // registered with the sweeper; under mu
+
+	sweepIndex int // index in the sweeper; under the sweeper's lock
 }
 
-// armedContext is the context.WithDeadline a requestContext delegates to once
-// armed.
-type armedContext struct {
-	context.Context
-	cancel context.CancelFunc
+// The ends of a request context.
+const (
+	running uint32 = iota
+	endedCanceled
+	endedDeadline
+)
+
+// afterFunc is a function registered with AfterFunc, and the id its stop
+// function removes.
+type afterFunc struct {
+	id uint64
+	f  func()
 }
+
+// closedChan is the done channel of a context that ended before anything
+// asked for it.
+var closedChan = func() chan struct{} {
+	c := make(chan struct{})
+	close(c)
+	return c
+}()
 
 // cancelCtxKey is the key under which the context package resolves the
 // cancellation state of a context, as context.Cause asks for it. It is nil
-// when the probe finds none.
+// when the probe finds none. The request context answers nil for it, so
+// context.Cause reads its Err and a derived context registers through
+// AfterFunc.
 var cancelCtxKey = probeCancelCtxKey()
 
 // keyProbe is an ended context that records the first key a Value call asks
@@ -131,60 +163,79 @@ func (c *requestContext) init(parent context.Context, timeout time.Duration, now
 	if cur, ok := parent.Deadline(); ok && cur.Before(c.deadline) {
 		c.deadline = cur
 	}
-	if cancelCtxKey == nil {
-		c.arm()
-	}
 }
 
-// arm returns the inner context, creating it on the first call.
-func (c *requestContext) arm() *armedContext {
-	if inner := c.inner.Load(); inner != nil {
-		return inner
+// observedEnd returns how c ends if it ended without being told: past its
+// deadline, context.DeadlineExceeded; with its parent ended, the parent's
+// end; otherwise running.
+func (c *requestContext) observedEnd(now time.Time) uint32 {
+	if !now.Before(c.deadline) {
+		return endedDeadline
 	}
+	if err := c.Context.Err(); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return endedDeadline
+		}
+		return endedCanceled
+	}
+	return running
+}
+
+// finish ends c with end unless it already ended. It closes the done
+// channel, leaves the sweeper and starts each registered function in its own
+// goroutine, as the context package does.
+func (c *requestContext) finish(end uint32) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.armLocked()
+	if c.end.Load() != running {
+		c.mu.Unlock()
+		return
+	}
+	c.finishLocked(end)
 }
 
-// armLocked creates the inner context unless it exists. The caller holds c.mu.
-// A context canceled while it still ran ends with context.Canceled, whatever
-// its parent or its deadline do afterwards; one armed past its deadline ends
-// with context.DeadlineExceeded, even when its parent ended too.
-func (c *requestContext) armLocked() *armedContext {
-	if inner := c.inner.Load(); inner != nil {
-		return inner
+// finishLocked is finish for a caller that holds c.mu and checked that c
+// still runs. It releases c.mu.
+func (c *requestContext) finishLocked(end uint32) {
+	c.end.Store(end)
+	if c.done == nil {
+		c.done = closedChan
+	} else {
+		close(c.done)
 	}
-	var ctx context.Context
-	var cancel context.CancelFunc
-	switch {
-	case c.canceled:
-		ctx, cancel = context.WithCancel(context.WithoutCancel(c.Context))
-		cancel()
-	case !time.Now().Before(c.deadline):
-		// Past its deadline, the context ends with context.DeadlineExceeded
-		// whether or not its parent ended too.
-		ctx, cancel = context.WithDeadline(context.WithoutCancel(c.Context), c.deadline)
-	default:
-		ctx, cancel = context.WithDeadline(c.Context, c.deadline)
+	funcs := c.afterFuncs
+	c.afterFuncs = nil
+	registered := c.watched
+	c.mu.Unlock()
+	if registered {
+		sweep.remove(c)
 	}
-	inner := &armedContext{Context: ctx, cancel: cancel}
-	c.inner.Store(inner)
-	return inner
+	for _, af := range funcs {
+		go af.f()
+	}
+}
+
+// watchLocked registers c with the sweeper unless it is registered. The
+// caller holds c.mu.
+func (c *requestContext) watchLocked() {
+	if !c.watched {
+		c.watched = true
+		sweep.add(c)
+	}
 }
 
 // cancel ends the context with context.Canceled, unless it already ended: a
 // context past its deadline, or whose parent ended, keeps that end.
 func (c *requestContext) cancel() {
 	c.mu.Lock()
-	inner := c.inner.Load()
-	if inner == nil && (c.Context.Err() != nil || !time.Now().Before(c.deadline)) {
-		inner = c.armLocked()
+	if c.end.Load() != running {
+		c.mu.Unlock()
+		return
 	}
-	c.canceled = true
-	c.mu.Unlock()
-	if inner != nil {
-		inner.cancel()
+	end := c.observedEnd(time.Now())
+	if end == running {
+		end = endedCanceled
 	}
+	c.finishLocked(end)
 }
 
 // Deadline returns the instant the context ends with
@@ -193,31 +244,96 @@ func (c *requestContext) Deadline() (time.Time, bool) {
 	return c.deadline, true
 }
 
-// Done arms the context and returns the channel closed when it ends.
+// Done returns the channel closed when the context ends. The first call
+// creates it and has the sweeper watch the context.
 func (c *requestContext) Done() <-chan struct{} {
-	return c.arm().Done()
-}
-
-// Err returns why the context ended, or nil while it runs.
-func (c *requestContext) Err() error {
-	if inner := c.inner.Load(); inner != nil {
-		return inner.Err()
-	}
 	c.mu.Lock()
-	canceled := c.canceled
-	c.mu.Unlock()
-	if canceled || c.Context.Err() != nil || !time.Now().Before(c.deadline) {
-		return c.arm().Err()
+	if c.done != nil {
+		done := c.done
+		c.mu.Unlock()
+		return done
 	}
-	return nil
+	if end := c.observedEnd(time.Now()); end != running {
+		c.finishLocked(end)
+		return closedChan
+	}
+	c.done = make(chan struct{})
+	done := c.done
+	c.watchLocked()
+	c.mu.Unlock()
+	return done
 }
 
-// Value arms the context for the context package's cancellation key, so a
-// derived context and context.Cause see the armed one, and returns the
-// parent's value for any other key.
+// Err returns why the context ended, or nil while it runs. A read past the
+// deadline, or after the parent ended, ends the context.
+func (c *requestContext) Err() error {
+	end := c.end.Load()
+	if end == running {
+		if end = c.observedEnd(time.Now()); end == running {
+			return nil
+		}
+		c.finish(end)
+		end = c.end.Load()
+	}
+	if end == endedDeadline {
+		return context.DeadlineExceeded
+	}
+	return context.Canceled
+}
+
+// AfterFunc calls f in its own goroutine once the context ends, as
+// context.AfterFunc does, and returns the function that stops that call. The
+// context package calls it for a context derived from this one and for
+// context.AfterFunc, so neither starts a goroutine to follow it.
+func (c *requestContext) AfterFunc(f func()) func() bool {
+	c.mu.Lock()
+	if c.end.Load() == running {
+		if end := c.observedEnd(time.Now()); end != running {
+			c.finishLocked(end)
+			c.mu.Lock()
+		}
+	}
+	if c.end.Load() != running {
+		c.mu.Unlock()
+		go f()
+		return stopNothing
+	}
+	if c.afterFuncs == nil {
+		c.afterFuncs = c.inline[:0]
+	}
+	c.nextFunc++
+	id := c.nextFunc
+	c.afterFuncs = append(c.afterFuncs, afterFunc{id: id, f: f})
+	c.watchLocked()
+	c.mu.Unlock()
+	return func() bool { return c.stopAfterFunc(id) }
+}
+
+func stopNothing() bool { return false }
+
+// stopAfterFunc removes the function registered under id and reports whether
+// it removed it before the context ended.
+func (c *requestContext) stopAfterFunc(id uint64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, af := range c.afterFuncs {
+		if af.id == id {
+			last := len(c.afterFuncs) - 1
+			c.afterFuncs[i] = c.afterFuncs[last]
+			c.afterFuncs[last] = afterFunc{}
+			c.afterFuncs = c.afterFuncs[:last]
+			return true
+		}
+	}
+	return false
+}
+
+// Value answers nil for the context package's cancellation key, so
+// context.Cause reads Err and a derived context registers through AfterFunc,
+// and returns the parent's value for any other key.
 func (c *requestContext) Value(key any) any {
-	if key == cancelCtxKey {
-		return c.arm().Value(key)
+	if key == cancelCtxKey && key != nil {
+		return nil
 	}
 	return c.Context.Value(key)
 }

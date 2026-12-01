@@ -12,7 +12,7 @@ import (
 
 func TestRequestContextProbesTheCancellationKey(t *testing.T) {
 	if cancelCtxKey == nil {
-		t.Fatal("the probe found no cancellation key: every request would arm its timer")
+		t.Fatal("the probe found no cancellation key: context.Cause would read the parent's cause")
 	}
 }
 
@@ -22,8 +22,8 @@ func TestRequestContextEndsAtItsDeadlineWithoutAWaiter(t *testing.T) {
 	if err := ctx.Err(); err != nil {
 		t.Fatalf("Err() = %v before the deadline, want nil", err)
 	}
-	if ctx.inner.Load() != nil {
-		t.Fatal("Err armed the context before the deadline")
+	if ctx.watched {
+		t.Fatal("Err registered the context with the sweeper before anything waited on it")
 	}
 	time.Sleep(30 * time.Millisecond)
 	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
@@ -126,8 +126,8 @@ func TestRequestContextResolvesParentValues(t *testing.T) {
 	if got := ctx.Value(key{}); got != "value" {
 		t.Fatalf("Value() = %v, want the parent's value", got)
 	}
-	if ctx.inner.Load() != nil {
-		t.Fatal("a value lookup armed the context")
+	if ctx.watched {
+		t.Fatal("a value lookup registered the context with the sweeper")
 	}
 }
 
@@ -234,7 +234,7 @@ func TestRequestContextParentEndFirstReadPastTheDeadlineEndsWithDeadlineExceeded
 	cancelParent()
 	time.Sleep(20 * time.Millisecond)
 	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Err() = %v first read past the deadline, want context.DeadlineExceeded as ADR 0005 states", err)
+		t.Fatalf("Err() = %v first read past the deadline, want context.DeadlineExceeded as ADR 0006 states", err)
 	}
 }
 
@@ -246,6 +246,137 @@ func TestRequestContextParentEndFirstWaitPastTheDeadlineEndsWithDeadlineExceeded
 	time.Sleep(20 * time.Millisecond)
 	<-ctx.Done()
 	if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Err() = %v armed by a wait past the deadline, want context.DeadlineExceeded as ADR 0005 states", err)
+		t.Fatalf("Err() = %v armed by a wait past the deadline, want context.DeadlineExceeded as ADR 0006 states", err)
+	}
+}
+
+func TestRequestContextAWaiterLearnsItsParentEndedWithinOnePoll(t *testing.T) {
+	parent, cancelParent := context.WithCancel(context.Background())
+	ctx := newRequestContext(parent, time.Minute)
+	defer ctx.cancel()
+	done := ctx.Done()
+	start := time.Now()
+	cancelParent()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Done() did not close after the parent ended")
+	}
+	if waited := time.Since(start); waited > 10*parentPollInterval {
+		t.Fatalf("the waiter learned of its parent's end after %v, want about %v", waited, parentPollInterval)
+	}
+	if err := ctx.Err(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Err() = %v, want context.Canceled", err)
+	}
+}
+
+func TestRequestContextRunsAnAfterFuncAtItsEnd(t *testing.T) {
+	ctx := newRequestContext(context.Background(), 20*time.Millisecond)
+	defer ctx.cancel()
+	ran := make(chan struct{})
+	context.AfterFunc(ctx, func() { close(ran) })
+	select {
+	case <-ran:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the function registered with AfterFunc did not run at the deadline")
+	}
+}
+
+func TestRequestContextStopsAnAfterFunc(t *testing.T) {
+	ctx := newRequestContext(context.Background(), time.Minute)
+	ran := make(chan struct{}, 1)
+	stop := context.AfterFunc(ctx, func() { ran <- struct{}{} })
+	if !stop() {
+		t.Fatal("stop() = false before the context ended")
+	}
+	if stop() {
+		t.Fatal("a second stop() = true")
+	}
+	ctx.cancel()
+	select {
+	case <-ran:
+		t.Fatal("a stopped function ran")
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func TestRequestContextRunsAnAfterFuncRegisteredAfterItsEnd(t *testing.T) {
+	ctx := newRequestContext(context.Background(), time.Minute)
+	ctx.cancel()
+	ran := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { close(ran) })
+	select {
+	case <-ran:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a function registered after the end did not run")
+	}
+	if stop() {
+		t.Fatal("stop() = true after the context ended")
+	}
+}
+
+func TestRequestContextLeavesTheSweeperWhenItEnds(t *testing.T) {
+	ctx := newRequestContext(context.Background(), time.Minute)
+	_ = ctx.Done()
+	if !sweepHolds(ctx) {
+		t.Fatal("a waited-on context is not registered with the sweeper")
+	}
+	ctx.cancel()
+	if sweepHolds(ctx) {
+		t.Fatal("an ended context stays registered with the sweeper")
+	}
+}
+
+func sweepHolds(c *requestContext) bool {
+	sweep.mu.Lock()
+	defer sweep.mu.Unlock()
+	for _, held := range sweep.ctxs {
+		if held == c {
+			return true
+		}
+	}
+	return false
+}
+
+func TestRequestContextEndsManyWaitersAtTheirOwnDeadlines(t *testing.T) {
+	const n = 50
+	ctxs := make([]*requestContext, n)
+	for i := range ctxs {
+		ctxs[i] = newRequestContext(context.Background(), time.Duration(10+i)*time.Millisecond)
+		_ = ctxs[i].Done()
+	}
+	for i, ctx := range ctxs {
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatalf("waiter %d did not end", i)
+		}
+		if err := ctx.Err(); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("waiter %d: Err() = %v, want context.DeadlineExceeded", i, err)
+		}
+		if late := time.Since(ctx.deadline); late < 0 {
+			t.Fatalf("waiter %d ended %v before its deadline", i, -late)
+		}
+	}
+}
+
+// TestRequestContextAQueryWatchAllocatesNoTimer pins the cost of a database
+// query's watch on the request context, as pgx registers it with
+// context.AfterFunc: no runtime timer and no registration on the parent.
+func TestRequestContextAQueryWatchAllocatesNoTimer(t *testing.T) {
+	got := testing.AllocsPerRun(100, func() {
+		reqCtx := newRequestContext(context.Background(), time.Minute)
+		_ = reqCtx.Done()
+		stop := context.AfterFunc(reqCtx, func() {})
+		stop()
+		reqCtx.cancel()
+	})
+	// The request context itself, which the server allocates in its request
+	// state; its done channel; the request context's stop function; and four
+	// objects of context.AfterFunc over a context that is not the context
+	// package's own: its context, its stop function, the function it registers
+	// and the parent it records.
+	if got > 7 {
+		t.Fatalf("a request context with a query watch allocates %.0f objects, want at most 7", got)
 	}
 }

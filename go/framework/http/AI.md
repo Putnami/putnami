@@ -121,6 +121,11 @@ server cuts the response. `context.Canceled` then means the caller left:
 with the code `canceled`. WebSocket upgrades, Server-Sent Events, and gRPC or
 Connect streams run without that deadline.
 
+The request context starts no timer of its own: one process-wide sweeper ends
+the contexts something waits on at their deadline, and reads their parent every
+50 ms, so a caller that leaves cancels the query its handler waits on within
+50 ms. A read of `Err` sees the deadline or the departed caller at once.
+
 A route that answers after the write timeout on purpose, such as one bounded
 pass of a scheduled job, declares its own bound with `WithWriteTimeout(d)`. Its
 response must be written within `d`, and its request context ends at nine
