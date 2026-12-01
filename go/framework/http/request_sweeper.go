@@ -70,32 +70,40 @@ func (s *sweeper) armLocked(now, wake time.Time) {
 }
 
 // fire ends each registered context past its deadline or whose parent
-// ended, and sets the timer for the next one.
+// ended, and sets the timer for the next one. It reads the contexts outside
+// its lock: a parent can be another request context, whose Err ends it and
+// takes the lock to leave.
 func (s *sweeper) fire() {
-	now := time.Now()
-	var ended []*requestContext
-	var ends []uint32
-
 	s.mu.Lock()
+	s.wake = time.Time{}
+	ctxs := append([]*requestContext(nil), s.ctxs...)
+	s.mu.Unlock()
+
+	now := time.Now()
 	next := now.Add(parentPollInterval)
-	for _, c := range s.ctxs {
-		if end := c.observedEnd(now); end != running {
-			ended = append(ended, c)
-			ends = append(ends, end)
+	remaining := false
+	for _, c := range ctxs {
+		// At the deadline, the parent's end comes first: the timer fires at
+		// the deadline, so a parent seen ended ended before it.
+		end := c.parentEnd()
+		if end == running && !now.Before(c.deadline) {
+			end = endedDeadline
+		}
+		if end != running {
+			c.finish(end)
 			continue
 		}
+		remaining = true
 		if c.deadline.Before(next) {
 			next = c.deadline
 		}
 	}
-	if len(s.ctxs) > len(ended) {
-		s.armLocked(now, next)
-	} else {
-		s.wake = time.Time{}
+	if !remaining {
+		return
+	}
+	s.mu.Lock()
+	if len(s.ctxs) > 0 && (s.wake.IsZero() || next.Before(s.wake)) {
+		s.armLocked(time.Now(), next)
 	}
 	s.mu.Unlock()
-
-	for i, c := range ended {
-		c.finish(ends[i])
-	}
 }

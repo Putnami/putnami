@@ -380,3 +380,86 @@ func TestRequestContextAQueryWatchAllocatesNoTimer(t *testing.T) {
 		t.Fatalf("a request context with a query watch allocates %.0f objects, want at most 7", got)
 	}
 }
+
+func TestRequestContextAWatchThroughValueLayersStartsNoGoroutine(t *testing.T) {
+	ctx := newRequestContext(context.Background(), time.Minute)
+	defer ctx.cancel()
+	type key struct{}
+	layered := context.WithValue(context.WithValue(ctx, key{}, 1), key{}, 2)
+	before := runtime.NumGoroutine()
+	stops := make([]func() bool, 0, 100)
+	for range 100 {
+		stops = append(stops, context.AfterFunc(layered, func() {}))
+	}
+	after := runtime.NumGoroutine()
+	for _, stop := range stops {
+		stop()
+	}
+	if after-before >= 50 {
+		t.Fatalf("100 watches through value layers started %d goroutines", after-before)
+	}
+}
+
+func TestRequestContextNestedInAnotherEndsWithItsCaller(t *testing.T) {
+	parent, leave := context.WithCancel(context.Background())
+	outer := newRequestContext(parent, time.Minute)
+	defer outer.cancel()
+	_ = outer.Done()
+	inner := newRequestContext(outer, time.Minute)
+	defer inner.cancel()
+	done := inner.Done()
+	leave()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a request context nested in another did not end after the caller left")
+	}
+	unrelated := newRequestContext(context.Background(), 20*time.Millisecond)
+	defer unrelated.cancel()
+	select {
+	case <-unrelated.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sweeper stopped ending other contexts")
+	}
+}
+
+func TestRequestContextACallerLeavingJustBeforeTheDeadlineStaysCanceled(t *testing.T) {
+	parent, leave := context.WithCancel(context.Background())
+	ctx := newRequestContext(parent, 30*time.Millisecond)
+	defer ctx.cancel()
+	done := ctx.Done()
+	time.Sleep(10 * time.Millisecond)
+	leave()
+	<-done
+	if err := ctx.Err(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Err() = %v for a caller that left before the deadline, want context.Canceled", err)
+	}
+}
+
+func TestRequestContextKeepsItsParentsCause(t *testing.T) {
+	cause := errors.New("client went away")
+	parent, leave := context.WithCancelCause(context.Background())
+	ctx := newRequestContext(parent, time.Minute)
+	defer ctx.cancel()
+	done := ctx.Done()
+	leave(cause)
+	<-done
+	if got := context.Cause(ctx); !errors.Is(got, cause) {
+		t.Fatalf("Cause() = %v, want the parent's cause", got)
+	}
+}
+
+func TestRequestContextADerivedContextKeepsDeadlineExceededAndItsCause(t *testing.T) {
+	ctx := newRequestContext(context.Background(), 20*time.Millisecond)
+	defer ctx.cancel()
+	type key struct{}
+	child, cancel := context.WithCancel(context.WithValue(ctx, key{}, 1))
+	defer cancel()
+	<-child.Done()
+	if err := child.Err(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("derived Err() = %v, want context.DeadlineExceeded", err)
+	}
+	if err := context.Cause(child); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("derived Cause() = %v, want context.DeadlineExceeded", err)
+	}
+}

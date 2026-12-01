@@ -58,32 +58,42 @@ func hasPrefixFold(value, prefix string) bool {
 
 // requestContext is a request context that ends with
 // context.DeadlineExceeded at its deadline, with its parent, or when the
-// server cancels it, and starts no runtime timer of its own. It owns its done
-// channel, created on the first Done, and implements AfterFunc, so a context
-// derived from it, or a watch such as pgx's, registers on it without a
-// goroutine. Once something waits on it, the shared sweeper ends it at its
-// deadline, and learns of its parent's end by polling it every
-// parentPollInterval (ADR 0006). A read of Err ends it at once when its
-// deadline passed or its parent ended.
+// server cancels it, and starts no runtime timer of its own (ADR 0006).
+//
+// Once something waits on it (a Done, a derived context, a lookup of the
+// context package's cancellation key), it creates its hub: a context.WithCancel
+// over a private shim, which the context package registers on the shim once.
+// Done returns the hub's channel and the cancellation key resolves to the hub,
+// so a context derived from this one, through any number of value layers,
+// registers in the hub's child map as it would on any cancel context, without
+// a goroutine. The context's end cancels the hub through the shim, with the
+// context's own error, so a derived context ends with
+// context.DeadlineExceeded at the deadline.
+//
+// The shared sweeper ends a context with a hub at its deadline, and learns of
+// its parent's end by polling it every parentPollInterval. A read of Err ends
+// it at once when its deadline passed or its parent ended.
 //
 // It fixes how it ends on the first observation: past its deadline, it ends
 // with context.DeadlineExceeded even when its parent ended too; before it,
-// with its parent's error. The server's cancel ends it with context.Canceled
-// unless one of those ends came first.
+// with its parent's error. The sweeper, which reads the parent at the
+// deadline, takes the parent's end first. The server's cancel ends it with
+// context.Canceled unless one of those ends came first.
 type requestContext struct {
 	context.Context
 	deadline time.Time
 
-	// end is the context's end: running, canceled or deadline exceeded. It is
-	// written under mu and read without it.
+	// end is the context's end: running, canceled, deadline exceeded, or the
+	// end of its parent. It is written under mu and read without it.
 	end atomic.Uint32
 
-	mu         sync.Mutex
-	done       chan struct{} // nil until the first Done
-	afterFuncs []afterFunc
-	inline     [2]afterFunc // backs afterFuncs for the usual one or two watches
-	nextFunc   uint64
-	watched    bool // registered with the sweeper; under mu
+	mu       sync.Mutex
+	hubEnd   func() // the function the hub registered on the shim; under mu
+	watched  bool   // registered with the sweeper; under mu
+	shim     hubShim
+	hubOnce  sync.Once
+	hub      context.Context
+	hubReady atomic.Bool
 
 	sweepIndex int // index in the sweeper; under the sweeper's lock
 }
@@ -93,28 +103,25 @@ const (
 	running uint32 = iota
 	endedCanceled
 	endedDeadline
+	// endedWithParent is the end of a context whose parent ended first and
+	// was canceled: its cause is the parent's.
+	endedWithParent
 )
 
-// afterFunc is a function registered with AfterFunc, and the id its stop
-// function removes.
-type afterFunc struct {
-	id uint64
-	f  func()
-}
-
-// closedChan is the done channel of a context that ended before anything
-// asked for it.
+// closedChan is the done channel of the shim of a context that ended.
 var closedChan = func() chan struct{} {
 	c := make(chan struct{})
 	close(c)
 	return c
 }()
 
+// openChan is the done channel of the shim of a running context: never
+// closed, so the context package registers the hub on the shim.
+var openChan = make(chan struct{})
+
 // cancelCtxKey is the key under which the context package resolves the
-// cancellation state of a context, as context.Cause asks for it. It is nil
-// when the probe finds none. The request context answers nil for it, so
-// context.Cause reads its Err and a derived context registers through
-// AfterFunc.
+// cancellation state of a context, as context.Cause and a derived context ask
+// for it. It is nil when the probe finds none.
 var cancelCtxKey = probeCancelCtxKey()
 
 // keyProbe is an ended context that records the first key a Value call asks
@@ -163,79 +170,91 @@ func (c *requestContext) init(parent context.Context, timeout time.Duration, now
 	if cur, ok := parent.Deadline(); ok && cur.Before(c.deadline) {
 		c.deadline = cur
 	}
+	c.shim.c = c
 }
 
-// observedEnd returns how c ends if it ended without being told: past its
-// deadline, context.DeadlineExceeded; with its parent ended, the parent's
-// end; otherwise running.
+// observedEnd returns how c ends if it ended without being told, with the
+// deadline first: past its deadline, context.DeadlineExceeded; with its parent
+// ended, the parent's end; otherwise running.
 func (c *requestContext) observedEnd(now time.Time) uint32 {
 	if !now.Before(c.deadline) {
 		return endedDeadline
 	}
-	if err := c.Context.Err(); err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			return endedDeadline
-		}
-		return endedCanceled
-	}
-	return running
+	return c.parentEnd()
 }
 
-// finish ends c with end unless it already ended. It closes the done
-// channel, leaves the sweeper and starts each registered function in its own
-// goroutine, as the context package does.
+// parentEnd returns the end c takes from its parent, or running while the
+// parent runs.
+func (c *requestContext) parentEnd() uint32 {
+	err := c.Context.Err()
+	switch {
+	case err == nil:
+		return running
+	case errors.Is(err, context.DeadlineExceeded):
+		return endedDeadline
+	default:
+		return endedWithParent
+	}
+}
+
+// finish ends c with end unless it already ended: it leaves the sweeper and
+// cancels the hub with c's error.
 func (c *requestContext) finish(end uint32) {
 	c.mu.Lock()
 	if c.end.Load() != running {
 		c.mu.Unlock()
 		return
 	}
-	c.finishLocked(end)
-}
-
-// finishLocked is finish for a caller that holds c.mu and checked that c
-// still runs. It releases c.mu.
-func (c *requestContext) finishLocked(end uint32) {
 	c.end.Store(end)
-	if c.done == nil {
-		c.done = closedChan
-	} else {
-		close(c.done)
-	}
-	funcs := c.afterFuncs
-	c.afterFuncs = nil
-	registered := c.watched
+	hubEnd := c.hubEnd
+	c.hubEnd = nil
+	watched := c.watched
 	c.mu.Unlock()
-	if registered {
+	if watched {
 		sweep.remove(c)
 	}
-	for _, af := range funcs {
-		go af.f()
-	}
-}
-
-// watchLocked registers c with the sweeper unless it is registered. The
-// caller holds c.mu.
-func (c *requestContext) watchLocked() {
-	if !c.watched {
-		c.watched = true
-		sweep.add(c)
+	if hubEnd != nil {
+		hubEnd()
 	}
 }
 
 // cancel ends the context with context.Canceled, unless it already ended: a
 // context past its deadline, or whose parent ended, keeps that end.
 func (c *requestContext) cancel() {
-	c.mu.Lock()
 	if c.end.Load() != running {
-		c.mu.Unlock()
 		return
 	}
 	end := c.observedEnd(time.Now())
 	if end == running {
 		end = endedCanceled
 	}
-	c.finishLocked(end)
+	c.finish(end)
+}
+
+// hubContext returns the hub, creating it on the first call and registering
+// c with the sweeper.
+func (c *requestContext) hubContext() context.Context {
+	if c.hubReady.Load() {
+		return c.hub
+	}
+	c.hubOnce.Do(func() {
+		if c.end.Load() == running {
+			if end := c.observedEnd(time.Now()); end != running {
+				c.finish(end)
+			}
+		}
+		// The context package registers the hub on the shim: through the
+		// shim's AfterFunc while c runs, at once when c ended.
+		c.hub, _ = context.WithCancel(&c.shim) //nolint:govet // the shim's end cancels the hub
+		c.mu.Lock()
+		if c.end.Load() == running && !c.watched {
+			c.watched = true
+			sweep.add(c)
+		}
+		c.mu.Unlock()
+		c.hubReady.Store(true)
+	})
+	return c.hub
 }
 
 // Deadline returns the instant the context ends with
@@ -244,24 +263,9 @@ func (c *requestContext) Deadline() (time.Time, bool) {
 	return c.deadline, true
 }
 
-// Done returns the channel closed when the context ends. The first call
-// creates it and has the sweeper watch the context.
+// Done returns the hub's channel, closed when the context ends.
 func (c *requestContext) Done() <-chan struct{} {
-	c.mu.Lock()
-	if c.done != nil {
-		done := c.done
-		c.mu.Unlock()
-		return done
-	}
-	if end := c.observedEnd(time.Now()); end != running {
-		c.finishLocked(end)
-		return closedChan
-	}
-	c.done = make(chan struct{})
-	done := c.done
-	c.watchLocked()
-	c.mu.Unlock()
-	return done
+	return c.hubContext().Done()
 }
 
 // Err returns why the context ended, or nil while it runs. A read past the
@@ -275,65 +279,72 @@ func (c *requestContext) Err() error {
 		c.finish(end)
 		end = c.end.Load()
 	}
-	if end == endedDeadline {
-		return context.DeadlineExceeded
-	}
-	return context.Canceled
+	return endErr(end)
 }
 
-// AfterFunc calls f in its own goroutine once the context ends, as
-// context.AfterFunc does, and returns the function that stops that call. The
-// context package calls it for a context derived from this one and for
-// context.AfterFunc, so neither starts a goroutine to follow it.
-func (c *requestContext) AfterFunc(f func()) func() bool {
-	c.mu.Lock()
-	if c.end.Load() == running {
-		if end := c.observedEnd(time.Now()); end != running {
-			c.finishLocked(end)
-			c.mu.Lock()
-		}
+func endErr(end uint32) error {
+	switch end {
+	case running:
+		return nil
+	case endedDeadline:
+		return context.DeadlineExceeded
+	default:
+		return context.Canceled
 	}
+}
+
+// Value resolves the context package's cancellation key to the hub, so a
+// derived context registers on it and context.Cause reads its cause, and
+// returns the parent's value for any other key.
+func (c *requestContext) Value(key any) any {
+	if key == cancelCtxKey && key != nil {
+		return c.hubContext().Value(key)
+	}
+	return c.Context.Value(key)
+}
+
+// hubShim is the parent of a request context's hub: it reports the request
+// context's end, and its AfterFunc hands the hub's cancellation to it.
+type hubShim struct {
+	c *requestContext
+}
+
+func (s *hubShim) Deadline() (time.Time, bool) { return s.c.deadline, true }
+
+// Done is closed once the request context ended, so a hub created after the
+// end is canceled at once.
+func (s *hubShim) Done() <-chan struct{} {
+	if s.c.end.Load() != running {
+		return closedChan
+	}
+	return openChan
+}
+
+func (s *hubShim) Err() error { return endErr(s.c.end.Load()) }
+
+// Value answers the parent's cancellation state when the request context
+// ended with its parent, so the hub records the parent's cause, and nil
+// otherwise, so context.Cause reads Err.
+func (s *hubShim) Value(key any) any {
+	if key == cancelCtxKey && key != nil && s.c.end.Load() == endedWithParent {
+		return s.c.Context.Value(key)
+	}
+	return nil
+}
+
+// AfterFunc records the hub's cancellation, which the request context's end
+// calls. The hub is never canceled on its own, so its stop does nothing.
+func (s *hubShim) AfterFunc(f func()) func() bool {
+	c := s.c
+	c.mu.Lock()
 	if c.end.Load() != running {
 		c.mu.Unlock()
 		go f()
 		return stopNothing
 	}
-	if c.afterFuncs == nil {
-		c.afterFuncs = c.inline[:0]
-	}
-	c.nextFunc++
-	id := c.nextFunc
-	c.afterFuncs = append(c.afterFuncs, afterFunc{id: id, f: f})
-	c.watchLocked()
+	c.hubEnd = f
 	c.mu.Unlock()
-	return func() bool { return c.stopAfterFunc(id) }
+	return stopNothing
 }
 
 func stopNothing() bool { return false }
-
-// stopAfterFunc removes the function registered under id and reports whether
-// it removed it before the context ended.
-func (c *requestContext) stopAfterFunc(id uint64) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, af := range c.afterFuncs {
-		if af.id == id {
-			last := len(c.afterFuncs) - 1
-			c.afterFuncs[i] = c.afterFuncs[last]
-			c.afterFuncs[last] = afterFunc{}
-			c.afterFuncs = c.afterFuncs[:last]
-			return true
-		}
-	}
-	return false
-}
-
-// Value answers nil for the context package's cancellation key, so
-// context.Cause reads Err and a derived context registers through AfterFunc,
-// and returns the parent's value for any other key.
-func (c *requestContext) Value(key any) any {
-	if key == cancelCtxKey && key != nil {
-		return nil
-	}
-	return c.Context.Value(key)
-}
