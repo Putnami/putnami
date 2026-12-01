@@ -185,6 +185,44 @@ depend on `go.putnami.dev/errors` in the project graph. Before is commit
 - `test-race` is unchanged: it keys on the changed files and the project's
   sources, after `test`.
 
+## Amendment, 2026-12-01: the identity step stays, and so does `generate`
+
+Two follow-ups of this decision were measured and not taken. Measured at
+`0cfe03a7` on a Linux x86_64 container with 4 vCPU, after a warm
+`./putnamiw test --all`: one body edit of `func (c Code) String()` in
+`go/framework/errors/code.go` at a time, each unique, then
+`./putnamiw test --impacted --baseline HEAD`, three rounds.
+
+| Round | Wall | `test~test-identity` | `test~test` | `test~generate` |
+|---|---|---|---|---|
+| 1 | 365 s | 41 tasks, 138 s | 43 tasks, 463 s | 42 tasks, 3.3 s |
+| 2 | 332 s | 41 tasks, 126 s | 43 tasks, 472 s | 42 tasks, 2.5 s |
+| 3 | 333 s | 41 tasks, 124 s | 43 tasks, 448 s | 42 tasks, 2.5 s |
+
+- **Dropping the idle `generate` steps is not taken.** On this edit, the 42
+  `generate` steps cost 2.5 to 3.3 task-seconds together: what dropping the
+  idle ones could save in task time is below the run-to-run noise of the
+  wall. Dropping one cuts the `^generate` chain that the keys of the identity
+  (decision 3), `describe`, and through it `compile`, `build-infra` and
+  `package-deployment` fold, so each of them would need its own closure input
+  on the Go sources first, as the lint steps already have. That cut is why it was rejected
+  before. A plan without them would hold fewer tasks, which this measurement
+  did not quantify; no test runs faster.
+- **The identity stays before the test.** On this edit, the identity and the
+  test steps took 572 to 601 task-seconds together, 124 to 138 of them the
+  identity's, about a fifth, because it compiles the trimmed twins of the
+  binaries the run compiles again untrimmed (Consequences). The run looks
+  bound by the 4 vCPU rather than by one chain, both steps being heavy, so
+  the identity costs wall in proportion to its task time: at most about a
+  fifth of it on such an edit (inferred: the schedule was not traced). The
+  identity is what keys a test on what its binaries link: the measurement
+  above found that an end-of-line comment reruns one test instead of 21, and
+  a dependency that no binary links reruns none. Content IDs only exist once
+  the package compiled (`go list` reports a build ID only with `-export`),
+  so a key that skips the compile has to name the sources and gives that
+  back; running the trimmed binaries is ruled out in Context. The cost stays
+  on the edits that change compiled output.
+
 ## Invariants
 
 - The identity lists with the compile flags the solo run and a batch member

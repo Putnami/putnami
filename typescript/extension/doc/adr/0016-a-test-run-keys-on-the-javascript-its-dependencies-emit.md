@@ -198,7 +198,7 @@ JavaScript.
   `@putnami/runtime`, `putnami test --tag ts` runs 1 `test-run` (runtime's own
   tests) instead of 29. `test-types` still reruns: 30 tasks, about 235
   task-seconds.
-- **No declaration cutoff yet.** The declarations tsc emits for
+- **No declaration cutoff.** The declarations tsc emits for
   `@putnami/runtime` hold through a body-only or comment-only edit. Keying
   `test-types` on them would still need two things this decision does not
   give:
@@ -206,6 +206,8 @@ JavaScript.
     dependencies, since a re-export carries a transitive type;
   - a verdict scoped to the project's own files, since a dependent's check
     also reports errors located in its dependencies' sources.
+
+  The amendment below measures it and does not pursue it.
 - **Source positions are not keyed.** The emitted JavaScript keeps no line or
   column, so an edit that shifts lines in a dependency does not rerun its
   dependents. Such an edit changes only the positions that a dependency's
@@ -229,3 +231,20 @@ JavaScript.
   - it writes a manifest of what runs;
   - it folds that manifest as an artifact;
   - it keys on bytes wherever the transformation is not its own to reproduce.
+
+## Amendment, 2026-12-01: the declaration cutoff is not pursued
+
+Measured at `0cfe03a7` on a Linux x86_64 container with 4 vCPU, after a warm
+`./putnamiw test --all`: a body-only edit of `getDescriptionFrom` in
+`typescript/framework/runtime/src/error/error.utils.ts`, unique each round,
+then `./putnamiw test --impacted --baseline HEAD`, three rounds of 191 to
+196 s of wall. Each reran 16 `test-types` tasks, 7.7 to 9.0 task-seconds in
+all, against 330 to 378 task-seconds of test steps. The 30 tasks and about
+235 task-seconds under Consequences came from another selection,
+`--tag ts` after a type-only or comment-only edit, and this record does not
+say which type checker ran them. Here it was `bun check`, which the type
+checker chooses by default from Bun 1.4.4 on (`internal/build/typecheck.go`):
+no project sets `type-checker`, and a `tsc` type check was not measured. A cutoff on the
+declarations would save a few task-seconds and no wall, for a fold over the
+whole closure and a verdict scoped to the project's own files, so it is not
+pursued.
