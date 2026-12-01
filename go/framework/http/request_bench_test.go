@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -60,8 +61,28 @@ func benchServer(b *testing.B) http.HandlerFunc {
 			b.Fatal(err)
 		}
 	}
+	server.GET("/query", func(ctx *Context) *Response {
+		watchLikeAQuery(ctx.Context())
+		return JSON(map[string]string{"status": "ok"})
+	})
+	server.GET("/transaction", func(ctx *Context) *Response {
+		for range 3 {
+			watchLikeAQuery(ctx.Context())
+		}
+		return JSON(map[string]string{"status": "ok"})
+	})
 	server.wrapRoutesOnce()
 	return server.buildHandler()
+}
+
+// watchLikeAQuery watches ctx as pgx watches the context of one query: it
+// asks for Done, registers a function with context.AfterFunc and stops it.
+func watchLikeAQuery(ctx context.Context) {
+	if ctx.Done() == nil {
+		return
+	}
+	stop := context.AfterFunc(ctx, func() {})
+	stop()
 }
 
 func benchmarkRoute(b *testing.B, path string) {
@@ -91,6 +112,18 @@ func BenchmarkRequestJSONRoute(b *testing.B) {
 // parameter through the same chain.
 func BenchmarkRequestInjectedRoute(b *testing.B) {
 	benchmarkRoute(b, "/tasks/42")
+}
+
+// BenchmarkRequestQueryRoute measures a JSON route that watches its request
+// context once, as a database query does.
+func BenchmarkRequestQueryRoute(b *testing.B) {
+	benchmarkRoute(b, "/query")
+}
+
+// BenchmarkRequestTransactionRoute measures a JSON route that watches its
+// request context three times, as a transaction of one query does.
+func BenchmarkRequestTransactionRoute(b *testing.B) {
+	benchmarkRoute(b, "/transaction")
 }
 
 // BenchmarkRequestTypedInjectedRoute measures the route of

@@ -46,6 +46,28 @@ ending the consequences state.
   no registration declares.
 - **Pool contexts or containers across requests.** A value that escapes its
   request through a goroutine would observe the next request's state.
+- **A request context with no runtime timer of its own: one shared sweeper
+  ends it at its deadline and polls its parent every 50 ms.** Neither variant
+  saves time, and with both a client that leaves stops its query up to 50 ms
+  late. Measured on 2026-12-01 at `94b44e929` (main) with the two benchmarks
+  this record adds, on go1.26.9 and a 4-vCPU cloud VM:
+  `go test -run '^$' -bench 'BenchmarkRequest(Query|Transaction)Route' -benchmem -count 8`
+  in `go/framework/http`, each variant interleaved with main. A route that
+  watches its request context once, as a pgx query does, allocates 22 objects
+  on main, and 26 with three watches.
+  - The context implements `AfterFunc` and hides the cancel context the
+    package looks up (branch `perf/1833-deadline-sweep`, `89119beb9`): 16 and
+    22 objects, but 3.2 µs against 2.85 µs on main and 5.43 µs against
+    3.41 µs. Through any value layer, such as the framework's request ID, log
+    field bag and DI scope contexts, the context package starts one goroutine
+    per watch: `runtime.NumGoroutine` counted 10 for 10 watches.
+  - The context exposes an inner `context.WithCancel` that a private parent
+    ends with the request's own error (branch `perf/1833-deadline-hub`,
+    `798f45b85`): 21 and 25 objects, 2.83 µs against 2.80 µs on main and
+    3.47 µs against 3.47 µs.
+
+  `TestRequestContextAQueryWatchAllocates` pins main's cost: 11 objects for a
+  request context and one watch.
 
 ## Consequences
 

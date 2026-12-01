@@ -249,3 +249,20 @@ func TestRequestContextParentEndFirstWaitPastTheDeadlineEndsWithDeadlineExceeded
 		t.Fatalf("Err() = %v armed by a wait past the deadline, want context.DeadlineExceeded as ADR 0005 states", err)
 	}
 }
+
+// TestRequestContextAQueryWatchAllocates pins the cost of a database query's
+// watch on the request context, as pgx registers it with context.AfterFunc:
+// the request context, its armed context.WithDeadline with its timer, and the
+// watch. ADR 0005 records the alternatives measured against it.
+func TestRequestContextAQueryWatchAllocates(t *testing.T) {
+	got := testing.AllocsPerRun(100, func() {
+		reqCtx := newRequestContext(context.Background(), time.Minute)
+		_ = reqCtx.Done()
+		stop := context.AfterFunc(reqCtx, func() {})
+		stop()
+		reqCtx.cancel()
+	})
+	if got > 11 {
+		t.Fatalf("a request context with a query watch allocates %.0f objects, want at most 11", got)
+	}
+}
