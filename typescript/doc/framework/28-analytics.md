@@ -1,6 +1,6 @@
 # Analytics
 
-The `@putnami/analytics` plugin measures your own web application — page views, declared actions, form outcomes, sessions — and writes the result to your own PostgreSQL. No third party receives it, nothing leaves the process, and the default mode needs no consent banner.
+The `@putnami/analytics` plugin measures your own web application — page views, declared actions, form outcomes, sessions — and writes the result to your own PostgreSQL. Without a database, it counts page views and actions in your application's own OTel metrics instead. No third party receives it, and the default mode needs no consent banner.
 
 > Analytics is opt-in: composing the plugin is the opt-in. There is no default endpoint and no default egress.
 
@@ -134,6 +134,19 @@ ORDER BY count DESC;
 ```
 
 Bounce, entry, and exit are derived at read time from `analytics_daily_session`; nothing stores them twice.
+
+### Without a database
+
+Compose `analytics()` without `sql()` and the plugin stores nothing. Each accepted event adds to a counter or a histogram of your application's OTel metrics, which leave the process only when the application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or `telemetry()`):
+
+| Metric | Kind | Attributes |
+|---|---|---|
+| `analytics.page_views` | counter | `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class` |
+| `analytics.actions` | counter | `action`, `outcome` |
+| `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
+| `analytics.page_view.engagement_s` | histogram, seconds | `route` |
+
+A page view the server recorded counts once, at its row; a client navigation and an action count once per instance memory, so a batch the browser re-sends after a beacon can count again on another instance. No visitor id is derived. Every attribute value is bounded: a value outside its vocabulary, or a new `route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, counts as `other`. The metrics cannot give unique visitors, sessions, raw events, action properties or funnels: those need the tables.
 
 ## Configuration highlights
 

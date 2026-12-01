@@ -74,7 +74,17 @@ export {
   MIN_RETENTION_DAYS,
   scheduleRetentionDefinition,
 } from './server/sink/migrations';
-export { createNoopSink } from './server/sink/noop';
+export {
+  ACTIONS_METRIC,
+  createMetricsSink,
+  ENGAGEMENT_METRIC,
+  FORM_SUBMIT_ACTION,
+  type MetricsSinkDeps,
+  OTHER_VALUE,
+  PAGE_VIEWS_METRIC,
+  RENDER_METRIC,
+  statusClassOf,
+} from './server/sink/metrics';
 export {
   awaitFlush,
   createWriteQueue,
@@ -158,4 +168,4 @@ export {
   setAnalyticsRuntime,
 } from './server/runtime';
 export { track } from './server/track';
-export { uuidv7 } from './server/uuidv7';
+export { isPageViewId, pageViewId, uuidv7 } from './server/uuidv7';

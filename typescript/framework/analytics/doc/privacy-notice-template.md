@@ -8,7 +8,10 @@ this is a starting point, not legal advice.
 
 The wording below matches what `@putnami/analytics` does with its defaults. If
 you changed `mode`, `countryHeader`, `retentionRawDays`, or
-`retentionAggregateDays`, change the corresponding sentence.
+`retentionAggregateDays`, change the corresponding sentence. Without a
+database, the plugin keeps counts only: rewrite what you collect, how visitors
+are counted, how long you keep it and where it is stored from
+[Without a database](privacy.md#without-a-database).
 
 ---
 

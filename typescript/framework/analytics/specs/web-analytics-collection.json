@@ -5,16 +5,18 @@
   "outcomes": [
     "An application composes one plugin and starts collecting page views and declared actions into its own Postgres",
     "A visitor cannot be linked across UTC days without a consent-gated identifier, and no network address or raw user agent is ever stored",
-    "A page view or action that is retried by the browser, or re-sent with engagement, changes no aggregate",
+    "With a database, a page view or action that is retried by the browser, or re-sent with engagement, changes no aggregate",
     "A sender learns nothing from the ingest answer, and a bot leaves no trace",
-    "A slow or unreachable database costs bounded memory and lost events, never a slow page"
+    "A slow or unreachable database costs bounded memory and lost events, never a slow page",
+    "An application without a database counts its page views and declared actions, by bounded dimension, in the metrics it already exports"
   ],
   "nonGoals": [
     "Visualisation, dashboards, or any read API (Putnami Cloud, later)",
     "Cross-site tracking, fingerprinting beyond the daily hash, or any third-party egress",
     "A Go runtime — there is no Go web layer; only the wire contract is shared",
     "Web vitals, scroll depth, click autocapture (v2)",
-    "Governing consent UI — the application owns the banner and passes a consent callback"
+    "Governing consent UI — the application owns the banner and passes a consent callback",
+    "Unique visitors, sessions, raw events, action properties, or funnels without a database: the metrics carry counts and timings only"
   ],
   "requirements": [
     {
@@ -74,12 +76,21 @@
     {
       "id": "undeclared-actions-are-dropped",
       "text": "An action name the application did not declare, or a property outside the declared bounds, never reaches the database: the wire event is dropped and counted, and a server-side call raises."
+    },
+    {
+      "id": "without-a-database-events-are-counted-in-metrics",
+      "text": [
+        "Without a SQL plugin, each accepted page view and declared action adds to an exported OTel counter by bounded dimension, and render and engagement times are histograms by route;",
+        "a view the server recorded counts once, at its row, and the browser's sends count nothing again on an instance that already counted them;",
+        "each attribute value comes from a closed vocabulary, the route table, the declared names, or a set capped per UTC day, and any other value counts as other."
+      ]
     }
   ],
   "decisions": [
     "typescript/framework/analytics/doc/adr/0001-cookieless-by-default.md",
     "typescript/framework/analytics/doc/adr/0002-app-owned-sink-and-daily-fold.md",
     "typescript/framework/analytics/doc/adr/0003-shared-protocol-typescript-only-runtime.md",
-    "typescript/framework/analytics/doc/adr/0004-writes-are-asynchronous-and-lossy.md"
+    "typescript/framework/analytics/doc/adr/0004-writes-are-asynchronous-and-lossy.md",
+    "typescript/framework/analytics/doc/adr/0006-without-a-database-the-sink-counts-in-metrics.md"
   ]
 }

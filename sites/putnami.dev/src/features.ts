@@ -8,22 +8,17 @@ import { type FeatureProof, module } from '@putnami/application';
 
 const AUDIENCE = 'what-the-site-records-is-what-the-notice-says';
 
-/** The analytics database, its migration and probe, and the events config. */
+/** The analytics config: the site composes no database, so the plugin counts in metrics. */
 export function audienceMeasurementFeature() {
   const proves: FeatureProof[] = [
     { requirement: AUDIENCE, contribution: { kind: 'config', key: 'analytics' } },
     { requirement: AUDIENCE, contribution: { kind: 'discoverer', subkind: 'config', key: 'analytics' } },
-    { requirement: AUDIENCE, contribution: { kind: 'discoverer', subkind: 'source', key: 'sql-loader' } },
-    { requirement: AUDIENCE, contribution: { kind: 'discoverer', subkind: 'source', key: 'sql:putnami-analytics' } },
-    { requirement: AUDIENCE, contribution: { kind: 'health', subkind: 'health', key: 'database' } },
-    { requirement: AUDIENCE, contribution: { kind: 'infra', subkind: 'database', key: 'analytics' } },
-    { requirement: AUDIENCE, contribution: { kind: 'migration', subkind: 'sql', key: 'putnami-analytics' } },
   ];
   return module('audience-measurement').feature({
     id: 'putnami-dev/cookieless-audience-measurement',
     name: 'Cookieless audience measurement',
     outcome:
-      'The site knows which pages are read, which searches find nothing, and which platforms the CLI is downloaded for, without a cookie, a consent banner, or a third party — and a visitor can read exactly what is recorded on a page the footer links from',
+      'The site knows which pages are read and how often each declared action happens, without a cookie, a consent banner, a third party, or a database — and a visitor can read exactly what is recorded on a page the footer links from',
     owner: 'putnami.dev',
     proves,
   });

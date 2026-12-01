@@ -63,6 +63,7 @@ export interface TestRuntimeOptions {
   trackerUrl?: string;
   consent?: AnalyticsRuntime['consent'];
   now?: () => Date;
+  keepsVisitors?: boolean;
 }
 
 /**
@@ -84,6 +85,7 @@ export function testRuntime(options: TestRuntimeOptions): AnalyticsRuntime {
     knownRoutes: new Set(options.knownRoutes ?? []),
     endpoint: INGEST_PATH,
     sink: options.sink,
+    keepsVisitors: options.keepsVisitors,
     logger: useLogger('@putnami/analytics'),
     consent: options.consent,
     app: 'demo',

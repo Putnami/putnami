@@ -2,8 +2,9 @@
 
 Cookieless web analytics collection for Putnami web applications. Page views,
 declared actions, form outcomes, sessions, and daily aggregates land in the
-application's own PostgreSQL. No third party, no default egress, and no consent
-banner in the default mode.
+application's own PostgreSQL. Without a database, page views and actions are
+counted in the application's own OTel metrics. No third party, no default
+egress, and no consent banner in the default mode.
 
 ## Compose it
 
@@ -20,8 +21,9 @@ export const app = () =>
 ```
 
 `analytics()` after `sql()`: the four tables are the plugin's own migration
-source. Without `sql()` the plugin logs one warning, counts events in metrics,
-and stores nothing — the application still serves.
+source. Without `sql()` the plugin logs one warning, stores nothing, and counts
+page views and actions in the application's OTel metrics — the application
+still serves.
 
 Set `analytics.secret` (any string of 32 characters or more) or
 `session.cookieSecret`. Startup fails closed without one.
@@ -52,9 +54,17 @@ accident upstream. The browser is never told who the visitor is.
 
 ## Where the data lands
 
-Four tables in the application's own database: `analytics_event` and the daily
-`analytics_daily_counter`, `analytics_daily_visitor`, and
-`analytics_daily_session` folds. Nothing leaves the process.
+The database decides, with no option:
+
+| Composition | Sink | What it gives |
+|---|---|---|
+| with `sql()` | four tables in the application's own database: `analytics_event` and the daily `analytics_daily_counter`, `analytics_daily_visitor`, and `analytics_daily_session` folds | raw events, page views and actions by every dimension, unique visitors, sessions, bounce, entry and exit, action properties |
+| without `sql()` | the application's OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by route pattern, referrer type, UTM source, country, device type and status class; actions by name and outcome; render and engagement time by route |
+
+The metrics cannot give unique visitors, sessions, raw events, action
+properties or funnels. They leave the process only when the application exports
+telemetry; the tables never do. See the
+[data model](doc/data-model.md#without-a-database-the-metrics).
 
 ## Documents
 

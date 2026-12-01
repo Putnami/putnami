@@ -15,7 +15,6 @@
         "suggestion": "locale-suggestion"
       }
     },
-    "@putnami/cloud:publish-migration": { "namespace": "putnami" },
     "@putnami/cloud:publish-config": { "namespace": "putnami" },
     "package": {
       "docker": true,

@@ -9,7 +9,6 @@ const FEATURE = 'putnami-dev/cookieless-audience-measurement';
 const REQUIREMENT = 'what-the-site-records-is-what-the-notice-says';
 
 const SRC_ROOT = joinPath(import.meta.dir, '..', 'src');
-const CONF_ROOT = joinPath(import.meta.dir, '..', 'conf');
 const PRIVACY_DIR = joinPath(SRC_ROOT, 'app', 'privacy');
 const LOCALES_ROOT = joinPath(import.meta.dir, '..', 'locales');
 
@@ -84,41 +83,37 @@ describe('the audience-measurement notice', () => {
   );
 
   specTest(
-    'states the retention the configuration actually applies',
-    { feature: FEATURE, requirement: REQUIREMENT, check: 'the-notice-states-the-configured-retention' },
+    'states that only totals are kept, in every catalog',
+    { feature: FEATURE, requirement: REQUIREMENT, check: 'the-notice-states-that-only-counters-are-kept' },
     () => {
       const page = privacySource();
-      // The plugin defaults, which this site does not override. A conf that
-      // changed one without the notice following would be a false statement to
-      // a visitor, so the two are pinned together here.
-      const conf = [...new Glob('.env*.yaml').scanSync({ cwd: CONF_ROOT })]
-        .map((file) => readFileSync(joinPath(CONF_ROOT, file), 'utf8'))
-        .join('\n');
 
-      expect(conf).not.toContain('retentionRawDays');
-      expect(conf).not.toContain('retentionAggregateDays');
-      expect(page).toContain('deleted after 90 days');
-      expect(page).toContain('kept for 760 days');
-      for (const [, notice] of translatedNotices()) {
-        expect(notice).toContain('90');
-        expect(notice).toContain('760');
+      // The site composes no database, so the plugin keeps counts and nothing
+      // else: every catalog says so and names no retention period.
+      expect(page).toContain('No individual event is kept');
+      expect(page).not.toContain('database, which we operate');
+      for (const [locale, notice] of translatedNotices()) {
+        expect(`${locale}: ${notice}`).not.toMatch(/\b(90|760)\b/);
       }
     },
   );
 
-  it('points the health probe at the database the site actually provisions', () => {
-    const main = readFileSync(joinPath(SRC_ROOT, 'main.ts'), 'utf8');
-    const requirements = JSON.parse(
-      readFileSync(joinPath(import.meta.dir, '..', 'infra', 'requirements.json'), 'utf8'),
-    ) as { databases?: { name: string }[] };
-    const declared = (requirements.databases ?? []).map((database) => database.name);
+  specTest(
+    'declares no database, so the plugin counts in metrics',
+    { feature: FEATURE, requirement: REQUIREMENT, check: 'the-site-declares-no-database' },
+    () => {
+      const main = readFileSync(joinPath(SRC_ROOT, 'main.ts'), 'utf8');
+      const requirements = JSON.parse(
+        readFileSync(joinPath(import.meta.dir, '..', 'infra', 'requirements.json'), 'utf8'),
+      ) as { databases?: unknown[] };
 
-    // `sql()` with no datasource pings `default` on /healthz — a name this
-    // workload declares nowhere — so a correctly provisioned instance would
-    // still report the database probe unhealthy.
-    expect(declared).toEqual(['analytics']);
-    expect(main).toContain("sql({ datasource: 'analytics' })");
-  });
+      // Composing `sql()` is what selects the Postgres sink; without it the
+      // analytics plugin stores nothing, which is what the notice states.
+      expect(requirements.databases ?? []).toEqual([]);
+      expect(main).not.toContain('.use(sql(');
+      expect(main).not.toContain('@putnami/database');
+    },
+  );
 
   it('gives a visitor a way to reach the controller', () => {
     expect(privacySource()).toContain('mailto:contact@putnami.com');

@@ -2,8 +2,9 @@
 
 This page is written for the person who has to answer for the processing: the
 application owner. `@putnami/analytics` is a library, not a service. It stores
-what you compose it to store, in your database, and it never sends anything
-anywhere else.
+what you compose it to store, in your database, or, without one, counts it in
+the metrics your application already exports. It never sends anything anywhere
+else.
 
 Terms used once and then reused: **RGPD** (Règlement Général sur la Protection
 des Données, the European General Data Protection Regulation), **CNIL**
@@ -115,6 +116,19 @@ the sweep also runs. Treat the pg_cron window as part of the schema, not as
 configuration you can turn.
 
 `retentionMode: 'off'` deletes nothing, and you own the expiry.
+
+## Without a database
+
+Without `sql()` the plugin stores no row. Each accepted event adds to a counter
+or a histogram of the application's OTel metrics, and the row is gone once the
+batch is counted, within seconds. A metric carries no visitor id, session id,
+path, referrer address, action property, network address or user agent: only
+the bounded labels the [data model](data-model.md#without-a-database-the-metrics)
+lists. The retention settings above do not apply: the counts live as long as
+the telemetry backend the application exports to keeps them, and nowhere when
+it exports none. No visitor id is derived: the network address and the browser
+family feed no hash, and identified mode mints no cookie. The address is still
+read for the per-peer rate limit of the ingest route.
 
 ## Opt-out signals
 

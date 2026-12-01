@@ -85,16 +85,16 @@ export default endpoint()
 
     const location = `${registryUrl}/${ns}/${pkg}/download?channel=${encodeURIComponent(channel)}&os=${platform}&arch=${target}`;
     // A redirect renders no page, so without this the route is invisible to
-    // measurement. What the row counts is exact and narrower than "downloads":
+    // measurement. What the counter counts is exact and narrower than "downloads":
     // one artifact resolution through *this* redirect. `install.sh` fetches
     // from the registry directly, so the common install never appears here,
     // and the `Cache-Control` above lets a browser or a shared cache answer a
     // repeat within 60 seconds without reaching us. Read it as documentation
-    // demand per platform, not as an install count.
+    // demand, not as an install count.
     //
     // `endpoint()` narrows its own ctx, so the request context comes from the
-    // async context — the same call the web action handler makes. Nothing is
-    // awaited against the database here: the row is queued.
+    // async context — the same call the web action handler makes. Nothing
+    // waits on the sink here: the event is queued.
     await track(useContext<HttpRequestContext>(), 'cli_download', { artifact, platform, target, channel });
     return HttpResponse.redirect(location, 302);
   });

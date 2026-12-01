@@ -238,7 +238,7 @@ export const APPLICATION_RUNTIME_IMPORT: ArchitectureImport = {
   status: 'active',
   facts: ['typescript_application_runtime_api'],
   justification:
-    'putnami.dev is an ordinary Putnami TypeScript application: it boots on the application container, renders its pages through the web runtime, draws them with the shared UI components, and measures its own audience with the analytics plugin into a database it owns. The site consumes the public framework API the same way a tenant application does, and reaches into no framework internal.',
+    'putnami.dev is an ordinary Putnami TypeScript application: it boots on the application container, renders its pages through the web runtime, draws them with the shared UI components, and counts its own audience with the analytics plugin in the metrics it already exports, with no database. The site consumes the public framework API the same way a tenant application does, and reaches into no framework internal.',
 };
 
 /** The fact the application-runtime reference names, and the only one it may resolve. */

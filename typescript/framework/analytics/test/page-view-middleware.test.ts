@@ -11,7 +11,14 @@ import { UUID_V7_RE } from '../src/server/sanitize/vocabulary';
 import type { AnalyticsRuntime } from '../src/server/runtime';
 import { createFakeSink, type FakeSink } from './utils/fake-sink';
 import { pageViewRow } from './utils/fixtures';
-import { restoreProjectRoot, type TestRuntimeOptions, testRuntime, useTempProjectRoot } from './utils/runtime';
+import { isPageViewId } from '../src/server/uuidv7';
+import {
+  restoreProjectRoot,
+  TEST_SECRET,
+  type TestRuntimeOptions,
+  testRuntime,
+  useTempProjectRoot,
+} from './utils/runtime';
 
 const FEATURE = 'typescript/web-analytics-collection';
 const COOKIELESS = 'page-views-are-collected-without-cookies';
@@ -137,6 +144,7 @@ describe('pageViewMiddleware', () => {
 
       const bootstrap = seenBootstrap?.['analytics'] as AnalyticsBootstrap;
       expect(UUID_V7_RE.test(bootstrap.pv)).toBe(true);
+      expect(isPageViewId(bootstrap.pv, TEST_SECRET)).toBe(true);
       expect(bootstrap.pv).toBe(sink.rows[0]?.eventId);
       expect(bootstrap.route).toBe('/');
       expect(bootstrap.endpoint).toBe('/_putnami/analytics/events');

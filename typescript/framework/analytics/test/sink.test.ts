@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { Logger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { createNoopSink } from '../src/server/sink/noop';
 import { OVERFLOW_KEY } from '../src/server/sink/fold';
 import {
   COUNTERS_SQL,
@@ -363,15 +362,6 @@ describe('the fold statements', () => {
     // `ON CONFLICT` cannot update one row twice in a single statement.
     expect(SESSIONS_SQL).toContain('$6::integer[]');
     expect(SESSIONS_SQL).toContain('page_views  = analytics_daily_session.page_views + EXCLUDED.page_views');
-  });
-});
-
-describe('createNoopSink', () => {
-  it('counts the batch and never reaches a database', async () => {
-    const sink = createNoopSink();
-
-    expect(await sink.write([pageViewRow(), actionRow()])).toEqual({ inserted: 2, enriched: 0 });
-    expect(await sink.write([])).toEqual({ inserted: 0, enriched: 0 });
   });
 });
 

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import { uuidv7 as clientUuidv7 } from '../src/client/uuidv7';
 import { UUID_V7_RE } from '../src/server/sanitize/vocabulary';
-import { uuidv7 } from '../src/server/uuidv7';
+import { isPageViewId, pageViewId, uuidv7 } from '../src/server/uuidv7';
 
-/** The two implementations are a deliberate copy; every rule applies to both. */
+const SECRET = 'a-server-side-key-of-at-least-32-chars';
+
+/** The two implementations are a deliberate copy; every rule applies to both, and to the server's page-view ids. */
 const IMPLEMENTATIONS: [string, (now?: number) => string][] = [
   ['server', uuidv7],
   ['browser', clientUuidv7],
+  ['server page view', (now?: number) => pageViewId(SECRET, now)],
 ];
 
 describe.each(IMPLEMENTATIONS)('uuidv7 (%s)', (_name, generate) => {
@@ -51,5 +54,28 @@ describe('uuidv7 copies', () => {
     expect(browser[14]).toBe('7');
     expect(server[14]).toBe('7');
     expect('89ab').toContain(browser[19] as string);
+  });
+});
+
+describe('isPageViewId', () => {
+  it('accepts the ids the server minted under the same secret', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(isPageViewId(pageViewId(SECRET), SECRET)).toBe(true);
+    }
+  });
+
+  it('refuses a browser id, another secret, and anything that is not a UUID v7', () => {
+    const browser = Array.from({ length: 200 }, () => clientUuidv7());
+
+    expect(browser.filter((id) => isPageViewId(id, SECRET))).toEqual([]);
+    expect(isPageViewId(pageViewId(SECRET), `${SECRET}-rotated`)).toBe(false);
+    expect(isPageViewId('not-an-id', SECRET)).toBe(false);
+  });
+
+  it('refuses a server id whose time was rewritten', () => {
+    const id = pageViewId(SECRET, Date.UTC(2026, 8, 2));
+    const moved = `${id.slice(0, 7)}${id[7] === '0' ? '1' : '0'}${id.slice(8)}`;
+
+    expect(isPageViewId(moved, SECRET)).toBe(false);
   });
 });

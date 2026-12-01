@@ -7,7 +7,7 @@
       "id": "typescript/web-analytics-collection",
       "type": "feature",
       "name": "Cookieless web analytics collection",
-      "outcome": "A Putnami web application records page views, declared actions, sessions, and daily aggregates in its own database without cookies, consent banners, or third-party egress, and a retried event is stored exactly once",
+      "outcome": "A Putnami web application records page views, declared actions, sessions, and daily aggregates in its own database, or counts page views and actions in its own metrics when it has no database, without cookies, consent banners, or third-party egress, and a retried event is stored exactly once",
       "owner": "typescript",
       "target": "coded",
       "requirements": [
@@ -169,6 +169,20 @@
               "an-undeclared-action-is-dropped-and-counted",
               "props-outside-bounds-reject-the-event",
               "server-track-throws-on-an-undeclared-name"
+            ]
+          }
+        },
+        {
+          "id": "without-a-database-events-are-counted-in-metrics",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-page-view-is-counted-once-across-its-sends",
+              "attribute-values-stay-bounded",
+              "page-views-and-actions-reach-the-otlp-collector",
+              "timings-are-histograms-by-route"
             ]
           }
         }

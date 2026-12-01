@@ -3,6 +3,7 @@ import { classifyUserAgent } from '../enrich/user-agent';
 import { pushPendingCookie, resolveIdentifiedVisitor, takePendingCookies } from '../identity/identified-cookie';
 import { visitorHash } from '../identity/visitor-hash';
 import type { AnalyticsRuntime } from '../runtime';
+import { NONE_KEY } from '../sink/fold';
 
 /** The request slot the resolved visitor is memoized in. */
 export const ANALYTICS_VISITOR_SLOT = '__putnamiAnalyticsVisitor';
@@ -53,6 +54,11 @@ async function deriveVisitor(
   rt: AnalyticsRuntime,
   ua: string | null,
 ): Promise<VisitorIdentity> {
+  if (!rt.keepsVisitors) {
+    // The sink drops the visitor id, so nothing derives one: the address and
+    // the browser family feed no hash, and no cookie is minted.
+    return { visitorId: NONE_KEY, visitorKind: 'daily' };
+  }
   const identified = await resolveIdentifiedVisitor(ctx, rt);
   if (identified) {
     if (identified.setCookie) {

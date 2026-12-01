@@ -1,23 +1,23 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
   "actionCopy": {
-    "text": "<code>doc_copy_markdown</code> — vous avez copié une page en Markdown, et depuis quel endroit ;",
-    "source": "<code>doc_copy_markdown</code> — you copied a page as Markdown, and from where;",
+    "text": "<code>doc_copy_markdown</code> — vous avez copié une page en Markdown ;",
+    "source": "<code>doc_copy_markdown</code> — you copied a page as Markdown;",
     "state": "draft"
   },
   "actionDownload": {
-    "text": "<code>cli_download</code> — un artefact de la CLI a été résolu pour téléchargement via ce site, avec sa plateforme, son architecture et son canal de publication.",
-    "source": "<code>cli_download</code> — a CLI artifact was resolved for download through this site, with its platform, architecture, and release channel.",
+    "text": "<code>cli_download</code> — un artefact de la CLI a été résolu pour téléchargement via ce site.",
+    "source": "<code>cli_download</code> — a CLI artifact was resolved for download through this site.",
     "state": "draft"
   },
   "actionSearch": {
-    "text": "<code>docs_search_open</code> — vous avez ouvert une page de documentation depuis la palette de recherche, avec le nombre de résultats renvoyés ;",
-    "source": "<code>docs_search_open</code> — you opened a documentation page from the search palette, with the number of results the search returned;",
+    "text": "<code>docs_search_open</code> — vous avez ouvert une page de documentation depuis la palette de recherche ;",
+    "source": "<code>docs_search_open</code> — you opened a documentation page from the search palette;",
     "state": "draft"
   },
   "actionsIntro": {
-    "text": "En plus des pages vues, trois actions sont enregistrées, et seulement ces trois :",
-    "source": "Beyond page views, three actions are recorded, and only these three:",
+    "text": "En plus des pages vues, trois actions sont comptées par leur nom, et seulement ces trois :",
+    "source": "Beyond page views, three actions are counted by name, and only these three:",
     "state": "draft"
   },
   "basis": {
@@ -41,8 +41,8 @@
     "state": "draft"
   },
   "browserQueue": {
-    "text": "une petite file d’événements de mesure dans le <em>local storage</em>, gardée seulement jusqu’à leur envoi. Elle évite qu’une page fermée sur une connexion instable soit comptée deux fois.",
-    "source": "a small queue of measurement events in <em>local storage</em>, held only until they are sent. It exists so a page you close on a flaky connection is not counted twice.",
+    "text": "une petite file d’événements de mesure dans le <em>local storage</em>, gardée jusqu’à ce que le site confirme les avoir reçus. Un événement envoyé quand une page se ferme ou se masque est renvoyé plus tard, pour ne pas être perdu.",
+    "source": "a small queue of measurement events in <em>local storage</em>, held until the site confirms it received them. An event sent as a page closes or hides is sent again later, so it is not lost.",
     "state": "draft"
   },
   "browserTitle": {
@@ -51,28 +51,28 @@
     "state": "draft"
   },
   "browserVisit": {
-    "text": "un identifiant de visite dans le <em>session storage</em>, pour que plusieurs pages lues à la suite comptent comme une seule visite. Il est effacé à la fermeture de l’onglet et n’est jamais relié à une visite précédente.",
-    "source": "a visit identifier in <em>session storage</em>, so several pages read in a row count as one visit. It is erased when the tab closes and is never linked to a previous visit.",
+    "text": "un identifiant de visite dans le <em>session storage</em>, que le script de mesure envoie avec chaque événement. Le serveur ne le conserve pas, et il est effacé à la fermeture de l’onglet.",
+    "source": "a visit identifier in <em>session storage</em>, which the measurement script sends with each event. The server does not keep it, and it is erased when the tab closes.",
     "state": "draft"
   },
   "collectDevice": {
-    "text": "la famille de votre navigateur et de votre système d’exploitation, votre type d’appareil, la langue de votre navigateur et une classe approximative de taille de fenêtre.",
-    "source": "your browser and operating-system family, your device type, your browser language, and a coarse window-size class.",
+    "text": "votre type d’appareil — ordinateur, mobile, tablette ou autre — et la classe de la réponse du serveur, comme un succès ou une redirection.",
+    "source": "your device type — desktop, mobile, tablet or other — and the class of the server's answer, such as success or redirect.",
     "state": "draft"
   },
   "collectIntro": {
-    "text": "Pour chaque page que vous ouvrez, nous enregistrons :",
-    "source": "For each page you open, we record:",
+    "text": "Chaque page que vous ouvrez ajoute un à un total, ventilé selon :",
+    "source": "Each page you open adds one to a total, broken down by:",
     "state": "draft"
   },
   "collectReferrer": {
-    "text": "le site d’où vous venez, et les cinq paramètres <code>utm_*</code> de l’adresse par laquelle vous êtes arrivé ;",
-    "source": "the site you arrived from, and the five <code>utm_*</code> parameters of the address you arrived with;",
+    "text": "le type de site d’où vous venez — un moteur de recherche, un réseau social, un autre site, ce site, ou aucun — et le paramètre <code>utm_source</code> de l’adresse par laquelle vous êtes arrivé ;",
+    "source": "the kind of site you arrived from — a search engine, a social network, another site, this site, or none — and the <code>utm_source</code> parameter of the address you arrived with;",
     "state": "draft"
   },
   "collectRoute": {
-    "text": "la route et le chemin de la page ;",
-    "source": "the route and the path of the page;",
+    "text": "la route de la page — le motif auquel elle correspond, pas son adresse ;",
+    "source": "the route of the page — the pattern it matches, not its address;",
     "state": "draft"
   },
   "collectTitle": {
@@ -81,8 +81,8 @@
     "state": "draft"
   },
   "collectVisible": {
-    "text": "combien de temps la page est restée visible ;",
-    "source": "how long the page was visible;",
+    "text": "combien de temps la page est restée visible, et combien de temps le serveur a mis à la produire, chacun ajouté à une distribution par route ;",
+    "source": "how long the page was visible, and how long the server took to produce it, each added to a distribution per route;",
     "state": "draft"
   },
   "complaint": {
@@ -101,8 +101,8 @@
     "state": "draft"
   },
   "counted": {
-    "text": "Aucun cookie de mesure n’est déposé. Pour vous compter une fois plutôt que plusieurs, le serveur calcule un code court à partir de votre adresse réseau, de la famille de votre navigateur et d’une clé secrète qui change chaque jour à minuit UTC. Votre adresse réseau n’est jamais écrite : elle n’existe que le temps du calcul. Comme la clé change chaque jour, le code d’aujourd’hui ne peut pas être relié à celui d’hier.",
-    "source": "No measurement cookie is placed. To count you once rather than many times, the server computes a short code from your network address, your browser family, and a secret key that changes every day at midnight UTC. Your network address is never written down: it exists for the instant the code is computed. Because the key changes daily, today's code cannot be linked to yesterday's.",
+    "text": "Aucun cookie de mesure n’est déposé, et vous n’êtes pas compté en tant que personne. Chaque page vue et chaque action ajoute un à un total, et rien ne relie deux d’entre elles entre elles ni à vous. Votre adresse réseau n’est lue que le temps que le serveur réponde à votre requête, pour limiter le nombre d’événements qu’un même client peut envoyer, et n’est jamais écrite.",
+    "source": "No measurement cookie is placed, and you are not counted as a person. Each page view and each action adds one to a total, and nothing links two of them to each other or to you. Your network address is read only while the server answers your request, to limit how many events one client can send, and is never written down.",
     "state": "draft"
   },
   "countedTitle": {
@@ -136,8 +136,8 @@
     "state": "draft"
   },
   "never": {
-    "text": "Ni votre adresse IP. Ni la chaîne d’identification complète de votre navigateur. Ni ce que vous avez tapé dans la recherche, ni le contenu d’aucun autre champ. Aucun titre de page, aucun jeton, aucune adresse e-mail. Ce site n’a pas de comptes : rien ici n’est jamais rattaché à une identité.",
-    "source": "Not your IP address. Not your full browser identification string. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address. This site has no accounts, so nothing here is ever attached to an identity.",
+    "text": "Ni votre adresse IP. Ni la chaîne d’identification complète de votre navigateur. Ni l’adresse de la page, ni celle du site d’où vous venez : toutes deux sont lues pour classer votre visite, puis écartées. Ni ce que vous avez tapé dans la recherche, ni le contenu d’aucun autre champ. Aucun titre de page, aucun jeton, aucune adresse e-mail. Ce site n’a pas de comptes : rien ici n’est jamais rattaché à une identité.",
+    "source": "Not your IP address. Not your full browser identification string. Not the address of the page, nor that of the site you came from: both are read to classify your visit, then discarded. Not what you typed in the search box, nor the contents of any other field. No page title, no token, no e-mail address. This site has no accounts, so nothing here is ever attached to an identity.",
     "state": "draft"
   },
   "neverTitle": {
@@ -146,8 +146,8 @@
     "state": "draft"
   },
   "purpose": {
-    "text": "Pour savoir quelles pages de documentation sont lues, quelles recherches ne trouvent rien et pour quelles plateformes la CLI est téléchargée. Le but est de faire fonctionner et d’améliorer ce site. Nous ne construisons aucun profil publicitaire, et nous ne vendons ni ne partageons ces données.",
-    "source": "To see which documentation pages are read, which searches find nothing, and which platforms the CLI is downloaded for. The purpose is to operate and improve this site. We build no advertising profile, and we neither sell nor share this data.",
+    "text": "Pour savoir quelles pages de documentation sont lues, et à quelle fréquence la palette de recherche, la copie en Markdown et le téléchargement de la CLI sont utilisés. Le but est de faire fonctionner et d’améliorer ce site. Nous ne construisons aucun profil publicitaire, et nous ne vendons ni ne partageons ces données.",
+    "source": "To see which documentation pages are read, and how often the search palette, the Markdown copy and the CLI download are used. The purpose is to operate and improve this site. We build no advertising profile, and we neither sell nor share this data.",
     "state": "draft"
   },
   "purposeTitle": {
@@ -156,8 +156,8 @@
     "state": "draft"
   },
   "retention": {
-    "text": "Les événements individuels sont supprimés après 90 jours. Les totaux quotidiens, qui n’identifient personne, sont conservés 760 jours.",
-    "source": "Individual events are deleted after 90 days. Daily totals, which identify nobody, are kept for 760 days.",
+    "text": "Aucun événement individuel n’est conservé : chacun s’ajoute à un total et disparaît en quelques secondes. Les totaux, qui n’identifient personne, sont conservés avec les métriques d’exploitation de ce site.",
+    "source": "No individual event is kept: each one adds to a total and is gone within seconds. The totals, which identify nobody, are kept with the operating metrics of this site.",
     "state": "draft"
   },
   "retentionTitle": {
@@ -166,8 +166,8 @@
     "state": "draft"
   },
   "rights": {
-    "text": "Vous pouvez demander une copie des données qui vous concernent, demander leur rectification ou leur effacement, ou vous opposer à ce traitement. Écrivez à <mail>contact@putnami.com</mail>. Gardez en tête ce que décrivent les sections ci-dessus : en dehors du jour de la collecte, nous ne détenons rien qui puisse remonter jusqu’à vous — le code quotidien ne peut pas être inversé, et la clé qui l’a produit a disparu. Effacer le stockage de ce site dans votre navigateur supprime à tout moment l’identifiant de visite et la file en attente.",
-    "source": "You may ask for a copy of the data held about you, ask for it to be corrected or erased, or object to this processing. Write to <mail>contact@putnami.com</mail>. Bear in mind what the sections above describe: outside the day it was collected, we hold nothing that can be traced back to you — the daily code cannot be reversed, and the key that produced it is gone. Clearing this site's browser storage removes the visit identifier and the pending queue at any time.",
+    "text": "Vous pouvez demander une copie des données qui vous concernent, demander leur rectification ou leur effacement, ou vous opposer à ce traitement. Écrivez à <mail>contact@putnami.com</mail>. Gardez en tête ce que décrivent les sections ci-dessus : nous ne détenons que des totaux, et rien en eux ne peut remonter jusqu’à vous. Effacer le stockage de ce site dans votre navigateur supprime à tout moment l’identifiant de visite et la file en attente.",
+    "source": "You may ask for a copy of the data held about you, ask for it to be corrected or erased, or object to this processing. Write to <mail>contact@putnami.com</mail>. Bear in mind what the sections above describe: we hold only totals, and nothing in them can be traced back to you. Clearing this site's browser storage removes the visit identifier and the pending queue at any time.",
     "state": "draft"
   },
   "rightsTitle": {
@@ -186,8 +186,8 @@
     "state": "draft"
   },
   "storage": {
-    "text": "Dans la base de données de ce site, que nous exploitons. Aucun tiers ne les reçoit. Rien n’est envoyé à un service d’analyse, et le site ne charge aucun script de mesure tiers.",
-    "source": "In this site's own database, which we operate. No third party receives it. Nothing is sent to an analytics service, and the site loads no third-party measurement script.",
+    "text": "Dans les métriques de la plateforme qui fait tourner ce site, que nous exploitons. Le site n’a pas de base de données pour cela. Aucun tiers ne les reçoit. Rien n’est envoyé à un service d’analyse, et le site ne charge aucun script de mesure tiers.",
+    "source": "In the metrics of the platform that runs this site, which we operate. The site has no database for it. No third party receives it. Nothing is sent to an analytics service, and the site loads no third-party measurement script.",
     "state": "draft"
   },
   "storageTitle": {

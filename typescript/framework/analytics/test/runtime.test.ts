@@ -5,6 +5,7 @@ import { buildBootstrap } from '../src/server/http/bootstrap';
 import { isRenderedPage } from '../src/server/http/page-view.middleware';
 import { countryOf, primaryLanguage, userIdOf } from '../src/server/http/rows';
 import { ANALYTICS_VISITOR_SLOT, attachPendingCookies, resolveVisitor } from '../src/server/http/visitor';
+import { NONE_KEY } from '../src/server/sink/fold';
 import { forget, resetConsentWarning } from '../src/server/identity/identified-cookie';
 import { analyticsRuntime, NOT_INSTALLED_MESSAGE, resolveAppName, setAnalyticsRuntime } from '../src/server/runtime';
 import { fakeContext } from './utils/context';
@@ -73,6 +74,23 @@ describe('resolveVisitor', () => {
 
     expect(second).toBe(first);
     expect((ctx as unknown as Record<string, unknown>)[ANALYTICS_VISITOR_SLOT]).toBe(first);
+  });
+
+  it('derives no visitor id, and mints no cookie, for a sink that keeps none', async () => {
+    const rt = testRuntime({
+      sink: createFakeSink().sink,
+      config: { mode: 'identified' },
+      consent: () => true,
+      keepsVisitors: false,
+    });
+    const ctx = fakeContext({ headers: { 'user-agent': CHROME_UA } });
+
+    const identity = await resolveVisitor(ctx, rt, CHROME_UA);
+
+    expect(identity).toEqual({ visitorId: NONE_KEY, visitorKind: 'daily' });
+    expect(attachPendingCookies(ctx, new HttpResponse(undefined, { status: 202 })).getHeaders('Set-Cookie')).toEqual(
+      [],
+    );
   });
 
   it('queues the minted cookie instead of returning it', async () => {

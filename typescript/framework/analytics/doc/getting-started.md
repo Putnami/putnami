@@ -37,9 +37,11 @@ Without `sql()` the plugin logs
 analytics: no sql() plugin — events are counted in metrics only and not stored
 ```
 
-once at warmup, uses a counting no-op sink, and contributes no migration. That
-is a supported shape: it gives you the bootstrap, the tracker, and the ingest
-route with no database at all.
+once at warmup, stores nothing, and contributes no migration. That is a
+supported shape: it gives you the bootstrap, the tracker, and the ingest route
+with no database at all, and counts page views and actions in the
+application's OTel metrics — see the
+[data model](data-model.md#without-a-database-the-metrics).
 
 ## 3. Set the secret
 

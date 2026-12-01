@@ -45,7 +45,6 @@
         "@putnami/analytics": "workspace:*",
         "@putnami/application": "workspace:*",
         "@putnami/cloud": "workspace:*",
-        "@putnami/database": "workspace:*",
         "@putnami/runtime": "workspace:*",
         "@putnami/ui": "workspace:*",
         "@putnami/utils": "workspace:*",

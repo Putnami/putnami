@@ -227,6 +227,52 @@ fact a late-arriving event could contradict:
 | session duration | `ended_at - started_at` |
 | engagement | `engagement_ms` |
 
+## Without a database: the metrics
+
+An application that composes no `sql()` gets the metrics sink instead of the
+tables. It stores nothing. Each accepted event adds to an OTel counter or
+histogram of `@putnami/application`, which leaves the process only when the
+application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
+`telemetry()`). See
+[ADR 0006](adr/0006-without-a-database-the-sink-counts-in-metrics.md).
+
+| Metric | Kind | Attributes |
+|---|---|---|
+| `analytics.page_views` | counter | `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class` |
+| `analytics.actions` | counter | `action`, `outcome` |
+| `analytics.page_view.render_ms` | histogram, milliseconds | `route` |
+| `analytics.page_view.engagement_s` | histogram, seconds | `route` |
+
+- `route` is the route pattern, never the path, with the sentinels of the
+  tables (`__unmatched__`, `__unknown__`).
+- `status_class` is `2xx` or `3xx` for a view the server recorded, and
+  `__none__` for a client navigation, which has no response. The server
+  records no row for an error page, so without a database an error page is not
+  counted.
+- A declared action counts with `outcome` `__none__`. A form submission counts
+  as action `__form_submit__`, a value no declared name can take, with outcome
+  `ok`, `validation_error` or `error`.
+- A missing value is `__none__`. A value outside its vocabulary is `other`, and
+  so is a new `route`, `utm_source` or `action` once an instance has seen
+  `maxPathKeysPerDay` distinct values of it that UTC day. The cap bounds each
+  attribute, not their combination.
+
+A view the server recorded counts once, at its row. The browser's sends of
+that view count nothing, except the send that carries its engagement time,
+which feeds the engagement histogram. A client navigation counts when that
+send arrives. The server's page-view ids carry an HMAC tag under
+`analytics.secret`, so any instance tells the two apart.
+
+Actions and client navigations count once per instance memory. The browser
+keeps a batch it handed to `sendBeacon` and sends it again at its next flush
+(see [Client API](client-api.md)): the instance that counted the first
+delivery counts nothing for the second, but another instance, or the same one
+after a restart, counts it again, and observes its engagement time again.
+
+No visitor id is derived: the daily hash is not computed, and identified mode
+mints no cookie. The metrics cannot give unique visitors, sessions, raw
+events, action properties or funnels: those need the tables.
+
 ## What a read side must do
 
 This package writes. It exposes no read API, and a dashboard built on these

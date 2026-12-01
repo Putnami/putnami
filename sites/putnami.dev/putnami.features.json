@@ -7,7 +7,7 @@
       "id": "putnami-dev/cookieless-audience-measurement",
       "type": "feature",
       "name": "Cookieless audience measurement",
-      "outcome": "The site knows which pages are read, which searches find nothing, and which platforms the CLI is downloaded for, without a cookie, a consent banner, or a third party — and a visitor can read exactly what is recorded on a page the footer links from",
+      "outcome": "The site knows which pages are read and how often each declared action happens, without a cookie, a consent banner, a third party, or a database — and a visitor can read exactly what is recorded on a page the footer links from",
       "owner": "putnami.dev",
       "target": "coded",
       "requirements": [
@@ -20,7 +20,8 @@
             "checks": [
               "every-tracked-action-is-declared",
               "the-notice-names-every-declared-action",
-              "the-notice-states-the-configured-retention"
+              "the-notice-states-that-only-counters-are-kept",
+              "the-site-declares-no-database"
             ]
           }
         }

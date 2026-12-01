@@ -46,8 +46,13 @@ export interface AnalyticsRuntime extends IdentityRuntime {
   knownRoutes: ReadonlySet<string>;
   /** The ingest path, already carrying the owning module's base path. */
   endpoint: string;
-  /** Where accepted rows go: Postgres, or the counting no-op sink. */
+  /** Where accepted rows go: Postgres, or the metrics sink. */
   sink: Sink;
+  /**
+   * Whether the sink keeps the visitor id. The metrics sink does not, so no
+   * visitor id is derived for it: no daily hash, no identified-mode cookie.
+   */
+  keepsVisitors: boolean;
   /**
    * The bounded queue every accepted row goes through.
    *
@@ -78,6 +83,8 @@ export interface RuntimeInput {
   knownRoutes: ReadonlySet<string>;
   endpoint: string;
   sink: Sink;
+  /** Whether the sink keeps the visitor id; defaults to true. */
+  keepsVisitors?: boolean;
   /** The shared dedup cache; a fresh one is built when absent. */
   dedup?: DedupCache;
   logger: Logger;
@@ -111,6 +118,7 @@ export function createRuntime(input: RuntimeInput): AnalyticsRuntime {
     knownRoutes: input.knownRoutes,
     endpoint: input.endpoint,
     sink: input.sink,
+    keepsVisitors: input.keepsVisitors ?? true,
     queue: createWriteQueue({
       sink: input.sink,
       capacity: input.config.queueCapacity,
@@ -120,8 +128,8 @@ export function createRuntime(input: RuntimeInput): AnalyticsRuntime {
       logger: input.logger,
     }),
     clientIp,
-    // One generator instance, two consumers: the visitor hash keys on it and
-    // the rate limiter buckets on it. Building a second one would let the two
+    // One generator instance, two consumers: the visitor hash keys on it, when
+    // the sink keeps visitors, and the rate limiter buckets on it. Building a second one would let the two
     // disagree about which hop is the client — the exact seam an attacker
     // would probe to rotate a rate-limit bucket.
     keyGenerator: (ctx) => clientIp(ctx as unknown as HttpRequestContext),

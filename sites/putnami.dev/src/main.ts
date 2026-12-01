@@ -12,7 +12,6 @@ import {
   staticFiles,
   trace,
 } from '@putnami/application';
-import { sql } from '@putnami/database';
 import { react } from '@putnami/web';
 import { siteEvents } from './analytics';
 import './config';
@@ -63,19 +62,11 @@ export const app = () => {
       .use(api())
       .use(audienceMeasurementFeature())
       .use(publicDocumentationFeature())
-      // Audience measurement, in the site's own database. `sql()` first:
-      // the four analytics tables are the plugin's own migration source, and
-      // `autoApply` stays off so a deploy applies them in its migrate job and a
-      // local run without Postgres still serves. The site is cookieless — a
-      // daily-rotating server-side hash, no banner, no third party, no egress.
-      //
-      // `datasource` is not decoration: it names the datasource the /healthz
-      // probe pings. Left out, the probe pings `default`, which this workload
-      // declares nowhere — so a production instance with its `analytics`
-      // database correctly provisioned would still report the database probe
-      // unhealthy, for a pool it never opens.
-      .use(sql({ datasource: 'analytics' }))
       .use(react())
+      // Audience measurement, with no database: the site composes no `sql()`,
+      // so the plugin counts page views and declared actions in the OTel
+      // metrics the application already exports, and stores nothing. The site
+      // is cookieless — no banner, no third party.
       .use(analytics({ events: siteEvents }))
       .use(openapi({ title: 'Putnami', version: '1.0.0', exposeRoute: false }))
       .use(searchIndex({ docsDir: '.gen/public/docs' }))

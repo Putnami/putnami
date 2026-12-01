@@ -2,8 +2,9 @@
 
 Cookieless web analytics for Putnami web applications: page views, declared
 actions, form outcomes, sessions and daily aggregates land in the
-application's own PostgreSQL. No third party, no default egress, no consent
-banner in the default mode.
+application's own PostgreSQL, or, without a database, are counted in its own
+OTel metrics. No third party, no default egress, no consent banner in the
+default mode.
 
 ## Methods
 
@@ -23,7 +24,7 @@ banner in the default mode.
 |---|---|---|
 | `mode` | `'cookieless'` | `cookieless` is a daily-rotating server-side hash and needs no banner; `identified` writes a first-party cookie and requires `consent` |
 | `datasource` / `schema` | `'analytics'` / inherited | Where the tables live; falls back to `default` when the datasource is declared nowhere |
-| `secret` | `session.cookieSecret` | The HMAC key of the visitor hash (sensitive) |
+| `secret` | `session.cookieSecret` | The HMAC key of the visitor hash and of the server's page-view ids (sensitive) |
 | `consent` | — | **Code only.** `(ctx) => boolean \| Promise<boolean>`; required in `identified` mode |
 | `events` | `{}` | **Code only.** The `declareEvents()` result |
 | `retentionRawDays` / `retentionAggregateDays` | `90` / `760` | Retention of raw rows and daily aggregates |
@@ -32,6 +33,20 @@ Every other option (`enabled`, `serverPageViews`, `respectGpc`, `respectDnt`,
 `countryHeader`, `trustedProxies`, rate limit, queue and flush bounds, cookie
 name and lifetime) lives in the `analytics` config section: see
 `doc/configuration.md`.
+
+## What each sink gives
+
+The database decides the sink; there is no option.
+
+| Composition | Sink | Gives | Cannot give |
+|---|---|---|---|
+| with `sql()` | four tables in the app's Postgres | raw events, every dimension, unique visitors, sessions, entry and exit, action properties | — |
+| without `sql()` | OTel metrics: `analytics.page_views`, `analytics.actions`, `analytics.page_view.render_ms`, `analytics.page_view.engagement_s` | page views by `route`, `referrer_type`, `utm_source`, `country`, `device_type`, `status_class`; actions by `action` and `outcome`; render and engagement time by `route` | unique visitors, sessions, raw events, action properties, funnels |
+
+Metric attribute values are bounded: a value outside its vocabulary, or a new
+`route`, `utm_source` or `action` past `maxPathKeysPerDay` that day, counts as
+`other`; a missing one is `__none__`. Labels and counting rules:
+`doc/data-model.md`, section "Without a database: the metrics".
 
 ## Canonical example
 
@@ -85,8 +100,15 @@ export function SignupButton() {
 ## Facts to rely on
 
 - Warmup fails without `analytics.secret` or `session.cookieSecret`, and in
-  `identified` mode without `consent`. Without `sql()` the plugin counts
-  events in metrics only and stores nothing; the application still serves.
+  `identified` mode without `consent`, with or without a database: the secret
+  also tags the server's page-view ids. Without `sql()` the plugin stores
+  nothing and counts in the metrics, which leave the process only when the
+  application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT` or
+  `telemetry()`); the application still serves.
+- Without `sql()` a page view the server recorded counts once, at its row. A
+  client navigation counts at the browser send that carries its engagement
+  time; it and an action count once per instance memory, so a beacon batch the
+  browser re-sends to another instance counts twice. No visitor id is derived.
 - `track()` takes the full `HttpRequestContext`: an `endpoint()` handler reads
   it with `useContext<HttpRequestContext>()`. It throws synchronously on an
   undeclared name and resolves on acceptance into the write queue, never on a
@@ -118,7 +140,8 @@ export function SignupButton() {
 [`typescript/web-analytics-collection`](putnami.features.json) feature. Its
 [specification](specs/web-analytics-collection.json),
 [identity decision](doc/adr/0001-cookieless-by-default.md),
-[sink decision](doc/adr/0002-app-owned-sink-and-daily-fold.md), and
+[sink decision](doc/adr/0002-app-owned-sink-and-daily-fold.md),
+[metrics-sink decision](doc/adr/0006-without-a-database-the-sink-counts-in-metrics.md), and
 [protocol-scope decision](doc/adr/0003-shared-protocol-typescript-only-runtime.md)
 are canonical. The wire contract itself belongs to
 `go.putnami.dev/protocol/analytics`; visualisation and any read API belong to

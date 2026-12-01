@@ -28,18 +28,19 @@ in its own `infra/runtime.json`, which this site does not do.
 The project package options set the Docker container port to 8080, which the
 runtime receives as `PORT`.
 
-The committed `infra/requirements.json` asks for one managed `postgres`
-database named `analytics` — the four tables `@putnami/analytics` contributes
-as its migration source. The platform applies the migration bundle before the
-new revision takes traffic, which is why `sql()` runs on its default
-`autoApply: false`.
+The committed `infra/requirements.json` asks for no database. The site
+composes no `sql()`, so `@putnami/analytics` counts its page views and actions
+in the OTel metrics the platform collects, and stores nothing. The `analytics`
+database the site wrote to before is no longer read or swept: delete it with
+the deploy that drops its requirement, so its rows do not outlive the
+retention the earlier notice promised.
 
 One value must exist in the control plane before the first deploy with
 collection on: **`analytics.secret`**, any string of 32 characters or more. It
 appears as a sensitive key of the published `schema/config.json`, so it is set
 where secrets are set, never in `conf/`. The plugin refuses to start without
-it — a visitor hash with no rotating key anonymises nothing — so a revision
-that cannot read it never takes traffic.
+it — it keys the server's page-view ids — so a revision that cannot read it
+never takes traffic.
 
 ## Where the published content comes from
 
@@ -294,11 +295,13 @@ closed with a 401.
 
 ## Audience measurement
 
-The site measures its own audience with `@putnami/analytics`: cookieless by
-default, stored in the site's own database, with no third party and no egress.
-`conf/.env.yaml` keeps it **off** everywhere and `conf/env.prod.yaml` (the `prod`
-environment the platform deploys to)
-turns it on, so `putnami serve` needs neither a Postgres nor a key.
+The site measures its own audience with `@putnami/analytics`: cookieless,
+with no third party and no database. It composes no `sql()`, so the plugin
+counts page views by route and declared actions by name in the OTel metrics
+the application exports (`analytics.page_views`, `analytics.actions`), and
+keeps no event. `conf/.env.yaml` keeps it **off** everywhere and
+`conf/env.prod.yaml` (the `prod` environment the platform deploys to) turns it
+on, so `putnami serve` needs no key.
 
 Every page here is `page().static()`, which is the case the package had listed
 as a non-goal: pre-rendered HTML is produced at build time, with no request, so

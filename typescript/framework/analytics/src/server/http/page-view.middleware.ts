@@ -13,7 +13,7 @@ import type { AnalyticsRuntime } from '../runtime';
 import { EVENT_FORM_SUBMIT, EVENT_PAGE_VIEW } from '../sanitize/vocabulary';
 import type { EventRow } from '../sink/fold';
 import { awaitFlush } from '../sink/queue';
-import { uuidv7 } from '../uuidv7';
+import { pageViewId, uuidv7 } from '../uuidv7';
 import { type AnalyticsBootstrap, buildBootstrap } from './bootstrap';
 import { injectTrackerTag } from './inject';
 import { baseRow, ROUTE_UNMATCHED } from './rows';
@@ -77,13 +77,16 @@ export function pageViewMiddleware(rt: AnalyticsRuntime): HttpMiddleware {
  * Mints the page-view id and publishes it to the browser, before the handler
  * renders anything.
  *
+ * The id carries the server's tag (`pageViewId`), so the metrics sink tells the
+ * browser's sends of this view from a client navigation on any instance.
+ *
  * `ctx.route` is the matched pattern, populated before the middleware chain
  * runs. Falling back to the raw path would let an attacker turn a 404 sweep
  * into an unbounded counter series, so an unmatched request folds under one
  * sentinel instead.
  */
 function openPageView(ctx: HttpRequestContext, rt: AnalyticsRuntime): PageViewStart {
-  const bootstrap = buildBootstrap(rt, uuidv7(), ctx.route ?? ROUTE_UNMATCHED);
+  const bootstrap = buildBootstrap(rt, pageViewId(rt.secret), ctx.route ?? ROUTE_UNMATCHED);
   const pv: PageViewStart = { eventId: bootstrap.pv, startedAt: rt.now().getTime(), bootstrap };
   mergeClientBootstrap(ctx, { analytics: bootstrap });
   if (rt.trackerUrl) {

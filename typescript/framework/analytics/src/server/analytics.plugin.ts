@@ -11,9 +11,10 @@ import { registerTrackerAsset } from './http/tracker-asset';
 import { type AnalyticsRuntime, createRuntime, setAnalyticsRuntime } from './runtime';
 import { createDedupCache } from './sink/dedup-cache';
 import { createMigrationSource, DEFAULT_SCHEMA, isAnalyticsSchema } from './sink/migrations';
-import { createNoopSink } from './sink/noop';
+import { createMetricsSink } from './sink/metrics';
 import type { WriteQueue } from './sink/queue';
 import { createSink, type Sink } from './sink/sink';
+import { isPageViewId } from './uuidv7';
 
 /**
  * `sql()` is a factory returning an object literal, not a class, so there is
@@ -32,6 +33,15 @@ interface Contribution {
   schema?: string;
 }
 
+/** What warmup resolved before the sink is picked. */
+interface ResolvedSinkInputs {
+  datasource: string;
+  /** The analytics secret; the metrics sink checks the server's page-view ids with it. */
+  secret: string;
+  logger: Logger;
+  dedup: ReturnType<typeof createDedupCache>;
+}
+
 /** Logged once when the application composes no database. */
 export const NO_SQL_WARNING = 'analytics: no sql() plugin — events are counted in metrics only and not stored';
 
@@ -46,7 +56,8 @@ export const NO_SQL_WARNING = 'analytics: no sql() plugin — events are counted
  *
  * It implements the migration contributor shape structurally, so `sql()` plus
  * the framework's Migrate phase create the tables. An application without a
- * database still composes: it gets a counting no-op sink and no migration.
+ * database still composes: it gets the metrics sink, which counts in the
+ * application's OTel metrics, and no migration.
  */
 export class AnalyticsPlugin implements Plugin {
   readonly name = '@putnami/analytics';
@@ -59,6 +70,9 @@ export class AnalyticsPlugin implements Plugin {
   private runtime: AnalyticsRuntime | undefined;
 
   private ticker: (() => void) | undefined;
+
+  /** Set at warmup when the metrics sink was picked: it keeps no visitor id. */
+  private countsInMetrics = false;
 
   constructor(private readonly options: AnalyticsOptions = {}) {}
 
@@ -142,6 +156,7 @@ export class AnalyticsPlugin implements Plugin {
     const httpPlugin = await owner.ensurePlugin(HttpPlugin);
     const trackerUrl = registerTrackerAsset(httpPlugin, config);
     const dedup = createDedupCache();
+    const sink = this.resolveSink(owner, config, { datasource, secret, logger, dedup });
     const runtime = createRuntime({
       config,
       secret,
@@ -153,7 +168,8 @@ export class AnalyticsPlugin implements Plugin {
       // A module base path moves the route; the bootstrap has to name the
       // moved one or the browser POSTs into a 404.
       endpoint: applyPrefix(INGEST_PATH, owner.getPath()),
-      sink: this.resolveSink(owner, config, datasource, logger, dedup),
+      sink,
+      keepsVisitors: !this.countsInMetrics,
       dedup,
       logger,
       consent: this.options.consent,
@@ -209,21 +225,21 @@ export class AnalyticsPlugin implements Plugin {
     }
   }
 
-  /** Picks the Postgres sink or the no-op one, and contributes accordingly. */
-  private resolveSink(
-    owner: Module,
-    config: AnalyticsConfigValues,
-    datasource: string,
-    logger: Logger,
-    dedup: ReturnType<typeof createDedupCache>,
-  ): Sink {
+  /** Picks the Postgres sink or the metrics one, and contributes accordingly. */
+  private resolveSink(owner: Module, config: AnalyticsConfigValues, resolved: ResolvedSinkInputs): Sink {
     if (this.options.__sink) {
       return this.options.__sink;
     }
+    const { datasource, secret, logger, dedup } = resolved;
     if (!hasSqlPlugin(owner)) {
       // Never throw: the measurement is optional, the application is not.
       logger.warn(NO_SQL_WARNING);
-      return createNoopSink();
+      this.countsInMetrics = true;
+      return createMetricsSink({
+        config,
+        isServerPageView: (eventId) => isPageViewId(eventId, secret),
+        now: () => new Date(),
+      });
     }
     const contribution: Contribution = { owner, datasource, config };
     this.contribution = contribution;

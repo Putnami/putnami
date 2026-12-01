@@ -80,6 +80,8 @@ describe('the analytics plugin without a database', () => {
     expect(response.status).toBe(202);
     expect(plugin.migrationSources()).toEqual([]);
     expect(analyticsRuntime().datasource).toBe('default');
+    // The metrics sink drops the visitor id, so none is derived.
+    expect(analyticsRuntime().keepsVisitors).toBe(false);
   });
 });
 
@@ -93,6 +95,7 @@ describe('the analytics plugin with a database', () => {
     const sources = plugin.migrationSources();
     expect(sources).toHaveLength(1);
     expect(sources[0]?.namespace).toBe(MIGRATION_NAMESPACE);
+    expect(analyticsRuntime().keepsVisitors).toBe(true);
   });
 
   it('puts the tables in the schema sql() declares for the resolved datasource', async () => {
