@@ -20,6 +20,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/layout"
+	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -390,23 +391,16 @@ func artifactDir(home string) string {
 	return filepath.Join(home, "artifacts")
 }
 
-// engineEnv is the engine child's environment: the outer environment with every
-// secret and role variable removed, then the run's own values added last so
-// they win. On a hosted run the two tokens live ONLY here, so /proc/<engine>/environ
-// holds them (procguard must then deny a repository process that read).
+// engineEnv is the engine child's environment: the outer environment with
+// what the machine that runs the test sets removed (machineEnv), then the
+// run's own values added last so they win. On a hosted run the two tokens
+// live ONLY here, so /proc/<engine>/environ holds them (procguard must then
+// deny a repository process that read).
 func engineEnv(wsRoot, home, tmp string, hosted bool) []string {
-	strip := []string{
-		runcredential.CacheTokenEnv, runcredential.CloudTokenEnv,
-		extensionproto.OfflineDependenciesEnv,
-		custodyRoleEnv, custodyReportEnv, custodyWorkspaceEnv, custodyCredentialFDEnv,
-		custodyCacheEnv, custodyTargetEnv, custodyArgsEnv, custodyHostsEnv,
-		custodyOrderEnv, custodyLedgerEnv, custodySetupEnv, custodyExecEnv,
-		custodyGateEnv, custodyProbeLogEnv, "HOME", "TMPDIR",
-	}
 	var env []string
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
-		if !slices.Contains(strip, key) {
+		if !machineEnv(key) {
 			env = append(env, entry)
 		}
 	}
@@ -415,10 +409,15 @@ func engineEnv(wsRoot, home, tmp string, hosted bool) []string {
 		custodyWorkspaceEnv+"="+wsRoot,
 		"HOME="+home,
 		"TMPDIR="+tmp,
+		"PUTNAMI_HOME="+filepath.Join(home, ".putnami"),
 		"PUTNAMI_STORE_DIR="+filepath.Join(home, "store"),
 		"PUTNAMI_ARTIFACT_DIR="+artifactDir(home),
 		"PUTNAMI_NO_AUTO_INSTALL=1",
 		"PUTNAMI_NO_RELAUNCH=1",
+		// No run reaches the machine process (CLI ADR 0116) nor sends usage
+		// telemetry, as clitest.Main sets for the test binary itself.
+		machineproc.Env+"=off",
+		clitest.TelemetryEndpointEnv+"="+clitest.RefusingEndpoint,
 		runcredential.CacheTokenEnv+"="+custodyCache,
 		runcredential.CloudTokenEnv+"="+custodyCloud,
 	)
@@ -426,6 +425,39 @@ func engineEnv(wsRoot, home, tmp string, hosted bool) []string {
 		env = append(env, custodyCredentialFDEnv+"=3")
 	}
 	return env
+}
+
+// machineCredentialEnv are the credentials a developer's machine, a cloud
+// session or a CI runner holds in its environment for a code host, a package
+// registry or a cloud provider.
+var machineCredentialEnv = []string{
+	"GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN", "NPM_TOKEN", "NODE_AUTH_TOKEN",
+	"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+	"CLOUDSDK_AUTH_ACCESS_TOKEN", "GOOGLE_APPLICATION_CREDENTIALS",
+}
+
+// machineEnv reports whether the outer variable key belongs to the machine
+// that runs the test, a signed-in session, an outer Putnami job or a CI
+// runner, and so never reaches the engine: every PUTNAMI_* variable
+// (PUTNAMI_HOME places its sign-in, and a session reporter it selects with
+// PUTNAMI_SESSION_REPORTER has a local run start a detached replay of this
+// binary, which runs the engine role and so its command again), a credential
+// (machineCredentialEnv, or a name that ends like one), npm configuration and
+// the git configuration the environment adds, the CI markers and GITHUB_*
+// variables that change a run's defaults, HOME and TMPDIR. A scenario that
+// needs one sets it as an extra.
+func machineEnv(key string) bool {
+	upper := strings.ToUpper(key)
+	for _, suffix := range []string{"_TOKEN", "_TOKEN_FILE", "_SECRET", "_SECRET_KEY", "_PASSWORD", "_API_KEY"} {
+		if strings.HasSuffix(upper, suffix) {
+			return true
+		}
+	}
+	return strings.HasPrefix(key, "PUTNAMI_") || strings.HasPrefix(key, "GITHUB_") ||
+		strings.HasPrefix(upper, "NPM_CONFIG_") ||
+		key == "GIT_CONFIG_COUNT" || strings.HasPrefix(key, "GIT_CONFIG_KEY_") || strings.HasPrefix(key, "GIT_CONFIG_VALUE_") ||
+		slices.Contains(machineCredentialEnv, key) || slices.Contains(machineproc.CIVariables, key) ||
+		key == "HOME" || key == "TMPDIR"
 }
 
 // TestHostileHookAndTaskFindNothingOnAHostedRun runs a hosted `build` whose

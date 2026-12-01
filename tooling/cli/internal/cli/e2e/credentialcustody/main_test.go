@@ -126,6 +126,15 @@ func TestMain(m *testing.M) {
 		fixtureproc.QuietRaceExit()
 		os.Exit(clitest.Main(m))
 	case "engine":
+		// The engine role takes its command from custodyArgsEnv, never from
+		// its arguments: a copy started with arguments is the engine
+		// re-executing itself (a detached replay, a relaunch) through a seam
+		// no role answers, and running the scenario's command again would
+		// corrupt what the test counts.
+		if len(os.Args) > 1 {
+			fmt.Fprintf(os.Stderr, "credentialcustody: the engine re-executed itself with %q, which no test role answers\n", os.Args[1:])
+			os.Exit(2)
+		}
 		os.Exit(runEngineRole())
 	case "provider":
 		os.Exit(runCacheProviderRole())
