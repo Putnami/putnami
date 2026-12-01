@@ -34,10 +34,13 @@ import (
 	registryproto "go.putnami.dev/protocol/registry"
 	"go.putnami.dev/sdk/extension/gittest"
 	"go.putnami.dev/tooling/cli/internal/cli"
+	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
+	"go.putnami.dev/tooling/cli/internal/template"
+	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // PortableTaskDeadlineMs is the budget of a fixture task that portable
@@ -183,10 +186,16 @@ func RunGateArgs(t *testing.T, wsRoot string, args ...string) (int, string) {
 
 // RunGateArgsContext is RunGateArgs with a caller-owned context, so a test can
 // interrupt the run the way the shipped binary's signal handler does.
+//
+// Each invocation starts from no process memo (ForgetProcessMemos), as the
+// shipped binary's run in its own process or in a machine worker does: what
+// an earlier invocation of the test process memoized, such as the directories
+// Git ignored before a run created them, is read from disk again.
 func RunGateArgsContext(t *testing.T, ctx context.Context, wsRoot string, args ...string) (int, string) {
 	t.Helper()
 	var code int
 	output := CaptureStdoutStderr(t, func() {
+		ForgetProcessMemos()
 		app, err := cli.NewApp()
 		if err != nil {
 			t.Fatalf("NewApp: %v", err)
@@ -195,6 +204,18 @@ func RunGateArgsContext(t *testing.T, ctx context.Context, wsRoot string, args .
 		code = app.Run(ctx, args)
 	})
 	return code, output
+}
+
+// ForgetProcessMemos drops what a CLI process memoizes for its life, as a
+// machine worker does before each run it serves (cmd/putnami): the test
+// process runs many invocations, and each must read what is on disk now, as
+// a new process does. RunGateArgs calls it; a test that calls App.Run itself
+// calls it before each invocation.
+func ForgetProcessMemos() {
+	workspace.ForgetProcessMemos()
+	extension.ForgetProcessMemos()
+	lifecycle.ForgetProcessMemos()
+	template.ForgetProcessMemos()
 }
 
 // InitGitRepo turns dir into a repository with one commit on main, so the

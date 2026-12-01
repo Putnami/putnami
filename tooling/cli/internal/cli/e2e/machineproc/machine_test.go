@@ -22,16 +22,12 @@ import (
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
-	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
 	"go.putnami.dev/tooling/cli/internal/engine"
-	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 	"go.putnami.dev/tooling/cli/internal/hometest"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 	"go.putnami.dev/tooling/cli/internal/store"
-	"go.putnami.dev/tooling/cli/internal/template"
-	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 func TestMain(m *testing.M) {
@@ -48,7 +44,7 @@ func TestMain(m *testing.M) {
 				if err != nil {
 					return cli.ExitError
 				}
-				forgetProcessMemos()
+				clitest.ForgetProcessMemos()
 				return app.Run(ctx, args)
 			}))
 		}
@@ -62,17 +58,6 @@ func TestMain(m *testing.M) {
 		os.Exit(writeTerminalSize(os.Args[2]))
 	}
 	os.Exit(clitest.Main(m))
-}
-
-// forgetProcessMemos drops what a CLI process memoizes for its life, as a
-// worker does before each run (cmd/putnami). The test process runs every
-// command meant to run in its own process, and forgets them before each, so
-// each starts with none, as a new process does.
-func forgetProcessMemos() {
-	workspace.ForgetProcessMemos()
-	extension.ForgetProcessMemos()
-	lifecycle.ForgetProcessMemos()
-	template.ForgetProcessMemos()
 }
 
 // taskResult is what the comparison holds equal for one task.
@@ -244,7 +229,6 @@ func TestARunThroughTheMachineProcessGivesTheSameKeysAndResults(t *testing.T) {
 	// Each command starts as a new process does, with no memo of an earlier
 	// one, whether it runs here or in the worker.
 	run := func() (int, string) {
-		forgetProcessMemos()
 		return clitest.RunGateArgs(t, root, args...)
 	}
 	worker := 0
@@ -638,7 +622,6 @@ func TestABeforeHookThatWritesTheWorktreeWithdrawsTheHeldRun(t *testing.T) {
 	local := func(step string) []string {
 		t.Helper()
 		t.Setenv(machineproc.Env, "off")
-		forgetProcessMemos()
 		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
 			t.Fatalf("%s: exit %d in its own process\n%s", step, code, out)
 		}
@@ -647,7 +630,6 @@ func TestABeforeHookThatWritesTheWorktreeWithdrawsTheHeldRun(t *testing.T) {
 	served := func(step string) ([]string, *machineproc.MemoryDecision) {
 		t.Helper()
 		t.Setenv(machineproc.Env, "on")
-		forgetProcessMemos()
 		if code, out := clitest.RunGateArgs(t, root, args...); code != 0 {
 			t.Fatalf("%s: exit %d through the worker\n%s", step, code, out)
 		}

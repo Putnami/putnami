@@ -165,9 +165,10 @@ var extensionCases = []extensionCase{
 		files:       goFiles,
 		setup:       [][]string{{"projects", "sync"}},
 		command:     []string{"lint,test,build", "--all", "--max-parallel", "1"},
-		cold:        "engine job 9 · cli 1 · git 13 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:        "engine git 9 | engine git config 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		settles:     true,
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		cold:    "engine job 9 · cli 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		settles: true,
 	},
 	{
 		name:        "typescript",
@@ -181,9 +182,10 @@ var extensionCases = []extensionCase{
 		files:      typescriptFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"lint,test,build", "--all", "--max-parallel", "1"},
-		cold:       "engine job 8 · control 1 · git 13 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 9 | engine git config 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		settles:    true,
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		cold:    "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		settles: true,
 	},
 	{
 		name:       "sdd",
@@ -221,8 +223,9 @@ var extensionCases = []extensionCase{
 		command:    []string{"client-generate", "--projects", "client", "--max-parallel", "1"},
 		framework:  true,
 		cold:       "engine job 1 · control 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		settles:    true,
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		plan:    "engine git 11 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		settles: true,
 	},
 	{
 		name:        "rust",
@@ -266,8 +269,9 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"build", "--all", "--max-parallel", "1"},
 		framework:  true,
-		cold:       "engine job 5 · control 1 · git 13 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 9 | engine git config 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		cold: "engine job 5 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan: "engine git 10 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 	},
 	{
 		name:       "cloud",
@@ -318,9 +322,10 @@ var extensionCases = []extensionCase{
 		files:      moonFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
-		cold:       "engine job 1 · git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:       "engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		settles:    true,
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		cold:    "engine job 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 11 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		settles: true,
 		// The graph check is planned, since the root holds the tool's files,
 		// and uncached by verdict (uncachedByVerdict).
 		everyRun: []string{"counts:validate~moon-graph-check"},
@@ -387,8 +392,9 @@ var extensionCases = []extensionCase{
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		// config 1: the witness of the Git answers the run keeps reads the
 		// configuration, which no other read of this run opens (ADR 0136).
-		cold:    "engine git 14 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine git 9 | engine git diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		// ls-files +1: a fresh process lists the directories Git ignores outside the record's held answers.
+		cold:    "engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 10 | engine git diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		settles: true,
 	},
 }
