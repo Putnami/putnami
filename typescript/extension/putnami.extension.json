@@ -529,6 +529,9 @@
               { "closureFiles": ["infra/requirements.json"] },
               { "contains": { "package.json": "\"@putnami/database\"" } }
             ]
+          },
+          "with": {
+            "gen": { "fromStep": "generate", "output": "gen" }
           }
         },
         {
@@ -1481,7 +1484,7 @@
       }
     },
     "build-emit": {
-      "description": "Write the emit manifest of the project's dependency closure, the project included: each TypeScript module keyed on the SHA-256 of the JavaScript Bun's transpiler emits for it, under the compiler options of the tsconfig that governs it, and every other file Git does not ignore, the closure's .gen trees included, on the SHA-256 of its bytes. A dependency member's test files, putnami.features.json, features, specs, decisions and Markdown are left out unless a module, a JSON file or a bunfig.toml the manifest holds or the workspace root's bunfig.toml names them in a string literal, or a tsconfig's paths does, the root's included, since no dependent's test reaches them otherwise; the project's own files all stay (ADR 0016, decision 5). A declaration file is left out: Bun never runs one, and so are each .gen tree's build stamp and the .gen paths its generate cedes to other tasks, which write them in no order this task waits for. Its key reads each closure member's own files, not the rest of the workspace. Every narrowing falls back to bytes: a module that does not transpile, whose tsconfig chain reaches a package or a config outside this key, or whose search for a tsconfig leaves its closure member below the workspace root, keys on its bytes, a closure in which a bunfig.toml preload or a Bun plugin can transform modules before Bun runs them keys every module on its bytes, and so does a project whose tests run under Vitest or Jest, the runner test-run resolves from the runner parameter or the project's package.json test script, since their transforms are not Bun's. test-run folds the manifest's digest instead of its dependencies' sources, so a type-only or comment-only change in a dependency reruns no dependent test of a Bun project (ADR 0016).",
+      "description": "Write the emit manifest of the project's dependency closure, the project included: each TypeScript module keyed on the SHA-256 of the JavaScript Bun's transpiler emits for it, under the compiler options of the tsconfig that governs it, and every other file Git does not ignore, the closure's .gen trees included, on the SHA-256 of its bytes. A dependency member's test files, putnami.features.json, features, specs, decisions and Markdown are left out unless a module, a JSON file or a bunfig.toml the manifest holds or the workspace root's bunfig.toml names them in a string literal, or a tsconfig's paths does, the root's included, since no dependent's test reaches them otherwise; the project's own files all stay (ADR 0016, decision 5). A declaration file is left out: Bun never runs one, and so are each .gen tree's build stamp and the .gen paths its generate cedes to other tasks, which write them in no order this task waits for. Its key reads each closure member's own files, not the rest of the workspace. Every narrowing falls back to bytes: a module that does not transpile, whose tsconfig chain reaches a package or a config outside this key, or whose search for a tsconfig leaves its closure member below the workspace root, keys on its bytes, a closure in which the project's own or the workspace's bunfig.toml preload, or a Bun plugin that a TypeScript module of the closure registers, can transform modules before Bun runs them keys every module on its bytes (a dependency's bunfig.toml is not read by Bun in this project's test run), and so does a project whose tests run under Vitest or Jest, the runner test-run resolves from the runner parameter or the project's package.json test script, since their transforms are not Bun's. test-run folds the manifest's digest instead of its dependencies' sources, so a type-only or comment-only change in a dependency reruns no dependent test of a Bun project (ADR 0016).",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -2506,7 +2509,7 @@
       }
     },
     "test-env-up": {
-      "description": "Provision the database test environment this project's tests run against, and write the resolved binding into the invocation-scoped sensitive artifact `test-run` reads. Extension-owned since an earlier migration — the CLI used to discover the datasources, run the container and inject the binding through a private env seam it then had to hide from its own cache key. Policy is unchanged: an externally supplied DATABASE_TEST_BINDINGS always wins, `--infra` (auto|require|skip) steers the mode with the CI default `require`, `--infra-down` stops every server it started and provisions nothing, and only a local `auto` run ever starts a server: a Docker container when a Docker daemon answers, the PostgreSQL installed on the machine otherwise. `--require-test-db` puts the require mode on the binding without changing what the run may start. NEVER FAILS: an environment that could not be provisioned is reported by the test run itself, which skips its live cases when no binding is present.",
+      "description": "Provision the database test environment this project's tests run against, and write the resolved binding into the invocation-scoped sensitive artifact `test-run` reads. Extension-owned since an earlier migration — the CLI used to discover the datasources, run the container and inject the binding through a private env seam it then had to hide from its own cache key. Policy is unchanged: an externally supplied DATABASE_TEST_BINDINGS always wins, `--infra` (auto|require|skip) steers the mode with the CI default `require`, `--infra-down` stops every server it started and provisions nothing, and only a local `auto` run ever starts a server: a Docker container when a Docker daemon answers, the PostgreSQL installed on the machine otherwise. `--require-test-db` puts the require mode on the binding without changing what the run may start. NEVER FAILS: an environment that could not be provisioned is reported by the test run itself, which skips its live cases when no binding is present. Its step waits for generate, which reconciles the committed infra/requirements.json the requirements input keys, and binds generate's declared gen output as an artifact, which the task does not read, so that edge folds what generate wrote and not generate's key, which moves with every source of the closure: a comment-only edit of a dependency no longer reruns the tests of a project that plans this step (ADR 0016, decision 6).",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -2516,6 +2519,7 @@
       "cache": false,
       "timeoutMs": 360000,
       "inputs": {
+        "gen": { "from": "task", "fold": "artifact" },
         "requirements": {
           "from": "closure",
           "files": [

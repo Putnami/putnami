@@ -171,6 +171,60 @@ func TestATransformingHookKeysEveryModuleOnItsBytes(t *testing.T) {
 	}
 }
 
+// Bun reads the bunfig.toml of the directory it starts in, the project's, and
+// not a dependency's: a dependency's preload never runs in the project's
+// tests, so it leaves the manifest in emit mode. A plugin such a preload would
+// register is a closure module, and still keys every module on its bytes.
+func TestADependencyPreloadKeepsTheEmitMode(t *testing.T) {
+	bun := requireBun(t)
+	ws, members := fixture(t)
+	writeFile(t, filepath.Join(ws, "lib", "bunfig.toml"), "[test]\npreload = [\"./test/setup.ts\"]\n")
+	writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "globalThis.ready = true;\n")
+	before := build(t, ws, members, bun)
+	if before.Mode != ModeEmit {
+		t.Fatalf("mode = %s (%q), want emit: no test of app runs lib's preload", before.Mode, before.Reason)
+	}
+	writeFile(t, filepath.Join(ws, "lib", "src", "shape.ts"), "export interface Shape { w: number; h: number; label?: string }\n")
+	if encoded(t, build(t, ws, members, bun)) != encoded(t, before) {
+		t.Fatal("a type-only change in lib moved the manifest beside lib's own preload")
+	}
+
+	writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "Bun.plugin({ name: 'x', setup() {} });\n")
+	if m := build(t, ws, members, bun); m.Mode != ModeBytes {
+		t.Fatalf("mode = %s, want bytes once lib's preload registers a plugin", m.Mode)
+	}
+}
+
+// TestBunRunsNoPreloadOfADependency holds the premise of
+// TestADependencyPreloadKeepsTheEmitMode against the Bun on this host: a test
+// run started in a project's directory runs neither the preload of a sibling
+// dependency it imports nor that of a dependency whose directory holds the
+// project.
+func TestBunRunsNoPreloadOfADependency(t *testing.T) {
+	bun := requireBun(t)
+	layouts := map[string]struct{ dep, app, importPath string }{
+		"a sibling dependency":             {dep: "dep", app: "app", importPath: "../../dep/index.ts"},
+		"a dependency holding the project": {dep: "dep", app: "dep/app", importPath: "../../index.ts"},
+	}
+	for name, layout := range layouts {
+		t.Run(name, func(t *testing.T) {
+			ws := t.TempDir()
+			dep, app := filepath.Join(ws, layout.dep), filepath.Join(ws, layout.app)
+			writeFile(t, filepath.Join(dep, "bunfig.toml"), "[test]\npreload = [\"./setup.ts\"]\n")
+			writeFile(t, filepath.Join(dep, "setup.ts"), "(globalThis as any).dependencyPreload = true;\n")
+			writeFile(t, filepath.Join(dep, "index.ts"), "export const x = 1;\n")
+			writeFile(t, filepath.Join(app, "test", "a.test.ts"), "import { expect, test } from 'bun:test';\n"+
+				"import { x } from '"+layout.importPath+"';\n"+
+				"test('preload', () => { expect(x).toBe(1); expect((globalThis as any).dependencyPreload).toBeUndefined(); });\n")
+			cmd := exec.Command(bun, "test")
+			cmd.Dir = app
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("bun test in %s ran the preload of %s, or failed: %v\n%s", layout.app, layout.dep, err, out)
+			}
+		})
+	}
+}
+
 func TestAnUnreadableConfigChainKeysItsModulesOnTheirBytes(t *testing.T) {
 	bun := requireBun(t)
 	ws, members := fixture(t)

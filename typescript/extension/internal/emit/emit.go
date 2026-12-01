@@ -201,7 +201,12 @@ func Build(opts Options) (Manifest, error) {
 			file.data = data
 			files = append(files, file)
 			if manifest.Mode == ModeEmit {
-				if path.Base(rel) == "bunfig.toml" && preloadPattern.Match(data) {
+				// Bun reads the bunfig.toml of the directory it starts in, the
+				// project's, and no other: a dependency's preload never runs in
+				// this project's tests (ADR 0016, decision 2). A plugin it would
+				// register from a TypeScript module is still found below, in any
+				// closure member.
+				if own && path.Base(rel) == "bunfig.toml" && preloadPattern.Match(data) {
 					manifest.Mode, manifest.Reason = ModeBytes, member.Path+"/"+rel+" declares a preload"
 				}
 				if loader := Loader(rel); loader != "" && pluginPattern.Match(data) {

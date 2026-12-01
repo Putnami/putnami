@@ -60,12 +60,24 @@ JavaScript.
      closure member below the workspace root. The key does not read whether a
      directory between the member and the root holds one, so adding one there
      would change what Bun emits without moving the key.
-   - When a `bunfig.toml` of the workspace or of a closure member declares a
-     `preload`, every module of the manifest is keyed on its bytes. The same
+   - When a `bunfig.toml` of the workspace or of the project itself declares
+     a `preload`, every module of the manifest is keyed on its bytes. The same
      applies when a closure module names `Bun.plugin` or imports `plugin` from
      `bun`. In each case, code can transform modules before Bun runs them, so
      what runs is no longer only what the transpiler emits. The manifest
      records the mode and the reason.
+   - A dependency's `bunfig.toml` does not count: Bun reads the `bunfig.toml`
+     of the directory it starts in, the project's, and no other. With the
+     pinned Bun 1.4.5, a test run in one directory does not run the `preload`
+     of a sibling directory whose module it imports, nor that of its parent.
+     Until 2026-12-01 a dependency's preload counted too: the one of
+     `@putnami/ui`, a test setup, keyed every module of
+     `typescript/doc-examples` and `putnami.dev` on its bytes, so a comment in
+     `@putnami/runtime` reran their tests (42 s and 11 s on a 4 vCPU machine).
+     A plugin that such a preload registers from a TypeScript module of the
+     closure still keys the manifest on bytes. The workspace root's
+     `bunfig.toml` still counts, although Bun did not read it either: a
+     conservative fallback, since no test here needs the narrowing.
    - So is every module of a project whose tests run under Vitest or Jest:
      their transforms (ts-jest with its type diagnostics, Babel, Vite plugins)
      are not Bun's, and may read what Bun strips. `build-emit` resolves the
@@ -148,6 +160,19 @@ JavaScript.
      N -- no --> X["left out"]
      H -. "its literals name more files" .-> N
    ```
+
+6. **The test environment relays what `generate` wrote, not its key.**
+   `test-env-up` is keyless, and `test-run` folds what reaches it (CLI
+   ADR 0043 and 0097). Its step waited for `generate` and so relayed
+   `generate`'s key, which folds `^generate` and reads every source of the
+   closure: a comment-only edit in `@putnami/runtime` reran the tests of every
+   project that plans the step (`@putnami/database`, `@putnami/analytics`,
+   `typescript/doc-examples`, `typescript/bench/dx`, `putnami.dev`), whatever
+   the emit manifest said. The step now binds `generate`'s declared `gen`
+   output as an artifact, as Go's step binds `describe`'s (go/extension
+   ADR 0017). It still waits for `generate`, which reconciles the committed
+   `infra/requirements.json`, and its task keys those files through its own
+   `requirements` closure input when it starts.
 
 ## Consequences
 
