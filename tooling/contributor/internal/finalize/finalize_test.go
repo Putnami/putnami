@@ -27,6 +27,9 @@ type finalizerGit struct {
 	pushes, seeds             int
 	pushHook                  func()
 	pushErr                   error
+	// notIgnored makes git track .putnami/, as a workspace that does not
+	// ignore it.
+	notIgnored bool
 }
 
 func (g *finalizerGit) Branch() (string, error)                        { return g.branch, nil }
@@ -53,6 +56,7 @@ func (g *finalizerGit) Push(context.Context, string) error {
 	return g.pushErr
 }
 func (g *finalizerGit) Fingerprint() (string, error) { return g.fingerprint, nil }
+func (g *finalizerGit) Ignored(string) (bool, error) { return !g.notIgnored, nil }
 
 type finalizerProvider struct {
 	proposal                                   collab.Proposal
@@ -673,11 +677,6 @@ func TestHostedParentRequiresNativeWorkflowEligibilityAndStatus(t *testing.T) {
 	opts.TaskSource, opts.TaskID = provider.task.Ref.Source, provider.task.Ref.ID
 	provider.checks = collab.Checks{State: collab.ChecksStatePassing, Commit: git.head,
 		Items: []collab.Check{{Name: "Putnami CI", State: collab.CheckStatePassing}}}
-	opts.WorkflowFile = ""
-	if _, err := f.Run(context.Background(), opts); err == nil || git.pushes != 0 {
-		t.Fatalf("hosted parent without workflow reached a write: %v", err)
-	}
-	opts.WorkflowFile = ".context/workflow.json"
 	if _, err := f.Run(context.Background(), opts); err == nil || git.pushes != 0 {
 		t.Fatalf("missing native workflow verifier reached a write: %v", err)
 	}
@@ -805,52 +804,6 @@ func TestHostedPartialWithoutAnEligibleUnitPublishesWithoutAReceipt(t *testing.T
 	git.pushes = 0
 	if _, err := f.Run(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "cannot complete the parent: workflow outcome is incomplete; complete the workflow, or publish one unit with --partial-delivery") || git.pushes != 0 {
 		t.Fatalf("normal delivery without an eligible unit reached a write: %v", err)
-	}
-}
-
-func TestHostedFeaturelessPartialUsesHostedChecksWithoutWorkflow(t *testing.T) {
-	spectest.Proves(t, "tooling/contributor-executable", "squash-ready-publication", "a-featureless-partial-needs-no-workflow")
-	f, git, provider, opts := finalizerFixture(t)
-	opts.Gate, opts.VerificationFile = "ci", ""
-	opts.TaskSource, opts.TaskID, opts.PartialDelivery = provider.task.Ref.Source, provider.task.Ref.ID, true
-	git.paths = []string{"protocols/infra/schema.go"}
-	provider.checks = collab.Checks{Commit: git.head,
-		Items: []collab.Check{{Name: "Putnami CI", State: collab.CheckStatePassing}}}
-	refused := func(want string) {
-		t.Helper()
-		if _, err := f.Run(context.Background(), opts); err == nil || !strings.Contains(err.Error(), want) || git.pushes != 0 || provider.upserts != 0 {
-			t.Fatalf("want refusal %q before a write, got %v (pushes=%d upserts=%d)", want, err, git.pushes, provider.upserts)
-		}
-	}
-	refused("native project ownership unavailable")
-	var ownership Ownership
-	var ownershipErr error
-	f.Owners = func(_ context.Context, base string, paths []string) (Ownership, error) {
-		if base != git.baseSHA || !slices.Equal(paths, git.paths) {
-			t.Fatalf("owners asked for %s %v", base, paths)
-		}
-		return ownership, ownershipErr
-	}
-	ownership.Projects = []string{"/tooling/cli"}
-	refused("projects without featureAuthority.none or with authored features: /tooling/cli")
-	ownership = Ownership{Unowned: []string{"README.md"}}
-	refused("paths no project owns: README.md")
-	ownership, ownershipErr = Ownership{}, errors.New("ownership failed")
-	refused("ownership failed")
-	ownershipErr, git.paths = nil, nil
-	refused("has no changed path")
-	git.paths = []string{"protocols/infra/schema.go"}
-	opts.PartialDelivery = false
-	refused("--gate ci with a parent task requires --workflow-file")
-	opts.PartialDelivery = true
-	result, err := f.Run(context.Background(), opts)
-	if err != nil || git.pushes != 1 || provider.transitions != 0 || result.State != collab.ProposalStateOpen ||
-		result.Gate != "hosted checks passed on "+git.head || result.WorkflowSHA256 != "" || len(result.ReadyUnits) != 0 ||
-		result.HostedWorkflowReceipt != nil {
-		t.Fatalf("featureless partial was not published on hosted checks: result=%+v err=%v", result, err)
-	}
-	if !strings.Contains(provider.proposal.Body, "Refs https://github.com/acme/app/issues/42") || strings.Contains(provider.proposal.Body, "Closes ") {
-		t.Fatalf("featureless partial lost its non-closing task reference: %s", provider.proposal.Body)
 	}
 }
 

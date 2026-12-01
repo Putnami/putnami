@@ -140,6 +140,10 @@ type sessionCache struct {
 	// Stage is the loop stage `agent stage` recorded last; every sync
 	// carries it.
 	Stage collab.LoopStage `json:"stage,omitempty"`
+	// Stages are the loop stages `agent stage` recorded, oldest first, at
+	// most stageMarksMax: change finalize writes them in the delivery record
+	// of a hosted gate.
+	Stages []StageMark `json:"stages,omitempty"`
 	// Usage is the token usage read from the session's transcripts; every
 	// sync carries its totals.
 	Usage *usageState `json:"usage,omitempty"`

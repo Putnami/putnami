@@ -12,8 +12,9 @@ tree. Only exit 0 produces `Putnami verified` at stage `ready`. Keep a
 missing or blocked state explicit; never hide non-applicability behind an
 empty array.
 
-A workflow record is optional on a local dossier, and required to name a task
-with the hosted gate ([workflow contract](workflow.md)). Before relying on it,
+A workflow record is optional on a local dossier and with the hosted gate
+([workflow contract](workflow.md)): without one, the hosted gate writes its
+own delivery record. Before relying on it,
 confirm `"$PUTNAMI_CLI" change verify --help` advertises `--workflow`: an
 older verifier ignores unknown dossier members, so its exit 0 alone validates
 no workflow.
@@ -26,29 +27,38 @@ exists; never invent a task to use it.
 
 - Local ready: `--verification-file <dossier.json>`. It needs a clean
   committed tree and rechecks the dossier and its gate.
-- Hosted ready, when check selected it: `--gate ci`, plus `--workflow-file`
-  when it names a task, unless a partial delivery changes only paths of
-  projects that declare `featureAuthority.none` and author no feature. The
-  command pushes, marks the proposal ready, waits for the named checks on the
-  pushed commit, and returns it to draft when one fails. It can wait up to
+- Hosted ready, when check selected it: `--gate ci`, with the task pair and
+  no `--workflow-file`. The command writes the delivery record itself,
+  `.putnami/<task>/hosted-delivery-<head>.json`, from the stages this session
+  recorded with `agent stage`: each stage the session entered is `recorded`,
+  and the final gate and the merge are `owed` to the hosted checks, the merge
+  queue or auto-merge, never `passed`. Never write a receipt by hand. Run
+  `agent stage` at each stage, so the record holds them. The command then
+  pushes, marks the proposal ready, waits for the named checks on the pushed
+  commit, and returns it to draft when one fails. It can wait up to
   `verification.ciGate.timeoutMinutes`: run it in the background where the
-  host bounds a command's duration; invoking it again keeps waiting. Toward a base
-  the policy's `verification.ciGate.mergeQueue` lists, it waits for no check:
-  the merge queue is the gate, and the end report names it. The queue
-  promotes no unit: each unit stays at `candidate` with its local proof, and
-  the merged proposal is its next record.
-- Hosted ready that completes a task: the hosted checks never stand for the
-  workflow's native proof. After the last commit, run one `--projects` gate on
-  the committed tree, over the projects of the current requirements' specs.
-  Its `spec-verification.json` must show each current requirement
-  `verified`. Set the workflow's `proof` to that session,
+  host bounds a command's duration; invoking it again keeps waiting. Toward a
+  base the policy's `verification.ciGate.mergeQueue` lists, it waits for no
+  check: the merge queue is the gate, and the end report names it. A complete
+  delivery keeps its closing task reference, so its merge closes the task.
+  The end report gives the record's path, what it says was recorded, and
+  what is owed.
+- Hosted ready with a workflow record, to advance units with receipts:
+  `--workflow-file`. The hosted checks never stand for the workflow's native
+  proof. After the last commit, run one `--projects` gate on the committed
+  tree, over the projects of the current requirements' specs. Its
+  `spec-verification.json` must show each current requirement `verified`.
+  Set the workflow's `proof` to that session,
   `.putnami/sessions/<id>/session.json`, and its sibling
   `spec-verification.json`, and set each current unit to `candidate`. The end
   report names this gate as one that followed no edit. Without that proof,
-  publish the unit with `--partial-delivery`. A change that carries no
-  feature requirement, such as an ADR with a `decisions/<id>.json` file, needs no such
-  gate: its workflow names no source, its unit lists no requirement and sits
-  at `candidate`, and the hosted checks complete it and close the task.
+  publish the unit with `--partial-delivery`, or drop the workflow record. A
+  change that carries no feature requirement, such as an ADR with a
+  `decisions/<id>.json` file, needs no such gate: its workflow names no
+  source, its unit lists no requirement and sits at `candidate`, and the
+  hosted checks complete it and close the task. Toward a merge-queue base,
+  the queue promotes no unit: each unit stays at `candidate` with its local
+  proof, and the merged proposal is its next record.
 - A web change: `--screenshots <manifest>` for each web project whose pages
   it touches, the manifest prove wrote on the head being published, or
   `--waive-screenshots <reason>` when the owner waived them. A ready

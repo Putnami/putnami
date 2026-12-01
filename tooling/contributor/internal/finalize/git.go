@@ -32,6 +32,9 @@ type Git interface {
 	Seed(context.Context, string) error
 	Push(context.Context, string) error
 	Fingerprint() (string, error)
+	// Ignored reports whether git ignores the workspace-relative path, so a
+	// file written there leaves the tree clean.
+	Ignored(path string) (bool, error)
 }
 
 type CommitMessage struct {
@@ -46,7 +49,7 @@ func (g NativeGit) run(args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("missing read-only git operation")
 	}
 	switch args[0] {
-	case "branch", "rev-parse", "check-ref-format", "merge-base", "status", "diff", "rev-list", "log", "diff-tree":
+	case "branch", "rev-parse", "check-ref-format", "merge-base", "status", "diff", "rev-list", "log", "diff-tree", "check-ignore":
 	default:
 		return nil, fmt.Errorf("unsupported read-only git operation %q", args[0])
 	}
@@ -109,7 +112,16 @@ func (g NativeGit) one(args ...string) (string, error) {
 	return strings.TrimSpace(string(answer)), err
 }
 func (g NativeGit) Branch() (string, error) { return g.one("branch", "--show-current") }
-func (g NativeGit) Head() (string, error)   { return g.one("rev-parse", "HEAD") }
+
+// Ignored asks git check-ignore, which exits 1 for a path git does not ignore.
+func (g NativeGit) Ignored(path string) (bool, error) {
+	_, err := g.run("check-ignore", "-q", "--", path)
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return err == nil, err
+}
+func (g NativeGit) Head() (string, error) { return g.one("rev-parse", "HEAD") }
 func (g NativeGit) BaseRef(base string) (string, error) {
 	if base == "" || strings.HasPrefix(base, "-") || strings.ContainsAny(base, " \t\n\r") {
 		return "", fmt.Errorf("invalid base branch %q", base)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,7 +15,6 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/protocol/screenshots"
 
-	"go.putnami.dev/tooling/contributor/internal/host"
 	"go.putnami.dev/tooling/contributor/internal/screens"
 )
 
@@ -328,14 +328,16 @@ func TestHostScreensReadsTheInventoriesOfTheOwningProjects(t *testing.T) {
 		"lib/src/x.ts":                   {{ID: "@acme/lib", Path: "lib"}},
 		"apps/tasks/features/tasks.json": {{ID: "@acme/tasks", Path: "apps/tasks"}},
 	}, nil)
-	t.Setenv(wire.SocketEnv, h.socket)
-	t.Setenv(wire.TokenEnv, h.token)
-	channel := host.Take("")
-	defer func() { _ = channel.Close() }()
+	channel := h.channel(t)
 	touched, err := HostScreens(filepath.Join(repo, "ws"), channel.Owners)(context.Background(), base, head,
 		[]string{"ws/apps/web/src/app/page.tsx", "ws/lib/src/x.ts", "other/README.md"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The host names the owners of the workspace's paths, and is not asked
+	// about a path outside the workspace.
+	if calls := h.calls(); len(calls) != 1 || !slices.Equal(calls[0], []string{"apps/web/src/app/page.tsx", "lib/src/x.ts"}) {
+		t.Fatalf("the host was asked %v", calls)
 	}
 	if len(touched) != 1 || touched[0].Project != "apps/web" || len(touched[0].Pages) != 1 || touched[0].Pages[0].Route != "/" ||
 		!touched[0].Pages[0].Before || !touched[0].Pages[0].After {
@@ -374,4 +376,5 @@ func TestHostScreensReadsTheInventoriesOfTheOwningProjects(t *testing.T) {
 		t.Fatalf("a requirement change touched %+v", touched)
 	}
 	spectest.Proves(t, screensFeature, "touched-pages", "a-page-proving-a-touched-requirement-is-touched")
+	spectest.Proves(t, "tooling/contributor-executable", "change-finalize-parity", "ownership-comes-from-the-host-channel")
 }

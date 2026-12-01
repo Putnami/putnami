@@ -40,6 +40,7 @@
     "tooling/contributor-executable#change-language-parity",
     "tooling/contributor-executable#change-page-link",
     "tooling/contributor-executable#change-verify-parity",
+    "tooling/contributor-executable#hosted-delivery-record",
     "tooling/contributor-executable#local-evidence-verification",
     "tooling/contributor-executable#merge-queue-gate",
     "tooling/contributor-executable#native-workflow-validation",

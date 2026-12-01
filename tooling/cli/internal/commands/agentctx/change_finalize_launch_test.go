@@ -76,9 +76,12 @@ func TestChangeFinalizeMatchesProposalsFinalize(t *testing.T) {
 		{name: "a hosted partial delivery of a featureless project", change: "lib/source.txt",
 			args: append(publish[:len(publish):len(publish)], "--gate", "ci", "--partial-delivery"),
 			exit: 1, message: "hosted checks unsupported; proposal returned to draft", pushed: true},
+		// Since contributor ADR 0019, a hosted partial delivery without a
+		// workflow writes its delivery record whatever project it changes, so
+		// this golden no longer is the core's: it was edited to the new outcome.
 		{name: "a hosted partial delivery of a feature-authoring project", change: "app/source.txt",
 			args: append(publish[:len(publish):len(publish)], "--gate", "ci", "--partial-delivery"),
-			exit: 1, message: "--gate ci with a parent task requires --workflow-file; projects without featureAuthority.none or with authored features: /app"},
+			exit: 1, message: "hosted checks unsupported; proposal returned to draft", pushed: true},
 		{name: "a usage error", change: "lib/source.txt", args: append(publish[:len(publish):len(publish)], "--gate", "local"),
 			exit: 2, message: "--gate accepts only ci; local proof uses --verification-file"},
 		{name: "an undeclared flag", change: "lib/source.txt", args: append(publish[:len(publish):len(publish)], "--squash"),

@@ -9,6 +9,7 @@ no local gate:
 ```bash
 putnami change finalize --base main --branch topic --title "feat: add the parser" --body-file .context/body.md --draft
 putnami change finalize --base main --branch topic --title "feat: add the parser" --body-file .context/body.md --verification-file .context/dossier.json
+putnami change finalize --base main --branch topic --title "feat: add the parser" --body-file .context/body.md --task-source <source> --task-id <id> --gate ci
 putnami change finalize --base main --branch topic --title "feat: add the parser" --body-file .context/body.md --task-source <source> --task-id <id> --gate ci --workflow-file .context/workflow.json
 putnami change finalize --base main --branch topic --title "feat: add the parser" --body-file .context/body.md --task-source <source> --task-id <id> --partial-delivery --gate ci
 ```
@@ -129,11 +130,55 @@ refers to the task without closing it, and the task keeps its state. The
 title, the body and every nonempty branch commit must hold no closing
 directive.
 
-`--gate ci` with a task needs `--workflow-file <workflow.json>`, an immutable
-workflow record. The hosted checks never stand for a unit's native proof, and
-neither does a merge queue: a queue gate promotes no unit and writes no
-receipt, and a complete delivery still needs a record that the native
-verifier finds complete once ready.
+### The delivery record
+
+`--gate ci` with a task and no `--workflow-file` writes a delivery record
+itself, so no one writes a receipt by hand. Before any push or provider
+write, the command writes `.putnami/<task>/hosted-delivery-<head>.json`, where
+`<head>` is the first 12 characters of the published head. Git must ignore
+that path, as a Putnami workspace ignores `.putnami/`; otherwise the command
+stops before any write, since the file would dirty the tree. The record
+holds:
+
+- the task, whether the delivery is `complete` or `partial`, and the task
+  reference line the body carries;
+- the base, branch, head and tree fingerprint it describes;
+- the agent session that runs the command, found as `putnami agent stage`
+  finds it, and each of the eight loop stages as `recorded`, with the time
+  the session first entered it, or `not-recorded`. Without a session, it
+  says why in `sessionUnavailable` and records no stage;
+- what is `owed`: the `final-gate`, to the hosted checks on the head and
+  the checks `verification.ciGate.checks` names, or to the base's merge queue,
+  and the `merge`, to auto-merge with `publication.autoMerge`, through the
+  merge queue or the repository's merge rules.
+
+A run again on the same candidate keeps the record it wrote first, so its
+verification comment stays the same. The record never says a stage passed: a recorded stage is one the session
+entered, and an owed step is settled by the hosted checks, then the merge.
+The command then publishes as with any hosted gate. A failing hosted check
+returns the proposal to draft and fails the run, before the verification
+comment, the task's transition and the auto-merge request. Passing checks,
+or a merge queue, let a complete delivery keep `publication.taskReference`
+(such as `Closes {url}`), move the task to `states.delivered` and turn
+auto-merge on, so the merge closes the task. A partial delivery keeps its
+non-closing reference and leaves the task alone. The verification comment
+gains a `delivery record` line with the stages recorded and the steps owed;
+the text output adds `DELIVERY_RECORD=<path>`, and the result document
+`deliveryRecord` (`path` and `sha256`).
+
+The native proof of the change's requirements is then owed too, to the hosted
+checks the policy names. The command knows them only by name: name checks
+that run the workspace's gate, as Putnami CI runs `lint,test,build,validate`,
+whose spec verification fails the check when an enforced requirement is not
+verified.
+
+### A workflow record
+
+`--workflow-file <workflow.json>` passes an immutable workflow record instead,
+to advance its units with receipts. The hosted checks never stand for a
+unit's native proof, and neither does a merge queue: a queue gate promotes no
+unit and writes no receipt, and a complete delivery needs a record that the
+native verifier finds complete once ready.
 
 Without `--partial-delivery`, the command publishes only when that record
 makes the outcome eligible. Each current unit must be at `candidate`, or at a
@@ -150,14 +195,9 @@ receipt. When no unit is eligible, for example a unit still at `building`, the
 proposal still publishes with the non-closing task reference, with no ready
 unit and no receipt.
 
-A partial delivery needs no workflow record when every changed path belongs to
-projects that declare `featureAuthority.none` and author no feature, both on
-the branch and at the base. The hosted checks on its head are then its
-evidence. putnami names the projects that own each changed path, with the
-rules its impact analysis uses.
-
-A complete delivery of a change that carries no feature requirement, such as
-an ADR with a `decisions/<id>.json` file, passes a workflow record that names no source and
+With a workflow record, a complete delivery of a change that carries no
+feature requirement, such as an ADR with a `decisions/<id>.json` file, passes
+a workflow record that names no source and
 one unit with no requirement, at `candidate`. The hosted checks complete that
 unit, and the command closes the task. A change whose files no project owns,
 such as one that touches only `putnami.workspace.json` and `AGENTS.md`, scopes
@@ -270,7 +310,7 @@ sent the request, it adds `AUTO_MERGE=squash` when auto-merge is on, or
 prints the result document on one line instead: the proposal reference and
 URL, the change page (`changeUrl`) when the provider answers one, the head commit, the proposal state, the gate, whether the labels and
 assignees read back, `screenshots` for a ready publication, `screenshotsUpload` when it accepted a manifest, for a hosted workflow, its digest, ready units and
-receipt, `autoMerge` (`method`, `enabled` and the `refusal`) when the run
+receipt, `deliveryRecord` when the run wrote one, `autoMerge` (`method`, `enabled` and the `refusal`) when the run
 sent the request, and `stripped` (`field`, `line`, `kind` and `text` of each
 removed line) when the body lost a line. For a proposal already merged, the state is `merged`, the text output
 adds `PROPOSAL_STATE=merged`, and stderr says that nothing was published.

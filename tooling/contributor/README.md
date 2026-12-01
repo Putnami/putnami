@@ -200,7 +200,10 @@ repository, says why in `hook.log` once, until the reason changes, so
 same reason.
 `putnami agent stage <talk|declare|show|code|check|prove|validate|merge>`
 records the loop stage of the current session and syncs it when the session
-reports to a mission; every later sync carries it. Once it read the
+reports to a mission; every later sync carries it. It also keeps the stages
+the session entered, with when, which `change finalize --gate ci` writes in
+its delivery record
+([ADR 0019](doc/adr/0019-the-hosted-gate-writes-its-delivery-record.md)). Once it read the
 transcript, it also prints the tokens the session spent so far. When it
 finds no session, it exits 1 and says why: the workspace binds no
 `missions` provider or does not opt into this extension's agent content, so it
@@ -311,10 +314,12 @@ states what works before publication and which CLI reads the content. The two
 superseded artifacts are deleted, and no CLI from this release on installs them
 ([CLI ADR 0047](../cli/doc/adr/0047-extension-owned-agent-content.md)).
 
-Hosted finalization naming a parent requires `--workflow-file` and native
-completion eligibility before publication, except a partial delivery. A partial
-delivery whose changed paths all belong to projects that declare
-`featureAuthority.none` and author no feature needs no workflow. A change
+Hosted finalization naming a parent without `--workflow-file` writes its own
+delivery record: the stages the session recorded, and the final gate and the
+merge owed to the hosted checks, the merge queue or auto-merge, never passed.
+A complete delivery keeps its closing task reference and closes the task at
+merge. With `--workflow-file`, it needs native completion eligibility before
+publication, except a partial delivery. A change
 whose files no project owns, such as a root-only change, scopes its workflow
 unit to the workspace root, `{id: "/", manifest}` of `putnami.workspace.json`.
 A partial delivery whose workflow has no unit with passing native checks still publishes,

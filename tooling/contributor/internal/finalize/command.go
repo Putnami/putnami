@@ -38,10 +38,19 @@ type Command struct {
 	Stdout      io.Writer
 	Stderr      io.Writer
 
-	// Git, Wait and Now exist for tests: production leaves them nil.
-	Git  Git
-	Wait func(context.Context, time.Duration) error
-	Now  func() time.Time
+	// Git, Wait, Now and Stages exist for tests: production leaves them
+	// nil, and Stages then reads the agent session store.
+	Git    Git
+	Wait   func(context.Context, time.Duration) error
+	Now    func() time.Time
+	Stages SessionStages
+}
+
+func (c Command) stages() SessionStages {
+	if c.Stages != nil {
+		return c.Stages
+	}
+	return AgentSessionStages(c.Root)
 }
 
 // Run runs the command with args, the flags after `change finalize`, and
@@ -70,7 +79,7 @@ func (c Command) Run(ctx context.Context, args []string) int {
 	owners := onceOwners(c.Host.Owners)
 	f := Finalizer{Root: c.Root, Git: c.Git, Wait: c.Wait, Now: c.Now, Call: c.Host.Call,
 		Verify: DossierVerify(c.Root, c.Host.Recover), Workflow: HostedWorkflowVerify(c.Root, c.Host.Recover),
-		Owners: HostOwners(c.Root, owners), Screens: HostScreens(c.Root, owners)}
+		Stages: c.stages(), Screens: HostScreens(c.Root, owners)}
 	result, err := f.Run(ctx, options)
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "change finalize: %v\n", err)
@@ -103,6 +112,11 @@ func (c Command) Run(ctx context.Context, args []string) int {
 	fmt.Fprintf(c.Stdout, "PROPOSAL_REF=%s\n", ref)
 	if result.ProposalURL != "" {
 		fmt.Fprintf(c.Stdout, "PROPOSAL_URL=%s\n", result.ProposalURL)
+	}
+	if result.DeliveryRecord != nil {
+		// DELIVERY_RECORD is the record of what the session owes the
+		// hosted gate and the merge.
+		fmt.Fprintf(c.Stdout, "DELIVERY_RECORD=%s\n", result.DeliveryRecord.Path)
 	}
 	if result.ChangeURL != "" {
 		// CHANGE_URL is the change page in the proposals provider's console.

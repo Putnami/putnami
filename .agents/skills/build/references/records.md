@@ -130,10 +130,13 @@ Original reports remain intact when the projection shows a later resolution.
 
 ## Hosted ready receipts
 
-Hosted finalization naming a parent requires `--workflow-file` with the exact
-current workflow, except a partial delivery whose changed paths all belong to
-projects that declare `featureAuthority.none` and author no feature: the
-hosted checks are its evidence and it emits no receipt. Native preflight validates completion eligibility before
+Hosted finalization naming a parent without `--workflow-file` writes its own
+delivery record at `.putnami/<task>/hosted-delivery-<head>.json`, before any
+write: the binding, the stages the session recorded with `agent stage`, and
+the final gate and the merge as `owed`. It never says a stage passed, emits no
+workflow receipt and advances no unit; a complete delivery keeps its closing
+task reference. Never write that record, or a receipt, by hand.
+With `--workflow-file`, the exact current workflow applies. Native preflight validates completion eligibility before
 publication. After every policy-named check succeeds on the same full HEAD, the
 native publisher emits `hostedWorkflowReceipt`: original workflow ref, binding,
 proposal ref, required checks and raw provider status. It can advance eligible

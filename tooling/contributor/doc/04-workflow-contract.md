@@ -99,12 +99,12 @@ service. The CLI checks structure and bindings; independent reviewers judge
 semantic scope coverage and material decisions. A local checkpoint that was
 not transferred cannot promise another workspace a working asset.
 
-Hosted publication with a parent task requires its exact `--workflow-file`.
-A partial delivery whose changed paths all belong to projects that declare
-`featureAuthority.none` and author no feature, at base and on the branch, is
-the exception: the hosted checks on its head are its evidence and it produces
-no workflow receipt. Pass `--workflow-file` to advance a unit that names such
-projects.
+Hosted publication with a parent task and no `--workflow-file` writes its own
+delivery record ([ADR 0019](adr/0019-the-hosted-gate-writes-its-delivery-record.md)):
+the stages the session recorded, and the final gate and the merge as owed to
+the hosted checks, the merge queue or auto-merge, never as passed. It advances
+no unit and produces no workflow receipt. Pass the exact `--workflow-file` to
+advance units with receipts.
 Native preflight checks whether the outcome can complete after eligible current
 units reach ready; partial delivery preserves pending later obligations. Exact
 policy-named checks on the same full HEAD produce a `hostedWorkflowReceipt`

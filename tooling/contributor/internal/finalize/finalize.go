@@ -73,16 +73,6 @@ type HostedWorkflowResult struct {
 }
 type HostedWorkflow func(context.Context, HostedWorkflowRequest) (HostedWorkflowResult, error)
 
-// Ownership names what a change touches that can hold a native requirement:
-// owning projects that are not featureless at base and head, and changed
-// paths no project owns.
-type Ownership struct {
-	Projects, Unowned []string
-}
-
-// RequirementOwners resolves the Ownership of paths changed since base.
-type RequirementOwners func(ctx context.Context, base string, paths []string) (Ownership, error)
-
 // HostedWorkflowReceipt records the native provider status and local inputs
 // that can be checked again against the unchanged workflow file. It does not
 // claim readiness without a fresh native verification of those inputs.
@@ -104,11 +94,13 @@ type Finalizer struct {
 	Git      Git
 	Verify   Verify
 	Workflow HostedWorkflow
-	Owners   RequirementOwners
-	Screens  TouchedScreens
-	Call     Provider
-	Wait     func(context.Context, time.Duration) error
-	Now      func() time.Time
+	// Stages reads the loop stages the agent session recorded, for the
+	// delivery record of a hosted gate.
+	Stages  SessionStages
+	Screens TouchedScreens
+	Call    Provider
+	Wait    func(context.Context, time.Duration) error
+	Now     func() time.Time
 }
 
 // queueGatePrefix begins the gate of a publication whose hosted gate is the
@@ -127,8 +119,12 @@ type Result struct {
 	WorkflowSHA256        string                 `json:"workflowSHA256,omitempty"`
 	ReadyUnits            []string               `json:"readyUnits,omitempty"`
 	HostedWorkflowReceipt *HostedWorkflowReceipt `json:"hostedWorkflowReceipt,omitempty"`
-	LabelsVerified        bool                   `json:"labelsVerified"`
-	AssigneesVerified     bool                   `json:"assigneesVerified"`
+	// DeliveryRecord is the record a hosted gate wrote for a task it
+	// delivers without a workflow record: the stages the session recorded
+	// and what it owes to the hosted checks and the merge.
+	DeliveryRecord    *FileRef `json:"deliveryRecord,omitempty"`
+	LabelsVerified    bool     `json:"labelsVerified"`
+	AssigneesVerified bool     `json:"assigneesVerified"`
 	// AutoMerge reports the auto-merge request publication.autoMerge made;
 	// nil when the run sent none.
 	AutoMerge *AutoMergeReport `json:"autoMerge,omitempty"`
@@ -358,6 +354,7 @@ func (f Finalizer) Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	result.Stripped = candidate.stripped
 	result.Screenshots = candidate.screenshots
+	result.DeliveryRecord = candidate.deliveryRef
 	return result, nil
 }
 

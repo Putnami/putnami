@@ -31,6 +31,12 @@ type publicationCandidate struct {
 	expectedRevision        string
 	workflowSHA             string
 	readyUnits              []string
+	// taskReference is the line the body carries for the task, if any.
+	taskReference string
+	// delivery is the record a hosted gate wrote for a task it delivers
+	// without a workflow record, and deliveryRef its exact bytes.
+	delivery    *DeliveryRecord
+	deliveryRef *FileRef
 	// stripped lists the lines that named an agent and that the body lost
 	// before publication.
 	stripped []StrippedLine
@@ -159,9 +165,6 @@ func (f Finalizer) optionsPolicy(opts Options) (Policy, error) {
 	if opts.WorkflowFile != "" && opts.Gate != "ci" {
 		return Policy{}, errors.New("--workflow-file requires --gate ci")
 	}
-	if opts.Gate == "ci" && opts.TaskID != "" && opts.WorkflowFile == "" && !opts.PartialDelivery {
-		return Policy{}, errors.New("--gate ci with a parent task requires --workflow-file")
-	}
 	if !opts.Draft && (opts.VerificationFile == "") == (opts.Gate != "ci") {
 		return Policy{}, errors.New("ready publication needs exactly one of --verification-file or --gate ci")
 	}
@@ -229,40 +232,6 @@ func (f Finalizer) prepareLocal(c *publicationCandidate) error {
 	return f.checkBranchMessages(c)
 }
 
-// checkFeaturelessPartial admits a hosted partial delivery without a workflow
-// record only when every changed path belongs to projects that own and author
-// no feature. The hosted checks on the bound head are then its evidence.
-func (f Finalizer) checkFeaturelessPartial(ctx context.Context, c *publicationCandidate) error {
-	if c.opts.Gate != "ci" || c.opts.TaskID == "" || c.opts.WorkflowFile != "" {
-		return nil
-	}
-	if f.Owners == nil {
-		return errors.New("native project ownership unavailable")
-	}
-	paths, err := f.Git.ChangedPaths(c.base)
-	if err != nil {
-		return err
-	}
-	if len(paths) == 0 {
-		return errors.New("hosted partial delivery without --workflow-file has no changed path")
-	}
-	owners, err := f.Owners(ctx, c.baseSHA, paths)
-	if err != nil {
-		return err
-	}
-	var reasons []string
-	if len(owners.Projects) > 0 {
-		reasons = append(reasons, "projects without featureAuthority.none or with authored features: "+boundedList(owners.Projects))
-	}
-	if len(owners.Unowned) > 0 {
-		reasons = append(reasons, "paths no project owns: "+boundedList(owners.Unowned))
-	}
-	if len(reasons) > 0 {
-		return fmt.Errorf("--gate ci with a parent task requires --workflow-file; %s", strings.Join(reasons, "; "))
-	}
-	return nil
-}
-
 func boundedList(items []string) string {
 	const shown = 10
 	if len(items) <= shown {
@@ -319,6 +288,7 @@ func (f Finalizer) prepareProviders(ctx context.Context, c *publicationCandidate
 	if err != nil {
 		return err
 	}
+	c.taskReference = line
 	if line != "" && !strings.Contains("\n"+c.body+"\n", "\n"+line+"\n") {
 		c.body += "\n\n" + line
 	}
@@ -354,14 +324,15 @@ func (f Finalizer) prepareBinding(ctx context.Context, c *publicationCandidate) 
 			return err
 		}
 	}
-	if err := f.checkFeaturelessPartial(ctx, c); err != nil {
-		return err
-	}
 	if err := f.checkScreenshots(ctx, c); err != nil {
 		return err
 	}
-	_, err = c.recheck(ctx, f)
-	return err
+	if _, err := c.recheck(ctx, f); err != nil {
+		return err
+	}
+	// The record is local and ignored: it is written before any external
+	// write, so the proposal never goes out without it.
+	return f.writeDeliveryRecord(ctx, c)
 }
 
 // seedAndFind looks up the branch's proposals before it seeds or pushes. A
@@ -713,6 +684,11 @@ func (f Finalizer) reviewProof(ctx context.Context, c *publicationCandidate, res
 		return err
 	}
 	comment := fmt.Sprintf("Verification of %s\n\n- ordinary gate: %s\n- local proof: %s\n- screenshots: %s", c.head, result.Gate, c.opts.Proof, c.screenshots)
+	// A rerun on the same head reuses its delivery record, so the line, and
+	// the key that digests it, stay the same.
+	if line := c.deliveryLine(); line != "" {
+		comment += "\n" + line
+	}
 	digest := sha256.Sum256([]byte(comment))
 	key := "verification:" + c.head + ":" + hex.EncodeToString(digest[:])[:12]
 	var review collab.ProposalReviewResult

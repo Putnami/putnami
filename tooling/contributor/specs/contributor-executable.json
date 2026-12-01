@@ -36,9 +36,17 @@
       "text": [
         "Build picks one final local or hosted gate after independent review.",
         "Publication consumes a current dossier or awaits named hosted checks, runs no local gate and rechecks proof per boundary.",
-        "A hosted parent needs an immutable workflow and completion eligibility;",
-        "incomplete parents need partial delivery, with no workflow if only featureAuthority.none projects own its paths.",
+        "A hosted parent with a workflow needs it immutable and complete for a complete delivery;",
+        "without one, the hosted gate writes its delivery record, for a complete or a partial delivery.",
         "Hosted checks advance only natively proven units to a replayable receipt, keeping later obligations; a partial with none has no receipt."
+      ]
+    },
+    {
+      "id": "hosted-delivery-record",
+      "text": [
+        "--gate ci with a task and no workflow writes a delivery record under an ignored .putnami/<task>/ before any write.",
+        "It lists the stages the session recorded and owes the final gate and the merge; nothing says passed.",
+        "A failing check returns to draft; passing checks or a queue let a complete delivery keep its closing reference and deliver the task; both arm auto-merge."
       ]
     },
     {
@@ -145,6 +153,7 @@
     "tooling/contributor/doc/adr/0002-build-and-versioned-workflow-record.md",
     "tooling/contributor/doc/adr/0005-the-contributor-executable-serves-the-change-noun.md",
     "tooling/contributor/doc/adr/0006-the-contributor-executable-serves-change-finalize.md",
-    "tooling/contributor/doc/adr/0013-a-merge-queue-can-stand-for-the-hosted-gate.md"
+    "tooling/contributor/doc/adr/0013-a-merge-queue-can-stand-for-the-hosted-gate.md",
+    "tooling/contributor/doc/adr/0019-the-hosted-gate-writes-its-delivery-record.md"
   ]
 }

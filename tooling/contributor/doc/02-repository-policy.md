@@ -142,9 +142,10 @@ How the pieces combine for one delivery:
 - `verification.ciGate` names `Putnami CI` as the hosted check that stands for
   the gate. When the machine's load ratio exceeds `0.7`, build selects
   `change finalize --gate ci` instead of running a local impacted gate;
-  a parent task requires `--workflow-file` and native completion eligibility before publication,
-  except a partial delivery whose changed paths all belong to projects that declare
-  `featureAuthority.none` and author no feature;
+  with a parent task and no `--workflow-file`, the command writes a delivery
+  record of the stages the session recorded and of the final gate and merge it
+  owes, and keeps the closing task reference of a complete delivery; a
+  `--workflow-file` needs native completion eligibility before publication;
   native finalization waits for that check on the pushed commit. It never
   runs a local gate itself. The block sets no `ciGate.mergeQueue`: a
   repository lists there the bases that merge through a merge queue, such as

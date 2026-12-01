@@ -40,7 +40,10 @@ its timeout and never sends it.
 4. The queue's checks never stand for a workflow unit's native proof, as the
    hosted checks never did. A queue gate promotes no unit and writes no
    hosted receipt. A complete delivery of a task still needs a workflow
-   record that the native verifier finds complete once ready.
+   record that the native verifier finds complete once ready. Amended by
+   [ADR 0019](0019-the-hosted-gate-writes-its-delivery-record.md): without
+   `--workflow-file`, the command writes a delivery record that owes the
+   final gate and the merge to the queue, and closes the task at merge.
 5. For a base the list does not name, `--gate ci` waits for the named checks
    on the head as before. A local dossier publication ignores the member.
 

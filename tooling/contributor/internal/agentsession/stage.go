@@ -70,6 +70,7 @@ func Stage(ctx context.Context, e *Env, args []string, stdout, stderr io.Writer)
 			applyIdentity(cache, *identity, dir)
 		}
 		cache.Stage = stage
+		cache.Stages = appendStageMark(cache.Stages, stage, now)
 		if inSession {
 			// The host runs this command inside a turn of the session.
 			setSessionState(cache, collab.SessionStateWorking, sessionEventStage)

@@ -110,6 +110,11 @@ The executable keeps the rest of the check:
   decoding only `featureAuthority`, as the core does. A project new on the
   branch has only its branch state.
 
+Amended 2026-12-01: [ADR 0019](0019-the-hosted-gate-writes-its-delivery-record.md)
+removes this check. A hosted delivery without `--workflow-file` writes its
+delivery record whatever project it changes. `workspace.owners` still names
+the owners of changed paths for the screenshots of a web change.
+
 ### 5. No process the executable starts receives the channel
 
 `internal/childenv` builds the environment of every child process. It removes

@@ -126,6 +126,11 @@ lets the policy name the bases that merge through a merge queue. Toward such
 a base, the hosted gate is the queue: no check is read on the head, no unit
 advances and no receipt is emitted, while completion eligibility is still
 required before every write.
+Amended 2026-12-01: [ADR 0019](0019-the-hosted-gate-writes-its-delivery-record.md)
+lets a hosted publication with a task and no workflow write its own delivery
+record: the stages the session recorded, and the final gate and the merge as
+owed, never passed. A complete delivery keeps its closing task reference. The
+`featureAuthority.none` exception of 2026-10-14 is removed.
 Amended 2026-11-02: [ADR 0010](0010-an-epic-session-runs-issues-in-waves.md)
 adds an `epic` skill that plans issues and launches one `build` session per
 issue. It is not a second controller: it never codes, and `build` remains the

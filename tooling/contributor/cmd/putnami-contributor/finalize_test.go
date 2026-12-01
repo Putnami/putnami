@@ -264,6 +264,7 @@ func newFinalizeRepo(t *testing.T, change bool) finalizeRepo {
 		`"verification":{"ciGate":{"checks":["Putnami CI"],"pollSeconds":1}},"publication":{"draft":false}}}}`+"\n")
 	repo.write(t, "lib/putnami.json", `{"name":"lib","featureAuthority":{"none":"Fixture plumbing with no user-facing feature."}}`+"\n")
 	repo.write(t, "lib/source.txt", "first\n")
+	repo.write(t, ".gitignore", ".putnami/\n")
 	repo.git(t, "", "init", "-q", "--bare", repo.origin)
 	repo.git(t, repo.root, "init", "-q", "-b", "main")
 	repo.git(t, repo.root, "config", "user.name", "Finalize Test")
@@ -386,7 +387,10 @@ func TestFinalizeReachesTheHostOnOneConnection(t *testing.T) {
 	got := repo.launch(t, executable, `{"params":{}}`, []string{"--base", "main", "--branch", "topic",
 		"--title", "feat: change the fixture", "--body-file", repo.body(t), "--task-source", fixtureTask.Ref.Source,
 		"--task-id", fixtureTask.Ref.ID, "--partial-delivery", "--gate", "ci"}, env...)
-	if want := `PROPOSAL_REF={"source":"local:fixture","id":"P-1"}` + "\n"; got.code != 0 || got.stdout != want || got.stderr != "" {
+	// The hosted gate delivers the task without a workflow record, so it
+	// writes its delivery record under the ignored .putnami/<task>/.
+	record := ".putnami/" + fixtureTask.Ref.ID + "/hosted-delivery-" + repo.git(t, repo.root, "rev-parse", "HEAD")[:12] + ".json"
+	if want := `PROPOSAL_REF={"source":"local:fixture","id":"P-1"}` + "\nDELIVERY_RECORD=" + record + "\n"; got.code != 0 || got.stdout != want || got.stderr != "" {
 		t.Fatalf("exit %d, stdout %q, stderr %q; want 0 and %q", got.code, got.stdout, got.stderr, want)
 	}
 	connections, requests := host.seen()

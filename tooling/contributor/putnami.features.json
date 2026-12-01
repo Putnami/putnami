@@ -54,8 +54,25 @@
               "the-body-is-the-squash-message",
               "an-explicit-hosted-gate-waits-without-local-execution",
               "hosted-parent-workflow-completeness",
-              "a-featureless-partial-needs-no-workflow",
+              "a-partial-without-a-workflow-writes-the-delivery-record",
               "a-partial-without-an-eligible-unit-publishes-without-a-receipt"
+            ]
+          }
+        },
+        {
+          "id": "hosted-delivery-record",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-hosted-gate-writes-the-delivery-record",
+              "a-complete-hosted-delivery-closes-its-task",
+              "owed-steps-are-never-passed",
+              "a-failing-hosted-check-returns-the-delivery-to-draft",
+              "the-session-records-each-stage-it-enters"
             ]
           }
         },

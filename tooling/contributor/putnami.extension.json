@@ -157,8 +157,8 @@
               "description": "Publish a ready proposal with a verified local dossier"
             },
             {
-              "command": "putnami change finalize --base main --branch topic --title \"feat: add the parser\" --body-file .context/body.md --task-source <source> --task-id <id> --gate ci --workflow-file .context/workflow.json",
-              "description": "Wait for the hosted checks the policy names, then deliver the task"
+              "command": "putnami change finalize --base main --branch topic --title \"feat: add the parser\" --body-file .context/body.md --task-source <source> --task-id <id> --gate ci",
+              "description": "Write the delivery record, wait for the hosted checks the policy names, then deliver the task"
             },
             {
               "command": "putnami change finalize --base main --branch topic --title \"feat: add the parser\" --body-file .context/body.md --task-source <source> --task-id <id> --partial-delivery --verification-file .context/dossier.json",
@@ -398,7 +398,7 @@
         },
         "workflow-file": {
           "type": "string",
-          "description": "With --gate ci: the workflow record that decides whether the task completes."
+          "description": "With --gate ci: the workflow record that decides whether the task completes. Without it, the command writes a delivery record of the stages the session recorded and of what it owes to the hosted checks and the merge."
         },
         "gate": {
           "type": "string",

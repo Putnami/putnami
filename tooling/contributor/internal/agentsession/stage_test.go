@@ -209,3 +209,57 @@ func TestAgentStagePrintsTheTokensSpentSoFar(t *testing.T) {
 		t.Errorf("the stage sync carries usage %+v, want %+v", got, want)
 	}
 }
+
+func TestAgentStageKeepsTheStagesTheSessionEntered(t *testing.T) {
+	spectest.Proves(t, "tooling/contributor-executable", "hosted-delivery-record", "the-session-records-each-stage-it-enters")
+	h := newHarness(t)
+	h.hook(claude, "session-start", claudeSession, nil)
+	h.environ["CLAUDE_CODE_SESSION_ID"] = claudeSession
+	start := h.env.Now().UTC()
+	for _, stage := range []string{"talk", "code", "code", "check", "code"} {
+		h.advance(time.Minute)
+		if code, _, stderr := h.stage(stage); code != 0 {
+			t.Fatalf("stage %s: exit %d, stderr %q", stage, code, stderr)
+		}
+	}
+	recorded, err := h.env.RecordedStages(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recorded.Engine != sessionEngineClaudeCode || recorded.Session != claudeSession {
+		t.Fatalf("recorded the stages of %s %s", recorded.Engine, recorded.Session)
+	}
+	// A stage recorded again in a row adds no mark; a return to it does.
+	want := []StageMark{
+		{Stage: collab.LoopStageTalk, At: start.Add(time.Minute)},
+		{Stage: collab.LoopStageCode, At: start.Add(2 * time.Minute)},
+		{Stage: collab.LoopStageCheck, At: start.Add(4 * time.Minute)},
+		{Stage: collab.LoopStageCode, At: start.Add(5 * time.Minute)},
+	}
+	if len(recorded.Stages) != len(want) {
+		t.Fatalf("marks %+v, want %+v", recorded.Stages, want)
+	}
+	for i := range want {
+		if recorded.Stages[i].Stage != want[i].Stage || !recorded.Stages[i].At.Equal(want[i].At) {
+			t.Fatalf("mark %d is %+v, want %+v", i, recorded.Stages[i], want[i])
+		}
+	}
+	// The cache keeps the newest marks only.
+	var marks []StageMark
+	for i := 0; i < stageMarksMax+10; i++ {
+		stage := collab.LoopStageCode
+		if i%2 == 1 {
+			stage = collab.LoopStageCheck
+		}
+		marks = appendStageMark(marks, stage, start)
+	}
+	if len(marks) != stageMarksMax {
+		t.Fatalf("%d marks kept, want %d", len(marks), stageMarksMax)
+	}
+	// A checkout without a session names why.
+	h.environ["CLAUDE_CODE_SESSION_ID"] = ""
+	h.branch = "feat/other"
+	if _, err := h.env.RecordedStages(context.Background()); err == nil || !strings.HasPrefix(err.Error(), "no agent session found for this checkout") {
+		t.Fatalf("no session answered %v", err)
+	}
+}
