@@ -158,10 +158,14 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
   const jsonSet = jsonHeaderSet(precomputed);
   // A forced CSP may weave a per-request nonce, so only a nonce-free set gets a template.
   const templated = !jsonSet.some((h) => h.isCsp);
-  const jsonTemplates = templated
+  // Without an https-only header (HSTS off), both templates hold the same
+  // headers, so no response reads the request scheme or the request headers.
+  const schemeDependent = jsonSet.some((h) => h.httpsOnly);
+  const plainTemplate = templated ? headerTemplate('application/json', jsonSet, false) : undefined;
+  const jsonTemplates = plainTemplate
     ? {
-        plain: headerTemplate('application/json', jsonSet, false),
-        secured: headerTemplate('application/json', jsonSet, true),
+        plain: plainTemplate,
+        secured: schemeDependent ? headerTemplate('application/json', jsonSet, true) : plainTemplate,
       }
     : undefined;
 
@@ -174,7 +178,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
     // The commonest response — JSON whose only header is its Content-Type —
     // takes a header list built once, at construction.
     if (jsonTemplates && raw.length === 1 && raw[0][0] === 'Content-Type' && raw[0][1] === 'application/json') {
-      const template = requestSecured(ctx) ? jsonTemplates.secured : jsonTemplates.plain;
+      const template = schemeDependent && requestSecured(ctx) ? jsonTemplates.secured : jsonTemplates.plain;
       return res.useHeaderTemplate(template.entries, template.headers);
     }
 

@@ -57,3 +57,40 @@ describe('SecurityHeadersMiddleware on a real request context', () => {
     expect((await headersOf(ctx))?.getHeader(HSTS)).toBeDefined();
   });
 });
+
+/** A request that counts the reads of its native `headers`, which Bun builds on the first read. */
+function countingContext(url: string): { ctx: HttpRequestContextInternal; reads: { headers: number } } {
+  const target = new Request(url);
+  const reads = { headers: 0 };
+  const req = new Proxy(target, {
+    get(request, key) {
+      if (key === 'headers') reads.headers++;
+      const value = Reflect.get(request, key, request);
+      return typeof value === 'function' ? value.bind(request) : value;
+    },
+  });
+  return { ctx: buildHttpContext<HttpRequestContextInternal>({ req, url, method: 'GET' }), reads };
+}
+
+describe('SecurityHeadersMiddleware with HSTS off', () => {
+  const noHsts = SecurityHeadersMiddleware({ strictTransportSecurity: false });
+
+  it('reads no request header for a JSON answer or another answer', async () => {
+    for (const answer of [
+      () => HttpResponse.json({ ok: true }),
+      () => new HttpResponse('<p>ok</p>', { headers: { 'Content-Type': 'text/html' } }),
+    ]) {
+      const { ctx, reads } = countingContext('http://example.com/tasks');
+      const response = await noHsts(ctx, async () => answer());
+      expect(response?.getHeader(HSTS)).toBeUndefined();
+      expect(response?.getHeader('X-Content-Type-Options')).toBe('nosniff');
+      expect(reads.headers).toBe(0);
+    }
+  });
+
+  it('sends no HSTS over HTTPS', async () => {
+    const response = await noHsts(context('https://example.com/tasks'), async () => HttpResponse.json({ ok: true }));
+    expect(response?.getHeader(HSTS)).toBeUndefined();
+    expect(response?.getHeader('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+  });
+});

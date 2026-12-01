@@ -506,6 +506,12 @@ import { http } from '@putnami/application';
 http({ securityHeaders: { frameOptions: 'SAMEORIGIN', referrerPolicy: false } });
 ```
 
+To choose `Strict-Transport-Security`, the middleware reads whether the
+request is secured: an `https` URL, else the `X-Forwarded-Proto` header. On a
+plaintext URL, that header read makes Bun build all the request headers. With
+`securityHeaders: { strictTransportSecurity: false }`, the middleware reads
+neither the scheme nor the headers.
+
 #### Session Loading
 
 With an asynchronous session store (`session.store: database`), the server
