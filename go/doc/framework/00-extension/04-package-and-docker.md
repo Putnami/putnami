@@ -40,14 +40,15 @@ to the container, see
 The image sets `PORT` and exposes it. The port is the first of:
 
 1. `--port`, or `options.package.port`;
-2. `options.serve.port` in the project's `putnami.json`, the port
-   `putnami serve` gives the service through `PORT`;
-3. 8080, the port `putnami serve` uses when neither `--port` nor `PORT` is
-   set.
+2. `options.serve.port` in the project's `putnami.json`;
+3. 8080, the port the service binds when `PORT` is not set.
 
 A value that is not an integer between 1 and 65535 is skipped, with a warning.
 
-So with no port configured, `putnami serve` and the image both use 8080. The
+So with no port configured, the image uses 8080. `putnami serve` does not
+read these ports: it gives the service `PORT=0` and reaches it at an address
+derived from its project id, as
+[Run your system locally](/docs/how-to/run-your-system-locally) explains. The
 image used 3000 before; a deployment that routes to container port 3000 keeps
 it with `options.package.port: 3000`.
 

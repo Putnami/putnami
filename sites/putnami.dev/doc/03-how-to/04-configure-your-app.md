@@ -101,8 +101,9 @@ Each config schema maps to a different subtree of the same YAML files.
 
 ```bash
 putnami serve .
-curl http://localhost:3000/api/config
 ```
+
+In a second shell, call `/api/config` on the URL `putnami serve` prints for the app, such as `curl http://app.localhost:3000/api/config`.
 
 You should see your local config values in the response.
 

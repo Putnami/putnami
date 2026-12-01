@@ -1820,6 +1820,21 @@
     },
     {
       "match": "exact",
+      "path": "/docs/how-to/run-your-system-locally",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/docs/how-to/share-code-between-projects",
       "methods": [
         "GET",
@@ -5030,6 +5045,21 @@
     {
       "match": "exact",
       "path": "/fr/docs/how-to/qualify-a-workload",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/how-to/run-your-system-locally",
       "methods": [
         "GET",
         "HEAD"

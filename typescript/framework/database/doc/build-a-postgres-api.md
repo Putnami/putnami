@@ -79,7 +79,7 @@ export const app = () =>
   application().use(http()).use(logger()).use(sql({ autoApply: true })).use(itemsMigrations).use(api());
 ```
 
-The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. Once `infra/requirements.json` declares the database (step 6), `putnami serve api` starts a development Postgres in Docker, apart from the one tests use, keeps its data in a Docker volume and hands the service its connection, ahead of `DATABASE_URL` and `conf/`. To use your own server, or without Docker, run a Postgres server and set `DATABASE_URL` in the environment.
+The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. Once `infra/requirements.json` declares the database (step 6), `putnami serve api` creates a database for the service on the PostgreSQL server the tests use, the shared Docker server by default, and hands the service its connection, ahead of `DATABASE_URL` and `conf/`. The database is kept for the worktree: the next `putnami serve` finds its data again as long as that server lives, and `putnami serve api --reset-databases` starts from an empty one. With `PUTNAMI_TEST_PG_URL` set, the service uses the database of that server instead, nothing is created or dropped, and `--reset-databases` is refused.
 
 ### 5) Add the routes
 

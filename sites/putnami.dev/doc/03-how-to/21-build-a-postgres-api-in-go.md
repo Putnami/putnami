@@ -171,7 +171,11 @@ Never open the pool or query in `main` itself: the build runs `main` to describe
 
 ### 5) Run it locally
 
-`putnami serve api` starts no database: give it one in `DATABASE_URL`, such as `DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' putnami serve api`, or under `server.databaseUrl` in `api/conf/.env.local.yaml`.
+```bash
+putnami serve api
+```
+
+Once `api/infra/requirements.json` exists (every `putnami serve api` and the build of step 6 write it), `putnami serve api` gives the service a PostgreSQL database of its own for the worktree, which the next run finds again, and hands it the connection in its configuration; the `database` plugin reads it ahead of `DatabaseURL`. `--reset-databases` starts from an empty one. The very first `putnami serve api`, which writes the file, starts no database: give it one in `DATABASE_URL`, such as `DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' putnami serve api`, or under `server.databaseUrl` in `api/conf/.env.local.yaml`.
 
 ### 6) Build
 

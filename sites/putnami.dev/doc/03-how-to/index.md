@@ -38,6 +38,7 @@ How-To is organized by user intent, not architecture.
 - [Build a Postgres API in TypeScript](/docs/how-to/build-a-postgres-api-in-typescript)
 - [Share code between projects](/docs/how-to/share-code-between-projects)
 - [Configure your app](/docs/how-to/configure-your-app)
+- [Run your system locally](/docs/how-to/run-your-system-locally)
 - [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo)
 
 ### Extend

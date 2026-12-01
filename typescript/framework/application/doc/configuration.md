@@ -363,7 +363,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 export const app = () => application()
   .use(http({
-    port: Number(process.env.PORT) || 3000,
+    port: Number(process.env.PORT ?? 3000),
   }))
   .use(api({
     prefix: isProduction ? '/api' : undefined,

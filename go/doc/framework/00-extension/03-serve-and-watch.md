@@ -21,7 +21,7 @@ When no entrypoint is provided, the extension resolves a runnable package in thi
 | Option | Use |
 |--------|-----|
 | `--watch <boolean>` | Enable development watch mode |
-| `--port <number>` | Set the `PORT` environment variable |
+| `--port <number>` | With one selected project, place its address on this port for the run; `putnami serve` gives the process `PORT=0` |
 | `--killPort` | Kill the existing process using the port before starting |
 | `--args <string>` | Pass arguments to the Go process |
 

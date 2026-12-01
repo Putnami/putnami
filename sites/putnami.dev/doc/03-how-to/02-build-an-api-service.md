@@ -20,7 +20,7 @@ The `typescript-server` template scaffolds an API project with `@putnami/applica
 putnami serve api
 ```
 
-Open `http://localhost:3000`. You see the default JSON response from the GET endpoint. Routes in `src/api/` mount at the root by default — the `api` folder name is for file organisation only.
+`putnami serve` prints the service's URL, such as `http://api.localhost:3000/`. Open it. You see the default JSON response from the GET endpoint. Routes in `src/api/` mount at the root by default — the `api` folder name is for file organisation only.
 
 ### 3) Explore the project structure
 
@@ -50,7 +50,7 @@ export default endpoint(() => {
 });
 ```
 
-Navigate to `http://localhost:3000/health`.
+Navigate to `/health` on the same URL.
 
 ### 5) Add a validated route
 

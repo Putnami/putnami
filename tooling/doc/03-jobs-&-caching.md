@@ -338,14 +338,14 @@ putnami serve my-app --watch
 
 ### Multi-service sessions
 
-When running `putnami serve`, watch mode discovers and starts all runtime service dependencies alongside the primary target. Services are found via `putnami.runsWith` in `package.json` or by walking the dependency graph for projects with a `./serve` export.
+`putnami serve web-app` starts `web-app` with the services it calls: the projects its `runsWith` names (in `putnami.json`, or under `putnami.runsWith` in a TypeScript `package.json`) and the provider of each generated client it depends on directly, transitively. A library it imports adds nothing. `--exclude <project>` leaves one of them out.
 
 ```bash
-putnami serve web-app              # Starts web-app + discovered services
-putnami serve web-app --no-services  # Only the target project
+putnami serve web-app                       # web-app and the services it calls
+putnami serve web-app --exclude @acme/items  # all but @acme/items
 ```
 
-On file change, only affected services are selectively restarted. Unaffected services keep running.
+The projects you select watch: a change to one of them restarts that service behind the same address, and the others keep running. The services they bring run without watch. [Run your system locally](/docs/how-to/run-your-system-locally) covers tags, addresses, names and databases.
 
 ## Disabling jobs
 

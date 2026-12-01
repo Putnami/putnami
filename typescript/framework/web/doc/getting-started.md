@@ -78,7 +78,8 @@ putnami serve .
 the routes, then starts the `./serve` export of `package.json`
 (`src/serve.ts`), which boots that factory.
 
-Visit `http://localhost:3000` to see your app!
+Open the URL `putnami serve` prints for the project, such as
+`http://my-app.localhost:3000/`, to see your app!
 
 ## Understanding the File Structure
 

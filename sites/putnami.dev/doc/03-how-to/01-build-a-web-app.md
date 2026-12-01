@@ -20,7 +20,7 @@ This scaffolds a full React SSR application from the `typescript-web` template, 
 putnami serve webapp
 ```
 
-Open `http://localhost:3000`. You see the welcome page with navigation to About and Guestbook pages.
+`putnami serve` prints the app's URL, `http://webapp.localhost:3000/` when port 3000 is free at your first run. Open it. You see the welcome page with navigation to About and Guestbook pages.
 
 ### 3) Explore the project structure
 
@@ -65,7 +65,7 @@ export default page().render(function HelloPage() {
 });
 ```
 
-Navigate to `http://localhost:3000/hello`. File-based routing picks it up automatically.
+Navigate to `/hello` on the same URL. File-based routing picks it up automatically.
 
 ### 5) Load data from the server
 

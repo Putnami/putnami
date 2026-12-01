@@ -29,7 +29,7 @@ For the daily loop, serve the workload together with everything it calls:
 putnami serve @example/go-items-consumer
 ```
 
-Every member binds an ephemeral port behind a local proxy whose URL stays stable across restarts. The provider's URL reaches the consumer through its `clients` configuration, and each datasource declared in `infra/requirements.json` gets its own database, which the next `putnami serve` in the same worktree finds again; `--reset-databases` starts the selected workloads from empty ones. The providers run production-mode; the workload you selected watches your edits. A member that fails leaves the others running. `Ctrl-C` stops every process.
+Every member answers at a stable address, `http://127.0.0.1:<port>`, derived from its project id and kept for the worktree while its port is free (a busy one moves, and the member's notes say so), and at names under `localhost` listed by the index `putnami serve` prints. The provider's address reaches the consumer through its `clients` configuration, and each datasource declared in `infra/requirements.json` gets its own database, which the next `putnami serve` in the same worktree finds again; `--reset-databases` starts the selected workloads from empty ones. The providers run production-mode; the workload you selected watches your edits. A member that fails leaves the others running. `Ctrl-C` stops every process. [Run your system locally](/docs/how-to/run-your-system-locally) covers tags, the index, the names and `--exclude`.
 
 ### 3) Qualify on your machine before a pull request
 

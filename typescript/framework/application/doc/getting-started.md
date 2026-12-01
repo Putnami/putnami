@@ -28,11 +28,11 @@ Create `src/main.ts`:
 import { application, http, api, staticFiles } from '@putnami/application';
 
 export const app = () => application()
-  .use(http({ port: 3000 }))
+  .use(http())
   .use(api())
   .use(staticFiles())
   .run(async () => {
-    console.log('Server ready at http://localhost:3000');
+    console.log('Server ready');
   });
 ```
 
@@ -46,7 +46,8 @@ putnami serve .
 the route loaders, then starts the `./serve` export of `package.json`
 (`src/serve.ts`), which boots that factory.
 
-Visit `http://localhost:3000` to see your app!
+Open the URL `putnami serve` prints for the project, such as
+`http://my-app.localhost:3000/`, to see your app!
 
 ## Understanding the File Structure
 
@@ -140,7 +141,7 @@ You can also register routes manually:
 import { application, http, HttpPlugin } from '@putnami/application';
 
 const app = application()
-  .use(http({ port: 3000 }))
+  .use(http())
   .run(async () => {
     const httpPlugin = app.getPlugin(HttpPlugin);
 
@@ -231,7 +232,7 @@ For production, you should:
 
    export const app = () => application()
      .use(http({
-       port: Number(process.env.PORT) || 3000,
+       port: Number(process.env.PORT ?? 3000),
      }))
      .run(async () => {
        console.log('Production server ready');

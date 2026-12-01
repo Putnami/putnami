@@ -18,7 +18,8 @@ putnami serve . --entrypoint src/server.ts
 
 `putnami serve`, the compiled binary and the container image all run
 `src/serve.ts` (the `./serve` export) and resolve the same `conf/` config,
-`putnami.port` included. A `PORT` variable, which an image sets, still outranks `putnami.port`. See
+`putnami.port` included. A `PORT` variable, which an image sets, still outranks `putnami.port`. `putnami serve` sets `PORT=0` and reaches the service at a stable address derived from its project id, so `putnami.port` does not place it; see
+[Run your system locally](/docs/how-to/run-your-system-locally). See
 [What the compiled binary runs](/docs/frameworks/typescript/extension/publish-and-docker#what-the-compiled-binary-runs).
 
 ## Options
@@ -27,9 +28,8 @@ putnami serve . --entrypoint src/server.ts
 |--------|-----|
 | `--entrypoint <path>` | Override the serve entrypoint |
 | `--watch <boolean>` | Enable or disable watch mode |
-| `--port <number>` | Choose the HTTP port |
+| `--port <number>` | With one selected project, place its address on this port for the run |
 | `--debug` | Forward `LOG_LEVEL=debug` to the application |
-| `--no-services` | Disable multi-service discovery |
 | `--inspect`, `--inspect-wait`, `--inspect-brk` | Enable Bun inspector modes |
 
 ## Without the CLI
