@@ -307,6 +307,38 @@ The command prints added / removed / changed routes (mode, hydration, JS budget)
 and exits non-zero when anything changed, so an unexpected SSG→SSR downgrade or a
 client-JS regression fails the build for review.
 
+### Client-JS budget
+
+Byte sizes are deterministic build outputs, so the per-route client-JS budget
+the manifest records is a machine-independent regression gate, where render
+time is not. `putnami-web-manifest-budget` compares a built manifest with a
+committed baseline:
+
+```bash
+bunx putnami-web-manifest-budget .gen/putnami-web-manifest.json \
+  --baseline web-manifest.baseline.json \
+  --max-growth-percent 5 \
+  --max-bytes 153600
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `<current.json>` | The freshly built manifest. Absent, the gate is skipped. |
+| `--baseline <path>` | The committed baseline to compare with. |
+| `--max-growth-percent N` | Growth per route over the baseline before it fails. A decrease always passes. |
+| `--max-bytes N` | Ceiling per route, in bytes, whatever the baseline says. |
+
+It exits 0 within budget or skipped, 1 over budget, and 2 on a usage error.
+When a client-JS change is intentional, rebuild and commit the new baseline in
+the same change, so the review sees the growth.
+
+In this repository, the `@putnami/web` tests (`test/ssr/sample-client-bundles.test.ts`)
+run that gate on the `03-web` sample against its committed
+`web-manifest.baseline.json`: a route fails when its client JS grows more than
+5 % or reaches 150 KiB gzipped, or when a production bundle includes a
+development-only module. Its message names the command that refreshes the
+baseline.
+
 ### Static-means-static, proven from the DI graph
 
 The runtime guard above is a **tripwire**: it only fires if the offending code

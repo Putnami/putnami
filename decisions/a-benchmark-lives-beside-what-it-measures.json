@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-benchmark-lives-beside-what-it-measures",
+  "statement": "a benchmark lives in <project>/bench/<what-it-measures>/ of the project it measures, or <domain>/bench/<what-it-measures>/ when it spans a domain's packages, with a README giving its exact command; no test, build or CI run executes it",
+  "settled": "2026-12-01",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

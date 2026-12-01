@@ -666,11 +666,38 @@ restores its record without the other channel running.
 
 ## Measured
 
-`bench/single-binary-packaging/` holds the measured comparison behind this
-packaging shape: `bun build --compile` (± `--asset`, `--bytecode`,
-`--sourcemap=inline`) against the `oven/bun` + `bun run` image baseline —
-image size, cold start, memory, build reproducibility, and a runtime
-compatibility checklist.
+The image shape the Docker channel builds, a distroless image around one
+`bun build --compile` executable, was measured on 2026-08-22 against an
+`oven/bun:1.4-slim` image running `bun run`, with the `08-real-time` sample
+(WebSocket, SSE and static files), Bun 1.4.0, on a 4-vCPU Intel Xeon @ 2.10 GHz
+Linux host with Docker 29:
+
+| | `bun run` image | compiled executable | compiled, `--bytecode` |
+| --- | --- | --- | --- |
+| Image pull size | 65.5 MiB | 44.6 MiB (-32 %) | not measured on this base image |
+| Process cold start, to the first answer | 100.5 ms | 56.6 ms (-44 %) | 36.9 ms (-63 %) |
+| Idle memory (process RSS) | 49.6 MiB | 46.1 MiB | 46.6 MiB |
+
+About 99 % of every executable is the embedded Bun runtime (78.7 of
+79.2 MiB), so its size hardly depends on the service. Every runtime surface
+checked worked in the executable: static routes, WebSocket, SSE and
+`Bun.serve` routes, with zero errors under load.
+
+What it found about the compile flags:
+
+- `--sourcemap=inline` costs 0.6 MiB and no start-up time, and gives stack
+  traces their source positions back; the compile does not pass it today, so
+  a packaged service's stack frames name `/$bunfs/root/<executable>`.
+- `--bytecode` needs `--format=esm`, and Bun 1.4.0 did not compile it
+  reproducibly, which content-addressed images cannot accept; the compile
+  passes it since Bun 1.4.5 compiles it byte-identically (see
+  [Build](02-build.md)).
+- `--asset` of `.gen/public` is not used: it serves static files faster but
+  needs a `/$bunfs` path in `PUTNAMI_ASSETS_DIR`, zeroes `Last-Modified`, and
+  cannot carry the version stamp written after the compile, so the `.gen` layer
+  stays anyway.
+- `--smol` trades about 2 ms of cold start for about 5 % of peak memory: right
+  for a memory-capped service, not as a default.
 
 ## OCI release-set coordinates
 

@@ -6,7 +6,6 @@
   "featureAuthority": { "owner": "typescript/relational-persistence" },
   "options": {
     "test": {
-      "filePatterns": ["bench/**"],
       "coverage": false,
       "coverage-threshold": 0
     },

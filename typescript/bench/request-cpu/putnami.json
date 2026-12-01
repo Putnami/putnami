@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/typescript-request-cpu-bench",
+  "type": "library",
+  "tags": ["ts"],
+  "featureAuthority": {
+    "none": "A measurement tool of this repository: it times the CPU one request of the 06-database sample costs, on demand, and ships no user outcome."
+  },
+  "extensions": ["/typescript/extension"],
+  "options": {
+    "test": {
+      "coverage": false,
+      "coverage-threshold": 0
+    }
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "kind": "dx-bench/agent",
+  "version": 3,
+  "corpus": "44b4a461de07d3238927f62d666b1e5b8477adab8f65b046468d04d30903ae76",
+  "taskDigests": {
+    "server-endpoint-table": "02b3d07147486696bb6f27a163d1b8fe051864a7e64f5e72786b05efe4959ae2",
+    "server-repair-test": "9c5d15e3ef6b808a53abbecd7ea8b066ef81c9abc5ef17da33303b08ea7f333c",
+    "server-secure-endpoint": "da8efed62419450cd57b90a1a08032f6c65a8fca5470fa05095895175b414ddc",
+    "web-page-loader-action": "157c825f25ce7f74809007a904d8c208e99cec2e2b405958ba705f60f090dc09",
+    "web-style-a-page": "8025f5899e977b0cb3a2294292b323daf3ea7eb75f0da9ccfef363279cc7afa1"
+  },
+  "complete": true,
+  "successRate": 1,
+  "source": {
+    "commit": "c4c1b744cb6e0722ab9dac3a5014ed984ec2d932",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.4"
+  },
+  "runner": {
+    "runner": "cli"
+  },
+  "options": {
+    "mode": "cli",
+    "runs": 3,
+    "label": "reference",
+    "usage": "result-json",
+    "agent": "harness"
+  },
+  "tasks": {
+    "server-endpoint-table": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [249899, 126544, 199419],
+          "median": 199419,
+          "min": 126544,
+          "max": 249899,
+          "spread": 0.619
+        },
+        "tokens": {
+          "samples": [1498710, 1830720, 1887663],
+          "median": 1830720,
+          "min": 1498710,
+          "max": 1887663,
+          "spread": 0.212
+        },
+        "iterations": {
+          "samples": [25, 30, 29],
+          "median": 29,
+          "min": 25,
+          "max": 30,
+          "spread": 0.172
+        }
+      }
+    },
+    "server-repair-test": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [18940, 19281, 19731],
+          "median": 19281,
+          "min": 18940,
+          "max": 19731,
+          "spread": 0.041
+        },
+        "tokens": {
+          "samples": [164561, 165289, 165268],
+          "median": 165268,
+          "min": 164561,
+          "max": 165289,
+          "spread": 0.004
+        },
+        "iterations": {
+          "samples": [4, 5, 5],
+          "median": 5,
+          "min": 4,
+          "max": 5,
+          "spread": 0.2
+        }
+      }
+    },
+    "server-secure-endpoint": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [65642, 51278, 57787],
+          "median": 57787,
+          "min": 51278,
+          "max": 65642,
+          "spread": 0.249
+        },
+        "tokens": {
+          "samples": [960165, 739616, 686349],
+          "median": 739616,
+          "min": 686349,
+          "max": 960165,
+          "spread": 0.37
+        },
+        "iterations": {
+          "samples": [18, 14, 14],
+          "median": 14,
+          "min": 14,
+          "max": 18,
+          "spread": 0.286
+        }
+      }
+    },
+    "web-page-loader-action": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [72411, 69727, 82181],
+          "median": 72411,
+          "min": 69727,
+          "max": 82181,
+          "spread": 0.172
+        },
+        "tokens": {
+          "samples": [903956, 705219, 765155],
+          "median": 765155,
+          "min": 705219,
+          "max": 903956,
+          "spread": 0.26
+        },
+        "iterations": {
+          "samples": [17, 13, 16],
+          "median": 16,
+          "min": 13,
+          "max": 17,
+          "spread": 0.25
+        }
+      }
+    },
+    "web-style-a-page": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [70501, 49103, 46972],
+          "median": 49103,
+          "min": 46972,
+          "max": 70501,
+          "spread": 0.479
+        },
+        "tokens": {
+          "samples": [707104, 562147, 459152],
+          "median": 562147,
+          "min": 459152,
+          "max": 707104,
+          "spread": 0.441
+        },
+        "iterations": {
+          "samples": [15, 12, 10],
+          "median": 12,
+          "min": 10,
+          "max": 15,
+          "spread": 0.417
+        }
+      }
+    }
+  }
+}

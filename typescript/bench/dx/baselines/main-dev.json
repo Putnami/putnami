@@ -1,0 +1,103 @@
+{
+  "kind": "dx-bench/dev",
+  "version": 2,
+  "source": {
+    "commit": "d856c2b0adc45717dad95346664b6efe35077b2b",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v880",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.5"
+  },
+  "runner": {
+    "runner": "cli"
+  },
+  "options": {
+    "rounds": 3,
+    "coldInstall": false
+  },
+  "templates": {
+    "typescript-server": {
+      "summary": {
+        "install": {
+          "samples": [448, 509, 484],
+          "median": 484,
+          "min": 448,
+          "max": 509,
+          "spread": 0.126
+        },
+        "coldStart": {
+          "samples": [834, 876, 746],
+          "median": 834,
+          "min": 746,
+          "max": 876,
+          "spread": 0.156
+        },
+        "rebuild": {
+          "samples": [107, 112, 107],
+          "median": 107,
+          "min": 107,
+          "max": 112,
+          "spread": 0.047
+        },
+        "build": {
+          "samples": [4394, 5504, 4863],
+          "median": 4863,
+          "min": 4394,
+          "max": 5504,
+          "spread": 0.228
+        },
+        "typecheck": {
+          "samples": [4090, 5169, 4535],
+          "median": 4535,
+          "min": 4090,
+          "max": 5169,
+          "spread": 0.238
+        }
+      }
+    },
+    "typescript-web": {
+      "summary": {
+        "install": {
+          "samples": [407, 414, 403],
+          "median": 407,
+          "min": 403,
+          "max": 414,
+          "spread": 0.027
+        },
+        "coldStart": {
+          "samples": [1627, 1587, 1387],
+          "median": 1587,
+          "min": 1387,
+          "max": 1627,
+          "spread": 0.151
+        },
+        "rebuild": {
+          "samples": [251, 311, 318],
+          "median": 311,
+          "min": 251,
+          "max": 318,
+          "spread": 0.215
+        },
+        "build": {
+          "samples": [8145, 7302, 7322],
+          "median": 7322,
+          "min": 7302,
+          "max": 8145,
+          "spread": 0.115
+        },
+        "typecheck": {
+          "samples": [7489, 6682, 6514],
+          "median": 6682,
+          "min": 6514,
+          "max": 7489,
+          "spread": 0.146
+        }
+      }
+    }
+  }
+}

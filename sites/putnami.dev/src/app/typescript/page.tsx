@@ -248,7 +248,7 @@ export default page()
               Typed contracts turn a wrong guess into a build error, before it reaches production.
             </p>
             <p className='t-mono' style={{ margin: 0, fontSize: 12.5, color: C.muted, lineHeight: 1.6 }}>
-              measured: typescript/dx-bench times what a coding agent pays to ship an app, in tokens, iterations and
+              measured: typescript/bench/dx times what a coding agent pays to ship an app, in tokens, iterations and
               success.
             </p>
           </div>

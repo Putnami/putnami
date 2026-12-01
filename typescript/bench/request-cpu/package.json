@@ -1,0 +1,7 @@
+{
+  "name": "@putnami/typescript-request-cpu-bench",
+  "version": "0.0.0",
+  "description": "Measures the server CPU one request costs on the request path of a Putnami TypeScript service",
+  "private": true,
+  "type": "module"
+}

@@ -2,9 +2,10 @@
   "$schema": "https://putnami.dev/schemas/putnami-scope.json",
   "line": { "tag": "ts/v{version}" },
   "includes": [
+    "bench/dx",
+    "bench/request-cpu",
     "create",
     "doc-examples",
-    "dx-bench",
     "extension",
     "framework/analytics",
     "framework/application",

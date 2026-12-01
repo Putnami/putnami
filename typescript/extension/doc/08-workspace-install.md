@@ -106,6 +106,28 @@ The lock pins one archive for each operating system and architecture, which is
 the glibc build on Linux. On a musl host such as Alpine, put the musl build of
 the release on `PATH`.
 
+### Bun 1.4.0 to 1.4.5, measured (2026-11-22)
+
+What the TypeScript stack got from Bun 1.4.1 to 1.4.5 without a code change,
+Bun 1.4.0 against 1.4.5, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container
+with PostgreSQL 16.15 on the same host, the two sides interleaved, medians:
+
+- CPU per point `SELECT`: postgres.js, which `@putnami/database` runs on, went
+  from 64.6 to 48.0 µs (-26 %); `Bun.SQL` from 63.7 to 34.2 µs (-46 %).
+- Idle CPU of a framework service over 120 s: 80 to 60 ms, both below 0.07 %
+  of one core.
+- `bun install` with the isolated linker: cold and warm unchanged (about 4.2 s
+  and 290 ms); the no-op check went from 19 to 10 ms.
+
+Two flags were measured and not adopted:
+
+- `--bytecode-order` on a compiled service saved 5 to 8 ms of a 78 to 83 ms
+  cold start and 0.5 ms of a 23 ms warm one, not worth a training run of the
+  executable in every compile.
+- `bun test --isolate` grew the wall time of the `application` and `web`
+  suites by 17 % and 34 %, with no consistent memory gain. A project that
+  needs isolation gets it from `parallel`, which implies `--isolate`.
+
 ## Behavior
 
 The command performs these steps:

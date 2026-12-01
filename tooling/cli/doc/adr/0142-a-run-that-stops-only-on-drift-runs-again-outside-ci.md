@@ -22,7 +22,7 @@ loads the new contract and generates from it".
 So after a change to a provider's endpoints, a developer or an agent runs two
 builds: the first refreshes the contract and stops on its drift, the second
 regenerates the client and type-checks its consumer
-(`typescript/dx-bench`, iteration `client-add-field`). An agent spends turns
+(`typescript/bench/dx`, iteration `client-add-field`). An agent spends turns
 reading the failure and running the build again.
 
 ## Decision

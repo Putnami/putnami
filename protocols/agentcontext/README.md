@@ -99,10 +99,27 @@ The contract in this package is consumed end to end by shipped tooling:
   deterministic aggregator. It walks committed facts, runs the fail-closed
   publish-safety gate, and prints one document per project; `--output=json`
   returns them as `data.documents`. It writes no file.
-- **`bench/`** — the orientation-reads benchmark (`bash
-  protocols/agentcontext/bench/orient-bench.sh`) dogfoods `context pack` across
-  Go and TypeScript samples and shows fewer orientation round-trips than manual
-  reconstruction. See [`bench/README.md`](./bench/README.md).
+
+### Orientation round trips, counted (2026-10)
+
+One `context pack` call replaces the round trips an agent makes to reconstruct
+the same facts by hand: at least one directory listing, one read per file the
+document references (K), and one reconstruction of the dependency graph from
+the manifests, so K + 2 or more. Counted on five samples, from the documents
+`context pack --project <id> --output=json` printed:
+
+| Sample | Referenced files K | Graph deps | Composition roots | Manual round trips (≥ K + 2) | With `context pack` |
+| --- | --- | --- | --- | --- | --- |
+| Go `unit-of-work-proof` | 4 | 16 | 1 | 6 | 1 |
+| Go `task-api` | 4 | 26 | 1 | 6 | 1 |
+| Go `capabilities-proof` | 1 | 14 | 0 | 3 | 1 |
+| TS `06-database` | 4 | 4 | 1 | 6 | 1 |
+| TS `14-capabilities` | 3 | 3 | 1 | 5 | 1 |
+
+`capabilities-proof` is sparse because its capabilities are generated at
+describe time and nothing is committed to reference. This is a count, not a
+measure of an agent: the DX benchmark (`typescript/bench/dx/`) measures the
+turns and tokens a real agent spends.
 
 ## How
 
@@ -161,8 +178,7 @@ rewrite or to go stale.
   and runs the publish-safety gate; it writes the document to no file.
 - **Author input**: `<project>/schema/agent-context.overrides.json`, strict
   parsed and reviewed like any other source.
-- **Consumers**: an agent that reads the printed or served document, the
-  orientation benchmark under [`bench/`](./bench/README.md), and any authorized
+- **Consumers**: an agent that reads the printed or served document, and any authorized
   index that consumes a publish-safety-checked document. The referenced artifacts —
   `schema/capabilities.json`, `schema/contracts.json`, `infra/requirements.json`,
   migration bundles, conformance packs — are owned by

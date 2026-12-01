@@ -17,7 +17,7 @@ no project writes into another).
 After a change to a provider's endpoint, a `putnami build` refreshes the
 committed contract and stops on its drift, and the next one regenerates the
 client: 2 builds, 2,580 ms median from the edit to a passing type-check
-(`typescript/dx-bench`, iteration `client-add-field`, 5 rounds on `main` at
+(`typescript/bench/dx`, iteration `client-add-field`, 5 rounds on `main` at
 `5d01a9a4`, 4-vCPU Intel Xeon @ 2.30 GHz). Under `bun dev`, `putnami-dev`
 already writes the contract, so one build regenerates the client.
 

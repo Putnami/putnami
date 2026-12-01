@@ -548,25 +548,27 @@ authority and needs a domain.
 | `/go/doc-examples` | Go documentation example proof | `public-docs` |
 | `/typescript/doc-examples` | TypeScript documentation example proof | `public-docs` |
 
-### DX benchmark
+### Benchmarks
 
-**Why excluded:** the DX benchmark is a *measurement tool*. It runs on demand,
-never in CI, and times the TypeScript templates and an agent task corpus
-against a tree of this repository, writing a result file nobody else reads as
-a contract. It declares no export, and nothing depends on it. It reads the
-framework, the templates and the CLI it measures; it decides nothing another
-project reads.
+**Why excluded:** a benchmark is a *measurement tool*. It runs on demand,
+never in CI, and measures a tree of this repository: the DX benchmark times the
+TypeScript templates and an agent task corpus, the CPU-per-request benchmark
+times the request path of a sample under load. Each writes a result nobody else
+reads as a contract. It declares no export, and nothing depends on it. It reads
+the framework, the samples, the templates and the CLI it measures; it decides
+nothing another project reads.
 
 **What would change it:** a project that starts to read its results, for
 example a gate that fails on them, gives it an authority and needs a domain.
 
 | Project | Class | Owner |
 |---|---|---|
-| `/typescript/dx-bench` | TypeScript DX benchmark | `tooling` |
-| `/typescript/dx-bench/fixtures/corpus/client-add-field/setup` | Starting manifest of a DX benchmark task | `tooling` |
-| `/typescript/dx-bench/fixtures/corpus/client-add-field/setup/clients/items` | Starting manifest of a DX benchmark task's generated client | `tooling` |
-| `/typescript/dx-bench/fixtures/corpus/client-add-field/solution` | Solved manifest of a DX benchmark task | `tooling` |
-| `/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup` | Starting manifest of a DX benchmark task | `tooling` |
+| `/typescript/bench/dx` | TypeScript DX benchmark | `tooling` |
+| `/typescript/bench/dx/fixtures/corpus/client-add-field/setup` | Starting manifest of a DX benchmark task | `tooling` |
+| `/typescript/bench/dx/fixtures/corpus/client-add-field/setup/clients/items` | Starting manifest of a DX benchmark task's generated client | `tooling` |
+| `/typescript/bench/dx/fixtures/corpus/client-add-field/solution` | Solved manifest of a DX benchmark task | `tooling` |
+| `/typescript/bench/dx/fixtures/corpus/web-style-a-page/setup` | Starting manifest of a DX benchmark task | `tooling` |
+| `/typescript/bench/request-cpu` | TypeScript CPU-per-request benchmark | `tooling` |
 
 ### Protocol proofs
 

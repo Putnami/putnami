@@ -120,7 +120,7 @@ dependency, and imports no validator library: an application loads Zod or Valibo
 code imports it. The framework's own Standard Schema modules load with the
 package, but the request path of an endpoint that declares no validator runs
 nothing new and keeps the compiled native validation. An endpoint that
-declares one pays its library's validation. `bench/standard-schema-cpu.ts` measures the CPU per request of
+declares one pays its library's validation. `bench/standard-schema/standard-schema-cpu.ts` measures the CPU per request of
 one operation validated natively, with Zod and with Valibot: params, query and
 a three-field JSON body, the server in production mode on its own CPU, a
 separate load process, 3 rounds of 10 s with the route order rotated.

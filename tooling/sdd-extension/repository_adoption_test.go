@@ -165,17 +165,18 @@ var excludedProjects = map[string]string{
 	"/typescript/samples/14-capabilities":                  reasonSample,
 	"/typescript/templates/proof":                          reasonTemplateProof,
 	"/typescript/doc-examples":                             reasonDocExamples,
-	"/typescript/dx-bench":                                 reasonMeasurementTool,
+	"/typescript/bench/dx":                                 reasonMeasurementTool,
+	"/typescript/bench/request-cpu":                        reasonMeasurementTool,
 	"/typescript/create":                                   reasonProjectCreator,
 	"/typescript/templates/typescript-library":             reasonTemplate,
 	"/typescript/templates/typescript-server":              reasonTemplate,
 	"/typescript/templates/typescript-web":                 reasonTemplate,
 
 	// The starting and solved manifests of DX benchmark tasks, copied into a throwaway workspace.
-	"/typescript/dx-bench/fixtures/corpus/client-add-field/setup":               reasonMeasurementTool,
-	"/typescript/dx-bench/fixtures/corpus/client-add-field/setup/clients/items": reasonMeasurementTool,
-	"/typescript/dx-bench/fixtures/corpus/client-add-field/solution":            reasonMeasurementTool,
-	"/typescript/dx-bench/fixtures/corpus/web-style-a-page/setup":               reasonMeasurementTool,
+	"/typescript/bench/dx/fixtures/corpus/client-add-field/setup":               reasonMeasurementTool,
+	"/typescript/bench/dx/fixtures/corpus/client-add-field/setup/clients/items": reasonMeasurementTool,
+	"/typescript/bench/dx/fixtures/corpus/client-add-field/solution":            reasonMeasurementTool,
+	"/typescript/bench/dx/fixtures/corpus/web-style-a-page/setup":               reasonMeasurementTool,
 }
 
 const (
@@ -184,7 +185,7 @@ const (
 	reasonGeneratedClient         = "generated client: produced by @putnami/clientgen inside a sample, owned by the sample"
 	reasonTemplateProof           = "template proof: renders the templates beside it against the workspace framework and runs their tests, owned by the language vertical"
 	reasonDocExamples             = "documentation example proof: type-checks the code blocks of the documentation against the workspace framework, declares no export and nothing depends on it, owned by public-docs"
-	reasonMeasurementTool         = "measurement tool: the DX benchmark, run on demand and never in CI, which times the templates and an agent corpus against the tree and owns no fact another project reads, owned by tooling"
+	reasonMeasurementTool         = "measurement tool: a benchmark of this repository, run on demand and never in CI, which measures the tree and owns no fact another project reads, owned by tooling"
 	reasonProtocolProof           = "protocol proof: holds the conformance tests of the protocol it sits in, which that protocol cannot bind itself, owned by protocols"
 	reasonAreaDetector            = "standalone Intelligence area detector: no repository project imports it or owns its reading of foreign repository manifests, owned by intelligence"
 	reasonCloudRuntimeDestination = "Cloud runtime destination: a client library of the hosted platform that no repository project links from the workspace, whose wire contracts no existing domain owns, owned by cloud"
