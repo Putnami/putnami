@@ -20,7 +20,6 @@ func recordFromAttrs(attrs map[string]telemetry.AnyValue) telemetry.LogRecord {
 func startAttrs() map[string]telemetry.AnyValue {
 	return map[string]telemetry.AnyValue{
 		AttrEventName:    telemetry.StringVal(EventSessionStart),
-		AttrDeviceID:     telemetry.StringVal("device-123"),
 		AttrCLIVersion:   telemetry.StringVal("v1.2.3"),
 		AttrOS:           telemetry.StringVal("darwin"),
 		AttrArch:         telemetry.StringVal("arm64"),
@@ -34,20 +33,34 @@ func startAttrs() map[string]telemetry.AnyValue {
 		AttrFlagNoCache:  telemetry.BoolVal(false),
 		AttrFlagProjects: telemetry.BoolVal(false),
 		AttrFlagWatch:    telemetry.BoolVal(false),
+		AttrCI:           telemetry.StringVal(CIGitHubActions),
+		AttrAgent:        telemetry.StringVal(None),
 	}
 }
 
 func endAttrs() map[string]telemetry.AnyValue {
 	return map[string]telemetry.AnyValue{
-		AttrEventName:   telemetry.StringVal(EventSessionEnd),
-		AttrDeviceID:    telemetry.StringVal("device-123"),
-		AttrCLIVersion:  telemetry.StringVal("v1.2.3"),
-		AttrOS:          telemetry.StringVal("darwin"),
-		AttrArch:        telemetry.StringVal("arm64"),
-		AttrSuccess:     telemetry.BoolVal(true),
-		AttrDuration:    telemetry.IntVal(42),
-		AttrInteractive: telemetry.BoolVal(false),
+		AttrEventName:    telemetry.StringVal(EventSessionEnd),
+		AttrCLIVersion:   telemetry.StringVal("v1.2.3"),
+		AttrOS:           telemetry.StringVal("darwin"),
+		AttrArch:         telemetry.StringVal("arm64"),
+		AttrSuccess:      telemetry.BoolVal(true),
+		AttrDuration:     telemetry.IntVal(42),
+		AttrInteractive:  telemetry.BoolVal(false),
+		AttrCI:           telemetry.StringVal(None),
+		AttrAgent:        telemetry.StringVal(AgentClaudeCode),
+		AttrFirstOfWeek:  telemetry.BoolVal(true),
+		AttrFirstOfMonth: telemetry.BoolVal(false),
 	}
+}
+
+// withoutRunContext returns attrs without the attributes a released CLI that
+// predates them does not send.
+func withoutRunContext(attrs map[string]telemetry.AnyValue) map[string]telemetry.AnyValue {
+	for _, key := range []string{AttrCI, AttrAgent, AttrFirstOfWeek, AttrFirstOfMonth} {
+		delete(attrs, key)
+	}
+	return attrs
 }
 
 func TestValidateRecordAcceptsConformingEvents(t *testing.T) {
@@ -59,10 +72,12 @@ func TestValidateRecordAcceptsConformingEvents(t *testing.T) {
 	noRecordableCommand[AttrCommands] = telemetry.StringVal("")
 
 	for name, attrs := range map[string]map[string]telemetry.AnyValue{
-		"session:start":             startAttrs(),
-		"session:start no commands": noRecordableCommand,
-		"session:end success":       endAttrs(),
-		"session:end failure":       failure,
+		"session:start":                   startAttrs(),
+		"session:start no commands":       noRecordableCommand,
+		"session:end success":             endAttrs(),
+		"session:end failure":             failure,
+		"session:start of a released CLI": withoutRunContext(startAttrs()),
+		"session:end of a released CLI":   withoutRunContext(endAttrs()),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if diags := ValidateRecord(recordFromAttrs(attrs)); diag.HasErrors(diags) {
@@ -107,12 +122,22 @@ func TestValidateRecordRejectsViolations(t *testing.T) {
 		{
 			name: "missing envelope attribute",
 			want: ErrorCodeMissingAttribute,
-			mut:  func(a map[string]telemetry.AnyValue) { delete(a, AttrDeviceID) },
+			mut:  func(a map[string]telemetry.AnyValue) { delete(a, AttrCLIVersion) },
 		},
 		{
-			name: "free-text device id",
+			name: "unknown ci provider",
 			want: ErrorCodeInvalidValue,
-			mut:  func(a map[string]telemetry.AnyValue) { a[AttrDeviceID] = telemetry.StringVal("customer@example.com") },
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrCI] = telemetry.StringVal("my-runner") },
+		},
+		{
+			name: "unknown agent",
+			want: ErrorCodeInvalidValue,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrAgent] = telemetry.StringVal("my-agent") },
+		},
+		{
+			name: "first of week on a session start",
+			want: ErrorCodeUnknownAttribute,
+			mut:  func(a map[string]telemetry.AnyValue) { a[AttrFirstOfWeek] = telemetry.BoolVal(true) },
 		},
 		{
 			name: "free-text cli version",
@@ -282,13 +307,24 @@ func TestCommandVocabularyNamesAreUniqueTokens(t *testing.T) {
 func firstRunAttrs(command string, success bool) map[string]telemetry.AnyValue {
 	return map[string]telemetry.AnyValue{
 		AttrEventName:  telemetry.StringVal(EventFirstRunOutcome),
-		AttrDeviceID:   telemetry.StringVal("device-123"),
 		AttrCLIVersion: telemetry.StringVal("v1.2.3"),
 		AttrOS:         telemetry.StringVal("linux"),
 		AttrArch:       telemetry.StringVal("amd64"),
 		AttrCommand:    telemetry.StringVal(command),
 		AttrSuccess:    telemetry.BoolVal(success),
 	}
+}
+
+func TestValidateRecordAcceptsAFirstRunOutcomeWithItsRunContext(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "first-run-outcomes-are-closed", "a-first-run-outcome-validates")
+	attrs := firstRunAttrs("serve", true)
+	attrs[AttrCI] = telemetry.StringVal(CIGitLab)
+	attrs[AttrAgent] = telemetry.StringVal(AgentGeminiCLI)
+	if diags := ValidateRecord(recordFromAttrs(attrs)); diag.HasErrors(diags) {
+		t.Fatalf("first-run:outcome with its run context rejected: %v", diags)
+	}
+	attrs[AttrAgent] = telemetry.StringVal("my-agent")
+	assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), ErrorCodeInvalidValue)
 }
 
 func TestValidateRecordAcceptsFirstRunOutcomes(t *testing.T) {
@@ -368,6 +404,61 @@ func TestValidateRecordRejectsFirstRunViolations(t *testing.T) {
 	attrs := startAttrs()
 	attrs[AttrCommand] = telemetry.StringVal("init")
 	assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), ErrorCodeUnknownAttribute)
+}
+
+// TestNoAttributeIdentifiesAMachine pins that the vocabulary carries no
+// identifier: device.id, which a released CLI sent, is refused on every event,
+// and every string attribute is a closed value.
+func TestNoAttributeIdentifiesAMachine(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "cli-usage-carries-no-identifier", "the-vocabulary-allows-no-identifier")
+	for name, attrs := range map[string]map[string]telemetry.AnyValue{
+		"session:start":     startAttrs(),
+		"session:end":       endAttrs(),
+		"first-run:outcome": firstRunAttrs("init", true),
+	} {
+		t.Run(name, func(t *testing.T) {
+			attrs["device.id"] = telemetry.StringVal("0123456789abcdef0123456789abcdef")
+			assertHasCode(t, ValidateRecord(recordFromAttrs(attrs)), ErrorCodeUnknownAttribute)
+		})
+	}
+	if _, ok := EnvelopeAttributes["device.id"]; ok {
+		t.Fatal("device.id is an envelope attribute")
+	}
+	for event, allowed := range AllowedAttributes {
+		for key, kind := range allowed {
+			if kind == KindString && IsStringAttributeValue(key, "0123456789abcdef0123456789abcdef") {
+				t.Errorf("%s accepts a free identifier in %q", event, key)
+			}
+		}
+	}
+	for key, kind := range EnvelopeAttributes {
+		if kind == KindString && IsStringAttributeValue(key, "0123456789abcdef0123456789abcdef") {
+			t.Errorf("the envelope accepts a free identifier in %q", key)
+		}
+	}
+}
+
+// TestRunContextVocabulariesEndWithOtherAndNone pins the closed CI and agent
+// vocabularies: unique tokens, each ending with other and none.
+func TestRunContextVocabulariesEndWithOtherAndNone(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "cli-usage-vocabulary-is-closed", "a-conforming-record-validates")
+	token := regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+	for name, vocabulary := range map[string][]string{AttrCI: CIProviders, AttrAgent: Agents} {
+		n := len(vocabulary)
+		if n < 3 || vocabulary[n-2] != Other || vocabulary[n-1] != None {
+			t.Errorf("%s vocabulary %v does not end with %q and %q", name, vocabulary, Other, None)
+		}
+		seen := map[string]bool{}
+		for _, value := range vocabulary {
+			if !token.MatchString(value) || seen[value] {
+				t.Errorf("%s value %q is not a unique token", name, value)
+			}
+			seen[value] = true
+			if !IsStringAttributeValue(name, value) {
+				t.Errorf("%s value %q is refused", name, value)
+			}
+		}
+	}
 }
 
 func TestRequiredAttributesAreAllowed(t *testing.T) {

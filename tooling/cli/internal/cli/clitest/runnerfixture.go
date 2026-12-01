@@ -114,9 +114,10 @@ const (
 func RunnerFixtureMain(m *testing.M) int {
 	if role := os.Getenv(RunnerFixtureRoleEnv); role != "" {
 		// The executing CLI a provider starts never reaches the user's
-		// machine process either (CLI ADR 0116), whatever environment the
-		// provider gave it.
+		// machine process either (CLI ADR 0116), nor sends usage telemetry,
+		// whatever environment the provider gave it.
 		_ = os.Setenv(machineproc.Env, "off")
+		_ = os.Setenv(TelemetryOffEnv, "1")
 		return runRunnerFixtureRole(role)
 	}
 	return Main(m)

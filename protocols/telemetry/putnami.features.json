@@ -258,6 +258,20 @@
           }
         },
         {
+          "id": "cli-usage-carries-no-identifier",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-vocabulary-allows-no-identifier",
+              "the-cli-sends-no-identifier"
+            ]
+          }
+        },
+        {
           "id": "released-command-names-stay",
           "stage": "coded",
           "evidenceKinds": [

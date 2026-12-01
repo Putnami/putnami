@@ -243,7 +243,7 @@ func reportsFirstServeFailure(parsed *ParsedArgs) bool {
 // a run that may send earlier events starts sending the success at once.
 func (o *sessionObserver) ServeReady(ctx context.Context) {
 	if o.firstServe && o.client.ReportFirstRun(telemetry.FirstRun{Command: telemetry.FirstRunServe, Success: true}) {
-		startPreviousTelemetryDrain(ctx, o.client.CanDrainPrevious())
+		startPreviousTelemetryDrain(ctx, o.client.CanDeliver())
 	}
 }
 
@@ -251,7 +251,7 @@ func (o *sessionObserver) ServeReady(ctx context.Context) {
 // deliberately record only session:end because these plan-dependent counts do
 // not exist.
 func (o *sessionObserver) RunPlanned(ctx context.Context, plan engine.RunPlan) {
-	startPreviousTelemetryDrain(ctx, o.client.CanDrainPrevious())
+	startPreviousTelemetryDrain(ctx, o.client.DrainsInBackground())
 	o.client.TrackSessionStart(telemetry.SessionStart{
 		Commands:    plan.Commands,
 		Declarers:   plan.Declarers,

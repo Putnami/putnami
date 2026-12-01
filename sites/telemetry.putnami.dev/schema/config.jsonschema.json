@@ -5,22 +5,6 @@
     "receiver": {
       "additionalProperties": false,
       "properties": {
-        "aggregateAudience": {
-          "type": "string",
-          "x-env": "TELEMETRY_AGGREGATE_AUDIENCE"
-        },
-        "aggregateCallers": {
-          "type": "string",
-          "x-env": "TELEMETRY_AGGREGATE_CALLERS"
-        },
-        "aggregateIssuer": {
-          "type": "string",
-          "x-env": "TELEMETRY_AGGREGATE_ISSUER"
-        },
-        "collectorEndpoint": {
-          "type": "string",
-          "x-env": "TELEMETRY_COLLECTOR_ENDPOINT"
-        },
         "globalQps": {
           "type": "integer",
           "x-env": "TELEMETRY_GLOBAL_QPS"

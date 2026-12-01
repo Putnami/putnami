@@ -57,7 +57,7 @@ internal/
 ├── output/                    Renderers (text, live TUI, JSONL, cloud-logging)
 ├── profiler/                  Chrome trace format profiling
 ├── store/                     Content-addressed cache store (local, remote, chained)
-├── telemetry/                 Anonymous opt-in metrics
+├── telemetry/                 Anonymous usage telemetry
 ├── watch/                     File watching, change classification, serve lifecycle
 ├── workspace/                 Workspace detection, project discovery, probing, syncing
 └── workspace_state/           Session recording and audit trails

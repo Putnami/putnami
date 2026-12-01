@@ -1,18 +1,24 @@
 package main
 
 import (
-	"go.putnami.dev/protocol/features/spectest"
-
 	"bytes"
+	"context"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+
+	"go.putnami.dev/protocol/features/spectest"
 	telemetry "go.putnami.dev/protocol/telemetry"
 	cliusage "go.putnami.dev/protocol/telemetry/cliusage"
+	ptelemetry "go.putnami.dev/telemetry"
 )
 
 // fakeEmitter captures emitted resource logs for assertions.
@@ -57,7 +63,7 @@ func post(t *testing.T, ts *httptest.Server, path string, body []byte, headers m
 }
 
 func TestEndpointStatusMatrix(t *testing.T) {
-	ts := newServer(permissiveConfig(), &fakeEmitter{}, nil).TestServer()
+	ts := newServer(permissiveConfig(), &fakeEmitter{}).TestServer()
 	defer ts.Close()
 
 	t.Run("accepted returns 202", func(t *testing.T) {
@@ -111,7 +117,7 @@ func TestEndpointStatusMatrix(t *testing.T) {
 func TestUnnormalizablePayloadDropsTo202(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "acceptance-is-not-an-oracle", "a-content-problem-answers-like-a-clean-accept")
 	em := &fakeEmitter{}
-	ts := newServer(permissiveConfig(), em, nil).TestServer()
+	ts := newServer(permissiveConfig(), em).TestServer()
 	defer ts.Close()
 
 	// Structurally valid OTLP logs, but not CLI usage telemetry.
@@ -141,7 +147,7 @@ func TestUnnormalizablePayloadDropsTo202(t *testing.T) {
 func TestPerIPRateLimit429(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "caller-address-is-not-retained", "the-caller-address-is-used-to-apply-a-per-caller-limit")
 	cfg := receiverConfig{port: 0, perIPPerMinute: 2, globalQPS: 1_000_000}
-	ts := newServer(cfg, &fakeEmitter{}, nil).TestServer()
+	ts := newServer(cfg, &fakeEmitter{}).TestServer()
 	defer ts.Close()
 
 	var statuses []int
@@ -160,7 +166,7 @@ func TestPerIPRateLimit429(t *testing.T) {
 
 func TestGlobalRateLimit429(t *testing.T) {
 	cfg := receiverConfig{port: 0, perIPPerMinute: 1_000_000, globalQPS: 2}
-	ts := newServer(cfg, &fakeEmitter{}, nil).TestServer()
+	ts := newServer(cfg, &fakeEmitter{}).TestServer()
 	defer ts.Close()
 
 	var got429 bool
@@ -177,27 +183,34 @@ func TestGlobalRateLimit429(t *testing.T) {
 }
 
 // TestCollectorDownIndistinguishableFromSuccess proves an unauthenticated caller
-// gets a byte-identical 202 whether persistence succeeds or the collector is
+// gets a byte-identical 202 whether the counters export or the collector is
 // unreachable — no retry lever leaks.
 func TestCollectorDownIndistinguishableFromSuccess(t *testing.T) {
 	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "acceptance-is-not-an-oracle", "an-unavailable-downstream-answers-like-a-clean-accept")
 	// Success path: capturing emitter.
-	okServer := newServer(permissiveConfig(), &fakeEmitter{}, nil).TestServer()
+	okServer := newServer(permissiveConfig(), &fakeEmitter{}).TestServer()
 	defer okServer.Close()
 	okResp := post(t, okServer, telemetry.PathLogs, cliusage.GoldenLogsJSON, nil)
 	okStatus := okResp.StatusCode
 	okBody, _ := io.ReadAll(okResp.Body)
 	okResp.Body.Close()
 
-	// Failure path: real exporter pointed at a closed port (connection refused).
-	down := newOTLPExporter("http://127.0.0.1:1", 0, 0, nil, testLogger())
-	defer down.Close()
-	downServer := newServer(permissiveConfig(), down, nil).TestServer()
+	// Failure path: counters exported to a closed port (connection refused).
+	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(
+		ptelemetry.NewOTLPMetricReader(ptelemetry.OTLPConfig{Endpoint: "http://127.0.0.1:1"}),
+	))
+	defer func() { _ = provider.Shutdown(context.Background()) }()
+	counters, err := newCLICounters(provider.Meter(meterName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	downServer := newServer(permissiveConfig(), counters).TestServer()
 	defer downServer.Close()
 	downResp := post(t, downServer, telemetry.PathLogs, cliusage.GoldenLogsJSON, nil)
 	downStatus := downResp.StatusCode
 	downBody, _ := io.ReadAll(downResp.Body)
 	downResp.Body.Close()
+	_ = provider.ForceFlush(context.Background())
 
 	if okStatus != http.StatusAccepted || downStatus != http.StatusAccepted {
 		t.Fatalf("both must be 202: ok=%d down=%d", okStatus, downStatus)
@@ -207,37 +220,72 @@ func TestCollectorDownIndistinguishableFromSuccess(t *testing.T) {
 	}
 }
 
-// TestNoClientIPInEmittedPayload asserts the sanitized/persisted telemetry never
-// contains the client's IP (from RemoteAddr or X-Forwarded-For). The IP is used
-// only as an in-memory rate-limit key, never persisted.
-func TestNoClientIPInEmittedPayload(t *testing.T) {
-	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "caller-address-is-not-retained", "no-caller-address-reaches-an-emitted-event")
-	em := &fakeEmitter{}
-	ts := newServer(permissiveConfig(), em, nil).TestServer()
-	defer ts.Close()
-
+// TestNoClientIPReachesACounter asserts no counter attribute holds the
+// client's IP (from RemoteAddr or X-Forwarded-For). The IP is used only as an
+// in-memory rate-limit key, never kept.
+func TestNoClientIPReachesACounter(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "caller-address-is-not-retained", "no-caller-address-reaches-a-counter")
+	counters, reader := testCounters(t)
 	const clientIPValue = "203.0.113.77"
-	resp := post(t, ts, telemetry.PathLogs, cliusage.GoldenLogsJSON, map[string]string{
+	accept(t, counters, cliLogs(t, sessionStart(), sessionEnd()), map[string]string{
 		"X-Forwarded-For": clientIPValue,
 	})
-	if resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("want 202, got %d", resp.StatusCode)
-	}
-	resp.Body.Close()
 
-	captured := em.captured()
-	if len(captured) != 1 {
-		t.Fatalf("expected exactly one emitted resource logs, got %d", len(captured))
-	}
-	body, err := telemetry.MarshalCanonical(telemetry.LogsRequest{ResourceLogs: captured})
-	if err != nil {
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(body), clientIPValue) {
-		t.Fatalf("client IP leaked into emitted telemetry: %s", body)
+	var counted int
+	for _, scope := range rm.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				counted++
+				for _, kv := range dp.Attributes.ToSlice() {
+					if strings.Contains(kv.Value.Emit(), clientIPValue) || strings.Contains(kv.Value.Emit(), "127.0.0.1") {
+						t.Fatalf("a caller address reached %s: %s=%s", m.Name, kv.Key, kv.Value.Emit())
+					}
+				}
+			}
+		}
 	}
-	// Sanity: the emitted payload is the sanitized CLI usage series.
-	if !strings.Contains(string(body), originCLIAnon) {
-		t.Fatalf("expected origin=%s stamp in emitted payload: %s", originCLIAnon, body)
+	if counted == 0 {
+		t.Fatal("nothing was counted; the assertion proves nothing")
+	}
+}
+
+// TestABearerTokenOnIngestIsIgnored proves ingest cannot be authenticated: a
+// request with a bearer token is accepted and counted like one without.
+func TestABearerTokenOnIngestIsIgnored(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "ingest-is-anonymous", "a-bearer-token-on-ingest-is-ignored")
+	counters, reader := testCounters(t)
+	accept(t, counters, cliLogs(t, sessionEnd()), nil)
+	accept(t, counters, cliLogs(t, sessionEnd()), map[string]string{"Authorization": "Bearer not-a-token"})
+
+	var total int64
+	for _, value := range points(t, reader, MetricSessionEnds) {
+		total += value
+	}
+	if total != 2 {
+		t.Fatalf("counted session ends = %d, want 2: the bearer changed nothing", total)
+	}
+}
+
+// TestTheIngestRouteNeverDrivesAKeyFetch sends a token whose header names a
+// key set URL: the workload mounts no authentication, so nothing fetches it.
+func TestTheIngestRouteNeverDrivesAKeyFetch(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "ingest-is-anonymous", "the-ingest-route-never-drives-a-key-fetch")
+	var fetches atomic.Int32
+	keys := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fetches.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer keys.Close()
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","kid":"unknown","jku":"` + keys.URL + `/jwks"}`))
+	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"iss":"` + keys.URL + `","aud":"https://telemetry.putnami.dev"}`))
+	token := header + "." + claims + ".c2lnbmF0dXJl"
+
+	accept(t, &fakeEmitter{}, cliusage.GoldenLogsJSON, map[string]string{"Authorization": "Bearer " + token})
+	if got := fetches.Load(); got != 0 {
+		t.Fatalf("the ingest route triggered %d key fetches, want 0", got)
 	}
 }

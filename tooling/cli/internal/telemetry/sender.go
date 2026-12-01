@@ -151,11 +151,8 @@ func drainSnapshot(ctx context.Context, bufferPath string) ([]byte, bool) {
 	// be retried.
 	_ = os.Remove(handoffTempPath(bufferPath))
 
-	client := NewClient()
-	if !client.IsEnabled() || client.config == nil || client.config.NoticeShownAt == "" {
-		return nil, false
-	}
-	if client.deviceIDWithFreshConsentAt(time.Now().UTC()) == "" {
+	cfg := readConfig(filepath.Join(filepath.Dir(bufferPath), configFileName))
+	if !resolve(cfg).Enabled || cfg.NoticeShownAt == "" {
 		return nil, false
 	}
 	data, err := os.ReadFile(bufferPath)
@@ -239,9 +236,6 @@ func sanitizeBufferedEvent(event Event) (Event, bool) {
 		data[key] = normalized
 	}
 	event.Data = data
-	if event.DeviceID != "" && !isDeviceID(event.DeviceID) {
-		event.DeviceID = ""
-	}
 	if err := validateEventVocabulary(event); err != nil {
 		return Event{}, false
 	}
@@ -285,11 +279,12 @@ func normalizeBufferedValue(key string, value any) (any, bool) {
 		}
 		return parsed, true
 	case cliusage.AttrSuccess, cliusage.AttrInteractive,
+		cliusage.AttrFirstOfWeek, cliusage.AttrFirstOfMonth,
 		cliusage.AttrFlagImpacted, cliusage.AttrFlagCoverage, cliusage.AttrFlagOutput,
 		cliusage.AttrFlagNoCache, cliusage.AttrFlagProjects, cliusage.AttrFlagWatch:
 		parsed, ok := value.(bool)
 		return parsed, ok
-	case cliusage.AttrErrorCategory:
+	case cliusage.AttrErrorCategory, cliusage.AttrCI, cliusage.AttrAgent:
 		parsed, ok := value.(string)
 		return parsed, ok
 	default:

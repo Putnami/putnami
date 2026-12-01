@@ -19,12 +19,11 @@ import (
 	"go.putnami.dev/tooling/cli/internal/hometest"
 )
 
-const otlpLogsGoldenDigest = "317c957b3218a63f8cfdb5adf5c21f91fad14ce7b9dc5b490955022a31d5e7fa"
+const otlpLogsGoldenDigest = "558dc870fbf9f0b49187c0a26eab29ddee8148cdab4dc43d5cddc14f41583274"
 
 func TestEncodeLogsGolden(t *testing.T) {
 	spectest.Proves(t, "telemetry/otlp-push-contract", "the-cli-and-the-receiver-share-one-record-shape", "the-cli-encodes-the-golden-bytes")
 	request := encodeLogs([]Event{{
-		DeviceID:  "device-123",
 		Name:      cliusage.EventSessionEnd,
 		Timestamp: "2026-01-02T03:04:05Z",
 		Data: map[string]any{
@@ -32,6 +31,10 @@ func TestEncodeLogsGolden(t *testing.T) {
 			cliusage.AttrSuccess:       false,
 			cliusage.AttrErrorCategory: cliusage.ErrorCategoryFailure,
 			cliusage.AttrInteractive:   false,
+			cliusage.AttrCI:            cliusage.CIGitHubActions,
+			cliusage.AttrAgent:         cliusage.AgentClaudeCode,
+			cliusage.AttrFirstOfWeek:   true,
+			cliusage.AttrFirstOfMonth:  false,
 		},
 	}}, "v1.2.3", "darwin", "arm64")
 
@@ -50,7 +53,6 @@ func TestEncodeLogsGolden(t *testing.T) {
 
 func TestEncodeLogsPreservesCommandList(t *testing.T) {
 	request := encodeLogs([]Event{{
-		DeviceID:  "device-123",
 		Name:      cliusage.EventSessionStart,
 		Timestamp: "2026-01-02T03:04:05Z",
 		Data:      map[string]any{cliusage.AttrCommands: []string{"build", "test"}},
@@ -91,19 +93,76 @@ func TestEncodeLogsUsesDevResourceVersionWhenUnset(t *testing.T) {
 	}
 }
 
-func TestEncodeLogsPreservesDeviceIDForEachEventMonth(t *testing.T) {
-	janID := "11111111111111111111111111111111"
-	febID := "22222222222222222222222222222222"
-	request := encodeLogs([]Event{
-		{Name: cliusage.EventSessionEnd, Timestamp: "2026-01-31T23:59:59Z", DeviceID: janID},
-		{Name: cliusage.EventSessionEnd, Timestamp: "2026-02-01T00:00:00Z", DeviceID: febID},
-	}, "v1.2.3", "darwin", "arm64")
-	records := request.ResourceLogs[0].ScopeLogs[0].LogRecords
-	if got := otlpStringAttribute(t, records[0].Attributes, "device.id"); got != janID {
-		t.Errorf("January device ID = %q, want %q", got, janID)
+// TestEncodedRequestCarriesNoIdentifier pins that a recorded session, encoded
+// as the request a drain sends, carries no identifier: every attribute is a
+// key of the closed vocabulary, and none is device.id.
+func TestEncodedRequestCarriesNoIdentifier(t *testing.T) {
+	spectest.Proves(t, "telemetry/otlp-push-contract", "cli-usage-carries-no-identifier", "the-cli-sends-no-identifier")
+	hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	t.Setenv("CLAUDECODE", "1")
+	client := NewClient()
+	client.PrepareRun()
+	client.TrackSessionStart(SessionStart{Commands: []string{"build"}, Declarers: map[string][]string{"build": {"@putnami/go"}}, Projects: 3, Jobs: 9})
+	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1200})
+	if err := client.Flush(); err != nil {
+		t.Fatalf("flush: %v", err)
 	}
-	if got := otlpStringAttribute(t, records[1].Attributes, "device.id"); got != febID {
-		t.Errorf("February device ID = %q, want %q", got, febID)
+	events, err := Show()
+	if err != nil || len(events) != 2 {
+		t.Fatalf("buffered events = %d (%v), want 2", len(events), err)
+	}
+
+	body, err := encodeBufferedLogs(decodeBufferedEvents(mustReadBuffer(t)), "v1.2.3")
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if bytes.Contains(body, []byte("device")) {
+		t.Fatalf("encoded request names a device: %s", body)
+	}
+	request, diags := otlp.ParseAndValidateLogs(body)
+	if len(diags) != 0 {
+		t.Fatalf("encoded request is not valid OTLP: %v", diags)
+	}
+	if got := cliusage.ValidateLogs(*request); len(got) != 0 {
+		t.Fatalf("encoded request is outside the vocabulary: %v", got)
+	}
+	for _, record := range request.ResourceLogs[0].ScopeLogs[0].LogRecords {
+		if got := otlpStringAttribute(t, record.Attributes, cliusage.AttrAgent); got != cliusage.AgentClaudeCode {
+			t.Errorf("agent = %q, want %q", got, cliusage.AgentClaudeCode)
+		}
+		if got := otlpStringAttribute(t, record.Attributes, cliusage.AttrCI); got != cliusage.None {
+			t.Errorf("ci = %q, want %q", got, cliusage.None)
+		}
+	}
+}
+
+func mustReadBuffer(t *testing.T) []byte {
+	t.Helper()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatalf("home: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(home, bufferFileName))
+	if err != nil {
+		t.Fatalf("read buffer: %v", err)
+	}
+	return data
+}
+
+func TestDecodeBufferedEventsDropsALegacyIdentifier(t *testing.T) {
+	events := decodeBufferedEvents([]byte(`{"deviceId":"0123456789abcdef0123456789abcdef","name":"session:end","timestamp":"2026-01-02T03:04:05Z","data":{"duration":42,"success":true,"interactive":false}}` + "\n"))
+	if len(events) != 1 {
+		t.Fatalf("decoded events = %d, want 1", len(events))
+	}
+	body, err := encodeBufferedLogs(events, "v1.2.3")
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if bytes.Contains(body, []byte("0123456789abcdef")) || bytes.Contains(body, []byte("device")) {
+		t.Fatalf("a legacy identifier reached the request: %s", body)
 	}
 }
 
@@ -251,7 +310,6 @@ func TestDrainRetainsEventsAppendedDuringRequest(t *testing.T) {
 		// request remains in flight.
 		client := NewClient()
 		client.events = []Event{{
-			DeviceID:  "device-123",
 			Name:      cliusage.EventSessionEnd,
 			Timestamp: "2026-01-02T03:04:06Z",
 			Data: map[string]any{
@@ -552,8 +610,6 @@ func TestDrainSkipsMalformedBufferLines(t *testing.T) {
 	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
 		Enabled:       boolPtr(true),
 		NoticeShownAt: "2026-01-01T00:00:00Z",
-		DeviceID:      "device-123",
-		DeviceIDMonth: time.Now().UTC().Format("2006-01"),
 	}); err != nil {
 		t.Fatalf("write telemetry config: %v", err)
 	}
@@ -596,8 +652,6 @@ func telemetryBuffer(t *testing.T) (string, []byte) {
 	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
 		Enabled:       boolPtr(true),
 		NoticeShownAt: "2026-01-01T00:00:00Z",
-		DeviceID:      "device-123",
-		DeviceIDMonth: time.Now().UTC().Format("2006-01"),
 	}); err != nil {
 		t.Fatalf("write telemetry config: %v", err)
 	}

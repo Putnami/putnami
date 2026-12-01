@@ -17,9 +17,11 @@ import (
 )
 
 // armedTelemetryHome points the telemetry client at a temp home where
-// telemetry is on, the notice was shown, and both first runs are armed.
+// telemetry is on, the notice was shown, and both first runs are armed. The
+// run is attended, so it keeps its events in the local buffer.
 func armedTelemetryHome(t *testing.T) {
 	t.Helper()
+	attendedTelemetryRun(t)
 	home := hometest.Temp(t)
 	cfg := `{"enabled":true,"noticeShownAt":"2026-01-01T00:00:00Z","firstRunsPending":["init","serve"]}`
 	if err := os.WriteFile(filepath.Join(home, ".putnami-telemetry.json"), []byte(cfg), 0o600); err != nil {
@@ -132,7 +134,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 			t.Fatal("a serve run does not report the first serve")
 		}
 		tc := telemetry.NewClient()
-		tc.PrepareRun(false)
+		tc.PrepareRun()
 		observer := newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed))
 		observer.ServeReady(context.Background())
 		select {
@@ -198,7 +200,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 		armedTelemetryHome(t)
 		drains := stubTelemetryDrain(t)
 		tc := telemetry.NewClient()
-		tc.PrepareRun(false)
+		tc.PrepareRun()
 		newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed)).ServeReady(context.Background())
 		// The drain goroutine reads the stub, so the stub stays until it ran.
 		select {
@@ -219,7 +221,7 @@ func TestServeSucceedsWhenAStepIsReady(t *testing.T) {
 				t.Fatalf("%v reports the first serve", args)
 			}
 			tc := telemetry.NewClient()
-			tc.PrepareRun(false)
+			tc.PrepareRun()
 			newSessionObserver(tc, parsed.OriginalArgs, false, reportsFirstServe(parsed)).ServeReady(context.Background())
 		}
 		if got := firstRunOutcomes(t); len(got) != 0 {

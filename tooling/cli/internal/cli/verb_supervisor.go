@@ -197,7 +197,7 @@ func (a *App) runVerbSupervisor(
 		return ExitError
 	}
 	if tc != nil {
-		startPreviousTelemetryDrain(ctx, tc.CanDrainPrevious())
+		startPreviousTelemetryDrain(ctx, tc.DrainsInBackground())
 		tc.TrackSessionStart(telemetry.SessionStart{
 			Commands:    parsed.Commands,
 			Declarers:   extension.PublicDeclarers(parsed.Commands, extensions),

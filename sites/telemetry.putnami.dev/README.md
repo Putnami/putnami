@@ -1,8 +1,8 @@
 # telemetry.putnami.dev
 
 The receiver behind `https://telemetry.putnami.dev`: the endpoint the Putnami
-CLI sends its anonymous usage events to, plus the private aggregate read the
-maintainers use to answer product questions.
+CLI sends its anonymous usage events to. It adds every accepted event to OTel
+counters that the platform's collector stores, and keeps nothing itself.
 
 It is an ordinary Putnami Go workload — the same framework, the same
 `putnami build`/`putnami serve` workflow, the same deploy path as any other
@@ -20,9 +20,9 @@ The short version, so nobody has to guess while reading this code:
 
 - The CLI records a closed, allowlisted set of usage signals — never code, file
   paths, project or workspace names, environment variables, configuration,
-  error messages, or user identity.
-- Collection is disabled until an interactive notice has been shown on the
-  machine, and CI is off by default.
+  error messages, user identity, or any identifier.
+- Collection is on by default, in CI and under coding agents too; the first run
+  on a machine prints a one-line notice.
 - `putnami telemetry off`, `DO_NOT_TRACK=1`, or `PUTNAMI_TELEMETRY=off` disable
   it; the CLI is fully functional either way.
 - Delivery is fail-silent: this service being slow, broken, or unreachable never
@@ -33,12 +33,30 @@ The short version, so nobody has to guess while reading this code:
 | Route | Method | Auth | Purpose |
 |---|---|---|---|
 | `/v1/logs` | `POST` | none — anonymous by design | OTLP/JSON CLI-usage ingest |
-| `/v1/cli-usage/aggregate` | `GET`, `HEAD` | OIDC bearer, fail-closed | private aggregate read for internal readers |
 
-Ingest sanitizes each record against the receiver-side allowlist before storing
-anything, and drops caller IP addresses. The aggregate side keeps product counts
-plus a short-lived membership projection whose only job is to suppress groups
-with too few distinct contributors; it holds no raw events and is never exposed.
+Ingest sanitizes each record against the receiver-side allowlist and drops
+caller IP addresses. Each accepted record adds to these counters, whose
+attributes are closed values and fixed ranges only:
+
+| Counter | Fed by | Attributes |
+|---|---|---|
+| `cli.session.starts` | `session:start` | `ci`, `agent`, `interactive`, `projects` and `jobs` ranges |
+| `cli.commands` | each command of a `session:start` | `command`, `ci`, `agent` |
+| `cli.flags` | each flag a `session:start` sets | `flag`, `ci`, `agent` |
+| `cli.session.ends` | `session:end` | `ci`, `agent`, `interactive`, `outcome`, `duration` range |
+| `cli.active_machines` | a `session:end` whose `firstOfWeek` or `firstOfMonth` is `true` | `period` (`week` or `month`), `ci`, `agent`, `interactive` |
+| `cli.platforms` | `session:end` | `cli.version` as its release (`v1.2.3`, `v1.3.0-pre` for any prerelease or build, or `dev`), `os`, `arch` |
+| `cli.first_runs` | `first-run:outcome` | `command` (`init` or `serve`), `success`, `ci`, `agent` |
+
+Summing `cli.active_machines` over a UTC week or month, for its `period`,
+counts the machines active in it. A record of a released CLI that predates
+`ci`, `agent` and the two booleans counts without them. Each counter whose
+attributes are all closed values keeps up to 10,000 attribute sets, more than
+their combinations; `cli.platforms` keeps up to 2,000. A further set adds to the
+one set `otel.metric.overflow=true`. The counters push through `go.putnami.dev/telemetry`
+to the collector the platform names in `OTEL_EXPORTER_OTLP_ENDPOINT`; without
+it, nothing leaves the process. The workload declares no database and serves no
+read API ([ADR 0002](doc/adr/0002-the-receiver-counts-in-platform-metrics.md)).
 
 The declared public surface, what edge enforcement would change, and the tests
 that pin each claim are in

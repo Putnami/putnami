@@ -138,9 +138,10 @@ func bufferedEventNames(t *testing.T, bufferPath string) []string {
 // recorded before A3a, from the counts the engine hands it.
 func TestSessionObserver_RecordsSessionStart(t *testing.T) {
 	bufferPath := consentingTelemetryHome(t)
+	attendedTelemetryRun(t)
 
 	tc := telemetry.NewClient()
-	tc.PrepareRun(false)
+	tc.PrepareRun()
 	observer := newSessionObserver(tc, []string{"build", "--impacted"}, false, false)
 	if observer == nil {
 		t.Fatal("terminal adapter must supply an observer")
@@ -203,7 +204,7 @@ func TestNilObserver_RecordsNothing(t *testing.T) {
 	// A client that CAN collect: the buffer stays empty only because nothing
 	// observed the run, not because consent was missing.
 	tc := telemetry.NewClient()
-	tc.PrepareRun(false)
+	tc.PrepareRun()
 	if !tc.CanCollect() {
 		t.Fatal("fixture must be able to collect, otherwise the assertion is vacuous")
 	}

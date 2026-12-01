@@ -1,22 +1,25 @@
 // Package telemetry provides anonymous CLI usage telemetry.
 //
-// No PII is collected. Metrics are recorded to a local JSONL buffer file in the
-// user's home directory. Interactive users receive a one-time notice before a
-// previous buffer can be sent; non-interactive runs remain silent until that
-// notice has been shown on the machine. The anonymous device ID rotates monthly.
-// Buffered events retain the ID from their recorded UTC month, and each job
-// session starts one fail-silent drain of the previous buffer: one POST and a
-// two-second timeout after an atomic, at-most-once local handoff. That avoids
-// replay after a fast process exit at the cost of bounded post-handoff loss.
-// The buffer is bounded to maxBufferEvents; `telemetry off` removes it entirely;
-// and `telemetry show` prints what has been recorded locally.
+// No PII and no identifier is collected. Events are recorded to a local JSONL
+// buffer file in the user's home directory. The first run that records on a
+// machine prints a one-line notice on stderr, whether stderr is a terminal or
+// not. A session end says whether it is the machine's first session end of the
+// UTC ISO week and of the UTC month, from markers kept in the local
+// configuration, so the receiver counts active machines without an identifier.
+// Each event carries the CI provider and the coding agent the run detected.
+//
+// Delivery is one fail-silent POST with a two-second timeout after an atomic,
+// at-most-once local handoff, which avoids replay after a fast process exit at
+// the cost of bounded post-handoff loss. A run in CI or under a coding agent
+// sends its buffer, its own events included, before it exits; any other run
+// sends the previous buffer in the background. The buffer is bounded to
+// maxBufferEvents; `telemetry off` removes it entirely; and `telemetry show`
+// prints what has been recorded locally.
 package telemetry
 
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,6 +40,11 @@ const configFileName = ".putnami-telemetry.json"
 // bufferFileName stores recorded events locally.
 const bufferFileName = ".putnami-telemetry-buffer.jsonl"
 
+// periodsFileName stores the UTC ISO week and the UTC month of the machine's
+// last session end. It is a file of its own because a released CLI rewrites
+// configFileName through a struct that does not hold them.
+const periodsFileName = ".putnami-telemetry-periods.json"
+
 // handoffTempSuffix names the private, short-lived file used to atomically
 // replace the buffer during a delivery handoff. It is never a delivery source:
 // a stale copy means dispatch did not begin, because dispatch follows rename.
@@ -56,10 +64,11 @@ const consentLockFileName = ".putnami-telemetry-consent.lock"
 // cannot grow unbounded for long-lived opted-in installs.
 const maxBufferEvents = 1000
 
-// FirstRunNotice is emitted once, on stderr, before telemetry can send any
-// buffered data from a machine. Keep it short: it appears in the normal CLI
-// output path and is the public page's exact link target.
-const FirstRunNotice = "putnami collects minimal usage data to improve the CLI — command names, counts, durations, and a monthly-rotating random ID; never code, paths, or personal details. Opt out anytime: putnami telemetry off · details & your rights: https://putnami.dev/docs/concepts/cli-telemetry"
+// FirstRunNotice is emitted once per machine, on stderr, by the first run that
+// records usage, before anything is recorded or sent. Keep it short: it
+// appears in the normal CLI output path, in CI logs and in agent transcripts,
+// and is the public page's exact link target.
+const FirstRunNotice = "putnami collects anonymous usage data to improve the CLI — command names, counts, durations, and whether it runs in CI or under a coding agent; never code, paths, identifiers, or personal details. Opt out anytime: putnami telemetry off · details & your rights: https://putnami.dev/docs/concepts/cli-telemetry"
 
 // Decision identifies the rule that set telemetry's effective state.
 type Decision string
@@ -67,7 +76,6 @@ type Decision string
 const (
 	DecisionConfig  Decision = "config"
 	DecisionEnv     Decision = "env"
-	DecisionCI      Decision = "CI guard"
 	DecisionDefault Decision = "default"
 )
 
@@ -85,18 +93,29 @@ type State struct {
 // default-on telemetry without overriding an opt-out.
 type Config struct {
 	Enabled       *bool  `json:"enabled,omitempty"`
-	NoticeShownAt string `json:"noticeShownAt,omitempty"` // ISO 8601 timestamp of the interactive notice
-	DeviceID      string `json:"deviceId,omitempty"`      // anonymous random ID
-	DeviceIDMonth string `json:"deviceIdMonth,omitempty"` // UTC YYYY-MM for the anonymous ID
+	NoticeShownAt string `json:"noticeShownAt,omitempty"` // ISO 8601 timestamp of the notice
 	// FirstRunsPending holds the commands of cliusage.FirstRunCommands whose
 	// first run this machine still reports. The run that shows the notice arms
 	// it; ReportFirstRun and Disable remove from it.
 	FirstRunsPending []string `json:"firstRunsPending,omitempty"`
+	// LegacyDeviceID and LegacyDeviceIDMonth read the rotating identifier an
+	// earlier CLI stored. PrepareRun and Disable remove them; nothing sends
+	// them.
+	LegacyDeviceID      string `json:"deviceId,omitempty"`
+	LegacyDeviceIDMonth string `json:"deviceIdMonth,omitempty"`
+}
+
+func (cfg *Config) hasLegacyIdentifier() bool {
+	return cfg.LegacyDeviceID != "" || cfg.LegacyDeviceIDMonth != ""
+}
+
+func (cfg *Config) dropLegacyIdentifier() {
+	cfg.LegacyDeviceID = ""
+	cfg.LegacyDeviceIDMonth = ""
 }
 
 // Event is a single anonymous telemetry event.
 type Event struct {
-	DeviceID  string         `json:"deviceId,omitempty"`
 	Name      string         `json:"name"`
 	Timestamp string         `json:"timestamp"`
 	Data      map[string]any `json:"data,omitempty"`
@@ -109,17 +128,19 @@ type Client struct {
 	configPath           string
 	bufferPath           string
 	events               []Event
+	runContext           RunContext
 	runPrepared          bool
 	runCollectionAllowed bool
-	previousDrainAllowed bool
 }
 
 // NewClient creates a telemetry client. It reads the config from the user's
-// home directory to determine if telemetry is enabled.
+// home directory to determine if telemetry is enabled, and the run context
+// from the process environment.
 func NewClient() *Client {
+	runContext := DetectRunContext()
 	homeDir, _ := os.UserHomeDir()
 	if homeDir == "" {
-		return &Client{config: &Config{}}
+		return &Client{config: &Config{}, runContext: runContext}
 	}
 
 	configPath := filepath.Join(homeDir, configFileName)
@@ -130,7 +151,14 @@ func NewClient() *Client {
 		config:     cfg,
 		configPath: configPath,
 		bufferPath: bufferPath,
+		runContext: runContext,
 	}
+}
+
+// RunContext returns the CI provider and the coding agent this client's run
+// detected.
+func (c *Client) RunContext() RunContext {
+	return c.runContext
 }
 
 // IsEnabled returns whether telemetry collection is active.
@@ -141,8 +169,8 @@ func (c *Client) IsEnabled() bool {
 	return resolve(c.config).Enabled
 }
 
-// EffectiveState resolves config, environment, CI, and default precedence for
-// the current process. Config always wins so an explicit opt-in or opt-out is
+// EffectiveState resolves config, environment, and default precedence for the
+// current process. Config always wins so an explicit opt-in or opt-out is
 // predictable even in an inherited shell environment.
 func EffectiveState() State {
 	return resolve(Status())
@@ -166,44 +194,44 @@ func resolveWithEnv(cfg *Config, lookup func(string) (string, bool)) State {
 	case "on", "1", "true":
 		return State{Enabled: true, Decision: DecisionEnv}
 	}
-	if _, present := lookup("CI"); present {
-		return State{Enabled: false, Decision: DecisionCI}
-	}
 	return State{Enabled: true, Decision: DecisionDefault}
 }
 
-// PrepareRun establishes the collection and drain gates for one job run. It
-// returns true exactly when the caller must print FirstRunNotice. An interactive
-// notice run records locally but cannot send; an automation run before a prior
-// interactive notice does neither. The notice run arms the machine's first-run
-// reports (Config.FirstRunsPending), so a machine noticed earlier reports none.
-func (c *Client) PrepareRun(interactive bool) bool {
-	c.mu.Lock()
-	c.refreshConfigLocked()
-	state := resolve(c.config)
-	noticeShown := c.config != nil && c.config.NoticeShownAt != ""
-	c.runPrepared = true
-	c.runCollectionAllowed = state.Enabled && (interactive || noticeShown)
-	c.previousDrainAllowed = state.Enabled && noticeShown
-	c.mu.Unlock()
+// PrepareRun establishes the collection gate for one run, interactive or not.
+// It returns true exactly when the caller must print FirstRunNotice: on the
+// first run that records on this machine. That notice run arms the machine's
+// first-run reports (Config.FirstRunsPending), so a machine noticed earlier
+// reports none. It also removes an identifier an earlier CLI stored, whether
+// telemetry is enabled or not.
+func (c *Client) PrepareRun() bool {
+	return c.prepareRunAt(time.Now().UTC())
+}
 
-	if !state.Enabled || !interactive || noticeShown || c.bufferPath == "" {
+func (c *Client) prepareRunAt(now time.Time) bool {
+	c.mu.Lock()
+	c.runPrepared = true
+	c.runCollectionAllowed = false
+	c.refreshConfigLocked()
+	enabled := resolve(c.config).Enabled
+	settled := !c.config.hasLegacyIdentifier() && (!enabled || c.config.NoticeShownAt != "")
+	if settled || c.configPath == "" || c.bufferPath == "" {
+		// Nothing to persist: an enabled run collects once a notice was shown.
+		// Without a home directory nothing is recorded.
+		c.runCollectionAllowed = settled && enabled
+		c.mu.Unlock()
 		return false
 	}
+	c.mu.Unlock()
 
-	// Serialize the migration with Disable and Drain. A pre-S3 buffer was
-	// created under copy promising that it would never be transmitted, so remove
-	// it before persisting the notice that makes delivery eligible on later runs.
+	// Serialize the configuration write with Disable, Drain and Flush. A buffer
+	// left from before any notice on this machine is removed with the notice.
 	consentLock, err := acquireConsentLock(c.bufferPath)
 	if err != nil {
-		c.disablePreparedRun()
 		return false
 	}
 	defer consentLock.Release()
-
 	bufferLock, err := acquireBufferLock(c.bufferPath)
 	if err != nil {
-		c.disablePreparedRun()
 		return false
 	}
 	defer bufferLock.Release()
@@ -211,38 +239,88 @@ func (c *Client) PrepareRun(interactive bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refreshConfigLocked()
-	state = resolve(c.config)
-	if !state.Enabled {
-		c.runCollectionAllowed = false
-		c.previousDrainAllowed = false
-		return false
-	}
-	if c.config.NoticeShownAt != "" {
-		// Another interactive process displayed the notice while this process
-		// waited for the lock. It remains a notice run here, so it must not drain.
-		c.runCollectionAllowed = true
-		c.previousDrainAllowed = false
+	legacy := c.config.hasLegacyIdentifier()
+	c.config.dropLegacyIdentifier()
+	if !resolve(c.config).Enabled {
+		if legacy {
+			_ = writeConfig(c.configPath, c.config)
+		}
 		return false
 	}
 
-	_ = os.Remove(c.bufferPath)
-	c.config.NoticeShownAt = time.Now().UTC().Format(time.RFC3339)
-	c.config.FirstRunsPending = slices.Clone(cliusage.FirstRunCommands)
-	if c.configPath == "" || writeConfig(c.configPath, c.config) != nil {
-		c.runCollectionAllowed = false
-		c.previousDrainAllowed = false
+	notice := c.config.NoticeShownAt == ""
+	if notice {
+		_ = os.Remove(c.bufferPath)
+		c.config.NoticeShownAt = now.Format(time.RFC3339)
+		c.config.FirstRunsPending = slices.Clone(cliusage.FirstRunCommands)
+	}
+	if (notice || legacy) && writeConfig(c.configPath, c.config) != nil {
 		return false
 	}
 	c.runCollectionAllowed = true
-	c.previousDrainAllowed = false
-	return true
+	return notice
 }
 
-func (c *Client) disablePreparedRun() {
+// runPeriods are the UTC ISO week (2026-W48) and the UTC month (2026-11) of
+// the machine's last session end. They never leave the machine: a session end
+// only says whether it moved them.
+type runPeriods struct {
+	Week  string `json:"week,omitempty"`
+	Month string `json:"month,omitempty"`
+}
+
+func periodsPath(bufferPath string) string {
+	return filepath.Join(filepath.Dir(bufferPath), periodsFileName)
+}
+
+// claimRunPeriods moves the machine's week and month markers to those of now
+// and reports whether each moved: whether this session end is the machine's
+// first of its UTC ISO week and of its UTC month. The buffer lock serializes
+// the claim with every other telemetry write, so two concurrent runs never
+// both claim a period, and a run whose consent was withdrawn claims none.
+func (c *Client) claimRunPeriods(now time.Time) (firstOfWeek, firstOfMonth bool) {
+	if c.configPath == "" || c.bufferPath == "" {
+		return false, false
+	}
+	week, month := runWeek(now), runMonth(now)
+	lock, err := acquireBufferLock(c.bufferPath)
+	if err != nil {
+		return false, false
+	}
+	defer lock.Release()
+
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.runCollectionAllowed = false
-	c.previousDrainAllowed = false
+	c.refreshConfigLocked()
+	enabled := resolve(c.config).Enabled
+	c.mu.Unlock()
+	if !enabled {
+		return false, false
+	}
+	path := periodsPath(c.bufferPath)
+	var periods runPeriods
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &periods)
+	}
+	firstOfWeek, firstOfMonth = periods.Week != week, periods.Month != month
+	if !firstOfWeek && !firstOfMonth {
+		return false, false
+	}
+	data, err := json.Marshal(runPeriods{Week: week, Month: month})
+	if err != nil || os.WriteFile(path, append(data, '\n'), 0o644) != nil {
+		return false, false
+	}
+	return firstOfWeek, firstOfMonth
+}
+
+// runWeek is the UTC ISO week of now, such as 2026-W48.
+func runWeek(now time.Time) string {
+	year, week := now.UTC().ISOWeek()
+	return fmt.Sprintf("%04d-W%02d", year, week)
+}
+
+// runMonth is the UTC month of now, such as 2026-11.
+func runMonth(now time.Time) string {
+	return now.UTC().Format("2006-01")
 }
 
 // CanCollect reports whether this client may collect for the active run. It
@@ -257,13 +335,27 @@ func (c *Client) CanCollect() bool {
 	return !c.runPrepared || c.runCollectionAllowed
 }
 
-// CanDrainPrevious reports whether events buffered by an earlier job may be
-// sent during this run. It deliberately remains false for the notice run.
-func (c *Client) CanDrainPrevious() bool {
+// DrainsInBackground reports whether this run sends the events buffered by
+// earlier runs in the background, leaving its own for the next run: a prepared
+// run that collects and runs neither in CI nor under a coding agent.
+func (c *Client) DrainsInBackground() bool {
+	return c.CanDeliver() && !c.runContext.Unattended()
+}
+
+// DeliversBeforeExit reports whether this run sends its buffer, its own events
+// included, before it exits: a prepared run that collects in CI or under a
+// coding agent, whose machine may be reclaimed once it exits.
+func (c *Client) DeliversBeforeExit() bool {
+	return c.CanDeliver() && c.runContext.Unattended()
+}
+
+// CanDeliver reports whether this run may send buffered events: a prepared
+// run that collects.
+func (c *Client) CanDeliver() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refreshConfigLocked()
-	return c.previousDrainAllowed && resolve(c.config).Enabled
+	return c.runPrepared && c.runCollectionAllowed && resolve(c.config).Enabled
 }
 
 func (c *Client) refreshConfigLocked() {
@@ -275,56 +367,6 @@ func (c *Client) refreshConfigLocked() {
 	}
 }
 
-// DeviceID returns the anonymous device ID for the current UTC calendar month.
-// IDs rotate monthly to bound cross-session linkability. It returns an empty
-// string while telemetry is disabled.
-func (c *Client) DeviceID() string {
-	return c.deviceIDAtTimestamp(time.Now())
-}
-
-// deviceIDAtTimestamp returns the rotating ID that belongs to now. Its buffer
-// lock serializes month rotation with Flush and Drain, so an event can retain
-// the ID from the month in which it was recorded even if it drains later.
-func (c *Client) deviceIDAtTimestamp(now time.Time) string {
-	if c.bufferPath == "" {
-		return c.deviceIDWithFreshConsentAt(now)
-	}
-	lock, err := acquireBufferLock(c.bufferPath)
-	if err != nil {
-		return ""
-	}
-	defer lock.Release()
-	return c.deviceIDWithFreshConsentAt(now)
-}
-
-func (c *Client) deviceIDWithFreshConsentAt(now time.Time) string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.refreshConfigLocked()
-	return c.deviceIDAt(now)
-}
-
-// deviceIDAt returns the current month's device ID while c.mu is held. Keeping
-// the clock explicit lets tests exercise the calendar boundary without making
-// production time mutable.
-func (c *Client) deviceIDAt(now time.Time) string {
-	if !resolve(c.config).Enabled {
-		return ""
-	}
-
-	month := now.UTC().Format("2006-01")
-	if c.config.DeviceID != "" && c.config.DeviceIDMonth == month {
-		return c.config.DeviceID
-	}
-
-	c.config.DeviceID = generateDeviceID()
-	c.config.DeviceIDMonth = month
-	if c.configPath != "" {
-		_ = writeConfig(c.configPath, c.config)
-	}
-	return c.config.DeviceID
-}
-
 // track records a curated anonymous event. No-op if telemetry is disabled or
 // the event falls outside the closed telemetry vocabulary.
 func (c *Client) track(event Event) {
@@ -334,16 +376,10 @@ func (c *Client) track(event Event) {
 	if err := validateEventVocabulary(event); err != nil {
 		return
 	}
-	now := time.Now().UTC()
-	deviceID := c.deviceIDAtTimestamp(now)
-	if deviceID == "" {
-		return
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	event.DeviceID = deviceID
-	event.Timestamp = now.Format(time.RFC3339)
+	event.Timestamp = time.Now().UTC().Format(time.RFC3339)
 	c.events = append(c.events, event)
 }
 
@@ -509,8 +545,7 @@ func acquireLockContext(ctx context.Context, lockPath string) (*filelock.Lock, e
 	}
 }
 
-// Enable records an explicit opt-in. The first device ID remains lazy: it is
-// created only when an eligible job actually records an event.
+// Enable records an explicit opt-in.
 func Enable() error {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
@@ -554,9 +589,8 @@ func Disable() error {
 	configPath := filepath.Join(homeDir, configFileName)
 	cfg := readConfig(configPath)
 	cfg.Enabled = boolPtr(false)
-	cfg.DeviceID = ""
-	cfg.DeviceIDMonth = ""
 	cfg.FirstRunsPending = nil
+	cfg.dropLegacyIdentifier()
 	if err := writeConfig(configPath, cfg); err != nil {
 		return err
 	}
@@ -565,6 +599,7 @@ func Disable() error {
 	// process that exited before its atomic rename completed.
 	_ = os.Remove(bufferPath)
 	_ = os.Remove(handoffTempPath(bufferPath))
+	_ = os.Remove(periodsPath(bufferPath))
 	return nil
 }
 
@@ -629,18 +664,4 @@ func writeConfig(path string, cfg *Config) error {
 		return err
 	}
 	return os.WriteFile(path, append(data, '\n'), 0o644)
-}
-
-func generateDeviceID() string {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
-}
-
-func isDeviceID(id string) bool {
-	if len(id) != 32 {
-		return false
-	}
-	_, err := hex.DecodeString(id)
-	return err == nil
 }

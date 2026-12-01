@@ -301,10 +301,11 @@ first public-release promise above.
 
 The CLI records a small, closed set of anonymous usage signals and sends them to
 `telemetry.putnami.dev`, whose receiver lives in this repository at
-[`sites/telemetry.putnami.dev`](sites/telemetry.putnami.dev). Collection starts
-only after an interactive notice and is off in CI by default.
-`putnami telemetry off`, `DO_NOT_TRACK=1`, or `PUTNAMI_TELEMETRY=off` turn it
-off. What is collected, stored, and for how long is in
+[`sites/telemetry.putnami.dev`](sites/telemetry.putnami.dev). It counts
+interactive, CI and coding-agent runs, sends no identifier, and the first run on
+a machine prints a one-line notice. `putnami telemetry off`, `DO_NOT_TRACK=1`,
+or `PUTNAMI_TELEMETRY=off` turn it off. What is collected, stored, and for how
+long is in
 [CLI telemetry and your rights](https://putnami.dev/docs/concepts/cli-telemetry).
 
 ## Repository Structure

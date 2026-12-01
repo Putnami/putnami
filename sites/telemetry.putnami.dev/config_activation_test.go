@@ -3,10 +3,10 @@ package main
 import (
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"go.putnami.dev/config"
+	ptelemetry "go.putnami.dev/telemetry"
 )
 
 // TestProductionBinaryHasNoRemoteConfigSource pins the contract: the
@@ -29,87 +29,47 @@ func TestProductionBinaryHasNoRemoteConfigSource(t *testing.T) {
 // the cut relies on: every receiver.* value arrives as a plain environment
 // variable and loadConfig resolves it without any remote source.
 func TestReceiverSettingsResolveFromEnvironment(t *testing.T) {
-	t.Setenv("TELEMETRY_COLLECTOR_ENDPOINT", "https://collector.internal.example")
-	t.Setenv("TELEMETRY_AGGREGATE_AUDIENCE", "https://telemetry.putnami.dev")
+	t.Setenv("TELEMETRY_TRUSTED_PROXIES", "10.0.0.0/8")
+	t.Setenv("TELEMETRY_PER_IP_PER_MINUTE", "60")
 
 	settings, err := config.Load(settingsSchema)
 	if err != nil {
 		t.Fatalf("load settings from env: %v", err)
 	}
-	if got, want := settings.CollectorEndpoint, "https://collector.internal.example"; got != want {
-		t.Errorf("collector endpoint = %q, want the env-injected %q", got, want)
+	if got, want := settings.TrustedProxies, "10.0.0.0/8"; got != want {
+		t.Errorf("trusted proxies = %q, want the env-injected %q", got, want)
 	}
-	if got, want := settings.AggregateAudience, "https://telemetry.putnami.dev"; got != want {
-		t.Errorf("aggregate audience = %q, want the env-injected %q", got, want)
+	if got, want := settings.PerIPPerMinute, 60; got != want {
+		t.Errorf("per-IP limit = %d, want the env-injected %d", got, want)
 	}
 }
 
-// TestProductionConfigLeavesDeploymentIdentitiesToThePlatform pins the
-// published production configuration: it names no collector and no caller.
-// Both are facts of one deployment, so the platform supplies them as
-// environment variables, and the published file alone keeps the aggregate
-// reader closed and re-emit off.
-func TestProductionConfigLeavesDeploymentIdentitiesToThePlatform(t *testing.T) {
-	// The env tags take precedence over the file; blank them so a value in the
-	// test's own environment cannot stand in for the published one.
-	t.Setenv("TELEMETRY_COLLECTOR_ENDPOINT", "")
-	t.Setenv("TELEMETRY_AGGREGATE_CALLERS", "")
-	t.Setenv(otlpEndpointEnv, "")
+// TestProductionConfigSetsTheAdmissionLimits pins the published production
+// configuration: it names the admission limits and no proxy, so the receiver
+// keys its limits on the direct peer until the platform supplies one.
+func TestProductionConfigSetsTheAdmissionLimits(t *testing.T) {
+	t.Setenv("TELEMETRY_TRUSTED_PROXIES", "")
 	settings := loadProductionSettings(t)
-
-	if got := collectorEndpoint(settings); got != "" {
-		t.Errorf("collector endpoint = %q, want empty: the deploying platform supplies %s", got, otlpEndpointEnv)
+	if settings.TrustedProxies != "" {
+		t.Errorf("trusted proxies = %q, want empty", settings.TrustedProxies)
 	}
-	if settings.AggregateCallers != "" {
-		t.Errorf("aggregate callers = %q, want empty: the deploying platform supplies TELEMETRY_AGGREGATE_CALLERS", settings.AggregateCallers)
-	}
-	if got, want := settings.AggregateAudience, "https://telemetry.putnami.dev"; got != want {
-		t.Errorf("aggregate audience = %q, want %q", got, want)
-	}
-	if got, want := settings.AggregateIssuer, "https://accounts.google.com"; got != want {
-		t.Errorf("aggregate issuer = %q, want %q", got, want)
-	}
-	if productionAggregateAuth(settings).configured() {
-		t.Fatal("the published configuration alone must keep the aggregate reader closed")
+	if settings.PerIPPerMinute != 600 || settings.GlobalQPS != 100 {
+		t.Errorf("limits = %d per IP per minute and %d per second, want 600 and 100", settings.PerIPPerMinute, settings.GlobalQPS)
 	}
 }
 
-// TestPlatformOTLPEndpointBecomesTheCollector proves the collector delivery
-// path: with no receiver.collectorEndpoint, the receiver re-emits to the
-// standard OTLP endpoint the deploying platform sets, and an explicit
-// receiver.collectorEndpoint still wins over it.
-func TestPlatformOTLPEndpointBecomesTheCollector(t *testing.T) {
-	const platform = "https://collector.platform.example"
-	t.Setenv("TELEMETRY_COLLECTOR_ENDPOINT", "")
-	t.Setenv(otlpEndpointEnv, platform)
-
-	settings := loadProductionSettings(t)
-	if got := collectorEndpoint(settings); got != platform {
-		t.Fatalf("collector endpoint = %q, want the platform's %s %q", got, otlpEndpointEnv, platform)
+// TestPlatformOTLPEndpointTurnsTheCountersOn proves the export path: the
+// standard OTLP endpoint the deploying platform sets turns the telemetry plugin
+// on, and without it the receiver exports nothing.
+func TestPlatformOTLPEndpointTurnsTheCountersOn(t *testing.T) {
+	t.Setenv(ptelemetry.EnvSDKDisabled, "")
+	t.Setenv(ptelemetry.EnvOTLPEndpoint, "")
+	if plugin := telemetryPlugin(); plugin != nil {
+		t.Fatalf("telemetry plugin without a collector = %v, want nil", plugin)
 	}
-
-	const explicit = "https://collector.explicit.example"
-	t.Setenv("TELEMETRY_COLLECTOR_ENDPOINT", explicit)
-	if got := collectorEndpoint(loadProductionSettings(t)); got != explicit {
-		t.Fatalf("collector endpoint = %q, want the explicit TELEMETRY_COLLECTOR_ENDPOINT %q", got, explicit)
-	}
-}
-
-// TestPlatformSuppliedCallersOpenTheAggregateReader proves the delivery path
-// the published configuration relies on: a caller allowlist injected as an
-// environment variable completes the aggregate auth over the published file.
-// It loads configuration only; token validation stays covered by the route
-// tests and is never attempted against a live issuer here.
-func TestPlatformSuppliedCallersOpenTheAggregateReader(t *testing.T) {
-	const caller = "reader@example.iam.gserviceaccount.com"
-	t.Setenv("TELEMETRY_AGGREGATE_CALLERS", caller)
-
-	auth := productionAggregateAuth(loadProductionSettings(t))
-	if !auth.configured() {
-		t.Fatal("an injected caller allowlist must complete the production aggregate auth")
-	}
-	if got := auth.Callers; len(got) != 1 || got[0] != caller {
-		t.Fatalf("parsed aggregate callers = %q, want [%q]", got, caller)
+	t.Setenv(ptelemetry.EnvOTLPEndpoint, "https://collector.platform.example")
+	if plugin := telemetryPlugin(); plugin == nil {
+		t.Fatal("the platform's collector endpoint did not turn the telemetry plugin on")
 	}
 }
 
@@ -127,12 +87,4 @@ func loadProductionSettings(t *testing.T) Settings {
 		t.Fatalf("load production receiver config: %v", err)
 	}
 	return settings
-}
-
-func productionAggregateAuth(settings Settings) aggregateAuth {
-	return aggregateAuth{
-		Audience: strings.TrimSpace(settings.AggregateAudience),
-		Issuer:   strings.TrimSpace(settings.AggregateIssuer),
-		Callers:  parseCSV(settings.AggregateCallers),
-	}
 }

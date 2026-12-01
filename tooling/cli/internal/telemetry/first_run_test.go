@@ -57,7 +57,7 @@ func TestNoticeRunArmsBothFirstRuns(t *testing.T) {
 	telemetryHome(t, nil)
 
 	client := NewClient()
-	if !client.PrepareRun(true) {
+	if !client.PrepareRun() {
 		t.Fatal("first interactive run did not request the notice")
 	}
 	if got := Status().FirstRunsPending; !slices.Equal(got, []string{FirstRunInit, FirstRunServe}) {
@@ -67,7 +67,7 @@ func TestNoticeRunArmsBothFirstRuns(t *testing.T) {
 		t.Fatalf("CLI first-run commands differ from the wire vocabulary %v", cliusage.FirstRunCommands)
 	}
 
-	if NewClient().PrepareRun(true) {
+	if NewClient().PrepareRun() {
 		t.Fatal("a second interactive run requested the notice")
 	}
 	if got := Status().FirstRunsPending; len(got) != 2 {
@@ -80,7 +80,7 @@ func TestEachFirstRunIsReportedOnce(t *testing.T) {
 	telemetryHome(t, armedConfig())
 
 	client := NewClient()
-	client.PrepareRun(false)
+	client.PrepareRun()
 	client.ReportFirstRun(FirstRun{Command: FirstRunInit, Success: true})
 	NewClient().ReportFirstRun(FirstRun{Command: FirstRunInit, Success: false})
 
@@ -104,12 +104,32 @@ func TestEachFirstRunIsReportedOnce(t *testing.T) {
 	}
 }
 
+func TestAFirstRunCarriesItsRunContext(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "ci-and-agent-are-closed-values", "each-agent-is-detected-from-its-variable")
+	telemetryHome(t, armedConfig())
+	for _, variable := range RunContextVariables() {
+		t.Setenv(variable, "")
+	}
+	t.Setenv("CIRCLECI", "true")
+	t.Setenv("CURSOR_AGENT", "1")
+
+	NewClient().ReportFirstRun(FirstRun{Command: FirstRunInit, Success: true})
+	firstRuns := bufferedFirstRuns(t)
+	if len(firstRuns) != 1 {
+		t.Fatalf("first-run events = %#v, want one", firstRuns)
+	}
+	data := firstRuns[0].Data
+	if data[cliusage.AttrCI] != cliusage.CICircleCI || data[cliusage.AttrAgent] != cliusage.AgentCursor {
+		t.Fatalf("first-run ci and agent = %v, %v, want circleci and cursor", data[cliusage.AttrCI], data[cliusage.AttrAgent])
+	}
+}
+
 func TestMachineNoticedBeforeReportsNoFirstRun(t *testing.T) {
 	spectest.Proves(t, "cli/first-use-path", "first-runs-are-reported", "a-machine-noticed-before-reports-no-first-run")
 	telemetryHome(t, &Config{Enabled: boolPtr(true), NoticeShownAt: "2026-01-01T00:00:00Z"})
 
 	client := NewClient()
-	if client.PrepareRun(true) {
+	if client.PrepareRun() {
 		t.Fatal("a noticed machine requested the notice again")
 	}
 	client.ReportFirstRun(FirstRun{Command: FirstRunInit, Success: true})
@@ -134,7 +154,7 @@ func TestTelemetryOffDropsTheArmedFirstRuns(t *testing.T) {
 		t.Fatalf("enable telemetry: %v", err)
 	}
 	client := NewClient()
-	client.PrepareRun(false)
+	client.PrepareRun()
 	client.ReportFirstRun(FirstRun{Command: FirstRunInit, Success: true})
 	if got := bufferedFirstRuns(t); len(got) != 0 {
 		t.Fatalf("first-run events after telemetry off = %#v, want none", got)

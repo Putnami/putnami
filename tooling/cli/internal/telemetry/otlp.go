@@ -7,6 +7,7 @@ import (
 	"time"
 
 	otlp "go.putnami.dev/protocol/telemetry"
+	"go.putnami.dev/protocol/telemetry/cliusage"
 )
 
 const telemetryScopeName = "putnami-cli"
@@ -50,18 +51,17 @@ func eventLogRecord(event Event, version, goos, goarch string) (otlp.LogRecord, 
 		return otlp.LogRecord{}, false
 	}
 
-	attrs := make(map[string]otlp.AnyValue, len(event.Data)+5)
+	attrs := make(map[string]otlp.AnyValue, len(event.Data)+4)
 	for key, value := range event.Data {
 		if converted, ok := telemetryValue(value); ok {
 			attrs[key] = converted
 		}
 	}
 	// Static process attributes win over any buffer field with the same name.
-	attrs["event.name"] = otlp.StringVal(event.Name)
-	attrs["device.id"] = otlp.StringVal(event.DeviceID)
-	attrs["cli.version"] = otlp.StringVal(version)
-	attrs["os"] = otlp.StringVal(goos)
-	attrs["arch"] = otlp.StringVal(goarch)
+	attrs[cliusage.AttrEventName] = otlp.StringVal(event.Name)
+	attrs[cliusage.AttrCLIVersion] = otlp.StringVal(version)
+	attrs[cliusage.AttrOS] = otlp.StringVal(goos)
+	attrs[cliusage.AttrArch] = otlp.StringVal(goarch)
 
 	body := otlp.StringVal(event.Name)
 	return otlp.LogRecord{

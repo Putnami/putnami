@@ -1,0 +1,54 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cli/usage-telemetry",
+  "outcomes": [
+    "CI jobs and coding-agent runs are counted, not only interactive runs",
+    "No identifier leaves the machine: active machines are counted from two booleans the CLI computes locally",
+    "A CI log or an agent transcript shows the notice of the run that starts collection"
+  ],
+  "nonGoals": [
+    "Asking for consent: the basis is legitimate interests, and every run can opt out",
+    "Detecting a CI provider or a coding agent that documents no environment variable of its own",
+    "Changing a command's result or output when the receiver is slow, broken or unreachable"
+  ],
+  "requirements": [
+    {
+      "id": "collects-by-default",
+      "text": [
+        "A job run records usage in interactive, non-interactive and CI runs alike.",
+        "putnami telemetry off, DO_NOT_TRACK=1 and PUTNAMI_TELEMETRY=off, 0 or false disable it, and an explicit putnami telemetry on or off wins over the environment."
+      ]
+    },
+    {
+      "id": "the-first-eligible-run-prints-the-notice",
+      "text": "The first run on a machine that records usage, a job run or putnami init, prints the one-line notice on stderr, whether or not stderr is a terminal, and records when it did; a later run prints no notice."
+    },
+    {
+      "id": "ci-and-agent-are-closed-values",
+      "text": [
+        "Each session event and each first-run outcome carries ci and agent.",
+        "ci names the CI provider whose documented variable is set, else other when CI or BUILD_ID is set, else none; agent names the coding agent whose documented variable is set, else other when AGENT is set, else none.",
+        "A variable set to an empty, 0, false, no or off value is unset."
+      ]
+    },
+    {
+      "id": "no-identifier-leaves-the-machine",
+      "text": [
+        "A session end carries firstOfWeek and firstOfMonth: whether it is the machine's first session end of the UTC ISO week and of the UTC month, from markers the CLI keeps in a local file of their own, which no released CLI rewrites.",
+        "No event carries an identifier, and an identifier a previous CLI stored is removed from the configuration and never sent."
+      ]
+    },
+    {
+      "id": "ci-and-agent-runs-deliver-before-exit",
+      "text": [
+        "A run whose ci or agent is not none sends its buffered events, its own included, before it exits, within the two-second limit, even when a signal ended it, because its machine may be reclaimed once it exits.",
+        "Another run sends the previous buffer in the background and leaves its own events for the next run."
+      ]
+    }
+  ],
+  "decisions": [
+    "tooling/cli/doc/adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md",
+    "sites/telemetry.putnami.dev/doc/adr/0002-the-receiver-counts-in-platform-metrics.md"
+  ]
+}

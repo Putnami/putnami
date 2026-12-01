@@ -534,44 +534,39 @@ the telemetry producer.
 ## Telemetry
 
 Putnami collects a minimal, anonymous usage record to improve the CLI. It never
-collects code, paths, project names, environment variables, error text, or user
-identity. The public disclosure and rights information live at
-[`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
+collects code, paths, project names, environment variables, error text, user
+identity, or any identifier. The public disclosure and rights information live
+at [`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
+[ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
+records why.
 
 ### Enablement and opt-out
 
-Telemetry is eligible by default for interactive CLI use. The first eligible
-interactive job, or the first interactive `putnami init`, prints a one-line
-notice and records its timestamp locally. That notice run records events locally
-but never sends a buffer. It is not a consent
-prompt: the documented basis is legitimate interest, and users can object at any
-time.
+Telemetry is on by default for every job run and for `putnami init`:
+interactive, scripted, in CI, or under a coding agent. The first run that
+records on a machine prints a one-line notice on stderr, whether stderr is a
+terminal or not, so a CI log or an agent transcript shows it, and records its
+timestamp locally. It is not a consent prompt: the documented basis is
+legitimate interest, and users can object at any time.
 
 The effective state is resolved in this order:
 
 1. An explicit `putnami telemetry on` or `putnami telemetry off` setting.
 2. `DO_NOT_TRACK=1` or `PUTNAMI_TELEMETRY=off|0|false` to disable; `PUTNAMI_TELEMETRY=on` to enable.
-3. A set `CI` environment variable disables telemetry.
-4. Otherwise, telemetry is enabled by default.
+3. Otherwise, telemetry is enabled by default.
 
-`putnami telemetry status` prints the effective state and the rule that decided
-it. `putnami telemetry off` deletes buffered events (including a temporary
-delivery handoff), the random device ID, and the armed first runs. `putnami telemetry on` records an
-explicit opt-in but leaves the ID lazy until an eligible event is actually
-recorded.
-
-Non-TTY runs (including agents, scripts, and other automation) never print the
-notice. They collect only after the same machine has completed an interactive
-notice run, and their events carry `interactive=false`. CI is disabled unless an
-explicit `telemetry on` setting wins the precedence order.
+`putnami telemetry status` prints the effective state, the rule that decided
+it, and the `ci` and `agent` values of the current environment.
+`putnami telemetry off` deletes buffered events (including a temporary
+delivery handoff), the week and month markers, and the armed first runs.
 
 ### What is collected
 
 | Event | Closed, collected fields |
 |-------|--------------------------|
-| `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive` |
-| `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure` |
-| `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success` |
+| `session:start` | Names of the requested commands that Putnami's own extensions declare; project and job counts; presence-only booleans for `impacted`, `coverage`, `output`, `no-cache`, `projects`, and `watch`; `interactive`; `ci`; `agent` |
+| `session:end` | Success; duration in milliseconds; `interactive`; a failure-only `errorCategory` of `usage`, `auth`, `api`, or `failure`; `ci`; `agent`; `firstOfWeek`; `firstOfMonth` |
+| `first-run:outcome` | `command`, which is `init` or `serve` (`cliusage.FirstRunCommands`); `success`; `ci`; `agent` |
 
 `first-run:outcome` is the one event outside a session. The notice run arms
 both first runs in the config (`firstRunsPending`), and the first report of
@@ -588,17 +583,52 @@ is not a serve. A first run that cannot record, because an environment
 variable turned telemetry off for that run, still disarms its command.
 
 A serve keeps running after it is ready, so the run that reports the success
-starts the bounded background drain at once, unless it is the notice run.
-That drain waits for the consent lock within its own two-second budget, so a
-drain of the same run that still holds the lock can delay the success to the
-next job run. A
-failure, an init outcome, and the outcome of a notice run leave the machine
-with the drain of its next job run; a machine that runs no job after them
-sends nothing.
+starts the bounded background drain at once. That drain waits for the consent
+lock within its own two-second budget, so a drain of the same run that still
+holds the lock can delay the success to the next job run. A serve failure is
+sent with the rest of its run's buffer: before the run exits in CI or under a
+coding agent, and by the next job run otherwise. An init outcome waits for the
+next job run; a machine that runs no job after an init sends nothing.
 
-The OTLP representation adds the event name, CLI version, OS, architecture, and
-a monthly-rotating random device ID. Every attribute is checked against a
-compiled-in closed vocabulary before it is written or exported.
+The OTLP representation adds the event name, CLI version, OS, and
+architecture. Every attribute is checked against a compiled-in closed
+vocabulary before it is written or exported. No event carries an identifier.
+
+`ci` names the CI provider whose documented variable is set:
+
+| Variable | `ci` |
+|----------|------|
+| `GITHUB_ACTIONS` | `github-actions` |
+| `GITLAB_CI` | `gitlab` |
+| `CIRCLECI` | `circleci` |
+| `BUILDKITE` | `buildkite` |
+| `JENKINS_URL` | `jenkins` |
+| `TF_BUILD` | `azure-pipelines` |
+| `TEAMCITY_VERSION` | `teamcity` |
+| `CODEBUILD_BUILD_ID` | `codebuild` |
+| `BITBUCKET_BUILD_NUMBER` | `bitbucket` |
+| `CI` or `BUILD_ID`, and none of the above | `other` |
+| none of these | `none` |
+
+`agent` names the coding agent whose documented variable is set:
+
+| Variable | `agent` |
+|----------|---------|
+| `CLAUDECODE` | `claude-code` |
+| `GEMINI_CLI` | `gemini-cli` |
+| `CURSOR_AGENT` | `cursor` |
+| `AGENT`, and none of the above | `other` |
+| none of these | `none` |
+
+A variable set to an empty, `0`, `false`, `no`, or `off` value counts as unset.
+An agent that documents no variable of its own is `other` when it sets the
+cross-tool `AGENT` variable, and `none` otherwise.
+
+`firstOfWeek` and `firstOfMonth` say whether a session end is the machine's
+first of the UTC ISO week and of the UTC month. The CLI
+keeps the week and the month of its last session end in a file of their own,
+which a released CLI never rewrites; they never leave the machine. Counting the session ends that say `true` counts
+active machines per week and per month without an identifier.
 
 The command vocabulary (`cliusage.Commands` in `protocols/telemetry`) lists the
 eleven development verbs `@putnami/dev` declares and every public command that
@@ -628,19 +658,19 @@ Telemetry configuration and recorded events are stored in the user's home
 directory:
 
 ```
-~/.putnami-telemetry.json         # explicit state, notice timestamp, device-ID month, and armed first runs
-~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting a drain
+~/.putnami-telemetry.json         # explicit state, notice timestamp, and armed first runs
+~/.putnami-telemetry-periods.json # the UTC week and month of the last session end
+~/.putnami-telemetry-buffer.jsonl # up to 1000 local events awaiting delivery
 ```
 
-Existing buffers from the prior opt-in-only implementation are deleted when the
-first notice is recorded; they are never sent under the new model. Each event
-retains the ID created in its UTC month, avoiding a relabel of old events when a
-later drain occurs.
+A buffer left from before any notice on the machine is deleted when the first
+notice is recorded. A device identifier that an earlier CLI stored in the
+configuration is removed by the next run, enabled or not, and never sent.
 
-The CLI sends eligible buffered events to the managed receiver at
+The CLI sends buffered events to the managed receiver at
 `https://telemetry.putnami.dev`. `PUTNAMI_TELEMETRY_ENDPOINT` remains an
 explicit override for controlled testing. Delivery is fail-silent, uses one
-OTLP/JSON request with a two-second limit, and never delays the CLI result. It
+OTLP/JSON request with a two-second limit, and never changes the CLI result. It
 uses **at-most-once delivery**: immediately before dispatch, the CLI atomically
 hands the exact buffered batch off by removing it from local storage while
 preserving events appended concurrently by the active run. This prevents a
@@ -648,11 +678,17 @@ receiver-accepted batch from being replayed after a fast CLI exit. The explicit
 trade-off is bounded loss (at most the 1000-event local buffer) if the process
 or transport fails after handoff and before the receiver accepts the request;
 the CLI never retries that handed-off batch.
-Sanitized raw events are stored in a dedicated Google Cloud Logging bucket in
-`europe-west1` (Belgium) with 1-day retention. Cloud SQL retains aggregate
-product counts plus a 35-day privacy-control membership projection keyed by
-monthly rotating device ID. That projection exists only to count distinct
-contributors; it contains no raw events and is never exposed by the read API.
+
+When the request is sent depends on the run. A run whose `ci` or `agent` is not
+`none` sends its buffer, its own events included, before it exits, within the
+two-second limit, even when a signal ended it: its machine may be reclaimed
+once it exits. Any other run
+sends the previous buffer in the background once its plan exists, never waits
+for it, and leaves its own events for the next run.
+
+The receiver adds each accepted record to OTel counters and keeps no event and
+no database; see
+[`sites/telemetry.putnami.dev`](../../../sites/telemetry.putnami.dev/README.md).
 
 ### Inspecting telemetry
 
@@ -665,62 +701,6 @@ putnami telemetry off
 
 With `--output=jsonl`, `telemetry show` puts the buffered events under `data`
 as an array at every count: `[]` when none is buffered.
-
-### Aggregate ownership and the private read contract
-
-Aggregation belongs to the receiver workload, not to the CLI and not to the
-operator dashboard. The CLI may reduce facts that exist only inside one command
-or session, then emits the minimized closed-vocabulary event.
-`telemetry.putnami.dev` owns everything after that: cross-session, cross-device,
-and windowed aggregation, persistence, privacy suppression, and the read
-contract. The operator dashboard owns only its authorization adapter and the
-display; it never rebuilds aggregates from raw logs and never queries the
-workload database.
-
-The workload persists aggregate counts, device-day uniqueness, and a bounded
-35-day contributor-membership projection (UTC day × dimension × key × rotating
-device ID). The membership rows are privacy-control data used only to decide
-whether a cohort has five distinct contributors. Operational admission,
-overflow, and replay ledgers keep write/read work bounded. Only aggregate
-results are exposed through `GET /v1/cli-usage/aggregate`:
-
-- **Bounded.** The only parameter is `window`, and the only accepted values are
-  `1d`, `7d`, and `30d` — fixed UTC calendar windows ending with the current,
-  still-filling day. The response returns its exact `start`/`end` bounds and
-  whether the last bucket is partial. There is no raw-event endpoint, export,
-  query language, free-text filter, cursor, or caller-selected datasource,
-  workspace, or project: no such parameter exists, and an unknown one is a 400.
-- **Aggregate-only response.** Device IDs are used only inside distinct-count
-  queries. No identifier, membership row, device set, or lookup capability
-  crosses the boundary, and no request value ever reaches a query.
-- **Read by breakdown.** Each breakdown counts one dimension: command,
-  outcome, CLI version, OS, architecture, interactive, the project, job and
-  duration ranges, flag, and `first_run`, whose keys are `init:success`,
-  `init:failure`, `serve:success` and `serve:failure`.
-- **Privacy-suppressed.** Every nonzero daily or breakdown cohort requires at
-  least 5 distinct rotating device IDs; five repeats by one device remain
-  withheld. Totals and residuals are published only when they cannot be
-  differenced back into a withheld cohort.
-- **Explicit about what it does not know.** Every count carries an `available`,
-  `unavailable`, or `suppressed` state. Ingest-health fields have no
-  authoritative persisted counter, so they report `unavailable` — never an
-  inferred zero.
-- **Authenticated and fail-closed.** The route requires a service identity: a
-  JWKS-verified bearer token whose audience, issuer, and caller subject/email are
-  all pinned by configuration (`receiver.aggregateAudience`,
-  `receiver.aggregateIssuer`, `receiver.aggregateCallers`). If any of the three is
-  unset, the route denies every request. Anonymous `POST /v1/logs` is unchanged
-  and remains the only anonymous route.
-
-The dashboard's authorization adapter presents a service-identity ID token
-that the receiver accepts; it holds no raw-event reader, database contract, or
-caller-selected target. Deploy the adapter before the telemetry configuration
-that sets the three pins.
-
-To roll back the reader, first deploy telemetry configuration with all three
-`receiver.aggregate*` values empty, then roll back the adapter if needed.
-That incomplete configuration keeps the route mounted but returns `401` to every
-caller; it neither fails open nor changes anonymous `POST /v1/logs`.
 
 The [Legitimate Interests Assessment](cli-telemetry-lia.md) records the purpose,
 necessity, and balancing tests for this field set. It must be reviewed whenever

@@ -1366,16 +1366,16 @@ Every command, `migrate vnext` included, **refuses** a lock below version 4: del
 Manage anonymous usage telemetry.
 
 ```bash
-putnami telemetry status            # Show effective state and precedence rule
+putnami telemetry status            # Show effective state, precedence rule, and this run's ci and agent
 putnami telemetry on                # Explicitly enable telemetry
 putnami telemetry off               # Disable telemetry
 putnami telemetry show              # View buffered events pending flush
 ```
 
-Telemetry is eligible by default for interactive CLI use. The first eligible
-interactive run prints a one-time notice; automation stays silent until that
-notice has been shown on the same machine. `telemetry off` is an explicit
-opt-out and deletes the local buffer and device ID. See
+Telemetry is on by default for every job run: interactive, scripted, in CI or
+under a coding agent. The first run that records on a machine prints a one-line
+notice on stderr. `telemetry off` is an explicit opt-out and deletes the local
+buffer and the week and month markers. No identifier leaves the machine. See
 [12-profiling-and-telemetry.md](12-profiling-and-telemetry.md).
 
 ### `machine`

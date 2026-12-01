@@ -40,7 +40,7 @@ func validStartRecord() telemetry.LogRecord {
 		SeverityText:   "info",
 		Attributes: []telemetry.KeyValue{
 			telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventSessionStart)),
-			telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+			telemetry.Attr(cliusage.AttrCI, telemetry.StringVal(cliusage.CIGitHubActions)),
 			telemetry.Attr(cliusage.AttrCLIVersion, telemetry.StringVal("v1.2.3")),
 			telemetry.Attr(cliusage.AttrOS, telemetry.StringVal("darwin")),
 			telemetry.Attr(cliusage.AttrArch, telemetry.StringVal("arm64")),
@@ -129,7 +129,7 @@ func TestSanitizeKeepsAFirstRunOutcome(t *testing.T) {
 		SeverityText:   "info",
 		Attributes: telemetry.SortAttrs([]telemetry.KeyValue{
 			telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventFirstRunOutcome)),
-			telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+			telemetry.Attr("device.id", telemetry.StringVal("0123456789abcdef0123456789abcdef")),
 			telemetry.Attr(cliusage.AttrCLIVersion, telemetry.StringVal("v1.2.3")),
 			telemetry.Attr(cliusage.AttrOS, telemetry.StringVal("linux")),
 			telemetry.Attr(cliusage.AttrArch, telemetry.StringVal("amd64")),
@@ -148,7 +148,7 @@ func TestSanitizeKeepsAFirstRunOutcome(t *testing.T) {
 			t.Fatalf("a session attribute crossed onto a first-run outcome: %+v", kept)
 		}
 	}
-	if len(kept.Attributes) != 7 {
+	if len(kept.Attributes) != 6 {
 		t.Fatalf("first-run outcome kept %d attributes, want the envelope and command and success: %+v", len(kept.Attributes), kept)
 	}
 }
@@ -308,7 +308,7 @@ func TestSanitizeDropsNonConforming(t *testing.T) {
 			SeverityNumber: telemetry.SeverityInfo,
 			Attributes: []telemetry.KeyValue{
 				telemetry.Attr(cliusage.AttrEventName, telemetry.StringVal(cliusage.EventSessionEnd)),
-				telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+				telemetry.Attr(cliusage.AttrAgent, telemetry.StringVal(cliusage.AgentCursor)),
 				telemetry.Attr(cliusage.AttrCLIVersion, telemetry.StringVal("v1.0.0")),
 				telemetry.Attr(cliusage.AttrOS, telemetry.StringVal("darwin")),
 				telemetry.Attr(cliusage.AttrArch, telemetry.StringVal("arm64")),
@@ -383,14 +383,6 @@ func TestSanitizeDropsNonConforming(t *testing.T) {
 			}()),
 		},
 		{
-			name: "free text device id",
-			req: logsReq(cliResource(), func() telemetry.LogRecord {
-				r := validStartRecord()
-				r.Attributes[1] = telemetry.Attr(cliusage.AttrDeviceID, telemetry.StringVal("customer@example.com"))
-				return r
-			}()),
-		},
-		{
 			name: "free text cli version",
 			req: logsReq(cliResource(), func() telemetry.LogRecord {
 				r := validStartRecord()
@@ -459,4 +451,30 @@ func TestSanitizeRebuildsIntFormatting(t *testing.T) {
 		}
 	}
 	t.Fatal("projects attribute missing")
+}
+
+// TestSanitizeStripsAnIdentifierAndAFreeRunContext keeps the record of a
+// released CLI: its device.id is dropped like any unknown field, and a ci or
+// agent outside the vocabulary is dropped as a value, never kept as text.
+func TestSanitizeStripsAnIdentifierAndAFreeRunContext(t *testing.T) {
+	spectest.Proves(t, "telemetry-putnami-dev/cli-usage-receiver", "fields-are-allowlisted", "an-unknown-field-is-dropped-before-storage")
+	r := validStartRecord()
+	r.Attributes[1] = telemetry.Attr(cliusage.AttrCI, telemetry.StringVal("customer@example.com"))
+	r.Attributes = append(r.Attributes,
+		telemetry.Attr("device.id", telemetry.StringVal("0123456789abcdef0123456789abcdef")),
+		telemetry.Attr(cliusage.AttrAgent, telemetry.StringVal("my laptop agent")))
+
+	out := sanitizeLogs(logsReq(cliResource(), r))
+	if len(out.ResourceLogs) != 1 || len(out.ResourceLogs[0].ScopeLogs[0].LogRecords) != 1 {
+		t.Fatalf("sanitized request = %+v, want the record kept", out)
+	}
+	body, err := telemetry.MarshalCanonical(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leaked := range []string{"device.id", "0123456789abcdef", "customer@example.com", "my laptop agent"} {
+		if strings.Contains(string(body), leaked) {
+			t.Errorf("sanitized record keeps %q: %s", leaked, body)
+		}
+	}
 }

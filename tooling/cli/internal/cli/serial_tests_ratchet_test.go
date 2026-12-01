@@ -59,10 +59,17 @@ import (
 // newSessionObserver and runTerminalSession. So neither can run in parallel
 // or move to an e2e package.
 //
+// RAISED 135→136 (cli/usage-telemetry), for
+// TestRunTerminalSession_DeliveryFollowsTheRunContext: it sets the CI and agent
+// variables of each run context with t.Setenv, stubs the package-private
+// drainTelemetry and calls the package-private runTerminalSession, so it can
+// neither run in parallel nor move to an e2e package. Its three run contexts
+// are subtests of the one test.
+//
 // The measurement is the AST, not a regexp: a top-level Test function whose
 // body has no `t.Parallel()` statement at its top level. A t.Parallel() inside
 // a subtest closure does not free the parent, so it does not count.
-const serialTestCeiling = 135
+const serialTestCeiling = 136
 
 func TestSerialTests_StayUnderTheCeiling(t *testing.T) {
 	t.Parallel()

@@ -18,6 +18,8 @@ import (
 )
 
 func TestResolvePrecedence(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "collects-by-default", "a-ci-run-collects-by-default")
+	spectest.Proves(t, "cli/usage-telemetry", "collects-by-default", "every-opt-out-still-disables")
 	tests := []struct {
 		name     string
 		config   *Config
@@ -27,7 +29,7 @@ func TestResolvePrecedence(t *testing.T) {
 		{
 			name:     "explicit config wins over every environment guard",
 			config:   &Config{Enabled: boolPtr(true)},
-			env:      map[string]string{"DO_NOT_TRACK": "1", "PUTNAMI_TELEMETRY": "off", "CI": "true"},
+			env:      map[string]string{"DO_NOT_TRACK": "1", "PUTNAMI_TELEMETRY": "off"},
 			expected: State{Enabled: true, Decision: DecisionConfig},
 		},
 		{
@@ -37,19 +39,45 @@ func TestResolvePrecedence(t *testing.T) {
 			expected: State{Enabled: false, Decision: DecisionConfig},
 		},
 		{
+			name:     "explicit opt-out wins in CI",
+			config:   &Config{Enabled: boolPtr(false)},
+			env:      map[string]string{"CI": "true", "GITHUB_ACTIONS": "true"},
+			expected: State{Enabled: false, Decision: DecisionConfig},
+		},
+		{
 			name:     "do not track wins within environment",
 			env:      map[string]string{"DO_NOT_TRACK": "1", "PUTNAMI_TELEMETRY": "on"},
 			expected: State{Enabled: false, Decision: DecisionEnv},
 		},
 		{
-			name:     "environment force enable precedes CI",
-			env:      map[string]string{"PUTNAMI_TELEMETRY": "on", "CI": "true"},
-			expected: State{Enabled: true, Decision: DecisionEnv},
+			name:     "do not track disables in CI",
+			env:      map[string]string{"DO_NOT_TRACK": "1", "CI": "true"},
+			expected: State{Enabled: false, Decision: DecisionEnv},
 		},
 		{
-			name:     "CI disables when no higher rule applies",
-			env:      map[string]string{"CI": ""},
-			expected: State{Enabled: false, Decision: DecisionCI},
+			name:     "PUTNAMI_TELEMETRY=off disables",
+			env:      map[string]string{"PUTNAMI_TELEMETRY": "off"},
+			expected: State{Enabled: false, Decision: DecisionEnv},
+		},
+		{
+			name:     "PUTNAMI_TELEMETRY=0 disables",
+			env:      map[string]string{"PUTNAMI_TELEMETRY": "0"},
+			expected: State{Enabled: false, Decision: DecisionEnv},
+		},
+		{
+			name:     "PUTNAMI_TELEMETRY=false disables",
+			env:      map[string]string{"PUTNAMI_TELEMETRY": "false"},
+			expected: State{Enabled: false, Decision: DecisionEnv},
+		},
+		{
+			name:     "a CI run collects by default",
+			env:      map[string]string{"CI": "true", "GITHUB_ACTIONS": "true"},
+			expected: State{Enabled: true, Decision: DecisionDefault},
+		},
+		{
+			name:     "an agent run collects by default",
+			env:      map[string]string{"CLAUDECODE": "1"},
+			expected: State{Enabled: true, Decision: DecisionDefault},
 		},
 		{
 			name:     "absence defaults on",
@@ -70,49 +98,59 @@ func TestResolvePrecedence(t *testing.T) {
 	}
 }
 
-func TestPrepareRunNonInteractiveWaitsForPriorNotice(t *testing.T) {
-	dir := hometest.Temp(t)
-	t.Setenv("DO_NOT_TRACK", "0")
-	t.Setenv("PUTNAMI_TELEMETRY", "on")
+// unattendedVariables are every variable DetectRunContext reads.
+func unattendedVariables() []string {
+	return RunContextVariables()
+}
 
-	client := NewClient()
-	if client.PrepareRun(false) {
-		t.Fatal("non-interactive run displayed a notice")
-	}
-	if client.CanCollect() {
-		t.Fatal("non-interactive run collected before the notice")
-	}
-	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1, Interactive: false})
-	if len(client.events) != 0 {
-		t.Fatalf("non-interactive pre-notice events = %#v, want none", client.events)
-	}
-	if _, err := os.Stat(filepath.Join(dir, configFileName)); !os.IsNotExist(err) {
-		t.Fatalf("non-interactive pre-notice wrote config: %v", err)
-	}
-
-	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
-		NoticeShownAt: "2026-07-24T00:00:00Z",
-	}); err != nil {
-		t.Fatalf("write noticed config: %v", err)
-	}
-	client = NewClient()
-	if client.PrepareRun(false) {
-		t.Fatal("post-notice automation displayed a notice")
-	}
-	if !client.CanCollect() || !client.CanDrainPrevious() {
-		t.Fatal("post-notice automation was not eligible")
-	}
-	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1, Interactive: false})
-	if len(client.events) != 1 {
-		t.Fatalf("post-notice events = %d, want 1", len(client.events))
-	}
-	if interactive, _ := client.events[0].Data[cliusage.AttrInteractive].(bool); interactive {
-		t.Fatalf("post-notice automation event interactive = %v, want false", interactive)
+// attendedRun clears every CI and agent variable for the rest of t, so the
+// test's own CI or agent does not change the run context it observes.
+func attendedRun(t *testing.T) {
+	t.Helper()
+	for _, variable := range unattendedVariables() {
+		t.Setenv(variable, "")
 	}
 }
 
-func TestPrepareRunShowsOneNoticeDropsLegacyBufferAndDefersDrain(t *testing.T) {
+func TestPrepareRunNoticesTheFirstRunInAnyMode(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "the-first-eligible-run-prints-the-notice", "a-non-interactive-first-run-prints-the-notice")
+	spectest.Proves(t, "cli/usage-telemetry", "the-first-eligible-run-prints-the-notice", "a-later-run-prints-no-notice")
 	dir := hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "0")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	t.Setenv("GITHUB_ACTIONS", "true")
+
+	client := NewClient()
+	if !client.PrepareRun() {
+		t.Fatal("the first non-interactive CI run did not request the notice")
+	}
+	if !client.CanCollect() {
+		t.Fatal("the notice run did not collect")
+	}
+	if !client.DeliversBeforeExit() || client.DrainsInBackground() {
+		t.Fatal("a CI notice run does not deliver before it exits")
+	}
+	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1, Interactive: false})
+	if len(client.events) != 1 {
+		t.Fatalf("notice run events = %d, want 1", len(client.events))
+	}
+	if cfg := readConfig(filepath.Join(dir, configFileName)); cfg.NoticeShownAt == "" {
+		t.Fatal("notice timestamp was not persisted")
+	}
+
+	next := NewClient()
+	if next.PrepareRun() {
+		t.Fatal("a later run requested the notice again")
+	}
+	if !next.CanCollect() {
+		t.Fatal("a later run did not collect")
+	}
+}
+
+func TestPrepareRunShowsOneNoticeAndDropsLegacyBuffer(t *testing.T) {
+	dir := hometest.Temp(t)
+	attendedRun(t)
 	t.Setenv("DO_NOT_TRACK", "0")
 	t.Setenv("PUTNAMI_TELEMETRY", "on")
 	bufferPath := filepath.Join(dir, bufferFileName)
@@ -121,20 +159,17 @@ func TestPrepareRunShowsOneNoticeDropsLegacyBufferAndDefersDrain(t *testing.T) {
 	}
 
 	client := NewClient()
-	if !client.PrepareRun(true) {
+	if !client.PrepareRun() {
 		t.Fatal("first interactive run did not request the notice")
 	}
 	if !client.CanCollect() {
 		t.Fatal("notice run did not collect locally")
 	}
-	if client.CanDrainPrevious() {
-		t.Fatal("notice run was allowed to drain")
+	if !client.DrainsInBackground() || client.DeliversBeforeExit() {
+		t.Fatal("an attended notice run does not drain in the background")
 	}
 	if _, err := os.Stat(bufferPath); !os.IsNotExist(err) {
 		t.Fatalf("legacy buffer survived notice migration: %v", err)
-	}
-	if cfg := Status(); cfg.NoticeShownAt == "" {
-		t.Fatal("notice timestamp was not persisted")
 	}
 
 	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1, Interactive: true})
@@ -143,11 +178,36 @@ func TestPrepareRunShowsOneNoticeDropsLegacyBufferAndDefersDrain(t *testing.T) {
 	}
 
 	next := NewClient()
-	if next.PrepareRun(true) {
+	if next.PrepareRun() {
 		t.Fatal("notice was requested more than once")
 	}
-	if !next.CanDrainPrevious() {
+	if !next.DrainsInBackground() {
 		t.Fatal("run after the notice was not allowed to drain")
+	}
+	if _, err := os.Stat(bufferPath); err != nil {
+		t.Fatalf("the notice run's buffer was removed by the next run: %v", err)
+	}
+}
+
+func TestPrepareRunWithoutTelemetryCollectsNothing(t *testing.T) {
+	dir := hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "1")
+	t.Setenv("CLAUDECODE", "1")
+
+	client := NewClient()
+	if client.PrepareRun() {
+		t.Fatal("a disabled run requested the notice")
+	}
+	if client.CanCollect() || client.DeliversBeforeExit() || client.DrainsInBackground() {
+		t.Fatal("a disabled run may collect or deliver")
+	}
+	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1})
+	if len(client.events) != 0 {
+		t.Fatalf("a disabled run recorded %d events", len(client.events))
+	}
+	if _, err := os.Stat(filepath.Join(dir, configFileName)); !os.IsNotExist(err) {
+		t.Fatalf("a disabled run wrote the configuration: %v", err)
 	}
 }
 
@@ -173,12 +233,12 @@ func TestClientEnabled(t *testing.T) {
 	dir := t.TempDir()
 	bufferPath := filepath.Join(dir, "buffer.jsonl")
 	configPath := filepath.Join(dir, "config.json")
-	if err := writeConfig(configPath, &Config{Enabled: boolPtr(true), DeviceID: "test"}); err != nil {
+	if err := writeConfig(configPath, &Config{Enabled: boolPtr(true)}); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
 
 	c := &Client{
-		config:     &Config{Enabled: boolPtr(true), DeviceID: "test"},
+		config:     &Config{Enabled: boolPtr(true)},
 		configPath: configPath,
 		bufferPath: bufferPath,
 	}
@@ -234,24 +294,125 @@ func TestClientEnabled(t *testing.T) {
 	}
 }
 
-func TestTrackStampsCurrentMonthlyDeviceID(t *testing.T) {
+func TestSessionEndSaysOnlyTheFirstRunOfAWeekOrAMonth(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "no-identifier-leaves-the-machine", "only-the-first-run-of-a-week-or-a-month-says-so")
+	hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "0")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+
+	runs := []struct {
+		name                      string
+		at                        time.Time
+		firstOfWeek, firstOfMonth bool
+	}{
+		// 2026-11-25 is a Wednesday of ISO week 48.
+		{"first run on the machine", time.Date(2026, time.November, 25, 9, 0, 0, 0, time.UTC), true, true},
+		{"same week and month", time.Date(2026, time.November, 27, 9, 0, 0, 0, time.UTC), false, false},
+		// 2026-11-30 is the Monday of ISO week 49, still in November.
+		{"next week, same month", time.Date(2026, time.November, 30, 9, 0, 0, 0, time.UTC), true, false},
+		// 2026-12-01 is the Tuesday of the same ISO week.
+		{"same week, next month", time.Date(2026, time.December, 1, 9, 0, 0, 0, time.UTC), false, true},
+		{"same week and month again", time.Date(2026, time.December, 1, 23, 0, 0, 0, time.UTC), false, false},
+	}
+	for _, run := range runs {
+		client := NewClient()
+		client.PrepareRun()
+		client.trackSessionEndAt(SessionEnd{ExitCode: 0, DurationMS: 1}, run.at)
+		if len(client.events) != 1 {
+			t.Fatalf("%s: recorded %d events, want 1", run.name, len(client.events))
+		}
+		data := client.events[0].Data
+		if got := data[cliusage.AttrFirstOfWeek]; got != run.firstOfWeek {
+			t.Errorf("%s: firstOfWeek = %v, want %v", run.name, got, run.firstOfWeek)
+		}
+		if got := data[cliusage.AttrFirstOfMonth]; got != run.firstOfMonth {
+			t.Errorf("%s: firstOfMonth = %v, want %v", run.name, got, run.firstOfMonth)
+		}
+	}
+}
+
+// TestAReleasedCLIRewritingTheConfigKeepsTheMarkers runs a session end after
+// a released CLI rewrote the configuration with only the fields it knows: the
+// markers live in a file of their own, so the next session end of the same
+// week is not counted again as the first.
+func TestAReleasedCLIRewritingTheConfigKeepsTheMarkers(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "no-identifier-leaves-the-machine", "only-the-first-run-of-a-week-or-a-month-says-so")
 	dir := hometest.Temp(t)
-	deviceID := "11111111111111111111111111111111"
-	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
-		Enabled:       boolPtr(true),
-		DeviceID:      deviceID,
-		DeviceIDMonth: time.Now().UTC().Format("2006-01"),
-	}); err != nil {
-		t.Fatalf("write telemetry config: %v", err)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	at := time.Date(2026, time.November, 25, 9, 0, 0, 0, time.UTC)
+
+	first := NewClient()
+	first.PrepareRun()
+	first.trackSessionEndAt(SessionEnd{ExitCode: 0, DurationMS: 1}, at)
+	released := `{"noticeShownAt":"2026-01-01T00:00:00Z","deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-11"}`
+	if err := os.WriteFile(filepath.Join(dir, configFileName), []byte(released), 0o644); err != nil {
+		t.Fatalf("rewrite config as a released CLI: %v", err)
 	}
 
-	client := NewClient()
-	client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1, Interactive: false})
-	if got := len(client.events); got != 1 {
-		t.Fatalf("tracked events = %d, want 1", got)
+	next := NewClient()
+	next.PrepareRun()
+	next.trackSessionEndAt(SessionEnd{ExitCode: 0, DurationMS: 1}, at.Add(time.Hour))
+	if got := next.events[0].Data[cliusage.AttrFirstOfWeek]; got != false {
+		t.Fatalf("firstOfWeek after a released CLI rewrote the config = %v, want false", got)
 	}
-	if got := client.events[0].DeviceID; got != deviceID {
-		t.Errorf("event device ID = %q, want %q", got, deviceID)
+}
+
+// TestASessionEndAfterOptOutClaimsNoPeriod withdraws consent between the
+// collection check and the claim: the claim writes no marker.
+func TestASessionEndAfterOptOutClaimsNoPeriod(t *testing.T) {
+	dir := hometest.Temp(t)
+	attendedRun(t)
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("PUTNAMI_TELEMETRY", "")
+	client := NewClient()
+	client.PrepareRun()
+	if err := Disable(); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if week, month := client.claimRunPeriods(time.Now()); week || month {
+		t.Fatalf("claim after opt-out = %v, %v, want none", week, month)
+	}
+	if _, err := os.Stat(filepath.Join(dir, periodsFileName)); !os.IsNotExist(err) {
+		t.Fatalf("a claim after opt-out wrote the markers: %v", err)
+	}
+}
+
+func TestPrepareRunRemovesALegacyIdentifier(t *testing.T) {
+	spectest.Proves(t, "cli/usage-telemetry", "no-identifier-leaves-the-machine", "a-previous-identifier-is-forgotten")
+	for name, env := range map[string]string{"enabled": "", "disabled": "1"} {
+		t.Run(name, func(t *testing.T) {
+			dir := hometest.Temp(t)
+			attendedRun(t)
+			t.Setenv("PUTNAMI_TELEMETRY", "")
+			t.Setenv("DO_NOT_TRACK", env)
+			configPath := filepath.Join(dir, configFileName)
+			legacy := `{"noticeShownAt":"2026-01-01T00:00:00Z","deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-01"}`
+			if err := os.WriteFile(configPath, []byte(legacy), 0o644); err != nil {
+				t.Fatalf("write legacy config: %v", err)
+			}
+
+			client := NewClient()
+			client.PrepareRun()
+			client.TrackSessionEnd(SessionEnd{ExitCode: 0, DurationMS: 1})
+			if err := client.Flush(); err != nil {
+				t.Fatalf("flush: %v", err)
+			}
+
+			configBytes, err := os.ReadFile(configPath)
+			if err != nil {
+				t.Fatalf("read config: %v", err)
+			}
+			if bytes.Contains(configBytes, []byte("deviceId")) || bytes.Contains(configBytes, []byte("0123456789abcdef")) {
+				t.Fatalf("config still holds the legacy identifier: %s", configBytes)
+			}
+			buffer, _ := os.ReadFile(filepath.Join(dir, bufferFileName))
+			if bytes.Contains(buffer, []byte("0123456789abcdef")) || bytes.Contains(buffer, []byte("deviceId")) {
+				t.Fatalf("buffer holds the legacy identifier: %s", buffer)
+			}
+		})
 	}
 }
 
@@ -259,12 +420,12 @@ func TestFlushBoundsBufferFile(t *testing.T) {
 	dir := t.TempDir()
 	bufferPath := filepath.Join(dir, "buffer.jsonl")
 	configPath := filepath.Join(dir, "config.json")
-	if err := writeConfig(configPath, &Config{Enabled: boolPtr(true), DeviceID: "test"}); err != nil {
+	if err := writeConfig(configPath, &Config{Enabled: boolPtr(true)}); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
 
 	c := &Client{
-		config:     &Config{Enabled: boolPtr(true), DeviceID: "test"},
+		config:     &Config{Enabled: boolPtr(true)},
 		configPath: configPath,
 		bufferPath: bufferPath,
 	}
@@ -321,8 +482,6 @@ func TestConfigReadWrite(t *testing.T) {
 	cfg := &Config{
 		Enabled:       boolPtr(true),
 		NoticeShownAt: "2026-01-01T00:00:00Z",
-		DeviceID:      "abc123",
-		DeviceIDMonth: "2026-01",
 	}
 
 	if err := writeConfig(path, cfg); err != nil {
@@ -336,82 +495,18 @@ func TestConfigReadWrite(t *testing.T) {
 	if read.NoticeShownAt != "2026-01-01T00:00:00Z" {
 		t.Errorf("expected notice time, got %q", read.NoticeShownAt)
 	}
-	if read.DeviceID != "abc123" {
-		t.Errorf("expected device ID, got %q", read.DeviceID)
-	}
-	if read.DeviceIDMonth != "2026-01" {
-		t.Errorf("expected device ID month, got %q", read.DeviceIDMonth)
-	}
 }
 
-func TestDeviceIDRotatesAtMonthBoundary(t *testing.T) {
-	dir := t.TempDir()
-	configPath := filepath.Join(dir, "config.json")
-	c := &Client{
-		config: &Config{
-			Enabled:       boolPtr(true),
-			DeviceID:      "january-id",
-			DeviceIDMonth: "2026-01",
-		},
-		configPath: configPath,
-	}
-
-	if got := c.deviceIDAt(time.Date(2026, time.January, 31, 23, 59, 59, 0, time.UTC)); got != "january-id" {
-		t.Fatalf("device ID before month boundary = %q, want %q", got, "january-id")
-	}
-
-	februaryID := c.deviceIDAt(time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC))
-	if februaryID == "" || februaryID == "january-id" {
-		t.Fatalf("device ID after month boundary = %q, want a new ID", februaryID)
-	}
-	if got := c.config.DeviceIDMonth; got != "2026-02" {
-		t.Errorf("device ID month = %q, want %q", got, "2026-02")
-	}
-	if got := c.deviceIDAt(time.Date(2026, time.February, 28, 23, 59, 59, 0, time.UTC)); got != februaryID {
-		t.Errorf("device ID later in February = %q, want %q", got, februaryID)
-	}
-
-	persisted := readConfig(configPath)
-	if persisted.DeviceID == "january-id" {
-		t.Error("persisted config re-emitted the January device ID")
-	}
-	if persisted.DeviceID != februaryID || persisted.DeviceIDMonth != "2026-02" {
-		t.Errorf("persisted config = %+v, want February ID and month", persisted)
-	}
-}
-
-func TestDeviceIDRotatesLegacyConfigOnFirstAccess(t *testing.T) {
-	dir := hometest.Temp(t)
-	configPath := filepath.Join(dir, configFileName)
-	if err := writeConfig(configPath, &Config{Enabled: boolPtr(true), DeviceID: "legacy-id"}); err != nil {
-		t.Fatalf("write legacy config: %v", err)
-	}
-
-	c := NewClient()
-	got := c.deviceIDAt(time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC))
-	if got == "" || got == "legacy-id" {
-		t.Fatalf("legacy device ID was re-emitted: %q", got)
-	}
-	if c.config.DeviceIDMonth != "2026-02" {
-		t.Errorf("device ID month = %q, want %q", c.config.DeviceIDMonth, "2026-02")
-	}
-
-	persisted := readConfig(configPath)
-	if persisted.DeviceID == "legacy-id" || persisted.DeviceIDMonth != "2026-02" {
-		t.Errorf("persisted legacy config = %+v, want rotated February ID", persisted)
-	}
-}
-
-func TestDisableRemovesDeviceIDBufferAndHandoffTemporary(t *testing.T) {
+func TestDisableRemovesRunMarkersBufferAndHandoffTemporary(t *testing.T) {
 	dir := hometest.Temp(t)
 	configPath := filepath.Join(dir, configFileName)
 	bufferPath := filepath.Join(dir, bufferFileName)
-	if err := writeConfig(configPath, &Config{
-		Enabled:       boolPtr(true),
-		DeviceID:      "device-id",
-		DeviceIDMonth: "2026-01",
-	}); err != nil {
+	legacy := `{"enabled":true,"deviceId":"0123456789abcdef0123456789abcdef","deviceIdMonth":"2026-01"}`
+	if err := os.WriteFile(configPath, []byte(legacy), 0o644); err != nil {
 		t.Fatalf("write config: %v", err)
+	}
+	if err := os.WriteFile(periodsPath(bufferPath), []byte(`{"week":"2026-W01","month":"2026-01"}`), 0o644); err != nil {
+		t.Fatalf("write periods: %v", err)
 	}
 	if err := os.WriteFile(bufferPath, []byte("buffered event\n"), 0o644); err != nil {
 		t.Fatalf("write buffer: %v", err)
@@ -432,55 +527,19 @@ func TestDisableRemovesDeviceIDBufferAndHandoffTemporary(t *testing.T) {
 	if err := json.Unmarshal(configBytes, &raw); err != nil {
 		t.Fatalf("decode config: %v", err)
 	}
-	if _, ok := raw["deviceId"]; ok {
-		t.Error("disabled config retains deviceId")
+	if _, err := os.Stat(periodsPath(bufferPath)); !os.IsNotExist(err) {
+		t.Errorf("the week and month markers survived disable: %v", err)
 	}
-	if _, ok := raw["deviceIdMonth"]; ok {
-		t.Error("disabled config retains deviceIdMonth")
+	for _, key := range []string{"deviceId", "deviceIdMonth"} {
+		if _, ok := raw[key]; ok {
+			t.Errorf("disabled config retains %s", key)
+		}
 	}
 	if _, err := os.Stat(bufferPath); !os.IsNotExist(err) {
 		t.Fatalf("buffer still exists after disable: %v", err)
 	}
 	if _, err := os.Stat(handoffTempPath(bufferPath)); !os.IsNotExist(err) {
 		t.Fatalf("handoff temporary still exists after disable: %v", err)
-	}
-}
-
-func TestDeviceIDDoesNotRestoreDisabledConsent(t *testing.T) {
-	dir := hometest.Temp(t)
-	configPath := filepath.Join(dir, configFileName)
-	if err := writeConfig(configPath, &Config{
-		Enabled:       boolPtr(true),
-		DeviceID:      "old-device-id",
-		DeviceIDMonth: "2000-01",
-	}); err != nil {
-		t.Fatalf("write enabled config: %v", err)
-	}
-
-	staleClient := NewClient()
-	if err := Disable(); err != nil {
-		t.Fatalf("disable telemetry: %v", err)
-	}
-	if got := staleClient.DeviceID(); got != "" {
-		t.Fatalf("stale client device ID = %q, want empty after opt-out", got)
-	}
-
-	cfg := readConfig(configPath)
-	if cfg.Enabled == nil || *cfg.Enabled || cfg.DeviceID != "" || cfg.DeviceIDMonth != "" {
-		t.Fatalf("opt-out config was restored by stale device client: %+v", cfg)
-	}
-}
-
-func TestEnableStampsCurrentDeviceIDMonth(t *testing.T) {
-	hometest.Temp(t)
-
-	if err := Enable(); err != nil {
-		t.Fatalf("enable: %v", err)
-	}
-
-	cfg := Status()
-	if cfg.DeviceID != "" || cfg.DeviceIDMonth != "" {
-		t.Fatalf("enabled config eagerly created a device ID: %+v", cfg)
 	}
 }
 
@@ -695,24 +754,6 @@ func TestConfigMissing(t *testing.T) {
 	}
 }
 
-func TestGenerateDeviceID(t *testing.T) {
-	id := generateDeviceID()
-	if id == "" {
-		t.Fatal("generateDeviceID returned empty string")
-	}
-	// Must be valid hex characters only
-	for _, c := range id {
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-			t.Fatalf("generateDeviceID returned non-hex character %q in %q", string(c), id)
-		}
-	}
-	// Two calls should return different values (time-based)
-	id2 := generateDeviceID()
-	if id == id2 {
-		t.Error("two consecutive generateDeviceID calls returned the same value")
-	}
-}
-
 func TestShowWithBufferedEvents(t *testing.T) {
 	dir := t.TempDir()
 	bufferPath := filepath.Join(dir, bufferFileName)
@@ -810,7 +851,7 @@ func TestNewClient(t *testing.T) {
 	}
 
 	// Write an enabled config and create a new client
-	cfg := &Config{Enabled: boolPtr(true), DeviceID: "dev123"}
+	cfg := &Config{Enabled: boolPtr(true), NoticeShownAt: "2026-01-01T00:00:00Z"}
 	configPath := filepath.Join(dir, configFileName)
 	if err := writeConfig(configPath, cfg); err != nil {
 		t.Fatalf("write config: %v", err)
@@ -820,8 +861,8 @@ func TestNewClient(t *testing.T) {
 	if !c.IsEnabled() {
 		t.Error("expected enabled after writing config")
 	}
-	if c.config.DeviceID != "dev123" {
-		t.Errorf("DeviceID = %q, want %q", c.config.DeviceID, "dev123")
+	if c.config.NoticeShownAt != "2026-01-01T00:00:00Z" {
+		t.Errorf("NoticeShownAt = %q, want %q", c.config.NoticeShownAt, "2026-01-01T00:00:00Z")
 	}
 }
 
@@ -836,9 +877,9 @@ func TestStatus(t *testing.T) {
 
 	// Write config
 	if err := writeConfig(filepath.Join(dir, configFileName), &Config{
-		Enabled:       boolPtr(true),
-		NoticeShownAt: "2026-03-08T00:00:00Z",
-		DeviceID:      "status-test",
+		Enabled:          boolPtr(true),
+		NoticeShownAt:    "2026-03-08T00:00:00Z",
+		FirstRunsPending: []string{"serve"},
 	}); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
@@ -847,8 +888,8 @@ func TestStatus(t *testing.T) {
 	if cfg.Enabled == nil || !*cfg.Enabled {
 		t.Error("expected enabled")
 	}
-	if cfg.DeviceID != "status-test" {
-		t.Errorf("DeviceID = %q, want %q", cfg.DeviceID, "status-test")
+	if len(cfg.FirstRunsPending) != 1 {
+		t.Errorf("FirstRunsPending = %v, want [serve]", cfg.FirstRunsPending)
 	}
 	if cfg.NoticeShownAt != "2026-03-08T00:00:00Z" {
 		t.Errorf("NoticeShownAt = %q, want %q", cfg.NoticeShownAt, "2026-03-08T00:00:00Z")

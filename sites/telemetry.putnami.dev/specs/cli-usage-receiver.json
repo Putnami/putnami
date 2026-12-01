@@ -4,54 +4,53 @@
   "feature": "telemetry-putnami-dev/cli-usage-receiver",
   "outcomes": [
     "A CLI run is unaffected by whether this receiver is fast, slow, broken, or unreachable",
-    "An operator answers aggregate product questions without any surface that can return a single device's activity",
+    "Putnami maintainers read CLI usage, CI and coding-agent runs included, as platform metrics whose attributes are closed values and fixed ranges only",
     "A reader of the public documentation can check what is collected against what this workload actually accepts"
   ],
   "nonGoals": [
-    "Retaining raw events, caller IP addresses, or anything that identifies a user or a workspace",
-    "Offering an export, a raw-event read, or any per-device query",
+    "Keeping a raw event, a caller IP address, or anything that identifies a user, a machine, or a workspace",
+    "Keeping a database, or serving a read API, an export, or any per-machine query",
     "Promising availability or retention for the hosted service",
     "Governing telemetry inside applications built with the Go or TypeScript frameworks"
   ],
   "requirements": [
     {
       "id": "ingest-is-anonymous",
-      "text": "Ingest accepts no credential and cannot be authenticated: a bearer token on the ingest route is ignored and never drives a key fetch."
-    },
-    {
-      "id": "aggregate-read-fails-closed",
-      "text": "The aggregate read denies every request unless issuer, audience, and caller allowlist are all configured and satisfied, and the trailing-slash form of the path is authenticated exactly like the declared path."
+      "text": "Ingest accepts no credential and cannot be authenticated: the workload mounts no authentication, and a bearer token on the ingest route is ignored and never drives a key fetch."
     },
     {
       "id": "caller-address-is-not-retained",
-      "text": "A caller's network address is used only to apply request limits and is never stored with an event or an aggregate."
+      "text": "A caller's network address is used only to apply request limits and never reaches a counter attribute."
     },
     {
       "id": "fields-are-allowlisted",
       "text": [
-        "A record is reduced to the compiled field allowlist and closed vocabularies before anything is stored;",
-        "a command the vocabulary names, including one a @putnami extension declares, is kept, unknown command names and unknown fields are dropped rather than persisted, and a session start whose command list is empty keeps its other fields."
+        "A record is reduced to the compiled field allowlist and closed vocabularies before anything is counted;",
+        "a command the vocabulary names, including one a @putnami extension declares, is kept, unknown command names and unknown fields are dropped rather than counted, and a session start whose command list is empty keeps its other fields."
       ]
     },
     {
       "id": "acceptance-is-not-an-oracle",
-      "text": "An accepted ingest answers identically whether the payload had content problems or downstream storage was unavailable, so a sender learns nothing about the receiver's internal state."
-    },
-    {
-      "id": "small-groups-are-withheld",
-      "text": "An aggregate group is withheld unless enough distinct rotating identifiers contributed to it, and repeating an event does not increase that contributor count."
+      "text": "An accepted ingest answers identically whether the payload had content problems or the collector was unavailable, so a sender learns nothing about the receiver's internal state."
     },
     {
       "id": "sent-fields-are-aggregated",
-      "text": "Every business field the CLI sends is folded into a bounded aggregate: project and job counts and session duration only as fixed ranges, flags only as presence counts, never as exact values."
+      "text": "Every business field the CLI sends adds to an OTel counter whose attributes are closed values only: project and job counts and session duration only as fixed ranges, flags only as presence counts, and the CLI version only as its release number, never as exact values or free text."
     },
     {
-      "id": "exhausted-dimension-is-reported-unavailable",
-      "text": "A dimension that reaches its storage ceiling is reported as unavailable rather than returned as a plausible partial count, and unaffected dimensions stay available."
+      "id": "ci-and-agent-runs-are-counted",
+      "text": [
+        "A session from a CI provider or under a coding agent adds to the counters with its ci and agent values, and the active-machine counter adds one per UTC week and per UTC month for each session end whose firstOfWeek or firstOfMonth is true.",
+        "A record that carries neither ci nor agent, from a released CLI, is still counted without them."
+      ]
     },
     {
-      "id": "expiry-runs-without-the-service",
-      "text": "Retention expiry is scheduled in the database so it still runs when the receiver has scaled to zero."
+      "id": "counters-are-bounded",
+      "text": "Each counter keeps a bounded number of attribute sets, at least every combination of its closed values, so real use never reaches it: a set past the bound adds to one overflow set rather than to a new series."
+    },
+    {
+      "id": "the-receiver-keeps-no-database",
+      "text": "The workload declares no database and composes no datasource: an accepted record only adds to counters, which the platform's collector stores."
     },
     {
       "id": "declared-surface-is-complete",
@@ -70,10 +69,10 @@
     },
     {
       "id": "first-runs-are-read-by-outcome",
-      "text": "A first-run:outcome record folds into the first_run breakdown under <command>:success or <command>:failure, and the aggregate publishes that breakdown with the contributor threshold of every other breakdown: a suppressed first_run key also withholds the session and command totals."
+      "text": "A first-run:outcome record adds to the first-run counter under its command, init or serve, its success, and its ci and agent when it carries them, so the first runs of people read apart from those of CI and agents."
     }
   ],
   "decisions": [
-    "sites/telemetry.putnami.dev/doc/adr/0001-aggregate-only-anonymous-receiver.md"
+    "sites/telemetry.putnami.dev/doc/adr/0002-the-receiver-counts-in-platform-metrics.md"
   ]
 }

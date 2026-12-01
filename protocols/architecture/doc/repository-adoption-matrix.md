@@ -238,7 +238,7 @@ long it is kept.
 
 | Project | Name | Authority it carries |
 |---|---|---|
-| `/sites/telemetry.putnami.dev` | `telemetry.putnami.dev` | The usage ingest, its sanitizer, and the daily aggregates. |
+| `/sites/telemetry.putnami.dev` | `telemetry.putnami.dev` | The usage ingest, its sanitizer, and the usage counters. |
 
 ### `public-docs`
 

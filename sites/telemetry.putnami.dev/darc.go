@@ -47,10 +47,10 @@ var protocolContractsImport = archproto.Import{
 
 // The second reference: the Go application runtime API this workload is built
 // on. `main.go` is an ordinary Putnami Go application — it calls `app.New`,
-// mounts an `http` server, opens a `database` pool, exports through `telemetry`,
-// authenticates the aggregate route through `security`, and ships its schema
-// through `migration`. Every one of those is a framework surface owned by the
-// `go-framework` domain, resolved at its owner and never forked here.
+// mounts an `http` server, reads its settings through `config`, and counts
+// what it accepts through `telemetry`. Every one of those is a framework
+// surface owned by the `go-framework` domain, resolved at its owner and never
+// forked here.
 //
 // Reference is the honest mode for it. A runtime API is linked, not copied:
 // there is no local model to keep fresh, no ordering to preserve, and no
@@ -68,9 +68,8 @@ var applicationRuntimeImport = archproto.Import{
 	Status: archproto.StatusActive,
 	Facts:  []string{"go_application_runtime_api"},
 	Justification: "The telemetry receiver is an ordinary Putnami Go application: it boots on the app lifecycle, serves its " +
-		"ingest over the framework HTTP runtime, stores aggregates through the framework database and migration runtime, and " +
-		"reports itself through the framework telemetry runtime. It consumes the public go.putnami.dev API exactly as a tenant " +
-		"workload does and reaches into no framework internal.",
+		"ingest over the framework HTTP runtime, and counts what it accepts and reports itself through the framework telemetry " +
+		"runtime. It consumes the public go.putnami.dev API exactly as a tenant workload does and reaches into no framework internal.",
 }
 
 // newDomainAccessPlugin builds the components this workload enforces and the
