@@ -85,6 +85,11 @@
         },
         {
           "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/tooling/extension-sdk"
+        },
+        {
+          "kind": "project-dependency",
           "consumerProject": "/tooling/install-scripts",
           "producerProject": "/tooling/extension-sdk"
         }
@@ -603,7 +608,162 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/agentcontext"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/architecture"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/cache"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/capabilities"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/ci"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/cli"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/clientcontract"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/codehost"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/collaboration"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/config"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/contracts"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/database"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/diagnostic"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/distribution"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/doctor"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/events"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/evidence"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/extension"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
           "producerProject": "/protocols/features"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/gomod"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/infra"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/job"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/oci"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/put"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/registry"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/runner"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/runtime"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/storage"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/support"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/telemetry"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/template"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/workspace"
         },
         {
           "kind": "project-dependency",

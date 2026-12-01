@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "the-key-holds-every-go-file-the-marked-tests-compile",
+  "statement": "a project that runs the CLI's marked tests declares every Go file they compile in options.test.filePatterns, and a test of the project fails when their closure reaches past the declaration",
+  "settled": "2026-12-01",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0003-the-key-holds-every-go-file-the-marked-tests-compile.md",
+  "reviewOnly": true
+}

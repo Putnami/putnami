@@ -55,6 +55,20 @@ When this project's tests run under the race detector, the run passes
 change, or in a run with `--race`. A CLI change alone does not race them, and
 the CLI's `race-changed` step no longer does either (ADR 0001).
 
+## What its key holds
+
+The marked tests compile more than this project links: `go test` compiles the
+CLI's packages and every module they import (the protocols, the CLI model, the
+extension SDK), and a marked test that builds an extension from source
+compiles that extension's closure (`go/framework` modules, cloud clients).
+The Go test step keys on the identity of the binaries this project links
+alone, so `options.test.filePatterns` declares those modules' Go sources,
+`go.sum` and embedded files, and `go.work` with the `go.mod` of every module
+it uses. `TestTheKeyHoldsEveryGoFileTheMarkedTestsCompile` lists the
+closures with `go list` (`keyclosure`) and fails on any compiled or embedded
+file, `go.mod` or `go.sum` the declaration does not hold: an import that grows
+a closure fails here until the module it reaches is declared.
+
 ## The tests it runs
 
 `TestTheInventoryListsEveryMarkedTest` keeps this list equal to the marked
@@ -282,6 +296,7 @@ tests.
 
 [ADR 0001](doc/adr/0001-the-cli-tests-of-this-repository-run-from-a-dependent.md) records the marker, the root helpers that fail, and the proofs this project declares for the marked tests.
 [ADR 0002](doc/adr/0002-a-test-that-executes-the-framework-runs-from-its-own-project.md) records why the tests that execute the TypeScript framework run in `@putnami/cli-repository-framework`.
+[ADR 0003](doc/adr/0003-the-key-holds-every-go-file-the-marked-tests-compile.md) records why the key declares every Go file the marked tests compile, and the check that keeps it whole.
 
 ## Coverage
 

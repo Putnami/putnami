@@ -28,6 +28,13 @@ The key holds the whole tree of each framework package these tests reach, and
 of each extension their workspaces load: a file they do not read costs a
 rerun, never a stale verdict.
 
+It also holds every Go file the marked tests compile outside the runner this
+project links: the CLI's closure with its tests, and the closure of each
+extension they build from source, with `go.work` and every `go.mod` and
+`go.sum` it uses. `TestTheKeyHoldsEveryGoFileTheMarkedTestsCompile` lists
+those closures with `keyclosure` and fails on a file the key does not hold
+([ADR 0003](../cli-repository/doc/adr/0003-the-key-holds-every-go-file-the-marked-tests-compile.md)).
+
 ## The tests it runs
 
 `TestTheInventoryListsEveryMarkedTest` keeps this list equal to the marked
