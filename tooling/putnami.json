@@ -6,6 +6,7 @@
     "cli-documents",
     "cli-model",
     "cli-repository",
+    "cli-repository-framework",
     "clientgen-extension",
     "contributor",
     "dev",

@@ -9,6 +9,7 @@
     "/tooling/cli-documents",
     "/tooling/cli-model",
     "/tooling/cli-repository",
+    "/tooling/cli-repository-framework",
     "/tooling/install-scripts",
     "/tooling/repository-checks"
   ],
@@ -598,6 +599,11 @@
           "kind": "project-dependency",
           "consumerProject": "/tooling/cli-repository",
           "producerProject": "/protocols/workspace"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/tooling/cli-repository-framework",
+          "producerProject": "/protocols/features"
         },
         {
           "kind": "project-dependency",

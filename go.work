@@ -118,6 +118,7 @@ use (
 	./tooling/cli-document-set
 	./tooling/cli-documents
 	./tooling/cli-repository
+	./tooling/cli-repository-framework
 	./tooling/cli-model
 	./tooling/clientgen-extension
 	./tooling/contributor

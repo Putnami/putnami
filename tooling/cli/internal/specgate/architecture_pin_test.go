@@ -32,6 +32,7 @@ func authoredCLIDomain() *arch.Builder {
 			"/tooling/cli-documents",
 			"/tooling/cli-model",
 			"/tooling/cli-repository",
+			"/tooling/cli-repository-framework",
 			"/tooling/install-scripts",
 			"/tooling/repository-checks",
 		).
@@ -129,6 +130,7 @@ func authoredCLIDomain() *arch.Builder {
 				arch.Bind("/tooling/cli-repository", "/protocols/extension"),
 				arch.Bind("/tooling/cli-document-set", "/protocols/features"),
 				arch.Bind("/tooling/cli-repository", "/protocols/features"),
+				arch.Bind("/tooling/cli-repository-framework", "/protocols/features"),
 				arch.Bind("/tooling/cli-document-set", "/protocols/gomod"),
 				arch.Bind("/tooling/cli-repository", "/protocols/gomod"),
 				arch.Bind("/tooling/cli-document-set", "/protocols/clientcontract"),

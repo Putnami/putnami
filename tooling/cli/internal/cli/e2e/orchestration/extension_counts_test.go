@@ -74,6 +74,12 @@ type extensionCase struct {
 	// unchanged workspace, each named with the reason it is never served from
 	// the cache.
 	everyRun []string
+	// framework is whether a run of the case executes the TypeScript
+	// framework's sources, which its links name: an extension of the framework
+	// or a package of it the workspace installs. TestTheFrameworkExtensionCounts
+	// holds such a case, keyed on those sources, and TestTheExtensionCounts the
+	// others, so an edit of the framework runs only the cases it can reach.
+	framework bool
 }
 
 // registries are the registries of this repository's workspace, so a job
@@ -211,6 +217,7 @@ var extensionCases = []extensionCase{
 		files:      clientgenFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"client-generate", "--projects", "client", "--max-parallel", "1"},
+		framework:  true,
 		cold:       "engine job 1 · control 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:       "engine git 9 | engine git diff 1 · for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		settles:    true,
@@ -256,6 +263,7 @@ var extensionCases = []extensionCase{
 		files:      webFiles,
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"build", "--all", "--max-parallel", "1"},
+		framework:  true,
 		cold:       "engine job 5 · control 1 · git 13 | engine git config 1 · for-each-ref 1 · ls-files 1 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:       "engine git 8 | engine git for-each-ref 1 · rev-parse 3 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 	},
@@ -388,13 +396,51 @@ var extensionCases = []extensionCase{
 // processes of the engine, the git calls of the engine and of the jobs, and
 // the CLI starts of the jobs, in a run that executes every task, and in
 // planning the unchanged workspace.
+//
+// It holds the cases that execute no source of the TypeScript framework;
+// TestTheFrameworkExtensionCounts holds the others.
 func TestTheExtensionCounts(t *testing.T) {
 	repotest.Require(t)
 	clitest.RequireShell(t)
+	held, unwritten := holdExtensionCounts(t, false)
+	// Each extension's plan holds its git calls alone: the handshakes, the
+	// toolchain probes and the workspace probe are read from what the runs
+	// before recorded. The proof needs a case that ran.
+	if held > 0 {
+		spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
+			"planning-an-unchanged-workspace-starts-only-git")
+	}
+	// A settling case whose unchanged runs wrote nothing, before and after a
+	// commit, proves the rule.
+	if unwritten > 0 {
+		spectest.Proves(t, "cli/job-planning-execution", "unchanged-run-writes-nothing",
+			"an-unchanged-run-writes-no-file-in-the-work-tree")
+	}
+}
+
+// TestTheFrameworkExtensionCounts is TestTheExtensionCounts for the cases that
+// execute the TypeScript framework's sources. @putnami/cli-repository-framework
+// runs it, keyed on those sources, so an edit of the framework does not run the
+// other cases.
+func TestTheFrameworkExtensionCounts(t *testing.T) {
+	repotest.RequireFramework(t)
+	clitest.RequireShell(t)
+	holdExtensionCounts(t, true)
+}
+
+// holdExtensionCounts runs each extension case whose framework field is
+// framework as a subtest, and returns how many cases planned the unchanged
+// workspace with git calls alone and how many settling cases wrote nothing.
+func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
+	t.Helper()
 	// The cases share one Putnami home, so its copies are made once.
 	home := t.TempDir()
-	held, unwritten := 0, 0
+	ran := 0
 	for _, tc := range extensionCases {
+		if tc.framework != framework {
+			continue
+		}
+		ran++
 		t.Run(tc.name, func(t *testing.T) {
 			root := prepareExtensionCase(t, home, tc)
 			// The first run prepares the extension runtimes, so the runs counted
@@ -439,19 +485,10 @@ func TestTheExtensionCounts(t *testing.T) {
 			}
 		})
 	}
-	// Each extension's plan holds its git calls alone: the handshakes, the
-	// toolchain probes and the workspace probe are read from what the runs
-	// before recorded. The proof needs a case that ran.
-	if held > 0 {
-		spectest.Proves(t, "cli/job-planning-execution", "unchanged-planning-reads-records",
-			"planning-an-unchanged-workspace-starts-only-git")
+	if ran == 0 {
+		t.Fatalf("no extension case has framework %v", framework)
 	}
-	// A settling case whose unchanged runs wrote nothing, before and after a
-	// commit, proves the rule.
-	if unwritten > 0 {
-		spectest.Proves(t, "cli/job-planning-execution", "unchanged-run-writes-nothing",
-			"an-unchanged-run-writes-no-file-in-the-work-tree")
-	}
+	return held, unwritten
 }
 
 // startsOnlyGit reports whether a plan's ledger names no process but the

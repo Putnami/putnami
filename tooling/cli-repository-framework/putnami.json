@@ -1,0 +1,58 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@putnami/cli-repository-framework",
+  "tags": [
+    "go"
+  ],
+  "extensions": [
+    "/go/extension"
+  ],
+  "disable": {
+    "jobs": [
+      "serve"
+    ]
+  },
+  "options": {
+    "lint": {
+      "fix": false
+    },
+    "test": {
+      "coverage": false,
+      "coverage-threshold": 0,
+      "filePatterns": [
+        "README.md",
+        "git:../cli/**",
+        "git:../cli-repository/markedrun/**",
+        "../../putnami.workspace.json",
+        "../../putnami.lock.json",
+        "../../package.json",
+        "../../bun.lock",
+        "../../bunfig.toml",
+        "../../tsconfig.json",
+        "../../tsconfig.base.json",
+        "git:../../typescript/extension/**",
+        "!../../typescript/extension/node_modules/**",
+        "git:../dev/**",
+        "git:../clientgen-extension/**",
+        "../../typescript/samples/10-service-to-service/schema/openapi.json",
+        "git:../../typescript/framework/application/**",
+        "!../../typescript/framework/application/node_modules/**",
+        "git:../../typescript/framework/web/**",
+        "!../../typescript/framework/web/node_modules/**",
+        "git:../../typescript/framework/client/**",
+        "!../../typescript/framework/client/node_modules/**",
+        "git:../../typescript/framework/runtime/**",
+        "!../../typescript/framework/runtime/node_modules/**",
+        "git:../../typescript/framework/utils/**",
+        "!../../typescript/framework/utils/node_modules/**",
+        "git:../../typescript/framework/migration/**",
+        "!../../typescript/framework/migration/node_modules/**",
+        "git:../../typescript/framework/spectest/**",
+        "!../../typescript/framework/spectest/node_modules/**"
+      ]
+    }
+  },
+  "featureAuthority": {
+    "none": "A test surface that runs the CLI's tests that execute the TypeScript framework's sources, keyed on those sources; it ships nothing a user runs."
+  }
+}

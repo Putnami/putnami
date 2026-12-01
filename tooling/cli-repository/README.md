@@ -19,14 +19,21 @@ fixtures.
 A change to the CLI's sources still runs both suites: this project depends on
 the CLI, and its inputs hold the whole `tooling/cli` tree.
 
+A test that executes the TypeScript framework's sources, through an extension
+of the framework or a package of it that its workspace links, runs in
+[`@putnami/cli-repository-framework`](../cli-repository-framework/README.md)
+instead, and marks itself with `repotest.RequireFramework(t)`. Its key holds
+those sources, so this project's does not: an edit of a framework library, a
+comment included, runs those tests and not these.
+
 ## How it runs the tests
 
 The tests stay in the CLI's packages, beside the unexported code they check.
 Each one calls `repotest.Require(t)` as its first statement, which skips it
-unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`. `TestTheCLITestsThatReadTheRepository`
-finds the marked tests by parsing the CLI's `_test.go` files, runs them with
+unless `PUTNAMI_CLI_REPOSITORY_TESTS=1`. `TestTheCLITestsThatReadTheRepository`, through the runner both projects
+share (`markedrun`), finds the marked tests by parsing the CLI's `_test.go` files, runs them with
 `go test` over their packages with that variable set, and reports each one as
-a subtest. `TestTheMarkerIsTheFirstStatementOfATestFunction` refuses a marker
+a subtest. `TestTheMarkerIsTheFirstStatementOfATestFunction` refuses either marker
 anywhere else. The helper functions of the CLI's tests that find the
 repository root call `repotest.Reads(t)`, which fails a test that reaches one
 unmarked. The `repoRoot` globals a `TestMain` sets in the end-to-end packages
@@ -98,7 +105,6 @@ tests.
 - `internal/cli.TestTheLocalProviderReadsASessionWithMissionsStatus`
 - `internal/cli/e2e/bazeldelegation.TestAChangeToOneBazelPackageRunsItAndItsDependentsThroughBazel`
 - `internal/cli/e2e/bazeldelegation.TestTheWorkspaceAdoptsOnlyThePackagesBazelLoads`
-- `internal/cli/e2e/clientgencache.TestACachedTypeScriptClientGenerationRestoresTheTreeItsExecutionWrote`
 - `internal/cli/e2e/credentialcustody.TestReleaseSetE2EPublicationV1UploadsThroughTheProviderAndReleasesForwardOnly`
 - `internal/cli/e2e/devserve.TestServeKeepsAStableAddressThroughARestartAndStopsWithTheCLI`
 - `internal/cli/e2e/devserve.TestTwoWorktreesAllocateTheirAddressesConcurrently`
@@ -275,6 +281,7 @@ tests.
 ## Decisions
 
 [ADR 0001](doc/adr/0001-the-cli-tests-of-this-repository-run-from-a-dependent.md) records the marker, the root helpers that fail, and the proofs this project declares for the marked tests.
+[ADR 0002](doc/adr/0002-a-test-that-executes-the-framework-runs-from-its-own-project.md) records why the tests that execute the TypeScript framework run in `@putnami/cli-repository-framework`.
 
 ## Coverage
 
