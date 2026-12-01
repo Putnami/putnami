@@ -194,23 +194,23 @@ export const LANGUAGES: readonly RunTarget[] = [
   frameworkTarget('ts'),
   frameworkTarget('go'),
   frameworkTarget('py'),
-  extensionTarget('Dart and Flutter', '@putnami/dart', '/docs/languages/dart'),
-  extensionTarget('.NET', '@putnami/dotnet', '/docs/languages/dotnet'),
-  extensionTarget('Java and Kotlin', '@putnami/java', '/docs/languages/java'),
-  extensionTarget('PHP', '@putnami/php', '/docs/languages/php'),
-  extensionTarget('Ruby', '@putnami/ruby', '/docs/languages/ruby'),
-  extensionTarget('Rust', '@putnami/rust', '/docs/languages/rust'),
-  extensionTarget('Swift', '@putnami/swift', '/docs/languages/swift'),
+  extensionTarget('Dart and Flutter', '@putnami/dart', '/docs/labs/languages/dart'),
+  extensionTarget('.NET', '@putnami/dotnet', '/docs/labs/languages/dotnet'),
+  extensionTarget('Java and Kotlin', '@putnami/java', '/docs/labs/languages/java'),
+  extensionTarget('PHP', '@putnami/php', '/docs/labs/languages/php'),
+  extensionTarget('Ruby', '@putnami/ruby', '/docs/labs/languages/ruby'),
+  extensionTarget('Rust', '@putnami/rust', '/docs/labs/languages/rust'),
+  extensionTarget('Swift', '@putnami/swift', '/docs/labs/languages/swift'),
 ];
 
 /** Every monorepo tool Putnami runs a repository on, whose reference the monorepo tools section publishes. */
 export const MONOREPO_TOOLS: readonly RunTarget[] = [
-  extensionTarget('Bazel', '@putnami/bazel', '/docs/monorepo-tools/bazel'),
-  extensionTarget('moon', '@putnami/moon', '/docs/monorepo-tools/moon'),
-  extensionTarget('Nx', '@putnami/nx', '/docs/monorepo-tools/nx'),
-  extensionTarget('Pants', '@putnami/pants', '/docs/monorepo-tools/pants'),
-  extensionTarget('Rush', '@putnami/rush', '/docs/monorepo-tools/rush'),
-  extensionTarget('Turborepo', '@putnami/turbo', '/docs/monorepo-tools/turbo'),
+  extensionTarget('Bazel', '@putnami/bazel', '/docs/labs/monorepo-tools/bazel'),
+  extensionTarget('moon', '@putnami/moon', '/docs/labs/monorepo-tools/moon'),
+  extensionTarget('Nx', '@putnami/nx', '/docs/labs/monorepo-tools/nx'),
+  extensionTarget('Pants', '@putnami/pants', '/docs/labs/monorepo-tools/pants'),
+  extensionTarget('Rush', '@putnami/rush', '/docs/labs/monorepo-tools/rush'),
+  extensionTarget('Turborepo', '@putnami/turbo', '/docs/labs/monorepo-tools/turbo'),
 ];
 
 /** Human-readable page count label. */

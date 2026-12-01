@@ -131,8 +131,9 @@ licensed inbound under the repository's license, as stated in
 
 ## Roadmap
 
-The roadmap is public: it is the open issues and milestones on the repository,
-and the `Product Direction` section of the [README](README.md#product-direction).
+The roadmap is public: it is the open issues and milestones on the repository.
+[Labs](https://putnami.dev/docs/labs) lists what is experimental today, each
+surface with its support status.
 
 The roadmap is not a promise. What the project commits to is exactly what the
 First Public-Release Contract and the support catalog state. An issue that is

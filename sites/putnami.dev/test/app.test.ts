@@ -7,6 +7,8 @@ import { ReactPlugin, react } from '@putnami/web';
 import { statusLabel, statusOf } from '../src/lib/support/catalog';
 import { installerRun } from '../src/plugins/installer-run.plugin';
 import { readSupportCatalog } from '../src/lib/support/catalog.server';
+import { getDocsPaths } from '../src/lib/docs/navigation.server';
+import { labsSubjectFor } from '../src/lib/support/labs';
 import { toolList } from '../src/lib/tools';
 
 const PROJECT_ROOT = joinPath(import.meta.dir, '..');
@@ -473,7 +475,7 @@ describe('putnami.dev', () => {
     it('should include the hero section content', async () => {
       const res = await fetch(`${baseUrl}/`);
       const html = await res.text();
-      expect(html).toContain('Declare the system once.');
+      expect(html).toContain('Build systems, not apps.');
     });
 
     it('should include navigation links', async () => {
@@ -663,15 +665,18 @@ describe('putnami.dev', () => {
       expect(text).not.toContain('curl.exe -fsSLo install.ps1');
     });
 
-    it('should lead a team with an existing repository from the docs home to its starting page', async () => {
-      const startHref = '/docs/getting-started/existing-repository';
+    it('should lead a team with an existing repository from the docs home to its Labs page', async () => {
       for (const from of ['/docs', '/docs/getting-started']) {
         const res = await fetch(`${baseUrl}${from}`);
         expect(res.status).toBe(200);
-        expect(await res.text()).toContain(`href="${startHref}"`);
+        expect(await res.text()).toContain('href="/docs/labs"');
       }
 
-      const res = await fetch(`${baseUrl}${startHref}`);
+      const labs = await fetch(`${baseUrl}/docs/labs`);
+      expect(labs.status).toBe(200);
+      expect(await labs.text()).toContain('href="/docs/labs/observe"');
+
+      const res = await fetch(`${baseUrl}/docs/labs/observe/existing-repository`);
       expect(res.status).toBe(200);
       const text = (await res.text()).replace(/<[^>]+>/g, '');
       expect(text).toContain('Start from an existing repository');
@@ -783,6 +788,130 @@ describe('putnami.dev', () => {
       const html = await res.text();
       expect(html).toContain('Putnami Docs');
     });
+  });
+
+  describe('SSR - First surfaces', () => {
+    const feature = 'putnami-dev/public-documentation';
+
+    specTest(
+      'opens the home page with the promise, the serve command and a Go route next to its TypeScript call',
+      { feature, requirement: 'home-leads-with-first-run', check: 'home-hero-shows-serve-and-go-to-typescript' },
+      async () => {
+        const res = await fetch(`${baseUrl}/`);
+        expect(res.status).toBe(200);
+        const html = await res.text();
+
+        const promise = html.indexOf('Build systems, not apps.</h1>');
+        const serve = html.indexOf('<code>putnami serve webapp</code>', promise);
+        const goRoute = html.indexOf('api.Endpoint(', serve);
+        const tsCall = html.indexOf('getItems_Id(', goRoute);
+        expect(promise).toBeGreaterThan(-1);
+        expect(serve).toBeGreaterThan(promise);
+        expect(goRoute).toBeGreaterThan(serve);
+        expect(tsCall).toBeGreaterThan(goRoute);
+      },
+    );
+
+    specTest(
+      'links each home door to its own documentation page',
+      { feature, requirement: 'home-leads-with-first-run', check: 'home-doors-link-their-own-pages' },
+      async () => {
+        const html = await (await fetch(`${baseUrl}/`)).text();
+        const doors = html.slice(html.indexOf('Three ways in.'));
+        for (const [name, href] of [
+          ['TypeScript', '/docs/frameworks/typescript'],
+          ['Go', '/docs/frameworks/go'],
+          ['CLI', '/docs/tooling-%26-workspace'],
+        ]) {
+          expect(doors).toContain(`>${name}<`);
+          expect(doors).toContain(`href="${href}"`);
+          const res = await fetch(`${baseUrl}${href}`);
+          expect(res.status).toBe(200);
+        }
+      },
+    );
+
+    specTest(
+      'gives one getting-started path that ends with putnami serve on the project it creates',
+      { feature, requirement: 'getting-started-is-one-path', check: 'getting-started-first-block-is-the-one-path' },
+      async () => {
+        const source = readFileSync(joinPath(PROJECT_ROOT, 'doc', '01-getting-started', 'index.md'), 'utf8');
+        const block = /```bash\n([\s\S]*?)```/.exec(source)?.[1] ?? '';
+        const lines = block.trim().split('\n');
+        expect(lines[0]).toStartWith('curl -fsSL https://putnami.dev/install.sh');
+        const inits = lines.filter((line) => line.startsWith('putnami init '));
+        expect(inits).toHaveLength(1);
+        const project = inits[0].split(' ')[2];
+        expect(lines[lines.length - 1]).toBe(`putnami serve ${project}`);
+
+        const sectionPaths = (await getDocsPaths()).filter((path) => path.startsWith('getting-started/'));
+        expect(sectionPaths).toEqual([]);
+      },
+    );
+
+    specTest(
+      'links no Labs page but the Labs index from the main navigation',
+      {
+        feature,
+        requirement: 'main-navigation-lists-supported-surfaces',
+        check: 'main-navigation-links-only-the-labs-index',
+      },
+      async () => {
+        for (const path of ['/', '/docs', '/docs/getting-started']) {
+          const html = await (await fetch(`${baseUrl}${path}`)).text();
+          const labsLinks = new Set([...html.matchAll(/href="(\/docs\/labs[^"#]*)/g)].map((match) => match[1]));
+          expect([...labsLinks]).toEqual(['/docs/labs']);
+        }
+      },
+    );
+
+    specTest(
+      'shows the catalog status on every Labs page',
+      { feature, requirement: 'labs-pages-carry-their-status', check: 'labs-page-banner-renders-its-catalog-status' },
+      async () => {
+        const catalog = readSupportCatalog(WORKSPACE_ROOT);
+        const labsPaths = (await getDocsPaths()).filter((path) => path === 'labs' || path.startsWith('labs/'));
+        expect(labsPaths.length).toBeGreaterThan(10);
+
+        for (const path of labsPaths) {
+          // biome-ignore lint/performance/noAwaitInLoops: one page at a time keeps the failure readable
+          const res = await fetch(`${baseUrl}/docs/${encodeURI(path)}`);
+          expect(res.status).toBe(200);
+          const subject = labsSubjectFor(path);
+          const expected = subject ? (statusOf(catalog, subject) ?? 'unclassified') : 'several';
+          expect({ path, status: /data-labs-status="([^"]+)"/.exec(await res.text())?.[1] }).toEqual({
+            path,
+            status: expected,
+          });
+        }
+      },
+    );
+
+    specTest(
+      'answers each moved page at its old URL with a permanent redirect to Labs',
+      { feature, requirement: 'moved-pages-redirect', check: 'moved-pages-answer-a-permanent-redirect' },
+      async () => {
+        for (const [from, to] of [
+          ['/docs/getting-started/existing-repository', '/docs/labs/observe/existing-repository'],
+          ['/docs/concepts/spec-driven-development', '/docs/labs/spec-driven-development/why'],
+          ['/docs/how-to/write-a-feature-spec', '/docs/labs/spec-driven-development/write-a-feature-spec'],
+          ['/docs/how-to/observe-a-change-in-your-ci', '/docs/labs/observe/observe-a-change-in-your-ci'],
+          ['/docs/tooling-%26-workspace/observe', '/docs/labs/observe'],
+          ['/docs/languages', '/docs/labs/languages'],
+          ['/docs/monorepo-tools', '/docs/labs/monorepo-tools'],
+        ]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one redirect at a time keeps the failure readable
+          const res = await fetch(`${baseUrl}${from}`, { redirect: 'manual' });
+          expect({ from, status: res.status, location: res.headers.get('location') }).toEqual({
+            from,
+            status: 301,
+            location: to,
+          });
+          const followed = await fetch(`${baseUrl}${to}`);
+          expect(followed.status).toBe(200);
+        }
+      },
+    );
   });
 
   describe('SSR - HTML Document Structure', () => {

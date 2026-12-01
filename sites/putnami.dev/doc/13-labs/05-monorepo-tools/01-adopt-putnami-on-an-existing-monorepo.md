@@ -346,7 +346,7 @@ disabled. Map each name to `build`, `test` or `lint` in
 `options["@putnami/nx"].targets` of `putnami.workspace.json`, then run
 `putnami projects sync`: the task runs the mapped targets through `nx run`
 on each project that has them, in both modes
-([Map a named target to a task](/docs/monorepo-tools/nx#map-a-named-target-to-a-task)).
+([Map a named target to a task](/docs/labs/monorepo-tools/nx#map-a-named-target-to-a-task)).
 
 ```json
 {
@@ -880,17 +880,17 @@ the result.
 
 ## Next
 
-- [Run a Pants repository with Putnami](/docs/monorepo-tools/pants):
+- [Run a Pants repository with Putnami](/docs/labs/monorepo-tools/pants):
   every command, the version check, what the sync owns.
-- [Run a Bazel workspace with Putnami](/docs/monorepo-tools/bazel):
+- [Run a Bazel workspace with Putnami](/docs/labs/monorepo-tools/bazel):
   every command, the version check, what the sync owns.
-- [Run a Nx repository with Putnami](/docs/monorepo-tools/nx):
+- [Run a Nx repository with Putnami](/docs/labs/monorepo-tools/nx):
   both modes, what the sync owns, which targets import maps.
-- [Run a moon workspace with Putnami](/docs/monorepo-tools/moon):
+- [Run a moon workspace with Putnami](/docs/labs/monorepo-tools/moon):
   the two modes, task matching, reports, what the sync owns.
-- [Run a Turborepo repository with Putnami](/docs/monorepo-tools/turbo):
+- [Run a Turborepo repository with Putnami](/docs/labs/monorepo-tools/turbo):
   the two modes, what the sync owns, the test reports.
-- [Adopt a Rush repository](/docs/monorepo-tools/rush):
+- [Adopt a Rush repository](/docs/labs/monorepo-tools/rush):
   both modes, what the sync writes, the test reports.
-- [Observe a change in your CI](/docs/how-to/observe-a-change-in-your-ci): the
+- [Observe a change in your CI](/docs/labs/observe/observe-a-change-in-your-ci): the
   report on a pull request, before you adopt anything.

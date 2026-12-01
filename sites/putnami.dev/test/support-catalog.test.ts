@@ -13,6 +13,13 @@ import {
   statusOf,
 } from '../src/lib/support/catalog';
 import { readSupportCatalog, SUPPORT_CATALOG_FILENAME } from '../src/lib/support/catalog.server';
+import {
+  LABS_SURFACES,
+  labsSubjectFor,
+  renderLabsPage,
+  resolveMovedToLabs,
+  STACK_EXTENSIONS,
+} from '../src/lib/support/labs';
 import { renderLanguagesPage, UNCLASSIFIED_LABEL } from '../src/lib/support/languages';
 import { LANGUAGES, MONOREPO_TOOLS, type RunTarget, TOOL_ORDER, TOOLS, statusMeta } from '../src/lib/tools';
 
@@ -389,7 +396,7 @@ describe('support page rendering', () => {
     () => {
       const page = renderSupportPage(reviewedCatalog());
       expect(page).toContain('Support status and feature maturity are different concepts');
-      expect(page).toContain('/docs/how-to/write-a-feature-spec');
+      expect(page).toContain('/docs/labs/spec-driven-development/write-a-feature-spec');
     },
   );
 
@@ -510,7 +517,7 @@ describe('languages page rendering', () => {
       for (const id of ['ts', 'go', 'py'] as const) {
         expect(LANGUAGES.some((target) => target.href === TOOLS[id]?.href)).toBe(true);
       }
-      expect(page).toContain('/docs/how-to/adopt-putnami-on-an-existing-monorepo');
+      expect(page).toContain('/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo');
     },
   );
 
@@ -565,4 +572,78 @@ describe('languages page rendering', () => {
       expect(page).toContain('[Support status](/docs/support)');
     },
   );
+});
+
+describe('labs page rendering', () => {
+  /** The status cell a Labs table row ends with, from the row that links `href`. */
+  function statusCell(page: string, href: string): string | undefined {
+    const row = page.split('\n').find((line) => line.startsWith('| [') && line.includes(`](${href}) |`));
+    return row?.split('|').at(-2)?.trim();
+  }
+
+  function expectedLabel(catalog: SupportCatalog, subject: { kind: SupportKind; id: string }): string {
+    const status = statusOf(catalog, subject);
+    return status ? statusLabel(status) : UNCLASSIFIED_LABEL;
+  }
+
+  specTest(
+    'lists every Labs surface with the status the reviewed catalog gives its extension',
+    {
+      feature: 'putnami-dev/public-documentation',
+      requirement: 'labs-pages-carry-their-status',
+      check: 'labs-index-renders-each-catalog-status',
+    },
+    () => {
+      const catalog = reviewedCatalog();
+      const page = renderLabsPage(catalog);
+      for (const surface of LABS_SURFACES) {
+        expect(statusCell(page, `/docs/labs/${surface.slug}`)).toBe(expectedLabel(catalog, surface.subject));
+      }
+      for (const target of [...STACK_EXTENSIONS, ...MONOREPO_TOOLS]) {
+        expect(statusCell(page, target.href)).toBe(expectedLabel(catalog, target.supportSubject));
+      }
+      // TypeScript and Go are the supported core: Labs never lists them.
+      expect(STACK_EXTENSIONS.map((target) => target.extension)).not.toContain('@putnami/typescript');
+      expect(STACK_EXTENSIONS.map((target) => target.extension)).not.toContain('@putnami/go');
+
+      // A reviewed status reaches the page with no edit to the site.
+      const observe = LABS_SURFACES.find((surface) => surface.slug === 'observe');
+      expect(observe).toBeDefined();
+      const reviewed: SupportCatalog = {
+        ...catalog,
+        entries: [
+          ...catalog.entries.filter((entry) => entry.id !== '@putnami/observe'),
+          { id: '@putnami/observe', kind: 'package', status: 'stable' },
+        ],
+      };
+      expect(statusCell(renderLabsPage(reviewed), '/docs/labs/observe')).toBe('Stable');
+
+      // With no reviewed entry, every cell says so and the page claims no status.
+      const empty = renderLabsPage({ protocolVersion: 1, entries: [] });
+      for (const status of ['Stable', 'Preview', 'Experimental']) {
+        expect(empty).not.toContain(status);
+      }
+    },
+  );
+
+  it('names the catalog subject of each Labs page, and none for a page that spans several', () => {
+    expect(labsSubjectFor('labs')).toBeUndefined();
+    expect(labsSubjectFor('labs/languages')).toBeUndefined();
+    expect(labsSubjectFor('labs/monorepo-tools')).toBeUndefined();
+    expect(labsSubjectFor('labs/observe/existing-repository')).toEqual({ kind: 'package', id: '@putnami/observe' });
+    expect(labsSubjectFor('labs/spec-driven-development/why')).toEqual({ kind: 'package', id: '@putnami/sdd' });
+    expect(labsSubjectFor('labs/agent-workflows')).toEqual({ kind: 'package', id: '@putnami/contributor' });
+    const nx = MONOREPO_TOOLS.find((target) => target.extension === '@putnami/nx') as RunTarget;
+    expect(labsSubjectFor(nx.href.slice('/docs/'.length))).toEqual(nx.supportSubject);
+    expect(labsSubjectFor('frameworks/go')).toBeUndefined();
+  });
+
+  it('redirects a moved page and every page under it to the same page in Labs', () => {
+    expect(resolveMovedToLabs('languages')).toBe('/docs/labs/languages');
+    expect(resolveMovedToLabs('languages/rust')).toBe('/docs/labs/languages/rust');
+    expect(resolveMovedToLabs('tooling-&-workspace/observe/rush')).toBe('/docs/labs/observe/rush');
+    expect(resolveMovedToLabs('how-to/build-a-web-app')).toBeUndefined();
+    expect(resolveMovedToLabs('languages-and-more')).toBeUndefined();
+    expect(resolveMovedToLabs('labs/languages')).toBeUndefined();
+  });
 });

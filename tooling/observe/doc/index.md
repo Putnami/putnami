@@ -6,7 +6,7 @@ repository, the Git history and the reports the job wrote. It needs no Putnami
 workspace and changes nothing in your pipeline.
 
 To add it to a pipeline, follow
-[Observe a change in your CI](/docs/how-to/observe-a-change-in-your-ci). On
+[Observe a change in your CI](/docs/labs/observe/observe-a-change-in-your-ci). On
 GitHub Actions, it is one step: `uses: Putnami/observe-action@v1`. On GitLab
 CI, it is one component: `gitlab.com/putnami/observe/observe@1`, under
 `include:`.
@@ -27,7 +27,7 @@ summary and its note may still change in a minor release whose notes say so.
 | Which tests ran, and did they pass? | It reads the test reports and places each test case on its component. |
 | How well do the tests cover the change? | It reads the coverage reports, places each covered file on its component, and computes the coverage of the changed lines. |
 | Which dependencies moved? | It reads each changed lockfile at the base and at the commit, and lists the packages added, removed, upgraded or downgraded. |
-| Which architecture rules does the change break, and where? | It reads the ArchUnit, deptrac and import-linter results the job wrote, and places each violation on the component that holds its file. See [Architecture rules](/docs/tooling-&-workspace/observe/architecture). |
+| Which architecture rules does the change break, and where? | It reads the ArchUnit, deptrac and import-linter results the job wrote, and places each violation on the component that holds its file. See [Architecture rules](/docs/labs/observe/architecture). |
 | Do those moves fix or bring known vulnerabilities, or change licences? | It reads the software bill of materials (SBOM, the list of a build's packages with their licences and known vulnerabilities) the job wrote, at the base and at the commit. |
 | Which specs does the repository keep, and does the change touch them? | It reads the Spec Kit, OpenSpec, Kiro and Gherkin specs, places each on its component, and lists its requirements. |
 | Which decisions govern the change? | It reads the MADR decision records under `docs/decisions` and `docs/adr`, and lists those whose scope covers a changed file and those the change adds, edits or deletes. A change that deletes an accepted decision is flagged. |
@@ -75,27 +75,27 @@ name one directory, an orchestrator's graph wins over a workspace, and a
 workspace over a single manifest. When no detector finds a component, the
 directories CODEOWNERS names are the components, else the top-level
 directories that hold source files, else the whole repository is one; see
-[how observe explains a change](/docs/tooling-&-workspace/observe/change-analyses#a-repository-no-detector-recognizes).
+[how observe explains a change](/docs/labs/observe/change-analyses#a-repository-no-detector-recognizes).
 
 | Tool | Languages | A component is | Edges come from | Graph export, read when present | Page |
 |---|---|---|---|---|---|
-| Nx | Any | A project | The graph export, else `project.json`, `nx.json` and `package.json` dependencies | `nx graph --file=graph.json` | [Nx](/docs/tooling-&-workspace/observe/nx) |
-| moon 1.x and 2.x | Any | A project | The graph export, else `moon.yml` `dependsOn`, task `deps` and `package.json` dependencies | `moon project-graph --json > moon-graph.json`, or `--moon-graph` | [moon](/docs/tooling-&-workspace/observe/moon) |
-| Pants | Python and any language Pants builds | A directory of BUILD targets | The graph export, with the dependencies Pants infers from imports | `pants peek :: > pants-graph.json`, or `--pants-graph` | [Pants](/docs/tooling-&-workspace/observe/pants) |
-| Rush | JavaScript, TypeScript | A project of `rush.json` | `package.json` dependencies on another project | None | [Rush](/docs/tooling-&-workspace/observe/rush) |
-| npm, pnpm, yarn and bun workspaces, Turborepo, Lerna | JavaScript, TypeScript | A workspace member | `workspace:`, `file:`, `link:` and `portal:` dependencies, and versions a member satisfies | None | [Node workspaces](/docs/tooling-&-workspace/observe/node-workspaces) |
-| Composer | PHP | A directory with a `composer.json` | Packages a `path` repository provides | None | [Composer](/docs/tooling-&-workspace/observe/composer-detector) |
-| Go modules and `go.work` | Go | A module | `go.mod` requires of another module of the repository, and local `replace` targets | None | [Go](/docs/tooling-&-workspace/observe/go-modules) |
-| uv workspaces, Poetry, `pyproject.toml` | Python | A project with a `[project]` or `[tool.poetry]` table | Workspace and path sources | None | [Python](/docs/tooling-&-workspace/observe/python) |
-| Gradle, Android included | Java, Kotlin | A project the settings `include` | `project(":x")` and `projects.x` dependencies | None | [Gradle and Maven](/docs/tooling-&-workspace/observe/jvm) |
-| Maven 3 and 4 | Java, Kotlin | A module | A dependency on another module | None | [Gradle and Maven](/docs/tooling-&-workspace/observe/jvm) |
-| Swift Package Manager | Swift | A package and each of its targets | Target and local package dependencies | `swift package describe --type json > swiftpm.json`, in each package | [iOS and Swift](/docs/tooling-&-workspace/observe/swift) |
-| Xcode 15 and later | Swift, Objective-C | The directory of an `.xcodeproj` | The local Swift packages the project references | None | [iOS and Swift](/docs/tooling-&-workspace/observe/swift) |
-| Dart, Flutter, pub workspaces, melos | Dart | A package | `path:` dependencies, and inside a workspace a dependency on another of its packages | None | [Dart and Flutter](/docs/tooling-&-workspace/observe/dart) |
-| .NET SDK projects and solutions | C#, F#, Visual Basic | A `.csproj`, `.fsproj` or `.vbproj` | `ProjectReference` | None | [.NET](/docs/tooling-&-workspace/observe/dotnet) |
-| Bundler, packwerk, gems | Ruby, Rails | A pack, a gem or an application | A pack's `dependencies`, `Gemfile` `path:` gems, gemspec dependencies on a local gem | None | [Ruby and Rails](/docs/tooling-&-workspace/observe/ruby) |
-| Cargo | Rust | A crate | Path dependencies, and workspace dependencies with a path | None | [Rust](/docs/tooling-&-workspace/observe/rust) |
-| Bazel, Bzlmod or `WORKSPACE` | Any | A package with a `BUILD` file | The query export | `bazel query 'deps(//...)' --output=streamed_jsonproto > bazel-graph.json`, or `--bazel-graph` | [Bazel](/docs/tooling-&-workspace/observe/bazel) |
+| Nx | Any | A project | The graph export, else `project.json`, `nx.json` and `package.json` dependencies | `nx graph --file=graph.json` | [Nx](/docs/labs/observe/nx) |
+| moon 1.x and 2.x | Any | A project | The graph export, else `moon.yml` `dependsOn`, task `deps` and `package.json` dependencies | `moon project-graph --json > moon-graph.json`, or `--moon-graph` | [moon](/docs/labs/observe/moon) |
+| Pants | Python and any language Pants builds | A directory of BUILD targets | The graph export, with the dependencies Pants infers from imports | `pants peek :: > pants-graph.json`, or `--pants-graph` | [Pants](/docs/labs/observe/pants) |
+| Rush | JavaScript, TypeScript | A project of `rush.json` | `package.json` dependencies on another project | None | [Rush](/docs/labs/observe/rush) |
+| npm, pnpm, yarn and bun workspaces, Turborepo, Lerna | JavaScript, TypeScript | A workspace member | `workspace:`, `file:`, `link:` and `portal:` dependencies, and versions a member satisfies | None | [Node workspaces](/docs/labs/observe/node-workspaces) |
+| Composer | PHP | A directory with a `composer.json` | Packages a `path` repository provides | None | [Composer](/docs/labs/observe/composer-detector) |
+| Go modules and `go.work` | Go | A module | `go.mod` requires of another module of the repository, and local `replace` targets | None | [Go](/docs/labs/observe/go-modules) |
+| uv workspaces, Poetry, `pyproject.toml` | Python | A project with a `[project]` or `[tool.poetry]` table | Workspace and path sources | None | [Python](/docs/labs/observe/python) |
+| Gradle, Android included | Java, Kotlin | A project the settings `include` | `project(":x")` and `projects.x` dependencies | None | [Gradle and Maven](/docs/labs/observe/jvm) |
+| Maven 3 and 4 | Java, Kotlin | A module | A dependency on another module | None | [Gradle and Maven](/docs/labs/observe/jvm) |
+| Swift Package Manager | Swift | A package and each of its targets | Target and local package dependencies | `swift package describe --type json > swiftpm.json`, in each package | [iOS and Swift](/docs/labs/observe/swift) |
+| Xcode 15 and later | Swift, Objective-C | The directory of an `.xcodeproj` | The local Swift packages the project references | None | [iOS and Swift](/docs/labs/observe/swift) |
+| Dart, Flutter, pub workspaces, melos | Dart | A package | `path:` dependencies, and inside a workspace a dependency on another of its packages | None | [Dart and Flutter](/docs/labs/observe/dart) |
+| .NET SDK projects and solutions | C#, F#, Visual Basic | A `.csproj`, `.fsproj` or `.vbproj` | `ProjectReference` | None | [.NET](/docs/labs/observe/dotnet) |
+| Bundler, packwerk, gems | Ruby, Rails | A pack, a gem or an application | A pack's `dependencies`, `Gemfile` `path:` gems, gemspec dependencies on a local gem | None | [Ruby and Rails](/docs/labs/observe/ruby) |
+| Cargo | Rust | A crate | Path dependencies, and workspace dependencies with a path | None | [Rust](/docs/labs/observe/rust) |
+| Bazel, Bzlmod or `WORKSPACE` | Any | A package with a `BUILD` file | The query export | `bazel query 'deps(//...)' --output=streamed_jsonproto > bazel-graph.json`, or `--bazel-graph` | [Bazel](/docs/labs/observe/bazel) |
 
 Without its graph export, Pants and Bazel components have no edges, and the
 summary names the command that writes the export.
@@ -124,7 +124,7 @@ checkout except `.git`, `node_modules`, `vendor` and build outputs that hold
 no report. `--junit` and `--coverage` name them instead. It reads an
 `.xcresult` bundle through `xcrun` on a macOS runner; elsewhere, convert it
 to JUnit and Cobertura first. See
-[Reports](/docs/tooling-&-workspace/observe/reports) for what each format
+[Reports](/docs/labs/observe/reports) for what each format
 gives.
 
 ### Architecture results
@@ -138,7 +138,7 @@ gives.
 `--architecture` names the deptrac and import-linter reports, and
 `--archunit-classes` the ArchUnit test classes that do not import
 `com.tngtech.archunit` themselves. See
-[Architecture rules](/docs/tooling-&-workspace/observe/architecture).
+[Architecture rules](/docs/labs/observe/architecture).
 
 ### Lockfiles
 
@@ -179,7 +179,7 @@ When it finds several, it reads none and says so.
 
 | Page | What it covers |
 |---|---|
-| [What `putnami observe` reads](/docs/tooling-&-workspace/observe/observe) | Every flag, how each CI and the base are read, report discovery, the evidence document, upload and publishing |
-| [How `putnami observe` explains a change](/docs/tooling-&-workspace/observe/change-analyses) | Components, tests and coverage, changed-line coverage, dependency changes, licences and vulnerabilities |
-| [Reports](/docs/tooling-&-workspace/observe/reports) | What each test, coverage and SBOM format gives, and why a report is rejected |
+| [What `putnami observe` reads](/docs/labs/observe/observe) | Every flag, how each CI and the base are read, report discovery, the evidence document, upload and publishing |
+| [How `putnami observe` explains a change](/docs/labs/observe/change-analyses) | Components, tests and coverage, changed-line coverage, dependency changes, licences and vulnerabilities |
+| [Reports](/docs/labs/observe/reports) | What each test, coverage and SBOM format gives, and why a report is rejected |
 | One page per repository tool | The pages in the repository tools table |

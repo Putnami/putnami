@@ -6,7 +6,8 @@
     "A visitor picks a surface — tooling, TypeScript, Go, experimental Python, or the managed platform — and reaches its documentation from the docs hub",
     "Every published documentation section is traceable to exactly one source of truth in the repository, and a source that disappears fails the build instead of the section",
     "An agent reads the same structure a human reads, through stable URL prefixes, a machine-readable index, and raw markdown",
-    "A visitor who wants to know what Putnami is, what it costs, which contracts it publishes, and what an agent is allowed to do with it, reads that as documentation rather than as marketing copy"
+    "A visitor who wants to know what Putnami is, what it costs, which contracts it publishes, and what an agent is allowed to do with it, reads that as documentation rather than as marketing copy",
+    "A first-time visitor tells the supported core from what is not stable yet by the navigation alone, and reaches a running system from the home page in one path"
   ],
   "nonGoals": [
     "Hosting documentation that a package or protocol owns; the site publishes it, the owning project writes it",
@@ -72,10 +73,31 @@
         "Every language Putnami runs and every monorepo tool it runs a repository on is listed on one published page that links to its reference;",
         "the reference of each stack extension and each tool integration is copied from the doc folder of the project that owns it, and a page copied on its own carries no relative link the site cannot serve."
       ]
+    },
+    {
+      "id": "home-leads-with-first-run",
+      "text": "The home page opens with the promise, the command that serves the project, and a Go route next to the TypeScript call generated from it, and offers three doors, TypeScript, Go and CLI, each to its own documentation page."
+    },
+    {
+      "id": "getting-started-is-one-path",
+      "text": "Getting started gives one path: its first shell block installs the CLI, creates one project and serves it with `putnami serve`, and the page offers no second starting path."
+    },
+    {
+      "id": "labs-pages-carry-their-status",
+      "text": "Every page under /docs/labs shows the support status the reviewed catalog gives its extension, and the Labs index lists every Labs surface with that status, so no experimental page reads as supported."
+    },
+    {
+      "id": "main-navigation-lists-supported-surfaces",
+      "text": "The navbar, the docs hub start path and the getting-started page link no page under /docs/labs other than the Labs index, so the main navigation lists only the supported surfaces and the system model."
+    },
+    {
+      "id": "moved-pages-redirect",
+      "text": "A page that moved into Labs answers its old URL with a permanent redirect to its Labs URL, so a link published before the move keeps working."
     }
   ],
   "decisions": [
     "sites/putnami.dev/doc/adr/0001-the-support-catalog-is-rendered-never-restated.md",
-    "sites/putnami.dev/doc/adr/0002-the-system-model-is-a-navigation-axis.md"
+    "sites/putnami.dev/doc/adr/0002-the-system-model-is-a-navigation-axis.md",
+    "sites/putnami.dev/doc/adr/0003-labs-holds-what-is-not-stable.md"
   ]
 }

@@ -613,8 +613,8 @@ deletion reaches the copy. The nine are:
 | `cli.workspace-probe-view.v1` | projection | Provider probe answers into the recorded workspace index |
 | `cli.usage-telemetry.v1` | command | Anonymous usage records to the observability ingest |
 | `public-docs.workspace-documentation.v1` | snapshot | `/tooling/doc` → `public/docs/08-tooling-&-workspace` |
-| `public-docs.observe-documentation.v1` | snapshot | `/tooling/observe/doc` → `public/docs/08-tooling-&-workspace/08-observe` |
-| `public-docs.method-documentation.v1` | snapshot | `/tooling/sdd-extension/doc` → `public/docs/07-spec-driven-development` |
+| `public-docs.observe-documentation.v1` | snapshot | `/tooling/observe/doc` → `public/docs/13-labs/03-observe` |
+| `public-docs.method-documentation.v1` | snapshot | `/tooling/sdd-extension/doc` → `public/docs/13-labs/01-spec-driven-development` |
 | `public-docs.typescript-framework-documentation.v1` | snapshot | `/typescript/doc/framework` → `public/docs/09-frameworks/01-typescript` |
 | `public-docs.go-framework-documentation.v1` | snapshot | `/go/doc/framework` → `public/docs/09-frameworks/02-go` |
 | `public-docs.python-surface-documentation.v1` | snapshot | `/python/doc/framework` → `public/docs/09-frameworks/03-python` |

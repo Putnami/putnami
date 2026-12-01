@@ -19,17 +19,10 @@ const START_CARDS = [
     title: `${tool.short} start`,
     desc: tool.startBlurb ?? tool.blurb,
   })),
-  {
-    href: '/docs/getting-started/existing-repository',
-    code: 'RE',
-    title: 'Existing repository',
-    desc: 'Observe each change in the CI you already run, then bring your specs and the verdict to the repository.',
-  },
 ];
 
 // The cross-cutting model pages, in reading order: the bet, the layers, the
-// contracts that make the layers checkable, the loop that holds code to those
-// contracts, and what all of it enables.
+// contracts that make the layers checkable, and what all of it enables.
 // They are not product surfaces — no glyph, no page count, no support subject —
 // so they get their own row above the surface grid rather than a card inside it.
 const MODEL_CARDS = [
@@ -50,12 +43,6 @@ const MODEL_CARDS = [
     icon: <LayersIcon />,
     title: 'Protocols',
     desc: 'The wire contracts every pillar reads, and how conformance is proven.',
-  },
-  {
-    href: '/docs/concepts/spec-driven-development',
-    icon: <ShieldCheckIcon />,
-    title: 'Spec-driven development',
-    desc: 'Features, specs, and architecture contracts (ARC & DARC) — intent as data, checked by the gate.',
   },
   {
     href: '/docs/agents',
@@ -160,6 +147,19 @@ export default page()
             </div>
           </section>
 
+          {/* Labs: everything not stable yet, out of the path above. */}
+          <section className='labs-note' aria-label='Labs'>
+            <div className='section-row'>
+              <h2>Labs</h2>
+              <span className='section-hint'>not stable yet</span>
+            </div>
+            <p>
+              Spec-driven development, agent workflows, <code>putnami observe</code>, other languages and monorepo tools
+              work today, but can change between releases. <Link to='/docs/labs'>Labs</Link> lists each one with its
+              support status.
+            </p>
+          </section>
+
           {/* Agent strip */}
           <section className='agent-strip' aria-label='For agents'>
             <div className='agent-copy'>
@@ -184,6 +184,7 @@ export default page()
 putnami.dev/docs/frameworks/typescript/...
 putnami.dev/docs/frameworks/go/...
 putnami.dev/docs/frameworks/python/...
+putnami.dev/docs/labs/...
 putnami.dev/llms.txt`}</pre>
           </section>
 
@@ -271,25 +272,6 @@ function LayersIcon() {
     >
       <polygon points='12 2 22 8.5 12 15 2 8.5 12 2' />
       <polyline points='2 15.5 12 22 22 15.5' />
-    </svg>
-  );
-}
-
-function ShieldCheckIcon() {
-  return (
-    <svg
-      width='20'
-      height='20'
-      viewBox='0 0 24 24'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      aria-hidden='true'
-    >
-      <path d='M12 2 4 5.5v5.7c0 5 3.4 8.6 8 10.3 4.6-1.7 8-5.3 8-10.3V5.5L12 2' />
-      <polyline points='8.5 12 11 14.5 15.5 9.5' />
     </svg>
   );
 }
@@ -491,7 +473,7 @@ const Hub = styled.div`
 
   .model-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: var(--space-sm);
   }
 
@@ -680,6 +662,7 @@ const Hub = styled.div`
     max-width: 340px;
   }
 
+  .labs-note p,
   .support-note p {
     margin: 0;
     font-size: 0.82rem;
@@ -687,13 +670,14 @@ const Hub = styled.div`
     line-height: 1.55;
   }
 
+  .labs-note a,
   .support-note a {
     color: var(--color-primary);
   }
 
   @media (max-width: 1024px) {
     .model-grid {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
     }
   }
 

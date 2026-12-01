@@ -1,51 +1,60 @@
 import { Box, Button, Flex, Grid, Heading, Link, styled, Text } from '@putnami/ui';
 import { page, useT } from '@putnami/web';
 import { PageMeta } from '../components/page-meta';
-import { ToolGlyph } from '../components/tool-glyph';
-import { toolList } from '../lib/tools';
 import HeroTerminalIsland from './hero-terminal.island';
 import home from './home.messages';
 
 type HomeKey = keyof (typeof home)['definitions'];
 
 /**
- * Each row is a wire protocol: you declare intent next to the code, Putnami
- * derives a document, and a named consumer reads it. The agent-context row is
- * marked `derived` because it is the one input nobody writes — it falls out of
- * the rows above it, which is the whole argument of the page. A file name is
- * code, not copy, so it is not translated.
+ * The three doors of the home page. Rename or repoint a door here: its name,
+ * its page, its snippet and its extra link live in this one entry. A door
+ * name is a product name, so it is not translated.
  */
-const CHAIN: { declare: HomeKey | { code: string }; derives: HomeKey; reads: HomeKey; derived?: boolean }[] = [
-  { declare: { code: 'putnami.json' }, derives: 'chain1Derives', reads: 'chain1Reads' },
-  { declare: 'chain2Declare', derives: 'chain2Derives', reads: 'chain2Reads' },
-  { declare: 'chain3Declare', derives: 'chain3Derives', reads: 'chain3Reads' },
-  { declare: { code: 'putnami.ci.json' }, derives: 'chain4Derives', reads: 'chain4Reads' },
-  { declare: 'chain5Declare', derives: 'chain5Derives', reads: 'chain5Reads' },
-  { declare: 'chain6Declare', derives: 'chain6Derives', reads: 'chain6Reads', derived: true },
+const DOORS: {
+  name: string;
+  href: string;
+  snippet: string;
+  desc: HomeKey;
+  extra?: { href: string; label: HomeKey };
+}[] = [
+  {
+    name: 'TypeScript',
+    href: '/docs/frameworks/typescript',
+    snippet: 'export default page().render(() => <h1>Hello</h1>);',
+    desc: 'doorTypescript',
+    extra: { href: '/docs/frameworks/typescript/benchmark', label: 'doorTypescriptBenchmark' },
+  },
+  {
+    name: 'Go',
+    href: '/docs/frameworks/go',
+    snippet: 'putnami init --project api --extension go',
+    desc: 'doorGo',
+  },
+  {
+    name: 'CLI',
+    href: '/docs/tooling-%26-workspace',
+    snippet: 'putnami lint,test,build --impacted',
+    desc: 'doorCli',
+  },
 ];
 
-const PRINCIPLES: { title: HomeKey; desc: HomeKey }[] = [
-  { title: 'principle1Title', desc: 'principle1Desc' },
-  { title: 'principle2Title', desc: 'principle2Desc' },
-  { title: 'principle3Title', desc: 'principle3Desc' },
-  { title: 'principle4Title', desc: 'principle4Desc' },
-  { title: 'principle5Title', desc: 'principle5Desc' },
-  { title: 'principle6Title', desc: 'principle6Desc' },
-];
+/**
+ * A Go route and the TypeScript call of its generated client, from
+ * `go/samples/service-to-service`. Code is not translated.
+ */
+const GO_ROUTE = `api.Endpoint("GET", "/items/{id}").
+  Params(api.Type[GetItemParams]()).
+  Returns(api.Type[Item]()).
+  MayThrow(errors.CodeNotFound).
+  Handle(getItem)`;
 
-const PAINS: { title: HomeKey; desc: HomeKey }[] = [
-  { title: 'pain1Title', desc: 'pain1Desc' },
-  { title: 'pain2Title', desc: 'pain2Desc' },
-  { title: 'pain3Title', desc: 'pain3Desc' },
-  { title: 'pain4Title', desc: 'pain4Desc' },
-];
+const TS_CALL = `const items = app.context.get(ItemsClient);
 
-// Product names are not translated.
-const SURFACES: { key: string; name: string; desc: HomeKey }[] = [
-  { key: 'putnami.dev', name: 'Putnami', desc: 'surfaceDev' },
-  { key: 'putnami.cloud', name: 'Putnami Cloud', desc: 'surfaceCloud' },
-  { key: 'intelligence', name: 'Putnami Intelligence', desc: 'surfaceIntelligence' },
-];
+const item = await items.getItems_Id({
+  path: { id: '1' },
+});
+item.name; // string, from the Go type`;
 
 // Pre-rendered at build (SSG) and revalidated on the cloud runtime — by TTL and
 // when the `docs` tag is revalidated (the shared navbar reflects the docs tree).
@@ -79,12 +88,8 @@ export default page()
           }}
         />
 
-        {/* Hero */}
-        <Box as='section' textAlign='center' mb='var(--space-3xl)' px='var(--space-md)'>
-          <HeroPill>
-            <span className='pill-dot' />
-            {t.heroPill()}
-          </HeroPill>
+        {/* Hero: the promise, then the commands that keep it */}
+        <Box as='section' textAlign='center' mb='var(--space-xl)' px='var(--space-md)'>
           <Heading level={1} size={['2xl', '3xl', '4xl']} mb='md' style={{ letterSpacing: '-0.02em' }}>
             {t.heroTitle()}
           </Heading>
@@ -99,168 +104,51 @@ export default page()
           </Flex>
         </Box>
 
-        {/* Quick start visual */}
         <Box as='section' mb='var(--space-3xl)' maxWidth='760px' mx='auto' px='var(--space-md)'>
           <HeroTerminalIsland />
-        </Box>
-
-        {/* The problem */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.problemLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
-            {t.problemTitle()}
-          </SectionHeading>
-          <Grid columns={[1, 2]} gap='md'>
-            {PAINS.map((pain) => (
-              <PainCard key={pain.title} title={text(pain.title)} desc={text(pain.desc)} />
-            ))}
-          </Grid>
-        </Box>
-
-        {/* The chain */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.chainLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
-            {t.chainTitle()}
-          </SectionHeading>
-          <Text as='p' color='secondary' mb='md' maxWidth='680px' style={{ lineHeight: 1.6 }}>
-            {t.chainLede()}
-          </Text>
-          <ChainTable>
-            <table>
-              <thead>
-                <tr>
-                  <th>{t.chainDeclare()}</th>
-                  <th>{t.chainDerives()}</th>
-                  <th>{t.chainReads()}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {CHAIN.map((row) => (
-                  <tr key={row.derives} className={row.derived ? 'derived' : undefined}>
-                    <td data-label={t.chainDeclare()}>
-                      {typeof row.declare === 'string' ? text(row.declare) : row.declare.code}
-                    </td>
-                    <td data-label={t.chainDerives()}>{text(row.derives)}</td>
-                    <td data-label={t.chainReads()}>{text(row.reads)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ChainTable>
-          <Text as='p' color='secondary' mt='md' maxWidth='680px' style={{ lineHeight: 1.6 }}>
-            <strong>{t.branchLead()}</strong> {t.branchBody()}
-          </Text>
-          <Caption as='p' mt='md'>
-            {t.chainCaption()} <SecondaryLink to='/docs/protocols'>{t.readProtocols()}</SecondaryLink>
+          <Caption as='p' mt='sm' textAlign='center'>
+            <code>putnami serve webapp</code> {t.serveCaption()}
           </Caption>
         </Box>
 
-        {/* Agent-operable */}
+        {/* Go to TypeScript */}
         <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.operateLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='sm'>
-            {t.operateTitle()}
+          <SectionLabel>{t.snippetLabel()}</SectionLabel>
+          <SectionHeading level={2} mb='md'>
+            {t.snippetTitle()}
           </SectionHeading>
-          <Text as='p' color='secondary' mb='md' maxWidth='680px' style={{ lineHeight: 1.6 }}>
-            {t.operateLede()}
-          </Text>
           <Grid columns={[1, 2]} gap='md'>
-            <SurfaceCard title='putnami context pack'>
-              {t.contextPackBefore()} <strong>{t.contextPackStrong()}</strong> {t.contextPackAfter()}
-            </SurfaceCard>
-            <SurfaceCard title='--impacted'>{t.impacted()}</SurfaceCard>
-            <SurfaceCard title='--output=json · jsonl'>{t.outputModes()}</SurfaceCard>
-            <SurfaceCard title='putnami doctor'>{t.doctor()}</SurfaceCard>
+            <CodePane title={t.snippetGo()} lang='go' code={GO_ROUTE} />
+            <CodePane title={t.snippetTs()} lang='ts' code={TS_CALL} />
           </Grid>
           <Caption as='p' mt='md'>
-            {t.operateCaption()}
+            {t.snippetCaption()}
           </Caption>
         </Box>
 
-        {/* Protocols */}
+        {/* Three doors */}
         <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.protocolsLabel()}</SectionLabel>
+          <SectionLabel>{t.doorsLabel()}</SectionLabel>
           <SectionHeading level={2} mb='md'>
-            {t.protocolsTitle()}
-          </SectionHeading>
-          <Text as='p' color='secondary' mb='md' maxWidth='680px' style={{ lineHeight: 1.6 }}>
-            {t.protocolsLede()}
-          </Text>
-          <Pullquote>{t.protocolsQuote()}</Pullquote>
-          <Text as='p' color='secondary' mb='md' maxWidth='680px' style={{ lineHeight: 1.6 }}>
-            {t.matrixBefore()} <strong>{t.matrixTested()}</strong>, <strong>{t.matrixAligned()}</strong>{' '}
-            {t.matrixAlignedNote()} <strong>{t.matrixNotConsumer()}</strong>
-            {t.matrixAfter()}
-          </Text>
-          <Flex align='center' wrap='wrap' gap='lg'>
-            <SecondaryLink to='/docs/protocols'>{t.readProtocols()}</SecondaryLink>
-            <SecondaryLink to='/docs/support'>{t.supportStatus()}</SecondaryLink>
-          </Flex>
-        </Box>
-
-        {/* Principles */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.principlesLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
-            {t.principlesTitle()}
-          </SectionHeading>
-          <Grid columns={[1, 2]} gap='md'>
-            {PRINCIPLES.map((principle) => (
-              <PrincipleItem key={principle.title} title={text(principle.title)} desc={text(principle.desc)} />
-            ))}
-          </Grid>
-          <Box mt='md'>
-            <SecondaryLink to='/docs/principles'>{t.readPrinciples()}</SecondaryLink>
-          </Box>
-        </Box>
-
-        {/* Three surfaces */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.surfacesLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
-            {t.surfacesTitle()}
+            {t.doorsTitle()}
           </SectionHeading>
           <Grid columns={[1, 3]} gap='md'>
-            {SURFACES.map((surface) => (
-              <Card key={surface.key}>
-                <SurfaceKey>{surface.key}</SurfaceKey>
+            {DOORS.map((door) => (
+              <Card key={door.name} data-door={door.name}>
                 <Heading level={3} size='md' mb='sm'>
-                  {surface.name}
+                  <DoorLink to={door.href}>{door.name}</DoorLink>
                 </Heading>
-                <Text color='secondary' size='sm' style={{ lineHeight: 1.6 }}>
-                  {text(surface.desc)}
+                <Snippet>{door.snippet}</Snippet>
+                <Text as='p' color='secondary' size='sm' mb='sm' style={{ lineHeight: 1.6 }}>
+                  {text(door.desc)}
                 </Text>
+                <Flex direction='column' gap='xs'>
+                  <SecondaryLink to={door.href}>{t.openDoor()}</SecondaryLink>
+                  {door.extra ? <SecondaryLink to={door.extra.href}>{text(door.extra.label)}</SecondaryLink> : null}
+                </Flex>
               </Card>
             ))}
           </Grid>
-          <Caption as='p' mt='md'>
-            {t.surfacesCaption()}
-          </Caption>
-        </Box>
-
-        {/* One docs model, every surface — ties the home into the docs IA */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <Box textAlign='center' mb='lg'>
-            <SectionLabel as='span'>{t.docsLabel()}</SectionLabel>
-            <SectionHeading level={2} mb='sm'>
-              {t.docsTitle()}
-            </SectionHeading>
-          </Box>
-          <ToolStrip>
-            {toolList().map((tool) => (
-              <Link key={tool.id} to={tool.href} className='tool-cell'>
-                <ToolGlyph tool={tool} size={40} />
-                <span className='tool-name'>{tool.short}</span>
-                <span className='tool-pages'>{t.pageCount({ count: tool.pages })}</span>
-              </Link>
-            ))}
-          </ToolStrip>
-          <Box textAlign='center' mt='md'>
-            <Link to='/docs' style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'none' }}>
-              {t.openDocs()}
-            </Link>
-          </Box>
         </Box>
 
         {/* Final CTA */}
@@ -315,191 +203,6 @@ const Caption = styled(Text)`
   line-height: 1.6;
 `;
 
-const HeroPill = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  margin-bottom: var(--space-lg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-
-  .pill-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-primary);
-  }
-`;
-
-const ToolStrip = styled.div`
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--space-sm);
-
-  @media (max-width: 640px) {
-    grid-template-columns: repeat(2, 1fr);
-
-    /* An odd cell count would strand the last tool beside an empty slot. */
-    .tool-cell:nth-child(odd):last-child {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .tool-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: var(--space-md) var(--space-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    text-decoration: none;
-    transition: all var(--transition-fast);
-  }
-
-  .tool-cell:hover {
-    border-color: var(--color-text-dim);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .tool-name {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  .tool-pages {
-    font-size: 0.7rem;
-    font-family: var(--font-mono);
-    color: var(--color-text-dim);
-  }
-`;
-
-/**
- * The derived row is tinted rather than annotated: it is the only row whose
- * first cell has no author, and the page loses its point if that reads as one
- * more line in a list.
- */
-const ChainTable = styled.div`
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-sm);
-  }
-
-  th {
-    text-align: left;
-    padding: var(--space-sm) var(--space-md);
-    background: var(--color-surface-hover);
-    font-size: 0.7rem;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--color-text-muted);
-    font-weight: 600;
-  }
-
-  td {
-    padding: var(--space-sm) var(--space-md);
-    border-top: 1px solid var(--color-border);
-    vertical-align: top;
-    color: var(--color-text-muted);
-    line-height: 1.5;
-  }
-
-  td:first-of-type {
-    color: var(--color-text);
-    font-family: var(--font-mono);
-    font-size: 0.83rem;
-  }
-
-  tr.derived td {
-    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  }
-
-  tr.derived td:first-of-type {
-    color: var(--color-primary);
-    font-family: inherit;
-    font-style: italic;
-    font-size: var(--fs-sm);
-  }
-
-  /* Three text-heavy columns cannot share a phone screen; each row becomes a
-     stacked card with its column header repeated from the data-label. */
-  @media (max-width: 640px) {
-    thead {
-      display: none;
-    }
-
-    table,
-    tbody,
-    tr,
-    td {
-      display: block;
-      width: 100%;
-    }
-
-    tr {
-      padding: var(--space-sm) var(--space-md);
-      border-top: 1px solid var(--color-border);
-    }
-
-    tbody tr:first-of-type {
-      border-top: none;
-    }
-
-    td,
-    td:first-of-type {
-      padding: 0;
-      border-top: none;
-    }
-
-    td + td {
-      margin-top: 10px;
-    }
-
-    td::before {
-      content: attr(data-label);
-      display: block;
-      margin-bottom: 1px;
-      font-family: var(--font-sans);
-      font-size: 0.65rem;
-      font-style: normal;
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--color-text-dim);
-    }
-
-    tr.derived,
-    tr.derived td {
-      background: none;
-    }
-
-    tr.derived {
-      background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-    }
-  }
-`;
-
-const Pullquote = styled.blockquote`
-  margin: 0 0 var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-  border-left: 3px solid var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  font-size: var(--fs-md);
-  font-weight: 500;
-  color: var(--color-text);
-`;
-
 const Card = styled(Box)`
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -507,61 +210,65 @@ const Card = styled(Box)`
   padding: var(--space-md);
 `;
 
-const SurfaceKey = styled.span`
+const DoorLink = styled(Link)`
+  color: var(--color-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-primary);
+  }
+`;
+
+const Snippet = styled.code`
   display: block;
-  margin-bottom: var(--space-xs);
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--color-primary);
+  font-size: 0.78rem;
+  color: var(--color-text);
+  overflow-x: auto;
+  white-space: pre;
 `;
 
-const CardCode = styled.code`
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-`;
-
-function SurfaceCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <Card>
-      <Heading level={3} size='md' mb='sm'>
-        <CardCode>{title}</CardCode>
-      </Heading>
-      <Text color='secondary' size='sm' style={{ lineHeight: 1.6 }}>
-        {children}
-      </Text>
-    </Card>
-  );
-}
-
-function PainCard({ title, desc }: { title: string; desc: string }) {
-  return (
-    <Pain>
-      <Heading level={3} size='md' mb='sm'>
-        {title}
-      </Heading>
-      <Text color='secondary' size='sm' style={{ lineHeight: 1.6 }}>
-        {desc}
-      </Text>
-    </Pain>
-  );
-}
-
-const Pain = styled(Box)`
-  background: transparent;
+const Pane = styled.figure`
+  margin: 0;
+  min-width: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: var(--space-md);
+  overflow: hidden;
+  background: var(--color-surface);
+
+  figcaption {
+    padding: var(--space-xs) var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-hover);
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  pre {
+    margin: 0;
+    padding: var(--space-md);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: var(--color-text);
+  }
 `;
 
-function PrincipleItem({ title, desc }: { title: string; desc: string }) {
+function CodePane({ title, lang, code }: { title: string; lang: string; code: string }) {
   return (
-    <Box>
-      <Text as='p' size='md' mb='xs'>
-        <strong>{title}.</strong>{' '}
-        <Text as='span' color='secondary'>
-          {desc}
-        </Text>
-      </Text>
-    </Box>
+    <Pane>
+      <figcaption>{title}</figcaption>
+      <pre>
+        <code className={`language-${lang}`}>{code}</code>
+      </pre>
+    </Pane>
   );
 }

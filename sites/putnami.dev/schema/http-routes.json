@@ -200,6 +200,21 @@
     },
     {
       "match": "exact",
+      "path": "/docs/adr/labs-holds-what-is-not-stable",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/docs/adr/the-support-catalog-is-rendered-never-restated",
       "methods": [
         "GET",
@@ -291,21 +306,6 @@
     {
       "match": "exact",
       "path": "/docs/concepts/site-content-bundles",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/concepts/spec-driven-development",
       "methods": [
         "GET",
         "HEAD"
@@ -1580,21 +1580,6 @@
     },
     {
       "match": "exact",
-      "path": "/docs/getting-started/existing-repository",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/docs/how-to",
       "methods": [
         "GET",
@@ -1671,36 +1656,6 @@
     {
       "match": "exact",
       "path": "/docs/how-to/add-web-analytics",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/how-to/adopt-putnami-on-an-existing-monorepo",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/how-to/bring-your-external-specs",
       "methods": [
         "GET",
         "HEAD"
@@ -1820,21 +1775,6 @@
     },
     {
       "match": "exact",
-      "path": "/docs/how-to/observe-a-change-in-your-ci",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/docs/how-to/provision-infra-and-run-conformance-packs",
       "methods": [
         "GET",
@@ -1925,7 +1865,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/how-to/write-a-feature-spec",
+      "path": "/docs/labs",
       "methods": [
         "GET",
         "HEAD"
@@ -1940,7 +1880,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages",
+      "path": "/docs/labs/agent-workflows",
       "methods": [
         "GET",
         "HEAD"
@@ -1955,7 +1895,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/dart",
+      "path": "/docs/labs/languages",
       "methods": [
         "GET",
         "HEAD"
@@ -1970,7 +1910,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/dotnet",
+      "path": "/docs/labs/languages/dart",
       "methods": [
         "GET",
         "HEAD"
@@ -1985,7 +1925,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/java",
+      "path": "/docs/labs/languages/dotnet",
       "methods": [
         "GET",
         "HEAD"
@@ -2000,7 +1940,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/php",
+      "path": "/docs/labs/languages/java",
       "methods": [
         "GET",
         "HEAD"
@@ -2015,7 +1955,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/ruby",
+      "path": "/docs/labs/languages/php",
       "methods": [
         "GET",
         "HEAD"
@@ -2030,7 +1970,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/rust",
+      "path": "/docs/labs/languages/ruby",
       "methods": [
         "GET",
         "HEAD"
@@ -2045,7 +1985,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/languages/swift",
+      "path": "/docs/labs/languages/rust",
       "methods": [
         "GET",
         "HEAD"
@@ -2060,7 +2000,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools",
+      "path": "/docs/labs/languages/swift",
       "methods": [
         "GET",
         "HEAD"
@@ -2075,7 +2015,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/bazel",
+      "path": "/docs/labs/monorepo-tools",
       "methods": [
         "GET",
         "HEAD"
@@ -2090,7 +2030,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/moon",
+      "path": "/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo",
       "methods": [
         "GET",
         "HEAD"
@@ -2105,7 +2045,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/nx",
+      "path": "/docs/labs/monorepo-tools/bazel",
       "methods": [
         "GET",
         "HEAD"
@@ -2120,7 +2060,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/pants",
+      "path": "/docs/labs/monorepo-tools/moon",
       "methods": [
         "GET",
         "HEAD"
@@ -2135,7 +2075,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/rush",
+      "path": "/docs/labs/monorepo-tools/nx",
       "methods": [
         "GET",
         "HEAD"
@@ -2150,7 +2090,622 @@
     },
     {
       "match": "exact",
-      "path": "/docs/monorepo-tools/turbo",
+      "path": "/docs/labs/monorepo-tools/pants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/monorepo-tools/rush",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/monorepo-tools/turbo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/adr/a-fork-evidence-is-relayed-by-the-base-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/adr/the-gitlab-component-releases-by-copy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/adr/the-observe-action-releases-by-copy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/architecture",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/bazel",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/change-analyses",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/composer-detector",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/dart",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/dotnet",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/existing-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/go-modules",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/jvm",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/moon",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/node-workspaces",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/nx",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/observe",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/observe-a-change-in-your-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/pants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/python",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/reports",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/ruby",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/rush",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/rust",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/observe/swift",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/a-structurizr-model-is-an-authored-architecture",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/every-project-carries-a-feature-a-spec-or-a-feature-authority",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/feature-validation-runs-once-and-states-its-findings",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/the-squash-commit-keeps-the-breaking-marker",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/adr/the-squash-commit-names-no-agent",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/bring-your-external-specs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/commands",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/getting-started",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/parity",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/validation-jobs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/why",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/labs/spec-driven-development/write-a-feature-spec",
       "methods": [
         "GET",
         "HEAD"
@@ -2630,171 +3185,6 @@
     },
     {
       "match": "exact",
-      "path": "/docs/spec-driven-development",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/a-structurizr-model-is-an-authored-architecture",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/every-project-carries-a-feature-a-spec-or-a-feature-authority",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/feature-validation-runs-once-and-states-its-findings",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/the-squash-commit-keeps-the-breaking-marker",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/adr/the-squash-commit-names-no-agent",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/commands",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/getting-started",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/parity",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/spec-driven-development/validation-jobs",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/docs/support",
       "methods": [
         "GET",
@@ -2886,351 +3276,6 @@
     {
       "match": "exact",
       "path": "/docs/tooling-\u0026-workspace/jobs-\u0026-caching",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/adr/a-fork-evidence-is-relayed-by-the-base-repository",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/adr/the-gitlab-component-releases-by-copy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/adr/the-observe-action-releases-by-copy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/architecture",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/bazel",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/change-analyses",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/composer-detector",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/dart",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/dotnet",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/go-modules",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/jvm",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/moon",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/node-workspaces",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/nx",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/observe",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/pants",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/python",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/reports",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/ruby",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/rush",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/rust",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/tooling-\u0026-workspace/observe/swift",
       "methods": [
         "GET",
         "HEAD"
@@ -3379,6 +3424,21 @@
     },
     {
       "match": "exact",
+      "path": "/fr/docs/adr/labs-holds-what-is-not-stable",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/fr/docs/adr/the-support-catalog-is-rendered-never-restated",
       "methods": [
         "GET",
@@ -3470,21 +3530,6 @@
     {
       "match": "exact",
       "path": "/fr/docs/concepts/site-content-bundles",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/concepts/spec-driven-development",
       "methods": [
         "GET",
         "HEAD"
@@ -4759,21 +4804,6 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/getting-started/existing-repository",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/fr/docs/how-to",
       "methods": [
         "GET",
@@ -4850,36 +4880,6 @@
     {
       "match": "exact",
       "path": "/fr/docs/how-to/add-web-analytics",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/how-to/adopt-putnami-on-an-existing-monorepo",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/how-to/bring-your-external-specs",
       "methods": [
         "GET",
         "HEAD"
@@ -4999,21 +4999,6 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/how-to/observe-a-change-in-your-ci",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/fr/docs/how-to/provision-infra-and-run-conformance-packs",
       "methods": [
         "GET",
@@ -5104,7 +5089,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/how-to/write-a-feature-spec",
+      "path": "/fr/docs/labs",
       "methods": [
         "GET",
         "HEAD"
@@ -5119,7 +5104,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages",
+      "path": "/fr/docs/labs/agent-workflows",
       "methods": [
         "GET",
         "HEAD"
@@ -5134,7 +5119,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/dart",
+      "path": "/fr/docs/labs/languages",
       "methods": [
         "GET",
         "HEAD"
@@ -5149,7 +5134,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/dotnet",
+      "path": "/fr/docs/labs/languages/dart",
       "methods": [
         "GET",
         "HEAD"
@@ -5164,7 +5149,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/java",
+      "path": "/fr/docs/labs/languages/dotnet",
       "methods": [
         "GET",
         "HEAD"
@@ -5179,7 +5164,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/php",
+      "path": "/fr/docs/labs/languages/java",
       "methods": [
         "GET",
         "HEAD"
@@ -5194,7 +5179,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/ruby",
+      "path": "/fr/docs/labs/languages/php",
       "methods": [
         "GET",
         "HEAD"
@@ -5209,7 +5194,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/rust",
+      "path": "/fr/docs/labs/languages/ruby",
       "methods": [
         "GET",
         "HEAD"
@@ -5224,7 +5209,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/languages/swift",
+      "path": "/fr/docs/labs/languages/rust",
       "methods": [
         "GET",
         "HEAD"
@@ -5239,7 +5224,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools",
+      "path": "/fr/docs/labs/languages/swift",
       "methods": [
         "GET",
         "HEAD"
@@ -5254,7 +5239,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/bazel",
+      "path": "/fr/docs/labs/monorepo-tools",
       "methods": [
         "GET",
         "HEAD"
@@ -5269,7 +5254,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/moon",
+      "path": "/fr/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo",
       "methods": [
         "GET",
         "HEAD"
@@ -5284,7 +5269,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/nx",
+      "path": "/fr/docs/labs/monorepo-tools/bazel",
       "methods": [
         "GET",
         "HEAD"
@@ -5299,7 +5284,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/pants",
+      "path": "/fr/docs/labs/monorepo-tools/moon",
       "methods": [
         "GET",
         "HEAD"
@@ -5314,7 +5299,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/rush",
+      "path": "/fr/docs/labs/monorepo-tools/nx",
       "methods": [
         "GET",
         "HEAD"
@@ -5329,7 +5314,622 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/monorepo-tools/turbo",
+      "path": "/fr/docs/labs/monorepo-tools/pants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/monorepo-tools/rush",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/monorepo-tools/turbo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/adr/a-fork-evidence-is-relayed-by-the-base-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/adr/the-gitlab-component-releases-by-copy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/adr/the-observe-action-releases-by-copy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/architecture",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/bazel",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/change-analyses",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/composer-detector",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/dart",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/dotnet",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/existing-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/go-modules",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/jvm",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/moon",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/node-workspaces",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/nx",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/observe",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/observe-a-change-in-your-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/pants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/python",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/reports",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/ruby",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/rush",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/rust",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/observe/swift",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/a-structurizr-model-is-an-authored-architecture",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/every-project-carries-a-feature-a-spec-or-a-feature-authority",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/feature-validation-runs-once-and-states-its-findings",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/the-squash-commit-keeps-the-breaking-marker",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/adr/the-squash-commit-names-no-agent",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/bring-your-external-specs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/commands",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/getting-started",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/parity",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/validation-jobs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/why",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/labs/spec-driven-development/write-a-feature-spec",
       "methods": [
         "GET",
         "HEAD"
@@ -5809,171 +6409,6 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/spec-driven-development",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/a-structurizr-model-is-an-authored-architecture",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/every-project-carries-a-feature-a-spec-or-a-feature-authority",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/feature-validation-runs-once-and-states-its-findings",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/the-squash-commit-keeps-the-breaking-marker",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/adr/the-squash-commit-names-no-agent",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/commands",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/getting-started",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/parity",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/spec-driven-development/validation-jobs",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
       "path": "/fr/docs/support",
       "methods": [
         "GET",
@@ -6065,351 +6500,6 @@
     {
       "match": "exact",
       "path": "/fr/docs/tooling-\u0026-workspace/jobs-\u0026-caching",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/adr/a-fork-evidence-is-relayed-by-the-base-repository",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/adr/the-gitlab-component-releases-by-copy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/adr/the-observe-action-releases-by-copy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/architecture",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/bazel",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/change-analyses",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/composer-detector",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/dart",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/dotnet",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/go-modules",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/jvm",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/moon",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/node-workspaces",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/nx",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/observe",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/pants",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/python",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/reports",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/ruby",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/rush",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/rust",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/tooling-\u0026-workspace/observe/swift",
       "methods": [
         "GET",
         "HEAD"

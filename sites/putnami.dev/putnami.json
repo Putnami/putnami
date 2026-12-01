@@ -53,11 +53,11 @@
         },
         {
           "from": "/tooling/observe/doc",
-          "to": "public/docs/08-tooling-&-workspace/08-observe"
+          "to": "public/docs/13-labs/03-observe"
         },
         {
           "from": "/tooling/sdd-extension/doc",
-          "to": "public/docs/07-spec-driven-development"
+          "to": "public/docs/13-labs/01-spec-driven-development"
         },
         {
           "from": "/typescript/doc/framework",
@@ -73,55 +73,55 @@
         },
         {
           "from": "/dart/extension/doc/01-dart.md",
-          "to": "public/docs/11-languages/dart.md"
+          "to": "public/docs/13-labs/04-languages/dart.md"
         },
         {
           "from": "/dotnet/extension/doc/01-dotnet.md",
-          "to": "public/docs/11-languages/dotnet.md"
+          "to": "public/docs/13-labs/04-languages/dotnet.md"
         },
         {
           "from": "/java/extension/doc/01-java.md",
-          "to": "public/docs/11-languages/java.md"
+          "to": "public/docs/13-labs/04-languages/java.md"
         },
         {
           "from": "/php/extension/doc/01-php.md",
-          "to": "public/docs/11-languages/php.md"
+          "to": "public/docs/13-labs/04-languages/php.md"
         },
         {
           "from": "/ruby/extension/doc/01-ruby.md",
-          "to": "public/docs/11-languages/ruby.md"
+          "to": "public/docs/13-labs/04-languages/ruby.md"
         },
         {
           "from": "/rust/extension/doc/01-rust.md",
-          "to": "public/docs/11-languages/rust.md"
+          "to": "public/docs/13-labs/04-languages/rust.md"
         },
         {
           "from": "/swift/extension/doc/01-swift.md",
-          "to": "public/docs/11-languages/swift.md"
+          "to": "public/docs/13-labs/04-languages/swift.md"
         },
         {
           "from": "/integrations/bazel/doc/01-bazel.md",
-          "to": "public/docs/12-monorepo-tools/bazel.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/bazel.md"
         },
         {
           "from": "/integrations/moon/doc/01-moon.md",
-          "to": "public/docs/12-monorepo-tools/moon.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/moon.md"
         },
         {
           "from": "/integrations/nx/doc/01-nx.md",
-          "to": "public/docs/12-monorepo-tools/nx.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/nx.md"
         },
         {
           "from": "/integrations/pants/doc/01-pants.md",
-          "to": "public/docs/12-monorepo-tools/pants.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/pants.md"
         },
         {
           "from": "/integrations/rush/doc/01-rush.md",
-          "to": "public/docs/12-monorepo-tools/rush.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/rush.md"
         },
         {
           "from": "/integrations/turbo/doc/01-turbo.md",
-          "to": "public/docs/12-monorepo-tools/turbo.md"
+          "to": "public/docs/13-labs/05-monorepo-tools/turbo.md"
         },
         {
           "from": "/LICENSE.md",

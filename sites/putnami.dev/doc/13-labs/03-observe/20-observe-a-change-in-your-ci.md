@@ -12,7 +12,7 @@ For each pull or merge request, the step answers:
 
 It writes a short summary in the log, which ends with the one command that keeps the full report, and the whole answer as a change evidence document you keep as an artifact. Once it uploads the evidence, it also posts a status and a note on the pull or merge request that link to the full report when the reporter answers its URL, else to the CI run. It never fails your job.
 
-`putnami observe` comes with the `@putnami/observe` extension. It is `preview` in the [support catalog](/docs/support): the change evidence document it writes keeps version 1 by addition only, so a document that validates today keeps validating, while its flags, its text summary and its note may still change in a minor release whose notes say so. [Observe](/docs/tooling-&-workspace/observe) lists every CI, repository tool, report format, lockfile and SBOM format it reads.
+`putnami observe` comes with the `@putnami/observe` extension. It is `preview` in the [support catalog](/docs/support): the change evidence document it writes keeps version 1 by addition only, so a document that validates today keeps validating, while its flags, its text summary and its note may still change in a minor release whose notes say so. [Observe](/docs/labs/observe) lists every CI, repository tool, report format, lockfile and SBOM format it reads.
 
 ## Start on your laptop
 
@@ -36,7 +36,7 @@ Next: run `putnami observe --open` to sign in and open the full report
 
 ### A repository whose CI kept nothing
 
-A CI deletes its logs and artifacts after a retention period, so an old repository set aside has no report left to read. Run `putnami observe --history --open` in its checkout instead: it analyzes the last 14 days of the default branch on your laptop, or the last 14 days of activity when the branch has been idle since, one commit at a time, and uploads them. It samples at most 100 commits, newest first, reads no test or coverage report, and stops after 10 minutes. Running it again keeps one run per commit in Putnami Cloud. `putnami observe --history 30d` observes a longer window; [The recent history](/docs/tooling-&-workspace/observe/observe#the-recent-history) gives the details.
+A CI deletes its logs and artifacts after a retention period, so an old repository set aside has no report left to read. Run `putnami observe --history --open` in its checkout instead: it analyzes the last 14 days of the default branch on your laptop, or the last 14 days of activity when the branch has been idle since, one commit at a time, and uploads them. It samples at most 100 commits, newest first, reads no test or coverage report, and stops after 10 minutes. Running it again keeps one run per commit in Putnami Cloud. `putnami observe --history 30d` observes a longer window; [The recent history](/docs/labs/observe/observe#the-recent-history) gives the details.
 
 ## What the step installs
 
@@ -496,7 +496,7 @@ When Putnami Cloud answers the upload with a level 3 preview, one line of the no
 
 > **Level 3 preview** against `main`: as far as the evidence tells, level 3 would have held this change on 1 broken rule; unknown: vanished tests (`no-base-test-cases`). Next step to level 3: make vanished tests known; the report shows how.
 
-The status ends with the same answer when it fits in its 140 characters, such as `; level 3 would have held it on 2 signals, 1 unknown`, else in fewer words, such as `; level 3 preview: 2 held, 1 unknown, 1 partial`, when those fit. The preview informs and never blocks: the status stays success whatever it holds. [Uploading the evidence](/docs/tooling-&-workspace/observe/observe#uploading-the-evidence) describes the preview the reporter answers.
+The status ends with the same answer when it fits in its 140 characters, such as `; level 3 would have held it on 2 signals, 1 unknown`, else in fewer words, such as `; level 3 preview: 2 held, 1 unknown, 1 partial`, when those fit. The preview informs and never blocks: the status stays success whatever it holds. [Uploading the evidence](/docs/labs/observe/observe#uploading-the-evidence) describes the preview the reporter answers.
 
 Without `--upload`, after a failed upload, without the code host token, or on a branch push, the summary says why nothing was posted, and the job still passes. On a pull request from a fork, GitHub gives a read-only `GITHUB_TOKEN` and refuses the post; the job still passes. [Pull requests from forks](#pull-requests-from-forks) relays it from your repository instead.
 
@@ -748,10 +748,10 @@ Inside a Putnami workspace, each of these skills follows the copy the workspace 
 
 ## Learn more
 
-- [Observe](/docs/tooling-&-workspace/observe): what `putnami observe` answers, and every CI, repository tool, report format, lockfile and SBOM format it reads.
-- [What `putnami observe` reads](/docs/tooling-&-workspace/observe/observe): every flag, how the base is found, and how reports and SBOMs are discovered.
-- [How `putnami observe` explains a change](/docs/tooling-&-workspace/observe/change-analyses): components, tests, changed-line coverage, dependency changes and decision records.
-- [Architecture rules](/docs/tooling-&-workspace/observe/architecture): how the ArchUnit, deptrac and import-linter results are read and placed.
-- [Reports](/docs/tooling-&-workspace/observe/reports): what each test, coverage and SBOM format gives.
+- [Observe](/docs/labs/observe): what `putnami observe` answers, and every CI, repository tool, report format, lockfile and SBOM format it reads.
+- [What `putnami observe` reads](/docs/labs/observe/observe): every flag, how the base is found, and how reports and SBOMs are discovered.
+- [How `putnami observe` explains a change](/docs/labs/observe/change-analyses): components, tests, changed-line coverage, dependency changes and decision records.
+- [Architecture rules](/docs/labs/observe/architecture): how the ArchUnit, deptrac and import-linter results are read and placed.
+- [Reports](/docs/labs/observe/reports): what each test, coverage and SBOM format gives.
 
 You now have a CI job that records which files a change touched and which tests and coverage reports it produced, as an artifact you can keep or upload to Putnami Cloud.

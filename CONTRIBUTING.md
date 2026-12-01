@@ -393,7 +393,7 @@ A user-visible change also carries its product intent: a feature declaration in
 `putnami.features.json` or `features/<feature>.json`, one spec under `specs/`,
 and — when the change rests on
 a durable choice — a decision record under `<project>/doc/adr/`. The workflow is
-[Write a feature spec](https://putnami.dev/docs/how-to/write-a-feature-spec).
+[Write a feature spec](https://putnami.dev/docs/labs/spec-driven-development/write-a-feature-spec).
 Never hand-write feature evidence; it is emitted by build and test producers.
 
 A public support status is a separate, reviewed decision recorded only in

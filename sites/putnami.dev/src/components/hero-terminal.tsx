@@ -25,10 +25,13 @@ const SCRIPT: Step[] = [
   { action: 'type', text: 'curl -fsSL https://putnami.dev/install.sh | bash' },
   { action: 'pause', ms: 300 },
   { action: 'print', text: '→ Downloading Putnami CLI...', style: 'info' },
-  { action: 'print', text: '✓ Integrity verified (sha256:c26ef48bd6e4...)', style: 'success' },
-  { action: 'print', text: '✓ putnami now runs ~/.local/bin/putnami', style: 'success' },
+  { action: 'print', text: '✓ Integrity verified (sha256:28d0d936d657...)', style: 'success' },
+  { action: 'print', text: '✓ putnami 0.5.0', style: 'success' },
   { action: 'print', text: '' },
-  { action: 'pause', ms: 900 },
+  { action: 'pause', ms: 700 },
+  { action: 'type', text: 'export PATH="$HOME/.putnami/bin:$PATH"' },
+  { action: 'print', text: '' },
+  { action: 'pause', ms: 500 },
 
   // ── Init ──
   { action: 'type', text: 'putnami init webapp' },
@@ -44,33 +47,6 @@ const SCRIPT: Step[] = [
   { action: 'print', text: 'build(webapp):  generated  (426ms)', style: 'muted' },
   { action: 'print', text: 'serve(webapp):  \u{1F525} warmed up 51ms' },
   { action: 'print', text: 'serve(webapp):  \u26A1\uFE0F listening http://localhost:3000' },
-  { action: 'print', text: '' },
-  { action: 'pause', ms: 900 },
-
-  // ── Blast radius ──
-  { action: 'type', text: 'putnami build --impacted', prompt: 'git' },
-  { action: 'pause', ms: 400 },
-  { action: 'print', text: '  \u2713 2 of 7 projects impacted  (1.2s)', style: 'success' },
-  { action: 'print', text: '' },
-  { action: 'pause', ms: 900 },
-
-  // ── Agent orientation ──
-  { action: 'type', text: 'putnami context pack --project webapp', prompt: 'git' },
-  { action: 'pause', ms: 400 },
-  {
-    action: 'print',
-    text: '  \u2713 webapp agent context  by reference \u00B7 0 file contents \u00B7 nothing written',
-    style: 'success',
-  },
-  { action: 'print', text: '' },
-  { action: 'pause', ms: 900 },
-
-  // ── Production readiness ──
-  { action: 'type', text: 'putnami doctor --profile production', prompt: 'git' },
-  { action: 'pause', ms: 400 },
-  { action: 'print', text: '  \u2713 14 checks passed', style: 'success' },
-  { action: 'print', text: '  \u26A0 1 finding \u2014 http.routes.public_edge_unset', style: 'warn' },
-  { action: 'print', text: '    remediation: declare visibility in the route inventory', style: 'muted' },
   { action: 'pause', ms: 5000 },
 ];
 

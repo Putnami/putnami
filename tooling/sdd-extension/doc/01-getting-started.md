@@ -142,7 +142,7 @@ is a warning. `openspec/changes/` is never read. The mapping is in the
 [`protocols/features` README](../../../protocols/features/README.md).
 
 The how-to
-[Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/how-to/bring-your-external-specs)
+[Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/labs/spec-driven-development/bring-your-external-specs)
 takes a team from its existing specs to an enforced gate, for every format.
 
 ## If the commands are missing

@@ -210,6 +210,11 @@ const STATUS_MEANING: Record<SupportStatus, string> = {
   experimental: 'No compatibility or parity promise, and never default-on.',
 };
 
+/** What a reviewed status commits to, in one sentence. */
+export function statusMeaning(status: SupportStatus): string {
+  return STATUS_MEANING[status];
+}
+
 function claims(entry: SupportEntry): string {
   const notes: string[] = [];
   if (entry.default === false) notes.push('not default');
@@ -248,7 +253,7 @@ export function renderSupportPage(catalog: SupportCatalog): string {
     '> Support status and feature maturity are different concepts. Support status',
     '> is a product commitment about a subject. Feature maturity is an evidence',
     '> ladder about what a repository has actually proven — see',
-    '> [Write a feature spec](/docs/how-to/write-a-feature-spec).',
+    '> [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec).',
     '',
     '## What each status means',
     '',

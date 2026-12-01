@@ -95,7 +95,7 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 			// themselves were unreadable; the group diagnostics carry the detail.
 			sanctions[project] = Sanction{
 				Code:    features.ErrorCodeVerificationUnreadable,
-				Message: "spec verification: the criteria projection or its observations could not be read; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/spec-driven-development/validation-jobs)",
+				Message: "spec verification: the criteria projection or its observations could not be read; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/labs/spec-driven-development/validation-jobs)",
 			}
 			continue
 		}
@@ -106,7 +106,7 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 		// whole picture.
 		unresolved := counts.SpecRequirements - counts.Verified - counts.Unobserved
 		sanctions[project] = Sanction{Code: features.ErrorCodeUnresolvedRequirement, Message: fmt.Sprintf(
-			"spec verification: %d of %d textual requirement(s) unresolved under enforce (unmapped %d, unexecutable %d, missing %d%s, stale %d, contradicted %d)%s%s; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/spec-driven-development/validation-jobs)",
+			"spec verification: %d of %d textual requirement(s) unresolved under enforce (unmapped %d, unexecutable %d, missing %d%s, stale %d, contradicted %d)%s%s; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/labs/spec-driven-development/validation-jobs)",
 			unresolved, counts.SpecRequirements, counts.Unmapped, counts.Unexecutable,
 			counts.Missing-duplicated[project], duplicatedCount(duplicated[project]), counts.Stale, counts.Contradicted,
 			findingsClause(findings[project]), unobservedClause(counts.Unobserved))}

@@ -176,8 +176,9 @@ describe('documentation internal links', () => {
       'how-to',
       'principles',
       'frameworks',
-      'languages',
-      'monorepo-tools',
+      'labs',
+      'labs/languages',
+      'labs/monorepo-tools',
       'support',
     ]) {
       expect(splats.has(section)).toBe(true);

@@ -11,7 +11,7 @@ const SUMMARY =
   'languages and monorepo tools it runs. ' +
   `Languages: ${LANGUAGES.map((target) => target.name).join(', ')}. ` +
   `Monorepo tools: ${MONOREPO_TOOLS.map((target) => target.name).join(', ')}. ` +
-  `Each reference and the support status of its extension: ${BASE_URL}/docs/languages. ` +
+  `Each reference and the support status of its extension: ${BASE_URL}/docs/labs/languages. ` +
   'Python is experimental, requires explicit opt-in, is never enabled by default, and carries no Go or TypeScript parity promise.';
 
 // Serves /llms.txt, the llms.txt-convention index of the docs: a title, a

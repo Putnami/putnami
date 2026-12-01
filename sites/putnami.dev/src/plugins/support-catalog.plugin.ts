@@ -1,7 +1,7 @@
 /**
  * Support-catalog page plugin.
  *
- * Publishes `/docs/support` and `/docs/languages` as GENERATED pages whose only
+ * Publishes `/docs/support`, `/docs/labs` and `/docs/labs/languages` as GENERATED pages whose only
  * source of truth for a status is the reviewed `putnami.support.json` at the
  * workspace root. No package or protocol status is hand-written anywhere on
  * this site, so the published commitment and the reviewed catalog cannot drift.
@@ -19,6 +19,7 @@ import type { GenerateResult, Plugin } from '@putnami/application';
 import { publishSupportPage } from '../lib/support/publish';
 
 export {
+  LABS_PAGE_DIST_PATH,
   LANGUAGES_PAGE_DIST_PATH,
   LANGUAGES_SECTION,
   SUPPORT_PAGE_DIST_PATH,

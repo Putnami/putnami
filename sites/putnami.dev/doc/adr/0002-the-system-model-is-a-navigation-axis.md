@@ -15,11 +15,15 @@ surface grid teaches a reader that "Concepts" is a sixth surface beside Go.
 
 The site has two navigation axes.
 
-**The system model** (Why Putnami, Concepts & principles, Protocols,
-Spec-driven development, Agents) is read once and applies everywhere. It is its
-own row on the docs hub, above the surface grid, and its pages are first-level
-nav entries, in reading order: the bet, the layers, the contracts that make the
-layers checkable, and what those contracts enable.
+**The system model** (Why Putnami, Concepts & principles, Protocols, Agents)
+is read once and applies everywhere. It is its own row on the docs hub, above
+the surface grid, and its pages are first-level nav entries, in reading order:
+the bet, the layers, the contracts that make the layers checkable, and what
+those contracts enable.
+
+Spec-driven development was a model page until
+[ADR 0003](0003-labs-holds-what-is-not-stable.md). Its extension carries a
+support status, so it moved to Labs, where that status is shown.
 
 **Product surfaces** are chosen per task, and the sidebar narrows after that
 choice.

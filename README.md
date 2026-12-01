@@ -5,22 +5,20 @@
   </picture>
 </h1>
 
-> **Build systems, not apps.**
-> Putnami is designed for your teams and their coding agents to build and run a
-> multi-service system in one repository, and to keep it working as both grow.
-> It is polyglot by design: Go and TypeScript ship today, and every boundary
-> between languages is a tested contract.
+<h3 align="center">Build systems, not apps.</h3>
 
-**Status:** 0.2.0, released 2026-10-01, is the first public release, after
-years of private development and use. The repository history starts at that
-release.
-A failure in the [supported core](#supported-core) is a bug, and we fix it:
+Keep every service in one repository, in Go, TypeScript, Python, Java, Rust
+and more. One CLI builds, tests and runs them all. Between Go and TypeScript,
+Putnami generates the typed clients, so a broken call fails the build.
+
+**Status:** 0.5.0 is the latest release. Before 1.0, a release can break what
+the one before it did, and its notes say what to change. A failure in the
+[supported core](#supported-core) is a bug:
 [report it](https://github.com/putnami/putnami/issues/new?template=bug_report.md).
-This repository is free, and stays free. See [What is free](#what-is-free).
 
-## Quick Start
+## Run it
 
-On macOS or Linux, on `amd64` or `arm64`, from an empty directory:
+On macOS or Linux, `amd64` or `arm64`, from an empty directory:
 
 ```bash
 curl -fsSL https://putnami.dev/install.sh | bash
@@ -30,169 +28,94 @@ putnami serve webapp
 ```
 
 Open the URL that `putnami serve` prints: a React web app, rendered on the
-server, answers. You do not install Bun: Putnami installs Bun under
-`~/.putnami` when the machine holds none that fits. The installer verifies
-each download and never asks for `sudo`. Putnami does not support Windows for
-now.
+server, answers.
 
-The [getting-started guide](https://putnami.dev/docs/getting-started) covers
-the prerequisites and the next steps;
+You do not need Bun first. Putnami installs Bun under `~/.putnami` when the
+machine has no version that fits. The installer checks each download and never
+asks for `sudo`. [Getting started](https://putnami.dev/docs/getting-started)
+covers what you need and what comes next.
 [Installing the CLI](tooling/cli/doc/22-installing-the-cli.md) covers every
 install option.
 
-## What Putnami Is
+## A Go route, a typed TypeScript call
 
-Putnami is one toolchain and one set of application frameworks for a system
-made of several services in several languages. One CLI builds, tests, lints,
-and runs every project in the repository. It knows which projects a change
-affects, checks only those, and reports every result as data that a person or a
-coding agent can act on.
+<table>
+<tr><th>Go: the service declares its route</th><th>TypeScript: the generated client calls it</th></tr>
+<tr>
+<td>
 
-### What is different
-
-- **Contracts between languages.** Every boundary in the system, such as HTTP
-  routes, configuration, events, or migrations, is a small versioned protocol
-  with a JSON schema, a set of fixtures, and conformance tests. The CLI, the Go
-  framework, and the TypeScript framework are tested against the same fixtures,
-  so the languages cannot drift apart silently. The protocols live in
-  [`protocols/`](protocols).
-- **Built for coding agents.** An agent reaches a workspace through the CLI.
-  It can list projects, find the owner of a file, list dependency edges, learn
-  what a change affects and why, preview a job with `--dry-run`, run lint,
-  test, and build, and read each failure as `file:line:col` with a severity and
-  a code. The lint refuses a skipped test that has no
-  stated reason, so an agent cannot fix a test by turning it off. See
-  [Agents](https://putnami.dev/docs/agents).
-- **Polyglot by design.** A language is an extension, built with the
-  [extension SDK](tooling/extension-sdk), and every boundary is a
-  language-neutral protocol. Go and TypeScript are supported today, and Python
-  is experimental. A new language plugs into the same contracts.
-- **Runs the repository you already have.** Stack extensions run Rust, Java
-  and Kotlin, Swift, Dart, .NET, Ruby and PHP with the tools each repository
-  already uses, and an integration puts a repository that Bazel, moon, Nx,
-  Pants, Rush or Turborepo already builds under Putnami's runner and verdict,
-  without rewriting it. None of these extensions is published yet. See
-  [Languages and monorepo tools](https://putnami.dev/docs/languages) and
-  [Adopt Putnami on an existing monorepo](https://putnami.dev/docs/how-to/adopt-putnami-on-an-existing-monorepo).
-
-### Designed to scale with teams and agents
-
-More contributors and more agents mean more changes at once. Putnami keeps each
-one bounded: a change is checked against exactly the projects it affects, every
-result is data rather than a log to interpret, and an agent acts through one
-tool that declares what it touches. Decisions live in versioned files that bind
-every contributor, human or agent, and `putnami validate` enforces the ones a
-machine can check.
-
-Putnami is built this way. This repository is one multi-language workspace,
-changed by people and coding agents through the same gates.
-The repository of Putnami Cloud builds, tests, and deploys through Putnami on
-every merge to `main`.
-
-### When to pick something else
-
-- You only need build caching for an existing repository: use Nx, Turborepo,
-  or moon. Putnami also provides application frameworks and conventions, which
-  you do not need for that.
-- Your language or build tool is not one of
-  [those Putnami runs](https://putnami.dev/docs/languages):
-  [tell us your stack](https://github.com/putnami/putnami/issues/new?template=share-your-stack.md)
-  so we build the path that helps you.
-- You ship one service and never plan to delegate its operation: the structure
-  costs more than it returns. Reach for something lighter.
-
-[Why Putnami](https://putnami.dev/docs/why) states what Putnami is not, what its
-constraints cost you, and where it is today.
-
-### The stack
-
-| Layer | What it does | Status today |
-|---|---|---|
-| **Workspace** | Groups projects and extensions across languages in one repository. | Supported |
-| **Runtime** | Runs application code through a language extension, with one CLI workflow for every language. | Supported for Go and TypeScript; Python is experimental |
-| **Framework** | Web, API, auth, persistence, events, storage, and validation. PostgreSQL is the supported database. | Supported for Go and TypeScript; no Python framework yet |
-| **Platform** | Runs the system outside your machine. | Today: a container image that you deploy anywhere. Next: managed environments, branch previews, and `putnami deploy`; see [Product Direction](#product-direction) |
-
-## Principles
-
-These are constraints, not aspirations. A violation is a bug.
-
-**Observable by construction.** Every runtime emits structured,
-machine-readable signals by default. Local, preview, and production expose the
-same shape.
-
-**Performance is a constraint.** Defaults survive production load. CI detects
-regressions, and abstractions expose their cost.
-
-**Deterministic and reviewable.** Git defines system intent. A deployment is a
-pure function of versioned state, and drift is detectable.
-
-**Security is foundational.** Defaults are secure. The system fails closed, and
-an unsafe path requires explicit acknowledgment.
-
-**Data ownership is non-negotiable.** Data lives in stores you control. Schemas
-are versioned, portable, and part of the system contract.
-
-**Automation is a first-class user.** The CLI is the primary interface. Its
-output is deterministic and machine-readable, so humans and machines follow the
-same rules. Metrics, logs, traces, and deployment state are exposed in formats an
-AI agent can read, so an agent can operate the system, not only write its code.
-
-## Using the CLI
-
-A new workspace looks like this:
-
-```
-./
-├── putnami.workspace.json # Identifies the workspace root
-├── webapp/                # A project — one putnami.json per project
-│   ├── putnami.json       # Project identity, extensions, and options
-│   └── src/
-│       ├── main.ts        # Application entrypoint
-│       └── app/           # File-based routing
-├── AGENTS.md, CLAUDE.md   # Assistant guidance block
-└── .putnami/              # Installed extensions, cache, and generated tooling
+```go
+api.Endpoint("GET", "/items/{id}").
+	Params(api.Type[GetItemParams]()).
+	Returns(api.Type[Item]()).
+	MayThrow(errors.CodeNotFound).
+	Handle(getItem)
 ```
 
-Projects can live anywhere under the workspace root; `putnami init
---project-path` chooses where. Grouping them under `apps/` or `packages/` is your
-convention, not a Putnami requirement.
+</td>
+<td>
 
-```bash
-putnami serve my-app                  # Run one application locally
-putnami lint,test,build --impacted    # Check the projects your change affects
-putnami build --all                   # Build the whole workspace
-putnami package --projects my-app     # Build the container image of a project that declares docker
-putnami publish --projects my-app     # Push that image to the configured registry
+```ts
+const items = app.context.get(ItemsClient);
+
+const item = await items.getItems_Id({
+  path: { id: '1' },
+});
+item.name; // string, from the Go type
 ```
 
-Every command accepts `--output=json` for machine-readable output and `--quiet`
-to silence progress. `putnami --help` lists the rest.
+</td>
+</tr>
+</table>
+
+Putnami generates the TypeScript client from the Go service before each build,
+test and serve. Change the route, and the TypeScript build fails where the call
+no longer fits. The full example is
+[`go/samples/service-to-service`](go/samples/service-to-service).
+
+## One number
+
+**40 s** from an empty home directory to a page that answers: install, `init`
+and `serve`. It is the median of 5 runs on an Apple M1 Pro with macOS 26, from
+23 s to 44 s. Most of the time goes to the first download of Bun and the
+starter's packages.
+[Getting started](https://putnami.dev/docs/getting-started#how-long-it-takes)
+gives the method.
+
+## What you get
+
+- **TypeScript**: a Bun-first framework. Web pages and API routes live in one
+  project, typed end to end.
+  [TypeScript docs](https://putnami.dev/docs/frameworks/typescript)
+- **Go**: services on `net/http`. A TypeScript front end calls them through
+  generated, typed clients. [Go docs](https://putnami.dev/docs/frameworks/go)
+- **CLI**: one CLI for every language in the repository. It builds and tests
+  only what a change affects. With `--output=json`, a coding agent reads the
+  result of each command that reports one.
+  [CLI docs](https://putnami.dev/docs/tooling-&-workspace)
+- **Other languages**: Python, Java, Rust and 5 more run under the same
+  commands. [Labs](https://putnami.dev/docs/labs) gives the status of each.
 
 ## Documentation
 
-Full documentation is at **https://putnami.dev**.
+All of it is at **https://putnami.dev**.
 
 | I want to… | Go to |
 |---|---|
-| Install the CLI and create a workspace | [Getting started](https://putnami.dev/docs/getting-started) |
-| Understand the system model | [Concepts](https://putnami.dev/docs/concepts) · [Principles](https://putnami.dev/docs/principles) |
-| Build something specific | [How-to guides](https://putnami.dev/docs/how-to) |
-| Learn the CLI, workspace, jobs, and caching | [Tooling & workspace](https://putnami.dev/docs/tooling-&-workspace) |
-| Find a package's documentation | [TypeScript](https://putnami.dev/docs/frameworks/typescript) · [Go](https://putnami.dev/docs/frameworks/go) · [Python (experimental)](https://putnami.dev/docs/frameworks/python) |
+| Run my first system | [Getting started](https://putnami.dev/docs/getting-started) |
+| Build something specific | [Guides](https://putnami.dev/docs/how-to) |
+| Look up an API or a command | [TypeScript](https://putnami.dev/docs/frameworks/typescript) · [Go](https://putnami.dev/docs/frameworks/go) · [CLI](https://putnami.dev/docs/tooling-&-workspace) |
+| Try what is still experimental | [Labs](https://putnami.dev/docs/labs) |
 | Know what I can depend on | [Support status](https://putnami.dev/docs/support) |
-| Write a feature, spec, and decision record | [Write a feature spec](https://putnami.dev/docs/how-to/write-a-feature-spec) |
-| Understand CLI telemetry and turn it off | [CLI telemetry and your rights](https://putnami.dev/docs/concepts/cli-telemetry) |
-| Deploy and operate | [Platform](https://putnami.dev/docs/platform) |
+| Know why Putnami works this way | [Why Putnami](https://putnami.dev/docs/why) |
 
-Every page offers **Copy as Markdown**, and `https://putnami.dev/llms.txt` is a
-machine-readable index of the whole tree.
+Every page offers **Copy as Markdown**, and `https://putnami.dev/llms.txt`
+indexes the whole site for agents.
 
 ## First Public-Release Contract
 
-This section states what the first public release promises. The
-[`putnami.support.json`](putnami.support.json) catalog is the machine-readable
-authority for each package's support status, and the
+The [`putnami.support.json`](putnami.support.json) catalog is the
+machine-readable authority for each package's support status. The
 [support status page](https://putnami.dev/docs/support) is generated from it.
 
 ### Supported core
@@ -207,95 +130,65 @@ targets:
 | Linux | Supported | Supported |
 | Windows | Suspended | Not supported |
 
-`install.sh` refuses any other platform before it downloads anything, and names
-what it detected. Windows support is suspended since 2026-11-26 (decision
+`install.sh` refuses any other platform before it downloads anything. Windows
+support is suspended since 2026-11-26 (decision
 [`windows-support-is-suspended`](tooling/cli/decisions/windows-support-is-suspended.json)):
-the release builds, vets and publishes no Windows binary, and
-`https://putnami.dev/install.ps1` installs nothing. It was last verified on
-2026-09-28, on a Windows test host, and comes back when users ask for it.
-Contributors to this repository work on macOS or Linux.
+no Windows build is published, and `https://putnami.dev/install.ps1` installs
+nothing. It comes back when users ask for it. Contributors to this repository
+work on macOS or Linux.
 
-Each release runs the Quick Start commands on all four supported targets, with
-an empty home, config, and cache and no credentials, and sends a real HTTP
-request to the generated starter. On Linux, each release also pastes the Quick
-Start block into an image that holds Bash, `curl`, `tar` and a SHA-256 tool and
-nothing else, then runs `putnami lint,test,build` and the Go starter there.
-Those checks do not cover other shells, offline installs, production
-deployment, or long-term source compatibility of the generated app. Digest verification proves the bytes match what the registry
-advertises; it is not artifact signing. The details are in
-[The release smoke](tooling/cli/doc/22-installing-the-cli.md#the-release-smoke).
+Each release runs the commands of [Run it](#run-it) on the four supported
+targets, with an empty home and no credentials, and sends a real HTTP request
+to the starter. On Linux, it also runs them in an image that holds only Bash,
+`curl`, `tar` and a SHA-256 tool. The installer checks each download against
+the digest the registry advertises; that is not artifact signing.
+[The release smoke](tooling/cli/doc/22-installing-the-cli.md#the-release-smoke)
+lists what these checks cover and what they do not.
 
 ### Not covered
 
-- Python (`@putnami/python`) is experimental. It is the extension and its
-  templates only: no Python framework package ships, it is never enabled by
-  default, and it carries no parity promise with Go or TypeScript.
-- Private services, internal tooling, and internal infrastructure are outside
-  this promise.
-- Code present in this repository is not stable until the support catalog says
-  so. Support status is also not feature maturity: maturity records what this
-  repository has proven, and is defined in
-  [`protocols/features`](protocols/features/README.md).
+- Python (`@putnami/python`) is experimental: the extension and its templates
+  only, never enabled by default, with no parity promise with Go or TypeScript.
+- [Labs](https://putnami.dev/docs/labs) lists the other experimental surfaces,
+  each with its status.
+- Code in this repository is not stable until the support catalog says so.
+  Support status is not feature maturity, which
+  [`protocols/features`](protocols/features/README.md) defines.
 
 ### Versions and compatibility
 
-Before v1.0.0, the stable core may change in breaking ways. Each breaking release
-lists the changes you must make in its release notes or migration documentation,
-and a minor release does not promise compatibility with earlier minor releases.
-
+Before v1.0.0, the stable core may change in breaking ways. Each breaking
+release lists the changes you must make in its release notes or migration
+documentation.
 [Compatibility and Migration](tooling/cli/doc/21-compatibility-and-migration.md)
-states, per artifact format, which versions it reads, what migrates, what is
-rejected on purpose, and the command to run when your file is outside the
-window. [ADR 0010](tooling/cli/doc/adr/0010-compatibility-budget.md) records
-the decision. A test pins every number in that document against artifacts of
-earlier releases.
+states, per file format, which versions the CLI reads and what migrates.
+[ADR 0010](tooling/cli/doc/adr/0010-compatibility-budget.md) records the
+decision.
 
 ### Licensing
 
-The first public release is licensed under [FSL-1.1-MIT](LICENSE.md), not MIT.
-In plain terms: you can use Putnami for any purpose, including commercial
-production and services you deliver to clients, except offering a commercial
-product that competes with Putnami. Each release becomes MIT-licensed two years
-after its publication, and nobody can revoke that. The license file and its
-future-license terms control; this summary does not replace them. We intend to
-publish v1.0.0 under the MIT License; that intent does not change the license
-that applies today.
+Putnami is licensed under [FSL-1.1-MIT](LICENSE.md), not MIT. In plain terms:
+you can use Putnami for any purpose, including commercial production and
+services you deliver to clients, except a commercial product that competes
+with Putnami. Each release becomes MIT-licensed two years after its
+publication, and nobody can revoke that. The license file controls; this
+summary does not replace it. We intend to publish v1.0.0 under the MIT
+License; that intent does not change the license that applies today.
 
 ### What is free
 
 This repository is free and stays free: the CLI, the language extensions, the
 frameworks, the protocols, and the templates. With it alone, you build, test,
 and package a system, and you work on it with coding agents. The container
-image it produces runs anywhere you deploy containers.
-
-Putnami Cloud will offer hosted services on top of it. The offers are not
-published yet; [putnami.com](https://putnami.com) will describe them. The
-details are in [What is free](https://putnami.dev/docs/concepts/what-is-free).
+image it produces runs anywhere you deploy containers. The details are in
+[What is free](https://putnami.dev/docs/concepts/what-is-free).
 
 ### Who decides
 
 [GOVERNANCE.md](GOVERNANCE.md) records who approves a release, a support-status
-change, or an exception, and how a rule is waived. [RELEASING.md](RELEASING.md)
-covers the release cadence, checklist, patch policy, and rollback.
-[RELEASE.md](RELEASE.md) holds the release plan.
-
-## Product Direction
-
-The following experience is where Putnami is heading. It is not part of the
-first public-release promise above.
-
-- **Local development**: `putnami serve` runs one service or a hundred, starts
-  every dependency, reloads the whole system on change, and unifies structured
-  logs.
-- **Branch previews**: every pushed branch gets its own environment, with the
-  full system, isolated data, and automatic cleanup.
-- **Production deploy**: `putnami deploy` ships deterministic builds with
-  zero-downtime rollout, fast rollback, and the same system you tested locally.
-- **Stack extensions and monorepo tool integrations, released**: the
-  extensions that run Rust, Java and Kotlin, Swift, Dart, .NET, Ruby and PHP,
-  and the integrations with Bazel, moon, Nx, Pants, Rush and Turborepo, are
-  documented in this repository and not published yet. Their first release,
-  and a reviewed support status for each, come next.
+change, or an exception. [RELEASING.md](RELEASING.md) covers the release
+cadence, checklist, patch policy, and rollback. [RELEASE.md](RELEASE.md) holds
+the release plan.
 
 ## Telemetry
 
@@ -308,10 +201,7 @@ or `PUTNAMI_TELEMETRY=off` turn it off. What is collected, stored, and for how
 long is in
 [CLI telemetry and your rights](https://putnami.dev/docs/concepts/cli-telemetry).
 
-## Repository Structure
-
-The repository is organized by ownership; each language ecosystem is
-self-contained.
+## Repository structure
 
 | Directory | What it owns |
 |---|---|
@@ -323,15 +213,8 @@ self-contained.
 | `sites/` | [`putnami.dev`](sites/putnami.dev) (documentation) and [`telemetry.putnami.dev`](sites/telemetry.putnami.dev) (CLI usage receiver) |
 
 Each language directory has the same shape: `extension/`, `framework/`,
-`templates/`, `samples/`. The full layout rules are in
-[CONTRIBUTING.md](CONTRIBUTING.md#repository-layout).
-
-Samples:
-
-- [`typescript/samples/`](typescript/samples): a progressive learning path, from `01-hello-world` to `14-capabilities`
-- [`go/samples/`](go/samples): library, application, task API, and protocol examples
-- [`python/samples/`](python/samples): experimental library and application examples
-- [`tooling/samples/`](tooling/samples): extension development examples
+`templates/`, `samples/`. [CONTRIBUTING.md](CONTRIBUTING.md#repository-layout)
+holds the full layout rules.
 
 ## Contributing
 
@@ -354,13 +237,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) first. Report a vulnerability through
 [SECURITY.md](SECURITY.md), never in a public issue.
 
-A change that adds or alters user-visible behavior carries a feature
-declaration, a spec, and, for a durable choice, a decision record.
-[Write a feature spec](https://putnami.dev/docs/how-to/write-a-feature-spec)
-walks through it, and [`protocols/features`](protocols/features/README.md)
-defines the contracts behind it.
-
 ## License
 
 [LICENSE.md](LICENSE.md) is the license in force: today, **FSL-1.1-MIT**. See
-[Licensing](#licensing) in the release contract for the intended change at v1.0.0.
+[Licensing](#licensing) for the intended change at v1.0.0.

@@ -25,7 +25,7 @@ It measures the change against the default branch of your `origin` remote, print
 
 **What it asks:** one person, a few minutes on a laptop, and one CI change: the step `Putnami/observe-action@v1` on GitHub Actions, or the component `gitlab.com/putnami/observe/observe@1` on GitLab CI. Your build and test commands stay as they are; some stacks add a flag that writes a test or coverage report. Whatever the change holds, a failed test included, the step passes; a failed install fails it.
 
-**Follow:** [Observe a change in your CI](/docs/how-to/observe-a-change-in-your-ci), from "Start on your laptop" to step 4. Its section [What leaves the CI](/docs/how-to/observe-a-change-in-your-ci#what-leaves-the-ci) lists what the later steps send, and to whom.
+**Follow:** [Observe a change in your CI](/docs/labs/observe/observe-a-change-in-your-ci), from "Start on your laptop" to step 4. Its section [What leaves the CI](/docs/labs/observe/observe-a-change-in-your-ci#what-leaves-the-ci) lists what the later steps send, and to whom.
 
 ## 2) Upload the evidence and get a note on each pull request
 
@@ -33,7 +33,7 @@ On your laptop, `putnami observe --open` signs you in to Putnami Cloud in your b
 
 **What it asks:** a Putnami Cloud account, for `putnami observe --open`, which opens the observed workspace in your organization; for a private repository, also a `GITHUB_TOKEN` or `PUTNAMI_GITLAB_TOKEN` that reads it. For the CI, your organization's ingest token, stored as the CI secret `PUTNAMI_CLOUD_TOKEN`: `putnami cloud token create --organization <organization-id> --name ci` creates it, signed in, with no Putnami workspace, and prints it once. On GitHub Actions and gitlab.com, the job can instead exchange its own ID token, with `PUTNAMI_ORGANIZATION` and `id-token: write` on GitHub, or the component's `organization` input on GitLab, once the organization trusts the repository. The CI also needs permission to post on the code host. On GitHub, the job gets `statuses: write` and `pull-requests: write`. On GitLab, a project access token with the `api` scope, stored as `PUTNAMI_GITLAB_TOKEN`. A failed upload or post is a warning in the summary, and the job still passes.
 
-**Follow:** [Read the pull or merge request](/docs/how-to/observe-a-change-in-your-ci#5-read-the-pull-or-merge-request) and [Upload the evidence to Putnami Cloud](/docs/how-to/observe-a-change-in-your-ci#6-upload-the-evidence-to-putnami-cloud).
+**Follow:** [Read the pull or merge request](/docs/labs/observe/observe-a-change-in-your-ci#5-read-the-pull-or-merge-request) and [Upload the evidence to Putnami Cloud](/docs/labs/observe/observe-a-change-in-your-ci#6-upload-the-evidence-to-putnami-cloud).
 
 ## 3) Bring the specs you already have
 
@@ -41,7 +41,7 @@ On your laptop, `putnami observe --open` signs you in to Putnami Cloud in your b
 
 **What it asks:** a `putnami.workspace.json` at the root of the repository. A repository that Bazel, moon, Nx, Pants, Rush or Turborepo builds gets one from its tool, and keeps its build; any other repository starts from the reference of its language. Then one feature entry per spec, and one check named per requirement. Specs start in `report` mode, which changes no exit code; you choose when to enforce.
 
-**Follow:** [Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo) or [Languages and monorepo tools](/docs/languages) for the workspace, then [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/how-to/bring-your-external-specs).
+**Follow:** [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo) or [Languages and monorepo tools](/docs/labs/languages) for the workspace, then [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/labs/spec-driven-development/bring-your-external-specs).
 
 ## 4) Go further with Putnami Cloud
 

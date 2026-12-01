@@ -88,7 +88,7 @@ applied). `Writer.Delete` applies the declared deletion strategy, and a
 
 ### The invariants, item for item
 
-The [projection checklist](https://putnami.dev/docs/spec-driven-development) in
+The [projection checklist](https://putnami.dev/docs/labs/spec-driven-development) in
 the architecture protocol is the specification, and the component implements it
 point by point:
 

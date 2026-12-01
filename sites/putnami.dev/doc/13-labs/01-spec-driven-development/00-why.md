@@ -1,4 +1,4 @@
-# Spec-driven development
+# Why spec-driven development
 
 Code review cannot hold the line alone anymore. Agents write a growing share of
 every codebase, they write it fast, and they are eager to please: an agent will
@@ -11,7 +11,7 @@ Putnami's answer is to record intent as strict data, next to the code, and to
 make the CI gate — not the reader — check that code and intent still agree.
 This page is the narrative: what gets declared, what gets proven, and where the
 teeth are. The reference lives in the
-[spec-driven development section](/docs/spec-driven-development).
+[spec-driven development section](/docs/labs/spec-driven-development).
 
 ## The loop
 
@@ -31,7 +31,7 @@ Five steps, each owned by a different artifact:
    add, as information that never fails a run. To move one feature to the
    native format, `putnami specs init <feature> --from <format>:<path>` drafts
    its `specs/*.json` from that Markdown, copying the text and adding none.
-   [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/how-to/bring-your-external-specs)
+   [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/labs/spec-driven-development/bring-your-external-specs)
    walks the whole path.
 3. **Prove.** Tests bind themselves to requirements in their runtime's native
    way — `spectest.Proves` in Go, `specTest` in TypeScript, the
@@ -178,9 +178,9 @@ checked by a job an agent cannot argue with.
 
 ## Where to go next
 
-- [Write a feature spec](/docs/how-to/write-a-feature-spec) — the authoring
+- [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec) — the authoring
   walkthrough.
-- [Spec-driven development reference](/docs/spec-driven-development) — jobs,
+- [Spec-driven development reference](/docs/labs/spec-driven-development) — jobs,
   commands.
 - [Agents](/docs/agents) — the full agent surface: context and blast radius
   through the CLI.

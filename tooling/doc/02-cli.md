@@ -97,7 +97,7 @@ These built-in commands manage workspace infrastructure:
   - `--mode import|delegate` — For Nx, moon, Turborepo and Rush: `import` lets Putnami's runner and cache take over the targets it can map, `delegate` keeps the tool running each target with its cache. Without it, a rerun keeps the recorded mode; a first run asks in a terminal, with `import` preselected, and imports otherwise
   - `--apply` — Rerun in a workspace that exists, `init --from` prints what the sync and the mode change would write, and writes nothing; `--apply` records the mode, installs the extensions it needs and synchronizes the projects
 
-  See [Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo) and the [`workspace` reference](https://github.com/Putnami/putnami/blob/main/tooling/cli/doc/03-commands.md#workspace)
+  See [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo) and the [`workspace` reference](https://github.com/Putnami/putnami/blob/main/tooling/cli/doc/03-commands.md#workspace)
 
 ### `putnami projects`
 

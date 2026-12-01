@@ -41,7 +41,7 @@ workspace files, and a workspace loads the extension from a source checkout.
    Ruby, then installs the bundle of each stack root whose `bundle check`
    fails.
 
-The [Ruby detector](/docs/tooling-&-workspace/observe/ruby) says which
+The [Ruby detector](/docs/labs/observe/ruby) says which
 directories are components and how their edges are read.
 
 ## What each task runs

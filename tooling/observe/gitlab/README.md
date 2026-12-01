@@ -50,6 +50,6 @@ A self-managed GitLab includes the component once an administrator mirrors this 
 
 ## Learn more
 
-[Observe a change in your CI](https://putnami.dev/docs/how-to/observe-a-change-in-your-ci) gives every CI, the reports `putnami observe` reads, and what leaves the job.
+[Observe a change in your CI](https://putnami.dev/docs/labs/observe/observe-a-change-in-your-ci) gives every CI, the reports `putnami observe` reads, and what leaves the job.
 
 The source of this component, its tests and its releases live in [github.com/Putnami/putnami](https://github.com/Putnami/putnami/tree/main/tooling/observe/gitlab). A release replaces this project's files.

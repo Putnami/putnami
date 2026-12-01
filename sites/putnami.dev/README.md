@@ -50,15 +50,15 @@ there:
 
 | Published under | Source of truth | Mechanism |
 |---|---|---|
-| `/docs/00-…06-`, `/docs/adr`, `/docs/09-frameworks/index.md`, `/docs/12-monorepo-tools/index.md` | `sites/putnami.dev/doc/` | `putnami.json` `generate.assets` copy |
-| `/docs/07-spec-driven-development` | `tooling/sdd-extension/doc/` | `putnami.json` `generate.assets` copy |
+| `/docs/00-…06-`, `/docs/adr`, `/docs/09-frameworks/index.md`, `/docs/13-labs/**` (except the copies below) | `sites/putnami.dev/doc/` | `putnami.json` `generate.assets` copy |
+| `/docs/13-labs/01-spec-driven-development` | `tooling/sdd-extension/doc/` | `putnami.json` `generate.assets` copy |
 | `/docs/08-tooling-&-workspace` | `tooling/doc/` | `putnami.json` `generate.assets` copy |
-| `/docs/08-tooling-&-workspace/08-observe` | `tooling/observe/doc/` | `putnami.json` `generate.assets` copy |
+| `/docs/13-labs/03-observe` | `tooling/observe/doc/` | `putnami.json` `generate.assets` copy |
 | `/docs/09-frameworks/0{1,2,3}-*` | `{typescript,go,python}/doc/framework/` | `putnami.json` `generate.assets` copy |
 | `/docs/10-support` | `putnami.support.json` (workspace root) | `src/plugins/support-catalog.plugin.ts` |
-| `/docs/11-languages/index.md` | `putnami.support.json` (workspace root), through the lists in `src/lib/tools.ts` | `src/plugins/support-catalog.plugin.ts` |
-| `/docs/11-languages/<language>.md` | `<language>/extension/doc/01-<language>.md`, one page per stack extension | `putnami.json` `generate.assets` copy |
-| `/docs/12-monorepo-tools/<tool>.md` | `integrations/<tool>/doc/01-<tool>.md`, one page per monorepo tool integration | `putnami.json` `generate.assets` copy |
+| `/docs/13-labs/index.md`, `/docs/13-labs/04-languages/index.md` | `putnami.support.json` (workspace root), through the lists in `src/lib/tools.ts` | `src/plugins/support-catalog.plugin.ts` |
+| `/docs/13-labs/04-languages/<language>.md` | `<language>/extension/doc/01-<language>.md`, one page per stack extension | `putnami.json` `generate.assets` copy |
+| `/docs/13-labs/05-monorepo-tools/<tool>.md` | `integrations/<tool>/doc/01-<tool>.md`, one page per monorepo tool integration | `putnami.json` `generate.assets` copy |
 | `/docs/platform` | `cloud/doc-contents-platform` bundle (published by the Cloud workspace), pinned by `content.lock.json` | `src/plugins/content-bundle.plugin.ts` |
 | `/schemas/…` | `protocols/*/schemas/*.json` | `src/plugins/schemas.plugin.ts` |
 | `/install.sh`, `/install-commands.txt`, `/install.ps1`, `/LICENSE.md` | `tooling/cli/scripts/install.sh`, `tooling/cli/scripts/install-commands.txt`, `tooling/cli/scripts/install-suspended.ps1`, `LICENSE.md` | `putnami.json` `generate.assets` copy |
@@ -100,13 +100,13 @@ build's configuration:
 | Import | Source root | Section |
 |---|---|---|
 | `public-docs.workspace-documentation.v1` | `/tooling/doc` | `08-tooling-&-workspace` |
-| `public-docs.observe-documentation.v1` | `/tooling/observe/doc` | `08-tooling-&-workspace/08-observe` |
-| `public-docs.method-documentation.v1` | `/tooling/sdd-extension/doc` | `07-spec-driven-development` |
+| `public-docs.observe-documentation.v1` | `/tooling/observe/doc` | `13-labs/03-observe` |
+| `public-docs.method-documentation.v1` | `/tooling/sdd-extension/doc` | `13-labs/01-spec-driven-development` |
 | `public-docs.typescript-framework-documentation.v1` | `/typescript/doc/framework` | `09-frameworks/01-typescript` |
 | `public-docs.go-framework-documentation.v1` | `/go/doc/framework` | `09-frameworks/02-go` |
 | `public-docs.python-surface-documentation.v1` | `/python/doc/framework` | `09-frameworks/03-python` |
-| `public-docs.stack-documentation.v1` | `/<language>/extension/doc/01-<language>.md`, for `dart`, `dotnet`, `java`, `php`, `ruby`, `rust` and `swift` | `11-languages/<language>.md` |
-| `public-docs.monorepo-tool-documentation.v1` | `/integrations/<tool>/doc/01-<tool>.md`, for `bazel`, `moon`, `nx`, `pants`, `rush` and `turbo` | `12-monorepo-tools/<tool>.md` |
+| `public-docs.stack-documentation.v1` | `/<language>/extension/doc/01-<language>.md`, for `dart`, `dotnet`, `java`, `php`, `ruby`, `rust` and `swift` | `13-labs/04-languages/<language>.md` |
+| `public-docs.monorepo-tool-documentation.v1` | `/integrations/<tool>/doc/01-<tool>.md`, for `bazel`, `moon`, `nx`, `pants`, `rush` and `turbo` | `13-labs/05-monorepo-tools/<tool>.md` |
 
 Each is a `snapshot`: `src/plugins/docs-prerender.plugin.ts` observes the source
 into the import's `Snapshot`, then publishes the file inventory

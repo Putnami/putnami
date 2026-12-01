@@ -5,6 +5,9 @@ import type { Tokens } from 'marked';
 import { marked } from 'marked';
 import { getDocsRoot, resolveContentPath } from '../../../lib/docs/navigation.server';
 import { extractToc } from '../../../lib/docs-loader';
+import { type SupportStatus, statusOf } from '../../../lib/support/catalog';
+import { bundledSupportCatalog } from '../../../lib/support/catalog.bundled';
+import { isLabsPath, labsSubjectFor, resolveMovedToLabs } from '../../../lib/support/labs';
 import { renderMarkdown } from '../../../lib/markdown';
 import { MARKED_OPTIONS, toPlainText } from '../../../lib/markdown-utils';
 
@@ -19,15 +22,42 @@ async function loadPrerendered(filePath: string): Promise<PrerenderedDoc | undef
   return JSON.parse(await Bun.file(cachePath).text()) as PrerenderedDoc;
 }
 
+/** The status a Labs page carries, read from the reviewed catalog. */
+export interface LabsBanner {
+  /** The extension whose status the page carries; absent on a page that spans several. */
+  extension?: string;
+  /** Absent when the catalog does not classify the extension. */
+  status?: SupportStatus;
+}
+
 export interface DocLoaderData {
   html: string;
   toc: TocItem[];
   path: string[];
   title: string;
   description: string;
+  /** Present on every Labs page, and only there. */
+  labs?: LabsBanner;
+}
+
+/**
+ * The banner of a Labs page. Every status comes from the catalog compiled into
+ * the server, never from the page's prose, so a status change shows on the
+ * next build without an edit to any page.
+ */
+function labsBanner(urlPath: string): LabsBanner | undefined {
+  if (!isLabsPath(urlPath)) return undefined;
+  const subject = labsSubjectFor(urlPath);
+  if (!subject) return {};
+  return { extension: subject.id, status: statusOf(bundledSupportCatalog(), subject) };
 }
 
 function resolveLegacyDocsRedirect(urlPath: string): string | undefined {
+  const labs = resolveMovedToLabs(urlPath);
+  if (labs) {
+    return labs;
+  }
+
   if (urlPath === 'framework') {
     return '/docs/frameworks/typescript';
   }
@@ -103,5 +133,5 @@ export default loader()
     const firstParagraph = tokens.find((t): t is Tokens.Paragraph => t.type === 'paragraph');
     const description = firstParagraph ? toPlainText(firstParagraph.raw).slice(0, 160) : `Documentation for ${title}`;
 
-    return { html, toc, path: pathSegments, title, description };
+    return { html, toc, path: pathSegments, title, description, labs: labsBanner(urlPath) };
   });

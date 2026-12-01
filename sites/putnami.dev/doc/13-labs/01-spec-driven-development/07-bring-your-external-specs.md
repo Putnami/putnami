@@ -154,7 +154,7 @@ putnami specs baseline --update
 
 ## Why checks stay in the manifest, and why positional IDs need anchors
 
-Both are decisions, recorded in [ADR 0004 of `@putnami/sdd`](/docs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format).
+Both are decisions, recorded in [ADR 0004 of `@putnami/sdd`](/docs/labs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format).
 
 - **Checks stay in `putnami.features.json`.** The baseline records `feature#requirement` pairs, not scenarios. If scenarios defined the checks, deleting a scenario would remove a check, and the requirement would turn green with less proof while no gate noticed. Keeping checks in the manifest means only a reviewed manifest change can shrink the proof.
 - **Positional IDs need anchors.** The gate compares requirement IDs with the baseline. A number that shifts when a requirement moves makes a moved requirement look like a removed one, and a removed one look like a moved one. An anchor gives the requirement an ID that order cannot change. `report` reads unanchored IDs, so you can start before you anchor.
@@ -179,4 +179,4 @@ The `--from` value must equal the feature's `spec` reference. The draft copies t
 
 `specs init` edits neither the Markdown nor the manifest. In the same change, delete the external spec and the feature's `spec` member: until you do, `specs validate` fails on two specs for one feature. A half-done move cannot merge.
 
-You now have your existing specs behind the SDD gate: read in `report`, proven by named checks, enforced with a committed baseline, and free to move to the native format one feature at a time. See [Spec-driven development](/docs/concepts/spec-driven-development) for how the pieces fit, and the [`specs` command reference](/docs/spec-driven-development/commands) for every flag.
+You now have your existing specs behind the SDD gate: read in `report`, proven by named checks, enforced with a committed baseline, and free to move to the native format one feature at a time. See [Spec-driven development](/docs/labs/spec-driven-development/why) for how the pieces fit, and the [`specs` command reference](/docs/labs/spec-driven-development/commands) for every flag.

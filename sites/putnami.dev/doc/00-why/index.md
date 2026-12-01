@@ -11,6 +11,22 @@ that sentence.
 
 ---
 
+## The problem it solves
+
+- **The system only exists at runtime.** Configuration, infrastructure and CI
+  live in different places and dialects. Nothing in git states what the system
+  is.
+- **Every boundary is a convention.** The CLI knows what the framework emits
+  because one person wrote both. A new language, a second consumer or an agent
+  breaks that.
+- **Drift is invisible.** Local, CI and production diverge quietly, because
+  nothing compares them.
+- **Agents can edit, but not operate.** Operating a system means knowing what a
+  change affects, reading its state and undoing a mistake. An agent needs a
+  contract for that.
+
+---
+
 ## What follows from the bet
 
 Each of these is a decision that costs something. Here is what it is paying for.
@@ -77,6 +93,22 @@ closed. That is the point, and it will not feel like it at the time.
 
 ---
 
+## Principles
+
+Six constraints. A violation is a bug.
+[Principles](/docs/principles) states each one with its tradeoffs.
+
+| Principle | What it means |
+| --- | --- |
+| Observable by construction | Every runtime emits structured signals by default. Local, preview and production share one shape |
+| Performance is a constraint | Defaults survive production load, and CI detects a regression |
+| Deterministic and reviewable | Git defines the intent, and a deployment is a function of versioned state |
+| Security is foundational | Defaults are secure and the system fails closed. An unsafe path needs an explicit acknowledgment |
+| Data ownership is non-negotiable | Data lives in stores you control, with versioned and portable schemas |
+| Automation is a first-class user | The CLI is the main interface. With `--output=json`, each command that reports a result prints it as JSON |
+
+---
+
 ## The bill
 
 The [principles](/docs/principles) are stated as constraints, which means each
@@ -118,10 +150,9 @@ TypeScript parity promise.
 Java and Kotlin, Swift, Dart, .NET, Ruby and PHP with the tools each repository
 already uses, and an integration puts a repository that Bazel, moon, Nx, Pants,
 Rush or Turborepo already describes under the same runner and verdict without
-rewriting its build. None of these extensions is published yet; each
-[reference](/docs/languages) says how a workspace loads it until its first
-release, and [Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo)
-walks a repository through it.
+rewriting its build. These extensions and integrations are experimental and
+live in [Labs](/docs/labs), each with its support status and how a workspace
+loads it.
 
 **The contracts are real and tested.** The protocol layer ships schemas,
 fixture corpora, and cross-language conformance — and the published
@@ -144,4 +175,4 @@ as a reviewed catalog rendered on [Support status](/docs/support).
 - [Protocols](/docs/protocols) — how the constraints become checkable.
 - [Agents](/docs/agents) — what the contracts make possible.
 - [Getting started](/docs/getting-started) — the fastest way to disagree with any of this from experience.
-- [Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo) — the same, on a repository you already have.
+- [Labs](/docs/labs) — what is still experimental, each surface with its support status.

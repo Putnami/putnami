@@ -1,5 +1,5 @@
 /**
- * The generated `/docs/languages` page: every language and monorepo tool
+ * The generated `/docs/labs/languages` page: every language and monorepo tool
  * Putnami runs, each linked to its reference, each with the status the reviewed
  * catalog gives its extension.
  *
@@ -22,7 +22,7 @@ function rows(catalog: SupportCatalog, targets: readonly RunTarget[]): string[] 
 }
 
 /**
- * Render the published `/docs/languages` page from the reviewed catalog.
+ * Render the published `/docs/labs/languages` page from the reviewed catalog.
  *
  * The output is a pure function of the catalog and the two lists, so the same
  * catalog always produces the same page and the generate step stays cacheable.
@@ -55,7 +55,7 @@ export function renderLanguagesPage(catalog: SupportCatalog): string {
     'that tool into a Putnami project. Putnami selects what a change affects and',
     'gives the verdict; who runs each task and whose cache answers depends on the',
     'tool, and on the mode the repository adopts it in.',
-    '[Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo)',
+    '[Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo)',
     'walks each tool through `putnami init --from <tool>`.',
     '',
     '| Tool | Extension | Status |',

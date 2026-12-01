@@ -1,6 +1,7 @@
 /**
  * Publish the pages generated from the reviewed catalog into the docs tree: the
- * `/docs/support` page and the `/docs/languages` page.
+ * `/docs/support` page, the `/docs/labs` page and the `/docs/labs/languages`
+ * page.
  *
  * Idempotent by construction: each page is a pure function of the reviewed
  * `putnami.support.json`, so running this twice in one build writes identical
@@ -28,6 +29,7 @@ import { dirname } from 'node:path';
 import { getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { renderSupportPage } from './catalog';
 import { readSupportCatalog } from './catalog.server';
+import { LABS_SECTION, renderLabsPage } from './labs';
 import { renderLanguagesPage } from './languages';
 
 /**
@@ -46,10 +48,17 @@ export const SUPPORT_PAGE_DIST_PATH = joinPath('public', 'docs', SUPPORT_SECTION
  * extension references are copied beside it by `generate.assets`; none of those
  * copies targets the index.
  */
-export const LANGUAGES_SECTION = '11-languages';
+export const LANGUAGES_SECTION = `${LABS_SECTION}/04-languages`;
 
 /** Build-output-relative path of the generated languages page. */
 export const LANGUAGES_PAGE_DIST_PATH = joinPath('public', 'docs', LANGUAGES_SECTION, 'index.md');
+
+/**
+ * Build-output-relative path of the generated Labs page. The Labs pages the
+ * site owns and the references other projects own are copied beside it; none
+ * of those copies targets the index.
+ */
+export const LABS_PAGE_DIST_PATH = joinPath('public', 'docs', LABS_SECTION, 'index.md');
 
 export interface PublishSupportPageOptions {
   projectRoot?: string;
@@ -64,8 +73,8 @@ export interface PublishedSupportPage {
 }
 
 /**
- * Render the reviewed catalog into the support page and the languages page, and
- * write both under `.gen`.
+ * Render the reviewed catalog into the support, languages and Labs pages, and
+ * write them under `.gen`.
  *
  * An unreadable or invalid catalog throws, failing the build. Publishing a page
  * that silently omitted reviewed statuses would understate a public commitment,
@@ -78,8 +87,16 @@ export function publishSupportPage(options: PublishSupportPageOptions = {}): Pub
 
   const genPath = writeGenerated(projectRoot, SUPPORT_PAGE_DIST_PATH, renderSupportPage(catalog));
   const languagesPath = writeGenerated(projectRoot, LANGUAGES_PAGE_DIST_PATH, renderLanguagesPage(catalog));
+  const labsPath = writeGenerated(projectRoot, LABS_PAGE_DIST_PATH, renderLabsPage(catalog));
 
-  return { assets: { [SUPPORT_PAGE_DIST_PATH]: genPath, [LANGUAGES_PAGE_DIST_PATH]: languagesPath }, genPath };
+  return {
+    assets: {
+      [SUPPORT_PAGE_DIST_PATH]: genPath,
+      [LANGUAGES_PAGE_DIST_PATH]: languagesPath,
+      [LABS_PAGE_DIST_PATH]: labsPath,
+    },
+    genPath,
+  };
 }
 
 function writeGenerated(projectRoot: string, distPath: string, page: string): string {

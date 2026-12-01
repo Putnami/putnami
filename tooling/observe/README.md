@@ -60,7 +60,7 @@ putnami extensions install --user @putnami/observe
 putnami observe
 ```
 
-See [Observe a change in your CI](https://putnami.dev/docs/how-to/observe-a-change-in-your-ci)
+See [Observe a change in your CI](https://putnami.dev/docs/labs/observe/observe-a-change-in-your-ci)
 for the GitHub Actions step, the GitLab CI component and the steps of Jenkins,
 CircleCI, Buildkite, Azure Pipelines and Bitbucket Pipelines that install the
 CLI and the extension, run `putnami observe`, and keep the evidence document as an

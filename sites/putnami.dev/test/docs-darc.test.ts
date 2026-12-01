@@ -171,7 +171,7 @@ describe('documentation sources are version-addressed snapshots', () => {
     access.observeAll();
     const files = prerenderSourcesFor(access, WORKSPACE_ROOT, {
       from: RUST_REFERENCE,
-      to: 'public/docs/11-languages/rust.md',
+      to: 'public/docs/13-labs/04-languages/rust.md',
     });
     expect(files).toEqual([{ source: joinPath(WORKSPACE_ROOT, RUST_REFERENCE), relative: '' }]);
 

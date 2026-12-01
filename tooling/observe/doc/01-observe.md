@@ -15,12 +15,12 @@ answer, so the workspace must declare `@putnami/observe` to run it there.
 | `--coverage <paths>` | The same for coverage reports and `.xcresult` bundles. Replaces coverage discovery. |
 | `--sbom <path>` | The software bill of materials (SBOM) of the commit, a path or glob pattern. Replaces SBOM discovery. |
 | `--base-sbom <path>` | The SBOM of the base. Without it, the base state of each dependency is unknown. |
-| `--architecture <paths>` | The deptrac `--formatter=junit` report and the `lint-imports` output, comma-separated paths or glob patterns. Replaces their discovery. See [Architecture rules](/docs/tooling-&-workspace/observe/architecture). |
+| `--architecture <paths>` | The deptrac `--formatter=junit` report and the `lint-imports` output, comma-separated paths or glob patterns. Replaces their discovery. See [Architecture rules](/docs/labs/observe/architecture). |
 | `--archunit-classes <patterns>` | Class name patterns, such as `*ArchitectureTest`, whose JUnit cases are ArchUnit rules, besides the test classes that import `com.tngtech.archunit`. |
-| `--moon-graph <path>` | The moon project graph export, from `moon project-graph --json`. Default `moon-graph.json` at the repository root when it exists. See [the moon detector](/docs/tooling-&-workspace/observe/moon). |
-| `--pants-graph <path>` | The Pants export `pants peek ::` wrote, resolved against the directory you run in. Default `pants-graph.json` at the repository root. See [the Pants detector](/docs/tooling-&-workspace/observe/pants). |
-| `--bazel-graph <path>` | The Bazel query export, from `bazel query 'deps(//...)' --output=streamed_jsonproto`. Default `bazel-graph.json` at the repository root. See [the Bazel detector](/docs/tooling-&-workspace/observe/bazel). |
-| `--decisions <directories>` | Comma-separated directories that hold MADR decision records, relative to the repository root; an entry outside the repository is a diagnostic and is not read. Default `docs/decisions` and `docs/adr`. See [Decision records](/docs/tooling-&-workspace/observe/change-analyses#decision-records). |
+| `--moon-graph <path>` | The moon project graph export, from `moon project-graph --json`. Default `moon-graph.json` at the repository root when it exists. See [the moon detector](/docs/labs/observe/moon). |
+| `--pants-graph <path>` | The Pants export `pants peek ::` wrote, resolved against the directory you run in. Default `pants-graph.json` at the repository root. See [the Pants detector](/docs/labs/observe/pants). |
+| `--bazel-graph <path>` | The Bazel query export, from `bazel query 'deps(//...)' --output=streamed_jsonproto`. Default `bazel-graph.json` at the repository root. See [the Bazel detector](/docs/labs/observe/bazel). |
+| `--decisions <directories>` | Comma-separated directories that hold MADR decision records, relative to the repository root; an entry outside the repository is a diagnostic and is not read. Default `docs/decisions` and `docs/adr`. See [Decision records](/docs/labs/observe/change-analyses#decision-records). |
 | `--no-fetch` | Read only the local history: fetch no base and deepen no shallow clone. |
 | `--evidence <path>` | Write the change evidence document to this path, resolved against the directory you run in. |
 | `--upload` | Hand the change evidence document to the evidence reporter. See [Uploading the evidence](#uploading-the-evidence). |
@@ -130,10 +130,10 @@ fails as a diagnostic.
 
 Without `--junit` or `--coverage`, `putnami observe` walks the repository,
 skipping `.git`, `node_modules`, `vendor`, the Gradle and Maven build
-outputs that hold no report (see [Gradle and Maven](/docs/tooling-&-workspace/observe/jvm#reports)), and
+outputs that hold no report (see [Gradle and Maven](/docs/labs/observe/jvm#reports)), and
 all of a Cargo target directory but its `nextest` store, its nested target
 directories and the files it holds directly (see
-[the Cargo detector](/docs/tooling-&-workspace/observe/rust#reports)), and reads the start of each file
+[the Cargo detector](/docs/labs/observe/rust#reports)), and reads the start of each file
 whose name can hold a report (`.xml`, `.trx`, `.info`, `.lcov`, `.out`, `.cov`,
 `.coverprofile`, `.gocov`, and `.txt` files whose name contains `cover`). It
 keeps a file by its content:
@@ -147,13 +147,13 @@ keeps a file by its content:
 | LCOV | a first `TN:` or `SF:` record (`bazel coverage --combined_report=lcov`, cargo-llvm-cov `--lcov`) |
 | Go cover profile | a first `mode: set`, `mode: count` or `mode: atomic` line |
 | TRX | a `TestRun` root (`dotnet test --logger trx`), read as test cases |
-| `.xcresult` bundle | a `*.xcresult` directory that holds an `Info.plist`, which the walk does not enter, read as test cases and coverage through `xcrun`; when the walk also finds a JUnit report anywhere in the repository, only as coverage (see [iOS and Swift](/docs/tooling-&-workspace/observe/swift#reports)) |
+| `.xcresult` bundle | a `*.xcresult` directory that holds an `Info.plist`, which the walk does not enter, read as test cases and coverage through `xcrun`; when the walk also finds a JUnit report anywhere in the repository, only as coverage (see [iOS and Swift](/docs/labs/observe/swift#reports)) |
 
 The walk does not follow links. It also reads, through the links Bazel leaves
 at the root, the `test.xml` of each test target, shard and run under
 `bazel-testlogs` and the combined LCOV
 report `bazel-out/_coverage/_coverage_report.dat`; see
-[the Bazel detector](/docs/tooling-&-workspace/observe/bazel#tests-and-coverage).
+[the Bazel detector](/docs/labs/observe/bazel#tests-and-coverage).
 
 Without `--sbom`, it also reads the `.json` files whose name contains `bom`,
 `cdx`, `cyclonedx` or `spdx`, and keeps a CycloneDX document (a
@@ -163,7 +163,7 @@ is never discovered: name it with `--base-sbom`, and discovery then leaves
 that file out. When a side has several SBOMs, none is read, with
 `observe.sbom_ambiguous`: a repository that commits SBOM documents, such as
 test fixtures, names its own with `--sbom`. See
-[licences and vulnerabilities](/docs/tooling-&-workspace/observe/change-analyses#licences-and-vulnerabilities).
+[licences and vulnerabilities](/docs/labs/observe/change-analyses#licences-and-vulnerabilities).
 
 Discovery stops after 200 000 entries or 10 000 candidate files, and keeps at
 most 1 000 reports, with the `observe.discovery_bounded` diagnostic. A named
@@ -199,7 +199,7 @@ and the `--publish` diagnostics. Its last line names the next command:
 component, the changed-line coverage with its least covered files, the
 dependency changes with their licences and vulnerabilities, the decisions, the
 reports and the specs, then each diagnostic. See
-[the change analyses](/docs/tooling-&-workspace/observe/change-analyses). `putnami observe`
+[the change analyses](/docs/labs/observe/change-analyses). `putnami observe`
 exits 0 whatever it observes, 2 on a usage error, and 1 when it cannot read its
 job context or write its output. `--output=json`
 prints one document with `subject`, `ci`, `producer`, `base`,
@@ -514,7 +514,7 @@ repository's credentials.
 | A run of the job's repository whose pull request is not found | `observe.pull_request_unresolved` (info): a document of the run's head commit is uploaded without a pull request and nothing is published; a document of a merge commit has no pull request to bind it, and is refused |
 
 `--from-evidence` with an observation flag, `--evidence`, `--open` or
-`--details` is a usage error. [Observe a change in your CI](/docs/how-to/observe-a-change-in-your-ci)
+`--details` is a usage error. [Observe a change in your CI](/docs/labs/observe/observe-a-change-in-your-ci)
 gives the two workflows, and the action's `from-artifact` input runs this
 relay.
 

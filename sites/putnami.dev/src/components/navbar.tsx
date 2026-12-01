@@ -40,12 +40,18 @@ const SYSTEM_LINKS = [
   { label: 'Agents', href: '/docs/agents' },
 ];
 
+// The guides of the main navigation: ten, each on a supported surface. Every
+// other guide is one click away on the guides index; Labs guides never sit here.
 const GUIDE_LINKS = [
   { label: 'Build a web app', href: '/docs/how-to/build-a-web-app' },
   { label: 'Build an API service', href: '/docs/how-to/build-an-api-service' },
+  { label: 'Postgres API in Go', href: '/docs/how-to/build-a-postgres-api-in-go' },
+  { label: 'Postgres API in TypeScript', href: '/docs/how-to/build-a-postgres-api-in-typescript' },
   { label: 'Share code', href: '/docs/how-to/share-code-between-projects' },
   { label: 'Configure your app', href: '/docs/how-to/configure-your-app' },
   { label: 'Add persistence', href: '/docs/how-to/add-persistence' },
+  { label: 'Add authentication', href: '/docs/how-to/add-authentication' },
+  { label: 'Add background jobs', href: '/docs/how-to/add-background-jobs' },
   { label: 'Develop with AI', href: '/docs/how-to/develop-with-ai' },
 ];
 
@@ -129,7 +135,6 @@ export function Navbar({ navItems }: { navItems?: NavItem[] }) {
                   </div>
                 </div>
               </NavDropdown>
-              <StyledNavLink href='/docs/protocols'>Protocols</StyledNavLink>
               <StyledNavLink href='/docs/agents'>Agents</StyledNavLink>
               <StyledNavLink href={TOOLS['tooling'].href}>{TOOLS['tooling'].short}</StyledNavLink>
               {/* Languages share one trigger. Python is listed inside — a listing
@@ -156,6 +161,9 @@ export function Navbar({ navItems }: { navItems?: NavItem[] }) {
                   </a>
                 </div>
               </NavDropdown>
+              {/* Labs holds what is not stable yet, so every link left of it is a
+                  supported surface. */}
+              <StyledNavLink href='/docs/labs'>Labs</StyledNavLink>
               <StyledNavLink href={TOOLS['cloud'].href}>{TOOLS['cloud'].short}</StyledNavLink>
               <SearchButton
                 type='button'
@@ -226,8 +234,8 @@ export function Navbar({ navItems }: { navItems?: NavItem[] }) {
               <StyledMobileNavLink href='/docs/why' onClick={() => setIsMobileMenuOpen(false)}>
                 Why Putnami
               </StyledMobileNavLink>
-              <StyledMobileNavLink href='/docs/protocols' onClick={() => setIsMobileMenuOpen(false)}>
-                Protocols
+              <StyledMobileNavLink href='/docs/labs' onClick={() => setIsMobileMenuOpen(false)}>
+                Labs
               </StyledMobileNavLink>
               <StyledMobileNavLink href='/docs/agents' onClick={() => setIsMobileMenuOpen(false)}>
                 Agents

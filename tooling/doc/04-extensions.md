@@ -20,19 +20,19 @@ already uses, and read the repository the way `putnami observe` does:
 
 | Extension | Runs | Reference |
 |-----------|------|-----------|
-| `@putnami/dart` | Dart and Flutter packages | [Dart and Flutter](/docs/languages/dart) |
-| `@putnami/dotnet` | C#, F# and Visual Basic projects | [.NET](/docs/languages/dotnet) |
-| `@putnami/java` | Gradle projects and Maven modules, in Java or Kotlin | [Java and Kotlin](/docs/languages/java) |
-| `@putnami/php` | Composer components, such as a Symfony application | [PHP](/docs/languages/php) |
-| `@putnami/ruby` | Rails applications, packwerk packs and local gems | [Ruby](/docs/languages/ruby) |
-| `@putnami/rust` | Cargo crates | [Rust](/docs/languages/rust) |
-| `@putnami/swift` | Swift packages and Xcode projects | [Swift](/docs/languages/swift) |
+| `@putnami/dart` | Dart and Flutter packages | [Dart and Flutter](/docs/labs/languages/dart) |
+| `@putnami/dotnet` | C#, F# and Visual Basic projects | [.NET](/docs/labs/languages/dotnet) |
+| `@putnami/java` | Gradle projects and Maven modules, in Java or Kotlin | [Java and Kotlin](/docs/labs/languages/java) |
+| `@putnami/php` | Composer components, such as a Symfony application | [PHP](/docs/labs/languages/php) |
+| `@putnami/ruby` | Rails applications, packwerk packs and local gems | [Ruby](/docs/labs/languages/ruby) |
+| `@putnami/rust` | Cargo crates | [Rust](/docs/labs/languages/rust) |
+| `@putnami/swift` | Swift packages and Xcode projects | [Swift](/docs/labs/languages/swift) |
 
 Six more run a repository on the monorepo tool it already uses: `@putnami/bazel`,
 `@putnami/moon`, `@putnami/nx`, `@putnami/pants`, `@putnami/rush` and
-`@putnami/turbo`. See [Monorepo tools](/docs/monorepo-tools). Every language and
+`@putnami/turbo`. See [Monorepo tools](/docs/labs/monorepo-tools). Every language and
 tool, with the support status of its extension, is on
-[Languages and monorepo tools](/docs/languages).
+[Languages and monorepo tools](/docs/labs/languages).
 
 Beside them, three cross-language extensions serve every ecosystem:
 
@@ -46,7 +46,7 @@ None is tied to one language: a template is packaged the same way whatever it
 renders into, a client is generated from the provider's published contract
 rather than from either side's source, and a spec is prose about intent. See
 [Templates](/docs/tooling-&-workspace/templates) for scaffolding and
-[Write a feature spec](/docs/how-to/write-a-feature-spec) for SDD.
+[Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec) for SDD.
 
 `@putnami/sdd` is **experimental** and entirely opt-in. Its four command groups
 used to be compiled into the CLI; they are not

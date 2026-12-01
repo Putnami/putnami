@@ -33,7 +33,7 @@ for them.
 `.xcresult` results map the same way: `Passed` and `Expected Failure` pass,
 `Failed` fails, and any other result, `Skipped` included, skips. A retried or
 parameterized case is one case, with its own result. See
-[iOS and Swift](/docs/tooling-&-workspace/observe/swift#reports) for the
+[iOS and Swift](/docs/labs/observe/swift#reports) for the
 commands and what happens without `xcrun`.
 
 ## Coverage reports
@@ -52,7 +52,7 @@ hit counts, and its line and function totals.
 
 A line stated twice keeps its largest count. `putnami observe` then maps each
 path to a file of the repository, and each file to its component: see
-[How `putnami observe` explains a change](/docs/tooling-&-workspace/observe/change-analyses#tests-and-coverage).
+[How `putnami observe` explains a change](/docs/labs/observe/change-analyses#tests-and-coverage).
 
 ## Software bills of materials
 
@@ -91,4 +91,4 @@ is `observe.xcresult_tools_missing`.
 
 The ArchUnit cases of a JUnit report, the deptrac JUnit report and the text of
 `lint-imports` become architecture rules, each kept or broken with its
-violations. See [Architecture rules](/docs/tooling-&-workspace/observe/architecture).
+violations. See [Architecture rules](/docs/labs/observe/architecture).

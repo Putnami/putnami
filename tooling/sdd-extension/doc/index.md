@@ -65,5 +65,5 @@ the same gate.
 
 For the narrative — why these declarations exist and how they constrain both
 people and agents — read
-[Spec-driven development](https://putnami.dev/docs/concepts/spec-driven-development)
+[Spec-driven development](https://putnami.dev/docs/labs/spec-driven-development/why)
 in the concepts section.

@@ -118,7 +118,7 @@
         "idempotencyKey": "tree_digest",
         "lateEvents": "ignore-older"
       },
-      "justification": "The site publishes the spec-driven development method at public/docs/07-spec-driven-development by copying the /tooling/sdd-extension/doc tree verbatim at build time. The sdd domain owns the method's wording; the site owns only its placement in the published information architecture."
+      "justification": "The site publishes the spec-driven development method at public/docs/13-labs/01-spec-driven-development by copying the /tooling/sdd-extension/doc tree verbatim at build time. The sdd domain owns the method's wording; the site owns only its placement in the published information architecture."
     },
     {
       "id": "public-docs.monorepo-tool-documentation.v1",
@@ -147,7 +147,7 @@
         "idempotencyKey": "tree_digest",
         "lateEvents": "ignore-older"
       },
-      "justification": "The site publishes the reference page of each monorepo tool integration under public/docs/12-monorepo-tools by copying /integrations/<tool>/doc/01-<tool>.md verbatim at build time, one copy per integration, all governed by this one import. The stacks domain decides what each reference says about running a tool; the site decides only that they appear together, under one section. A missing reference fails the build rather than publishing a section with a tool missing."
+      "justification": "The site publishes the reference page of each monorepo tool integration under public/docs/13-labs/05-monorepo-tools by copying /integrations/<tool>/doc/01-<tool>.md verbatim at build time, one copy per integration, all governed by this one import. The stacks domain decides what each reference says about running a tool; the site decides only that they appear together, under one section. A missing reference fails the build rather than publishing a section with a tool missing."
     },
     {
       "id": "public-docs.observe-documentation.v1",
@@ -176,7 +176,7 @@
         "idempotencyKey": "tree_digest",
         "lateEvents": "ignore-older"
       },
-      "justification": "The site publishes the observe reference at public/docs/08-tooling-&-workspace/08-observe by copying the /tooling/observe/doc tree verbatim at build time. The extension-providers domain decides what that reference says about what observe reads; the site decides only where it appears."
+      "justification": "The site publishes the observe reference at public/docs/13-labs/03-observe by copying the /tooling/observe/doc tree verbatim at build time. The extension-providers domain decides what that reference says about what observe reads; the site decides only where it appears."
     },
     {
       "id": "public-docs.protocol-contracts.v1",
@@ -256,7 +256,7 @@
         "idempotencyKey": "tree_digest",
         "lateEvents": "ignore-older"
       },
-      "justification": "The site publishes the reference page of each stack extension under public/docs/11-languages by copying /<language>/extension/doc/01-<language>.md verbatim at build time, one copy per extension, all governed by this one import. The stacks domain decides what each reference says; the site decides only that they appear together, under one section, next to the frameworks. A missing reference fails the build rather than publishing a section with a language missing."
+      "justification": "The site publishes the reference page of each stack extension under public/docs/13-labs/04-languages by copying /<language>/extension/doc/01-<language>.md verbatim at build time, one copy per extension, all governed by this one import. The stacks domain decides what each reference says; the site decides only that they appear together, under one section, next to the frameworks. A missing reference fails the build rather than publishing a section with a language missing."
     },
     {
       "id": "public-docs.typescript-framework-documentation.v1",

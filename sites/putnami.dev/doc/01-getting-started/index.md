@@ -11,7 +11,25 @@ putnami serve webapp
 
 Open the URL that `putnami serve` prints: a React web app, rendered on the
 server, answers. The second line makes `putnami` reachable in the shell you
-are in.
+are in. This project is TypeScript. The same CLI runs Go, Python, Java, Rust
+and more.
+
+## How long it takes
+
+From an empty home directory to the first `200`, on an Apple M1 Pro with 32 GB
+and macOS 26, over a 400 Mbit/s connection:
+
+| Run | Install | `init` | `serve` ready | First `200` |
+| --- | --- | --- | --- | --- |
+| 1 | 3.6 s | 17.8 s | 1.7 s | 23.2 s |
+| 2 | 3.3 s | 24.6 s | 1.5 s | 29.4 s |
+| 3 | 3.5 s | 34.8 s | 1.7 s | 40.1 s |
+| 4 | 3.2 s | 35.7 s | 1.8 s | 40.8 s |
+| 5 | 3.7 s | 37.4 s | 2.3 s | 43.5 s |
+
+The median is 40 s. Most of `init` downloads Bun and the starter's packages, so
+the network sets most of the total. Each run used a new empty `HOME`, a `PATH`
+of system directories only, and telemetry off.
 
 ## What you need
 
@@ -29,6 +47,5 @@ covers versions, upgrades and every install option.
 
 - In another empty directory, `putnami init api --template server` starts a TypeScript API instead, and `putnami init api --template go-server` a Go service.
 - [TypeScript getting started](/docs/frameworks/typescript/getting-started) and [Go getting started](/docs/frameworks/go/getting-started) build on the starter.
-- [Start from an existing repository](/docs/getting-started/existing-repository) brings Putnami to the repository you already have.
-- [Languages and monorepo tools](/docs/languages) lists every language and build tool Putnami runs.
+- [Labs](/docs/labs): an existing repository, other languages, monorepo tools, and what else is not stable yet.
 - [Python getting started](/docs/frameworks/python/getting-started): Experimental Python requires an explicit workspace opt-in: `putnami deps add @putnami/python`, then `putnami extensions install`.

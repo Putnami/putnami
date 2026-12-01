@@ -24,7 +24,7 @@ When you run `putnami init`, the workspace gets one short Putnami block in
 durable rules go in `.agents/constraints.md`, a file you create yourself. The
 block tells an assistant to read it when it exists, and Putnami never writes it.
 Agent skills come only when you run `putnami extensions install @putnami/contributor`
-(see [Develop with AI assistants](/docs/how-to/develop-with-ai#install-and-update-agent-workflows)).
+(see [Develop with AI assistants](/docs/labs/agent-workflows#install-and-update-agent-workflows)).
 Adding an extension later? `putnami context generate` refreshes the block and the skills.
 
 That teaches an assistant your conventions. Two commands teach it your *system*.
@@ -277,6 +277,6 @@ one run at all.
 
 - [Protocols](/docs/protocols) — the contracts underneath everything on this page.
 - [Develop with AI assistants](/docs/how-to/develop-with-ai) — the practical setup and prompt patterns.
-- [Write a feature spec](/docs/how-to/write-a-feature-spec) — how intent gets recorded so `putnami specs inspect` has something to return.
-- [Spec-driven development](/docs/concepts/spec-driven-development) — the loop that turns declared intent into a CI verdict, and the architecture contracts (ARC and DARC) that bound what agents may couple.
+- [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec) — how intent gets recorded so `putnami specs inspect` has something to return.
+- [Spec-driven development](/docs/labs/spec-driven-development/why) — the loop that turns declared intent into a CI verdict, and the architecture contracts (ARC and DARC) that bound what agents may couple.
 - [Principles](/docs/principles) — in particular, *automation is a first-class user*.

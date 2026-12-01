@@ -136,9 +136,9 @@ export const DOCUMENTATION_SOURCES: readonly DocumentationSourceContract[] = [
       exportId: 'extension-providers.observe-documentation.v1',
       fact: 'observe_documentation',
       justification:
-        'The site publishes the observe reference at public/docs/08-tooling-&-workspace/08-observe by copying the /tooling/observe/doc tree verbatim at build time. The extension-providers domain decides what that reference says about what observe reads; the site decides only where it appears.',
+        'The site publishes the observe reference at public/docs/13-labs/03-observe by copying the /tooling/observe/doc tree verbatim at build time. The extension-providers domain decides what that reference says about what observe reads; the site decides only where it appears.',
     }),
-    copies: [{ sourceRoot: '/tooling/observe/doc', section: 'public/docs/08-tooling-&-workspace/08-observe' }],
+    copies: [{ sourceRoot: '/tooling/observe/doc', section: 'public/docs/13-labs/03-observe' }],
   },
   {
     contract: documentationImport({
@@ -148,9 +148,9 @@ export const DOCUMENTATION_SOURCES: readonly DocumentationSourceContract[] = [
       exportId: 'sdd.method-documentation.v1',
       fact: 'spec_driven_development_documentation',
       justification:
-        "The site publishes the spec-driven development method at public/docs/07-spec-driven-development by copying the /tooling/sdd-extension/doc tree verbatim at build time. The sdd domain owns the method's wording; the site owns only its placement in the published information architecture.",
+        "The site publishes the spec-driven development method at public/docs/13-labs/01-spec-driven-development by copying the /tooling/sdd-extension/doc tree verbatim at build time. The sdd domain owns the method's wording; the site owns only its placement in the published information architecture.",
     }),
-    copies: [{ sourceRoot: '/tooling/sdd-extension/doc', section: 'public/docs/07-spec-driven-development' }],
+    copies: [{ sourceRoot: '/tooling/sdd-extension/doc', section: 'public/docs/13-labs/01-spec-driven-development' }],
   },
   {
     contract: documentationImport({
@@ -196,11 +196,11 @@ export const DOCUMENTATION_SOURCES: readonly DocumentationSourceContract[] = [
       exportId: 'stacks.stack-documentation.v1',
       fact: 'stack_extension_documentation',
       justification:
-        'The site publishes the reference page of each stack extension under public/docs/11-languages by copying /<language>/extension/doc/01-<language>.md verbatim at build time, one copy per extension, all governed by this one import. The stacks domain decides what each reference says; the site decides only that they appear together, under one section, next to the frameworks. A missing reference fails the build rather than publishing a section with a language missing.',
+        'The site publishes the reference page of each stack extension under public/docs/13-labs/04-languages by copying /<language>/extension/doc/01-<language>.md verbatim at build time, one copy per extension, all governed by this one import. The stacks domain decides what each reference says; the site decides only that they appear together, under one section, next to the frameworks. A missing reference fails the build rather than publishing a section with a language missing.',
     }),
     copies: STACK_REFERENCES.map((language) => ({
       sourceRoot: `/${language}/extension/doc/01-${language}.md`,
-      section: `public/docs/11-languages/${language}.md`,
+      section: `public/docs/13-labs/04-languages/${language}.md`,
     })),
   },
   {
@@ -211,11 +211,11 @@ export const DOCUMENTATION_SOURCES: readonly DocumentationSourceContract[] = [
       exportId: 'stacks.monorepo-tool-documentation.v1',
       fact: 'monorepo_tool_documentation',
       justification:
-        'The site publishes the reference page of each monorepo tool integration under public/docs/12-monorepo-tools by copying /integrations/<tool>/doc/01-<tool>.md verbatim at build time, one copy per integration, all governed by this one import. The stacks domain decides what each reference says about running a tool; the site decides only that they appear together, under one section. A missing reference fails the build rather than publishing a section with a tool missing.',
+        'The site publishes the reference page of each monorepo tool integration under public/docs/13-labs/05-monorepo-tools by copying /integrations/<tool>/doc/01-<tool>.md verbatim at build time, one copy per integration, all governed by this one import. The stacks domain decides what each reference says about running a tool; the site decides only that they appear together, under one section. A missing reference fails the build rather than publishing a section with a tool missing.',
     }),
     copies: MONOREPO_TOOL_REFERENCES.map((tool) => ({
       sourceRoot: `/integrations/${tool}/doc/01-${tool}.md`,
-      section: `public/docs/12-monorepo-tools/${tool}.md`,
+      section: `public/docs/13-labs/05-monorepo-tools/${tool}.md`,
     })),
   },
 ];

@@ -1,11 +1,13 @@
 import { Link, page, useLoaderData } from '@putnami/web';
 import { Box, Breadcrumb, BreadcrumbItem, Flex, Grid, MarkdownRenderer, styled } from '@putnami/ui';
 import { BASE_URL, PageMeta } from '../../../components/page-meta';
+import { statusLabel, statusMeaning } from '../../../lib/support/catalog';
+import { UNCLASSIFIED_LABEL } from '../../../lib/support/languages';
 import { DOCS_STICKY_TOP } from '../../../theme';
 import CopyMarkdownIsland from './copy-markdown.island';
 import DocEnhancerIsland from './doc-enhancer.island';
 import DocTocIsland from './doc-toc.island';
-import type { DocLoaderData } from './loader';
+import type { DocLoaderData, LabsBanner } from './loader';
 
 // Materialize every lock-pinned content bundle before enumerating doc paths.
 // The web generate hook runs before the application generate hook, so doing
@@ -58,7 +60,7 @@ function buildJsonLd(title: string, description: string, path: string[]) {
 export default page()
   .static({ paths: docsStaticPaths, revalidate: { seconds: 3600 * 24, tags: ['docs'] } })
   .render(() => {
-    const { html, toc, path, title, description } = useLoaderData<DocLoaderData>();
+    const { html, toc, path, title, description, labs } = useLoaderData<DocLoaderData>();
 
     return (
       <Box as='main'>
@@ -89,6 +91,8 @@ export default page()
           <CopyMarkdownIsland />
         </Flex>
 
+        {labs ? <LabsNotice labs={labs} /> : null}
+
         <Grid columns={['1fr', '1fr', '1fr', '1fr 260px']} gap='2xl' alignItems='start'>
           {/* Doc body emitted once as static HTML; the enhancer island below
               attaches copy buttons / mermaid / code-group tabs in place. */}
@@ -103,6 +107,50 @@ export default page()
       </Box>
     );
   });
+
+/**
+ * The status line of a Labs page. Its words come from the catalog's labels, so
+ * the page never states a status the catalog does not give.
+ */
+function LabsNotice({ labs }: { labs: LabsBanner }) {
+  const label = labs.status ? statusLabel(labs.status) : UNCLASSIFIED_LABEL;
+  return (
+    <Notice role='note' data-labs-status={labs.extension ? (labs.status ?? 'unclassified') : 'several'}>
+      <strong>Labs</strong>
+      {labs.extension ? (
+        <>
+          {' · '}
+          <strong>{label}</strong>: <code>{labs.extension}</code>. {labs.status
+            ? statusMeaning(labs.status)
+            : null}{' '}
+        </>
+      ) : (
+        <>: this page lists surfaces that are not stable yet, each with its status. </>
+      )}
+      <Link to='/docs/support'>What each status means</Link>
+    </Notice>
+  );
+}
+
+const Notice = styled.p`
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
+  border-left: 3px solid var(--color-primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--color-text);
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  a {
+    color: var(--color-primary);
+  }
+`;
 
 function formatSegment(segment: string): string {
   return segment

@@ -27,8 +27,8 @@ How-To is organized by user intent, not architecture.
 
 ### Plan
 
-- [Write a feature spec](/docs/how-to/write-a-feature-spec)
-- [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/how-to/bring-your-external-specs)
+- [Write a feature spec](/docs/labs/spec-driven-development/write-a-feature-spec)
+- [Bring your Spec Kit, OpenSpec, Kiro or Gherkin specs](/docs/labs/spec-driven-development/bring-your-external-specs)
 
 ### Build
 
@@ -38,7 +38,7 @@ How-To is organized by user intent, not architecture.
 - [Build a Postgres API in TypeScript](/docs/how-to/build-a-postgres-api-in-typescript)
 - [Share code between projects](/docs/how-to/share-code-between-projects)
 - [Configure your app](/docs/how-to/configure-your-app)
-- [Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo)
+- [Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo)
 
 ### Extend
 
@@ -55,7 +55,7 @@ How-To is organized by user intent, not architecture.
 - [Qualify a workload](/docs/how-to/qualify-a-workload)
 - [Gate production builds with the doctor preflight](/docs/how-to/gate-production-builds-with-doctor)
 - [Publish impacted libraries coherently](/docs/how-to/publish-impacted-libraries)
-- [Observe a change in your CI](/docs/how-to/observe-a-change-in-your-ci)
+- [Observe a change in your CI](/docs/labs/observe/observe-a-change-in-your-ci)
 
 ### Maintain
 

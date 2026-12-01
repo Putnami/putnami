@@ -84,20 +84,20 @@ describe('published documentation sources', () => {
       // edited copy. The page a listing links to is the page the copy serves.
       const assets = generateAssets();
       const owners = [
-        ...LANGUAGES.filter((target) => target.href.startsWith('/docs/languages/')).map((target) => {
-          const name = target.href.slice('/docs/languages/'.length);
+        ...LANGUAGES.filter((target) => target.href.startsWith('/docs/labs/languages/')).map((target) => {
+          const name = target.href.slice('/docs/labs/languages/'.length);
           return {
             href: target.href,
             from: `/${name}/extension/doc/01-${name}.md`,
-            to: `public/docs/11-languages/${name}.md`,
+            to: `public/docs/13-labs/04-languages/${name}.md`,
           };
         }),
         ...MONOREPO_TOOLS.map((target) => {
-          const name = target.href.slice('/docs/monorepo-tools/'.length);
+          const name = target.href.slice('/docs/labs/monorepo-tools/'.length);
           return {
             href: target.href,
             from: `/integrations/${name}/doc/01-${name}.md`,
-            to: `public/docs/12-monorepo-tools/${name}.md`,
+            to: `public/docs/13-labs/05-monorepo-tools/${name}.md`,
           };
         }),
       ];

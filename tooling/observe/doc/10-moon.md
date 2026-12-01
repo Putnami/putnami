@@ -120,7 +120,7 @@ each file may use any YAML. Only the first document of a file is read. `workspac
 
 The detector reads no report and no lockfile. Test and coverage reports land
 on the project that holds their files, and each lockfile is read by the reader
-of its language, as the [change analyses](/docs/tooling-&-workspace/observe/change-analyses) describe.
+of its language, as the [change analyses](/docs/labs/observe/change-analyses) describe.
 
 ## Diagnostics
 

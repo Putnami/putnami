@@ -357,6 +357,20 @@ function buildDocScopes(navItems: NavItem[]): NavScope[] {
     });
   }
 
+  // Labs comes last: what is not stable yet stays out of the scopes above, so
+  // the main navigation lists only supported surfaces.
+  const labs = findRoot(navItems, 'Labs');
+  if (labs) {
+    scopes.push({
+      id: 'labs',
+      name: 'Labs',
+      href: toUrlPath(labs.contentPath),
+      subtitle: 'not stable yet',
+      rootItem: labs,
+      items: itemsForScope(labs),
+    });
+  }
+
   return scopes;
 }
 

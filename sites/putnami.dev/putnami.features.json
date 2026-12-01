@@ -193,6 +193,51 @@
               "single-file-copies-carry-no-relative-link"
             ]
           }
+        },
+        {
+          "id": "home-leads-with-first-run",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["home-hero-shows-serve-and-go-to-typescript", "home-doors-link-their-own-pages"]
+          }
+        },
+        {
+          "id": "getting-started-is-one-path",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["getting-started-first-block-is-the-one-path"]
+          }
+        },
+        {
+          "id": "labs-pages-carry-their-status",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["labs-index-renders-each-catalog-status", "labs-page-banner-renders-its-catalog-status"]
+          }
+        },
+        {
+          "id": "main-navigation-lists-supported-surfaces",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["main-navigation-links-only-the-labs-index"]
+          }
+        },
+        {
+          "id": "moved-pages-redirect",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["moved-pages-answer-a-permanent-redirect"]
+          }
         }
       ]
     },

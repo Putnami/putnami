@@ -16,15 +16,15 @@ Each integration adopts the tool in one of two modes:
 
 | Tool | Modes | Reference |
 |---|---|---|
-| Bazel | Delegate | [Run a Bazel workspace with Putnami](/docs/monorepo-tools/bazel) |
-| moon | Import or delegate | [Run a moon workspace with Putnami](/docs/monorepo-tools/moon) |
-| Nx | Import or delegate | [Run a Nx repository with Putnami](/docs/monorepo-tools/nx) |
-| Pants | Delegate | [Run a Pants repository with Putnami](/docs/monorepo-tools/pants) |
-| Rush | Import or delegate | [Adopt a Rush repository](/docs/monorepo-tools/rush) |
-| Turborepo | Import or delegate | [Run a Turborepo repository with Putnami](/docs/monorepo-tools/turbo) |
+| Bazel | Delegate | [Run a Bazel workspace with Putnami](/docs/labs/monorepo-tools/bazel) |
+| moon | Import or delegate | [Run a moon workspace with Putnami](/docs/labs/monorepo-tools/moon) |
+| Nx | Import or delegate | [Run a Nx repository with Putnami](/docs/labs/monorepo-tools/nx) |
+| Pants | Delegate | [Run a Pants repository with Putnami](/docs/labs/monorepo-tools/pants) |
+| Rush | Import or delegate | [Adopt a Rush repository](/docs/labs/monorepo-tools/rush) |
+| Turborepo | Import or delegate | [Run a Turborepo repository with Putnami](/docs/labs/monorepo-tools/turbo) |
 
 Each reference is the integration's own documentation, published as written
 next to its code. To adopt a repository step by step, follow
-[Adopt Putnami on an existing monorepo](/docs/how-to/adopt-putnami-on-an-existing-monorepo).
+[Adopt Putnami on an existing monorepo](/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo).
 Every language Putnami runs, and the support status of each extension, is on
-[Languages and monorepo tools](/docs/languages).
+[Languages and monorepo tools](/docs/labs/languages).

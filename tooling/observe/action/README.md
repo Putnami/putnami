@@ -115,6 +115,6 @@ The action runs on Linux and macOS runners, such as `ubuntu-latest` and `macos-l
 
 ## Learn more
 
-[Observe a change in your CI](https://putnami.dev/docs/how-to/observe-a-change-in-your-ci) says which reports each stack writes, and [Observe](https://putnami.dev/docs/tooling-&-workspace/observe) lists every CI, repository tool, report format, lockfile and SBOM format the step reads.
+[Observe a change in your CI](https://putnami.dev/docs/labs/observe/observe-a-change-in-your-ci) says which reports each stack writes, and [Observe](https://putnami.dev/docs/labs/observe) lists every CI, repository tool, report format, lockfile and SBOM format the step reads.
 
 The source of this action lives in [Putnami/putnami](https://github.com/Putnami/putnami/tree/main/tooling/observe/action); this repository receives each release.
