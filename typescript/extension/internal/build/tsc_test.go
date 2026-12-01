@@ -455,9 +455,16 @@ func TestFoldsCaseComparesTheSwappedName(t *testing.T) {
 			t.Errorf("foldsCase(%s) = true beside a distinct eNTRY", dir)
 		}
 	}
-	// A path of no letter up to the root folds nothing.
-	if foldsCase(string(filepath.Separator)) {
-		t.Error("foldsCase(/) = true, want false")
+	// A path of no letter up to its root folds nothing. The test uses the
+	// relative path 123, so its root is "." and the test controls every name.
+	// The root "/" cannot stand here: its entries hold letters, for example
+	// Applications on macOS, and foldsCase probes them first.
+	t.Chdir(filepath.Dir(dir))
+	if err := os.MkdirAll(filepath.Join("123", "456"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if foldsCase("123") {
+		t.Error("foldsCase(123) = true, want false")
 	}
 }
 
