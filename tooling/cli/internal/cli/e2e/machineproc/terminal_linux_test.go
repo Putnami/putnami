@@ -82,6 +82,21 @@ func (term *terminal) output() string {
 	return term.out.String()
 }
 
+// drained closes the test's end of the slave once a run ended, and returns all
+// that was written to the slave, when the reader has read the master to its
+// end: a read of the master returns what the slave was given before it
+// reports the slave closed by every process that held it.
+func (term *terminal) drained(t *testing.T) string {
+	t.Helper()
+	_ = term.slave.Close()
+	select {
+	case <-term.done:
+	case <-time.After(time.Minute):
+		t.Fatalf("a process still holds the terminal a minute after the run ended; it shows:\n%s", term.output())
+	}
+	return term.output()
+}
+
 // run runs args at the terminal, as a person's command would, and returns
 // its exit code when it ends.
 func (term *terminal) run(t *testing.T, root string, args ...string) <-chan int {

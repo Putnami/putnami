@@ -879,7 +879,10 @@ terminal; one found stopped twice in a row ends the job (SIGTERM, then
 SIGCONT, then SIGKILL 5 seconds later), and the job fails with the process,
 the signal and what to do: keep the command from using the terminal, by
 redirecting its standard input from `/dev/null` and leaving the terminal's
-settings alone. That failure, error code `job-control-stopped`, is never
+settings alone. The signal is the one of the call that used the terminal, in
+whichever thread of the process made it, as a Go program may make it from any
+of its threads; when no thread is in a call on the terminal, the failure
+names both signals. That failure, error code `job-control-stopped`, is never
 recorded in the failure cache: it depends on the run's terminal.
 
 A workspace hook runs in the background of the terminal too, and is handled

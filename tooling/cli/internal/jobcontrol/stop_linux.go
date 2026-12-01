@@ -21,9 +21,11 @@ var pollInterval = time.Second
 type Stopped struct {
 	PID     int
 	Command string
-	// Signal is SIGTTOU, SIGTTIN, or both names when the call the process
-	// stopped in does not tell.
+	// Signal is SIGTTOU, SIGTTIN, or both names when no call of the process's
+	// threads on its terminal tells.
 	Signal string
+	// tty is its controlling terminal's device number, as /proc reports it.
+	tty int
 }
 
 // stopWatch is the watch of one process group.
@@ -94,7 +96,7 @@ func lookForStoppedJobs() {
 				if w.stopped[p.PID] {
 					delete(stopWatches.groups, id)
 					report, p := w.report, p
-					p.Signal = stopSignal(p.PID)
+					p.Signal = stopSignal(p.PID, p.tty)
 					reports = append(reports, func() { report(p) })
 					break
 				}
@@ -159,27 +161,66 @@ func stoppedInTheBackground() map[int][]Stopped {
 		if tty == 0 || tpgid <= 0 || tpgid == pgrp {
 			continue
 		}
-		found[pgrp] = append(found[pgrp], Stopped{PID: pid, Command: string(data[open+1 : end])})
+		found[pgrp] = append(found[pgrp], Stopped{PID: pid, Command: string(data[open+1 : end]), tty: tty})
 	}
 	return found
 }
 
-// stopSignal names the signal that stopped pid from the call it stopped in: a
-// read of the terminal is stopped by SIGTTIN, a write or a change of its
-// settings by SIGTTOU.
-func stopSignal(pid int) string {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/syscall")
+// devTTY is the device number of /dev/tty, the name through which a process
+// opens its controlling terminal, in the encoding of /proc and of stat.
+const devTTY = 5 << 8
+
+// stopSignal names the signal that stopped pid from the call that used its
+// controlling terminal, the device tty: a read of the terminal is stopped by
+// SIGTTIN, a write or a change of its settings by SIGTTOU. It reads the call
+// of every thread of pid, any of which may have used the terminal, and only a
+// call on the terminal names the signal.
+func stopSignal(pid, tty int) string {
+	dir := "/proc/" + strconv.Itoa(pid)
+	threads, err := os.ReadDir(dir + "/task")
 	if err == nil {
-		if fields := bytes.Fields(data); len(fields) > 0 {
-			switch nr, _ := strconv.Atoi(string(fields[0])); nr {
-			case syscall.SYS_READ, syscall.SYS_READV, syscall.SYS_PREAD64, syscall.SYS_PREADV:
-				return "SIGTTIN"
-			case syscall.SYS_WRITE, syscall.SYS_WRITEV, syscall.SYS_PWRITE64, syscall.SYS_PWRITEV, syscall.SYS_IOCTL:
-				return "SIGTTOU"
+		for _, thread := range threads {
+			if signal := terminalCallSignal(dir, thread.Name(), tty); signal != "" {
+				return signal
 			}
 		}
 	}
 	return "SIGTTOU or SIGTTIN"
+}
+
+// terminalCallSignal returns the signal for the call that the thread tid of
+// the process at dir is in, when the call reads, writes or sets the terminal
+// tty, and "" otherwise.
+func terminalCallSignal(dir, tid string, tty int) string {
+	data, err := os.ReadFile(dir + "/task/" + tid + "/syscall")
+	if err != nil {
+		return ""
+	}
+	// The call's number, then its arguments in hexadecimal, the descriptor
+	// first. A thread in no call reads -1, a running one "running".
+	fields := bytes.Fields(data)
+	if len(fields) < 2 {
+		return ""
+	}
+	var signal string
+	switch nr, _ := strconv.Atoi(string(fields[0])); nr {
+	case syscall.SYS_READ, syscall.SYS_READV, syscall.SYS_PREAD64, syscall.SYS_PREADV:
+		signal = "SIGTTIN"
+	case syscall.SYS_WRITE, syscall.SYS_WRITEV, syscall.SYS_PWRITE64, syscall.SYS_PWRITEV, syscall.SYS_IOCTL:
+		signal = "SIGTTOU"
+	default:
+		return ""
+	}
+	fd, err := strconv.ParseUint(string(fields[1]), 0, 32)
+	if err != nil {
+		return ""
+	}
+	var st syscall.Stat_t
+	if syscall.Stat(dir+"/fd/"+strconv.FormatUint(fd, 10), &st) != nil ||
+		st.Mode&syscall.S_IFMT != syscall.S_IFCHR || (int(st.Rdev) != tty && st.Rdev != devTTY) {
+		return ""
+	}
+	return signal
 }
 
 // EndGroup asks every process of the group id to exit, and continues

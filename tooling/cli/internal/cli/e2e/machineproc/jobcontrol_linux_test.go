@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -32,11 +33,30 @@ import (
 //     disposition, as Node and Bun do for the processes they spawn, then sets
 //     the attributes and writes "set";
 //   - read: it reads the terminal, and writes "EIO" when the read fails so.
+//
+// It uses the terminal from a thread other than its main one, as a Go
+// program may: its main goroutine stays on the main thread (init), and the
+// terminal is used from another goroutine.
 const terminalUseArg = "__terminal-use"
 
-func init() { testRoles[terminalUseArg] = useTerminal }
+func init() {
+	testRoles[terminalUseArg] = useTerminal
+	if len(os.Args) > 1 && os.Args[1] == terminalUseArg {
+		// Locked during init, the main goroutine runs on the main thread, and
+		// no other goroutine does.
+		runtime.LockOSThread()
+	}
+}
 
+// useTerminal plays the terminal-use role from a goroutine that cannot run on
+// the main thread.
 func useTerminal(args []string) int {
+	code := make(chan int)
+	go func() { code <- useTerminalFromAnotherThread(args) }()
+	return <-code
+}
+
+func useTerminalFromAnotherThread(args []string) int {
 	if len(args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: mode report")
 		return 2
@@ -187,7 +207,7 @@ func runInAWorker(t *testing.T, fixture func(*testing.T, string) string, mode st
 	case <-time.After(2 * time.Minute):
 		reportStuckRun(t, worker, root, term.output())
 	}
-	out := term.output()
+	out := term.drained(t)
 	if strings.Contains(out, "running it again") {
 		t.Fatalf("the run did not go through the worker:\n%s", out)
 	}
@@ -244,7 +264,7 @@ func runInItsOwnProcess(t *testing.T, fixture func(*testing.T, string) string, m
 		<-waited
 		t.Fatal("the run did not end")
 	}
-	return cmd.ProcessState.ExitCode(), term.output(), root
+	return cmd.ProcessState.ExitCode(), term.drained(t), root
 }
 
 // The jobs below are not interactive: each runs in a process group of its
