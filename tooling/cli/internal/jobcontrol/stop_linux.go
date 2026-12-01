@@ -6,9 +6,12 @@ import (
 	"bytes"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // pollInterval is how often the watch looks for a process that job control
@@ -164,22 +167,105 @@ func stoppedInTheBackground() map[int][]Stopped {
 	return found
 }
 
-// stopSignal names the signal that stopped pid from the call it stopped in: a
-// read of the terminal is stopped by SIGTTIN, a write or a change of its
-// settings by SIGTTOU.
+// stopSignal names the signal that stopped pid from the call one of its
+// threads stopped in: a read of its terminal is stopped by SIGTTIN, a write or
+// a change of its settings by SIGTTOU. Job control stops every thread of the
+// process, and the call that used the terminal may be any thread's: a Go or
+// Node process makes it from whichever thread runs the code at that moment,
+// so the threads are read in turn, the process's main thread first.
 func stopSignal(pid int) string {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/syscall")
-	if err == nil {
-		if fields := bytes.Fields(data); len(fields) > 0 {
-			switch nr, _ := strconv.Atoi(string(fields[0])); nr {
-			case syscall.SYS_READ, syscall.SYS_READV, syscall.SYS_PREAD64, syscall.SYS_PREADV:
-				return "SIGTTIN"
-			case syscall.SYS_WRITE, syscall.SYS_WRITEV, syscall.SYS_PWRITE64, syscall.SYS_PWRITEV, syscall.SYS_IOCTL:
-				return "SIGTTOU"
+	dir := "/proc/" + strconv.Itoa(pid)
+	terminal, ok := controllingTerminal(dir)
+	if !ok {
+		return "SIGTTOU or SIGTTIN"
+	}
+	threads := []string{strconv.Itoa(pid)}
+	if entries, err := os.ReadDir(dir + "/task"); err == nil {
+		for _, entry := range entries {
+			if entry.Name() != threads[0] {
+				threads = append(threads, entry.Name())
 			}
 		}
 	}
+	for _, tid := range threads {
+		if signal := terminalCallSignal(dir, tid, terminal); signal != "" {
+			return signal
+		}
+	}
 	return "SIGTTOU or SIGTTIN"
+}
+
+// device is a device number, split into its major and minor numbers.
+type device struct{ major, minor uint32 }
+
+// processTerminal is /dev/tty, which names the controlling terminal of the
+// process that opens it.
+var processTerminal = device{5, 0}
+
+// controllingTerminal returns the controlling terminal of the process at dir,
+// from the tty_nr of its stat.
+func controllingTerminal(dir string) (device, bool) {
+	data, err := os.ReadFile(dir + "/stat")
+	if err != nil {
+		return device{}, false
+	}
+	end := bytes.LastIndexByte(data, ')')
+	if end < 0 {
+		return device{}, false
+	}
+	// After the command: state ppid pgrp session tty_nr …
+	fields := bytes.Fields(data[end+1:])
+	if len(fields) < 5 {
+		return device{}, false
+	}
+	nr, err := strconv.ParseUint(string(fields[4]), 10, 32)
+	if err != nil || nr == 0 {
+		return device{}, false
+	}
+	// The kernel's encoding: minor bits 0-7, major bits 8-19, the rest of the
+	// minor bits 20-31.
+	return device{major: uint32(nr >> 8 & 0xfff), minor: uint32(nr&0xff | nr>>12&0xfff00)}, true
+}
+
+// terminalCallSignal returns the signal that stops the call thread tid of the
+// process at dir is in, when that call reads, writes or controls terminal,
+// the process's controlling terminal, directly or through /dev/tty, and ""
+// otherwise: another thread may be in a read or a write of a pipe, a file or
+// another terminal, which job control does not stop.
+func terminalCallSignal(dir, tid string, terminal device) string {
+	data, err := os.ReadFile(dir + "/task/" + tid + "/syscall")
+	if err != nil {
+		return ""
+	}
+	// The call's number, then its arguments in hexadecimal: the first is the
+	// file descriptor of each call below.
+	fields := bytes.Fields(data)
+	if len(fields) < 2 {
+		return ""
+	}
+	var signal string
+	switch nr, _ := strconv.Atoi(string(fields[0])); nr {
+	case syscall.SYS_READ, syscall.SYS_READV, syscall.SYS_PREAD64, syscall.SYS_PREADV:
+		signal = "SIGTTIN"
+	case syscall.SYS_WRITE, syscall.SYS_WRITEV, syscall.SYS_PWRITE64, syscall.SYS_PWRITEV, syscall.SYS_IOCTL:
+		signal = "SIGTTOU"
+	default:
+		return ""
+	}
+	fd, err := strconv.ParseUint(strings.TrimPrefix(string(fields[1]), "0x"), 16, 31)
+	if err != nil {
+		return ""
+	}
+	var st syscall.Stat_t
+	if err := syscall.Stat(dir+"/fd/"+strconv.FormatUint(fd, 10), &st); err != nil ||
+		st.Mode&syscall.S_IFMT != syscall.S_IFCHR {
+		return ""
+	}
+	used := device{major: unix.Major(st.Rdev), minor: unix.Minor(st.Rdev)}
+	if used != terminal && used != processTerminal {
+		return ""
+	}
+	return signal
 }
 
 // EndGroup asks every process of the group id to exit, and continues
