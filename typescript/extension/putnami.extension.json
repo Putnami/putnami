@@ -525,8 +525,9 @@
             "generate"
           ],
           "activation": {
-            "closureFiles": [
-              "infra/requirements.json"
+            "anyOf": [
+              { "closureFiles": ["infra/requirements.json"] },
+              { "contains": { "package.json": "\"@putnami/database\"" } }
             ]
           }
         },
@@ -565,8 +566,9 @@
             "pruneIf": "!params.infra-down"
           },
           "activation": {
-            "closureFiles": [
-              "infra/requirements.json"
+            "anyOf": [
+              { "closureFiles": ["infra/requirements.json"] },
+              { "contains": { "package.json": "\"@putnami/database\"" } }
             ]
           }
         }

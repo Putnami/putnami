@@ -171,6 +171,7 @@ tests.
 - `internal/commands/agentctx.TestLocalAgentContentMatchesCommittedRoot`
 - `internal/commands/agentctx.TestManagedAuditProposalScanUsesNativeLanguage`
 - `internal/commands/agentctx.TestRecipeDriftKeyCoversEveryInlinedFile`
+- `internal/commands/agentctx.TestTheTypeScriptRecipeIsThePageTheDatabasePackageShips`
 - `internal/commands/lifecycle.TestInitLanguagesFollowTheExtensionManifests`
 - `internal/commands/lifecycle.TestInitStartersNameTheirExtension`
 - `internal/engine.TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept`

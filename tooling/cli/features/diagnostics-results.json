@@ -52,6 +52,19 @@
         }
       },
       {
+        "id": "a-passing-test-prints-its-counts",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-text-output-prints-the-test-counts-of-a-passing-run"
+          ]
+        }
+      },
+      {
         "id": "doctor-gate",
         "stage": "coded",
         "evidenceKinds": [

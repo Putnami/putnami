@@ -8,7 +8,26 @@ import { ensureGeneratedForTest } from './test-generate';
  * Options for creating a test application.
  */
 export interface TestAppOptions {
-  /** Plugins to add to the application (an `http({ port: 0 })` is always included) */
+  /**
+   * The application the project composes, such as the `app` that
+   * `src/main.ts` exports, or the application itself. The test builds and
+   * starts it, so it proves what the application does at start (its
+   * migrations apply, its plugins load). Its `http()` servers bind an
+   * ephemeral port in place of the one they read; an application without one
+   * gets an `http({ port: 0 })`.
+   *
+   * @example
+   * ```typescript
+   * import { app } from '../src/main';
+   *
+   * const testApp = await createTestApp({ app });
+   * ```
+   */
+  app?: Application | (() => Application);
+  /**
+   * Plugins to add to the application: to the one `app` gives, else to a new
+   * one that always includes an `http({ port: 0 })`.
+   */
   plugins?: (Plugin | Module)[];
   /**
    * Optional callback to configure the Application instance before load/start.
@@ -71,7 +90,7 @@ export interface TestApp {
  * ```
  */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
-  const app = application().use(http({ port: 0 }));
+  const app = composeTestApplication(options.app);
 
   for (const plugin of options.plugins ?? []) {
     app.use(plugin);
@@ -99,4 +118,26 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     fetch: (path: string, init?: RequestInit) => globalThis.fetch(`${baseUrl}${path}`, init),
     stop: () => app.stop(),
   };
+}
+
+/**
+ * The application a test starts: the one the project composes, its servers
+ * moved to an ephemeral port, else a new one with an `http({ port: 0 })`.
+ */
+function composeTestApplication(given: TestAppOptions['app']): Application {
+  if (given === undefined) {
+    return application().use(http({ port: 0 }));
+  }
+  const app = typeof given === 'function' ? given() : given;
+  const servers = app
+    .collectPlugins()
+    .map(({ plugin }) => plugin)
+    .filter((plugin): plugin is HttpPlugin => plugin instanceof HttpPlugin);
+  if (servers.length === 0) {
+    app.use(http({ port: 0 }));
+  }
+  for (const server of servers) {
+    server.bindEphemeralPort();
+  }
+  return app;
 }

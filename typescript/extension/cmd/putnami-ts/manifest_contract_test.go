@@ -963,13 +963,18 @@ func TestTestEnvironmentIsGatedAndKeyedOnTheDependencyClosure(t *testing.T) {
 		if step.Activation == nil {
 			t.Fatalf("step %q lost its activation gate", step.ID)
 		}
-		if len(step.Activation.Files) != 0 {
-			t.Errorf("step %q gates on its OWN files %v; a transitive-only requirement would lose provisioning",
-				step.ID, step.Activation.Files)
+		// The closure alternative of the gate: the other one, the database
+		// package, is TestTestEnvironmentFollowsTheGeneratedDeclaration's.
+		closure := testEnvClosureGate(step.Activation)
+		if closure == nil {
+			t.Fatalf("step %q has no closureFiles alternative", step.ID)
 		}
-		if len(step.Activation.ClosureFiles) != 1 || step.Activation.ClosureFiles[0] != manifestPath {
+		if len(closure.Files) != 0 || len(step.Activation.Files) != 0 {
+			t.Errorf("step %q gates on its OWN files; a transitive-only requirement would lose provisioning", step.ID)
+		}
+		if len(closure.ClosureFiles) != 1 || closure.ClosureFiles[0] != manifestPath {
 			t.Errorf("step %q closureFiles = %v, want [%s] — the set the runtime reads",
-				step.ID, step.Activation.ClosureFiles, manifestPath)
+				step.ID, closure.ClosureFiles, manifestPath)
 		}
 		if step.Task == "test-env-down" {
 			if step.Finalizes == nil {

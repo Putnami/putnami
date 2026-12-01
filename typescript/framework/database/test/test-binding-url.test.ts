@@ -122,6 +122,20 @@ describe('a test binding from DATABASE_URL', () => {
     },
   );
 
+  it('under the CLI, a project that declares its database is told the run provisioned no server, not to declare it', async () => {
+    const projectRoot = await project([], {
+      protocolVersion: 2,
+      databases: [{ name: 'default', engine: 'postgres', schemas: ['public'] }],
+    });
+    process.env['PUTNAMI_PROJECT_ROOT'] = projectRoot;
+    const failure = await provision({ sources: [], projectRoot }).then(
+      () => undefined,
+      (error: Error) => error,
+    );
+    expect(failure?.message).toContain('infra/requirements.json declares default, but this run provisioned no server');
+    expect(failure?.message).not.toContain('declare the database in infra/requirements.json');
+  });
+
   specTest(
     'the binding isolates and migrates the datasources the project declares',
     { ...SPEC, check: 'a-database-url-test-binding-isolates-and-migrates-the-declared-datasources' },

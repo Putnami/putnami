@@ -1067,6 +1067,18 @@ export class HttpPlugin implements Plugin {
     return this.server;
   }
 
+  /**
+   * Make the next `start()` bind an ephemeral port, whatever port the options,
+   * `PORT` or the config name. `createTestApp({ app })` calls it on the servers
+   * of the application a project composes, so its test never collides with a
+   * running server.
+   *
+   * @internal
+   */
+  bindEphemeralPort(): void {
+    this.options = { ...this.options, port: 0 };
+  }
+
   /** Whether this server derives HEAD responses from framework GET routes. */
   servesImplicitHead(): boolean {
     return this.resolveHttpMethodsConfig().head;

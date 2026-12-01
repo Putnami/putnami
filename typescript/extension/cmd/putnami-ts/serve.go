@@ -3,8 +3,10 @@ package main
 import (
 	"path/filepath"
 	goruntime "runtime"
+	"strings"
 
 	pctx "go.putnami.dev/sdk/extension/context"
+	"go.putnami.dev/sdk/extension/dbtestenv"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/typescript/extension/internal/errs"
 	"go.putnami.dev/typescript/extension/internal/project"
@@ -29,6 +31,8 @@ func runServe(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 		InspectBrk:  ctx.Params.Bool("inspect-brk", false, "inspectBrk"),
 		Debug:       ctx.Params.Bool("debug", false),
 	}
+
+	params.DatabaseBindings = serveDatabase(ctx, emit)
 
 	runtime, err := workloadRuntime(ctx)
 	if err != nil {
@@ -134,3 +138,25 @@ func runNodeServe(ctx *pctx.Context, emit *jsonl.Emitter, bunBin, projectPath st
 	emit.PhaseEnd("serve", "failed")
 	return "FAILED", nil, nil
 }
+
+// serveDatabase starts, or reuses, the development database of a project that
+// declares one, on its own server labeled for serve (never the test
+// server), and returns the runtime binding the served process reads. It names
+// the datasources and their databases, never the connection.
+func serveDatabase(ctx *pctx.Context, emit *jsonl.Emitter) string {
+	result := serveBindingFunc(ctx, dbtestenv.NewServeProvisioner())
+	for _, d := range result.Diagnostics {
+		emit.Warn("serve database: " + d.Message)
+	}
+	if result.Binding == "" {
+		if result.Skipped != "" && result.Skipped != "the project declares no database" {
+			emit.Log("info", "serve database: none started: "+result.Skipped)
+		}
+		return ""
+	}
+	emit.Log("info", "serve database: "+strings.Join(result.Databases, ", ")+" on the serve development server; DATABASE_URL or DATABASE_BINDINGS in the environment keeps your own server")
+	return result.Binding
+}
+
+// serveBindingFunc is dbtestenv.ServeBinding; tests replace it.
+var serveBindingFunc = dbtestenv.ServeBinding

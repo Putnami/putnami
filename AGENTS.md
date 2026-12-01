@@ -1,11 +1,11 @@
 # AGENTS.md
 
-<!-- putnami:guidance v2 begin sha256:28272d8a5c7b07a9c0a3a0a61a7ff74d0c9a1ec6b0bac6386705e715bf058a1f -->
+<!-- putnami:guidance v2 begin sha256:cb84449a437c085a4d66c71fe8082e07f08e760973e747991a6aa1df937c65f2 -->
 This is a Putnami workspace.
 - Build, test, lint, install, add dependencies, and generate with `./putnamiw` when present, otherwise `putnami`. Never call npm, bun, go, pip, or cargo directly for those.
 - While iterating, select the projects you changed with `--projects <a>,<b>`; unlike `--impacted`, it skips every project that depends on them. Before declaring work complete, run `putnami lint,test,build,validate --impacted --enforce-coverage` once, when feasible.
 - Discover code through the CLI, then grep: `putnami projects list|describe|owner|deps|why` for the project graph, `putnami context map|pack` to orient on the workspace or a project, and `putnami <verb> --impacted --dry-run` for what a change affects. Use grep for literal text.
-- To build an HTTP API with Postgres, follow https://putnami.dev/docs/how-to/build-a-postgres-api-in-go (Go) or https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript (TypeScript): the template, the framework docs, the database, migrations, tests and the Docker image.
+- To build an HTTP API with Postgres, follow https://putnami.dev/docs/how-to/build-a-postgres-api-in-go (Go) or `node_modules/@putnami/database/doc/build-a-postgres-api.md` (TypeScript, published at https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript): the template, the framework docs, the database, migrations, tests and the Docker image.
 - Framework reference: `node_modules/@putnami/<package>/AI.md` for each `@putnami/*` package (`putnami context pack --project <p>` lists a project's, with token estimates); the Go framework modules ship an `AI.md` at their root, in the Go module cache. https://putnami.dev/llms.txt indexes the docs, each page as Markdown.
 - Before a common task (an endpoint, a table, a page, a migration, a client), read `.agents/skills/build/references/recipes.md`: each recipe names its primitives and shows its code.
 - Skills and agents that an extension's agent content installs under `.agents/`, `.claude/` and `.codex/` are managed by Putnami. To customize one, copy it under another name; edited managed files are preserved and reported, never overwritten.

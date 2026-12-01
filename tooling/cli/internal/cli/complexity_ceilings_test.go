@@ -162,7 +162,7 @@ var complexityCeilings = []complexityCeiling{
 		unit:   "output",
 		prefix: "internal/output/",
 		files:  31,
-		funcs:  284,
+		funcs:  286,
 		why: "internal/output: the renderers. One machine renderer (machine_v2.go, with the shared " +
 			"sanitizer and recorder of machine_stream.go) projects the canonical reduction for " +
 			"both --output=json and --output=jsonl. Everything else is human-facing (live, text, " +

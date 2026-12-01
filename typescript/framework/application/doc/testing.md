@@ -30,7 +30,8 @@ await stop();
 
 | Option | Type | Description |
 |---|---|---|
-| `plugins` | `(Plugin \| Module)[]` | Plugins to register (an `http({ port: 0 })` is always included) |
+| `app` | `Application \| (() => Application)` | The application the project composes, such as the `app` of `src/main.ts`. Its `http()` servers bind an ephemeral port; one without a server gets an `http({ port: 0 })` |
+| `plugins` | `(Plugin \| Module)[]` | Plugins to register: on `app` when given, else on a new application that always includes an `http({ port: 0 })` |
 | `configure` | `(app: Application) => void` | Callback to configure the app before start (register providers, routes, etc.) |
 | `generate` | `boolean` | Run the generate step before the build when a plugin reads a missing or stale generated output. Default: `true`. See [Tests without the CLI](#tests-without-the-cli) |
 
@@ -42,6 +43,21 @@ await stop();
 | `baseUrl` | `string` | Resolved base URL (e.g. `http://localhost:54321`) |
 | `fetch` | `(path, init?) => Promise<Response>` | `fetch` pre-bound to `baseUrl` |
 | `stop` | `() => Promise<void>` | Stop the application and release resources |
+
+### Test the application the project composes
+
+Pass the `app` that `src/main.ts` exports to test what the application does at
+start: its datasources open, its migrations apply, its plugins load, as in
+production. A test that composes its own plugins proves none of that.
+
+```typescript nocheck
+import { createTestApp } from '@putnami/application/testing';
+import { app } from '../src/main';
+
+const testApp = await createTestApp({ app });
+const res = await testApp.fetch('/');
+await testApp.stop();
+```
 
 ### Example with DI and routes
 

@@ -81,6 +81,30 @@
           }
         },
         {
+          "id": "test-app-runs-the-project-application",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-app-option-starts-the-composed-application-on-an-ephemeral-port",
+              "the-app-option-adds-the-given-plugins"
+            ]
+          }
+        },
+        {
+          "id": "bun-only-generate-declares-infra",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "putnami-generate-writes-the-infra-requirements-putnami-build-writes",
+              "putnami-generate-removes-a-declaration-no-hook-asks-for"
+            ]
+          }
+        },
+        {
           "id": "build-runner",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

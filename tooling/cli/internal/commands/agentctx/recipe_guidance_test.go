@@ -1,7 +1,9 @@
 package agentctx
 
 import (
+	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +18,7 @@ func TestRecipeLineNamesTheRecipeOfEachLoadedLanguage(t *testing.T) {
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-service-recipe", "the-guidance-links-the-recipe-of-each-loaded-language")
 	goURL := "https://putnami.dev/docs/how-to/build-a-postgres-api-in-go"
 	tsURL := "https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript"
+	tsLink := "`node_modules/@putnami/database/doc/build-a-postgres-api.md` (TypeScript, published at " + tsURL + ")"
 	cases := []struct {
 		name   string
 		loaded map[string]bool
@@ -24,8 +27,8 @@ func TestRecipeLineNamesTheRecipeOfEachLoadedLanguage(t *testing.T) {
 	}{
 		{name: "neither", loaded: map[string]bool{"@putnami/rust": true}},
 		{name: "go", loaded: map[string]bool{"@putnami/go": true}, want: []string{goURL + " (Go)"}, absent: []string{tsURL}},
-		{name: "typescript", loaded: map[string]bool{"@putnami/typescript": true}, want: []string{tsURL + " (TypeScript)"}, absent: []string{goURL}},
-		{name: "both", loaded: map[string]bool{"@putnami/go": true, "@putnami/typescript": true}, want: []string{goURL + " (Go) or " + tsURL + " (TypeScript)"}},
+		{name: "typescript", loaded: map[string]bool{"@putnami/typescript": true}, want: []string{tsLink}, absent: []string{goURL}},
+		{name: "both", loaded: map[string]bool{"@putnami/go": true, "@putnami/typescript": true}, want: []string{goURL + " (Go) or " + tsLink}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,7 +99,8 @@ func writeRecipeWorkspace(t *testing.T, dir, name string) {
 }
 
 // Each recipe the line names is a page of this repository's documentation,
-// which the documentation examples of the language check.
+// which the documentation examples of the language check: a how-to page of the
+// site, or a page the site's generate assets copy to that place.
 func TestEveryLinkedRecipeIsAPublishedPage(t *testing.T) {
 	repotest.Require(t)
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-service-recipe", "every-linked-recipe-is-a-published-page")
@@ -106,17 +110,86 @@ func TestEveryLinkedRecipeIsAPublishedPage(t *testing.T) {
 		if !ok {
 			t.Fatalf("recipe %s is not a how-to page: %s", recipe.language, recipe.url)
 		}
-		matches, err := filepath.Glob(filepath.Join(root, "sites", "putnami.dev", "doc", "03-how-to", "*-"+slug+".md"))
-		if err != nil {
-			t.Fatal(err)
+		pages := publishedHowTos(t, root, slug)
+		if len(pages) != 1 {
+			t.Fatalf("recipe %s links %s, which %d how-to pages publish (%v); want exactly one", recipe.language, recipe.url, len(pages), pages)
 		}
-		if len(matches) != 1 {
-			t.Fatalf("recipe %s links %s, which %d how-to pages publish; want exactly one", recipe.language, recipe.url, len(matches))
-		}
-		if !strings.Contains(filepath.Base(matches[0]), "-"+slug+".md") || strings.TrimLeft(strings.SplitN(filepath.Base(matches[0]), "-", 2)[0], "0123456789") != "" {
-			t.Fatalf("page %s does not publish at %s", matches[0], recipe.url)
+		if _, err := os.Stat(filepath.Join(root, pages[0])); err != nil {
+			t.Fatalf("recipe %s publishes %s, which does not exist: %v", recipe.language, pages[0], err)
 		}
 	}
+}
+
+// The TypeScript recipe names the copy @putnami/database ships, and that copy
+// is the very file the site publishes, so the two never drift.
+func TestTheTypeScriptRecipeIsThePageTheDatabasePackageShips(t *testing.T) {
+	repotest.Require(t)
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-service-recipe", "the-typescript-recipe-is-the-page-the-database-package-ships")
+	root := repositoryRootForAIContext(t)
+	for _, recipe := range serviceRecipes {
+		if recipe.extension != "@putnami/typescript" {
+			continue
+		}
+		source, ok := strings.CutPrefix(recipe.local, "node_modules/@putnami/database/")
+		if !ok {
+			t.Fatalf("the TypeScript recipe names %q, not a page of @putnami/database", recipe.local)
+		}
+		shipped := filepath.ToSlash(filepath.Join("typescript", "framework", "database", source))
+		slug := strings.TrimPrefix(recipe.url, "https://putnami.dev/docs/how-to/")
+		if pages := publishedHowTos(t, root, slug); len(pages) != 1 || pages[0] != shipped {
+			t.Fatalf("the site publishes %v at %s, want the shipped page %s", pages, recipe.url, shipped)
+		}
+		if line := recipeLine(map[string]bool{"@putnami/typescript": true}); !strings.Contains(line, "`"+recipe.local+"`") {
+			t.Fatalf("recipeLine = %q, want it to name %s", line, recipe.local)
+		}
+		return
+	}
+	t.Fatal("no TypeScript recipe")
+}
+
+// publishedHowTos returns the repository-relative files the site publishes at
+// /docs/how-to/<slug>: the numbered pages of its how-to folder, and the files
+// its generate assets copy to a numbered page of that folder.
+func publishedHowTos(t *testing.T, root, slug string) []string {
+	t.Helper()
+	numbered := func(name string) bool {
+		prefix, rest, ok := strings.Cut(name, "-")
+		return ok && rest == slug+".md" && prefix != "" && strings.Trim(prefix, "0123456789") == ""
+	}
+	var pages []string
+	entries, err := os.ReadDir(filepath.Join(root, "sites", "putnami.dev", "doc", "03-how-to"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if numbered(entry.Name()) {
+			pages = append(pages, "sites/putnami.dev/doc/03-how-to/"+entry.Name())
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(root, "sites", "putnami.dev", "putnami.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var site struct {
+		Options struct {
+			Generate struct {
+				Assets []struct {
+					From string `json:"from"`
+					To   string `json:"to"`
+				} `json:"assets"`
+			} `json:"generate"`
+		} `json:"options"`
+	}
+	if err := json.Unmarshal(data, &site); err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range site.Options.Generate.Assets {
+		dir, name := path.Split(asset.To)
+		if dir == "public/docs/03-how-to/" && numbered(name) {
+			pages = append(pages, strings.TrimPrefix(asset.From, "/"))
+		}
+	}
+	return pages
 }
 
 // The reference line names the framework reference of each loaded language and

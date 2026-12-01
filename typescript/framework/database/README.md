@@ -26,7 +26,7 @@ putnami deps add @putnami/database
 
 ## Quick Start
 
-[Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) declares a table, its repository and its migration,
+[Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md) declares a table, its repository and its migration,
 and enables the SQL plugin. The connection options, Cloud SQL included, are in
 [Connections](./doc/connections.md).
 
@@ -34,7 +34,7 @@ and enables the SQL plugin. The connection options, Cloud SQL included, are in
 
 Comprehensive documentation is available in the [`doc/`](./doc/) directory:
 
-- **[Quick Start Patterns](./doc/quick-start.md)** - Patterns and fixes that follow [Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript)
+- **[Quick Start Patterns](./doc/quick-start.md)** - Patterns and fixes that follow [Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md)
 - **[Table Definitions](./doc/entities.md)** - Define database tables with the fluent schema API
 - **[Repository Pattern](./doc/repository.md)** - Type-safe database operations
 - **[Migrations](./doc/migrations.md)** - Schema versioning and management
@@ -98,7 +98,7 @@ class UserRepository extends Repository<typeof UsersTable> {
 ### Migrations
 
 Define schema changes as migrations; a plugin contributes them with
-`sqlSourceInline`, as [Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) shows, and the table definition stays free of SQL:
+`sqlSourceInline`, as [Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md) shows, and the table definition stays free of SQL:
 
 ```typescript
 const CreateUsersTable = {

@@ -1,7 +1,9 @@
 package output
 
 import (
+	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -136,7 +138,7 @@ func (r *TextRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResul
 	// rather than as the "cached" its provenance alone would say.
 	if outcome := result.Outcome(); result.Status != "failed" &&
 		(outcome == jobs.JobOutcomeCached || outcome == jobs.JobOutcomeCoalesced) {
-		iox.Fprintf(r.errOut, "  %s %s\n", label, statusIcon(outcome))
+		iox.Fprintf(r.errOut, "  %s %s%s\n", label, statusIcon(outcome), passingTestSuffix(result))
 		return
 	}
 
@@ -147,9 +149,17 @@ func (r *TextRenderer) JobComplete(job *jobs.ScheduledJob, result *jobs.JobResul
 		iox.Fprintf(r.errOut, "  %s %s  %s%s%s\n", label, icon, dur, reusedFailureSuffix(result), replayedFailureSuffix(result))
 		r.renderFailureDetails(result)
 	} else {
-		// In multi-job mode or debug, always show completed jobs for visibility
-		if r.multiJob || r.cfg.Debug {
-			iox.Fprintf(r.errOut, "  %s %s  %s\n", label, icon, dur)
+		// In multi-job mode or debug, always show completed jobs for visibility.
+		// A passing test step always shows, with its counts: an agent reads them
+		// here instead of running again for a structured report.
+		// Debug prints the summary events below the line; the suffix would
+		// repeat one, so it keeps only the counts of a step that has none.
+		suffix := passingTestSuffix(result)
+		if r.cfg.Debug && hasSummaryEvent(result) {
+			suffix = ""
+		}
+		if r.multiJob || r.cfg.Debug || suffix != "" {
+			iox.Fprintf(r.errOut, "  %s %s  %s%s\n", label, icon, dur, suffix)
 		}
 		if r.cfg.Debug {
 			for _, ev := range result.Events {
@@ -234,4 +244,45 @@ func (r *TextRenderer) renderFailureDetails(result *jobs.JobResult) {
 	if result.ReplayedFailure != nil {
 		iox.Fprintf(r.errOut, "    %s\n", replayedFailureHint)
 	}
+}
+
+// hasSummaryEvent reports whether the step emitted a summary event.
+func hasSummaryEvent(result *jobs.JobResult) bool {
+	for _, ev := range result.Events {
+		if msg, _ := ev.Data["message"].(string); ev.Type == jobs.EventTypeSummary && msg != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// passingTestSuffix is the detail a test step that did not fail prints on its
+// line: the summary its task gave, such as "3/3 passed, database default
+// (postgres)", else the counts its result carries, in the same vocabulary.
+// A step whose result carries no test counts prints nothing.
+func passingTestSuffix(result *jobs.JobResult) string {
+	summary, _, _, err := runtimeproto.ExtractResultPayloads(result.Data)
+	if err != nil || summary == nil || summary.Total == 0 {
+		return ""
+	}
+	message := ""
+	for _, ev := range result.Events {
+		if ev.Type != jobs.EventTypeSummary {
+			continue
+		}
+		if msg, _ := ev.Data["message"].(string); msg != "" {
+			message = msg
+		}
+	}
+	if message == "" {
+		parts := []string{fmt.Sprintf("%d/%d passed", summary.Passed, summary.Total)}
+		if summary.Failed > 0 {
+			parts = append(parts, fmt.Sprintf("%d failed", summary.Failed))
+		}
+		if summary.Skipped > 0 {
+			parts = append(parts, fmt.Sprintf("%d skipped", summary.Skipped))
+		}
+		message = strings.Join(parts, ", ")
+	}
+	return "  " + message
 }

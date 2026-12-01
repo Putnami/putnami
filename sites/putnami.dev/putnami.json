@@ -45,6 +45,10 @@
           "to": "public/docs"
         },
         {
+          "from": "/typescript/framework/database/doc/build-a-postgres-api.md",
+          "to": "public/docs/03-how-to/22-build-a-postgres-api-in-typescript.md"
+        },
+        {
           "from": "/tooling/doc",
           "to": "public/docs/08-tooling-&-workspace"
         },

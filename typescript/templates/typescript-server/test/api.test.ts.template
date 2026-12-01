@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { api } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
+import { app } from '../src/main';
 
 describe('<%= projectName %>', () => {
   let testApp: TestApp;
 
   beforeAll(async () => {
-    testApp = await createTestApp({ plugins: [api({ scanPath: 'src/api' })] });
+    // The application src/main.ts composes, on an ephemeral port: a database
+    // it declares is migrated before the first request, as in production.
+    testApp = await createTestApp({ app });
   });
 
   afterAll(async () => {

@@ -136,11 +136,32 @@ The serve command sets:
 | `NODE_ENV` | `development` | Only if not already set and not in production mode |
 | `PORT` | Resolved port | Always |
 | `LOG_LEVEL` | `debug` | Only when `--debug` is set |
+| `DATABASE_BINDINGS` | The development database binding | Only when the project declares a database; see below |
 
 **Production mode** is detected when `NODE_ENV=production` or `ENV=production`. In production mode:
 - Debugger flags are ignored
 - Bun runs with `--no-install --smol` for smaller memory footprint
 - `NODE_ENV` is not overridden
+
+### Development database
+
+When the project's dependency closure declares a database in
+`infra/requirements.json`, serve starts, or reuses, a Postgres container of its
+own, labelled for serve and apart from the server `putnami test` uses. Its data
+lives in a named Docker volume, so it survives a serve restart and a Docker
+restart. A CLI release that moves its Postgres image starts a new, empty server:
+the previous container and its volume stay until you remove them, with
+`docker ps -a --filter label=putnami.serve.workspace` and
+`docker volume ls --filter label=putnami.serve.workspace` to find them. Serve makes one database per declared datasource,
+named after the project, the datasource and a digest of the workspace root, and
+hands every datasource to the service through `DATABASE_BINDINGS`, which the
+runtime reads before `DATABASE_URL` and the `conf/` files. The log names each
+datasource and its database, never the connection.
+
+Serve starts none on CI, without Docker, in production mode, under `putnami
+compose` or `putnami qualify` (which hand each member its own database), or when
+`DATABASE_BINDINGS` or `DATABASE_URL` is set: set `DATABASE_URL` to keep your own
+server, including one a `conf/` file names.
 
 ### Log Forwarding
 

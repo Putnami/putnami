@@ -2,11 +2,11 @@
 
 You will build an HTTP API in TypeScript that stores items in Postgres, test it against a real database, and run it as a Docker image.
 
-Steps 2 to 5 are the persistence quick start of `@putnami/database`: a table, its repository, its migration, the SQL plugin and the routes that use them.
+Steps 2 to 5 are the persistence quick start of `@putnami/database`: a table, its repository, its migration, the SQL plugin and the routes that use them. This page ships in the package, at `node_modules/@putnami/database/doc/build-a-postgres-api.md`, and putnami.dev publishes it.
 
 ## Where the docs are
 
-- On putnami.dev: [API](/docs/frameworks/typescript/api), [Persistence](/docs/frameworks/typescript/persistence), [Testing](/docs/frameworks/typescript/testing), [Configuration](/docs/frameworks/typescript/configuration) and [Publish & Docker](/docs/frameworks/typescript/extension/publish-and-docker).
+- On putnami.dev: [API](https://putnami.dev/docs/frameworks/typescript/api), [Persistence](https://putnami.dev/docs/frameworks/typescript/persistence), [Testing](https://putnami.dev/docs/frameworks/typescript/testing), [Configuration](https://putnami.dev/docs/frameworks/typescript/configuration) and [Publish & Docker](https://putnami.dev/docs/frameworks/typescript/extension/publish-and-docker).
 - On your machine: every `@putnami/*` package ships its API reference as `AI.md`, with its `doc/` folder, in `node_modules`, such as `node_modules/@putnami/database/AI.md`.
 
 ## Steps
@@ -79,7 +79,7 @@ export const app = () =>
   application().use(http()).use(logger()).use(sql({ autoApply: true })).use(itemsMigrations).use(api());
 ```
 
-The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. `putnami serve api` starts no database: run a Postgres server and point `DATABASE_URL` at it.
+The service reads its connection from `DATABASE_URL`, or from `database.default.url` in a `conf/` file such as `api/conf/.env.local.yaml`. A binding that a deploy target or `provision()` injects wins over both. Add `?sslmode=disable` for a server without TLS other than `localhost`. Once `infra/requirements.json` declares the database (step 6), `putnami serve api` starts a development Postgres in Docker, apart from the one tests use, keeps its data in a Docker volume and hands the service its connection, ahead of `DATABASE_URL` and `conf/`. To use your own server, or without Docker, run a Postgres server and set `DATABASE_URL` in the environment.
 
 ### 5) Add the routes
 
@@ -101,8 +101,7 @@ export default endpoint()
 Create `api/src/api/items/[id]/get.ts`:
 
 ```ts
-import { endpoint, Uuid } from '@putnami/application';
-import { NotFoundException } from '@putnami/runtime';
+import { endpoint, NotFoundException, Uuid } from '@putnami/application';
 import { ItemRepository } from '../../../db/items';
 
 export default endpoint()
@@ -133,24 +132,24 @@ export default endpoint()
 putnami build --projects api
 ```
 
-The build writes `api/infra/requirements.json`, which says the service needs a Postgres database, and the migration bundle under `api/.gen/migration-bundle/`. Commit `infra/requirements.json`: `putnami test` reads it to give the tests a database. Build again after you add or change a migration.
+The build writes `api/infra/requirements.json`, which says the service needs a Postgres database, and the migration bundle under `api/.gen/migration-bundle/`. Commit `infra/requirements.json`: `putnami test` reads it to give the tests a database. `putnami test` and `bun run putnami-generate` write both too, so the first test run already gets its database. Build again after you add or change a migration.
 
 ### 7) Test against Postgres
 
-`putnami test` starts a throwaway Postgres, in Docker or from a local install. `provision()` creates an isolated database for the suite and applies the migrations the build bundled, so the application starts with `sql()`, without `autoApply`. Create `api/test/items.test.ts`:
+`putnami test` starts a throwaway Postgres, in Docker or from a local install. `provision()` creates an isolated database for the suite and applies the migrations the build bundled. `createTestApp({ app })` then starts the application of `src/main.ts` on an ephemeral port, as in production: its `autoApply` finds the migrations applied. Create `api/test/items.test.ts`:
 
 ```ts
 import { afterAll, beforeAll, expect, it } from 'bun:test';
-import { api } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
-import { provision, sql } from '@putnami/database';
+import { provision } from '@putnami/database';
+import { app } from '../src/main';
 
 let db: Awaited<ReturnType<typeof provision>>;
 let testApp: TestApp;
 
 beforeAll(async () => {
   db = await provision();
-  testApp = await createTestApp({ plugins: [sql(), api({ scanPath: 'src/api' })] });
+  testApp = await createTestApp({ app });
 });
 
 afterAll(async () => {
@@ -177,7 +176,9 @@ it('creates, reads and deletes an item', async () => {
 putnami test --projects api
 ```
 
-Without the CLI, point `DATABASE_URL` at a Postgres server whose role may create databases: `provision()` builds its binding from it, with the datasources the project declares, when no test binding is set. `bun run putnami-generate` writes the migration bundle the build writes.
+A passing run prints its counts and the database the suite used, such as `api test~test done  1.2s  1/1 passed, database default (postgres)`.
+
+Without the CLI, point `DATABASE_URL` at a Postgres server whose role may create databases: `provision()` builds its binding from it, with the datasources the project declares, when no test binding is set. `bun run putnami-generate` writes the migration bundle and the `infra/requirements.json` the build writes.
 
 ```bash
 cd api && bun run putnami-generate && DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bun test

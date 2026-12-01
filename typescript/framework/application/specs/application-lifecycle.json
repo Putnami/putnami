@@ -134,6 +134,14 @@
         "A scheduler stamp whose capability packages all carry sourceBindingUnavailable with an empty sourceBinding and a sourceRoot makes no source claim: build() emits the capability manifest bytes it emits for a bound stamp, writes no feature evidence, and removes stale scratch evidence.",
         "A marked package that carries a binding, a mix of marked and bound packages, an unmarked package without a valid binding, and a package without sourceRoot are refused, with the wording the Go producer uses."
       ]
+    },
+    {
+      "id": "test-app-runs-the-project-application",
+      "text": "createTestApp({ app }) builds and starts the application the project composes, the app() of src/main.ts, on an ephemeral port in place of the port its http() plugin reads, so a test proves what the application does at start, such as applying its migrations; plugins given beside it are added to it."
+    },
+    {
+      "id": "bun-only-generate-declares-infra",
+      "text": "putnami-generate merges the infra fragments the hooks wrote under .gen/infra into the committed infra/requirements.json in the bytes putnami build writes, and removes the file when no fragment declares a resource, so a project generated with Bun alone declares its database."
     }
   ],
   "decisions": [

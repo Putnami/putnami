@@ -14,6 +14,7 @@
 import { resolve } from 'node:path';
 import {
   type GenerateMode,
+  type GenerateResult,
   generate,
   type HookLogEvent,
   type RunHooksResult,
@@ -158,6 +159,12 @@ async function main(): Promise<number> {
     if (jsonl) await writeStdout(`${event('error', 'error', message)}\n`);
     else process.stderr.write(`putnami-generate: ${message}\n`);
     return 1;
+  }
+
+  // The infra merge reports what it skipped, as the CLI's generate step does.
+  for (const warning of (result as GenerateResult).infraWarnings ?? []) {
+    if (jsonl) await writeStdout(`${event('log', 'warn', `infra requirements: ${warning}`)}\n`);
+    else process.stderr.write(`putnami-generate: infra requirements: ${warning}\n`);
   }
 
   const durationMs = Date.now() - started;

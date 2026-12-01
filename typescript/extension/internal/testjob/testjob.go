@@ -3,10 +3,12 @@
 package testjob
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -182,6 +184,50 @@ func buildTestEnv(params TestParams) map[string]string {
 		env[envDatabaseTestBindings] = binding
 	}
 	return toolchain.BunEnv(env)
+}
+
+// EffectiveDatabaseBinding is the binding the `bun test` subprocess receives,
+// by buildTestEnv's precedence: an externally set DATABASE_TEST_BINDINGS, else
+// the one this run provisioned. It is a CREDENTIAL: callers read names from it
+// with DescribeDatabases and never print it.
+func EffectiveDatabaseBinding(params TestParams) string {
+	if raw := strings.TrimSpace(os.Getenv(envDatabaseTestBindings)); raw != "" {
+		return raw
+	}
+	return strings.TrimSpace(params.DatabaseBinding)
+}
+
+// DescribeDatabases names the databases a test binding hands the suite, by
+// datasource name and engine, sorted: "database default (postgres)". It reads
+// no connection member, so the result never carries a credential. A binding
+// that names none, or does not parse, describes nothing.
+func DescribeDatabases(binding string) string {
+	var doc struct {
+		Databases map[string]struct {
+			Engine string `json:"engine"`
+		} `json:"databases"`
+	}
+	if strings.TrimSpace(binding) == "" || json.Unmarshal([]byte(binding), &doc) != nil || len(doc.Databases) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(doc.Databases))
+	for name := range doc.Databases {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		engine := doc.Databases[name].Engine
+		if engine == "" {
+			engine = "postgres"
+		}
+		parts = append(parts, fmt.Sprintf("%s (%s)", name, engine))
+	}
+	noun := "database"
+	if len(parts) > 1 {
+		noun = "databases"
+	}
+	return noun + " " + strings.Join(parts, ", ")
 }
 
 // RunTests executes bun test and returns raw output.

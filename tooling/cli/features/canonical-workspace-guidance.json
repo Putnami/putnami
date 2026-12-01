@@ -76,7 +76,8 @@
           "kind": "acceptance",
           "checks": [
             "the-guidance-links-the-recipe-of-each-loaded-language",
-            "every-linked-recipe-is-a-published-page"
+            "every-linked-recipe-is-a-published-page",
+            "the-typescript-recipe-is-the-page-the-database-package-ships"
           ]
         }
       },

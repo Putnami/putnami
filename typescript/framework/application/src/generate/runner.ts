@@ -7,7 +7,8 @@
  * extension of the CLI runs its hooks through this module (`--hooks-only`), so
  * the two paths share one hook loop. Standalone, the runner also prepares
  * `.gen`, resets the route fragments and the infra scratch fragments, and
- * writes the route inventory the CLI writes, in `.gen` and committed.
+ * writes the route inventory the CLI writes, in `.gen` and committed, and the
+ * committed `infra/requirements.json` the hooks' infra fragments declare.
  *
  * The rules mirror typescript/extension/internal/hooks/hooks.go, the loop an
  * older @putnami/application without this runner still runs through: the
@@ -30,6 +31,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { robustRenameSync } from '@putnami/runtime/robustio';
+import { syncGeneratedRequirements } from './infra-requirements';
 
 /**
  * The version of what `--hooks-only --jsonl` reports: its flags and its
@@ -121,6 +123,10 @@ export interface GenerateOptions extends RunHooksOptions {
 export interface GenerateResult extends RunHooksResult {
   /** The `.gen` route inventory, or undefined when no hook wrote a route fragment. */
   httpRoutes?: string;
+  /** The committed `infra/requirements.json`, or undefined when no hook declared a resource. */
+  infraRequirements?: string;
+  /** What the infra merge could not take: a fragment that does not parse, a conflicting value. */
+  infraWarnings?: string[];
 }
 
 /** Thrown when the run cannot tell which routes the project serves. */
@@ -851,5 +857,9 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   if (result.unavailable.length > 0) throw new RoutesUnavailableError(result.unavailable);
   const httpRoutes = await aggregateHttpRoutes(options.projectRoot);
   if (httpRoutes !== undefined) result.assets[HTTP_ROUTES_PATH] = httpRoutes;
-  return { ...result, httpRoutes };
+  // The infra fragments the hooks wrote become the committed declaration, as
+  // `putnami build` commits it: without it, a Bun-only project declares no
+  // database and its tests get none.
+  const infra = syncGeneratedRequirements(options.projectRoot);
+  return { ...result, httpRoutes, infraRequirements: infra.path, infraWarnings: infra.warnings };
 }

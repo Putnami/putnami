@@ -40,7 +40,8 @@ export function declaredDatasources(projectRoot: string): DeclaredDatasource[] {
     .map(([name, schema]) => ({ name, schema: schema || 'public' }));
 }
 
-function requirementsDatasources(projectRoot: string): DeclaredDatasource[] {
+/** The postgres datasources the committed `infra/requirements.json` declares, sorted by name. */
+export function requirementsDatasources(projectRoot: string): DeclaredDatasource[] {
   let doc: { databases?: Array<{ name?: unknown; engine?: unknown; schemas?: unknown }> };
   try {
     doc = JSON.parse(readFileSync(join(projectRoot, 'infra', 'requirements.json'), 'utf8'));

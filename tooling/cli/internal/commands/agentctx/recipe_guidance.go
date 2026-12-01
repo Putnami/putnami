@@ -12,19 +12,26 @@ import (
 const recipePlaceholder = "{{RECIPE}}"
 
 // serviceRecipe is the public page that builds an HTTP API with Postgres in
-// one language, from the template to a running image. The page lives in
-// sites/putnami.dev/doc/03-how-to, where the documentation examples check
-// its code blocks.
+// one language, from the template to a running image. The documentation
+// examples check its code blocks. A recipe a framework package ships also has
+// a local path: an agent reads it in node_modules, where it cannot fetch the
+// page.
 type serviceRecipe struct {
 	extension string
 	language  string
 	url       string
+	// local is the workspace-relative path of the copy a package ships, or "".
+	local string
 }
 
 // serviceRecipes are the recipes, in the order the line names them.
 var serviceRecipes = []serviceRecipe{
 	{extension: "@putnami/go", language: "Go", url: "https://putnami.dev/docs/how-to/build-a-postgres-api-in-go"},
-	{extension: "@putnami/typescript", language: "TypeScript", url: "https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript"},
+	{
+		extension: "@putnami/typescript", language: "TypeScript",
+		url:   "https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript",
+		local: "node_modules/@putnami/database/doc/build-a-postgres-api.md",
+	},
 }
 
 // renderedRecipeIndexPath is where the build skill's rendered recipe index
@@ -107,9 +114,14 @@ func recipeIndexLine(loaded map[string]bool, hasIndex bool) string {
 func recipeLine(loaded map[string]bool) string {
 	var links []string
 	for _, recipe := range serviceRecipes {
-		if loaded[recipe.extension] {
-			links = append(links, recipe.url+" ("+recipe.language+")")
+		if !loaded[recipe.extension] {
+			continue
 		}
+		if recipe.local != "" {
+			links = append(links, "`"+recipe.local+"` ("+recipe.language+", published at "+recipe.url+")")
+			continue
+		}
+		links = append(links, recipe.url+" ("+recipe.language+")")
 	}
 	if len(links) == 0 {
 		return ""

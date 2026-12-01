@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/typescript/extension/internal/errs"
 	"go.putnami.dev/typescript/extension/internal/parse"
+	"go.putnami.dev/typescript/extension/internal/testjob"
 )
 
 func TestFormatTestSummaryOutcomes(t *testing.T) {
@@ -31,7 +32,7 @@ func TestFormatTestSummaryOutcomes(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := formatTestSummary(test.summary, test.failed, nil, 0); got != test.want {
+			if got := formatTestSummary(test.summary, test.failed, nil, 0, ""); got != test.want {
 				t.Fatalf("summary = %q, want %q", got, test.want)
 			}
 		})
@@ -40,6 +41,9 @@ func TestFormatTestSummaryOutcomes(t *testing.T) {
 
 func TestRunTestZeroCountFailureKeepsRecapAndDebugTranscript(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "bounded-test-output", "the-complete-transcript-is-retained-as-session-detail")
+	// The recap names the databases of an external DATABASE_TEST_BINDINGS; a CI
+	// that binds this suite to its own databases must not change the recap.
+	t.Setenv("DATABASE_TEST_BINDINGS", "")
 	mockBunResolution(t)
 	ctx, dir := makeTestCtx(t)
 	projectPath := filepath.Join(dir, "project")
@@ -206,5 +210,39 @@ func TestBoundTestFailureMessageKeepsTestNameAndTail(t *testing.T) {
 	}
 	if !strings.HasPrefix(bounded, testName+"\n") || !strings.HasSuffix(bounded, tail) {
 		t.Fatalf("bounded message lost its test name or final diff: %q", bounded)
+	}
+}
+
+func TestFormatTestSummaryGivesTheCountsOfAPassingRun(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-passing-test-reports-its-counts", "the-summary-gives-the-counts-of-a-passing-run")
+	t.Parallel()
+	summary := &parse.TestSummary{Passed: 4, Skipped: 1, Total: 5}
+	if got, want := formatTestSummary(summary, false, nil, 0, ""), "4/5 passed, 1 skipped"; got != want {
+		t.Fatalf("summary = %q, want %q", got, want)
+	}
+}
+
+func TestFormatTestSummaryNamesTheDatabaseTheRunProvisioned(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-passing-test-reports-its-counts", "the-summary-names-the-database-the-run-provisioned")
+	binding := `{"protocolVersion":1,"mode":"auto","databases":{` +
+		`"orders":{"engine":"postgres","schema":"public","connection":{"dsn":"postgres://u:secret-pw@localhost:5432/orders"}},` +
+		`"default":{"engine":"postgres","connection":{"host":"localhost","password":"secret-pw"}}}}`
+	databases := testjob.DescribeDatabases(binding)
+	got := formatTestSummary(&parse.TestSummary{Passed: 3, Total: 3}, false, nil, 0, databases)
+	if want := "3/3 passed, databases default (postgres), orders (postgres)"; got != want {
+		t.Fatalf("summary = %q, want %q", got, want)
+	}
+	if strings.Contains(got, "secret-pw") || strings.Contains(got, "localhost") {
+		t.Fatalf("summary %q carries a connection member", got)
+	}
+	if got := testjob.DescribeDatabases(""); got != "" {
+		t.Fatalf("no binding describes %q, want nothing", got)
+	}
+
+	// The binding the suite receives: an external DATABASE_TEST_BINDINGS wins
+	// over the one the run provisioned, as in the bun test environment.
+	t.Setenv("DATABASE_TEST_BINDINGS", `{"databases":{"ext":{"engine":"postgres"}}}`)
+	if got := testjob.DescribeDatabases(testjob.EffectiveDatabaseBinding(testjob.TestParams{DatabaseBinding: binding})); got != "database ext (postgres)" {
+		t.Fatalf("effective binding describes %q, want the external one", got)
 	}
 }

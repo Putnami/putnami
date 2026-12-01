@@ -51,6 +51,9 @@ var signalGroup = func(pgid int, sig syscall.Signal) error {
 // be its launcher's. A package var so tests can observe the signals.
 var signalProcess = sendSignal
 
+// EnvDatabaseBindings is the variable the runtime reads its database binding from.
+const EnvDatabaseBindings = "DATABASE_BINDINGS"
+
 // Params holds serve job parameters.
 type Params struct {
 	Entrypoint  string
@@ -61,6 +64,10 @@ type Params struct {
 	InspectWait bool
 	InspectBrk  bool
 	Debug       bool
+	// DatabaseBindings is the runtime binding of the development database the
+	// serve started (dbtestenv.ServeBinding), or "". It is a CREDENTIAL: it
+	// reaches the served process's DATABASE_BINDINGS and nothing else.
+	DatabaseBindings string
 }
 
 // ResolveEntrypoint determines the serve entrypoint.
@@ -203,6 +210,12 @@ func buildServeEnv(params Params, isProd bool) []string {
 	}
 	if params.Debug {
 		env = append(env, "LOG_LEVEL=debug")
+	}
+	// The binding transport the runtime already reads: every datasource of
+	// the project resolves to its database on the development server. A
+	// DATABASE_BINDINGS the environment sets wins; ServeBinding makes none then.
+	if params.DatabaseBindings != "" && os.Getenv(EnvDatabaseBindings) == "" {
+		env = append(env, EnvDatabaseBindings+"="+params.DatabaseBindings)
 	}
 	return env
 }

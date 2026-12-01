@@ -122,7 +122,17 @@ type Provisioner struct {
 	// outside the digest and every serialization path) so it can only ever surface
 	// in the run env argv and the returned pdb.Connection — never in a label,
 	// name, filter, digest or log line.
-	password         string
+	password string
+	// label and prefix name the containers this provisioner owns; empty means
+	// the test server's (labelKey, namePrefix). The serve provisioner sets its
+	// own, so the two servers never reap or reuse each other's containers.
+	label  string
+	prefix string
+	// persistent keeps the server's data: its container is not started with
+	// --rm, its data directory is a named volume per digest, and Provision
+	// never removes a container of another digest. The serve provisioner sets
+	// it; a test server is disposable.
+	persistent       bool
 	readyTimeout     time.Duration
 	provisionTimeout time.Duration
 }
@@ -166,15 +176,26 @@ func DockerAvailable() bool {
 // LabelKey is the container label every resource this provisioner owns carries.
 // Exposed so a lease can record the filter a later run reclaims by, without that
 // lease having to know how a container is named.
-func (p *Provisioner) LabelKey() string { return labelKey }
+func (p *Provisioner) LabelKey() string {
+	if p.label != "" {
+		return p.label
+	}
+	return labelKey
+}
 
 // ContainerName is the deterministic container name for a config digest.
-func (p *Provisioner) ContainerName(digest string) string { return namePrefix + digest }
+func (p *Provisioner) ContainerName(digest string) string {
+	if p.prefix != "" {
+		return p.prefix + digest
+	}
+	return namePrefix + digest
+}
 
 // Provision returns a ready-to-use Postgres connection and the configuration
 // digest its container is labeled with.
 //
-// It first reaps stale workspace-labeled containers from prior configs, then
+// A disposable (test) provisioner first reaps stale labeled containers from
+// prior configs; a persistent (serve) one never removes a container. Then it
 // reuses a still-running container whose label matches the current digest, or
 // starts a new one under a deterministic name, and finally waits (bounded) for
 // Postgres to accept queries. Every docker invocation is context-bounded, so an
@@ -195,7 +216,9 @@ func (p *Provisioner) provision(ctx context.Context) (pdb.Connection, error) {
 	// ones first — rather than on a timer — is what makes "the next invocation
 	// recovers the orphan" true. A failure here must not block provisioning the
 	// current config.
-	_ = p.reapStale(ctx, digest)
+	if !p.persistent {
+		_ = p.reapStale(ctx, digest)
+	}
 
 	// Session reuse: a running container with the current digest is interchangeable.
 	if container, host, port, ok := p.findRunning(ctx, digest); ok {
@@ -224,7 +247,7 @@ func (p *Provisioner) TeardownAll() error {
 }
 
 func (p *Provisioner) teardownAll(ctx context.Context) error {
-	all, err := p.listIDs(ctx, true, "label="+labelKey)
+	all, err := p.listIDs(ctx, true, "label="+p.LabelKey())
 	if err != nil {
 		return err
 	}
@@ -239,11 +262,11 @@ func (p *Provisioner) teardownAll(ctx context.Context) error {
 // works across docker versions. --rm handles clean stops; this handles the
 // SIGKILL leftovers --rm cannot.
 func (p *Provisioner) reapStale(ctx context.Context, keep string) error {
-	all, err := p.listIDs(ctx, true, "label="+labelKey)
+	all, err := p.listIDs(ctx, true, "label="+p.LabelKey())
 	if err != nil {
 		return err
 	}
-	current, err := p.listIDs(ctx, true, "label="+labelKey+"="+keep)
+	current, err := p.listIDs(ctx, true, "label="+p.LabelKey()+"="+keep)
 	if err != nil {
 		return err
 	}
@@ -266,7 +289,7 @@ func (p *Provisioner) reapStale(ctx context.Context, keep string) error {
 // findRunning returns the ID, host and mapped port of a still-running container
 // whose label matches digest, or ok=false when none exists.
 func (p *Provisioner) findRunning(ctx context.Context, digest string) (container, host string, port int, ok bool) {
-	ids, err := p.listIDs(ctx, false, "status=running", "label="+labelKey+"="+digest)
+	ids, err := p.listIDs(ctx, false, "status=running", "label="+p.LabelKey()+"="+digest)
 	if err != nil || len(ids) == 0 {
 		return "", "", 0, false
 	}
@@ -297,18 +320,29 @@ func (p *Provisioner) start(ctx context.Context, digest string) (string, string,
 	// via findRunning.
 	_, _ = p.docker(ctx, dockerQueryTimeout, "rm", name)
 
-	args := []string{
-		"run", "-d", "--rm",
+	args := []string{"run", "-d"}
+	if p.persistent {
+		// A named volume outlives the container: a Docker restart, a reboot or
+		// a removed container keeps the data a developer wrote. It is created
+		// first, labeled like the container, so `docker volume ls --filter
+		// label=<label>` finds it; creating an existing volume is a no-op.
+		volume := name + "-data"
+		_, _ = p.docker(ctx, dockerQueryTimeout, "volume", "create", "--label", p.LabelKey()+"="+digest, volume)
+		args = append(args, "--volume", volume+":/var/lib/postgresql/data")
+	} else {
+		args = append(args, "--rm")
+	}
+	args = append(args,
 		"--name", name,
-		"--label", labelKey + "=" + digest,
+		"--label", p.LabelKey()+"="+digest,
 		// Bind to loopback only and let docker pick the host port: no external
 		// exposure, and concurrent runs never fight over a fixed port.
-		"--publish", "127.0.0.1::" + containerPort,
-		"--env", "POSTGRES_USER=" + p.cfg.User,
-		"--env", "POSTGRES_PASSWORD=" + p.password,
-		"--env", "POSTGRES_DB=" + p.cfg.Database,
+		"--publish", "127.0.0.1::"+containerPort,
+		"--env", "POSTGRES_USER="+p.cfg.User,
+		"--env", "POSTGRES_PASSWORD="+p.password,
+		"--env", "POSTGRES_DB="+p.cfg.Database,
 		p.cfg.Image,
-	}
+	)
 	if _, err := p.docker(ctx, dockerRunTimeout, args...); err != nil {
 		// A name conflict means a concurrent provision won; reuse its container.
 		if container, host, port, ok := p.findRunning(ctx, digest); ok {

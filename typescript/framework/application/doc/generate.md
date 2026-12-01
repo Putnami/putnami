@@ -41,6 +41,12 @@ It runs at build or dev time only. A running application never calls it.
 4. Writes the route inventory: `.gen/schema/http-routes.json`, and its
    committed form `schema/http-routes.json`. When a hook reports its routes
    unavailable, the run fails and leaves the committed inventory as it was.
+5. Merges the infra fragments the hooks wrote under `.gen/infra/` into the
+   committed `infra/requirements.json`, in the bytes `putnami build` writes, so
+   a project generated with Bun alone declares its database, events, storage
+   and secrets. With no fragment that declares a resource, it removes the file.
+   A fragment that does not parse, and a conflicting value, are reported and
+   skipped.
 
 The workspace root it hands the hooks is the nearest directory at or above the
 project that holds a `putnami.workspace.json` (or a legacy `.putnamirc.json`),
@@ -58,8 +64,8 @@ writes none of them:
 - `.gen/schema/capabilities.json`: `@putnami/application` publishes the
   capability manifest only from the build stamp, so a run without the CLI
   publishes none;
-- `infra/requirements.json`, `.gen/requirements.json` and
-  `.gen/infra/runtime.json`: the hooks' infra fragments stay in `.gen/infra/`;
+- `.gen/requirements.json` and `.gen/infra/runtime.json`, the workload
+  aggregate and its runtime defaults;
 - the bundled serve entry of a packaged workload, `.gen/src/serve.bundled.ts`
   and the modules beside it;
 - the copies of `options.generate.assets` that the CLI makes before the hooks

@@ -32,7 +32,7 @@ import type { PostgresConfig } from './postgres/config';
 import { type InferConfig, useLogger } from '@putnami/runtime';
 import { getProjectRoot, restoreEnv } from '@putnami/utils';
 import { isolatedSuffix, pgOrphanServer, reclaimOrphans, SUFFIX_LEN } from './test-provider-reclaim';
-import { declaredDatasources, testBindingFromDatabaseUrl } from './test-binding-url';
+import { declaredDatasources, requirementsDatasources, testBindingFromDatabaseUrl } from './test-binding-url';
 
 /**
  * The cross-language test database provider (TypeScript).
@@ -407,7 +407,7 @@ export async function provision(options: ProvisionOptions = {}): Promise<Provisi
       throw new TestProviderSkip();
     }
     const remedy = underCli()
-      ? `declare the database in infra/requirements.json so putnami test injects ${ENV_TEST_BINDING}, or set it`
+      ? cliRemedy(options.projectRoot ?? getProjectRoot())
       : `set ${ENV_TEST_BINDING}, or ${ENV_DATABASE_URL} to a postgres server`;
     failProvider(`no test database binding: ${remedy} (mode=${effectiveMode(bound)} requires one)`);
   }
@@ -707,6 +707,23 @@ function readEnvBinding(datasources?: readonly string[], projectRoot?: string): 
   }
   // Without the Putnami CLI: DATABASE_URL names the server (see testBindingFromDatabaseUrl).
   return testBindingFromDatabaseUrl(url, datasources, declaredDatasources(projectRoot ?? getProjectRoot()));
+}
+
+/**
+ * What a suite under `putnami test` lacks when it got no binding. A project
+ * whose infra/requirements.json declares the database did not lack the
+ * declaration: the run provisioned no server for it, so say that.
+ */
+function cliRemedy(projectRoot: string): string {
+  const declared = requirementsDatasources(projectRoot).map((d) => d.name);
+  if (declared.length === 0) {
+    return `declare the database in infra/requirements.json so putnami test injects ${ENV_TEST_BINDING}, or set it`;
+  }
+  return (
+    `infra/requirements.json declares ${declared.join(', ')}, but this run provisioned no server for it: ` +
+    `its test-env step did not run or found neither a Docker daemon nor a PostgreSQL installed on the machine ` +
+    `(its output says which); start one and run putnami test again, or set ${ENV_TEST_BINDING}`
+  );
 }
 
 /** Whether this process runs as a Putnami CLI task, which exports PUTNAMI_PROJECT_ROOT. */

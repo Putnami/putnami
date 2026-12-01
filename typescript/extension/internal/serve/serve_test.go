@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -769,5 +770,28 @@ const runnerProcessGroupKillDelay = 5 * time.Second
 func TestTerminateGrace_EndsBeforeTheRunnerKillsTheJob(t *testing.T) {
 	if terminateGrace >= runnerProcessGroupKillDelay {
 		t.Errorf("terminateGrace = %v, want less than the runner's %v so the extension escalates and reaps bun first", terminateGrace, runnerProcessGroupKillDelay)
+	}
+}
+
+// The served process reads the development database's binding from
+// DATABASE_BINDINGS; one the environment sets wins.
+func TestBuildServeEnvHandsTheDevelopmentDatabaseBinding(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "serve-starts-the-declared-database",
+		"serve-hands-the-served-process-the-binding-of-its-development-database")
+	binding := `{"protocolVersion":1,"databases":{"default":{"engine":"postgres"}}}`
+	t.Setenv(EnvDatabaseBindings, "")
+	env := buildServeEnv(Params{DatabaseBindings: binding}, false)
+	if !slices.Contains(env, EnvDatabaseBindings+"="+binding) {
+		t.Fatalf("env does not carry the binding: %v", env)
+	}
+	if env := buildServeEnv(Params{}, false); slices.ContainsFunc(env, func(e string) bool {
+		return strings.HasPrefix(e, EnvDatabaseBindings+"={")
+	}) {
+		t.Fatal("env carries a binding the serve did not make")
+	}
+	t.Setenv(EnvDatabaseBindings, `{"protocolVersion":1}`)
+	env = buildServeEnv(Params{DatabaseBindings: binding}, false)
+	if slices.Contains(env, EnvDatabaseBindings+"="+binding) {
+		t.Fatal("the serve binding overrode the one the environment sets")
 	}
 }

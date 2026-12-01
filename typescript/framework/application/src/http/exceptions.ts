@@ -1,0 +1,40 @@
+/**
+ * The HTTP exception family of `@putnami/runtime`, re-exported so a handler
+ * imports what it throws from the package it imports `endpoint()` from:
+ * `throw new BadRequestException('name is required')` answers 400.
+ */
+export {
+  AggregateException,
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  ExpectationFailedException,
+  FailedDependencyException,
+  ForbiddenException,
+  GatewayTimeoutException,
+  GoneException,
+  HttpException,
+  HttpVersionNotSupportedException,
+  ImATeapotException,
+  InternalServerErrorException,
+  isHttpException,
+  LengthRequiredException,
+  MethodNotAllowedException,
+  MisdirectedException,
+  NotAcceptableException,
+  NotFoundException,
+  NotImplementedException,
+  PayloadTooLargeException,
+  PreconditionFailedException,
+  ProxyAuthenticationRequiredException,
+  RangeNotSatisfiableException,
+  RequestTimeoutException,
+  ServiceUnavailableException,
+  TooManyRequestsException,
+  UnauthorizedException,
+  UnprocessableEntityException,
+  UnsupportedMediaTypeException,
+  UriTooLongException,
+  ValidationException,
+  type HttpExceptionOptions,
+} from '@putnami/runtime';

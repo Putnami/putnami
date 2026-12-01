@@ -1,6 +1,6 @@
 # Quick Start Patterns
 
-[Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) is the quick start: it adds the package and a
+[Build a Postgres API in TypeScript, steps 2 to 5](./build-a-postgres-api.md) is the quick start: it adds the package and a
 connection, declares a table, its repository and its migration, enables the SQL
 plugin, and writes a route. This page gathers the patterns and fixes that
 follow it.

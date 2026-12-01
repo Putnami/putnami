@@ -171,7 +171,8 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 
 	// Emit one deterministic recap. Raw Bun output has already been retained as
 	// debug events and becomes visible only under --test-verbose.
-	if summary := formatTestSummary(testSummary, !success, covSummary, failureDetailsTruncated); summary != "" {
+	if summary := formatTestSummary(testSummary, !success, covSummary, failureDetailsTruncated,
+		testjob.DescribeDatabases(testjob.EffectiveDatabaseBinding(params))); summary != "" {
 		emit.Summary(summary)
 	}
 

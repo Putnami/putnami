@@ -36,6 +36,10 @@
       ]
     },
     {
+      "id": "a-passing-test-prints-its-counts",
+      "text": "The text output of a test step that passed, ran or was served from the cache, prints its passed, failed and skipped counts, with the summary its task gave, such as the database it used, so an agent need not run again to read them."
+    },
+    {
       "id": "doctor-gate",
       "text": "Doctor is read-only and deterministic; production runs stop before execution on unwaived high or critical findings and fail closed when the gate is unavailable or malformed."
     },

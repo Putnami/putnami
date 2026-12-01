@@ -3,7 +3,7 @@
 PostgreSQL integration: declarative tables, repositories, inline migrations
 and request-scoped transactions, on `Bun.SQL`.
 
-[Build a Postgres API in TypeScript, steps 2 to 5](https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript) is the
+[Build a Postgres API in TypeScript, steps 2 to 5](doc/build-a-postgres-api.md) is the
 quick start: the connection, a table, its repository, its migration, the SQL
 plugin and a route.
 
@@ -40,7 +40,7 @@ Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `
 |--------|---------|
 | `sql({ autoApply?, datasource? })` | The SQL plugin; `autoApply` applies migrations at startup |
 | `sqlSourceInline({ namespace, datasource, definitions })` | A migration source; contribute it from a plugin's `migrationSources()` |
-| `database(name?)` | A datasource-bound client for raw SQL |
+| `await database(name?)` | A promise of the datasource-bound client for raw SQL: `const db = await database();` then ``await db`SELECT 1` `` |
 | `runInTransaction(fn)` | Commit on success, roll back on error; repositories join it |
 | `withTransaction()`, `commit()`, `rollback()` | Low-level transaction primitives |
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
@@ -54,7 +54,7 @@ Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `
 ```ts
 import { application, endpoint } from '@putnami/application';
 import {
-  Column, DateIso, Email, Key, Repository, Table, Uuid,
+  Column, DateIso, Email, Key, Repository, Table, Uuid, database,
   provideRepository, repositoryToken, runInTransaction, sql, sqlSourceInline,
 } from '@putnami/database';
 import type { InferTable } from '@putnami/database';
@@ -111,6 +111,10 @@ export const app = () =>
 export const listUsers = endpoint()
   .inject({ users: repositoryToken(UsersTable) })
   .handle(async (ctx) => ({ users: await ctx.deps.users.find({}, { limit: 10, orderBy: 'createdAt DESC' }) }));
+
+// database() returns a promise: await it before the tagged query.
+const db = await database();
+await db`SELECT 1`;
 
 await runInTransaction(async () => {
   await new UserRepository().save({ id: crypto.randomUUID(), email: 'ada@example.com', name: 'Ada', createdAt: new Date().toISOString() });

@@ -148,6 +148,7 @@ func formatTestSummary(
 	testFailed bool,
 	coverage *parse.CoverageSummary,
 	omitted int,
+	databases string,
 ) string {
 	var parts []string
 	if summary != nil && summary.Total > 0 {
@@ -167,6 +168,11 @@ func formatTestSummary(
 	}
 	if coverage != nil {
 		parts = append(parts, fmt.Sprintf("%.1f%% coverage", coverage.LineCoverage))
+	}
+	// The databases the suite ran against, by name and engine (never a
+	// connection), so a passing run says what it proved its queries on.
+	if databases != "" && len(parts) > 0 {
+		parts = append(parts, databases)
 	}
 	return strings.Join(parts, ", ")
 }

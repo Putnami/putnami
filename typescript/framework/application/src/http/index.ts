@@ -6,6 +6,7 @@ export { parseAccept, negotiateType, negotiateResponse } from './content-negotia
 export { isDevHtmlRequest, renderDevErrorPage } from './dev-error-page';
 export { DeclaredErrorException } from './declared-error';
 export { PROBLEM_JSON, type ProblemDetails } from './problem-details';
+export * from './exceptions';
 export * from './http.exception';
 export { HttpMethodsMiddleware, type HttpMethodsOptions } from './http-methods.middleware';
 export { HttpPlugin, http } from './http.plugin';

@@ -34,7 +34,7 @@
     },
     {
       "id": "generated-service-recipe",
-      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; a workspace that loads neither renders no such line."
+      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; for TypeScript it names first the local copy @putnami/database ships under node_modules, which an agent reads without fetching the page; a workspace that loads neither renders no such line."
     },
     {
       "id": "generated-framework-reference",

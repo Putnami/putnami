@@ -6,6 +6,9 @@ import type { TestApp } from '../../src/testing/test-app';
 import { createTestApp } from '../../src/testing';
 import { platform } from '../../src/platform/platform.plugin';
 import type { Plugin } from '../../src/application/module.types';
+import { specTest } from '@putnami/runtime/spectest';
+import { application } from '../../src/application/application';
+import { http } from '../../src/http/http.plugin';
 import { type BundleOperation, type BundlePayload, computePayloadHash, type MigrationSource } from '@putnami/migration';
 
 let testApp: TestApp | undefined;
@@ -172,4 +175,49 @@ describe('createTestApp', () => {
       // Expected: connection refused after stop
     }
   });
+});
+
+describe('createTestApp({ app })', () => {
+  const SPEC = {
+    feature: 'typescript/application-lifecycle',
+    requirement: 'test-app-runs-the-project-application',
+  } as const;
+
+  specTest(
+    'starts the application the project composes on an ephemeral port',
+    { ...SPEC, check: 'the-app-option-starts-the-composed-application-on-an-ephemeral-port' },
+    async () => {
+      const started: string[] = [];
+      const composed = () => {
+        const server = http({ port: 39_999 });
+        server.get('/composed', () => 'composed');
+        return application()
+          .use(server)
+          .use({ name: 'at-start', start: async () => void started.push('started') } satisfies Plugin);
+      };
+
+      testApp = await createTestApp({ app: composed });
+
+      expect(started).toEqual(['started']);
+      expect(testApp.baseUrl).not.toBe('http://localhost:39999');
+      const res = await testApp.fetch('/composed');
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('composed');
+    },
+  );
+
+  specTest(
+    'adds the given plugins to the application it composes',
+    { ...SPEC, check: 'the-app-option-adds-the-given-plugins' },
+    async () => {
+      const loaded: string[] = [];
+      const extra = { name: 'extra', start: async () => void loaded.push('extra') } satisfies Plugin;
+
+      testApp = await createTestApp({ app: application(), plugins: [extra] });
+
+      expect(loaded).toEqual(['extra']);
+      expect(testApp.baseUrl).toMatch(/^http:\/\/localhost:\d+$/);
+      expect((await testApp.fetch('/missing')).status).toBe(404);
+    },
+  );
 });

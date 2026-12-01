@@ -1310,6 +1310,47 @@
               "infra-down-reaches-test-env-up-and-its-teardown"
             ]
           }
+        },
+        {
+          "id": "test-env-follows-the-generated-declaration",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "test-env-is-planned-for-a-project-that-depends-on-the-database-package",
+              "test-env-stays-out-of-a-project-without-a-database"
+            ]
+          }
+        },
+        {
+          "id": "a-passing-test-reports-its-counts",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-summary-names-the-database-the-run-provisioned",
+              "the-summary-gives-the-counts-of-a-passing-run"
+            ]
+          }
+        },
+        {
+          "id": "serve-starts-the-declared-database",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "serve-hands-the-served-process-the-binding-of-its-development-database"
+            ]
+          }
         }
       ]
     }

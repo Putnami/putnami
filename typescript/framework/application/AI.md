@@ -55,8 +55,7 @@ export const app = () => application().use(http()).use(logger()).use(api());
 
 ```ts
 // src/api/users/[id]/get.ts -> GET /users/:id
-import { endpoint, Uuid } from '@putnami/application';
-import { NotFoundException } from '@putnami/runtime';
+import { endpoint, NotFoundException, Uuid } from '@putnami/application';
 
 class UserService {
   async find(id: string) {
@@ -93,7 +92,7 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 | `ctx.deps` | Injected providers |
 | `ctx.user` | Authenticated identity, when `.secure()` resolved one |
 | `ctx.req` | Raw HTTP request |
-| `json(data, init?)` / `redirect(url, status?)` | Response helpers from `@putnami/application` (`return json(item, { status: 201 })`) |
+| `json(data, init?)`, `badRequest(body?)`, `notFound(body?)`, `redirect(url)` | Response helpers from `@putnami/application`: `return json(item, { status: 201 })` |
 | `ctx.send(message)` / `ctx.messages()` / `ctx.signal` | Streams ([WebSockets and SSE](doc/websockets.md)) |
 | `ctx.defer(fn)` | Run `fn` once the response is handed to the server ([deferred work](doc/http-server.md#deferred-work)) |
 
@@ -102,8 +101,8 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 - An object or array: 200, serialized for the `Accept` header (JSON by default).
 - A string: 200 `text/plain`. An `HttpResponse`: sent as is.
 - `undefined`: 204 No Content, or `ctx.statusCode` when set to another status.
-- A thrown `HttpException` (`NotFoundException`, …): its status and message.
-- A JSON body that does not parse: 400, once the handler or `.body()` reads it.
+- A thrown `HttpException` (`BadRequestException`, …, from `@putnami/application`): its status.
+- A body that does not parse or fails its schema (`Constrained(MinLength(1), MaxLength(80))`): 400.
 - An `Accept` type it cannot serialize: 406 Not Acceptable.
 
 A raw `http()` route (`httpPlugin.get(...)`) differs: `undefined` lets the next
@@ -208,8 +207,8 @@ off); see `doc/telemetry.md`.
 
 ## Testing
 
-`await createTestApp({ configure: (a) => a.provide(UserService).use(api()) })`,
-from `@putnami/application/testing`, starts it on a free port; call its
+`await createTestApp({ app })`, from `@putnami/application/testing`, starts the
+`app` of `src/main.ts` on a free port, migrations applied; call its
 `fetch('/users')`, then `stop()`.
 
 ## Where the rest is

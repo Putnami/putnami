@@ -22,7 +22,7 @@
     },
     {
       "id": "a-rendered-project-passes-its-tests",
-      "text": "A project rendered from typescript-server ships a test beside the API routes it serves, and bun test passes in it against the packages it declares."
+      "text": "A project rendered from typescript-server ships a test beside the API routes it serves, which starts the application of src/main.ts through createTestApp({ app }), and bun test passes in it against the packages it declares."
     }
   ],
   "decisions": [
