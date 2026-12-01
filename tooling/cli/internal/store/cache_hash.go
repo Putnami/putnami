@@ -1599,7 +1599,7 @@ func hashFileContents(files []fileEntry, scope ProjectConfigScope, projectDir st
 func fileContentDigest(path string, buf []byte, scope ProjectConfigScope) []byte {
 	if isVersionStamp(path) {
 		return indexedDigest(path, versionStampTreeVariant, func() []byte {
-			return versionStampDigest(path, versionStampNonTreeFields)
+			return versionStampDigest(path, VersionStampNonTreeFields)
 		})
 	}
 	if isProjectConfig(path) {
@@ -1685,14 +1685,14 @@ const versionStampFieldBuildTime = "buildTime"
 // invocations over one commit. Both stamp digests leave them out.
 var versionStampInvocationFields = []string{versionStampFieldBuildTime}
 
-// versionStampNonTreeFields are every top-level stamp field a file-pattern input
+// VersionStampNonTreeFields are every top-level stamp field a file-pattern input
 // leaves out of its digest, because none of them describes the tree:
 //   - buildTime names the invocation that first stamped the identity.
 //   - sha, suffix, version, branch and isDirty name the commit.
 //   - image, image_digest and publish name a publication of that commit. A
 //     publish merges them into the stamp, and the scheduler carries them into
 //     the stamp of the next commit.
-var versionStampNonTreeFields = []string{
+var VersionStampNonTreeFields = []string{
 	versionStampFieldBuildTime,
 	"sha", "suffix", "version", "branch", "isDirty",
 	"image", "image_digest", "publish",
@@ -1730,7 +1730,7 @@ func isVersionStamp(p string) bool {
 // top-level fields named in dropped. Two stamps that differ only in those fields
 // contribute the same digest.
 //
-// A file-pattern input drops versionStampNonTreeFields (fileContentDigest), so a
+// A file-pattern input drops VersionStampNonTreeFields (fileContentDigest), so a
 // task whose input globs reach the stamp keys the same at two commits that share
 // one tree, and at two invocations over one commit. The commit reaches such a
 // key only through CacheKey.EmbeddedVersion, which a task opts into with

@@ -71,6 +71,21 @@ func (k KeyInputs) writes(job *jobmodel.ScheduledJob, scanner *selectionScanner)
 	return writes
 }
 
+// ReadsAny reports whether a write of any of paths, absolute file paths, can
+// change a file job's key reads, or which files it reads, as PlanKeyMovement
+// decides it for a planned writer of them.
+func (k KeyInputs) ReadsAny(job *jobmodel.ScheduledJob, paths []string) bool {
+	if k.Workspace == nil || job == nil || job.JobDef == nil || job.Project == nil || len(paths) == 0 {
+		return false
+	}
+	var scanner selectionScanner
+	var writes plannedWrites
+	for _, path := range paths {
+		writes.outputs = append(writes.outputs, plannedWrite{Path: path}.withRegion())
+	}
+	return reachedBy(widenedFor(k.reads(job, &scanner), []plannedWrites{writes}), writes)
+}
+
 // reachedBy reports whether writes can change a file one of reads selects.
 func reachedBy(reads []fileSelection, writes plannedWrites) bool {
 	for _, read := range reads {

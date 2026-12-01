@@ -98,6 +98,10 @@
       "text": "Plan-only previews do not execute subprocesses, update successful-run markers, or write generated workspace state; a command-level dry run executes only when its catalog or extension contract explicitly forwards a dry-run simulation. For --plan and plan-only --dry-run, explicit JSON output carries one typed plan envelope and JSONL carries one terminal plan:end record, including an explicit zero-task plan when empty; neither shape claims a run, session:end, or persisted session artifact."
     },
     {
+      "id": "a-dry-run-reports-what-the-cache-serves",
+      "text": "A plan-only --dry-run table marks each cacheable task HIT when the local store holds its entry at the key the run computes, HIT (failure) for a replayed failure, MISS otherwise, and UNKNOWN naming the task it waits for when a planned task may move that key first. It reads the store without writing to it, asks no remote cache and starts no task. On a warm unchanged workspace every served task is a hit; its misses are tasks the run executes."
+    },
+    {
       "id": "single-engine",
       "text": "All execution adapters invoke the shared engine instead of constructing a scheduler or reproducing the run lifecycle."
     },

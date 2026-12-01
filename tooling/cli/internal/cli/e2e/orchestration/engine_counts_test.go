@@ -59,8 +59,10 @@ func TestTheEngineCounts(t *testing.T) {
 		"engine job 15 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 6 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none")
 	holdCeiling(t, "a run of the unchanged workspace, every task in the cache", unchanged.Ledger(),
 		"engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 6 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none")
+	// A dry run keys its plan to show what the cache serves: the config call
+	// reads Git's configuration for the candidate listings, as a run does.
 	holdCeiling(t, "planning the unchanged workspace", plan.Ledger(),
-		"engine git 10 | engine git diff 1 · for-each-ref 1 · rev-parse 4 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none")
+		"engine git 10 | engine git config 1 · diff 1 · for-each-ref 1 · rev-parse 4 · show 1 · status 1 · symbolic-ref 1 · tag 1 | jobs none | jobs git none")
 }
 
 func total(counts map[string]int64) int64 {

@@ -79,7 +79,7 @@ same commands a person runs. Each command below is read-only unless noted.
 | Who owns a path | `putnami projects owner <path>` |
 | Dependency edges | `putnami projects deps <project> [--dependents] [--transitive]` |
 | Whether a change reaches a project | `putnami projects why <from> <to>` |
-| What a job would run | `putnami <verb> --impacted --dry-run` |
+| What a change would run, and what the cache serves | `putnami <verb> --impacted --dry-run` |
 | Collaboration providers | `putnami <contract> <operation>` |
 | Run a job (mutating) | `putnami <verb>` |
 

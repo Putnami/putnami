@@ -72,7 +72,10 @@ func TestAppRun_PreviewMachineOutputIsATypedPlan(t *testing.T) {
 }
 
 // TestAppRun_PreviewHumanOutputIsUnchanged guards the default terminal surface
-// while the explicit machine formats acquire their typed preview document.
+// while the explicit machine formats acquire their typed preview document. The
+// plan-only --dry-run table is the --plan table with one more line, the count
+// of its cache column; the fixture's job uses no cache, so the column reads
+// NO-CACHE in both.
 func TestAppRun_PreviewHumanOutputIsUnchanged(t *testing.T) {
 	outputs := make(map[string]string, 2)
 	for _, previewFlag := range []string{"--plan", "--dry-run"} {
@@ -86,7 +89,11 @@ func TestAppRun_PreviewHumanOutputIsUnchanged(t *testing.T) {
 			}
 		}
 	}
-	if outputs["--plan"] != outputs["--dry-run"] {
+	const cacheSummary = "  cache: 1 no cache\n"
+	if !strings.Contains(outputs["--dry-run"], cacheSummary) {
+		t.Fatalf("plan-only --dry-run human table misses %q:\n%s", cacheSummary, outputs["--dry-run"])
+	}
+	if outputs["--plan"] != strings.Replace(outputs["--dry-run"], cacheSummary, "", 1) {
 		t.Fatalf("--plan and plan-only --dry-run human tables differ:\n--plan:\n%s\n--dry-run:\n%s",
 			outputs["--plan"], outputs["--dry-run"])
 	}

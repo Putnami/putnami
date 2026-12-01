@@ -315,7 +315,13 @@ func (e *Engine) executeSession(
 
 	if req.previewsOnly() {
 		iox.Fprintf(os.Stderr, "putnami: dry-run mode — showing plan only\n")
-		return SessionResult{ExitCode: renderPlan(req, planned, selectedProjects)}
+		// Only the human table has a cache column: a machine preview keys
+		// nothing.
+		var cacheStates map[string]string
+		if !machineOutputRequested(req) {
+			cacheStates = dryRunCacheStates(req, ws, planned)
+		}
+		return SessionResult{ExitCode: renderPlan(req, planned, selectedProjects, cacheStates)}
 	}
 
 	// Serve-workload commands run in watch mode (auto-restart on file changes)

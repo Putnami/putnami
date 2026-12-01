@@ -164,24 +164,8 @@ func (s *LocalStore) materializeTaskOutput(entry *TaskEntry, id, dest, stagingRo
 
 	src := filepath.Join(entry.FilesDir, id)
 	modes := manifestModes(entry.Manifest)
-	// stamp is where, relative to dest, this output holds the project's build
-	// stamp, which the scheduler writes again after the restore
-	// (restoreReplacesVersionStamp): "." for a file output at it, "" when the
-	// output holds none. A stamp anywhere else is compared whole.
-	stamp := ""
-	if out.Root == proto.OutputRootProject {
-		const projectStamp = ".gen/version.json"
-		switch rel := path.Clean(filepath.ToSlash(out.Path)); {
-		case out.Kind == proto.OutputKindFile && rel == projectStamp:
-			stamp = "."
-		case out.Kind == proto.OutputKindDirectory && rel == ".":
-			stamp = projectStamp
-		case out.Kind == proto.OutputKindDirectory && strings.HasPrefix(projectStamp, rel+"/"):
-			stamp = strings.TrimPrefix(projectStamp, rel+"/")
-		}
-	}
 	changes := heldChanges{quietBefore: quietBefore}
-	if keepHeldDestinations && destinationHolds(entry.Manifest, out.Kind, src, dest, id, stamp, keep, &changes) {
+	if keepHeldDestinations && destinationHolds(entry.Manifest, out.Kind, src, dest, id, outputStamp(out), keep, &changes) {
 		// dest already holds what the restore would write: the same files,
 		// bytes, modes and directories. Leaving it untouched keeps its stat,
 		// so the file index answers its digests on the next run.
@@ -204,6 +188,49 @@ func (s *LocalStore) materializeTaskOutput(entry *TaskEntry, id, dest, stagingRo
 		return false, fmt.Errorf("materialize %q: unknown output kind %q", id, out.Kind)
 	}
 	return true, nil
+}
+
+// outputStamp is where, relative to its destination, out holds the project's
+// build stamp, which the scheduler writes again after the restore
+// (restoreReplacesVersionStamp): "." for a file output at it, "" when the
+// output holds none. A stamp anywhere else is compared whole.
+func outputStamp(out TaskEntryOutput) string {
+	if out.Root != proto.OutputRootProject {
+		return ""
+	}
+	const projectStamp = ".gen/version.json"
+	switch rel := path.Clean(filepath.ToSlash(out.Path)); {
+	case out.Kind == proto.OutputKindFile && rel == projectStamp:
+		return "."
+	case out.Kind == proto.OutputKindDirectory && rel == ".":
+		return projectStamp
+	case out.Kind == proto.OutputKindDirectory && strings.HasPrefix(projectStamp, rel+"/"):
+		return strings.TrimPrefix(projectStamp, rel+"/")
+	}
+	return ""
+}
+
+// OutputHeld reports whether restoring the output id of entry at dest would
+// leave dest as it stands: the output is recorded empty, so the restore
+// leaves dest alone, or dest already holds the same files, bytes, modes and
+// directories (destinationHolds), the case in which MaterializeTaskOutput
+// writes nothing. It reads, and writes nothing; any doubt answers false.
+func (cm *CacheManager) OutputHeld(entry *TaskEntry, id, dest string, keep ...string) bool {
+	if entry == nil {
+		return false
+	}
+	out, ok := entry.Output(id)
+	if !ok {
+		return false
+	}
+	if !out.Present() {
+		return true
+	}
+	if entry.FilesDir == "" || !keepHeldDestinations {
+		return false
+	}
+	var changes heldChanges
+	return destinationHolds(entry.Manifest, out.Kind, filepath.Join(entry.FilesDir, id), dest, id, outputStamp(out), keep, &changes)
 }
 
 // renameStaged is os.Rename for the renames that move a staged path to dest. It

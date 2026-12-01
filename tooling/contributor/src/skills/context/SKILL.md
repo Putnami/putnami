@@ -47,7 +47,9 @@ fi
   `projects deps <project>` what it depends on, and
   `projects why <a> <b>` whether a change to one impacts the other.
 - `"$PUTNAMI_CLI" test --impacted --dry-run` lists what the change selects,
-  dependents included.
+  dependents included, and whether the cache serves each task (`HIT`), the
+  run executes it (`MISS`), or its key waits for an upstream task
+  (`UNKNOWN: depends on <task>`).
 - `"$PUTNAMI_CLI" specs inspect <feature>` reads the spec a feature keeps.
 
 When the question is why the CI failed, go on with

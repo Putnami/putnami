@@ -1106,7 +1106,7 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 
 	// --plan: show the plan and exit.
 	if req.Global.Plan {
-		code := renderPlan(req, planned, selectedProjects)
+		code := renderPlan(req, planned, selectedProjects, nil)
 		reportUnpublishedProjects(unpublished, unannounced, discovered.Skipped, req.Global, false)
 		return SessionResult{ExitCode: code, Plan: planned, Projects: selectedProjects}, nil
 	}

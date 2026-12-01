@@ -384,25 +384,7 @@ func generateVersionFilesAtWithSourceBindings(
 		}
 		seen[proj.Name] = true
 
-		projVersion := cachekey.VersionInfoForProject(versions, proj)
-
-		info := VersionInfo{
-			Name:               proj.Name,
-			BuildTime:          buildTime,
-			CapabilityRoot:     capabilityRoot(ws, proj),
-			CapabilityPackages: capabilityPackageStamps(ws, proj, sourceBindings, &spawnedProcesses),
-		}
-		if projVersion != nil {
-			info.Version = projVersion.Full
-			info.Suffix = projVersion.Suffix
-			info.SHA = projVersion.SHA
-			info.Branch = projVersion.Branch
-			info.IsDirty = projVersion.IsDirty
-		} else {
-			// No git metadata available — the line's version is unknown, and
-			// the stamp says so rather than inventing a number.
-			info.Version = "0.0.0"
-		}
+		info := projectVersionStamp(ws, proj, versions, buildTime, sourceBindings, &spawnedProcesses)
 
 		projRoot := filepath.Join(ws.Root, proj.Path)
 		if _, err := os.Stat(projRoot); err != nil {
@@ -421,6 +403,39 @@ func generateVersionFilesAtWithSourceBindings(
 		writeVersionStamp(versionPath, info) //nolint:errcheck // best-effort by contract
 	}
 	return spawnedProcesses
+}
+
+// projectVersionStamp is the build stamp a run writes for project: its
+// version line, this build's time and its capability packages, whose source
+// bindings it reads through sourceBindings, counting the processes that
+// spawned in spawned.
+func projectVersionStamp(
+	ws *workspace.Workspace,
+	proj *workspace.Project,
+	versions cachekey.RunVersions,
+	buildTime string,
+	sourceBindings *capabilitySourceBindingMemo,
+	spawned *int,
+) VersionInfo {
+	projVersion := cachekey.VersionInfoForProject(versions, proj)
+	info := VersionInfo{
+		Name:               proj.Name,
+		BuildTime:          buildTime,
+		CapabilityRoot:     capabilityRoot(ws, proj),
+		CapabilityPackages: capabilityPackageStamps(ws, proj, sourceBindings, spawned),
+	}
+	if projVersion != nil {
+		info.Version = projVersion.Full
+		info.Suffix = projVersion.Suffix
+		info.SHA = projVersion.SHA
+		info.Branch = projVersion.Branch
+		info.IsDirty = projVersion.IsDirty
+	} else {
+		// No git metadata available — the line's version is unknown, and
+		// the stamp says so rather than inventing a number.
+		info.Version = "0.0.0"
+	}
+	return info
 }
 
 // versionFileMatchesBuild compares every build identity field except buildTime.

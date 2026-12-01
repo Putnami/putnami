@@ -195,6 +195,7 @@
     "cli/job-planning-execution#a-background-job-is-never-held-by-its-terminal",
     "cli/job-planning-execution#a-consumer-keys-on-the-generation-of-its-clients",
     "cli/job-planning-execution#a-declared-provider-that-cannot-serve-says-so-once",
+    "cli/job-planning-execution#a-dry-run-reports-what-the-cache-serves",
     "cli/job-planning-execution#a-flag-takes-its-ci-default-when-ci-is-set",
     "cli/job-planning-execution#a-group-default-takes-positionals",
     "cli/job-planning-execution#a-key-folds-the-artifact-it-binds",

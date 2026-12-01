@@ -977,7 +977,7 @@ func TestHashFiles_VersionStampKeysTheTreeNotTheCommit(t *testing.T) {
 			t.Fatalf("the change table edits %q, which the stamp does not carry", change.field)
 		}
 	}
-	for _, field := range versionStampNonTreeFields {
+	for _, field := range VersionStampNonTreeFields {
 		if _, ok := fields[field]; !ok {
 			t.Errorf("the excluded field %q is not a field any stamp writer leaves", field)
 		}
@@ -1010,7 +1010,7 @@ func TestHashFiles_VersionStampKeysTheTreeNotTheCommit(t *testing.T) {
 		changed := versionStampTestPublished
 		change.apply(&changed)
 		kept := hash(changed) == base
-		if excluded := slices.Contains(versionStampNonTreeFields, change.field); kept != excluded {
+		if excluded := slices.Contains(VersionStampNonTreeFields, change.field); kept != excluded {
 			t.Errorf("a change to the stamp field %q kept the digest = %t, want %t", change.field, kept, excluded)
 		}
 	}

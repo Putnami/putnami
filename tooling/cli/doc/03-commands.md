@@ -59,6 +59,44 @@ All commands share the same project selection and execution flags. They run sequ
 
 Outside CI, a text run of a command without side effects or workload (so not `publish`, `deploy` or `serve`) that failed only because a committed generated output, such as a provider's `schema/openapi.json`, drifted runs the same command line once more on the refreshed files, so the selected clients generated from that contract are regenerated and their consumers checked in one command. It holds when the drift is the run's first failure. `--fail-on-drift`, machine output and CI keep the failure. See [Job execution](04-job-execution.md).
 
+### Preview a run: `--plan` and `--dry-run`
+
+`--plan` and `--dry-run` print the plan and run no task. `--plan` is the
+pure dependency plan. A `--dry-run` table also says what the run would do
+with each task on this machine's cache:
+
+```text
+  app
+    build~gen                       MISS
+    build~build                     UNKNOWN: depends on app build~gen  [deps: /app:build~gen]
+
+  2 jobs  ·  1 edges  ·  1 projects
+  cache: 1 miss · 1 unknown until an upstream task runs
+  by command: build 2
+```
+
+- `HIT`: the local store holds the task's entry at the key the run computes,
+  so the run serves it. `HIT (failure)` is a recorded failure the run replays.
+- `MISS`: the store holds nothing the run would serve at that key, so the run
+  executes the task.
+- `UNKNOWN: depends on <task>`: something the run does first may change what
+  this task's key reads, or for a source-bound task where its entry is looked
+  up: a planned task that writes a file the key reads, an artifact the key
+  folds or a file of a source-bound task's project, and that is not a hit
+  whose restore leaves the tree as it stands; or the build stamps the run
+  rewrites before it keys anything. The key is known only once that ran.
+- `NO-CACHE`: the task cannot use the cache, or `--no-cache` bypasses it.
+
+The keys are computed by the function the run uses, from the tree as it
+stands, and the store is read without being written, stamped or created.
+Like the plan itself, keying may ask an extension to resolve its input
+selectors and read Git; it starts no task. The remote cache is not asked,
+so a task a remote cache would serve reads `MISS`. A task whose dependency
+fails, a replayed failure included, is labelled by its own key although the
+run does not reach it. The cost is the run's key computation, a few seconds
+on a plan of a few hundred tasks. Machine output (`--output json|jsonl`)
+carries the plan without the cache column.
+
 ### Package with no channel on
 
 A packaging command, one whose traits inject the publish channels and declare

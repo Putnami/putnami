@@ -3,20 +3,25 @@ package engine
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 
 	"go.putnami.dev/cli/model/extension"
+	modeljobs "go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
 	protocolcli "go.putnami.dev/protocol/cli"
 	wsproto "go.putnami.dev/protocol/workspace"
 	internalextension "go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/output"
+	"go.putnami.dev/tooling/cli/internal/store"
 	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -470,7 +475,7 @@ func selectedCommandsWithoutJobs(commands []string, planned []*scheduler.Schedul
 // dependency (planner_deps.go). The footer separates the two, because one
 // number that covers both changes with the command set for the same diff and
 // reads as "--impacted selected 106 projects" when it selected 72.
-func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*workspace.Project) {
+func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) {
 	// Group by project
 	type projectGroup struct {
 		name string
@@ -494,14 +499,19 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 		g := groups[name]
 		iox.Fprintf(w, "  %s\n", name)
 		for _, j := range g.jobs {
-			// MISS means "cacheable, and this plan has no entry for it yet".
-			// A job that cannot consult the cache at all — no task declaration,
-			// cache disabled on the task or on the step — is NO-CACHE, so a cold
-			// cache and a structurally uncacheable task stop looking identical.
-			// CanUseCache already covers JobDef.Cache.
-			cache := "MISS"
-			if !scheduler.CanUseCache(j) {
-				cache = "NO-CACHE"
+			// A plan-only --dry-run says what the store would do with the job
+			// (dryRunCacheStates). Without those answers (--plan, or keys that
+			// could not be computed) MISS means "cacheable, and this plan has
+			// no entry for it yet". A job that cannot consult the cache at all —
+			// no task declaration, cache disabled on the task or on the step —
+			// is NO-CACHE, so a cold cache and a structurally uncacheable task
+			// stop looking identical. CanUseCache already covers JobDef.Cache.
+			cache, answered := cacheStates[j.Key()]
+			if !answered {
+				cache = cacheMiss
+				if !scheduler.CanUseCache(j) {
+					cache = cacheNone
+				}
 			}
 			deps := ""
 			if len(j.DependsOn) > 0 {
@@ -545,6 +555,9 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 		projects = fmt.Sprintf("%s (%d selected · %d dependency builds)", projects, selectedWithJobs, dependencyBuilds)
 	}
 	iox.Fprintf(w, "  %d jobs  ·  %d edges  ·  %s\n", m.Jobs, m.Edges, projects)
+	if cacheStates != nil {
+		iox.Fprintf(w, "  cache: %s\n", summarizeCacheStates(planned, cacheStates))
+	}
 	if cmds := m.CommandsSorted(); len(cmds) > 0 {
 		parts := make([]string, len(cmds))
 		for i, c := range cmds {
@@ -557,9 +570,13 @@ func printPlan(w io.Writer, planned []*scheduler.ScheduledJob, selected []*works
 
 // renderPlan selects the preview surface once for both --plan and plan-only
 // --dry-run. Explicit JSON modes receive a typed plan verdict; every human mode
-// retains the existing table byte-for-byte. A preview never constructs a
-// renderer or session because no task executed and no session artifact exists.
-func renderPlan(req *Request, planned []*scheduler.ScheduledJob, selected []*workspace.Project) int {
+// receives the table, whose cache column a plan-only --dry-run fills. A
+// preview never constructs a renderer or session because no task executed and
+// no session artifact exists.
+//
+// cacheStates is what dryRunCacheStates answered for a plan-only --dry-run,
+// nil for --plan: the human table then reads it in its cache column.
+func renderPlan(req *Request, planned []*scheduler.ScheduledJob, selected []*workspace.Project, cacheStates map[string]string) int {
 	written, err := output.WritePreviewPlan(
 		req.stdout(), req.Global.Output, strings.Join(req.Commands, ","), planned, req.workspaceWarnings.Envelope(),
 	)
@@ -568,7 +585,7 @@ func renderPlan(req *Request, planned []*scheduler.ScheduledJob, selected []*wor
 		return ExitError
 	}
 	if !written {
-		printPlan(req.stdout(), planned, selected)
+		printPlan(req.stdout(), planned, selected, cacheStates)
 	}
 	return ExitSuccess
 }
@@ -707,4 +724,394 @@ func jobDeclaresDryRun(job *scheduler.ScheduledJob) bool {
 	}
 	_, declared := command.Flags["dry-run"]
 	return declared
+}
+
+// The cache column of a plan-only --dry-run says, for each planned job, what
+// the run would do with it on this machine's store as it stands.
+const (
+	// cacheHit: the local store holds the job's entry at the key the run
+	// computes for it, so the run serves it without executing it.
+	cacheHit = "HIT"
+	// cacheFailureHit: the store holds no entry but a recorded failure at
+	// that key, which the run replays without executing the task.
+	cacheFailureHit = "HIT (failure)"
+	// cacheMiss: the key is known and the store holds nothing at it, so the
+	// run executes the job.
+	cacheMiss = "MISS"
+	// cacheNone: the job cannot consult the cache, or this run bypasses it.
+	cacheNone = "NO-CACHE"
+	// cacheUnknown prefixes a job whose key the run computes only once a task
+	// planned before it ran: what follows names that task.
+	cacheUnknown = "UNKNOWN"
+)
+
+// dryRunCacheStates answers the cache column of a plan-only --dry-run: by job
+// key, HIT, HIT (failure), MISS, NO-CACHE, or UNKNOWN with the task the
+// answer waits for.
+//
+// It computes the keys with the function, versions, bypass and source-bound
+// store keys the run's remote negotiation and key trace use
+// (cachekey.PrecomputeKeys), on the tree as it stands, and reads the local
+// store through a read-only handle, so the dry run writes nothing there. A
+// key is the run's own only when nothing the run does before the job starts
+// can move it: a planned task that may write a file the key reads, a
+// producer whose artifact digest the key folds, or a key that folds such a
+// key (cachekey.PlanKeyMovement); for a source-bound task, any planned task
+// that may write in its project, which moves the binding its entry is
+// looked up at; and the build stamps the run rewrites before it keys
+// anything (scheduler.TreeForecast.RewrittenStamps). A writer or producer
+// moves nothing when it is a known hit whose restore leaves the tree as it
+// stands (scheduler.TreeForecast.RestoreHolds), since a hit publishes the
+// digest its entry recorded, the one the precompute folded. Any other such
+// job is UNKNOWN, naming what it waits for. The remote cache is not asked:
+// starting its provider warms the local store, which a preview never does.
+//
+// A failure to key the plan is reported once on stderr and leaves the table
+// without a cache column (nil).
+func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*scheduler.ScheduledJob) map[string]string {
+	if ws == nil || len(planned) == 0 {
+		return nil
+	}
+	bypass := cachekey.NewCacheBypass(planned, req.Global.NoCache, req.noCacheProjects)
+	states := make(map[string]string, len(planned))
+	if bypass.All {
+		for _, job := range planned {
+			states[job.Key()] = cacheNone
+		}
+		return states
+	}
+	cache := newPreviewCacheManager(req, ws)
+	entryKeys := scheduler.SourceBoundEntryKeys(ws)
+	versions := req.runVersions(ws)
+	keys, err := cachekey.PrecomputeKeys(ws, planned, req.CommandParams, versions, cache, bypass,
+		cachekey.AtEntryKeys(entryKeys))
+	if err != nil {
+		iox.Fprintf(os.Stderr, "putnami: dry run: the cache keys could not be computed, so the plan shows no cache column: %v\n", err)
+		return nil
+	}
+	inputs := cachekey.KeyInputs{Workspace: ws, CommandParams: req.CommandParams, Resolver: cache.InputResolver()}
+	movement := cachekey.PlanKeyMovement(inputs, planned)
+	forecast := scheduler.NewTreeForecast(ws, cache, versions)
+	// The run rewrites a build stamp that does not match this build before it
+	// computes any key (prepareRun): a key that reads one, through a file
+	// pattern that sees its tree fields or a generate asset that sees it all,
+	// is the run's only once it is written.
+	waits := map[string]string{}
+	if moved, all := forecast.RewrittenStamps(planned); len(all) > 0 {
+		for _, job := range planned {
+			if _, keyed := keys[job.Key()]; !keyed || job.Project == nil {
+				continue
+			}
+			reads := inputs.ReadsAny(job, moved)
+			// A generate asset reads the stamp it names, or every file under
+			// the directory it names, whole, for this job and for each producer
+			// of an invocation it consumes, whose key this key folds.
+			for owner := job; owner != nil && !reads; owner = owner.InvocationProducer {
+				for _, asset := range cachekey.GenerateAssetFiles(ws, owner) {
+					for _, stamp := range all {
+						reads = reads || stamp == asset || strings.HasPrefix(stamp, asset+string(filepath.Separator))
+					}
+				}
+			}
+			if reads {
+				waits[job.Key()] = "the build stamps this run rewrites first"
+			}
+		}
+	}
+	// A source-bound task's entry is looked up at its key bound to its
+	// project's source binding, which any write in the project moves
+	// (cachekey.SourceBoundEntryKey). Its key does not read those writes, so
+	// the key movement does not name them: every planned job that may write
+	// in the project is one more writer of that task. A job that declares no
+	// output may write anywhere, and a source rewriter is counted wherever it
+	// rewrites.
+	for _, bound := range planned {
+		if _, keyed := keys[bound.Key()]; !keyed || !cachekey.TaskIsSourceBound(bound) || bound.Project == nil {
+			continue
+		}
+		root := filepath.Join(ws.Root, bound.Project.Path) + string(filepath.Separator)
+		for _, writer := range planned {
+			if writer == bound {
+				continue
+			}
+			writes := !modeljobs.UsesDeclaredCapture(writer) || cachekey.RewritesSourceTree(writer)
+			for _, path := range cachekey.DeclaredOutputPaths(cachekey.WorkspaceRoots{Root: ws.Root}, writer, &scheduler.JobResult{}) {
+				writes = writes || strings.HasPrefix(path+string(filepath.Separator), root) || strings.HasPrefix(root, path+string(filepath.Separator))
+			}
+			if writes {
+				movement.Writers[bound.Key()] = append(movement.Writers[bound.Key()], writer.Key())
+			}
+		}
+	}
+	return classifyCacheStates(planned, keys, movement, waits, bypass, cacheLookup{
+		hit: func(job *scheduler.ScheduledJob, key string) bool {
+			present, err := cachekey.CacheEntryPresentAt(cache, job, key, entryKeys)
+			if err != nil || !present {
+				return false
+			}
+			// A source rewriter's entry that recorded a rewrite is never
+			// served: the run executes the task (restoreDeclaredCacheHit).
+			if cachekey.DeclaredSourceRewriter(job) {
+				entryKey, _ := entryKeys(job, key)
+				entry, err := cache.LookupTaskEntry(entryKey)
+				return err == nil && entry != nil && !cachekey.JobResultFromEntryResult(entry.Result).SourceMutated
+			}
+			return true
+		},
+		failure: func(job *scheduler.ScheduledJob, key string) bool {
+			// The run replays no recorded failure for a source-bound task, nor
+			// under --retry-failed (replayFailedEntry).
+			if req.Global.RetryFailed || cachekey.TaskIsSourceBound(job) {
+				return false
+			}
+			return cache.LookupTaskFailure(key) != nil
+		},
+		holds: func(job *scheduler.ScheduledJob, key string) bool {
+			entryKey, ok := entryKeys(job, key)
+			if !ok {
+				return false
+			}
+			entry, err := cache.LookupTaskEntry(entryKey)
+			return err == nil && forecast.RestoreHolds(job, entry)
+		},
+	})
+}
+
+// cacheLookup is what classifyCacheStates asks the store: whether it holds a
+// job's entry at a key, and whether it holds a failure the run would replay.
+type cacheLookup struct {
+	hit     func(job *scheduler.ScheduledJob, key string) bool
+	failure func(job *scheduler.ScheduledJob, key string) bool
+	// holds is whether serving a hit at key would leave the tree as it
+	// stands (scheduler.TreeForecast.RestoreHolds).
+	holds func(job *scheduler.ScheduledJob, key string) bool
+}
+
+// classifyCacheStates labels every planned job from its precomputed key, the
+// plan's key movement and the store.
+//
+// A job keeps the key precomputed for it when nothing the run does before it
+// starts can move that key. The jobs that keep theirs are the largest set in
+// which every job whose key may move (movement.Moving) has, within the set,
+// only writers that are hits whose restore leaves the tree as it stands,
+// only artifact producers that are hits, and only key dependencies. That set
+// is sound whatever the schedule: until a job outside it starts, every job
+// that ran was a hit that wrote nothing a key reads, or wrote only paths no
+// key in the set reads, so each job of the set starts on the tree and the
+// upstream keys and digests its precomputed key read. It is computed by
+// removing, until none is left, a job that breaks the rule; writers may
+// form cycles, which a walk in dependency order would not resolve.
+func classifyCacheStates(
+	planned []*scheduler.ScheduledJob,
+	keys map[string]string,
+	movement cachekey.KeyMovement,
+	waits map[string]string,
+	bypass cachekey.CacheBypass,
+	lookup cacheLookup,
+) map[string]string {
+	byKey := cachekey.JobsByKey(planned)
+	cacheable := func(job *scheduler.ScheduledJob) bool {
+		_, keyed := keys[job.Key()]
+		return keyed && cachekey.IsCacheEnabled(job, bypass)
+	}
+	hits := make(map[string]bool, len(planned))
+	for _, job := range planned {
+		if job != nil && cacheable(job) && lookup.hit(job, keys[job.Key()]) {
+			hits[job.Key()] = true
+		}
+	}
+	holds := make(map[string]bool)
+	heldTree := func(key string) bool {
+		held, asked := holds[key]
+		if !asked {
+			held = lookup.holds(byKey[key], keys[key])
+			holds[key] = held
+		}
+		return held
+	}
+
+	// waitsFor names, for each job that cannot keep its key, the job it waits
+	// for, and whether that job is the cause itself: a job that executes,
+	// or a hit whose restore rewrites what the key reads, rather than one that
+	// waits in turn. A job absent from it keeps its key.
+	waitsFor := make(map[string]cacheWait)
+	kept := func(key string) bool {
+		_, waits := waitsFor[key]
+		return !waits
+	}
+	// waitOn answers whether a job may keep its key while key is upstream of
+	// it, and what it waits for when not. needsHold adds that a hit must also
+	// leave the tree as it stands, as a writer must.
+	waitOn := func(key string, needsHold bool) (cacheWait, bool) {
+		switch {
+		case byKey[key] == nil:
+			return cacheWait{}, false
+		case !kept(key):
+			return cacheWait{job: key}, true
+		case !hits[key] || (needsHold && !heldTree(key)):
+			return cacheWait{job: key, cause: true}, true
+		}
+		return cacheWait{}, false
+	}
+	// after reports whether writer starts only once job ended: job is among
+	// its scheduling predecessors, directly or through others. Such a writer
+	// cannot move job's key, which the key movement counts whatever the
+	// schedule.
+	predecessors := make(map[string]map[string]bool, len(planned))
+	var closure func(key string) map[string]bool
+	closure = func(key string) map[string]bool {
+		if found, done := predecessors[key]; done {
+			return found
+		}
+		found := map[string]bool{}
+		predecessors[key] = found
+		if job := byKey[key]; job != nil {
+			for _, predecessor := range job.SchedulingPredecessors() {
+				found[predecessor] = true
+				maps.Copy(found, closure(predecessor))
+			}
+		}
+		return found
+	}
+	after := func(writer, job string) bool { return closure(writer)[job] }
+	breaks := func(job *scheduler.ScheduledJob) (cacheWait, bool) {
+		key := job.Key()
+		for _, writer := range movement.Writers[key] {
+			if after(writer, key) {
+				continue
+			}
+			if byKey[writer] == nil {
+				return cacheWait{job: writer, cause: true}, true
+			}
+			if wait, waits := waitOn(writer, true); waits {
+				return wait, true
+			}
+		}
+		for owner := job; owner != nil; owner = owner.InvocationProducer {
+			for _, input := range owner.ArtifactInputs {
+				for _, producer := range input.Producers {
+					if wait, waits := waitOn(producer.Key, false); waits {
+						return wait, true
+					}
+				}
+			}
+		}
+		for _, dependency := range cachekey.CacheKeyDependencies(job) {
+			if byKey[dependency] != nil && !kept(dependency) {
+				return cacheWait{job: dependency}, true
+			}
+		}
+		return cacheWait{}, false
+	}
+	// A job waits for what waits names before any other rule applies.
+	for key, cause := range waits {
+		waitsFor[key] = cacheWait{job: cause, cause: true}
+	}
+	// Every job is checked, not only those the key movement names: a key
+	// may fold an artifact through the producer of an invocation it consumes.
+	for changed := true; changed; {
+		changed = false
+		for _, job := range planned {
+			if job == nil || !kept(job.Key()) {
+				continue
+			}
+			if waited, broken := breaks(job); broken {
+				waitsFor[job.Key()] = waited
+				changed = true
+			}
+		}
+	}
+
+	states := make(map[string]string, len(planned))
+	for _, job := range planned {
+		if job == nil {
+			continue
+		}
+		key := job.Key()
+		switch {
+		case !cacheable(job):
+			states[key] = cacheNone
+		case !kept(key):
+			// The job the wait leads to: following the jobs that wait in
+			// turn, the first that is the cause itself, or around a cycle of
+			// jobs that each wait in turn, the last reached before it closes.
+			seen := map[string]bool{key: true}
+			wait := waitsFor[key]
+			for !wait.cause && !seen[wait.job] {
+				next, waits := waitsFor[wait.job]
+				if !waits {
+					break
+				}
+				seen[wait.job] = true
+				wait = next
+			}
+			// A wait that leads back to the job itself names what it waits
+			// for directly.
+			if wait.job == key {
+				wait = waitsFor[key]
+			}
+			// Named as the table lists it: its project, then its task.
+			name := wait.job
+			if waited := byKey[wait.job]; waited != nil && waited.Project != nil {
+				name = waited.Project.Name + " " + displayJobName(waited)
+			}
+			states[key] = cacheUnknown + ": depends on " + name
+		case hits[key]:
+			states[key] = cacheHit
+		case lookup.failure(job, keys[key]):
+			states[key] = cacheFailureHit
+		default:
+			states[key] = cacheMiss
+		}
+	}
+	return states
+}
+
+// cacheWait is what a job that cannot keep its key waits for: job, and
+// whether job is the cause itself (it executes, or its restore rewrites what
+// the key reads) or waits in turn.
+type cacheWait struct {
+	job   string
+	cause bool
+}
+
+// newPreviewCacheManager is newRunCacheManager on a read-only handle of the
+// same store: the keys it computes read the same inputs through the same
+// resolver, and its lookups write nothing (store.NewReadOnlyLocalStore).
+func newPreviewCacheManager(req *Request, ws *workspace.Workspace) *store.CacheManager {
+	storeRoot := req.storeRoot.Resolve(req.WorkspaceRoot)
+	if req.CacheVerification != nil && req.CacheVerification.StoreRoot != "" {
+		storeRoot = req.CacheVerification.StoreRoot
+	}
+	cache := store.NewCacheManager(store.NewReadOnlyLocalStore(storeRoot))
+	if req.VersionSnapshot != nil && !req.Portable.frozen() {
+		cache.RecordManagedRoot(ws.Root)
+	}
+	if req.inputResolver != nil {
+		cache.SetInputResolver(req.inputResolver)
+	}
+	return cache
+}
+
+// summarizeCacheStates counts the planned jobs by cache state, in the order
+// a reader acts on them: what runs, what is served, what waits for a run.
+func summarizeCacheStates(planned []*scheduler.ScheduledJob, states map[string]string) string {
+	counts := map[string]int{}
+	for _, job := range planned {
+		state := states[job.Key()]
+		if strings.HasPrefix(state, cacheUnknown) {
+			state = cacheUnknown
+		}
+		counts[state]++
+	}
+	parts := make([]string, 0, 5)
+	for _, state := range []struct{ state, label string }{
+		{cacheMiss, "miss"}, {cacheHit, "hit"}, {cacheFailureHit, "failure replayed"},
+		{cacheUnknown, "unknown until an upstream task runs"}, {cacheNone, "no cache"},
+	} {
+		if counts[state.state] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", counts[state.state], state.label))
+		}
+	}
+	return strings.Join(parts, " · ")
 }

@@ -64,7 +64,7 @@ An assistant reaches the workspace through the CLI:
 | Owner of a path | `putnami projects owner <path>` |
 | Dependencies | `putnami projects deps <project> [--dependents] [--transitive]` |
 | Why a change reaches a project | `putnami projects why <from> <to>` |
-| What a job would run | `putnami <verb> --impacted --dry-run` |
+| What a change would run, and what the cache serves | `putnami <verb> --impacted --dry-run` |
 
 An earlier Putnami wrote a `putnami` entry to `.mcp.json`. `putnami install` and `putnami upgrade` remove that entry when it is the one Putnami wrote, and delete the file when nothing else remains. An entry you changed stays as you wrote it, with a warning, and a file that does not parse stays untouched.
 

@@ -129,6 +129,15 @@ func (s *LocalStore) LookupTaskFailure(key string) *TaskFailure {
 	if key == "" {
 		return nil
 	}
+	if s.readOnly {
+		if _, err := os.Stat(s.root); err != nil {
+			return nil
+		}
+		release := s.lockShared()
+		defer release()
+		address := TaskFailureAddress(key)
+		return loadTaskFailure(s.blobDir(address), address, key)
+	}
 	s.ensureGeneration()
 	release := s.lockShared()
 	defer release()

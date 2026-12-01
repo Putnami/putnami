@@ -1797,6 +1797,14 @@ job's own restore reaches it first.
 
 ## Cache Control
 
+### Previewing what the cache serves
+
+`putnami <verb> --dry-run` runs no task and says, for each cacheable task,
+whether the local store would serve it (`HIT`), the run would execute it
+(`MISS`), or its key depends on a planned task that runs first (`UNKNOWN:
+depends on <task>`). It computes the run's own keys and writes nothing to
+the store. See [Preview a run](03-commands.md#preview-a-run---plan-and---dry-run).
+
 ### Disabling Cache
 
 ```bash

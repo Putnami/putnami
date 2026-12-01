@@ -343,6 +343,9 @@ func (s *LocalStore) LookupTaskEntry(key string) (*TaskEntry, error) {
 	if key == "" {
 		return nil, nil
 	}
+	if s.readOnly {
+		return s.ReadTaskEntry(key), nil
+	}
 	s.ensureGeneration()
 	release := s.lockShared()
 	defer release()

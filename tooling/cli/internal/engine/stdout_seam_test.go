@@ -118,7 +118,7 @@ func TestRun_RequestStdoutCapturesPreExecutionNotices(t *testing.T) {
 func TestPrintPlan_WritesToTheSuppliedWriter(t *testing.T) {
 	f := newExecuteFixture(t)
 	var table strings.Builder
-	leaked := captureStdout(t, func() { printPlan(&table, f.planned, []*workspace.Project{f.project}) })
+	leaked := captureStdout(t, func() { printPlan(&table, f.planned, []*workspace.Project{f.project}, nil) })
 	if leaked != "" {
 		t.Errorf("PrintPlan leaked to os.Stdout: %q", leaked)
 	}
@@ -141,13 +141,13 @@ func TestPrintPlan_FooterSeparatesSelectedFromDependencyBuilds(t *testing.T) {
 	}}
 
 	var table strings.Builder
-	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project})
+	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project}, nil)
 	if want := "  2 jobs  ·  0 edges  ·  2 projects (1 selected · 1 dependency builds)\n"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want it to carry %q", table.String(), want)
 	}
 
 	table.Reset()
-	printPlan(&table, f.planned, []*workspace.Project{f.project})
+	printPlan(&table, f.planned, []*workspace.Project{f.project}, nil)
 	if want := "  1 jobs  ·  0 edges  ·  1 projects\n"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want the unchanged footer %q", table.String(), want)
 	}
@@ -155,7 +155,7 @@ func TestPrintPlan_FooterSeparatesSelectedFromDependencyBuilds(t *testing.T) {
 	// A selected project that planned nothing is not counted as selected: the
 	// number must never exceed what the plan actually holds.
 	table.Reset()
-	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project, {ID: "/idle", Name: "idle", Path: "idle"}})
+	printPlan(&table, append(f.planned, depJob), []*workspace.Project{f.project, {ID: "/idle", Name: "idle", Path: "idle"}}, nil)
 	if want := "2 projects (1 selected · 1 dependency builds)"; !strings.Contains(table.String(), want) {
 		t.Errorf("plan table = %q, want %q", table.String(), want)
 	}
@@ -187,7 +187,7 @@ func TestPrintPlan_NamesWhatCannotConsultTheCache(t *testing.T) {
 	}
 
 	var table strings.Builder
-	printPlan(&table, []*jobs.ScheduledJob{cacheable, undeclared}, []*workspace.Project{f.project})
+	printPlan(&table, []*jobs.ScheduledJob{cacheable, undeclared}, []*workspace.Project{f.project}, nil)
 
 	rendered := table.String()
 	for _, line := range strings.Split(rendered, "\n") {

@@ -316,6 +316,20 @@
         }
       },
       {
+        "id": "a-dry-run-reports-what-the-cache-serves",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "dry-run-misses-are-the-executions",
+            "an-unknown-key-names-the-task-it-waits-for"
+          ]
+        }
+      },
+      {
         "id": "single-engine",
         "stage": "coded",
         "evidenceKinds": [

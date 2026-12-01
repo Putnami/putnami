@@ -57,6 +57,11 @@ type LocalStore struct {
 	// (taskEntryMemo); one lookup of a planned task and the next of the same
 	// entry read its files once.
 	loaded sync.Map
+
+	// readOnly makes LookupTaskEntry and LookupTaskFailure read as
+	// ReadTaskEntry does: no generation bump, no recency stamp, no store root
+	// created (NewReadOnlyLocalStore).
+	readOnly bool
 }
 
 // manifestFilename is the per-entry CAS file manifest written inside a blob.
@@ -65,6 +70,18 @@ const manifestFilename = "manifest.json"
 // NewLocalStore creates a LocalStore rooted at the given directory.
 func NewLocalStore(root string) *LocalStore {
 	return &LocalStore{root: root}
+}
+
+// NewReadOnlyLocalStore creates a LocalStore at root whose lookups write
+// nothing: LookupTaskEntry and LookupTaskFailure answer as on a store from
+// NewLocalStore without counting a build in the store's generation, stamping
+// the recency of the entry they read, or creating a missing store root. A
+// plan-only preview that asks which entries a run would be served reads the
+// store through one, so asking keeps no entry alive and moves no idle
+// reclaim. It is for lookups only: every other operation writes as it does
+// on any store.
+func NewReadOnlyLocalStore(root string) *LocalStore {
+	return &LocalStore{root: root, readOnly: true}
 }
 
 // Root returns the store root directory.
