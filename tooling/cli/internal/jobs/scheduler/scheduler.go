@@ -112,6 +112,12 @@ type SchedulerConfig struct {
 	// context file, the task params, a cache key, a run marker, the session
 	// document or an output.
 	ServeProcessEnv []string
+	// ServeRestartedByWatch marks a run that is one iteration of a watch loop
+	// in serve mode: the loop restarts the ServeSteps after every change, so
+	// each of them also receives protocolcli.ServeRestartsEnv and starts its
+	// program with no file watcher of its own. Execution-only, like
+	// ServeProcessEnv.
+	ServeRestartedByWatch bool
 	// Preparation is the dependency-preparation stage's phase attribution,
 	// accumulated by the composer BEFORE this scheduler existed (runtime
 	// synchronization runs in engine phase 1c/1d, ahead of

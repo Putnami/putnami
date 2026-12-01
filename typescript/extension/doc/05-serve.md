@@ -91,7 +91,8 @@ generate ──→ resolve entrypoint ──→ bundle for node ──→ start 
 3. **Start** — `node --enable-source-maps <bundle>`, with the environment, the
    port (`PORT`) and the log forwarding below. `--inspect`, `--inspect-wait`
    and `--inspect-brk` pass to node.
-4. **Watch** — on by default outside production. Every half second the command
+4. **Watch** — on by default outside production, and off inside the CLI's
+   watch loop, which restarts the serve itself (see [Restarts](#restarts)). Every half second the command
    reads the files the bundle was built from, as bun's metafile lists them,
    and the project's `package.json`; files under `node_modules` are not read.
    A workspace library the bundle includes is watched like the project's own
@@ -179,6 +180,21 @@ Non-JSON output is forwarded as plain text log events.
 
 The serve command forwards `SIGINT` and `SIGTERM` to the child process. Signal exits (exit codes 128–143) are treated as successful termination.
 
+## Restarts
+
+`putnami serve` runs the serve inside the CLI's watch loop, which restarts it
+after every change and runs generate again first, so a new route answers
+without a manual restart. The loop hands the serve step
+`PUTNAMI_SERVE_RESTARTS=watch`, and serve then starts Bun without `--watch`,
+and node without its rebuild watcher, whatever the `watch` flag says: one
+change restarts the server once. Outside that loop, the `watch` flag decides
+as before: with it on, Bun's `--watch` restarts the server when a module it
+loaded changes, and on node the rebuild watcher above restarts it.
+
+Nothing reloads a page a browser holds open: once the new server is ready,
+the loop prints `[watch] server restarted — reload any open page to see the
+change`.
+
 ## API Reference
 
 ### Flags
@@ -186,7 +202,7 @@ The serve command forwards `SIGINT` and `SIGTERM` to the child process. Signal e
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--entrypoint` | `string` | — | Explicit entrypoint file to serve. Overrides `./serve` export resolution |
-| `--watch` / `-w`, `--no-watch` | `boolean` | `true` | Auto-restart on file changes (Bun's built-in watch mode); `--no-watch` or `--watch=false` runs the server once, with no restarts |
+| `--watch` / `-w`, `--no-watch` | `boolean` | `true` | Auto-restart on file changes. Under `putnami serve`, the CLI's watch loop runs generate again and restarts the server after each change, and Bun runs without `--watch` (see [Restarts](#restarts)); `--no-watch` or `--watch=false` runs the server once, with no restarts |
 | `--port` | `number` | `3000` | Server port. Also exported as `PORT` env var to the application |
 | `--kill-port` | `boolean` | — | Best effort: kill the process listening on the port before starting; a client connected to the port keeps running. It uses `lsof`, or `fuser` when `lsof` is absent, and kills nothing when neither is installed or `lsof` is the BusyBox applet of Alpine images. Not available on Windows: it prints a warning instead |
 | `--debug` | `boolean` | — | Set `LOG_LEVEL=debug` in the application environment |

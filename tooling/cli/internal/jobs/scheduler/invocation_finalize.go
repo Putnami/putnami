@@ -163,7 +163,7 @@ func (s *Scheduler) runFinalizer(
 
 	started := time.Now()
 	s.renderer.JobStart(job)
-	result := s.runTaskAttempt(cleanupCtx, job)
+	result := s.runTaskAttempt(cleanupCtx, job, nil)
 	// Finalizers bypass runWorkItems, the ordinary attempt lifecycle that files
 	// every completed subprocess in the physical ledger. Record immediately
 	// after waiting so this execution keeps its rusage even if later result

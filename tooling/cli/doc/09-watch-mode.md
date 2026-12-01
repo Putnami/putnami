@@ -14,7 +14,7 @@ putnami lint . --watch
 # Watch and rebuild on change
 putnami build . --watch
 
-# Watch with serve (hot-reload)
+# Watch with serve (restart on change)
 putnami serve my-app --watch
 ```
 
@@ -63,6 +63,33 @@ When watching with the `serve` command, the behavior is specialized:
 1. **Dependency rebuild** — if a library dependency changes, it is rebuilt first.
 2. **Server restart** — the server process is gracefully restarted (SIGTERM → wait → SIGKILL if needed).
 3. **Logs preserved** — server output remains visible between restarts (the terminal is not cleared).
+
+### One restart per change
+
+The watch loop restarts the server after every change. Its serve step, and no
+other step, runs with `PUTNAMI_SERVE_RESTARTS=watch` in its process
+environment, which tells the extension to start the server without a file
+watcher of its own. The TypeScript extension reads it and starts Bun without
+`--watch`; an extension that does not read it keeps its own watcher. A second
+watcher restarts the server once more after the same change, and the loop then
+stops the server that watcher started. The variable is execution-only: it
+moves no cache key, and a serve run with `--no-watch` does not set it.
+
+A restart reads in order:
+
+```text
+  [watch] restarting server...
+    changed: webapp/src/app/page.tsx
+  (the stopped server's lines)
+  (the new server's lines)
+
+  [watch] server restarted — reload any open page to see the change
+```
+
+The iteration the restart stopped reports no `done`, `failed` or `interrupted`
+line. The last line comes once the new server claims readiness: a page a
+browser holds open still shows what the stopped server rendered, and nothing
+reloads it.
 
 ### Readiness gating
 

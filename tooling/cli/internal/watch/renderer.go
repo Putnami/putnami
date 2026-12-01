@@ -103,6 +103,16 @@ func (r *WatchRenderer) ServeRestarting(changedFiles []string) {
 	}
 }
 
+// ServeRestarted is called once a restarted server reported readiness. A page
+// a browser holds open still shows what the previous server rendered: nothing
+// reloads it, so the line says to.
+func (r *WatchRenderer) ServeRestarted() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	iox.Fprintf(r.out, "\n  [watch] server restarted — reload any open page to see the change\n")
+}
+
 // Shutdown is called when watch mode exits.
 func (r *WatchRenderer) Shutdown() {
 	r.mu.Lock()

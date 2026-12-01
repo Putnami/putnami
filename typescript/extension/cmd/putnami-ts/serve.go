@@ -5,6 +5,7 @@ import (
 	goruntime "runtime"
 	"strings"
 
+	protocolcli "go.putnami.dev/protocol/cli"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/dbtestenv"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -31,6 +32,8 @@ func runServe(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 		InspectBrk:  ctx.Params.Bool("inspect-brk", false, "inspectBrk"),
 		Debug:       ctx.Params.Bool("debug", false),
 	}
+
+	params.Watch = serveWatches(params.Watch, protocolcli.ServeRestartedByWatch())
 
 	params.DatabaseBindings = serveDatabase(ctx, emit)
 
@@ -75,6 +78,15 @@ func runServe(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 
 	emit.PhaseEnd("serve", "failed")
 	return "FAILED", nil, nil
+}
+
+// serveWatches reports whether the served process watches its own files:
+// the serve's watch flag, unless the CLI's watch loop restarts the serve after
+// every change (protocolcli.ServeRestartsEnv). That loop runs generation again
+// and restarts the process itself, so Bun's --watch, or node's rebuild
+// watcher, would restart it a second time after the same change.
+func serveWatches(watch, restartedByWatch bool) bool {
+	return watch && !restartedByWatch
 }
 
 // killPort frees the port before a serve when the serve asks for it.

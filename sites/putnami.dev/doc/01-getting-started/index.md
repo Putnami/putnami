@@ -71,10 +71,12 @@ restart:
     changed: webapp/src/app/page.tsx
   …
   serve(webapp) ● [putnami] 🤖 ready
+
+  [watch] server restarted — reload any open page to see the change
 ```
 
-Refresh the page in your browser: it shows your words. The page does not
-reload by itself.
+Refresh the page in your browser, as the last line says: it shows your words.
+The page does not reload by itself.
 
 ## What you need
 

@@ -71,7 +71,8 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 	// - a cancel function for the running iteration
 	// - an iteration completion channel
 	// - a watch stream that is armed only once serve reports readiness
-	startIteration := func(changedFiles []string) (context.CancelFunc, <-chan struct{}, watchStream) {
+	// It also reports whether serve reported readiness.
+	startIteration := func(changedFiles []string) (context.CancelFunc, <-chan struct{}, watchStream, bool) {
 		iterCtx, iterCancel := context.WithCancel(ctx)
 		iterDone := make(chan struct{})
 		serveReady := s.watchRend.ResetServeReadySignal()
@@ -86,14 +87,14 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 		// and let the main loop switch to passive waiting.
 		select {
 		case <-ctx.Done():
-			return iterCancel, iterDone, watchStream{changes: closedChanges(), stop: func() {}}
+			return iterCancel, iterDone, watchStream{changes: closedChanges(), stop: func() {}}, false
 		case <-iterDone:
-			return iterCancel, iterDone, watchStream{changes: closedChanges(), stop: func() {}}
+			return iterCancel, iterDone, watchStream{changes: closedChanges(), stop: func() {}}, false
 		case <-serveReady:
 		}
 
 		_ = s.watcher.TakeSnapshot()
-		return iterCancel, iterDone, newWatchStream(ctx.Done(), iterDone)
+		return iterCancel, iterDone, newWatchStream(ctx.Done(), iterDone), true
 	}
 
 	// Passive watch is used when serve is not running (failed/stopped) so we
@@ -104,7 +105,7 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 	}
 
 	s.watchRend.IterationStart(0, nil)
-	iterCancel, iterDone, watch := startIteration(nil)
+	iterCancel, iterDone, watch, _ := startIteration(nil)
 
 	for {
 		select {
@@ -141,15 +142,23 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 
 			watch.stop()
 
-			// Cancel current iteration (sends SIGTERM to serve process).
-			iterCancel()
-			<-iterDone
-			s.waitForServePortRelease(ctx)
-
+			// Say why before the server's own stop lines: the reader sees the
+			// change, then the stop, then the new start.
 			s.watchRend.ServeRestarting(changedFiles)
 
+			// Cancel current iteration (sends SIGTERM to serve process).
+			s.restarting.Store(true)
+			iterCancel()
+			<-iterDone
+			s.restarting.Store(false)
+			s.waitForServePortRelease(ctx)
+
 			// Start new iteration — watcher is armed only once serve is ready.
-			iterCancel, iterDone, watch = startIteration(changedFiles)
+			var ready bool
+			iterCancel, iterDone, watch, ready = startIteration(changedFiles)
+			if ready {
+				s.watchRend.ServeRestarted()
+			}
 		}
 	}
 }

@@ -905,3 +905,80 @@ func TestSourceBoundExecutionWithoutTheCacheSettlesToo(t *testing.T) {
 	run("the run that converges the sidecar", 2)
 	run("the next run at the converged tree", 3)
 }
+
+// describeLogLine writes one log event; the converging describe prints it on
+// every execution.
+const describeLogLine = "printf '%s\\n' '{\"v\":2,\"type\":\"log\",\"level\":\"info\",\"message\":\"describing the project\"}'\n"
+
+// renderedLogLines returns the messages of the log events the renderer
+// received for a job, in order.
+func renderedLogLines(renderer *mockRenderer, jobKey string) []string {
+	var lines []string
+	for _, event := range renderer.eventsOfType(jobKey, EventTypeLog) {
+		lines = append(lines, event.Message)
+	}
+	return lines
+}
+
+// The settling execution repeats the one it settles, whose log lines the
+// reader already read: a successful one renders none of its own, so a first
+// generation prints its lines once.
+func TestSourceBoundSettlingExecutionRepeatsNoLogLine(t *testing.T) {
+	repotest.Require(t)
+	spectest.Proves(t, sourceBoundFeature, sourceBoundSettleRequirement, "a-settling-execution-repeats-no-log-line")
+	requireShell(t)
+	logs := t.TempDir()
+	describeLog, compileLog := filepath.Join(logs, "describe"), filepath.Join(logs, "compile")
+	ws, planned := sourceBoundRunFixture(t, describeLog, compileLog)
+	writeTestFile(t, filepath.Join(ws.Root, "app", "schema", "openapi.json"), "stale routes\n")
+	useConvergingDescribe(t, planned[0], describeLog, describeLogLine+"printf 'converged routes\\n' > schema/openapi.json\n")
+
+	renderer := &mockRenderer{}
+	result := RunPlan(t.Context(), RunRequest{
+		Workspace: ws,
+		Plan:      planned,
+		Config:    SchedulerConfig{MaxParallel: 1, NoCache: true},
+		Renderer:  renderer,
+		Cache:     sharedRuntimeCache(t),
+	})
+	if got := resultOf(t, result, planned, 0); got.Status != "success" {
+		t.Fatalf("describe = %+v, want success", got)
+	}
+	if got := subprocessRuns(t, describeLog); got != 2 {
+		t.Fatalf("describe executions = %d, want 2: the execution that moved the binding, then the settling one", got)
+	}
+	if got := renderedLogLines(renderer, planned[0].Key()); !slices.Equal(got, []string{"describing the project"}) {
+		t.Fatalf("rendered log lines = %q, want the first execution's line once", got)
+	}
+}
+
+// A settling execution that fails renders every event it wrote, so the reader
+// sees why it failed after the lines of the execution it settled.
+func TestSourceBoundSettlingExecutionThatFailsRendersItsLines(t *testing.T) {
+	repotest.Require(t)
+	spectest.Proves(t, sourceBoundFeature, sourceBoundSettleRequirement, "a-settling-execution-that-fails-renders-its-lines")
+	requireShell(t)
+	logs := t.TempDir()
+	describeLog, compileLog := filepath.Join(logs, "describe"), filepath.Join(logs, "compile")
+	ws, planned := sourceBoundRunFixture(t, describeLog, compileLog)
+	writeTestFile(t, filepath.Join(ws.Root, "app", "schema", "openapi.json"), "stale routes\n")
+	failSecond := "if [ \"$(wc -l < " + shellQuote(describeLog) + ")\" -ge 2 ]; then " +
+		"printf '%s\\n' '{\"v\":2,\"type\":\"log\",\"level\":\"error\",\"message\":\"the settling execution failed\"}'; exit 3; fi\n"
+	useConvergingDescribe(t, planned[0], describeLog, describeLogLine+failSecond+"printf 'converged routes\\n' > schema/openapi.json\n")
+
+	renderer := &mockRenderer{}
+	result := RunPlan(t.Context(), RunRequest{
+		Workspace: ws,
+		Plan:      planned,
+		Config:    SchedulerConfig{MaxParallel: 1, NoCache: true},
+		Renderer:  renderer,
+		Cache:     sharedRuntimeCache(t),
+	})
+	if got := resultOf(t, result, planned, 0); got.Status == "success" {
+		t.Fatalf("describe = %+v, want the settling execution's failure", got)
+	}
+	want := []string{"describing the project", "describing the project", "the settling execution failed"}
+	if got := renderedLogLines(renderer, planned[0].Key()); !slices.Equal(got, want) {
+		t.Fatalf("rendered log lines = %q, want %q", got, want)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	protocolcli "go.putnami.dev/protocol/cli"
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
@@ -30,6 +31,8 @@ type serveEnvRun struct {
 	cache           *store.CacheManager
 	serveSteps      map[string]bool
 	serveProcessEnv []string
+	// restartedByWatch runs the plan as one iteration of a serve watch loop.
+	restartedByWatch bool
 }
 
 const (
@@ -63,6 +66,7 @@ func newServeEnvRun(t *testing.T) *serveEnvRun {
 		name := strings.TrimPrefix(job.JobDef.Name, "serve~")
 		fixtureTask(t, job.JobDef, fixtureScript{
 			{"write-env", serveEnvName, filepath.Join(out, name+".env")},
+			{"write-env", protocolcli.ServeRestartsEnv, filepath.Join(out, name+".restarts")},
 			{"write-pid", filepath.Join(out, name+".pid")},
 			{"copy-flag-file", "--putnamiContext", filepath.Join(out, name+".context")},
 			// A producer line cannot claim a process group: the runner builds
@@ -110,6 +114,8 @@ func (r *serveEnvRun) run(t *testing.T) {
 			NoCache:         true,
 			ServeSteps:      r.serveSteps,
 			ServeProcessEnv: r.serveProcessEnv,
+			// An iteration of the serve watch loop.
+			ServeRestartedByWatch: r.restartedByWatch,
 		},
 		Renderer: r.renderer,
 	})
@@ -200,5 +206,39 @@ func TestRunPlan_AServeStepNamesItsProcessGroupFirst(t *testing.T) {
 	}
 	if got := run.renderer.eventsOfType(run.generate.Key(), EventTypeProcess); len(got) != 0 {
 		t.Errorf("the finite generate step announced %+v, want no process event", got)
+	}
+}
+
+// TestRunPlan_TheServeWatchLoopHandsItsRestartsToTheServeStep pins the one
+// restart owner of a watched serve: inside the serve watch loop the serve step
+// receives PUTNAMI_SERVE_RESTARTS=watch and its finite generate step does not;
+// outside the loop no step receives it, and no cache key moves with it.
+func TestRunPlan_TheServeWatchLoopHandsItsRestartsToTheServeStep(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "only-a-watched-serve-step-receives-the-restart-owner")
+	watched := newServeEnvRun(t)
+	watched.restartedByWatch = true
+	before := watched.keys(t)
+	watched.run(t)
+	if got := watched.read(t, "serve.restarts"); got != protocolcli.ServeRestartsWatch {
+		t.Errorf("the watched serve step saw %s=%q, want %q", protocolcli.ServeRestartsEnv, got, protocolcli.ServeRestartsWatch)
+	}
+	if got := watched.read(t, "generate.restarts"); got != "" {
+		t.Errorf("the finite generate step saw %s=%q, want it unset", protocolcli.ServeRestartsEnv, got)
+	}
+	for _, name := range []string{"serve.context", "generate.context"} {
+		if context := watched.read(t, name); strings.Contains(context, protocolcli.ServeRestartsEnv) {
+			t.Errorf("the restart owner leaked into %s:\n%s", name, context)
+		}
+	}
+	for key, after := range watched.keys(t) {
+		if after != before[key] {
+			t.Errorf("the cache key of %s moved from %s to %s across a watched run", key, before[key], after)
+		}
+	}
+
+	alone := newServeEnvRun(t)
+	alone.run(t)
+	if got := alone.read(t, "serve.restarts"); got != "" {
+		t.Errorf("a serve step outside the watch loop saw %s=%q, want it unset", protocolcli.ServeRestartsEnv, got)
 	}
 }

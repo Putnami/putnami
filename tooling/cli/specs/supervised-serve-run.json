@@ -82,6 +82,13 @@
         "The supervisor's params are read from the words before --; the words after it reach the supervisor's arguments only, as typed.",
         "A word a declared boolean flag would take as its value and that is no boolean is refused: when it reads as a selector, the refusal names the project first; otherwise it says the word is not a boolean."
       ]
+    },
+    {
+      "id": "the-watch-loop-owns-the-serve-restarts",
+      "text": [
+        "In a serve run's watch loop, each serve step's process, and no finite step's, receives PUTNAMI_SERVE_RESTARTS=watch, execution-only: the loop restarts it after every change, and a step that reads it runs no watcher of its own.",
+        "A restart prints its change before the stopped server's lines and no verdict for the iteration it stopped; once the new server is ready, a line says to reload any open page."
+      ]
     }
   ]
 }

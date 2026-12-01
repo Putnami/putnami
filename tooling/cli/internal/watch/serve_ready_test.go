@@ -428,3 +428,81 @@ func TestServeLoop_ArmsWatcherOnTypedReadinessAcrossRestart(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// stoppedRunner is a servingRunner whose stopped iteration ends as the engine's
+// serve iteration does once the loop cancels it: a success, not an abort.
+type stoppedRunner struct{ servingRunner }
+
+func (r *stoppedRunner) run(ctx context.Context, projects []*workspace.Project, sink jobs.Renderer) IterationResult {
+	r.servingRunner.run(ctx, projects, sink)
+	return IterationResult{}
+}
+
+// TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady pins what a reader
+// sees of one restart: the change first, no verdict for the iteration the
+// restart stopped ("done", "failed" or "interrupted"), then, once the new
+// server reports ready, the line that says to reload any open page.
+func TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-to-reload-once-ready")
+	tmp := t.TempDir()
+	appSrc := filepath.Join(tmp, "packages", "app", "src")
+	if err := os.MkdirAll(appSrc, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	out := &syncBuffer{}
+	runner := &stoppedRunner{servingRunner{event: serverReadyEvent(t)}}
+	s := &Session{
+		cfg: SessionConfig{
+			Workspace:     makeTestWorkspace(),
+			Renderer:      &fakeRenderer{},
+			RunIteration:  runner.run,
+			CommandParams: map[string]any{"port": freePort(t)},
+			ServeMode:     true,
+		},
+		watcher: NewWatcher(WatcherConfig{
+			Roots:        []string{tmp},
+			PollInterval: 5 * time.Millisecond,
+			Debounce:     10 * time.Millisecond,
+		}),
+		watchRend: NewWatchRenderer(&fakeRenderer{}, out, true),
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan int, 1)
+	go func() { done <- s.Run(ctx) }()
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			t.Error("serve loop did not stop within 3s of cancel")
+		}
+	}()
+
+	const reload = "server restarted — reload any open page to see the change"
+	// A hang detector, not a latency budget.
+	deadline := time.Now().Add(60 * time.Second)
+	for attempt := 0; !strings.Contains(out.String(), reload); attempt++ {
+		if time.Now().After(deadline) {
+			t.Fatalf("the restarted server never said to reload the page\noutput:\n%s", out.String())
+		}
+		if !strings.Contains(out.String(), "restarting server") {
+			name := filepath.Join(appSrc, "change-"+strconv.Itoa(attempt)+".ts")
+			if err := os.WriteFile(name, []byte("x"), 0o644); err != nil {
+				t.Fatalf("write file: %v", err)
+			}
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+
+	got := out.String()
+	if strings.Index(got, "restarting server") > strings.Index(got, reload) {
+		t.Errorf("the reload line came before the restart line\noutput:\n%s", got)
+	}
+	for _, verdict := range []string{"done in", "failed in", "interrupted after"} {
+		if strings.Contains(got, verdict) {
+			t.Errorf("the iteration the restart stopped reported %q\noutput:\n%s", verdict, got)
+		}
+	}
+}

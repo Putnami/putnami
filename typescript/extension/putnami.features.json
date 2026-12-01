@@ -1368,6 +1368,19 @@
               "the-test-environment-relays-what-generate-wrote"
             ]
           }
+        },
+        {
+          "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-serve-process-watches-only-outside-the-watch-loop"
+            ]
+          }
         }
       ]
     }

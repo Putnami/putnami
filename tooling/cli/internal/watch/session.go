@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"go.putnami.dev/cli/model/jobs"
 	"go.putnami.dev/cli/model/workspace"
@@ -77,6 +78,10 @@ type Session struct {
 	watcher   *Watcher
 	watchRend *WatchRenderer
 	iteration int
+	// restarting is set while the serve loop stops the running iteration to
+	// start the next one: that iteration's end is the restart, which the loop
+	// reports itself, not a verdict.
+	restarting atomic.Bool
 }
 
 // NewSession creates a watch session.

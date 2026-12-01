@@ -347,6 +347,7 @@
     "cli/supervised-serve-run#serve-env-reaches-only-serve-steps",
     "cli/supervised-serve-run#supervisor-params-stop-at-the-separator",
     "cli/supervised-serve-run#the-bare-verb-runs-its-supervisor",
+    "cli/supervised-serve-run#the-watch-loop-owns-the-serve-restarts",
     "cli/toolchain-lock#extensions-answer-pins",
     "cli/toolchain-lock#failed-answers-stop-the-install",
     "cli/toolchain-lock#hosted-runs-write-no-pins",

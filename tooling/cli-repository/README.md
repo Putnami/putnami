@@ -271,6 +271,8 @@ tests.
 - `internal/jobs/scheduler.TestSourceBoundExecutionSettlesAtMostOnce`
 - `internal/jobs/scheduler.TestSourceBoundExecutionThatMovesItsBindingSettlesAtTheBindingItLeaves`
 - `internal/jobs/scheduler.TestSourceBoundExecutionWithoutTheCacheSettlesToo`
+- `internal/jobs/scheduler.TestSourceBoundSettlingExecutionRepeatsNoLogLine`
+- `internal/jobs/scheduler.TestSourceBoundSettlingExecutionThatFailsRendersItsLines`
 - `internal/jobs/scheduler.TestSourceBoundTasksOfOneProjectTakeTurns`
 - `internal/jobs/scheduler.TestSourceBoundTestOnlyEditStoresBesideTheFirstEntryAndKeepsEveryKey`
 - `internal/jobs/scheduler.TestSynchronizeFirstPartyRuntimesFromCleanArtifactStore`

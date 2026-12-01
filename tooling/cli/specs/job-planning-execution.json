@@ -319,7 +319,7 @@
     },
     {
       "id": "source-bound-settle",
-      "text": "A successful execution of a source-bound task that moves its own project's binding executes once more at the binding it left, with or without the cache, so its outputs, its entry and the tree it leaves name one binding. A task settles at most once per run."
+      "text": "A successful execution of a source-bound task that moves its own project's binding executes once more at the binding it left, with or without the cache, so its outputs, its entry and the tree it leaves name one binding. A task settles at most once per run. A settling execution holds back its log lines, which repeat the ones the execution it settles printed, and renders its other events live; one that fails then renders the log lines it held."
     },
     {
       "id": "command-kinds-and-traits",

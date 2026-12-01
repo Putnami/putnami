@@ -608,7 +608,7 @@ func (s *Scheduler) runWorkItems(ctx context.Context, work []taskWork) map[strin
 					"project", work[i].job.Project.Name, "job", work[i].job.JobDef.Name, "error", err)
 				break
 			}
-			run.result = retainFirstEventLatency(run.result, s.runTaskAttempt(ctx, work[i].job))
+			run.result = retainFirstEventLatency(run.result, s.runTaskAttempt(ctx, work[i].job, nil))
 			// Each retry is another physical execution. The task record will name
 			// only the final one, so recording here is what keeps the superseded
 			// attempts' wall, CPU and RSS in the run's cost.
@@ -640,7 +640,7 @@ func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[s
 			s.replayResultEvents(work[0].job, work[0].sharedResult)
 			return map[string]*JobResult{work[0].job.Key(): work[0].sharedResult}
 		}
-		return map[string]*JobResult{work[0].job.Key(): s.runTaskAttempt(ctx, work[0].job)}
+		return map[string]*JobResult{work[0].job.Key(): s.runTaskAttempt(ctx, work[0].job, nil)}
 	}
 	return s.runBatchAttempt(ctx, work)
 }
@@ -648,7 +648,13 @@ func (s *Scheduler) runSharedAttempt(ctx context.Context, work []taskWork) map[s
 // runTaskAttempt is ONE ordinary subprocess attempt for ONE task: the job's own
 // definition, its own per-task deadline, its own live event stream. It is what
 // a singleton dispatch runs and what a failed batch member re-executes as.
-func (s *Scheduler) runTaskAttempt(ctx context.Context, job *ScheduledJob) *JobResult {
+//
+// render receives the attempt's live events, after redaction; nil renders them
+// as they arrive.
+func (s *Scheduler) runTaskAttempt(ctx context.Context, job *ScheduledJob, render EventHandler) *JobResult {
+	if render == nil {
+		render = func(event RawJobEvent) { s.renderer.JobEvent(job, event) }
+	}
 	ctx = s.processCapabilities.contextForJob(ctx, job)
 	if s.cfg.ServeSteps[job.Key()] {
 		ctx = withServeStep(ctx)
@@ -666,7 +672,7 @@ func (s *Scheduler) runTaskAttempt(ctx context.Context, job *ScheduledJob) *JobR
 		s.commandDefaults(job),
 		s.cfg.VersionInfo,
 		s.jobProcessEnvFor(job),
-		s.invocations.eventSink(job, func(event RawJobEvent) { s.renderer.JobEvent(job, event) }),
+		s.invocations.eventSink(job, render),
 	)
 	if err != nil {
 		result = spawnFailureResult(ctx, err)
@@ -840,12 +846,17 @@ const RecordSessionsWholeEnv = "PUTNAMI_RECORD_SESSIONS_WHOLE"
 // jobProcessEnvFor is jobProcessEnv for one job, plus ServeProcessEnv when the
 // job is one of the run's serve-workload steps (SchedulerConfig.ServeSteps).
 // The serve entries come last, after the run-level ones, and a finite step
-// never receives them. The batch attempt keeps jobProcessEnv: a serve step is
-// never batched, and a step that does not receive the entries fails closed.
+// never receives them. Inside a serve watch loop a serve step also receives
+// protocolcli.ServeRestartsEnv, before the supervisor's entries. The batch
+// attempt keeps jobProcessEnv: a serve step is never batched, and a step that
+// does not receive the entries fails closed.
 func (s *Scheduler) jobProcessEnvFor(job *ScheduledJob) []string {
 	env := s.jobProcessEnv()
 	if job == nil || !s.cfg.ServeSteps[job.Key()] {
 		return env
+	}
+	if s.cfg.ServeRestartedByWatch {
+		env = append(env, protocolcli.ServeRestartsEnv+"="+protocolcli.ServeRestartsWatch)
 	}
 	return append(env, s.cfg.ServeProcessEnv...)
 }

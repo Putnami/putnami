@@ -383,6 +383,9 @@ func (e *Engine) executeSession(
 		// receive the supervisor's environment (Request.ServeProcessEnv).
 		ServeSteps:      serveWorkloadSteps(planned, selectedProjects),
 		ServeProcessEnv: req.ServeProcessEnv,
+		// An iteration of the serve watch loop: the loop owns every restart
+		// of the serve steps (protocolcli.ServeRestartsEnv).
+		ServeRestartedByWatch: req.watchIteration && isServeMode,
 		// Phase 1c/1d's runtime-preparation attribution rides to the session
 		// recorder here. The scheduler never adds to it; it only publishes it.
 		Preparation:   req.preparation,

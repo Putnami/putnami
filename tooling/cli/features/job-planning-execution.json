@@ -1273,7 +1273,9 @@
           "checks": [
             "an-execution-that-moves-its-binding-settles-at-the-binding-it-leaves",
             "a-task-that-keeps-moving-its-binding-executes-at-most-once-more",
-            "a-run-without-the-cache-settles-too"
+            "a-run-without-the-cache-settles-too",
+            "a-settling-execution-repeats-no-log-line",
+            "a-settling-execution-that-fails-renders-its-lines"
           ]
         }
       },

@@ -378,6 +378,10 @@
         "A preload of the project's or workspace's bunfig.toml, a Bun plugin or decorator metadata keys every module on its bytes; an unread config, the modules it governs.",
         "The test environment relays what generate wrote, not its key."
       ]
+    },
+    {
+      "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
+      "text": "When the CLI's watch loop restarts the serve step, which it says with PUTNAMI_SERVE_RESTARTS=watch, serve starts Bun without --watch and node without its rebuild watcher, whatever the watch flag says, so one change restarts the server once. Outside that loop the watch flag decides."
     }
   ],
   "decisions": [

@@ -93,6 +93,13 @@ func (s *Session) runIterationForProjects(ctx context.Context, projects []*works
 	outcome := s.cfg.RunIteration(ctx, projects, s.watchRend)
 	duration := time.Since(start)
 
+	if ctx.Err() != nil && s.restarting.Load() {
+		// The serve loop stopped this iteration to restart the server after a
+		// change, and already said so ("restarting server"): the iteration is
+		// neither done nor waiting for changes.
+		return protocolcli.ExitSuccess
+	}
+
 	if outcome.Aborted {
 		// Ctrl-C, or the serve loop canceling the previous iteration. Neither
 		// "done" nor "failed" describes it, and the loop is about to stop or

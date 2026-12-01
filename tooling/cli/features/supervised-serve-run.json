@@ -141,6 +141,20 @@
             "a-misplaced-word-is-named-for-what-it-is"
           ]
         }
+      },
+      {
+        "id": "the-watch-loop-owns-the-serve-restarts",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "only-a-watched-serve-step-receives-the-restart-owner",
+            "a-restart-says-why-first-and-to-reload-once-ready"
+          ]
+        }
       }
     ]
   }

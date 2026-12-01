@@ -134,12 +134,49 @@ func (s *Scheduler) settleSourceBinding(ctx context.Context, item *taskWork, run
 		}
 		settling = true
 		item.sourceBinding, item.sourceBindingStamped = binding, true
-		run.result = settledResult(run.result, s.runTaskAttempt(ctx, job))
+		run.result = settledResult(run.result, s.runSettlingAttempt(ctx, job))
 		// A settling execution is another physical execution, so it enters
 		// the run's cost like a retry.
 		s.executions.record(run.result)
 		run.ranAt = time.Now()
 	}
+}
+
+// settlingHeldLogLines bounds the log lines a settling execution holds back:
+// a failed one renders its last lines, which say why it failed.
+const settlingHeldLogLines = 1000
+
+// runSettlingAttempt executes a source-bound task once more, as
+// settleSourceBinding asks. The settling execution repeats the one it settles,
+// which already printed its log lines, so its log lines are held back and every
+// other event renders live: a first `putnami serve` prints its generation
+// once. A settling execution that does not succeed then renders the log lines
+// it held, its last settlingHeldLogLines at most, so the reader sees why it
+// failed.
+func (s *Scheduler) runSettlingAttempt(ctx context.Context, job *ScheduledJob) *JobResult {
+	var mu sync.Mutex
+	var held []RawJobEvent
+	result := s.runTaskAttempt(ctx, job, func(event RawJobEvent) {
+		if event.Type != EventTypeLog {
+			s.renderer.JobEvent(job, event)
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(held) == settlingHeldLogLines {
+			held = held[1:]
+		}
+		held = append(held, event)
+	})
+	if result != nil && result.Status == "success" {
+		return result
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, event := range held {
+		s.renderer.JobEvent(job, event)
+	}
+	return result
 }
 
 // settledResult is the result of a settling execution. It keeps the startup
