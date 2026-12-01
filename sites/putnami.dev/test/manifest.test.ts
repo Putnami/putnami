@@ -22,9 +22,9 @@ const MANIFEST_PATH = joinPath(import.meta.dir, '..', '.gen', 'putnami-web-manif
 const MAX_CLIENT_JS_BYTES = 149_000;
 
 const EXPECTED_ISLANDS: Record<string, string> = {
-  navbar: 'load',
   search: 'idle',
-  'hero-terminal': 'visible',
+  // The copy button of the install command in the home hero.
+  'copy-command': 'idle',
   // The footer's latest Putnami version, fetched once the page is idle.
   'release-version': 'idle',
   // The offer of the page in the reader's language, decided once the page is idle.

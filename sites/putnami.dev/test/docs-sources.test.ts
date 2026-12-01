@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { specTest } from '@putnami/spectest';
 import { fileExists, joinPath } from '@putnami/utils';
+import { FIRST_RUN } from '../src/lib/first-run';
 import { LANGUAGES_PAGE_DIST_PATH, SUPPORT_SECTION } from '../src/lib/support/publish';
 import { LANGUAGES, MONOREPO_TOOLS } from '../src/lib/tools';
 
@@ -150,12 +151,8 @@ describe('published documentation sources', () => {
 });
 
 describe('public install to serve golden path', () => {
-  const commands = [
-    'curl -fsSL https://putnami.dev/install.sh | bash',
-    'export PATH="$HOME/.putnami/bin:$PATH"',
-    'putnami init webapp',
-    'putnami serve webapp',
-  ].join('\n');
+  // The home renders the same list, so the three stay equal.
+  const commands = FIRST_RUN.join('\n');
 
   /** The first fenced `bash` block of a markdown document: the block a reader pastes. */
   function firstBashBlock(markdown: string): string {
@@ -177,11 +174,9 @@ describe('public install to serve golden path', () => {
     expect(gettingStarted).toContain('https://npm.putnami.dev');
   });
 
-  it('shows the same init and serve argv in the homepage and web-app guide', () => {
-    const hero = readFileSync(joinPath(PROJECT_ROOT, 'src/components/hero-terminal.tsx'), 'utf8');
+  it('shows the same init and serve argv in the web-app guide', () => {
     const guide = readFileSync(joinPath(PROJECT_ROOT, 'doc/03-how-to/01-build-a-web-app.md'), 'utf8');
-    for (const command of commands.split('\n').filter((line) => line.startsWith('putnami '))) {
-      expect(hero).toContain(command);
+    for (const command of FIRST_RUN.filter((line) => line.startsWith('putnami '))) {
       expect(guide).toContain(command);
     }
     expect(guide).not.toContain('putnami init --workspace');

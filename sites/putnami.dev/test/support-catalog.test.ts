@@ -7,6 +7,7 @@ import {
   type SupportCatalog,
   type SupportEntry,
   type SupportKind,
+  type SupportStatus,
   parseSupportCatalog,
   renderSupportPage,
   statusLabel,
@@ -14,7 +15,12 @@ import {
 } from '../src/lib/support/catalog';
 import { readSupportCatalog, SUPPORT_CATALOG_FILENAME } from '../src/lib/support/catalog.server';
 import {
+  catalogStatuses,
+  groupByStatus,
+  LABS_LANGUAGES,
   LABS_SURFACES,
+  LANGUAGE_VERBS,
+  labsIndexStatuses,
   labsSubjectFor,
   renderLabsPage,
   resolveMovedToLabs,
@@ -625,6 +631,57 @@ describe('labs page rendering', () => {
       }
     },
   );
+
+  it('shows on the Labs index the verbs each language extension declares in its manifest', () => {
+    // A verb is a command of the extension; `image` is the container image
+    // that its `package-docker` task builds.
+    const declares = (manifest: { commands: Record<string, unknown>; tasks: Record<string, unknown> }) =>
+      LANGUAGE_VERBS.filter((verb) =>
+        verb === 'image' ? 'package-docker' in manifest.tasks : verb in manifest.commands,
+      );
+    expect(LABS_LANGUAGES.map((language) => language.extension)).toEqual([
+      '@putnami/python',
+      ...STACK_EXTENSIONS.map((target) => target.extension),
+    ]);
+    for (const language of LABS_LANGUAGES) {
+      const dir = language.extension.slice('@putnami/'.length);
+      const manifest = JSON.parse(
+        readFileSync(joinPath(WORKSPACE_ROOT, dir, 'extension', 'putnami.extension.json'), 'utf8'),
+      ) as { commands: Record<string, unknown>; tasks: Record<string, unknown> };
+      expect({ extension: language.extension, verbs: language.verbs }).toEqual({
+        extension: language.extension,
+        verbs: declares(manifest),
+      });
+    }
+  });
+
+  it('gives the Labs index the catalog status of each surface, language and tool, and none it does not review', () => {
+    const catalog = reviewedCatalog();
+    const statuses = labsIndexStatuses(catalog);
+    for (const subject of [
+      ...LABS_SURFACES.map((s) => s.subject),
+      ...LABS_LANGUAGES.map((l) => l.supportSubject),
+      ...MONOREPO_TOOLS.map((t) => t.supportSubject),
+    ]) {
+      expect(statuses[subject.id]).toBe(statusOf(catalog, subject) as SupportStatus);
+    }
+    expect(labsIndexStatuses({ protocolVersion: 1, entries: [] })).toEqual({});
+    expect(catalogStatuses(catalog, [])).toEqual({});
+  });
+
+  it('groups targets by status in the order of their first member, so a promotion gets its own group', () => {
+    const [bazel, moon, nx] = MONOREPO_TOOLS;
+    const groups = groupByStatus([bazel, moon, nx] as RunTarget[], {
+      [bazel.extension]: 'experimental',
+      [moon.extension]: 'preview',
+      [nx.extension]: 'experimental',
+    });
+    expect(groups).toEqual([
+      { targets: [bazel, nx], status: 'experimental' },
+      { targets: [moon], status: 'preview' },
+    ]);
+    expect(groupByStatus([bazel] as RunTarget[], {})).toEqual([{ targets: [bazel], status: undefined }]);
+  });
 
   it('names the catalog subject of each Labs page, and none for a page that spans several', () => {
     expect(labsSubjectFor('labs')).toBeUndefined();

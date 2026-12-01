@@ -12,8 +12,6 @@ import { ToolGlyph } from './tool-glyph';
 // Debounce delay in ms
 const DEBOUNCE_MS = 80;
 
-const COLOR_MODE_STORAGE_KEY = 'putnami-color-mode';
-
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -23,9 +21,10 @@ interface SearchModalProps {
 // The palette is two things at once: a scoped doc search AND a command runner.
 // Actions + tool jumps render above page results; everything is one keyboard
 // list. Commands are "islands" of behaviour the static site can't express
-// inline (theme toggle, copy-for-LLM), surfaced where they're discoverable.
+// inline (copy-for-LLM), surfaced where they're discoverable. The site is
+// dark only, so the palette offers no theme toggle.
 
-type ActionId = 'theme' | 'copymd';
+type ActionId = 'copymd';
 
 interface ActionRow {
   kind: 'action';
@@ -50,7 +49,6 @@ interface ResultRow {
 type Row = ActionRow | ToolRowData | ResultRow;
 
 const ACTIONS: ActionRow[] = [
-  { kind: 'action', id: 'theme', label: 'Toggle theme', hint: 'light / dark' },
   { kind: 'action', id: 'copymd', label: 'Copy page as Markdown', hint: 'for LLMs & agents' },
 ];
 
@@ -61,21 +59,6 @@ const TOOL_ROWS: ToolRowData[] = TOOL_ORDER.map((id) => ({
   hint: pageCountLabel(TOOLS[id].pages),
   href: TOOLS[id].href,
 }));
-
-/** Flip the color mode the same way the ThemeProvider does: drive the
- * `data-color-mode` attribute (which the global CSS variables key off) and
- * persist to localStorage so a full-page navigation keeps the choice. */
-function toggleColorMode(): void {
-  const current = document.documentElement.dataset['colorMode'] === 'dark' ? 'dark' : 'light';
-  const next = current === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset['colorMode'] = next;
-  document.documentElement.style.colorScheme = next;
-  try {
-    localStorage.setItem(COLOR_MODE_STORAGE_KEY, next);
-  } catch {
-    // storage may be unavailable (private mode); the attribute change still applies
-  }
-}
 
 /**
  * Highlight matching query tokens in text using <mark> tags.
@@ -199,10 +182,6 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         return;
       }
       // Action rows keep the palette open after running.
-      if (row.id === 'theme') {
-        toggleColorMode();
-        return;
-      }
       copyPageAsMarkdown()
         .then((ok) => {
           if (ok) {
@@ -396,7 +375,7 @@ function rowMeta(row: Row, tokens: string[]): React.ReactNode {
 function RowIcon({ row, copied }: { row: Row; copied: boolean }) {
   if (row.kind === 'tool') return <ToolGlyph tool={row.id} size={28} />;
   if (row.kind === 'action') {
-    return <IconBox>{row.id === 'theme' ? <ThemeGlyphIcon /> : copied ? <CheckIcon /> : <ClipboardIcon />}</IconBox>;
+    return <IconBox>{copied ? <CheckIcon /> : <ClipboardIcon />}</IconBox>;
   }
   return (
     <IconBox>
@@ -449,25 +428,6 @@ function SearchIcon() {
     >
       <circle cx='11' cy='11' r='8' />
       <line x1='21' y1='21' x2='16.65' y2='16.65' />
-    </svg>
-  );
-}
-
-function ThemeGlyphIcon() {
-  return (
-    <svg
-      width='16'
-      height='16'
-      viewBox='0 0 24 24'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      aria-hidden='true'
-    >
-      <circle cx='12' cy='12' r='4' />
-      <path d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41' />
     </svg>
   );
 }

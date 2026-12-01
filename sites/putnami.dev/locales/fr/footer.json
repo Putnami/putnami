@@ -1,5 +1,15 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
+  "docs": {
+    "text": "Docs",
+    "source": "Docs",
+    "state": "draft"
+  },
+  "label": {
+    "text": "putnami · source disponible",
+    "source": "putnami · source available",
+    "state": "draft"
+  },
   "language": {
     "text": "Langue",
     "source": "Language",
@@ -13,6 +23,16 @@
   "privacy": {
     "text": "Confidentialité",
     "source": "Privacy",
+    "state": "draft"
+  },
+  "telemetry": {
+    "text": "Télémétrie",
+    "source": "Telemetry",
+    "state": "draft"
+  },
+  "why": {
+    "text": "Pourquoi Putnami",
+    "source": "Why Putnami",
     "state": "draft"
   }
 }

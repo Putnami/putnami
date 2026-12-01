@@ -17,9 +17,10 @@ The site has two navigation axes.
 
 **The system model** (Why Putnami, Concepts & principles, Protocols, Agents)
 is read once and applies everywhere. It is its own row on the docs hub, above
-the surface grid, and its pages are first-level nav entries, in reading order:
-the bet, the layers, the contracts that make the layers checkable, and what
-those contracts enable.
+the surface grid, in reading order: the bet, the layers, the contracts that
+make the layers checkable, and what those contracts enable. The site header
+names the surfaces and the docs, as the terminal-first design draws it; the
+docs hub and the footer lead to the model pages.
 
 Spec-driven development was a model page until
 [ADR 0003](0003-labs-holds-what-is-not-stable.md). Its extension carries a
@@ -36,10 +37,9 @@ a badge on a page describing the system would invent a promise no catalog
 holds ([ADR 0001](0001-the-support-catalog-is-rendered-never-restated.md)).
 
 **Python is browseable, never a first-level anchor.** `TOOL_ORDER` drives every
-browseable listing (docs hub, home strip, surface menu, command palette) and
-keeps Python between Go and the Platform. In the navbar, the languages share
-one Frameworks menu, and Python never gets an anchor of its own: that would
-imply a parity the workspace does not offer. Every surface presenting Python
+browseable listing (docs hub, command palette) and keeps Python between Go and
+the Platform. The site header names TypeScript and Go, and Python never gets
+an anchor of its own: that would imply a parity the workspace does not offer. Every surface presenting Python
 states that it is experimental, opt-in, not default, and without Go or
 TypeScript parity.
 
@@ -53,9 +53,8 @@ and the raw-markdown endpoint serve them: an agent can read them.
   but asset entries in `putnami.json` follow the folders, so renumbering a
   section means clearing stale numbered directories under `.gen/public/docs`
   before a rebuild, or the section renders twice.
-- A new model page is two hand edits: `MODEL_CARDS` in `src/app/docs/page.tsx`,
-  and `SYSTEM_LINKS` plus the nav links in `src/components/navbar.tsx`. Nothing
-  auto-registers.
+- A new model page is one hand edit: `MODEL_CARDS` in `src/app/docs/page.tsx`.
+  Nothing auto-registers.
 
 ## Alternatives considered
 

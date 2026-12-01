@@ -4,9 +4,8 @@ import { island } from '@putnami/web';
 /**
  * The docs-hub search field. A static page ships zero JS, so this prominent
  * "search across every tool" trigger hydrates as its own small island: clicking
- * it dispatches the same synthetic ⌘K keydown the navbar uses, which the search
- * island's document listener picks up across island boundaries and opens the
- * command palette.
+ * it dispatches a synthetic ⌘K keydown, which the search island's document
+ * listener picks up across island boundaries and opens the command palette.
  */
 function HubSearch() {
   const openPalette = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));

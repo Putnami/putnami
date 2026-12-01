@@ -140,6 +140,21 @@
       }
     },
     {
+      "match": "exact",
+      "path": "/cli",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/cli/page.tsx"
+      }
+    },
+    {
       "match": "template",
       "path": "/dl/{artifact}",
       "methods": [
@@ -3395,6 +3410,21 @@
     },
     {
       "match": "exact",
+      "path": "/fr/cli",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/cli/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/fr/confidentialite",
       "methods": [
         "GET",
@@ -6589,6 +6619,21 @@
     },
     {
       "match": "exact",
+      "path": "/fr/go",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/go/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/fr/privacy",
       "methods": [
         "GET",
@@ -6600,6 +6645,36 @@
         "package": "@putnami/web",
         "sourceKind": "file-route",
         "evidencePath": "src/app/privacy/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/typescript",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/typescript/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/go",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/go/page.tsx"
       }
     },
     {
@@ -6818,6 +6893,21 @@
         "project": "putnami.dev",
         "sourceKind": "static-mount",
         "evidencePath": ".gen/public/static"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/typescript",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/typescript/page.tsx"
       }
     }
   ]

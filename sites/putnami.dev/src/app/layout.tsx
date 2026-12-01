@@ -1,21 +1,71 @@
-import { Favicon, HeaderLink, layout, Meta, Outlet, Style, useLoaderData, useT } from '@putnami/web';
-import { Box, Container, ThemeProvider } from '@putnami/ui';
+import { Favicon, HeaderLink, layout, Meta, Outlet, Style, useLocale, useT } from '@putnami/web';
+import { ThemeProvider } from '@putnami/ui';
 import { PageMeta } from '../components/page-meta';
-import type { NavItem } from '../lib/docs/navigation';
-import { putnamiTheme, SITE_MAX_WIDTH } from '../theme';
-import { Footer } from '../components/footer';
-import NavbarIsland from './navbar.island';
+import { Footer, type FooterContent } from '../components/footer';
+import { SiteHeader } from '../components/site-header';
+import { SITE_CSS } from '../design/site-css';
+import { DOCS_SHELL_WIDTH, putnamiTheme, SITE_SHELL_WIDTH } from '../theme';
 import LocaleSuggestionIsland from './locale-suggestion.island';
 import ReleaseVersionIsland from './release-version.island';
 import SearchIsland from './search.island';
 import layoutMessages from './layout.messages';
 
+/**
+ * Whether a page belongs to the documentation shell: the docs pages take a
+ * wider header and footer, aligned with the sidebar and the table of
+ * contents. The Labs index is a designed page and keeps the design width.
+ */
+function isDocsShell(path: string): boolean {
+  return (path === '/docs' || path.startsWith('/docs/')) && path !== '/docs/labs';
+}
+
+/** The footer of a page that names its own surface; the site-wide footer otherwise. */
+const SURFACE_FOOTERS: Record<string, FooterContent> = {
+  '/typescript': {
+    label: 'putnami / typescript',
+    links: [
+      { label: 'TypeScript docs', to: '/docs/frameworks/typescript' },
+      { label: 'Guides', to: '/docs/how-to' },
+      { label: 'Getting started', to: '/docs/frameworks/typescript/getting-started' },
+      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
+    ],
+  },
+  '/go': {
+    label: 'putnami / go',
+    links: [
+      { label: 'Go docs', to: '/docs/frameworks/go' },
+      { label: 'Guides', to: '/docs/how-to' },
+      { label: 'Getting started', to: '/docs/frameworks/go/getting-started' },
+      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
+    ],
+  },
+  '/cli': {
+    label: 'putnami / cli',
+    links: [
+      { label: 'CLI reference', to: '/docs/tooling-&-workspace/cli' },
+      { label: 'Caching', to: '/docs/tooling-&-workspace/jobs-&-caching' },
+      { label: 'Telemetry', to: '/docs/concepts/cli-telemetry' },
+      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
+    ],
+  },
+  '/docs/labs': {
+    label: 'putnami / labs',
+    links: [
+      { label: 'Languages', to: '/docs/labs/languages' },
+      { label: 'Monorepo tools', to: '/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo' },
+      { label: 'Support status', to: '/docs/support' },
+      { label: 'GitHub', to: 'https://github.com/putnami/putnami' },
+    ],
+  },
+};
+
 export default layout().render(() => {
-  const { navItems } = useLoaderData<{ navItems: NavItem[] }>() || {};
   const t = useT(layoutMessages);
+  const { path } = useLocale();
+  const wide = isDocsShell(path);
 
   return (
-    <ThemeProvider theme={putnamiTheme}>
+    <ThemeProvider theme={putnamiTheme} colorMode='dark'>
       {/* Default meta tags - pages override these with their own PageMeta */}
       <PageMeta title={t.metaTitle()} description={t.description()} />
       <Meta name='viewport' content='width=device-width, initial-scale=1' />
@@ -24,6 +74,13 @@ export default layout().render(() => {
       {HeaderLink({
         rel: 'preload',
         href: '/fonts/inter-latin.woff2',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous',
+      })}
+      {HeaderLink({
+        rel: 'preload',
+        href: '/fonts/jetbrains-mono-regular.woff2',
         as: 'font',
         type: 'font/woff2',
         crossOrigin: 'anonymous',
@@ -57,18 +114,17 @@ putnami-island-root {
 putnami-island[data-island='release-version'],
 putnami-island[data-island='release-version'] > putnami-island-root {
   display: inline;
-}`,
+}
+${SITE_CSS}`,
       })}
 
-      <NavbarIsland navItems={navItems || []} />
+      <SiteHeader path={path} wide={wide} />
       <SearchIsland />
-      <Box pt={['80px', '96px']}>
-        <Container maxWidth={SITE_MAX_WIDTH}>
-          <LocaleSuggestionIsland />
-          <Outlet />
-        </Container>
-        <Footer release={<ReleaseVersionIsland />} />
-      </Box>
+      <div style={{ maxWidth: wide ? DOCS_SHELL_WIDTH : SITE_SHELL_WIDTH, margin: '0 auto', padding: '0 24px' }}>
+        <LocaleSuggestionIsland />
+      </div>
+      <Outlet />
+      <Footer release={<ReleaseVersionIsland />} content={SURFACE_FOOTERS[path]} wide={wide} />
     </ThemeProvider>
   );
 });

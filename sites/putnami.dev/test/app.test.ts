@@ -11,6 +11,11 @@ import { getDocsPaths } from '../src/lib/docs/navigation.server';
 import { labsSubjectFor } from '../src/lib/support/labs';
 import { toolList } from '../src/lib/tools';
 
+/** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
+function plainText(html: string): string {
+  return html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
+}
+
 const PROJECT_ROOT = joinPath(import.meta.dir, '..');
 const WORKSPACE_ROOT = joinPath(PROJECT_ROOT, '..', '..');
 /**
@@ -475,7 +480,7 @@ describe('putnami.dev', () => {
     it('should include the hero section content', async () => {
       const res = await fetch(`${baseUrl}/`);
       const html = await res.text();
-      expect(html).toContain('Build systems, not apps.');
+      expect(html).toMatch(/Build systems,<br\/>.*?not apps\.<\/span><\/h1>/);
     });
 
     it('should include navigation links', async () => {
@@ -536,26 +541,28 @@ describe('putnami.dev', () => {
       expect(contentType).toContain('text/html');
     });
 
-    it('should include docs overview content', async () => {
+    it('should include the docs hub content', async () => {
       const res = await fetch(`${baseUrl}/docs`);
       const html = await res.text();
-      expect(html).toContain('Overview');
+      expect(html).toContain('Understand the system');
+      expect(html).toContain('Choose your surface');
     });
 
-    it('should include the sidebar navigation', async () => {
-      const res = await fetch(`${baseUrl}/docs`);
+    it('should include the sidebar navigation inside a docs section', async () => {
+      // The hub shows the surface cards; the sidebar starts inside a section
+      // and marks the page it shows.
+      const res = await fetch(`${baseUrl}/docs/getting-started`);
       const html = await res.text();
-      // The docs layout includes a Sidebar component with navItems
-      expect(html).toContain('Getting Started');
+      expect(html).toMatch(/<a [^>]*href="\/docs\/getting-started"[^>]*data-active="true"/);
     });
 
-    it('should serialize navigation items into the navbar island props', async () => {
-      const res = await fetch(`${baseUrl}/docs`);
-      const html = await res.text();
-      // navItems are passed to the navbar island as serialized props so the
-      // mobile menu can render the docs tree after hydration.
-      expect(html).toContain('data-island="navbar"');
-      expect(html).toContain('navItems');
+    it('renders the site header as static links, the current section marked', async () => {
+      const html = await (await fetch(`${baseUrl}/docs/getting-started`)).text();
+      const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+      expect(header).toContain('href="/typescript"');
+      expect(header).toContain('href="https://github.com/putnami/putnami"');
+      expect(header).toMatch(/aria-current="page"[^>]*href="\/docs"|href="\/docs"[^>]*aria-current="page"/);
+      expect(html).not.toContain('data-island="navbar"');
     });
 
     specTest(
@@ -794,39 +801,65 @@ describe('putnami.dev', () => {
     const feature = 'putnami-dev/public-documentation';
 
     specTest(
-      'opens the home page with the promise, the serve command and a Go route next to its TypeScript call',
-      { feature, requirement: 'home-leads-with-first-run', check: 'home-hero-shows-serve-and-go-to-typescript' },
+      'opens the home page with the promise, the serve command, and a Go rename next to the TypeScript error it causes',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-hero-shows-serve-and-a-go-rename-breaking-typescript',
+      },
       async () => {
         const res = await fetch(`${baseUrl}/`);
         expect(res.status).toBe(200);
-        const html = await res.text();
+        const text = plainText(await res.text());
 
-        const promise = html.indexOf('Build systems, not apps.</h1>');
-        const serve = html.indexOf('<code>putnami serve webapp</code>', promise);
-        const goRoute = html.indexOf('api.Endpoint(', serve);
-        const tsCall = html.indexOf('getItems_Id(', goRoute);
+        const promise = text.indexOf('Build systems,not apps.');
+        const serve = text.indexOf('putnami serve webapp', promise);
+        const rename = text.indexOf('+ Amount int64', serve);
+        const error = text.indexOf("Property 'price' does not exist on type 'Item'.", rename);
         expect(promise).toBeGreaterThan(-1);
         expect(serve).toBeGreaterThan(promise);
-        expect(goRoute).toBeGreaterThan(serve);
-        expect(tsCall).toBeGreaterThan(goRoute);
+        expect(rename).toBeGreaterThan(serve);
+        expect(error).toBeGreaterThan(rename);
       },
     );
 
     specTest(
-      'links each home door to its own documentation page',
+      'links each home door to its own page',
       { feature, requirement: 'home-leads-with-first-run', check: 'home-doors-link-their-own-pages' },
       async () => {
         const html = await (await fetch(`${baseUrl}/`)).text();
-        const doors = html.slice(html.indexOf('Three ways in.'));
+        const doors = html.slice(html.indexOf('Start from what you write.'));
         for (const [name, href] of [
-          ['TypeScript', '/docs/frameworks/typescript'],
-          ['Go', '/docs/frameworks/go'],
-          ['CLI', '/docs/tooling-%26-workspace'],
+          ['TypeScript', '/typescript'],
+          ['Go', '/go'],
+          ['CLI', '/cli'],
         ]) {
           expect(doors).toContain(`>${name}<`);
           expect(doors).toContain(`href="${href}"`);
           const res = await fetch(`${baseUrl}${href}`);
           expect(res.status).toBe(200);
+        }
+      },
+    );
+
+    specTest(
+      'leads each door page to the documentation of its surface, with no placeholder in place of a value',
+      {
+        feature,
+        requirement: 'door-pages-lead-to-their-docs',
+        check: 'door-pages-link-their-docs-without-placeholders',
+      },
+      async () => {
+        for (const [path, docs] of [
+          ['/typescript', '/docs/frameworks/typescript'],
+          ['/go', '/docs/frameworks/go'],
+          ['/cli', '/docs/tooling-&amp;-workspace/cli'],
+        ]) {
+          const res = await fetch(`${baseUrl}${path}`);
+          expect(res.status).toBe(200);
+          const html = await res.text();
+          expect(html).toContain(`href="${docs}"`);
+          expect(html).not.toMatch(/\[(?:µs|N|M|x\.x|req\/s|±%|MiB|path)\]/);
         }
       },
     );
@@ -846,6 +879,26 @@ describe('putnami.dev', () => {
 
         const sectionPaths = (await getDocsPaths()).filter((path) => path.startsWith('getting-started/'));
         expect(sectionPaths).toEqual([]);
+      },
+    );
+
+    specTest(
+      'lists Python inside navigation groups without creating a first-level Python anchor',
+      {
+        feature,
+        requirement: 'python-is-browseable-not-anchored',
+        check: 'python-is-listed-without-a-first-level-anchor',
+      },
+      async () => {
+        const publishedPaths = new Set(await getDocsPaths());
+        expect(publishedPaths.has('frameworks/python')).toBe(true);
+
+        // The header names no Python page; the docs hub lists it with the other surfaces.
+        const html = await (await fetch(`${baseUrl}/docs`)).text();
+        const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+        expect(header).not.toContain('/docs/frameworks/python');
+        const hub = html.slice(html.indexOf('</header>'));
+        expect(hub).toMatch(/<a[^>]*href="\/docs\/frameworks\/python"/);
       },
     );
 
@@ -933,11 +986,11 @@ describe('putnami.dev', () => {
   });
 
   describe('SSR - Loader Data', () => {
-    it('should load navigation items in the root layout', async () => {
+    it('should link the docs from the root layout', async () => {
       const res = await fetch(`${baseUrl}/`);
       const html = await res.text();
-      // Root layout loader returns navItems, used in Navbar
-      expect(html).toContain('Docs');
+      // The site header links the docs from every page.
+      expect(html).toContain('href="/docs"');
     });
 
     it('does not render the build version in the footer', async () => {
@@ -952,10 +1005,13 @@ describe('putnami.dev', () => {
     });
 
     it('should load navigation items in docs layout', async () => {
-      const res = await fetch(`${baseUrl}/docs`);
+      const res = await fetch(`${baseUrl}/docs/getting-started`);
       const html = await res.text();
-      // Docs layout loader returns navItems for sidebar
-      expect(html).toContain('Frameworks');
+      // The docs layout loader returns the navItems of the rail and of the
+      // tree that folds below the md breakpoint.
+      const tree = html.slice(html.indexOf('<details class="t-docs-tree"'), html.indexOf('</details>'));
+      expect(tree).toContain('Browse the docs');
+      expect(tree).toContain('href="/docs/getting-started');
     });
 
     it('should load and render markdown content for doc pages', async () => {
@@ -1042,7 +1098,7 @@ describe('putnami.dev', () => {
       for (const page of pages) {
         const res = await fetch(`${baseUrl}${page}`);
         const html = await res.text();
-        // All pages should have the navbar from root layout
+        // All pages should have the site header from root layout
         expect(html).toContain('Putnami');
         // All pages should have the footer from root layout
         expect(html).toContain('footer');

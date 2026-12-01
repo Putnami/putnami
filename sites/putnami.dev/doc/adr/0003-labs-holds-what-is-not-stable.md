@@ -24,10 +24,10 @@ the page from `src/lib/support/labs.ts` and shows the catalog status above the
 content. A page that spans several subjects, such as an index, shows a generic
 line and lets its table carry each status.
 
-**The main navigation lists only supported surfaces.** Getting started, the
-guides, the reference, the system model and the frameworks stay in the main
-navigation. Labs is one link, last before the Platform. Getting started has one
-path, a new workspace.
+**The main navigation lists only supported surfaces.** The site header names
+TypeScript, Go, the CLI, the docs and the Platform; Labs is one link, before
+the Platform. Getting started, the guides, the reference and the system model
+are one step away, under Docs. Getting started has one path, a new workspace.
 
 **Old URLs answer a 301.** A page that moved into Labs keeps its old address
 as a permanent redirect to the new one, so external links keep working.

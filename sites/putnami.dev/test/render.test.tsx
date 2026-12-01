@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { specTest } from '@putnami/spectest';
 import { ThemeProvider } from '@putnami/ui';
 import DocEnhancerIsland from '../src/app/docs/[...page]/doc-enhancer.island';
 import DocTocIsland from '../src/app/docs/[...page]/doc-toc.island';
-import { HeroTerminal } from '../src/components/hero-terminal';
-import { Navbar } from '../src/components/navbar';
+import { LabsIndex } from '../src/app/docs/[...page]/labs-index';
+import { CliView } from '../src/app/cli/cli-view';
+import GoPage from '../src/app/go/page';
+import HomePage from '../src/app/page';
+import TypeScriptPage from '../src/app/typescript/page';
+import { SiteHeader } from '../src/components/site-header';
+import { FIRST_RUN } from '../src/lib/first-run';
 import { Sidebar } from '../src/components/sidebar';
 import { StatusDot } from '../src/components/tool-glyph';
 import type { NavItem } from '../src/lib/docs/navigation';
-import { getDocsPaths, getNavTree } from '../src/lib/docs/navigation.server';
+import { UNCLASSIFIED_LABEL } from '../src/lib/support/languages';
+import { LABS_SURFACES } from '../src/lib/support/labs';
+import { MONOREPO_TOOLS } from '../src/lib/tools';
 
 // Static pages are pre-rendered at build, so the integration suite (which serves
 // the prebuilt HTML) never exercises these shell render paths. The shell is
@@ -106,42 +112,6 @@ const productNavItems: NavItem[] = [
 ];
 
 describe('router-free shell components', () => {
-  it('renders the hero terminal chrome', () => {
-    const html = ssr(<HeroTerminal />);
-    expect(html).toContain('putnami — zsh');
-  });
-
-  it('renders the navbar with plain anchors (no router Link)', () => {
-    const html = ssr(<Navbar navItems={navItems} />);
-    expect(html).toContain('href="/docs"');
-    expect(html).toContain('href="https://github.com/putnami/putnami"');
-    expect(html).toContain('Search');
-  });
-
-  it('renders the navbar even without nav items', () => {
-    const html = ssr(<Navbar />);
-    expect(html).toContain('href="/"');
-  });
-
-  specTest(
-    'lists Python inside navigation groups without creating a first-level Python anchor',
-    {
-      feature: 'putnami-dev/public-documentation',
-      requirement: 'python-is-browseable-not-anchored',
-      check: 'python-is-listed-without-a-first-level-anchor',
-    },
-    async () => {
-      const publishedPaths = new Set(await getDocsPaths());
-      expect(publishedPaths.has('frameworks/python')).toBe(true);
-
-      const html = ssr(<Navbar navItems={await getNavTree()} />);
-      const pythonAnchors = html.match(/<a[^>]*href="\/docs\/frameworks\/python"[^>]*>/g) ?? [];
-      expect(pythonAnchors.length).toBeGreaterThan(0);
-      expect(pythonAnchors.every((anchor) => anchor.includes('menu-link'))).toBe(true);
-      expect(html).toContain('Python');
-    },
-  );
-
   it('renders no status badge when a documented surface is unclassified', () => {
     expect(ssr(<StatusDot status={undefined} />)).toBe('');
   });
@@ -191,5 +161,71 @@ describe('router-free shell components', () => {
     const html = renderToStaticMarkup(<DocTocIsland items={[{ level: 2, id: 'install', text: 'Install' }]} />);
     expect(html).toContain('On this page');
     expect(html).toContain('href="#install"');
+  });
+});
+
+// The designed pages are static too: the build renders them once, so the
+// integration suite only reads their prerendered HTML.
+describe('designed pages', () => {
+  const placeholder = /\[(?:µs|N|M|x\.x|req\/s|±%|MiB|path)\]/;
+
+  it('renders the home with its first run, its doors and no placeholder', () => {
+    const html = ssr(<HomePage.component />);
+    for (const command of FIRST_RUN) expect(html).toContain(command.replaceAll('"', '&quot;'));
+    for (const door of ['/typescript', '/go', '/cli']) expect(html).toContain(`href="${door}"`);
+    expect(html).not.toMatch(placeholder);
+  });
+
+  for (const [name, Page, docs] of [
+    ['TypeScript', TypeScriptPage.component, '/docs/frameworks/typescript'],
+    ['Go', GoPage.component, '/docs/frameworks/go'],
+    ['CLI', () => <CliView statuses={{}} />, '/docs/tooling-&amp;-workspace/cli'],
+  ] as const) {
+    it(`renders the ${name} door page with its docs link and no placeholder`, () => {
+      const html = ssr(<Page />);
+      expect(html).toContain(`href="${docs}"`);
+      expect(html).not.toMatch(placeholder);
+    });
+  }
+
+  it('renders the CLI panel with one row per kind and status, and counts the stable languages', () => {
+    const html = ssr(
+      <CliView statuses={{ '@putnami/typescript': 'stable', '@putnami/go': 'stable', '@putnami/nx': 'preview' }} />,
+    );
+    expect(html).toContain('Two stable today.');
+    expect(html).toContain('<span class="t-mono t-st t-on">stable</span>');
+    // Nx is promoted: it leaves the row of the other tools and carries its own tag.
+    expect(html).toMatch(/>Nx<\/span><span class="t-mono t-st t-pv">preview<\/span>/);
+    expect(html).toMatch(/>Bazel, moon, Pants, Rush, Turborepo<\/span><span class="t-mono t-st">/);
+    expect(ssr(<CliView statuses={{}} />)).toContain('No stable today.');
+  });
+
+  it('renders the Labs index with the status it is handed, and links each surface, language and tool', () => {
+    const html = ssr(
+      <LabsIndex statuses={{ '@putnami/observe': 'stable', '@putnami/rust': 'preview', '@putnami/nx': 'stable' }} />,
+    );
+    expect(html).toContain('data-labs-status="several"');
+    for (const href of [
+      ...LABS_SURFACES.map((surface) => `/docs/labs/${surface.slug}`),
+      ...MONOREPO_TOOLS.map((tool) => tool.href),
+      '/docs/labs/languages/rust',
+      '/docs/frameworks/python',
+      '/docs/labs/languages',
+      '/docs/labs/monorepo-tools/adopt-putnami-on-an-existing-monorepo',
+    ]) {
+      expect(html).toContain(`href="${href}"`);
+    }
+    for (const surface of LABS_SURFACES) expect(html).toContain(surface.summary);
+    expect(html).toContain('<span class="t-mono t-st t-on">stable</span>');
+    expect(html).toContain('<span class="t-mono t-st t-pv">preview</span>');
+    // A surface the catalog does not review claims no status.
+    expect(html).toContain(`<span class="t-mono t-st">${UNCLASSIFIED_LABEL}</span>`);
+    expect(html).not.toContain('<span class="t-mono t-st">experimental</span>');
+  });
+
+  it('marks the current section in the site header', () => {
+    const html = ssr(<SiteHeader path='/go' wide={false} />);
+    expect(html).toMatch(/<a[^>]*href="\/go"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/go"/);
+    expect(html).toContain('href="/docs/platform"');
   });
 });

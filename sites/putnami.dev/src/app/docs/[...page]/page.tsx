@@ -7,6 +7,7 @@ import { DOCS_STICKY_TOP } from '../../../theme';
 import CopyMarkdownIsland from './copy-markdown.island';
 import DocEnhancerIsland from './doc-enhancer.island';
 import DocTocIsland from './doc-toc.island';
+import { LabsIndex } from './labs-index';
 import type { DocLoaderData, LabsBanner } from './loader';
 
 // Materialize every lock-pinned content bundle before enumerating doc paths.
@@ -60,7 +61,24 @@ function buildJsonLd(title: string, description: string, path: string[]) {
 export default page()
   .static({ paths: docsStaticPaths, revalidate: { seconds: 3600 * 24, tags: ['docs'] } })
   .render(() => {
-    const { html, toc, path, title, description, labs } = useLoaderData<DocLoaderData>();
+    const { html, toc, path, title, description, labs, labsIndex } = useLoaderData<DocLoaderData>();
+
+    // The Labs index is a designed page. The Markdown that renderLabsPage
+    // writes stays its agent-readable form.
+    if (labsIndex) {
+      return (
+        <main className='t-root'>
+          <PageMeta
+            title={`${title} — Putnami Docs`}
+            description={description}
+            url={`/docs/${path.join('/')}`}
+            type='article'
+            jsonLd={buildJsonLd(title, description, path)}
+          />
+          <LabsIndex statuses={labsIndex} />
+        </main>
+      );
+    }
 
     return (
       <Box as='main'>

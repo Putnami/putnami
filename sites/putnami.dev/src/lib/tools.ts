@@ -146,10 +146,9 @@ export function toolList(): Tool[] {
 /**
  * Ordered list of language surfaces with a dedicated start guide.
  *
- * Also feeds the navbar's Frameworks menu, where the languages share one
- * trigger instead of holding first-level anchors. Python is listed with the
- * other two because a listing may present it — its blurb states experimental —
- * but it never gets an anchor of its own: that would imply a parity the
+ * Feeds the docs hub start path. Python is listed with the other two because a
+ * listing may present it — its blurb states experimental — but it never gets
+ * an anchor of its own in the site header: that would imply a parity the
  * workspace does not offer (`python-is-browseable-not-anchored` in the spec).
  */
 export function frameworkStartList(): Tool[] {

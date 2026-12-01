@@ -1,13 +1,78 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
+  "anywhereKicker": {
+    "text": "tourne partout",
+    "source": "runs anywhere",
+    "state": "draft"
+  },
+  "anywhereLede": {
+    "text": "Chaque service quitte votre machine sous forme d’image de conteneur standard. Un fichier liste ses besoins. Un hébergeur qui implémente le protocole d’infra Putnami lit les deux et exécute votre système.",
+    "source": "Each service leaves your machine as a standard container image. One file lists what it needs. A host that implements the Putnami infra protocol reads both and runs your system.",
+    "state": "draft"
+  },
+  "anywhereTitle": {
+    "text": "Une image, un fichier de besoins.",
+    "source": "One image, one file of needs.",
+    "state": "draft"
+  },
+  "buildKicker": {
+    "text": "01 / construire",
+    "source": "01 / build",
+    "state": "draft"
+  },
+  "buildText": {
+    "text": "Une image OCI : le format de conteneur ouvert que tout hébergeur de conteneurs exécute.",
+    "source": "An OCI image: the open container format that every container host runs.",
+    "state": "draft"
+  },
+  "buildTitle": {
+    "text": "Une image standard par service.",
+    "source": "A standard image per service.",
+    "state": "draft"
+  },
+  "copied": {
+    "text": "Copié",
+    "source": "Copied",
+    "state": "draft"
+  },
+  "copyFailed": {
+    "text": "Échec de la copie : sélectionnez la commande et copiez-la",
+    "source": "Copy failed: select the command and copy it",
+    "state": "draft"
+  },
+  "copyInstall": {
+    "text": "Copier la commande d’installation",
+    "source": "Copy the install command",
+    "state": "draft"
+  },
+  "ctaButton": {
+    "text": "Lire Commencer →",
+    "source": "Read Get started →",
+    "state": "draft"
+  },
   "ctaLede": {
-    "text": "Tout ce qui est sur cette page tourne en local, sans compte.",
-    "source": "Everything on this page runs locally, without an account.",
+    "text": "macOS ou Linux. Pas de Bun à installer d’abord : Putnami apporte ce dont il a besoin.",
+    "source": "macOS or Linux. No Bun to install first: Putnami brings what it needs.",
     "state": "draft"
   },
   "ctaTitle": {
-    "text": "Lancez-le sur votre machine.",
-    "source": "Run it on your machine.",
+    "text": "Prêt en cinq minutes.",
+    "source": "Running in five minutes.",
+    "state": "draft"
+  },
+  "declareKicker": {
+    "text": "02 / déclarer",
+    "source": "02 / declare",
+    "state": "draft"
+  },
+  "declareText": {
+    "text": "Bases de données, buckets et secrets. Un hébergeur qui implémente le protocole les accorde depuis le fichier, pas à la main.",
+    "source": "Databases, buckets and secrets. A host that implements the protocol grants them from the file, not by hand.",
+    "state": "draft"
+  },
+  "declareTitle": {
+    "text": "Ses besoins, dans un seul fichier.",
+    "source": "What it needs, in one file.",
     "state": "draft"
   },
   "description": {
@@ -30,24 +95,39 @@
     "source": "Web pages and API routes in one Bun project, typed end to end.",
     "state": "draft"
   },
-  "doorTypescriptBenchmark": {
-    "text": "Voir le benchmark →",
-    "source": "See the benchmark →",
-    "state": "draft"
-  },
-  "doorsLabel": {
-    "text": "Commencez là où vous travaillez",
-    "source": "Start where you work",
+  "doorsKicker": {
+    "text": "choisissez votre porte",
+    "source": "pick your door",
     "state": "draft"
   },
   "doorsTitle": {
-    "text": "Trois portes d’entrée.",
-    "source": "Three ways in.",
+    "text": "Partez de ce que vous écrivez.",
+    "source": "Start from what you write.",
+    "state": "draft"
+  },
+  "exploreCli": {
+    "text": "Découvrir la CLI →",
+    "source": "Explore the CLI →",
+    "state": "draft"
+  },
+  "exploreGo": {
+    "text": "Découvrir Go →",
+    "source": "Explore Go →",
+    "state": "draft"
+  },
+  "exploreTypescript": {
+    "text": "Découvrir TypeScript →",
+    "source": "Explore TypeScript →",
     "state": "draft"
   },
   "getStarted": {
-    "text": "Commencer",
-    "source": "Get started",
+    "text": "Commencer →",
+    "source": "Get started →",
+    "state": "draft"
+  },
+  "heroKicker": {
+    "text": "source disponible · go · typescript",
+    "source": "source available · go · typescript",
     "state": "draft"
   },
   "heroLede": {
@@ -56,8 +136,13 @@
     "state": "draft"
   },
   "heroTitle": {
-    "text": "Construisez des systèmes, pas des applications.",
-    "source": "Build systems, not apps.",
+    "text": "Construisez des systèmes,",
+    "source": "Build systems,",
+    "state": "draft"
+  },
+  "heroTitleAccent": {
+    "text": "pas des applications.",
+    "source": "not apps.",
     "state": "draft"
   },
   "metaTitle": {
@@ -65,49 +150,79 @@
     "source": "Putnami — Build systems, not apps",
     "state": "draft"
   },
-  "openDoor": {
-    "text": "Lire la documentation →",
-    "source": "Read the docs →",
+  "proofServeKicker": {
+    "text": "01 / une commande",
+    "source": "01 / one command",
     "state": "draft"
   },
-  "serveCaption": {
-    "text": "sert le projet à une URL locale. Sur une machine neuve, install, init et serve prennent environ 40 secondes.",
-    "source": "serves the project at a local URL. On a new machine, install, init and serve take about 40 seconds.",
+  "proofServeText": {
+    "text": "génère ce dont le projet a besoin, puis le sert à une URL locale.",
+    "source": "generates what the project needs, then serves it at a local URL.",
     "state": "draft"
   },
-  "snippetCaption": {
-    "text": "Putnami génère le client depuis la route Go. Changez la route, et le build TypeScript échoue.",
-    "source": "Putnami generates the client from the Go route. Change the route, and the TypeScript build fails.",
+  "proofServeTitle": {
+    "text": "Une commande le sert.",
+    "source": "One command serves it.",
     "state": "draft"
   },
-  "snippetGo": {
-    "text": "Le service Go déclare sa route",
-    "source": "The Go service declares its route",
+  "proofTypesKicker": {
+    "text": "02 / typé entre les langages",
+    "source": "02 / typed across languages",
     "state": "draft"
   },
-  "snippetLabel": {
-    "text": "De Go à TypeScript",
-    "source": "Go to TypeScript",
+  "proofTypesText": {
+    "text": "Renommez un champ dans un service Go. L’appelant TypeScript ne compile plus.",
+    "source": "Rename a field in a Go service. The TypeScript caller stops compiling.",
     "state": "draft"
   },
-  "snippetTitle": {
-    "text": "Appelez un service Go depuis TypeScript, avec les types.",
-    "source": "Call a Go service from TypeScript, with types.",
+  "proofTypesTitle": {
+    "text": "Changez Go, TypeScript le sait.",
+    "source": "Change Go, and TypeScript knows.",
     "state": "draft"
   },
-  "snippetTs": {
-    "text": "Le client généré l’appelle",
-    "source": "The generated client calls it",
+  "proofsKicker": {
+    "text": "deux preuves",
+    "source": "two proofs",
     "state": "draft"
   },
-  "viewOnGithub": {
-    "text": "Voir sur GitHub",
-    "source": "View on GitHub",
+  "proofsTitle": {
+    "text": "Lancez-le, changez-le.",
+    "source": "Run it, change it.",
     "state": "draft"
   },
-  "whyPutnami": {
-    "text": "Pourquoi Putnami →",
-    "source": "Why Putnami →",
+  "runKicker": {
+    "text": "03 / exécuter",
+    "source": "03 / run",
+    "state": "draft"
+  },
+  "runText": {
+    "text": "Go et TypeScript lisent les mêmes variables. Avec le plugin platform, les deux répondent aux mêmes sondes.",
+    "source": "Go and TypeScript read the same variables. With the platform plugin, both answer the same probes.",
+    "state": "draft"
+  },
+  "runTitle": {
+    "text": "L’hébergeur injecte. Le service répond.",
+    "source": "The host injects. The service answers.",
+    "state": "draft"
+  },
+  "serveNote": {
+    "text": "Sur une machine neuve, install, init et serve prennent environ 40 secondes.",
+    "source": "On a new machine, install, init and serve take about 40 seconds.",
+    "state": "draft"
+  },
+  "varDatabases": {
+    "text": "bases de données",
+    "source": "databases",
+    "state": "draft"
+  },
+  "varProbes": {
+    "text": "sondes",
+    "source": "probes",
+    "state": "draft"
+  },
+  "varTelemetry": {
+    "text": "télémétrie",
+    "source": "telemetry",
     "state": "draft"
   }
 }

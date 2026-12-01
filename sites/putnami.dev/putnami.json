@@ -10,7 +10,7 @@
         "locales": ["en", "fr"],
         "defaultLocale": "en",
         "siteUrl": "https://putnami.dev",
-        "exclude": ["/docs/**"],
+        "exclude": ["/docs/**", "/typescript", "/go", "/cli"],
         "paths": { "fr": { "/privacy": "/confidentialite" } },
         "suggestion": "locale-suggestion"
       }

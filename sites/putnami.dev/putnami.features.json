@@ -200,7 +200,16 @@
           "evidenceKinds": ["attestation"],
           "verification": {
             "kind": "acceptance",
-            "checks": ["home-hero-shows-serve-and-go-to-typescript", "home-doors-link-their-own-pages"]
+            "checks": ["home-hero-shows-serve-and-a-go-rename-breaking-typescript", "home-doors-link-their-own-pages"]
+          }
+        },
+        {
+          "id": "door-pages-lead-to-their-docs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["door-pages-link-their-docs-without-placeholders"]
           }
         },
         {

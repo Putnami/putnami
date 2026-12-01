@@ -1,71 +1,79 @@
-import { Box, Button, Flex, Grid, Heading, Link, styled, Text } from '@putnami/ui';
-import { page, useT } from '@putnami/web';
+import type { CSSProperties, ReactNode } from 'react';
+import { Link, page, useT } from '@putnami/web';
 import { PageMeta } from '../components/page-meta';
-import HeroTerminalIsland from './hero-terminal.island';
+import {
+  Cell,
+  CellGrid,
+  CodeBox,
+  Heading,
+  HeroBand,
+  Kicker,
+  PrimaryLink,
+  Prompt,
+  Section,
+  TermWindow,
+  Text,
+} from '../design/blocks';
+import { FIRST_RUN, INSTALL } from '../lib/first-run';
+import { SITE_COLORS as C } from '../theme';
+import CopyCommandIsland from './copy-command.island';
 import home from './home.messages';
 
 type HomeKey = keyof (typeof home)['definitions'];
 
 /**
- * The three doors of the home page. Rename or repoint a door here: its name,
- * its page, its snippet and its extra link live in this one entry. A door
- * name is a product name, so it is not translated.
+ * The output of `putnami serve webapp`, captured in the workspace that
+ * `putnami init webapp` creates. Each line is the CLI's, without its colors.
  */
-const DOORS: {
-  name: string;
-  href: string;
-  snippet: string;
-  desc: HomeKey;
-  extra?: { href: string; label: HomeKey };
-}[] = [
-  {
-    name: 'TypeScript',
-    href: '/docs/frameworks/typescript',
-    snippet: 'export default page().render(() => <h1>Hello</h1>);',
-    desc: 'doorTypescript',
-    extra: { href: '/docs/frameworks/typescript/benchmark', label: 'doorTypescriptBenchmark' },
-  },
-  {
-    name: 'Go',
-    href: '/docs/frameworks/go',
-    snippet: 'putnami init --project api --extension go',
-    desc: 'doorGo',
-  },
-  {
-    name: 'CLI',
-    href: '/docs/tooling-%26-workspace',
-    snippet: 'putnami lint,test,build --impacted',
-    desc: 'doorCli',
-  },
+const SERVE_OUTPUT = [
+  'webapp serve~generate done  279ms',
+  'serve(webapp) ● [putnami] ⚡️ listening http://localhost:3000',
+  'serve(webapp) ● [putnami] 🤖 ready',
 ];
 
 /**
- * A Go route and the TypeScript call of its generated client, from
- * `go/samples/service-to-service`. Code is not translated.
+ * The three doors. A door name is a product name, so it is not translated;
+ * its line is code.
  */
-const GO_ROUTE = `api.Endpoint("GET", "/items/{id}").
-  Params(api.Type[GetItemParams]()).
-  Returns(api.Type[Item]()).
-  MayThrow(errors.CodeNotFound).
-  Handle(getItem)`;
+const DOORS: { name: string; to: string; color: string; line: string; desc: HomeKey; cta: HomeKey }[] = [
+  {
+    name: 'TypeScript',
+    to: '/typescript',
+    color: C.accent,
+    line: '$ bun create @putnami my-app',
+    desc: 'doorTypescript',
+    cta: 'exploreTypescript',
+  },
+  {
+    name: 'Go',
+    to: '/go',
+    color: C.blue,
+    line: 'api.Endpoint("GET", "/items/{id}")',
+    desc: 'doorGo',
+    cta: 'exploreGo',
+  },
+  {
+    name: 'CLI',
+    to: '/cli',
+    color: C.text,
+    line: '$ putnami test --impacted',
+    desc: 'doorCli',
+    cta: 'exploreCli',
+  },
+];
 
-const TS_CALL = `const items = app.context.get(ItemsClient);
+const sectionHeading = 'clamp(30px, 4vw, 44px)';
 
-const item = await items.getItems_Id({
-  path: { id: '1' },
-});
-item.name; // string, from the Go type`;
-
-// Pre-rendered at build (SSG) and revalidated on the cloud runtime — by TTL and
-// when the `docs` tag is revalidated (the shared navbar reflects the docs tree).
-// The page ships zero base JS; only the hero terminal hydrates (when visible).
+// Pre-rendered at build (SSG) and revalidated on the cloud runtime by TTL and
+// when the `docs` tag is revalidated. The page ships zero base JS; only the
+// copy button of the install command hydrates.
 export default page()
   .static({ revalidate: { seconds: 3600, tags: ['docs'] } })
   .render(() => {
     const t = useT(home);
     const text = (key: HomeKey) => (t[key] as () => string)();
     return (
-      <Box as='main' pt='var(--space-2xl)' pb='var(--space-3xl)'>
+      <main className='t-root'>
         <PageMeta
           title={t.metaTitle()}
           description={t.description()}
@@ -88,187 +96,331 @@ export default page()
           }}
         />
 
-        {/* Hero: the promise, then the commands that keep it */}
-        <Box as='section' textAlign='center' mb='var(--space-xl)' px='var(--space-md)'>
-          <Heading level={1} size={['2xl', '3xl', '4xl']} mb='md' style={{ letterSpacing: '-0.02em' }}>
+        {/* Hero: the promise, the install command, then a real serve session */}
+        <HeroBand
+          inner={{
+            padding: '88px 24px 72px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            gap: 24,
+          }}
+        >
+          <Kicker dot>{t.heroKicker()}</Kicker>
+          <Heading
+            as='h1'
+            size='clamp(44px, 7vw, 84px)'
+            style={{ lineHeight: 1.02, letterSpacing: '-0.03em', maxWidth: 900 }}
+          >
             {t.heroTitle()}
+            <br />
+            <span style={{ color: C.accent }}>{t.heroTitleAccent()}</span>
           </Heading>
-          <Text as='p' size='lg' color='secondary' mx='auto' mb='lg' maxWidth='640px' style={{ lineHeight: 1.6 }}>
-            {t.heroLede()}
-          </Text>
-          <Flex justify='center' align='center' wrap='wrap' gap='lg'>
-            <Link to='/docs/getting-started'>
-              <Button size='lg'>{t.getStarted()}</Button>
-            </Link>
-            <SecondaryLink to='/docs/why'>{t.whyPutnami()}</SecondaryLink>
-          </Flex>
-        </Box>
+          <Text style={{ fontSize: 20, lineHeight: 1.55, maxWidth: 620 }}>{t.heroLede()}</Text>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: 12,
+              marginTop: 8,
+              maxWidth: '100%',
+            }}
+          >
+            <PrimaryLink to='/docs/getting-started' style={{ fontSize: 16, padding: '14px 22px' }}>
+              {t.getStarted()}
+            </PrimaryLink>
+            <div
+              className='t-mono'
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                minWidth: 0,
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+                border: `1px solid ${C.border}`,
+                background: C.surface,
+                padding: '13px 16px',
+                fontSize: 14,
+                color: C.text,
+              }}
+            >
+              <Prompt />
+              <span style={{ minWidth: 0 }}>{INSTALL}</span>
+              <CopyCommandIsland
+                command={INSTALL}
+                label={t.copyInstall()}
+                copiedLabel={t.copied()}
+                failedLabel={t.copyFailed()}
+              />
+            </div>
+          </div>
 
-        <Box as='section' mb='var(--space-3xl)' maxWidth='760px' mx='auto' px='var(--space-md)'>
-          <HeroTerminalIsland />
-          <Caption as='p' mt='sm' textAlign='center'>
-            <code>putnami serve webapp</code> {t.serveCaption()}
-          </Caption>
-        </Box>
+          <TermWindow
+            title='~/acme — zsh'
+            centered
+            style={{
+              width: '100%',
+              maxWidth: 880,
+              boxSizing: 'border-box',
+              marginTop: 40,
+              textAlign: 'left',
+              boxShadow: '0 30px 80px rgba(0,0,0,.45)',
+            }}
+          >
+            <div
+              className='t-mono'
+              style={{
+                padding: '22px 24px 26px',
+                fontSize: 14,
+                lineHeight: 2,
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              <div>
+                <span style={{ color: C.muted }}>~/acme $</span>{' '}
+                <code style={{ color: C.white, fontSize: 'inherit' }}>putnami serve webapp</code>
+              </div>
+              {SERVE_OUTPUT.map((line) => (
+                <ServeLine key={line} line={line} />
+              ))}
+              <div style={{ marginTop: 6, color: C.muted }}>{t.serveNote()}</div>
+            </div>
+          </TermWindow>
+        </HeroBand>
 
-        {/* Go to TypeScript */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.snippetLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
-            {t.snippetTitle()}
-          </SectionHeading>
-          <Grid columns={[1, 2]} gap='md'>
-            <CodePane title={t.snippetGo()} lang='go' code={GO_ROUTE} />
-            <CodePane title={t.snippetTs()} lang='ts' code={TS_CALL} />
-          </Grid>
-          <Caption as='p' mt='md'>
-            {t.snippetCaption()}
-          </Caption>
-        </Box>
+        {/* Two proofs: one command serves it, and a Go change breaks its TypeScript caller */}
+        <Section padding='96px 24px 40px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.proofsKicker()}</Kicker>
+          <Heading size={sectionHeading} style={{ margin: '0 0 40px', maxWidth: 720 }}>
+            {t.proofsTitle()}
+          </Heading>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+            <ProofCard kicker={t.proofServeKicker()} title={t.proofServeTitle()}>
+              <Text>
+                <code>putnami serve webapp</code> {t.proofServeText()}
+              </Text>
+              <CodeBox style={{ marginTop: 'auto', fontSize: 13, color: C.text }}>$ putnami serve webapp</CodeBox>
+            </ProofCard>
+            <ProofCard kicker={t.proofTypesKicker()} title={t.proofTypesTitle()}>
+              <Text>{t.proofTypesText()}</Text>
+              <CodeBox
+                style={{ marginTop: 'auto', fontSize: 12.5, lineHeight: 1.8, overflowX: 'auto', whiteSpace: 'pre' }}
+              >
+                <div style={{ color: C.muted }}>service/service.go</div>
+                <div style={{ color: C.red }}>{'- Price int64  `json:"price"`'}</div>
+                <div style={{ color: C.green }}>{'+ Amount int64  `json:"amount"`'}</div>
+                <div style={{ color: C.muted, marginTop: 6 }}>consumer-ts/src/api/consumed-items/get.ts:22</div>
+                <div>
+                  price: item.<span style={{ textDecoration: `underline wavy ${C.red}` }}>price</span> === undefined ?
+                  undefined : item.price.toString(),
+                </div>
+                <div style={{ color: C.red }}>error: Property 'price' does not exist on type 'Item'.</div>
+              </CodeBox>
+            </ProofCard>
+          </div>
+        </Section>
 
         {/* Three doors */}
-        <Box as='section' mb='var(--space-3xl)' maxWidth='1000px' mx='auto' px='var(--space-md)'>
-          <SectionLabel>{t.doorsLabel()}</SectionLabel>
-          <SectionHeading level={2} mb='md'>
+        <Section padding='56px 24px 40px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.doorsKicker()}</Kicker>
+          <Heading size={sectionHeading} style={{ margin: '0 0 40px' }}>
             {t.doorsTitle()}
-          </SectionHeading>
-          <Grid columns={[1, 3]} gap='md'>
-            {DOORS.map((door) => (
-              <Card key={door.name} data-door={door.name}>
-                <Heading level={3} size='md' mb='sm'>
-                  <DoorLink to={door.href}>{door.name}</DoorLink>
-                </Heading>
-                <Snippet>{door.snippet}</Snippet>
-                <Text as='p' color='secondary' size='sm' mb='sm' style={{ lineHeight: 1.6 }}>
-                  {text(door.desc)}
-                </Text>
-                <Flex direction='column' gap='xs'>
-                  <SecondaryLink to={door.href}>{t.openDoor()}</SecondaryLink>
-                  {door.extra ? <SecondaryLink to={door.extra.href}>{text(door.extra.label)}</SecondaryLink> : null}
-                </Flex>
-              </Card>
-            ))}
-          </Grid>
-        </Box>
-
-        {/* Final CTA */}
-        <Box as='section' textAlign='center' maxWidth='760px' mx='auto' px='var(--space-md)' pt='var(--space-xl)'>
-          <Heading level={2} mb='sm'>
-            {t.ctaTitle()}
           </Heading>
-          <Text as='p' color='secondary' mb='md'>
-            {t.ctaLede()}
-          </Text>
-          <Flex justify='center' align='center' wrap='wrap' gap='lg'>
-            <Link to='/docs/getting-started'>
-              <Button size='lg'>{t.getStarted()}</Button>
-            </Link>
-            <SecondaryLink to='https://github.com/putnami/putnami'>{t.viewOnGithub()}</SecondaryLink>
-          </Flex>
-        </Box>
-      </Box>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+            {DOORS.map((door) => (
+              <Link
+                key={door.name}
+                to={door.to}
+                data-door={door.name}
+                style={{
+                  flex: '1 1 320px',
+                  minWidth: 0,
+                  textDecoration: 'none',
+                  color: C.text,
+                  border: `1px solid ${C.border}`,
+                  borderTop: `3px solid ${door.color}`,
+                  padding: 28,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                  background: C.bg,
+                }}
+              >
+                <span className='t-mono' style={{ fontSize: 13, color: C.muted }}>
+                  putnami / {door.name.toLowerCase()}
+                </span>
+                <span style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.02em' }}>{door.name}</span>
+                <span style={{ color: C.textSoft, lineHeight: 1.6 }}>{text(door.desc)}</span>
+                <span className='t-mono' style={{ fontSize: 13, color: C.muted, marginTop: 8 }}>
+                  {door.line}
+                </span>
+                <span style={{ color: door.color, fontWeight: 600, marginTop: 'auto' }}>{text(door.cta)}</span>
+              </Link>
+            ))}
+          </div>
+        </Section>
+
+        {/* Runs anywhere: an image, a file of needs, the variables the host injects */}
+        <Section padding='56px 24px 40px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.anywhereKicker()}</Kicker>
+          <Heading size={sectionHeading} style={{ margin: '0 0 16px' }}>
+            {t.anywhereTitle()}
+          </Heading>
+          <Text style={{ margin: '0 0 40px', fontSize: 17, maxWidth: 660 }}>{t.anywhereLede()}</Text>
+          <CellGrid>
+            <Cell basis='320px' padding={28} gap={14}>
+              <AnywhereHead kicker={t.buildKicker()} title={t.buildTitle()} />
+              <CodeBox background={C.surface} style={{ fontSize: 13, overflowX: 'auto', whiteSpace: 'nowrap' }}>
+                <Prompt /> putnami package --projects api --docker
+              </CodeBox>
+              <Text style={{ fontSize: 15 }}>{t.buildText()}</Text>
+            </Cell>
+            <Cell basis='320px' padding={28} gap={14}>
+              <AnywhereHead kicker={t.declareKicker()} title={t.declareTitle()} />
+              <CodeBox
+                background={C.surface}
+                style={{ fontSize: 12.5, lineHeight: 1.8, whiteSpace: 'pre', overflowX: 'auto' }}
+              >
+                <span style={{ color: C.muted }}>infra/requirements.json</span>
+                {'\n"databases": ['}
+                <span className='t-s'>{'{ "name": "app", "engine": "postgres" }'}</span>
+                {'],\n"secrets": ['}
+                <span className='t-s'>"auth.signing.key"</span>
+                {']\n…'}
+              </CodeBox>
+              <Text style={{ fontSize: 15 }}>{t.declareText()}</Text>
+            </Cell>
+            <Cell basis='320px' padding={28} gap={14}>
+              <AnywhereHead kicker={t.runKicker()} title={t.runTitle()} />
+              <CodeBox background={C.surface} style={{ fontSize: 12.5, lineHeight: 1.8, overflowX: 'auto' }}>
+                <VariableRow name='DATABASE_BINDINGS' role={t.varDatabases()} />
+                <VariableRow name='OTEL_EXPORTER_OTLP_ENDPOINT' role={t.varTelemetry()} />
+                <VariableRow name='GET /livez · /readyz' role={t.varProbes()} />
+              </CodeBox>
+              <Text style={{ fontSize: 15 }}>{t.runText()}</Text>
+            </Cell>
+          </CellGrid>
+        </Section>
+
+        {/* Final call: the getting-started block, step by step */}
+        <Section padding='72px 24px 96px'>
+          <div
+            style={{
+              border: `1px solid ${C.border}`,
+              background: C.surface,
+              padding: 48,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 40,
+              alignItems: 'center',
+            }}
+          >
+            <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <Heading size='clamp(28px, 3.4vw, 38px)'>{t.ctaTitle()}</Heading>
+              <Text>{t.ctaLede()}</Text>
+              <PrimaryLink to='/docs/getting-started' style={{ alignSelf: 'flex-start', padding: '13px 20px' }}>
+                {t.ctaButton()}
+              </PrimaryLink>
+            </div>
+            <ol
+              className='t-mono'
+              style={{
+                flex: '1 1 460px',
+                minWidth: 0,
+                margin: 0,
+                padding: 0,
+                listStyle: 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                fontSize: 13.5,
+              }}
+            >
+              {FIRST_RUN.map((command, index) => (
+                <li
+                  key={command}
+                  style={{
+                    display: 'flex',
+                    gap: 14,
+                    background: C.bg,
+                    border: `1px solid ${C.border}`,
+                    padding: '12px 16px',
+                    overflowX: 'auto',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span style={{ color: C.accent }}>{index + 1}</span>
+                  <span>{command}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </Section>
+      </main>
     );
   });
 
-const SectionLabel = styled(Text)`
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--color-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: var(--space-sm);
-`;
-
-const SecondaryLink = styled(Link)`
-  color: var(--color-text);
-  text-decoration: underline;
-  text-decoration-color: var(--color-border);
-  text-underline-offset: 3px;
-  font-weight: 500;
-  transition: text-decoration-color var(--transition-fast);
-
-  &:hover {
-    text-decoration-color: var(--color-text);
-  }
-`;
-
-const SectionHeading = styled(Heading)`
-  margin-top: 0;
-  margin-bottom: 1em;
-`;
-
-const Caption = styled(Text)`
-  font-size: var(--fs-sm);
-  color: var(--color-text-muted);
-  line-height: 1.6;
-`;
-
-const Card = styled(Box)`
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-md);
-`;
-
-const DoorLink = styled(Link)`
-  color: var(--color-text);
-  text-decoration: none;
-
-  &:hover {
-    color: var(--color-primary);
-  }
-`;
-
-const Snippet = styled.code`
-  display: block;
-  margin-bottom: var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
-  background: var(--color-surface-hover);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--color-text);
-  overflow-x: auto;
-  white-space: pre;
-`;
-
-const Pane = styled.figure`
-  margin: 0;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface);
-
-  figcaption {
-    padding: var(--space-xs) var(--space-md);
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface-hover);
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--color-text-muted);
-    font-weight: 600;
-  }
-
-  pre {
-    margin: 0;
-    padding: var(--space-md);
-    overflow-x: auto;
-    font-family: var(--font-mono);
-    font-size: 0.82rem;
-    line-height: 1.6;
-    color: var(--color-text);
-  }
-`;
-
-function CodePane({ title, lang, code }: { title: string; lang: string; code: string }) {
+/** A line of the serve output: the URL in blue, the rest as the CLI prints it. */
+function ServeLine({ line }: { line: string }) {
+  const url = /http:\/\/\S+/.exec(line);
+  if (!url) return <div>{line}</div>;
   return (
-    <Pane>
-      <figcaption>{title}</figcaption>
-      <pre>
-        <code className={`language-${lang}`}>{code}</code>
-      </pre>
-    </Pane>
+    <div>
+      {line.slice(0, url.index)}
+      <span style={{ color: C.blue }}>{url[0]}</span>
+    </div>
+  );
+}
+
+function ProofCard({ kicker, title, children }: { kicker: string; title: string; children: ReactNode }) {
+  return (
+    <article
+      style={{
+        flex: '1 1 320px',
+        minWidth: 0,
+        border: `1px solid ${C.border}`,
+        background: C.surface,
+        padding: 28,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
+      }}
+    >
+      <div className='t-mono' style={{ fontSize: 13, color: C.accent }}>
+        {kicker}
+      </div>
+      <Heading as='h3' size='22px' style={{ letterSpacing: '-0.01em' }}>
+        {title}
+      </Heading>
+      {children}
+    </article>
+  );
+}
+
+function AnywhereHead({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <>
+      <div className='t-mono' style={{ fontSize: 13, color: C.accent }}>
+        {kicker}
+      </div>
+      <Heading as='h3' size='20px' style={{ letterSpacing: '-0.01em' }}>
+        {title}
+      </Heading>
+    </>
+  );
+}
+
+const variableRow: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12 };
+
+function VariableRow({ name, role }: { name: string; role: string }) {
+  return (
+    <div style={variableRow}>
+      <span>{name}</span>
+      <span style={{ color: C.muted }}>{role}</span>
+    </div>
   );
 }

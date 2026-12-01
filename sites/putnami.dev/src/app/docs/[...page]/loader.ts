@@ -7,7 +7,13 @@ import { getDocsRoot, resolveContentPath } from '../../../lib/docs/navigation.se
 import { extractToc } from '../../../lib/docs-loader';
 import { type SupportStatus, statusOf } from '../../../lib/support/catalog';
 import { bundledSupportCatalog } from '../../../lib/support/catalog.bundled';
-import { isLabsPath, labsSubjectFor, resolveMovedToLabs } from '../../../lib/support/labs';
+import {
+  isLabsPath,
+  LABS_PATH,
+  labsIndexStatuses,
+  labsSubjectFor,
+  resolveMovedToLabs,
+} from '../../../lib/support/labs';
 import { renderMarkdown } from '../../../lib/markdown';
 import { MARKED_OPTIONS, toPlainText } from '../../../lib/markdown-utils';
 
@@ -38,6 +44,8 @@ export interface DocLoaderData {
   description: string;
   /** Present on every Labs page, and only there. */
   labs?: LabsBanner;
+  /** On the Labs index only: the catalog status of each extension it names. */
+  labsIndex?: Record<string, SupportStatus>;
 }
 
 /**
@@ -133,5 +141,6 @@ export default loader()
     const firstParagraph = tokens.find((t): t is Tokens.Paragraph => t.type === 'paragraph');
     const description = firstParagraph ? toPlainText(firstParagraph.raw).slice(0, 160) : `Documentation for ${title}`;
 
-    return { html, toc, path: pathSegments, title, description, labs: labsBanner(urlPath) };
+    const labsIndex = urlPath === LABS_PATH ? labsIndexStatuses(bundledSupportCatalog()) : undefined;
+    return { html, toc, path: pathSegments, title, description, labs: labsBanner(urlPath), labsIndex };
   });

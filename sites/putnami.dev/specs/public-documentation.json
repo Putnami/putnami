@@ -76,7 +76,11 @@
     },
     {
       "id": "home-leads-with-first-run",
-      "text": "The home page opens with the promise, the command that serves the project, and a Go route next to the TypeScript call generated from it, and offers three doors, TypeScript, Go and CLI, each to its own documentation page."
+      "text": "The home page opens with the promise and the command that serves the project, shows a renamed Go field next to the TypeScript build error it causes, and offers three doors, TypeScript, Go and CLI, each to its own page."
+    },
+    {
+      "id": "door-pages-lead-to-their-docs",
+      "text": "Each door page, /typescript, /go and /cli, presents one surface, links to the documentation of that surface, and shows no placeholder value in place of a measurement or an output."
     },
     {
       "id": "getting-started-is-one-path",
@@ -88,7 +92,7 @@
     },
     {
       "id": "main-navigation-lists-supported-surfaces",
-      "text": "The navbar, the docs hub start path and the getting-started page link no page under /docs/labs other than the Labs index, so the main navigation lists only the supported surfaces and the system model."
+      "text": "The site header, the docs hub start path and the getting-started page link no page under /docs/labs other than the Labs index, so the main navigation lists only the supported surfaces."
     },
     {
       "id": "moved-pages-redirect",

@@ -8,7 +8,7 @@
  * Client-safe: a pure function of the catalog it is handed.
  */
 import { LANGUAGES, MONOREPO_TOOLS, type RunTarget } from '../tools';
-import { type SupportCatalog, type SupportSubject, statusLabel, statusOf } from './catalog';
+import { type SupportCatalog, type SupportStatus, type SupportSubject, statusLabel, statusOf } from './catalog';
 import { UNCLASSIFIED_LABEL } from './languages';
 
 /** Docs section of Labs. The `NN-` prefix orders it and derives `/docs/labs`. */
@@ -53,6 +53,78 @@ export const LABS_SURFACES: readonly LabsSurface[] = [
 export const STACK_EXTENSIONS: readonly RunTarget[] = LANGUAGES.filter((target) =>
   target.href.startsWith('/docs/labs/'),
 );
+
+/** The verbs the Labs index shows for each language, in its column order. */
+export const LANGUAGE_VERBS = ['lint', 'test', 'build', 'serve', 'image'] as const;
+
+/** One verb of the Labs index: `image` is the container image the `package` job builds. */
+export type LanguageVerb = (typeof LANGUAGE_VERBS)[number];
+
+/** One language on the Labs index, with the verbs its extension runs. */
+export interface LabsLanguage extends RunTarget {
+  verbs: readonly LanguageVerb[];
+}
+
+/** The extensions that run a language from its sources, with no build step. */
+const NO_BUILD_STEP: ReadonlySet<string> = new Set(['@putnami/python', '@putnami/ruby', '@putnami/php']);
+
+/**
+ * The languages of the Labs index: Python, then each stack extension. Each
+ * extension's manifest declares these verbs; a test reads the manifests.
+ */
+export const LABS_LANGUAGES: readonly LabsLanguage[] = LANGUAGES.filter(
+  (target) => target.extension === '@putnami/python' || STACK_EXTENSIONS.includes(target),
+).map((target) => ({
+  ...target,
+  verbs: LANGUAGE_VERBS.filter((verb) => verb !== 'build' || !NO_BUILD_STEP.has(target.extension)),
+}));
+
+/** The catalog status of each extension a page names, by extension id. */
+export type TargetStatuses = Readonly<Record<string, SupportStatus | undefined>>;
+
+/**
+ * The catalog status of each subject, by its id. A subject the catalog does
+ * not classify has no entry.
+ */
+export function catalogStatuses(
+  catalog: SupportCatalog,
+  subjects: readonly SupportSubject[],
+): Record<string, SupportStatus> {
+  const statuses: Record<string, SupportStatus> = {};
+  for (const subject of subjects) {
+    const status = statusOf(catalog, subject);
+    if (status) statuses[subject.id] = status;
+  }
+  return statuses;
+}
+
+/** The catalog status of each extension the Labs index names, by extension id. */
+export function labsIndexStatuses(catalog: SupportCatalog): Record<string, SupportStatus> {
+  return catalogStatuses(catalog, [
+    ...LABS_SURFACES.map((surface) => surface.subject),
+    ...LABS_LANGUAGES.map((language) => language.supportSubject),
+    ...MONOREPO_TOOLS.map((tool) => tool.supportSubject),
+  ]);
+}
+
+/** Targets that share one catalog status, in the order of the first of them. */
+export interface StatusGroup<T extends RunTarget = RunTarget> {
+  targets: readonly T[];
+  status: SupportStatus | undefined;
+}
+
+/**
+ * Split targets by the status the catalog gives them, so a page shows one tag
+ * per group and a promotion moves a target to its own group on the next build.
+ */
+export function groupByStatus<T extends RunTarget>(targets: readonly T[], statuses: TargetStatuses): StatusGroup<T>[] {
+  const groups = new Map<SupportStatus | undefined, T[]>();
+  for (const target of targets) {
+    const status = statuses[target.extension];
+    groups.set(status, [...(groups.get(status) ?? []), target]);
+  }
+  return [...groups].map(([status, members]) => ({ targets: members, status }));
+}
 
 /**
  * The catalog subject whose status a Labs page carries, from its URL path

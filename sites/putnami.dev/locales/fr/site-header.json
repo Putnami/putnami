@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
+  "getStarted": {
+    "text": "Commencer",
+    "source": "Get started",
+    "state": "draft"
+  },
+  "home": {
+    "text": "Accueil Putnami",
+    "source": "Putnami home",
+    "state": "draft"
+  },
+  "main": {
+    "text": "Principale",
+    "source": "Main",
+    "state": "draft"
+  }
+}
