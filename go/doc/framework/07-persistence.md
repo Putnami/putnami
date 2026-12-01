@@ -350,11 +350,12 @@ The plugin:
 
 ### Get the pool in a handler
 
-Let the container hand the pool to the code that queries. `http.Inject` resolves
-each parameter of a handler before it runs:
+Let the container hand the pool to the code that queries. `http.Inject1` resolves
+the dependency a handler takes before its request context, and calls it
+without reflection (`Inject2` to `Inject4` take more):
 
 ```go
-server.GET("/users/{id}", http.Inject(func(pool *database.Pool, ctx *http.Context) *http.Response {
+server.GET("/users/{id}", http.Inject1(func(pool *database.Pool, ctx *http.Context) *http.Response {
     var name string
     err := pool.QueryRow(ctx.Context(), "SELECT name FROM users WHERE id = $1", ctx.Param("id")).Scan(&name)
     if err != nil {

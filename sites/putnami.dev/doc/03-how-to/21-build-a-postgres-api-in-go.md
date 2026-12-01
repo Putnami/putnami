@@ -110,7 +110,7 @@ func newApp(cfg ServerConfig) (*app.Application, *http.ServerPlugin) {
 		Exclude: []string{"/_/health", "/livez", "/healthz", "/readyz"}, // keep probes out of the access log
 	}))
 
-	server.POST("/items", http.Inject(func(pool *database.Pool, ctx *http.Context) *http.Response {
+	server.POST("/items", http.Inject1(func(pool *database.Pool, ctx *http.Context) *http.Response {
 		var item Item
 		if err := ctx.Body(&item); err != nil || item.Name == "" {
 			return http.JSONStatus(400, map[string]string{"message": "name is required"})
@@ -122,7 +122,7 @@ func newApp(cfg ServerConfig) (*app.Application, *http.ServerPlugin) {
 		return http.JSONStatus(201, item)
 	}))
 
-	server.GET("/items/{id}", http.Inject(func(pool *database.Pool, ctx *http.Context) *http.Response {
+	server.GET("/items/{id}", http.Inject1(func(pool *database.Pool, ctx *http.Context) *http.Response {
 		id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 		if err != nil {
 			return http.NotFound()
@@ -138,7 +138,7 @@ func newApp(cfg ServerConfig) (*app.Application, *http.ServerPlugin) {
 		return http.JSON(item)
 	}))
 
-	server.DELETE("/items/{id}", http.Inject(func(pool *database.Pool, ctx *http.Context) *http.Response {
+	server.DELETE("/items/{id}", http.Inject1(func(pool *database.Pool, ctx *http.Context) *http.Response {
 		id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
 		if err != nil {
 			return http.NotFound()

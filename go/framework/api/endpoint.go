@@ -306,7 +306,7 @@ func (b *EndpointBuilder) Client(opts ClientOperationOptions) *EndpointBuilder {
 //
 // Accepted shapes:
 //   - func(ctx *http.EndpointContext) *http.Response — typed handler
-//   - *http.InjectedHandler from http.Inject() — DI-injected handler with *EndpointContext
+//   - *http.InjectedHandler from http.Inject1 to Inject4 or http.Inject — DI-injected handler with *EndpointContext
 func (b *EndpointBuilder) Handle(handler any) EndpointDefinition {
 	b.validateReturnsStatus("Handle")
 	b.validateProviderWire("Handle")

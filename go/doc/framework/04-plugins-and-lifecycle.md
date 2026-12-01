@@ -65,7 +65,7 @@ loading configuration, composing plugins and calling `ListenAndServe`:
   or ping the database there. No database is reachable at build time, so the
   build fails.
 - Resolve dependencies where they are used: in a handler through
-  `http.Inject`, in a provider factory, or in a plugin's `Start`. The
+  `http.Inject1`, in a provider factory, or in a plugin's `Start`. The
   describe run builds none of a handler's injected dependencies, so a handler
   that takes `*database.Pool` builds without a database. At real start-up
   they resolve before the server listens, so a missing connection still fails
@@ -78,7 +78,7 @@ func main() {
         log.Fatal(err)
     }
     server := http.NewServerPlugin(http.ServerConfig{Port: cfg.Port})
-    server.GET("/users/{id}", http.Inject(getUser)) // getUser takes *database.Pool
+    server.GET("/users/{id}", http.Inject1(getUser)) // getUser takes *database.Pool
 
     a := app.New("my-service")
     a.Use(server)

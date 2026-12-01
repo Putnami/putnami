@@ -34,31 +34,31 @@ func buildTaskFeature(server *http.ServerPlugin, broker events.Transport) *app.M
 	taskAPI := api.New(server, api.WithPrefix("/tasks"))
 	taskAPI.Register(api.Endpoint("GET", "").
 		Returns(api.Type[[]Task]()).
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.List(ctx.Context)
 		})))
 	taskAPI.Register(api.Endpoint("POST", "").
 		Returns(api.Type[Task]()).
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.Create(ctx.Context)
 		})))
 	taskAPI.Register(api.Endpoint("POST", "/batch").
 		Returns(api.Type[[]batchResult]()).
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.BatchGet(ctx.Context)
 		})))
 	taskAPI.Register(api.Endpoint("GET", "/{id}").
 		Returns(api.Type[Task]()).
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.Get(ctx.Context)
 		})))
 	taskAPI.Register(api.Endpoint("PUT", "/{id}").
 		Returns(api.Type[Task]()).
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.Update(ctx.Context)
 		})))
 	taskAPI.Register(api.Endpoint("DELETE", "/{id}").
-		Handle(http.Inject(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
+		Handle(http.Inject1(func(h *TaskHandler, ctx *http.EndpointContext) *http.Response {
 			return h.Delete(ctx.Context)
 		})))
 

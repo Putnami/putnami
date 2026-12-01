@@ -472,6 +472,20 @@ server.GET("/users", func(ctx *fhttp.Context) *fhttp.Response {
 })
 ```
 
+A handler can take its dependencies as parameters instead. `fhttp.Inject1` to
+`fhttp.Inject4` wrap a handler whose last parameter is its request context:
+singletons resolve once at startup, scoped dependencies on each request, and
+the handler is called without reflection.
+
+```go
+server.GET("/users", fhttp.Inject1(func(users *UserService, ctx *fhttp.Context) *fhttp.Response {
+    return fhttp.JSON(users.List(ctx.Context()))
+}))
+```
+
+`fhttp.Inject(handler any)` accepts any number of dependencies, with the
+request context at any position, and calls the handler through `reflect`.
+
 See [Dependency Injection](/docs/frameworks/go/dependency-injection) for scoped provider details.
 
 ## Request scope and the response

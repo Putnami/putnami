@@ -51,8 +51,14 @@ func benchServer(b *testing.B) http.HandlerFunc {
 		return JSON(map[string]string{"id": ctx.Param("id"), "name": svc.Name})
 	})
 	server.GET("/tasks/{id}", ih.Handle)
-	if err := ih.Finalize(cc); err != nil {
-		b.Fatal(err)
+	typed := Inject1(func(svc *testService, ctx *Context) *Response {
+		return JSON(map[string]string{"id": ctx.Param("id"), "name": svc.Name})
+	})
+	server.GET("/typed/{id}", typed.Handle)
+	for _, h := range []*InjectedHandler{ih, typed} {
+		if err := h.Finalize(cc); err != nil {
+			b.Fatal(err)
+		}
 	}
 	server.wrapRoutesOnce()
 	return server.buildHandler()
@@ -85,4 +91,11 @@ func BenchmarkRequestJSONRoute(b *testing.B) {
 // parameter through the same chain.
 func BenchmarkRequestInjectedRoute(b *testing.B) {
 	benchmarkRoute(b, "/tasks/42")
+}
+
+// BenchmarkRequestTypedInjectedRoute measures the route of
+// BenchmarkRequestInjectedRoute with its handler wrapped by Inject1, which
+// calls it without reflection.
+func BenchmarkRequestTypedInjectedRoute(b *testing.B) {
+	benchmarkRoute(b, "/typed/42")
 }
