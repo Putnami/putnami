@@ -51,10 +51,10 @@ With the workspace in place, hosted CI runs its pipeline on each pull request. T
 
 **Follow:**
 
-- [Set up the workspace](/docs/platform/setup) and [Source](/docs/platform/source) to link and connect the repository.
-- [Hosted CI](/docs/platform/ci) to enable the pipeline, and [Read what a change proved and lost](/docs/platform/ci#read-what-a-change-proved-and-lost) for the verdict.
-- [Agency and reviews](/docs/platform/agency) for reviews.
-- [Decide a change in the app](/docs/platform/ci#decide-a-change-in-the-app) to approve and merge from the change page.
-- [Connect Claude or Codex](/docs/platform/mcp) to give your agents the same view.
+- [Connect your repository](/docs/platform/start/connect-your-repository) and [Connect your code host and your tickets](/docs/platform/factory/connect-code-and-tickets) to link and connect the repository.
+- [Run hosted CI](/docs/platform/factory/hosted-ci) to enable the pipeline, and [Read what a change proved and lost](/docs/platform/factory/hosted-ci#read-what-a-change-proved-and-lost) for the verdict.
+- [Set up review](/docs/platform/factory/set-up-review) for reviews.
+- [Validate a change](/docs/platform/factory/validate-a-change) to approve from the change page, and [Merge with the queue](/docs/platform/factory/merge-queue-and-release) to merge.
+- [Connect Claude, ChatGPT or Codex](/docs/platform/agents/connect-an-agent) to give your agents the same view.
 
 You now have an order to follow on your own repository: from the first `putnami observe` on a laptop, to a note on each pull request, to a verdict that holds each change to the specs you already keep.

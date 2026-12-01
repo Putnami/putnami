@@ -40,6 +40,10 @@
       "text": "The 404 experience is a rendering decision and is never expressed as a root prefix or catch-all in the route inventory."
     },
     {
+      "id": "moved-pages-redirect-when-unresolved",
+      "text": "A /docs/platform URL whose page moved redirects permanently to the page's new URL when no published page answers it, and a URL a published page answers is never redirected."
+    },
+    {
       "id": "agent-surfaces-track-the-docs-tree",
       "text": "The machine-readable index and the raw-markdown endpoint resolve against the same generated documentation tree the site renders, and the index links each page to its raw Markdown."
     },

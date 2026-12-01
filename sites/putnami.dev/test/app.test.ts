@@ -4,6 +4,7 @@ import { fileExists, getBuildInfo, joinPath } from '@putnami/utils';
 import { type Application, HttpPlugin, application, http, staticFiles } from '@putnami/application';
 import { specTest } from '@putnami/spectest';
 import { ReactPlugin, react } from '@putnami/web';
+import { MOVED_DOCS_PAGES } from '../src/lib/docs/moved-pages';
 import { statusLabel, statusOf } from '../src/lib/support/catalog';
 import { installerRun } from '../src/plugins/installer-run.plugin';
 import { readSupportCatalog } from '../src/lib/support/catalog.server';
@@ -758,6 +759,22 @@ describe('putnami.dev', () => {
 
       const followed = await fetch(`${baseUrl}${res.headers.get('location')}`);
       expect(followed.status).toBe(200);
+    });
+
+    it('should serve every moved docs URL, as its page while published, else as a redirect to a page', async () => {
+      // The served tree decides: a path a page answers renders, any other
+      // moved path redirects to a URL that renders.
+      const published = new Set(await getDocsPaths());
+      for (const [from, to] of MOVED_DOCS_PAGES) {
+        const res = await fetch(`${baseUrl}/docs/${from}`, { redirect: 'manual' });
+        if (published.has(from)) {
+          expect(`${from}: ${res.status}`).toBe(`${from}: 200`);
+          continue;
+        }
+        expect(`${from}: ${res.status} ${res.headers.get('location')}`).toBe(`${from}: 301 ${to}`);
+        const followed = await fetch(`${baseUrl}${to}`);
+        expect(`${to}: ${followed.status}`).toBe(`${to}: 200`);
+      }
     });
 
     it('should render principles doc page', async () => {

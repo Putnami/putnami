@@ -63,7 +63,7 @@ claude.ai, with **New task**, then **Set up manually**: the name and the
 prompt above, **API** as its trigger, a cloud environment whose setup script
 is `.agents/skills/putnami-routine/references/environment-setup.sh`, which installs the Putnami CLI that
 routine-build signs in to publish and routine-review signs in to report, and whose network reaches the hosts that
-https://putnami.dev/docs/platform/agent-environments#allow-the-putnami-domains
+https://putnami.dev/docs/platform/agents/agent-and-ci-environments#allow-the-putnami-domains
 lists, then, under **Advanced settings**, the repository and the Putnami
 connector alone. That form has no allowed
 tools: the routine's cloud environment sets them. The API trigger then exists

@@ -3,6 +3,7 @@ import type { TocItem } from '@putnami/ui';
 import { fileExists, joinPath } from '@putnami/utils';
 import type { Tokens } from 'marked';
 import { marked } from 'marked';
+import { resolveDocsPath } from '../../../lib/docs/moved-pages';
 import { getDocsRoot, resolveContentPath } from '../../../lib/docs/navigation.server';
 import { extractToc } from '../../../lib/docs-loader';
 import { type SupportStatus, statusOf } from '../../../lib/support/catalog';
@@ -119,13 +120,17 @@ export default loader()
       throw Response.redirect(location, 301);
     }
 
-    const contentPath = await resolveContentPath(urlPath);
-
-    if (!contentPath) {
+    // A moved page redirects only when no published page answers its old path.
+    const resolved = await resolveDocsPath(urlPath, resolveContentPath);
+    if (resolved.kind === 'moved') {
+      const location = isLoaderJsonRequest ? `${resolved.location}.json` : resolved.location;
+      throw Response.redirect(location, 301);
+    }
+    if (resolved.kind === 'missing') {
       throw new Response('Document not found', { status: 404 });
     }
 
-    const filePath = joinPath(getDocsRoot(), contentPath);
+    const filePath = joinPath(getDocsRoot(), resolved.contentPath);
     const content = await Bun.file(filePath).text();
     const prerendered = await loadPrerendered(filePath);
     const [html, toc] = prerendered

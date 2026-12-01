@@ -2765,7 +2765,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/agency",
+      "path": "/docs/platform/agents/agent-and-ci-environments",
       "methods": [
         "GET",
         "HEAD"
@@ -2780,7 +2780,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/agent-environments",
+      "path": "/docs/platform/agents/connect-an-agent",
       "methods": [
         "GET",
         "HEAD"
@@ -2795,142 +2795,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/build-cache",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/ci",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/cli",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/contracts",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/database",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/deploy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/deploy/environments-follow-channels",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/deploy/first-deploy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/events",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/docs/platform/factory",
+      "path": "/docs/platform/agents/notifications",
       "methods": [
         "GET",
         "HEAD"
@@ -2960,6 +2825,51 @@
     },
     {
       "match": "exact",
+      "path": "/docs/platform/factory/connect-code-and-tickets",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/factory/hosted-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/factory/keep-your-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/docs/platform/factory/merge-queue-and-release",
       "methods": [
         "GET",
@@ -2975,7 +2885,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/factory/validation",
+      "path": "/docs/platform/factory/set-up-review",
       "methods": [
         "GET",
         "HEAD"
@@ -2990,7 +2900,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/factory/verdict-policy",
+      "path": "/docs/platform/factory/validate-a-change",
       "methods": [
         "GET",
         "HEAD"
@@ -3005,7 +2915,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/install",
+      "path": "/docs/platform/hosting/add-an-environment",
       "methods": [
         "GET",
         "HEAD"
@@ -3020,7 +2930,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/login",
+      "path": "/docs/platform/hosting/config-and-secrets",
       "methods": [
         "GET",
         "HEAD"
@@ -3035,7 +2945,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/mcp",
+      "path": "/docs/platform/hosting/database-and-migrations",
       "methods": [
         "GET",
         "HEAD"
@@ -3050,7 +2960,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/notifications",
+      "path": "/docs/platform/hosting/debug-a-service",
       "methods": [
         "GET",
         "HEAD"
@@ -3065,7 +2975,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/observability",
+      "path": "/docs/platform/hosting/roll-back",
       "methods": [
         "GET",
         "HEAD"
@@ -3080,7 +2990,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/overview",
+      "path": "/docs/platform/hosting/storage-and-events",
       "methods": [
         "GET",
         "HEAD"
@@ -3095,7 +3005,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/registries",
+      "path": "/docs/platform/how-it-works/how-your-service-runs",
       "methods": [
         "GET",
         "HEAD"
@@ -3110,7 +3020,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/runtime",
+      "path": "/docs/platform/how-it-works/journey-of-a-change",
       "methods": [
         "GET",
         "HEAD"
@@ -3125,7 +3035,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/security",
+      "path": "/docs/platform/how-it-works/releases-and-environments",
       "methods": [
         "GET",
         "HEAD"
@@ -3140,7 +3050,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/setup",
+      "path": "/docs/platform/how-it-works/security-and-data",
       "methods": [
         "GET",
         "HEAD"
@@ -3155,7 +3065,7 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/source",
+      "path": "/docs/platform/how-it-works/signals",
       "methods": [
         "GET",
         "HEAD"
@@ -3170,7 +3080,187 @@
     },
     {
       "match": "exact",
-      "path": "/docs/platform/storage",
+      "path": "/docs/platform/how-it-works/verdict-and-decisions",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/how-it-works/your-workspace",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/build-cache-and-registries",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/cli",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/env-doctor-checks",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/feature-status",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/files",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/mcp-tools",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/verdict-policy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/reference/workspace-settings",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/start/connect-your-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/start/first-change",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/docs/platform/start/first-deploy",
       "methods": [
         "GET",
         "HEAD"
@@ -6019,7 +6109,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/agency",
+      "path": "/fr/docs/platform/agents/agent-and-ci-environments",
       "methods": [
         "GET",
         "HEAD"
@@ -6034,7 +6124,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/agent-environments",
+      "path": "/fr/docs/platform/agents/connect-an-agent",
       "methods": [
         "GET",
         "HEAD"
@@ -6049,142 +6139,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/build-cache",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/ci",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/cli",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/contracts",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/database",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/deploy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/deploy/environments-follow-channels",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/deploy/first-deploy",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/events",
-      "methods": [
-        "GET",
-        "HEAD"
-      ],
-      "publicEdge": true,
-      "provenance": {
-        "project": "putnami.dev",
-        "package": "@putnami/web",
-        "sourceKind": "file-route",
-        "evidencePath": "src/app/docs/[...page]/page.tsx"
-      }
-    },
-    {
-      "match": "exact",
-      "path": "/fr/docs/platform/factory",
+      "path": "/fr/docs/platform/agents/notifications",
       "methods": [
         "GET",
         "HEAD"
@@ -6214,6 +6169,51 @@
     },
     {
       "match": "exact",
+      "path": "/fr/docs/platform/factory/connect-code-and-tickets",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/factory/hosted-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/factory/keep-your-ci",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/fr/docs/platform/factory/merge-queue-and-release",
       "methods": [
         "GET",
@@ -6229,7 +6229,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/factory/validation",
+      "path": "/fr/docs/platform/factory/set-up-review",
       "methods": [
         "GET",
         "HEAD"
@@ -6244,7 +6244,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/factory/verdict-policy",
+      "path": "/fr/docs/platform/factory/validate-a-change",
       "methods": [
         "GET",
         "HEAD"
@@ -6259,7 +6259,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/install",
+      "path": "/fr/docs/platform/hosting/add-an-environment",
       "methods": [
         "GET",
         "HEAD"
@@ -6274,7 +6274,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/login",
+      "path": "/fr/docs/platform/hosting/config-and-secrets",
       "methods": [
         "GET",
         "HEAD"
@@ -6289,7 +6289,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/mcp",
+      "path": "/fr/docs/platform/hosting/database-and-migrations",
       "methods": [
         "GET",
         "HEAD"
@@ -6304,7 +6304,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/notifications",
+      "path": "/fr/docs/platform/hosting/debug-a-service",
       "methods": [
         "GET",
         "HEAD"
@@ -6319,7 +6319,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/observability",
+      "path": "/fr/docs/platform/hosting/roll-back",
       "methods": [
         "GET",
         "HEAD"
@@ -6334,7 +6334,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/overview",
+      "path": "/fr/docs/platform/hosting/storage-and-events",
       "methods": [
         "GET",
         "HEAD"
@@ -6349,7 +6349,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/registries",
+      "path": "/fr/docs/platform/how-it-works/how-your-service-runs",
       "methods": [
         "GET",
         "HEAD"
@@ -6364,7 +6364,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/runtime",
+      "path": "/fr/docs/platform/how-it-works/journey-of-a-change",
       "methods": [
         "GET",
         "HEAD"
@@ -6379,7 +6379,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/security",
+      "path": "/fr/docs/platform/how-it-works/releases-and-environments",
       "methods": [
         "GET",
         "HEAD"
@@ -6394,7 +6394,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/setup",
+      "path": "/fr/docs/platform/how-it-works/security-and-data",
       "methods": [
         "GET",
         "HEAD"
@@ -6409,7 +6409,7 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/source",
+      "path": "/fr/docs/platform/how-it-works/signals",
       "methods": [
         "GET",
         "HEAD"
@@ -6424,7 +6424,187 @@
     },
     {
       "match": "exact",
-      "path": "/fr/docs/platform/storage",
+      "path": "/fr/docs/platform/how-it-works/verdict-and-decisions",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/how-it-works/your-workspace",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/build-cache-and-registries",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/cli",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/env-doctor-checks",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/feature-status",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/files",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/mcp-tools",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/verdict-policy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/reference/workspace-settings",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/start/connect-your-repository",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/start/first-change",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/docs/[...page]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/docs/platform/start/first-deploy",
       "methods": [
         "GET",
         "HEAD"

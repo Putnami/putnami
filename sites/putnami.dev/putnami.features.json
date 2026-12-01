@@ -115,6 +115,15 @@
           }
         },
         {
+          "id": "moved-pages-redirect-when-unresolved",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["moved-path-redirects-to-its-new-url", "published-path-is-never-redirected"]
+          }
+        },
+        {
           "id": "agent-surfaces-track-the-docs-tree",
           "stage": "coded",
           "evidenceKinds": ["attestation", "capability"],
