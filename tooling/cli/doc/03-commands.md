@@ -57,6 +57,8 @@ putnami lint,test,build --impacted
 
 All commands share the same project selection and execution flags. They run sequentially in the order specified. If a command fails and `--continue-on-error` is not set, subsequent commands are skipped.
 
+A flag you write carries one value to every command of the list that declares it, and each command applies it under its own declaration: `putnami test,build --types` sets `types` to true for both (`test` type-checks, `build` runs only its type-declarations phase), while `putnami test,build` leaves each at its own default (`test` type-checks, `build` transpiles and generates declarations). Two declarations conflict only when the flag cannot be read the same way by both, because their type, accepted choices or short alias differ, never because their defaults do. The command is then refused with the commands to run apart.
+
 Outside CI, a text run of a command without side effects or workload (so not `publish`, `deploy` or `serve`) that failed only because a committed generated output, such as a provider's `schema/openapi.json`, drifted runs the same command line once more on the refreshed files, so the selected clients generated from that contract are regenerated and their consumers checked in one command. It holds when the drift is the run's first failure. `--fail-on-drift`, machine output and CI keep the failure. See [Job execution](04-job-execution.md).
 
 ### Preview a run: `--plan` and `--dry-run`

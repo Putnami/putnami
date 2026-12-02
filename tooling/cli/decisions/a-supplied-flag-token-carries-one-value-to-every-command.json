@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-supplied-flag-token-carries-one-value-to-every-command",
+  "statement": "in a command list a supplied flag token carries one value to every command, each applying it under its own declaration: only a declaration the token reads differently (type, choices, alias) conflicts, never a default; unsupplied, each keeps its default",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

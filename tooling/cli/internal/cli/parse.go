@@ -2,6 +2,7 @@ package cli
 
 import (
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -449,9 +450,12 @@ func jobFlagTokens(rawArgs []string) []string {
 
 // conflictingTaskFlags rejects a comma-composed invocation in which two of the
 // selected tasks declare the SAME supplied flag with different behavior, naming
-// the conflicting tasks. One token cannot carry two meanings, and
-// extension.MergeCommandFlags only compares declarations within a single
-// command.
+// the conflicting tasks and the commands to run apart. One token cannot carry
+// two meanings, and extension.MergeCommandFlags only compares declarations
+// within a single command. The token carries one value and each task applies it
+// under its own declaration, so declarations that differ only by default (or
+// description or requirement) do not conflict (extension.FlagTokensCompatible): an unsupplied
+// flag keeps each task's own default, as MergeParamLayers layers it per job.
 func conflictingTaskFlags(commands []string, jobMap map[string][]*extension.JobDefinition, rawArgs []string) error {
 	if len(commands) < 2 {
 		return nil
@@ -462,7 +466,7 @@ func conflictingTaskFlags(commands []string, jobMap map[string][]*extension.JobD
 	for _, command := range commands {
 		for name, def := range extension.CollectCommandFlags(jobMap[command]) {
 			if previous, seen := definitions[name]; seen {
-				if !extension.FlagDefsCompatible(previous, def) {
+				if !extension.FlagTokensCompatible(previous, def) {
 					declaredBy[name] = append(declaredBy[name], command)
 				}
 				continue
@@ -477,10 +481,17 @@ func conflictingTaskFlags(commands []string, jobMap map[string][]*extension.JobD
 		if len(tasks) < 2 {
 			continue
 		}
-		sorted := append([]string(nil), tasks...)
-		sort.Strings(sorted)
-		return usageErrorf("flag %s means different things to %s\n  Run them separately, or drop the flag.",
-			flagSpelling(arg), strings.Join(sorted, " and "))
+		// tasks holds the first declarer, then the commands whose declaration
+		// differs from it, in the order typed. The first run keeps every other
+		// command of the list; each differing command runs on its own.
+		runs := []string{"`putnami " + strings.Join(slices.DeleteFunc(slices.Clone(commands), func(command string) bool {
+			return slices.Contains(tasks[1:], command)
+		}), ",") + " <args>`"}
+		for _, task := range tasks[1:] {
+			runs = append(runs, "`putnami "+task+" <args>`")
+		}
+		return usageErrorf("flag %s means different things to `%s`\n  Run them separately: %s, or drop the flag.",
+			flagSpelling(arg), strings.Join(tasks, "` and `"), strings.Join(runs, " then "))
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -12,6 +13,9 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
+	"go.putnami.dev/tooling/cli/internal/repotest"
+	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 // What the single validation pass rejects and what it must keep accepting.
@@ -616,6 +620,226 @@ func TestConflictingTaskFlags_SkipOnlyTheValue(t *testing.T) {
 	}
 	if err := conflictingTaskFlags([]string{"build", "publish"}, jobMap, []string{"--args", "--check --dry-run", "--stable"}); err == nil {
 		t.Error("a conflicting flag after a multi-word value must still fail")
+	}
+}
+
+// --- one supplied token across the commands of a list ---
+
+func flagDefWith(mutate func(*proto.FlagDefinition)) extension.FlagDefinition {
+	def := proto.FlagDefinition{Type: "boolean"}
+	mutate(&def)
+	return def
+}
+
+// TestConflictingTaskFlags_DefaultOnlyDifferenceIsNotAConflict pins the rule:
+// the token a person supplies carries one value, and each command of the list
+// applies it under its own declaration. Two declarations that differ only by
+// default (or description) take the same token alike; one that differs in what
+// the token means does not.
+func TestConflictingTaskFlags_DefaultOnlyDifferenceIsNotAConflict(t *testing.T) {
+	t.Parallel()
+	base := proto.FlagDefinition{Type: "boolean", Description: "first"}
+	cases := []struct {
+		name     string
+		other    extension.FlagDefinition
+		conflict bool
+	}{
+		{"a different default", flagDefWith(func(d *proto.FlagDefinition) { d.Default = true }), false},
+		{"a different default and description", flagDefWith(func(d *proto.FlagDefinition) { d.Default = true; d.Description = "second" }), false},
+		{"a different CI default", flagDefWith(func(d *proto.FlagDefinition) { d.CIDefault = false }), false},
+		{"a different type", flagDefWith(func(d *proto.FlagDefinition) { d.Type = "string" }), true},
+		{"different choices", flagDefWith(func(d *proto.FlagDefinition) { d.Choices = []string{"a", "b"} }), true},
+		{"a different short alias", flagDefWith(func(d *proto.FlagDefinition) { d.Short = "-s" }), true},
+		{"a different requirement", flagDefWith(func(d *proto.FlagDefinition) { d.Required = true }), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			jobMap := map[string][]*extension.JobDefinition{
+				"build": {jobWithFlag("@putnami/ts", "build", "types", base)},
+				"test":  {jobWithFlag("@putnami/ts", "test", "types", tc.other)},
+			}
+			err := conflictingTaskFlags([]string{"build", "test"}, jobMap, []string{"--types"})
+			if tc.conflict {
+				if err == nil {
+					t.Fatal("declarations the token cannot carry one value to must conflict")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("declarations that differ only by default must not conflict: %v", err)
+			}
+		})
+	}
+}
+
+func TestConflictingTaskFlags_NamesTheCommandsToRunApart(t *testing.T) {
+	t.Parallel()
+	jobMap := map[string][]*extension.JobDefinition{
+		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
+		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
+	}
+	err := conflictingTaskFlags([]string{"publish", "build"}, jobMap, []string{"--stable"})
+	if err == nil {
+		t.Fatal("a real conflict must still fail")
+	}
+	want := "flag --stable means different things to `publish` and `build`\n  Run them separately: `putnami publish <args>` then `putnami build <args>`, or drop the flag."
+	if err.Error() != want {
+		t.Errorf("error = %q, want %q", err.Error(), want)
+	}
+
+	// The rest of the list stays with the first run, in the order typed.
+	jobMap["lint"] = []*extension.JobDefinition{jobWithFlag("@putnami/ts", "lint", "fix", boolFlagDef())}
+	err = conflictingTaskFlags([]string{"lint", "publish", "build"}, jobMap, []string{"--stable"})
+	want = "flag --stable means different things to `publish` and `build`\n  Run them separately: `putnami lint,publish <args>` then `putnami build <args>`, or drop the flag."
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+}
+
+// typescriptGateJobs shapes the lint, test and build jobs like the TypeScript
+// extension's manifest for the flags the template guidance writes: `types`
+// differs by default and description only, `compile` is build's alone, and
+// `compiler` is declared identically by both. The manifest itself is not read
+// here: loading it would make this suite depend on the repository's files.
+func typescriptGateJobs() map[string]*extension.JobDefinition {
+	compiler := proto.FlagDefinition{Type: "string", Default: "auto", Choices: []string{"auto", "bun", "tsc"}}
+	return map[string]*extension.JobDefinition{
+		"lint": {Name: "lint", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+			"fix": {Type: "boolean", Default: true},
+		}},
+		"test": {Name: "test", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+			"types":    {Type: "boolean", Default: true, Description: "Type-check every TypeScript file of the project, tests included."},
+			"coverage": {Type: "boolean", Default: true},
+			"compiler": compiler,
+		}},
+		"build": {Name: "build", ExtensionName: "@putnami/typescript", Flags: map[string]extension.FlagDefinition{
+			"types":    {Type: "boolean", Default: false, Description: "Generate TypeScript type declarations"},
+			"compile":  {Type: "boolean", Default: false},
+			"minify":   {Type: "boolean", Default: true},
+			"compiler": compiler,
+		}},
+	}
+}
+
+// TestCommandListBindsEachCommandsOwnDefault parses commands like the ones the
+// TypeScript guidance writes, against the hand-made jobs above, then binds each
+// command's value of `types` the way the run does (MergeParamLayers): an
+// unsupplied flag keeps the command's own default, a supplied token sets every
+// command. TestTemplateGuidanceCommandsPassTheParser repeats it on the shipped
+// manifest.
+func TestCommandListBindsEachCommandsOwnDefault(t *testing.T) {
+	t.Parallel()
+	jobs := typescriptGateJobs()
+	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{{
+		Name: "@putnami/typescript",
+		Jobs: jobs,
+	}}}
+	cases := []struct {
+		argv     []string
+		commands []string
+		want     string // the `types` each command of commands binds, in order
+	}{
+		{[]string{"lint,test,build", "--projects", "p", "--types"}, []string{"test", "build"}, "bool(true) bool(true)"},
+		{[]string{"lint,test,build", "--projects", "p"}, []string{"test", "build"}, "bool(true) bool(false)"},
+		{[]string{"lint,test,build", "--projects", "p", "--types=false"}, []string{"test", "build"}, "string(false) string(false)"},
+		{[]string{"lint,test,build", "--projects", "p", "--no-types"}, []string{"test", "build"}, "bool(false) bool(false)"},
+		{[]string{"build", "--projects", "p", "--types", "--compile"}, []string{"build"}, "bool(true)"},
+		{[]string{"lint,test,build", "--projects", "p", "--types", "--compile"}, []string{"test", "build"}, "bool(true) bool(true)"},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.argv, " "), func(t *testing.T) {
+			t.Parallel()
+			parsed := ParseArgs(tc.argv, nil, nil)
+			if parsed.Err != nil {
+				t.Fatalf("ParseArgs: %v", parsed.Err)
+			}
+			var stderr strings.Builder
+			if err := commandFlagValidator(parsed, &stderr)(discovered, parsed.Global); err != nil {
+				t.Fatalf("the template guidance command is refused: %v", err)
+			}
+			supplied := buildCommandParams(parsed.RawJobArgs)
+			bound := make([]string, 0, len(tc.commands))
+			for _, command := range tc.commands {
+				got := cachekey.MergeParamLayers(nil, jobs[command], nil, &workspace.Project{},
+					"@putnami/typescript", command, nil, supplied)["types"]
+				bound = append(bound, fmt.Sprintf("%T(%v)", got, got))
+			}
+			if got := strings.Join(bound, " "); got != tc.want {
+				t.Errorf("types bound for %v = %s, want %s", tc.commands, got, tc.want)
+			}
+		})
+	}
+}
+
+// plannedPhases returns, for each command of commands, the phases among
+// watched that the command's own pipeline steps keep for the supplied
+// params: each step's `if` evaluated on the params MergeParamLayers binds for
+// that command, as the planner does.
+func plannedPhases(ext *extension.ExtensionDescription, commands []string, supplied map[string]any, watched ...string) string {
+	entries := make([]string, 0, len(commands))
+	for _, command := range commands {
+		job := ext.Jobs[command]
+		params := cachekey.MergeParamLayers(nil, job, nil, &workspace.Project{}, ext.Name, command, nil, supplied)
+		var active []string
+		for _, step := range job.PipelineSteps {
+			if slices.Contains(watched, step.ID) && extension.EvaluateExpression(step.If, &extension.WhenContext{Params: params}) {
+				active = append(active, step.ID)
+			}
+		}
+		entries = append(entries, command+"["+strings.Join(active, " ")+"]")
+	}
+	return strings.Join(entries, " ")
+}
+
+// TestTemplateGuidanceCommandsPassTheParser runs the commands the TypeScript
+// templates, the build-for-production skill and the README gate write, as
+// written, against the SHIPPED typescript/extension/putnami.extension.json: each
+// is accepted by the parse pass and the command-scoped validation, and the
+// phases each command plans, from the manifest's own `if` expressions, show
+// that an unsupplied flag keeps each command's default and a supplied token
+// reaches every command. An edit of the manifest that makes a flag of the gate
+// conflict, or reads a token differently, fails here.
+//
+// It reads the repository's manifest, so @putnami/cli-repository runs it, keyed
+// on `**/putnami.extension.json`, and the CLI's own suite skips it.
+func TestTemplateGuidanceCommandsPassTheParser(t *testing.T) {
+	repotest.Require(t)
+	t.Parallel()
+	ext := extension.LoadExtensionFromDir(filepath.Join("..", "..", "..", "..", "typescript", "extension"), "/typescript/extension")
+	if ext == nil {
+		t.Fatal("typescript/extension/putnami.extension.json did not load")
+	}
+	discovered := &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{ext}}
+	gate := []string{"test", "build"}
+	cases := []struct {
+		argv     []string
+		commands []string
+		want     string
+	}{
+		{[]string{"lint,test,build", "--projects", "p"}, gate, "test[types] build[transpile types]"},
+		{[]string{"lint,test,build", "--projects", "p", "--types"}, gate, "test[types] build[types]"},
+		{[]string{"lint,test,build", "--projects", "p", "--types=false"}, gate, "test[] build[transpile types]"},
+		{[]string{"lint,test,build", "--projects", "p", "--no-types"}, gate, "test[] build[transpile types]"},
+		{[]string{"build", "--projects", "p", "--types", "--compile"}, []string{"build"}, "build[types compile]"},
+		{[]string{"lint,test,build", "--projects", "p", "--types", "--compile"}, gate, "test[types] build[types compile]"},
+	}
+	for _, tc := range cases {
+		t.Run(strings.Join(tc.argv, " "), func(t *testing.T) {
+			t.Parallel()
+			parsed := ParseArgs(tc.argv, nil, nil)
+			if parsed.Err != nil {
+				t.Fatalf("ParseArgs: %v", parsed.Err)
+			}
+			var stderr strings.Builder
+			if err := commandFlagValidator(parsed, &stderr)(discovered, parsed.Global); err != nil {
+				t.Fatalf("the template guidance command is refused: %v", err)
+			}
+			got := plannedPhases(ext, tc.commands, buildCommandParams(parsed.RawJobArgs), "transpile", "types", "compile")
+			if got != tc.want {
+				t.Errorf("planned phases = %s, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

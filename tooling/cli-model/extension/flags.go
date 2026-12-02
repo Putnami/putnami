@@ -61,12 +61,32 @@ func MergeCommandFlags(commandName string, jobs []*JobDefinition) (map[string]Fl
 // @putnami/go) fail the entire command. The first-declared description wins
 // (MergeCommandFlags keeps the existing entry).
 //
-// Exported for the CLI's parse pass, which asks the same question ACROSS the
-// tasks of a comma-composed invocation (`putnami build,publish --stable`) —
-// MergeCommandFlags only ever asked it within one command.
+// MergeCommandFlags asks this question within one command, where the merged
+// flag surface keeps a single declaration, so a differing default is a conflict
+// there.
 func FlagDefsCompatible(a, b FlagDefinition) bool {
 	a.Description = ""
 	b.Description = ""
+	return reflect.DeepEqual(a, b)
+}
+
+// FlagTokensCompatible reports whether one supplied token can carry its value
+// to two declarations of the same flag. The person types one token with one
+// value and each command of a comma-composed invocation applies that value
+// under its own declaration, so two declarations agree when they parse the
+// token alike: the same type, short alias and choices. A differing Description
+// is help text; a differing Default or CIDefault only decides what each command
+// does when the token is NOT supplied, and every command keeps its own
+// (`putnami test,build --types` runs `test` with types=true by default and
+// `build` with types=false by default, and the token sets both to true); a
+// differing Required only decides whether leaving the token out is an error,
+// which a supplied token has already answered.
+//
+// Exported for the CLI's parse pass, which asks this question ACROSS the tasks
+// of a comma-composed invocation (`putnami build,publish --stable`).
+func FlagTokensCompatible(a, b FlagDefinition) bool {
+	a.Description, a.Default, a.CIDefault, a.Required = "", nil, nil, false
+	b.Description, b.Default, b.CIDefault, b.Required = "", nil, nil, false
 	return reflect.DeepEqual(a, b)
 }
 

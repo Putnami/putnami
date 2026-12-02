@@ -8,6 +8,32 @@ import (
 	"testing"
 )
 
+func TestFlagTokensCompatible_IgnoresWhatASuppliedTokenDoesNotRead(t *testing.T) {
+	build := FlagDefinition{Type: "boolean", Default: false, Description: "Generate TypeScript type declarations"}
+	test := FlagDefinition{Type: "boolean", Default: true, CIDefault: true, Description: "Type-check every file"}
+	if !FlagTokensCompatible(build, test) {
+		t.Error("declarations that differ only by default and description take one token alike")
+	}
+	if !FlagTokensCompatible(build, FlagDefinition{Type: "boolean", Required: true}) {
+		t.Error("a differing requirement only decides what an absent token does")
+	}
+	// Within one command the merged surface keeps one declaration, so the
+	// stricter question is unchanged there.
+	if FlagDefsCompatible(build, test) {
+		t.Error("FlagDefsCompatible must still treat a differing default as a conflict")
+	}
+
+	for name, other := range map[string]FlagDefinition{
+		"type":    {Type: "string"},
+		"short":   {Type: "boolean", Short: "-t"},
+		"choices": {Type: "boolean", Choices: []string{"a"}},
+	} {
+		if FlagTokensCompatible(build, other) {
+			t.Errorf("a differing %s means the token is read differently: not compatible", name)
+		}
+	}
+}
+
 func TestMergeCommandFlags_AllowsIdenticalSharedFlags(t *testing.T) {
 	jobs := []*JobDefinition{
 		{

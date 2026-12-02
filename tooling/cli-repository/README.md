@@ -120,6 +120,7 @@ tests.
 - `internal/cli.TestSDDExtensionSpeaksOnlyTheWire`
 - `internal/cli.TestSDDHumanOutputMatchesTheRecordedBuiltIn`
 - `internal/cli.TestSDDSubcommandsMatchTheRecordedBuiltIn`
+- `internal/cli.TestTemplateGuidanceCommandsPassTheParser`
 - `internal/cli.TestTestAcceptsTheInfraFlagsAndInfraDownReachesTheTeardown`
 - `internal/cli.TestTheLocalProviderAnswersBothEntryPaths`
 - `internal/cli.TestTheLocalProviderReadsASessionWithMissionsStatus`

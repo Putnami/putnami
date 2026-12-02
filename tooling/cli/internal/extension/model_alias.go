@@ -269,9 +269,6 @@ var ValidateExpressionSyntax = model.ValidateExpressionSyntax
 // MergeCommandFlags merges the flag surfaces of every job serving a command.
 var MergeCommandFlags = model.MergeCommandFlags
 
-// FlagDefsCompatible reports whether two definitions of the same flag agree.
-var FlagDefsCompatible = model.FlagDefsCompatible
-
 // CollectCommandFlags gathers the union of the jobs' flag definitions.
 var CollectCommandFlags = model.CollectCommandFlags
 
