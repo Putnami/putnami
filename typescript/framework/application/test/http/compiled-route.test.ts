@@ -430,6 +430,7 @@ describe('a route Bun matches, compiled', () => {
     const run = CompiledRequest.prototype.run;
     let thens = 0;
     let runs = 0;
+    // biome-ignore lint/suspicious/noThenProperty: counts the promise steps of one request
     Promise.prototype.then = function (this: Promise<unknown>, ...args: Parameters<typeof then>) {
       thens++;
       return then.apply(this, args);
@@ -442,6 +443,7 @@ describe('a route Bun matches, compiled', () => {
     try {
       tasks = await served.call('GET', '/tasks', `${served.base}/tasks`);
     } finally {
+      // biome-ignore lint/suspicious/noThenProperty: puts the native then back
       Promise.prototype.then = then;
       CompiledRequest.prototype.run = run;
     }
