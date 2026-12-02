@@ -205,6 +205,28 @@
           }
         },
         {
+          "id": "served-folder-from-configuration-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-shared-generation-key-warns", "the-prerender-and-the-client-scripts-share-the-served-folder"]
+          }
+        },
+        {
+          "id": "prerendered-page-csp",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-prerendered-body-script-stays-blocked",
+              "a-prerendered-page-allows-its-head-scripts-by-hash",
+              "the-script-hashes-reach-the-script-src-directive"
+            ]
+          }
+        },
+        {
           "id": "react-options-have-an-effect-or-warn",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -214,7 +236,8 @@
               "a-public-folder-other-than-the-served-one-warns",
               "a-retired-generation-key-warns",
               "a-retired-react-option-warns",
-              "a-runtime-option-reaches-the-application"
+              "a-runtime-option-reaches-the-application",
+              "a-server-option-in-react-warns"
             ]
           }
         },

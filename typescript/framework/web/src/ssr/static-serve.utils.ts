@@ -1,11 +1,20 @@
 import { realpathSync } from 'node:fs';
+import { relative as relativePath, sep } from 'node:path';
 import { file } from 'bun';
-import { cache, evictCache, type HttpRequestContext, type RouteHandler } from '@putnami/application';
+import {
+  CSP_SCRIPT_HASHES_CONTEXT_KEY,
+  cache,
+  evictCache,
+  type HttpRequestContext,
+  type RouteHandler,
+} from '@putnami/application';
 import { joinPath } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
 import type { StaticConfig, StaticPathParams } from './static';
 import { staticHtmlPath } from './static';
 import { readStaticBuildVersion, restampBuildVersion } from './static-build-version';
+import { readStaticScriptHashes, type StaticScriptHashes } from './static-script-hashes';
+import { setContextSlot } from '../shared/context-slots';
 import { type StaticRenderResult, staticHtmlResponse, staticRedirectResponse } from './static-render';
 
 const CACHE_NAME = 'web-static';
@@ -93,6 +102,18 @@ interface ServedPage {
   status: number;
   /** Set when the route resolved to a redirect (e.g. a legacy-URL redirect). */
   redirect?: string;
+  /** The CSP hash sources of the inline scripts of the page head. */
+  scriptHashes?: readonly string[];
+}
+
+/** The page a static render resolved to. */
+function renderedPage(result: StaticRenderResult): ServedPage {
+  return {
+    html: result.html,
+    status: result.status,
+    redirect: result.redirectLocation,
+    scriptHashes: result.scriptHashes,
+  };
 }
 
 interface StaticServeOptions {
@@ -195,6 +216,25 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       return false;
     }
   };
+  /** The name the build wrote a page file under, relative to the static directory. */
+  const writtenName = (filePath: string): string | undefined => {
+    try {
+      canonicalStaticDir ??= realpathSync.native(staticDir);
+      return relativePath(canonicalStaticDir, realpathSync.native(filePath)).split(sep).join('/');
+    } catch {
+      return undefined;
+    }
+  };
+  // Read with the first pre-rendered page, as the version record. A page read
+  // under another name, such as another letter case on a case-insensitive
+  // file system, is looked up under the name the build wrote it.
+  let recordedHashes: StaticScriptHashes | undefined;
+  const prebuiltServed = (pathname: string, html: string): ServedPage => {
+    recordedHashes ??= readStaticScriptHashes(staticDir);
+    const relative = staticHtmlPath(pathname);
+    const written = recordedHashes[relative] ? relative : writtenName(joinPath(staticDir, relative));
+    return { html, status: 200, scriptHashes: written === undefined ? undefined : recordedHashes[written] };
+  };
   const prebuiltPage = (pathname: string): Promise<string | undefined> => {
     const relative = staticHtmlPath(pathname);
     const filePath = joinPath(staticDir, relative);
@@ -213,10 +253,15 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
   };
   const readBuildOutput = (pathname: string) => readPrebuilt(joinPath(staticDir, staticHtmlPath(pathname)), restamp);
 
-  const toResponse = (served: ServedPage) =>
-    served.redirect !== undefined
-      ? staticRedirectResponse(served.redirect, served.status)
-      : staticHtmlResponse(served.html, served.status);
+  // The page carries no nonce: the security headers allow its head scripts
+  // by the hashes published on the request context.
+  const toResponse = (ctx: HttpRequestContext, served: ServedPage) => {
+    if (served.redirect !== undefined) return staticRedirectResponse(served.redirect, served.status);
+    if (served.scriptHashes && served.scriptHashes.length > 0) {
+      setContextSlot(ctx, CSP_SCRIPT_HASHES_CONTEXT_KEY, served.scriptHashes);
+    }
+    return staticHtmlResponse(served.html, served.status);
+  };
 
   return async (ctx) => {
     const pathname = pathnameFromContext(ctx, basename);
@@ -233,15 +278,14 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       if (ttlMs) liveBuilder = liveBuilder.ttl(ttlMs);
       try {
         const served = await liveBuilder.fetch<ServedPage>(async () => {
-          const result = await live(pathname, params);
-          const page = { html: result.html, status: result.status, redirect: result.redirectLocation };
+          const page = renderedPage(await live(pathname, params));
           if (page.status !== 200 || page.redirect !== undefined) throw new UncachedPage(page);
           registerTags(tags, liveKey);
           return page;
         });
-        return toResponse(served);
+        return toResponse(ctx, served);
       } catch (error) {
-        if (error instanceof UncachedPage) return toResponse(error.page);
+        if (error instanceof UncachedPage) return toResponse(ctx, error.page);
         throw error;
       }
     }
@@ -251,16 +295,15 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       // output only on its first serve or after a failed refresh.
       const prebuilt = isIsr ? await readBuildOutput(pathname) : await prebuiltPage(pathname);
       if (prebuilt !== undefined) {
-        return { html: prebuilt, status: 200 };
+        return prebuiltServed(pathname, prebuilt);
       }
       // Not pre-rendered (e.g. a legacy URL the loader redirects, or a path
       // missing from `paths()`): render live and honour any loader redirect.
-      const result = await render(pathname, params);
-      return { html: result.html, status: result.status, redirect: result.redirectLocation };
+      return renderedPage(await render(pathname, params));
     };
 
     if (!isIsr) {
-      return toResponse(await produce());
+      return toResponse(ctx, await produce());
     }
 
     // ISR: cache the served HTML and re-render it once the TTL lapses or a tag
@@ -270,8 +313,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
 
     const refresh = async (): Promise<ServedPage> => {
       try {
-        const result = await render(pathname, params);
-        return { html: result.html, status: result.status, redirect: result.redirectLocation };
+        return renderedPage(await render(pathname, params));
       } catch (error) {
         useLogger('@putnami/web').warn(`ISR re-render failed for ${pathname}; serving build output`, error);
         return produce();
@@ -289,13 +331,13 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
         const prebuilt = await readBuildOutput(pathname);
         if (prebuilt !== undefined) {
           seeded.add(cacheKey);
-          return { html: prebuilt, status: 200 };
+          return prebuiltServed(pathname, prebuilt);
         }
       }
       seeded.add(cacheKey);
       return refresh();
     });
 
-    return toResponse(served);
+    return toResponse(ctx, served);
   };
 }

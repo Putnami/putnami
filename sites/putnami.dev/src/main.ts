@@ -42,7 +42,7 @@ export const app = () => {
         http({
           compression: true,
           // Secure-by-default headers are applied automatically; override the CSP
-          // to permit the jsDelivr CDN used by the docs site and the color-mode script.
+          // to permit the jsDelivr CDN used by the docs site.
           securityHeaders: {
             contentSecurityPolicy,
           },

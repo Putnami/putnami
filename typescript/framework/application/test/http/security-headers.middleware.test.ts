@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { HttpResponse } from '../../src/http/http-response';
-import { CSP_NONCE_CONTEXT_KEY, SecurityHeadersMiddleware } from '../../src/http/security-headers.middleware';
+import {
+  CSP_NONCE_CONTEXT_KEY,
+  CSP_SCRIPT_HASHES_CONTEXT_KEY,
+  SecurityHeadersMiddleware,
+} from '../../src/http/security-headers.middleware';
 
 describe('SecurityHeadersMiddleware', () => {
   // Minimal context stub; `secured()` defaults to true (HTTPS) so HSTS is emitted.
@@ -97,6 +101,106 @@ describe('SecurityHeadersMiddleware', () => {
     expect(response?.getHeader('Content-Security-Policy')).toBe(
       "default-src 'self'; script-src 'self' https://cdn.example.com 'nonce-nonce-1'",
     );
+  });
+
+  it('adds the request script hashes to script-src after the nonce', async () => {
+    const middleware = SecurityHeadersMiddleware();
+    const response = await middleware(
+      ctx({ [CSP_NONCE_CONTEXT_KEY]: 'nonce-1', [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha256-AbC+/1=='"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toContain(
+      "script-src 'self' 'nonce-nonce-1' 'sha256-AbC+/1=='",
+    );
+  });
+
+  it('creates script-src from the sources of default-src when the policy has none', async () => {
+    const middleware = SecurityHeadersMiddleware({
+      contentSecurityPolicy: "default-src 'self' https://cdn.example.com",
+    });
+    const response = await middleware(
+      ctx({ [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha384-xyz'"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe(
+      "default-src 'self' https://cdn.example.com; script-src 'self' https://cdn.example.com 'sha384-xyz'",
+    );
+  });
+
+  it('allows only the script hashes under default-src none', async () => {
+    const middleware = SecurityHeadersMiddleware({ contentSecurityPolicy: "default-src 'none'" });
+    const response = await middleware(
+      ctx({ [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha384-xyz'"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe("default-src 'none'; script-src 'sha384-xyz'");
+  });
+
+  it('leaves a policy that restricts no script as it is', async () => {
+    const middleware = SecurityHeadersMiddleware({ contentSecurityPolicy: "frame-ancestors 'none'" });
+    const response = await middleware(
+      ctx({ [CSP_NONCE_CONTEXT_KEY]: 'nonce-1', [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha256-abc='"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe("frame-ancestors 'none'");
+  });
+
+  it('adds no hash to a policy that runs every inline script', async () => {
+    const middleware = SecurityHeadersMiddleware({ contentSecurityPolicy: "script-src 'self' 'unsafe-inline'" });
+    const response = await middleware(
+      ctx({ [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha256-abc='"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe("script-src 'self' 'unsafe-inline'");
+  });
+
+  it('adds the hashes to a policy whose unsafe-inline a hash already cancels', async () => {
+    const middleware = SecurityHeadersMiddleware({
+      contentSecurityPolicy: "script-src 'self' 'unsafe-inline' 'sha256-old='",
+    });
+    const response = await middleware(
+      ctx({ [CSP_SCRIPT_HASHES_CONTEXT_KEY]: ["'sha256-abc='"] }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe(
+      "script-src 'self' 'unsafe-inline' 'sha256-old=' 'sha256-abc='",
+    );
+  });
+
+  it('adds only well-formed hash sources, once each', async () => {
+    const middleware = SecurityHeadersMiddleware({
+      contentSecurityPolicy: "script-src 'self' 'sha256-kept='",
+    });
+    const response = await middleware(
+      ctx({
+        [CSP_SCRIPT_HASHES_CONTEXT_KEY]: [
+          "'sha256-kept='",
+          "'unsafe-inline'",
+          "'sha256-a'; script-src *",
+          'sha256-unquoted=',
+          42,
+        ],
+      }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe("script-src 'self' 'sha256-kept='");
+  });
+
+  it('ignores a script hashes slot that is not a list', async () => {
+    const middleware = SecurityHeadersMiddleware({ contentSecurityPolicy: "script-src 'self'" });
+    const response = await middleware(
+      ctx({ [CSP_SCRIPT_HASHES_CONTEXT_KEY]: "'sha256-abc='" }),
+      async () => new HttpResponse('ok'),
+    );
+
+    expect(response?.getHeader('Content-Security-Policy')).toBe("script-src 'self'");
   });
 
   it('allows disabling specific headers with false', async () => {

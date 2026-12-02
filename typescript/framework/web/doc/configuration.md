@@ -273,7 +273,7 @@ export const app = () => application().use(
 
 ### Shared Configuration
 
-The `publicFolder` and `skipLoading` settings are shared with `PutnamiConfig` from `@putnami/application`. They live under the `putnami:` YAML path (not under `putnami.react:`):
+The `publicFolder`, `assetsDir`, `port` and `skipLoading` settings belong to `PutnamiConfig` from `@putnami/application`. They live under the `putnami:` YAML path of a configuration file (not under `putnami.react:`), which the generate step, the client build and the server all read. `react()`, `putnami.json` and `package.json#putnami` do not set them, and `PUTNAMI_ASSETS_DIR` sets `assetsDir` too:
 
 ```yaml
 putnami:
@@ -284,22 +284,23 @@ putnami:
     ssrTimeout: 5000      # react-specific
 ```
 
-Set `publicFolder` there, not in `react()`: the generate step, the client
-build and the server all read it from the configuration files, and the pages
-are served from the folder the build wrote, so `react({ publicFolder })` takes
-no effect and logs a warning when it names another folder.
+Set them there, not in `react()` nor in `putnami.json`: the generate step, the
+client build and the server all read them from the configuration files, so the
+prerendered pages, the client scripts and the route manifest land in the folder
+the server serves. `react({ publicFolder })` takes no effect and logs a warning
+when it names another folder; `react({ port })`, `react({ skipLoading })` and
+the same keys in `putnami.json` or `package.json#putnami` take no effect and log
+a warning.
 
 ## Configuration File
 
-The pre-build generator reads project settings from `putnami.json`. Shared
-application settings stay directly in the hook block, while React-only settings
-must be nested under `react`:
+The pre-build generator reads its React settings from `putnami.json`, nested
+under `react`:
 
 ```json
 {
   "options": {
     "@putnami/web:generate": {
-      "publicFolder": "public",
       "react": {
         "scanRoots": [
           { "path": "src/app" },
@@ -322,7 +323,6 @@ historical flat React keys:
 ```json
 {
   "putnami": {
-    "publicFolder": "public",
     "scanFolder": "app",
     "autoScan": true,
     "ssrTimeout": 3000
@@ -332,8 +332,9 @@ historical flat React keys:
 
 Nested `package.json#putnami.react` is also accepted. When both files configure
 the same React setting, nested
-`putnami.json#options["@putnami/web:generate"].react` wins. Shared settings and
-React settings are resolved independently.
+`putnami.json#options["@putnami/web:generate"].react` wins. A `putnami:`
+setting such as `publicFolder` in either file takes no effect and logs a
+warning: set it as [Shared Configuration](#shared-configuration) shows.
 
 ## Custom HTML Templates
 
@@ -403,6 +404,7 @@ logs a warning for each one it is given:
 | `scriptsFolder` | The client scripts are written under `react/` in `.gen/<publicFolder>/`. Remove the option. |
 | `publicFolder` | The pages are served from the folder the generate step wrote: set it as [Shared Configuration](#shared-configuration) shows. |
 | `assetsDir` | The server reads it under `putnami:` in a configuration file, or from `PUTNAMI_ASSETS_DIR`. |
+| `port`, `skipLoading` | The server reads them under `putnami:` in a configuration file. |
 
 ## Advanced Configuration
 

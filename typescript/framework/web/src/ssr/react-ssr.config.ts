@@ -71,6 +71,18 @@ export function retiredOptionWarning(place: string, key: keyof typeof RETIRED_RE
   return `${place} has no effect: ${RETIRED_REACT_OPTIONS[key]}. Remove the option.`;
 }
 
+/**
+ * The warning for a `putnami:` setting given where nothing reads it, named as
+ * the place that gave it: the generate step, the client build and the server
+ * read these settings from the configuration files alone.
+ */
+export function configurationFileWarning(place: string, key: string): string {
+  return (
+    `${place} has no effect: set ${key} under putnami: in a configuration file (conf/.env.yaml), ` +
+    'which the generate step, the client build and the server read.'
+  );
+}
+
 export interface PutnamiReactConfigExtras {
   page?: ({ children }: { children?: ReactNode }) => ReactElement;
   notFound?: ({ children }: { children?: ReactNode }) => ReactElement;

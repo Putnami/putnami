@@ -68,15 +68,7 @@ Without `colorMode`, the provider defaults to `system` and reads from `localStor
 
 ### Content Security Policy
 
-During SSR the provider injects one inline script into `<head>`: it applies the saved color mode before first paint. A page rendered per request stamps it with the CSP nonce. A prerendered page has no nonce, so a policy that allows no inline script blocks it. Allow it by its hash, computed from `buildColorModeScript()` so it follows the script:
-
-```typescript
-import { createHash } from 'node:crypto';
-import { buildColorModeScript } from '@putnami/ui';
-
-const colorModeScriptSource = `'sha256-${createHash('sha256').update(buildColorModeScript()).digest('base64')}'`;
-const scriptSrc = `script-src 'self' ${colorModeScriptSource}`;
-```
+During SSR the provider injects one inline script into `<head>`: it applies the saved color mode before first paint. A strict policy runs it with no `'unsafe-inline'`: `@putnami/web` stamps it with the nonce of a page rendered per request, and allows it by its sha256 hash on a page served from its prerender. A policy that `@putnami/web` writes needs no source for it. A policy set outside it, by a proxy or a CDN, must allow the script itself: the build records the hashes of each prerendered page in `.gen/<publicFolder>/static/.script-hashes.json`.
 
 ## API Reference
 
@@ -87,10 +79,6 @@ const scriptSrc = `script-src 'self' ${colorModeScriptSource}`;
 | `theme` | `Partial<Theme> \| (base: Theme) => Theme` | — | Custom theme overrides or factory |
 | `colorMode` | `'light' \| 'dark' \| 'system'` | `'system'` | Controlled color mode |
 | `children` | `ReactNode` | — | Application content |
-
-### `buildColorModeScript()`
-
-Returns the inline script `ThemeProvider` injects into `<head>` during SSR, byte for byte. Call it with no argument: the provider injects the script for the default storage key, and a hash computed with another key matches no page. See [Content Security Policy](#content-security-policy).
 
 ### `useTheme<T>()`
 

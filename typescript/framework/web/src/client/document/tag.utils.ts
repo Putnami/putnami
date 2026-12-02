@@ -38,13 +38,10 @@ export const asHtml = <A>(tag: string, attr: AllHTMLAttributes<A>) => {
     }
   }
 
-  // React's dangerouslySetInnerHTML is not in the base attribute type; access via Record
-  const rawHtml = (attr as Record<string, { __html?: string } | undefined>)['dangerouslySetInnerHTML']?.__html;
-  const content = rawHtml ?? attr.children;
-
-  if (typeof content === 'string') {
+  const content = elementContent(tag, attr);
+  if (content !== undefined) {
     buf.push('>');
-    buf.push(emitContent(tag, content, rawHtml !== undefined));
+    buf.push(content);
     buf.push(`</${tag}>`);
   } else if (VOID_TAGS.has(tag)) {
     buf.push('/>');
@@ -54,6 +51,17 @@ export const asHtml = <A>(tag: string, attr: AllHTMLAttributes<A>) => {
     buf.push(`></${tag}>`);
   }
   return buf.join('');
+};
+
+/**
+ * The text `asHtml` writes between the element's tags, escaped as it writes
+ * it, or `undefined` when the element has no string content.
+ */
+export const elementContent = <A>(tag: string, attr: AllHTMLAttributes<A>): string | undefined => {
+  // React's dangerouslySetInnerHTML is not in the base attribute type; access via Record
+  const rawHtml = (attr as Record<string, { __html?: string } | undefined>)['dangerouslySetInnerHTML']?.__html;
+  const content = rawHtml ?? attr.children;
+  return typeof content === 'string' ? emitContent(tag, content, rawHtml !== undefined) : undefined;
 };
 
 /** Elements that have no end tag; every other one is closed explicitly. */

@@ -2,7 +2,7 @@ import type { LinkHTMLAttributes, MetaHTMLAttributes, ScriptHTMLAttributes, Styl
 import { tryContext } from '@putnami/runtime';
 import type { DocumentHelper, DocumentMeta } from './document.types';
 import { ensureDocumentMeta } from '../../shared/context-slots';
-import { asHtml, escapeCssAttrValue, escapeHtml } from './tag.utils';
+import { asHtml, elementContent, escapeCssAttrValue, escapeHtml } from './tag.utils';
 import { safeJsonForScript } from '../../ssr/safe-json';
 
 export class SsrDocumentHelper implements DocumentHelper {
@@ -115,6 +115,22 @@ export class SsrDocumentHelper implements DocumentHelper {
       if (exists) return;
     }
     this.documentMeta.styles.push(style);
+  }
+
+  /**
+   * The text of each inline script the head writes and the browser runs, as
+   * the page writes it: a page served without a nonce, such as a prerendered
+   * one, allows these scripts by their hashes. A data block, such as JSON-LD,
+   * never runs, and no CSP governs it.
+   */
+  get inlineScripts(): string[] {
+    const contents: string[] = [];
+    for (const script of this.documentMeta.scripts ?? []) {
+      if (script.src || !runsAsScript(script.type)) continue;
+      const content = elementContent('script', script);
+      if (content !== undefined) contents.push(content);
+    }
+    return contents;
   }
 
   get headHtml(): string {
@@ -271,6 +287,40 @@ interface SentHead {
   /** The script and style entries already written. */
   elements: Set<object>;
 }
+
+/**
+ * The `type` values of a script element the browser runs: a JavaScript MIME
+ * essence, `module`, `importmap` or `speculationrules`, matched whole and
+ * case-insensitively, as the HTML parser does. Any other value, a MIME type
+ * with parameters included, marks a data block.
+ */
+const SCRIPT_TYPES = new Set([
+  'module',
+  'importmap',
+  'speculationrules',
+  'application/ecmascript',
+  'application/javascript',
+  'application/x-ecmascript',
+  'application/x-javascript',
+  'text/ecmascript',
+  'text/javascript',
+  'text/javascript1.0',
+  'text/javascript1.1',
+  'text/javascript1.2',
+  'text/javascript1.3',
+  'text/javascript1.4',
+  'text/javascript1.5',
+  'text/jscript',
+  'text/livescript',
+  'text/x-ecmascript',
+  'text/x-javascript',
+]);
+
+/** Whether a script element of this `type` runs: an absent or empty type runs as a classic script. */
+const runsAsScript = (type: string | undefined): boolean => {
+  const value = (type ?? '').trim().toLowerCase();
+  return value === '' || SCRIPT_TYPES.has(value);
+};
 
 const metaKey = (meta: MetaHTMLAttributes<HTMLMetaElement>) =>
   meta.name

@@ -8,6 +8,7 @@ import { DocumentMetaContext } from '../client/document/document-context';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
 import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
 import { escapeHtml } from '../client/document/tag.utils';
+import { scriptHashSource } from './static-script-hashes';
 import { IslandModeContext } from '../client/island/island';
 import { ISLAND_TAG } from '../client/island/island-types';
 import { CsrfTokenContext } from '../shared/csrf-context';
@@ -34,6 +35,11 @@ export interface StaticRenderResult {
   status: number;
   /** Set when the route resolved to a redirect rather than HTML. */
   redirectLocation?: string;
+  /**
+   * The CSP hash source of each inline script of the document head: the page
+   * carries no nonce, so its policy allows these scripts by their hashes.
+   */
+  scriptHashes?: string[];
 }
 
 interface StaticRenderOptions {
@@ -165,7 +171,8 @@ export function inlineDeferredBoundaries(html: string): string {
  * carries no security context, no CSP nonce, no client hydration bootstrap and
  * no request data — a static page may not depend on the request (determinism
  * rule #1). Loaders run inside a frozen build-time context that throws
- * {@link StaticRenderViolation} on any request-scoped access.
+ * {@link StaticRenderViolation} on any request-scoped access. In place of a
+ * nonce, the result lists the hashes of the inline scripts of its head.
  */
 export async function renderStaticDocument(options: StaticRenderOptions): Promise<StaticRenderResult> {
   const { routes, route, pathname, params = {}, timeoutMs = 10_000 } = options;
@@ -297,7 +304,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     `<body><div id="root">${bodyHtml}</div>${bodyExtra}</body></html>`;
 
   const status = context.statusCode && context.statusCode !== 200 ? context.statusCode : 200;
-  return { html, status };
+  return { html, status, scriptHashes: [...new Set(docHelper.inlineScripts.map(scriptHashSource))] };
 }
 
 /**

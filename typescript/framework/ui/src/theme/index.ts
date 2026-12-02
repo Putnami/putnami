@@ -1,4 +1,3 @@
-export * from './color-mode-script';
 export * from './default';
 export * from './global-style';
 export * from './hook';

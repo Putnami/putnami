@@ -175,8 +175,8 @@ See `doc/` folder:
 - Use semantic `var(--color-*)` properties for mode-dependent colors. A literal
   read from `theme.colors.*` is baked into the SSR class and will not follow a
   later `data-color-mode` switch.
-- A prerendered page carries no CSP nonce for the color-mode script
-  `ThemeProvider` injects: see
+- The color-mode script `ThemeProvider` injects runs under a strict CSP with
+  no source of its own: see
   [Content Security Policy](doc/02-theming.md#content-security-policy).
 - Responsive props compile to mobile-first CSS. Do not read viewport globals in
   render to choose a layout branch.

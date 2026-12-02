@@ -1,28 +1,38 @@
 import { PutnamiConfig } from '@putnami/application';
 import type { InferConfig } from '@putnami/runtime';
-import { PutnamiReactConfig, RETIRED_REACT_OPTIONS, retiredOptionWarning } from '../src/ssr/react-ssr.config';
+import {
+  configurationFileWarning,
+  PutnamiReactConfig,
+  RETIRED_REACT_OPTIONS,
+  retiredOptionWarning,
+} from '../src/ssr/react-ssr.config';
 
-type SharedGenerationConfig = Partial<InferConfig<typeof PutnamiConfig>>;
 type ReactGenerationConfig = Partial<InferConfig<typeof PutnamiReactConfig>>;
 
 interface ResolvedGenerationConfig {
-  shared: SharedGenerationConfig;
   react: ReactGenerationConfig;
-  /** One warning per retired option the blocks give, which nothing applies. */
+  /** One warning per key the blocks give that nothing applies. */
   warnings: string[];
 }
 
-const sharedKeys = new Set(Object.keys(PutnamiConfig.schema));
+/** The `putnami:` settings, which only the configuration files set. */
+const configurationFileKeys = Object.keys(PutnamiConfig.schema).sort();
+const configurationFileKeySet = new Set(configurationFileKeys);
 const reactOnlyKeys = Object.keys(PutnamiReactConfig.schema)
-  .filter((key) => !sharedKeys.has(key))
+  .filter((key) => !configurationFileKeySet.has(key))
   .sort();
 
 const retiredKeys = Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[];
 
-function retiredWarnings(block: Record<string, unknown>, place: string): string[] {
-  return retiredKeys
-    .filter((key) => Object.hasOwn(block, key))
-    .map((key) => retiredOptionWarning(`${place}.${key}`, key));
+function ignoredKeyWarnings(block: Record<string, unknown>, place: string): string[] {
+  return [
+    ...retiredKeys
+      .filter((key) => Object.hasOwn(block, key))
+      .map((key) => retiredOptionWarning(`${place}.${key}`, key)),
+    ...configurationFileKeys
+      .filter((key) => Object.hasOwn(block, key))
+      .map((key) => configurationFileWarning(`${place}.${key}`, key)),
+  ];
 }
 
 function asBlock(value: unknown): Record<string, unknown> {
@@ -40,9 +50,12 @@ function selectKeys(block: Record<string, unknown>, keys: Iterable<string>): Rec
 }
 
 /**
- * Resolves the build-hook configuration without letting one schema's keys leak
- * into the other. Project putnami.json uses the explicit nested React shape;
- * package.json#putnami retains its historical flat React compatibility.
+ * Resolves the build-hook React configuration. Project putnami.json uses the
+ * explicit nested React shape; package.json#putnami retains its historical
+ * flat React compatibility. Neither block sets a `putnami:` setting such as
+ * publicFolder: the generate step reads those from the configuration files,
+ * as the client build and the server do, and warns about each one a block
+ * gives.
  */
 export function resolveGenerationConfig(
   legacyPackageBlock: unknown,
@@ -64,18 +77,14 @@ export function resolveGenerationConfig(
   const { react: configuredReact } = configured;
 
   const warnings = [
-    ...retiredWarnings(legacy, 'package.json#putnami'),
-    ...retiredWarnings(asBlock(legacyReact), 'package.json#putnami.react'),
-    ...retiredWarnings(configured, 'putnami.json#options["@putnami/web:generate"]'),
-    ...retiredWarnings(asBlock(configuredReact), 'putnami.json#options["@putnami/web:generate"].react'),
+    ...ignoredKeyWarnings(legacy, 'package.json#putnami'),
+    ...ignoredKeyWarnings(asBlock(legacyReact), 'package.json#putnami.react'),
+    ...ignoredKeyWarnings(configured, 'putnami.json#options["@putnami/web:generate"]'),
+    ...ignoredKeyWarnings(asBlock(configuredReact), 'putnami.json#options["@putnami/web:generate"].react'),
   ];
 
   return {
     warnings,
-    shared: {
-      ...selectKeys(legacy, sharedKeys),
-      ...selectKeys(configured, sharedKeys),
-    } as SharedGenerationConfig,
     react: {
       ...selectKeys(legacy, reactOnlyKeys),
       ...selectKeys(asBlock(legacyReact), reactOnlyKeys),

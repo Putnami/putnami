@@ -58,15 +58,22 @@
     {
       "id": "generation-configuration",
       "text": [
-        "Generation resolves shared and React settings independently, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
+        "Generation resolves its React settings from putnami.json and package.json#putnami, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
         "A known React-only key placed directly at options[\"@putnami/web:generate\"].<key> fails before route scanning or artifact writes and names options[\"@putnami/web:generate\"].react.<key> as the corrected path."
       ]
     },
     {
       "id": "react-options-have-an-effect-or-warn",
       "text": [
-        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable and scriptsFolder, which nothing applies, and a publicFolder other than the folder the pages are served from.",
+        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable and scriptsFolder, which nothing applies, port and skipLoading, and a publicFolder other than the served folder.",
         "The generation configuration logs the same warning for each of those retired keys it is given, instead of dropping it unseen."
+      ]
+    },
+    {
+      "id": "served-folder-from-configuration-files",
+      "text": [
+        "The generate step, the client build and the server read publicFolder and the other putnami: settings from the configuration files alike, so the prerendered pages, the client scripts and the route manifest land in the folder the server serves them from.",
+        "publicFolder, assetsDir, port or skipLoading given in putnami.json#options[\"@putnami/web:generate\"] or package.json#putnami has no effect and logs one warning that names putnami: in a configuration file."
       ]
     },
     {
@@ -162,6 +169,10 @@
         "React routes apply CSP with a per-request nonce, nosniff, Referrer-Policy, and action CSRF validation by default; a page served from the page cache gets a fresh nonce in its header and in every nonce of its HTML;",
         "state-changing submissions require the cookie token echoed by the client header or no-JavaScript form field unless the application explicitly opts out, through the react() options or the putnami.react configuration, which the application serving its pages reads alike."
       ]
+    },
+    {
+      "id": "prerendered-page-csp",
+      "text": "A page served from its prerender, SSG or ISR, gets a CSP whose script-src allows each inline script of its document head by its sha256 hash, recorded when the page rendered, and allows no other inline script: a strict policy runs the head scripts SSR gives the nonce, without 'unsafe-inline'."
     },
     {
       "id": "cache-isolation",

@@ -133,6 +133,16 @@ layouts' `.secure()`, `.use()`, `.rateLimit()` and `.cors()`, then its own. A
 `.secure()` layout above a static page refuses an unauthorized request before
 the pre-rendered HTML is read.
 
+A static page carries no CSP nonce. The build records the sha256 hash of each
+inline script of the page head that runs, such as the color-mode script of
+`ThemeProvider`, in `.script-hashes.json` beside the pages, and the security
+headers add these hashes to `script-src`, with no `'unsafe-inline'`: the head
+scripts run under a strict policy, and an inline script in the page body stays
+blocked. A page rendered on request, ISR or a path the build did not write, is
+allowed the same way. A policy with no `script-src` gets one built from its
+`default-src`, and a policy that already allows `'unsafe-inline'` gets no hash,
+which would cancel it.
+
 A static page sends no `Cache-Control` of its own. Declare it with `.cache()`
 on the page or on a layout above it, as on any page, so a CDN or a browser may
 keep the page. A long `s-maxage` suits SSG, which changes only with a deploy:

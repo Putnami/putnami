@@ -109,7 +109,9 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   // React shape.
   const generationConfig = resolveGenerationConfig(legacyPutnamiBlock, configuredPutnamiBlock);
   for (const warning of generationConfig.warnings) emitLog('warn', warning);
-  const putnami = useConfig(PutnamiConfig, { confInit: generationConfig.shared });
+  // The client build and the server read the same putnami: settings, so the
+  // pages, the scripts and the manifest land in the folder the server serves.
+  const putnami = useConfig(PutnamiConfig);
   const reactConf = useConfig(PutnamiReactConfig, {
     confInit: generationConfig.react,
   });

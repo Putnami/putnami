@@ -45,8 +45,10 @@ The generate step, which writes the routes and builds the client, does not run
 serves, the `publicFolder` set under `putnami:` in a configuration file. The
 production client build is always minified and split, with no source maps.
 
-`react()` does not apply `publicFolder`, `minify`, `sourcemap`, `splitting`,
-`buildEnable` or `scriptsFolder`, and logs a warning for each one it is given.
+`react()` does not apply `publicFolder`, `port`, `skipLoading`, `minify`,
+`sourcemap`, `splitting`, `buildEnable` or `scriptsFolder`, and logs a warning
+for each one it is given. `putnami.json` does not set `publicFolder` either:
+the generate step reads it from the configuration files, as the server does.
 
 React routes enable security headers and action CSRF validation by default.
 Opting out is explicit; see [Security defaults](#security-defaults).
@@ -782,6 +784,14 @@ Keeping a page's or a layout's state needs `react-refresh` in the project's dev 
 
 - Each SSR request receives a CSP nonce. The same nonce is stamped on every
   framework-emitted hydration or module script and added to the default policy.
+- A page served from its prerender, SSG or ISR, carries no nonce: its policy
+  allows each inline script of the document head, such as the color-mode
+  script of `ThemeProvider`, by the sha256 hash recorded when it rendered, and
+  no other inline script. No policy needs `'unsafe-inline'`.
+- The nonce and the hashes go to `script-src`, which the policy derives from
+  `default-src` when it has none. A policy with neither directive blocks no
+  script and stays as it is. A policy that allows `'unsafe-inline'` with no
+  nonce or hash gets no hash, because a hash turns `'unsafe-inline'` off.
 - React responses also apply `X-Content-Type-Options: nosniff` and a
   `Referrer-Policy` by default without replacing the renderer's content type.
 - Action POSTs require the `_csrf` cookie token to be echoed in

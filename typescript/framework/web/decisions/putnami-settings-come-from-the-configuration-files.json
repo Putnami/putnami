@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "putnami-settings-come-from-the-configuration-files",
+  "statement": "The generate step, the client build and the server read publicFolder, assetsDir, port and skipLoading under putnami: in the configuration files, not in putnami.json or package.json#putnami, where the same key warns and has no effect",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

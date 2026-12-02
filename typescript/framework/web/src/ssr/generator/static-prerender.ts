@@ -16,6 +16,7 @@ import {
   staticHtmlPath,
 } from '../static';
 import { restampableVersion, writeStaticBuildVersion } from '../static-build-version';
+import { writeStaticScriptHashes } from '../static-script-hashes';
 
 /** A route discovered to be `.static()` at build time. */
 export interface StaticRouteSpec {
@@ -148,6 +149,7 @@ export async function prerenderStaticRoutes(
   buildInfo: BuildInfo | undefined = getBuildInfo(),
 ): Promise<PrerenderedPage[]> {
   const pages: PrerenderedPage[] = [];
+  const scriptHashes: Record<string, string[]> = {};
   const version = restampableVersion(buildInfo);
   let pagesShowVersion = false;
 
@@ -188,6 +190,7 @@ export async function prerenderStaticRoutes(
           mkdirSync(getDirectoryName(outFile), { recursive: true });
           await write(outFile, result.html);
           pagesShowVersion ||= version !== undefined && result.html.includes(version);
+          if (result.scriptHashes && result.scriptHashes.length > 0) scriptHashes[rel] = result.scriptHashes;
           pages.push({
             route,
             pathname,
@@ -210,5 +213,6 @@ export async function prerenderStaticRoutes(
   }
 
   writeStaticBuildVersion(staticDir, pagesShowVersion ? version : undefined);
+  writeStaticScriptHashes(staticDir, scriptHashes);
   return pages;
 }

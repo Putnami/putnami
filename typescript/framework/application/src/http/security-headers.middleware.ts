@@ -8,6 +8,16 @@ import { actsOnRoutes } from './route-scope';
 
 export const CSP_NONCE_CONTEXT_KEY = 'cspNonce';
 
+/**
+ * Request-context key of the `'sha256-<base64>'` sources of the inline
+ * scripts a response carries without a nonce, such as a page served from its
+ * prerender. The CSP header adds each well-formed one to `script-src`.
+ */
+export const CSP_SCRIPT_HASHES_CONTEXT_KEY = 'cspScriptHashes';
+
+/** A CSP hash source of a script, the only form the script hashes slot admits. */
+const SCRIPT_HASH_SOURCE = /^'sha(256|384|512)-[A-Za-z0-9+/]+={0,2}'$/;
+
 export interface SecurityHeadersOptions {
   /** Content-Security-Policy directive. Set to `false` to omit. */
   contentSecurityPolicy?: string | false;
@@ -46,26 +56,76 @@ const headerMap: Record<keyof SecurityHeadersOptions, string> = {
   xssProtection: 'X-XSS-Protection',
 };
 
-function withCspNonce(value: string, nonce: unknown): string {
-  if (typeof nonce !== 'string' || nonce.length === 0) return value;
+/**
+ * The script sources a response adds to its CSP: the per-request nonce, and
+ * the hashes of the inline scripts it carries without one.
+ */
+function cspScriptSources(ctx: HttpRequestContext): string[] {
+  const slots = ctx as unknown as Record<string, unknown>;
+  const sources: string[] = [];
+  const nonce = slots[CSP_NONCE_CONTEXT_KEY];
+  if (typeof nonce === 'string' && nonce.length > 0) sources.push(`'nonce-${nonce}'`);
+  const hashes = slots[CSP_SCRIPT_HASHES_CONTEXT_KEY];
+  if (Array.isArray(hashes)) {
+    for (const hash of hashes) {
+      if (typeof hash === 'string' && SCRIPT_HASH_SOURCE.test(hash)) sources.push(hash);
+    }
+  }
+  return sources;
+}
 
-  const nonceDirective = `'nonce-${nonce}'`;
-  if (value.includes(nonceDirective)) return value;
+/** The name of a policy directive, lowercased. */
+const directiveName = (directive: string) => directive.toLowerCase().split(/\s+/, 1)[0];
 
+/** The sources a policy directive lists after its name. */
+const directiveSources = (directive: string) => directive.split(/\s+/).slice(1);
+
+/**
+ * Whether a script source list runs every inline script: it holds
+ * `'unsafe-inline'`, and no nonce, hash or `'strict-dynamic'` cancels it.
+ */
+function runsEveryInlineScript(sources: readonly string[]): boolean {
+  const lower = sources.map((source) => source.toLowerCase());
+  return (
+    lower.includes("'unsafe-inline'") &&
+    !lower.some(
+      (source) => source.startsWith("'nonce-") || SCRIPT_HASH_SOURCE.test(source) || source === "'strict-dynamic'",
+    )
+  );
+}
+
+/**
+ * Adds each source the policy lacks to the directive that governs its
+ * scripts. A policy with no `script-src` governs them by `default-src`: the
+ * new `script-src` starts from its sources, so it allows what `default-src`
+ * allowed and nothing more. A policy with neither restricts no script, and a
+ * policy that runs every inline script gets no hash, which would cancel its
+ * `'unsafe-inline'`.
+ */
+function withScriptSources(value: string, sources: readonly string[]): string {
   const directives = value
     .split(';')
     .map((directive) => directive.trim())
     .filter(Boolean);
-  const scriptSrcIndex = directives.findIndex(
-    (directive) => directive.toLowerCase().split(/\s+/, 1)[0] === 'script-src',
+  const scriptSrcIndex = directives.findIndex((directive) => directiveName(directive) === 'script-src');
+  const defaultSrc = directives.find((directive) => directiveName(directive) === 'default-src');
+  if (scriptSrcIndex < 0 && defaultSrc === undefined) return value;
+
+  const current =
+    scriptSrcIndex >= 0
+      ? directiveSources(directives[scriptSrcIndex] as string)
+      : directiveSources(defaultSrc as string).filter((source) => source.toLowerCase() !== "'none'");
+  const keepsInline = runsEveryInlineScript(current);
+  const missing = sources.filter(
+    (source) => !current.includes(source) && !(keepsInline && SCRIPT_HASH_SOURCE.test(source)),
   );
+  if (missing.length === 0) return value;
 
   if (scriptSrcIndex >= 0) {
-    directives[scriptSrcIndex] = `${directives[scriptSrcIndex]} ${nonceDirective}`;
+    directives[scriptSrcIndex] = `${directives[scriptSrcIndex]} ${missing.join(' ')}`;
   } else {
-    directives.push(`script-src 'self' ${nonceDirective}`);
+    directives.push(['script-src', ...current, ...missing].join(' '));
   }
-
   return directives.join('; ');
 }
 
@@ -75,11 +135,11 @@ interface PrecomputedHeader {
   name: string;
   /** Lowercased name used to detect headers already set by inner middleware. */
   lowerName: string;
-  /** Static header value (for CSP, the policy *without* a per-request nonce). */
+  /** Static header value (for CSP, the policy *without* the per-request script sources). */
   value: string;
   /** When `true`, the option was set explicitly and always overrides an inner header. */
   forced: boolean;
-  /** Only the CSP header weaves a per-request nonce into its value. */
+  /** Only the CSP header weaves the per-request script sources into its value. */
   isCsp: boolean;
   /** Only emit over HTTPS (HSTS is ignored over plaintext per RFC 6797). */
   httpsOnly: boolean;
@@ -156,7 +216,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
   }
 
   const jsonSet = jsonHeaderSet(precomputed);
-  // A forced CSP may weave a per-request nonce, so only a nonce-free set gets a template.
+  // A forced CSP may weave per-request script sources, so only a set without one gets a template.
   const templated = !jsonSet.some((h) => h.isCsp);
   // Without an https-only header (HSTS off), both templates hold the same
   // headers, so no response reads the request scheme or the request headers.
@@ -197,8 +257,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
       }
     }
 
-    const nonce = (ctx as unknown as Record<string, unknown>)[CSP_NONCE_CONTEXT_KEY];
-    const hasNonce = typeof nonce === 'string' && nonce.length > 0;
+    const scriptSources = cspScriptSources(ctx);
 
     for (const h of isJsonContentType(contentType) ? jsonSet : precomputed) {
       // HSTS is ignored by browsers over plaintext and is surprising in local /
@@ -207,7 +266,7 @@ export const SecurityHeadersMiddleware = (options: SecurityHeadersOptions = {}):
       const presentName = existing?.get(h.lowerName);
       // Preserve a header an inner middleware set, unless this one was set explicitly.
       if (presentName !== undefined && !h.forced) continue;
-      const value = h.isCsp && hasNonce ? withCspNonce(h.value, nonce as string) : h.value;
+      const value = h.isCsp && scriptSources.length > 0 ? withScriptSources(h.value, scriptSources) : h.value;
       res = res.setHeader(presentName ?? h.name, value);
     }
 

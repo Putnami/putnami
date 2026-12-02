@@ -21,6 +21,7 @@ import {
 } from '@putnami/utils';
 import type { ReactApplication } from './react-application.js';
 import {
+  configurationFileWarning,
   PutnamiReactConfig,
   type PutnamiReactConfigExtras,
   RETIRED_REACT_OPTIONS,
@@ -202,7 +203,14 @@ export interface ReactIgnoredOptions {
    * `PUTNAMI_ASSETS_DIR`, which the server reads.
    */
   assetsDir?: string;
+  /** @deprecated No effect: set `port` under `putnami:` in a configuration file, which the server reads. */
+  port?: number;
+  /** @deprecated No effect: set `skipLoading` under `putnami:` in a configuration file, which the server reads. */
+  skipLoading?: boolean;
 }
+
+/** The `react()` options that only the configuration files set, whatever their value. */
+const CONFIGURATION_FILE_OPTIONS = ['port', 'skipLoading'] as const;
 
 /** The options `react()` takes. */
 export type ReactOptions = Partial<Omit<ReactPluginConfig, keyof ReactIgnoredOptions>> &
@@ -222,6 +230,9 @@ function warnIgnoredOptions(
   for (const key of Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[]) {
     if (options[key] !== undefined) logger.warn(retiredOptionWarning(`react({ ${key} })`, key));
   }
+  for (const key of CONFIGURATION_FILE_OPTIONS) {
+    if (options[key] !== undefined) logger.warn(configurationFileWarning(`react({ ${key} })`, key));
+  }
   if (options.publicFolder !== undefined && options.publicFolder !== served.publicFolder) {
     logger.warn(
       `react({ publicFolder: ${JSON.stringify(options.publicFolder)} }) has no effect: the pages are served from ` +
@@ -238,9 +249,11 @@ function warnIgnoredOptions(
 }
 
 export const react = (pConfig?: ReactOptions) => {
-  const putnami = useConfig(PutnamiConfig, { confInit: pConfig });
+  // The putnami: settings come from the configuration files alone, as the
+  // generate step and the client build read them.
+  const putnami = useConfig(PutnamiConfig);
   const reactConf = useConfig(PutnamiReactConfig, { confInit: pConfig });
-  if (pConfig) warnIgnoredOptions(pConfig, useConfig(PutnamiConfig));
+  if (pConfig) warnIgnoredOptions(pConfig, putnami);
   const config = { ...putnami, ...reactConf, page: pConfig?.page, notFound: pConfig?.notFound };
 
   if (config.autoScan && !config.scanPath && !(config.scanRoots && config.scanRoots.length > 0)) {

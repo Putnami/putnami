@@ -52,22 +52,20 @@ describe('web generation configuration', () => {
     () => {
       const resolved = resolveGenerationConfig(
         {
-          publicFolder: 'legacy-public',
           scanPath: 'legacy-flat',
           react: { scanPath: 'legacy-nested', autoScan: false },
         },
         {
-          publicFolder: 'project-public',
           react: { scanPath: 'project-nested', ssrTimeout: 5000 },
         },
       );
 
-      expect(resolved.shared).toEqual({ publicFolder: 'project-public' });
       expect(resolved.react).toEqual({
         scanPath: 'project-nested',
         autoScan: false,
         ssrTimeout: 5000,
       });
+      expect(resolved.warnings).toEqual([]);
     },
   );
 
@@ -80,10 +78,36 @@ describe('web generation configuration', () => {
     },
     () => {
       const scanRoots = [{ path: 'src/projects/web', routePrefix: '/projects' }];
-      const resolved = resolveGenerationConfig({ publicFolder: 'assets', scanRoots }, undefined);
+      const resolved = resolveGenerationConfig({ scanRoots }, undefined);
 
-      expect(resolved.shared).toEqual({ publicFolder: 'assets' });
       expect(resolved.react).toEqual({ scanRoots });
+    },
+  );
+
+  specTest(
+    'warns about each putnami: setting a block gives, which only the configuration files set',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'served-folder-from-configuration-files',
+      check: 'a-shared-generation-key-warns',
+    },
+    () => {
+      const resolved = resolveGenerationConfig(
+        { publicFolder: 'legacy-public', react: { port: 4000 } },
+        { publicFolder: 'project-public', assetsDir: '/srv', react: { skipLoading: true, scanPath: 'src/app' } },
+      );
+
+      const fix = (key: string) =>
+        `set ${key} under putnami: in a configuration file (conf/.env.yaml), which the generate step, the client build and the server read.`;
+      expect(resolved.warnings).toEqual([
+        `package.json#putnami.publicFolder has no effect: ${fix('publicFolder')}`,
+        `package.json#putnami.react.port has no effect: ${fix('port')}`,
+        `putnami.json#options["@putnami/web:generate"].assetsDir has no effect: ${fix('assetsDir')}`,
+        `putnami.json#options["@putnami/web:generate"].publicFolder has no effect: ${fix('publicFolder')}`,
+        `putnami.json#options["@putnami/web:generate"].react.skipLoading has no effect: ${fix('skipLoading')}`,
+      ]);
+      expect(resolved.react).toEqual({ scanPath: 'src/app' });
+      expect(resolved).not.toHaveProperty('shared');
     },
   );
 });

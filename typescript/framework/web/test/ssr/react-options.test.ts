@@ -90,6 +90,25 @@ specTest(
   },
 );
 
+for (const [key, value] of [
+  ['port', 8080],
+  ['skipLoading', true],
+] as const) {
+  specTest(
+    `react({ ${key} }) warns that the server reads it from a configuration file`,
+    { ...SPEC, check: 'a-server-option-in-react-warns' },
+    () => {
+      const plugin = react({ [key]: value });
+
+      expect(applicationConfig(plugin)[key]).not.toBe(value);
+      expect(warnings()).toEqual([
+        `react({ ${key} }) has no effect: set ${key} under putnami: in a configuration file (conf/.env.yaml), ` +
+          'which the generate step, the client build and the server read.',
+      ]);
+    },
+  );
+}
+
 specTest(
   'react({ page }) and the runtime options reach the application that renders the pages',
   { ...SPEC, check: 'a-runtime-option-reaches-the-application' },
