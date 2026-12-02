@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "app-starters-opt-into-their-app-skills",
+  "statement": "putnami init with typescript-web or typescript-server opts into the app skills of @putnami/typescript; typescript-library and the other starters opt into none, and none opts into @putnami/contributor (D-012)",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0047-extension-owned-agent-content.md",
+  "reviewOnly": true
+}

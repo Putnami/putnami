@@ -19,4 +19,6 @@ Bun runs code with a type error, and its test runner does not check types: type-
 
 ## Reference
 
+A workspace where `putnami init` created this project holds a skill per common step under `.agents/skills/putnami-*` (and `.claude/skills/`): a table, a test with a database, a production build. Each shows the code and names its reference; read the one your step needs.
+
 Each `@putnami/*` package this project depends on ships an `AI.md` and guides under `doc/`, in this project's `node_modules`, or the workspace root's when the workspace hoists its packages; `putnami context pack --project <p>` prints where. The paths below are from this project: start with `node_modules/@putnami/application/AI.md`. The path for a service with Postgres, from the template to a running image: `node_modules/@putnami/database/doc/build-a-postgres-api.md`, once `@putnami/database` is added (see Commands). <https://putnami.dev/llms.txt> indexes the published documentation, each page as Markdown.

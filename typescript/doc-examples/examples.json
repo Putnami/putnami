@@ -13,7 +13,8 @@
     "typescript/extension/README.md",
     "tooling/extension-sdk/doc/**/*.md",
     "typescript/create/AI.md",
-    "typescript/create/README.md"
+    "typescript/create/README.md",
+    "typescript/extension/agent-src/skills/*/SKILL.md"
   ],
   "exclude": ["**/adr/**"]
 }

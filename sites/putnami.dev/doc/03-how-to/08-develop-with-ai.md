@@ -4,7 +4,7 @@ Use AI coding assistants like Claude Code, Codex, Cursor, or GitHub Copilot to b
 
 ## What you get
 
-`putnami init` writes one thing for assistants at the workspace root:
+`putnami init` writes one thing for assistants at the workspace root, and, for an app project, the app skills below:
 
 - **`AGENTS.md` / `CLAUDE.md`** — one delimited Putnami block. A new `CLAUDE.md` is only `@AGENTS.md`; an existing file keeps every line outside the block, and an edited block is preserved, never overwritten
 The block is short on purpose. It states:
@@ -20,7 +20,11 @@ The block is short on purpose. It states:
 
 `.agents/constraints.md` is a file *you* write when you have durable project rules to state; Putnami only reads it. A workspace that kept its rules in `.AI/constraints.md` moves the file with `git mv .AI/constraints.md .agents/constraints.md`.
 
-Putnami does not copy framework recipes into your repository.
+Putnami does not copy the framework guides into your repository: the app skills hold only the code of each step and point at them.
+
+## App skills
+
+When it creates a `typescript-web` or `typescript-server` project, `putnami init` also writes the app skills of `@putnami/typescript` under `.agents/skills/` and `.claude/skills/`: one skill per common step of an app, a page with its loader, a form with its action, a table with its repository and migration, a test with a database, and the production build. An assistant reads each skill's name and description up front and its body, the code and the reference it comes from, only at the step that needs it. Putnami manages them like any agent content: `putnami upgrade` follows the extension's release; a skill you edited is never overwritten: the upgrade names it and stops writing agent content until you restore or move it.
 
 ## Context, tools, and workflows are separate layers
 

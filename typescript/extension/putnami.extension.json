@@ -3,6 +3,10 @@
   "name": "@putnami/typescript",
   "cliContract": 32,
   "extensionDependencies": {"@putnami/dev": ""},
+  "agentContent": {
+    "path": "agent-content",
+    "source": "agent-src"
+  },
   "runtime": {
     "executable": "compiled/putnami-ts",
     "toolchains": {

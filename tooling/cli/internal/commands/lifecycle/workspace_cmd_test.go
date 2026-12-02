@@ -430,8 +430,7 @@ const initPinsRemedy = "add a go directive to go.work"
 
 func stubWorkspaceInitStages(t *testing.T, failingStage string, failingDependencyCall int) error {
 	t.Helper()
-	// No built-in starter opts into agent content, and installing content
-	// needs a registry. The starters opt into nothing here explicitly, so a
+	// Installing a starter's agent content needs a registry. The starters opt into nothing here explicitly, so a
 	// stage test stays correct if the table changes; a test about agent
 	// content opts one in with starterOptsInto after this call.
 	for starter := range initStarters {

@@ -24,10 +24,28 @@
       "archives": true
     },
     "test": {
-      "filePatterns": ["cmd/putnami-ts/testdata/recorded/**", "../framework/application/test/fixtures/hook-runner-parity.json", "putnami.extension.json", "config/biome.json", "../templates/typescript-library/**", "../../putnami.lock.json", "../framework/*/putnami.json", "../framework/*/package.json", "../framework/*/README.md", "../framework/*/AI.md", "../framework/*/doc/**"]
+      "filePatterns": ["agent-src/**", "cmd/putnami-ts/testdata/recorded/**", "../framework/application/test/fixtures/hook-runner-parity.json", "putnami.extension.json", "config/biome.json", "../templates/typescript-library/**", "../../putnami.lock.json", "../framework/*/putnami.json", "../framework/*/package.json", "../framework/*/README.md", "../framework/*/AI.md", "../framework/*/doc/**"]
     },
     "publish": {
       "archives": true
+    },
+    "agent-artifact": {
+      "forbiddenContent": [
+        "password",
+        "access token",
+        "api key",
+        "https://user:",
+        "npm_",
+        "ghp_",
+        "glpat-"
+      ],
+      "requiredSkills": [
+        "putnami-add-page",
+        "putnami-add-form-action",
+        "putnami-add-table",
+        "putnami-test-with-database",
+        "putnami-build-for-production"
+      ]
     },
     "sdd": {
       "verification": {

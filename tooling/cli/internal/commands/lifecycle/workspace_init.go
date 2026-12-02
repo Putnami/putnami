@@ -37,9 +37,10 @@ type initExtensionConfig struct {
 	// templates are the templates --template may name, template first.
 	templates []string
 	// agentContent is the extension whose agent content this starter opts
-	// into. No built-in starter names one: a workspace asks for
-	// @putnami/contributor with `putnami extensions install @putnami/contributor`. It is DATA,
-	// not policy: init declares exactly that extension in
+	// into: the TypeScript starter opts into the app skills of its own
+	// extension. No starter names @putnami/contributor (D-012): a workspace
+	// asks for it with `putnami extensions install @putnami/contributor`. It
+	// is DATA, not policy: init declares exactly that extension in
 	// `extensions`, opts into its content with `extension:<name>` in
 	// `agentArtifacts`, and materializes exactly that. Empty opts into nothing.
 	//
@@ -47,6 +48,14 @@ type initExtensionConfig struct {
 	// and goes on: until the extension resolves, init keeps both declarations
 	// and names `putnami install`, which installs and materializes it later.
 	agentContent string
+	// agentContentTemplates, when set, limits the opt-in to a project init
+	// renders from one of the templates it lists: skills for building an app
+	// serve a workspace that starts with an app, not one that starts with a
+	// library, with another language's project, or with no project.
+	agentContentTemplates []string
+	// rendersTemplate reports that init renders template: the first
+	// language's starter when --project names a project.
+	rendersTemplate bool
 	// registries is the starter's `registries` entries, one per ecosystem id:
 	// the registry its framework dependencies install from. The extension that
 	// owns the ecosystem reads the entry; nothing else names the endpoint.
@@ -592,6 +601,9 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	// The repository as init found it decides what it adopts: the markers the
 	// starter project writes are not a repository to adopt.
 	adopted := detectInitLanguages(cwd, plan.languages)
+	if flags.project != "" && flags.from == "" {
+		plan.configs[0].rendersTemplate = true
+	}
 	extConfig := plan.starter()
 	declared := initDeclaredExtensions(plan.configs...)
 	var options map[string]initToolOptions
@@ -664,8 +676,8 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		}
 	}
 
-	// Place the Putnami guidance block in the assistant entrypoints. Nothing
-	// else is written for agents (ADR 0055).
+	// Place the Putnami guidance block in the assistant entrypoints. The only
+	// other agent files are the content a starter opts into, written below.
 	if err := agentctx.WriteAgentEntrypoints(cwd); err == nil {
 		iox.Fprintln(os.Stdout, "  ✓ Assistant guidance written (CLAUDE.md, AGENTS.md)")
 	}
@@ -733,7 +745,7 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	// content then follows that exact release. A starter that opts into
 	// nothing skips the phase entirely — init never adds agent content a
 	// workspace did not ask for.
-	if len(cfg.AgentArtifacts) > 0 {
+	if len(cfg.AgentArtifacts) > 0 || len(initLanguageContent(plan.configs...)) > 0 {
 		iox.Fprintln(os.Stdout)
 		iox.Fprintf(os.Stdout, "  → Installing agent content…\n")
 		if err := installInitAgentContent(ctx, cwd, wsCfg, env.channel, plan.configs...); err != nil {
@@ -744,7 +756,9 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 			// workspace actually needs — dependencies and the project itself —
 			// over workflow files it can get later.
 			iox.Fprintf(os.Stdout, "  ✗ Agent content: %v\n", err)
-			iox.Fprintln(os.Stdout, "    The declarations are kept; run `putnami install` to install it.")
+			if len(cfg.AgentArtifacts) > 0 {
+				iox.Fprintln(os.Stdout, "    The declarations are kept; run `putnami install` to install it.")
+			}
 		}
 	}
 
@@ -980,17 +994,62 @@ func membersWith(members []string, projectPath string) []string {
 // channel when init chose one, then materializes the agent content every
 // opt-in selects from the release the lock pins.
 func installInitAgentContent(ctx context.Context, cwd string, wsCfg *wsproto.Config, channel string, configs ...initExtensionConfig) error {
+	// The extensions init declares for its languages are installed already,
+	// in its extension phase: content one of them ships needs no second
+	// install.
 	var installed []string
 	for _, config := range configs {
-		if config.agentContent == "" || slices.Contains(installed, config.agentContent) {
+		installed = append(installed, config.packageName)
+	}
+	for _, config := range configs {
+		content := config.optedInContent()
+		if content == "" || slices.Contains(installed, content) {
 			continue
 		}
-		installed = append(installed, config.agentContent)
-		if err := installExtension(ctx, cwd, wsCfg, []string{shared.ChannelArtifact(config.agentContent, channel)}, ""); err != nil {
-			return fmt.Errorf("install extension %s: %w", config.agentContent, err)
+		installed = append(installed, content)
+		if err := installExtension(ctx, cwd, wsCfg, []string{shared.ChannelArtifact(content, channel)}, ""); err != nil {
+			return fmt.Errorf("install extension %s: %w", content, err)
 		}
 	}
+	// The content of a language extension is opted into only now, from the
+	// release the lock pins, and only when that release ships content: an
+	// older release leaves no opt-in that every later install would refuse.
+	for _, name := range initLanguageContent(configs...) {
+		if _, err := agentctx.OptIntoExtensionAgentContent(cwd, wsCfg, name, ""); err != nil {
+			return fmt.Errorf("opt into the agent content of %s: %w; run `putnami extensions install %s` to opt into it", name, err, name)
+		}
+		wsCfg = wsproto.Load(cwd)
+	}
 	return agentctx.AdoptAgentWorkflows(ctx, cwd, wsCfg, os.Stdout)
+}
+
+// initLanguageContent is the agent content the configs opt into that one of
+// their own language extensions ships: init opts into it after its extension
+// phase, once the release is pinned, instead of declaring it up front.
+func initLanguageContent(configs ...initExtensionConfig) []string {
+	var names []string
+	for _, config := range configs {
+		content := config.optedInContent()
+		if content == "" || slices.Contains(names, content) {
+			continue
+		}
+		for _, other := range configs {
+			if other.packageName == content {
+				names = append(names, content)
+				break
+			}
+		}
+	}
+	return names
+}
+
+// optedInContent is the extension whose agent content the starter opts into
+// for its template, or "" when it opts into none.
+func (c initExtensionConfig) optedInContent() string {
+	if len(c.agentContentTemplates) > 0 && (!c.rendersTemplate || !slices.Contains(c.agentContentTemplates, c.template)) {
+		return ""
+	}
+	return c.agentContent
 }
 
 // initDeclaredExtensions is the new workspace's `extensions`: each config's
@@ -998,7 +1057,7 @@ func installInitAgentContent(ctx context.Context, cwd string, wsCfg *wsproto.Con
 func initDeclaredExtensions(configs ...initExtensionConfig) []string {
 	var extensions []string
 	for _, config := range configs {
-		for _, name := range []string{config.packageName, config.agentContent} {
+		for _, name := range []string{config.packageName, config.optedInContent()} {
 			if name != "" && !slices.Contains(extensions, name) {
 				extensions = append(extensions, name)
 			}
@@ -1088,9 +1147,10 @@ func initAgentArtifacts(cwd string, configs ...initExtensionConfig) []string {
 		}
 	}
 	var starter []string
+	language := initLanguageContent(configs...)
 	for _, config := range configs {
-		if config.agentContent != "" {
-			starter = append(starter, "extension:"+config.agentContent)
+		if content := config.optedInContent(); content != "" && !slices.Contains(language, content) {
+			starter = append(starter, "extension:"+content)
 		}
 	}
 	record(starter, false)

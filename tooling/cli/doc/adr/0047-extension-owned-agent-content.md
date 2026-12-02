@@ -20,6 +20,12 @@
   `extension:<name>` opt-in also turns on the host hooks the extension
   declares, when the workspace binds the contract they need. They are read
   from the same verified manifest as the content.
+- **Amended**: 2026-12-02, by decision
+  `app-starters-opt-into-their-app-skills`: the TypeScript starter, when
+  `init` renders a `typescript-web` or `typescript-server` project, opts into
+  the app skills of `@putnami/typescript`, after its extension phase and only
+  when the pinned release ships content. No starter names
+  `@putnami/contributor`.
 - **Scope**: `@putnami/cli` (`internal/commands/agentctx`, `internal/extension`,
   `internal/commands/lifecycle`), the `agentArtifacts` workspace declaration,
   the built-in starters
@@ -153,10 +159,13 @@ extension, its installers fail, and its content would never install.
 | `install` | Reads the release the committed lock pins, or the installed npm package; resolves nothing, writes no lock entry. Repeated, it changes no byte. |
 | `upgrade` | Follows the extension its extensions phase moved; retires undeclared owners (section 6). `--dry-run` reports the opt-ins and the owners it would retire, and resolves and downloads nothing. |
 | `context generate` | Builds only local extensions' content. |
-| `init` | Installs the extension the starter names, then its content; no built-in starter names one. `--force` merges the existing `agentArtifacts` by the name each entry resolves to; the committed entry wins, and old-form entries are kept. |
+| `init` | Installs the extension the starter names, then its content; only the TypeScript starter names one, its own extension, for an app project it renders; init opts into it after the extension phase, when the pinned release ships content. `--force` merges the existing `agentArtifacts` by the name each entry resolves to; the committed entry wins, and old-form entries are kept. |
 | First-run ensure pass | Materializes content of a lock-pinned extension or an installed npm package before a job command; skips local, unpinned, and uninstalled ones; never writes the lock; never retires. Warm path: the record names the pin and every recorded file still has its digest. Files that match with no record get a record and nothing else. |
 | Session-start reconcile | See [ADR 0040](0040-register-the-mcp-server-and-reconcile-agent-workflows-at-session-start.md). |
 
+The TypeScript starter, with an app template, opts into the app skills of
+`@putnami/typescript` (decision `app-starters-opt-into-their-app-skills`):
+skills for building an app, not for developing Putnami.
 No built-in starter declares `@putnami/contributor` (decision D-012): a
 workspace gets its content only when someone asks for it: naming the extension
 on `putnami extensions install` declares it in `extensions`, opts into it with

@@ -1443,6 +1443,19 @@
               "the-serve-process-watches-only-outside-the-watch-loop"
             ]
           }
+        },
+        {
+          "id": "app-skills",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-app-skill-names-its-task-and-fits-its-bound"
+            ]
+          }
         }
       ]
     }

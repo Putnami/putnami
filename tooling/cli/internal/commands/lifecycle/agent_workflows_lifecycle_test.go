@@ -360,23 +360,134 @@ func TestAgentWorkflows_InstallWithoutDeclarationIsANoOp(t *testing.T) {
 	assertNoAgentSurface(t, root)
 }
 
-// The production starter table, unstubbed: no built-in starter opts into agent
-// content, so a new workspace holds none until someone asks for it.
-func TestBuiltInStartersOptIntoNoAgentContent(t *testing.T) {
-	spectest.Proves(t, "cli/agent-workflow-lifecycle", "starter-agent-content-opt-in", "no-built-in-starter-opts-into-agent-content")
+// The production starter table, unstubbed: no starter opts into the
+// contributor content (D-012); the TypeScript starter opts into the app skills
+// of its own extension only for a project it renders from an app template.
+// That content is its own language extension's, so init opts into it after
+// its extension phase, never up front.
+func TestBuiltInStartersOptIntoOnlyTheirAppSkills(t *testing.T) {
+	spectest.Proves(t, "cli/agent-workflow-lifecycle", "starter-agent-content-opt-in", "only-an-app-starter-opts-into-its-app-skills")
 	if len(initStarters) == 0 {
 		t.Fatal("no built-in starters, so this check proves nothing")
 	}
 	for name, starter := range initStarters {
-		if starter.agentContent != "" {
-			t.Errorf("starter %q opts into %q, want no agent content", name, starter.agentContent)
+		for _, template := range starter.templates {
+			for _, renders := range []bool{false, true} {
+				config := starter
+				config.template = template
+				config.rendersTemplate = renders
+				want := ""
+				if renders && name == "typescript" && template != "typescript-library" {
+					want = "@putnami/typescript"
+				}
+				if got := config.optedInContent(); got != want {
+					t.Errorf("starter %q with %s (renders %v) opts into %q, want %q", name, template, renders, got, want)
+				}
+				if got := strings.Join(initLanguageContent(config), ","); got != want {
+					t.Errorf("starter %q with %s (renders %v) opts after install into %q, want %q", name, template, renders, got, want)
+				}
+				if got := initDeclaredExtensions(config); strings.Join(got, ",") != starter.packageName {
+					t.Errorf("starter %q with %s declares extensions %v, want only %s", name, template, got, starter.packageName)
+				}
+				if got := initAgentArtifacts(t.TempDir(), config); len(got) != 0 {
+					t.Errorf("starter %q with %s declares agentArtifacts %v up front, want none", name, template, got)
+				}
+			}
 		}
-		if got := initDeclaredExtensions(starter); strings.Join(got, ",") != starter.packageName {
-			t.Errorf("starter %q declares extensions %v, want only %s", name, got, starter.packageName)
+	}
+	// A second language's starter renders nothing, so it opts into nothing.
+	goStarter, tsStarter := initStarters["go"], initStarters["typescript"]
+	goStarter.rendersTemplate = true
+	if got := initLanguageContent(goStarter, tsStarter); len(got) != 0 {
+		t.Errorf("init --extension go,typescript --project opts into %v, want none", got)
+	}
+}
+
+// appSkillsExtension is the TypeScript extension as the registry serves it,
+// reduced to its agent content: the app skills, at one revision.
+func appSkillsExtension(t *testing.T, revision, version string) *sdkagentartifact.ExtensionPackage {
+	t.Helper()
+	source := t.TempDir()
+	files := map[string]string{
+		"putnami.extension.json": `{"name":"@putnami/typescript","agentContent":{"path":"agent-content","source":"agent-src"}}`,
+		"putnami.json":           `{"name":"@putnami/typescript","options":{"agent-artifact":{"forbiddenContent":["password"],"requiredSkills":["putnami-add-page"]}}}`,
+	}
+	for _, skill := range []string{"putnami-add-page", "putnami-add-table"} {
+		files["agent-src/skills/"+skill+"/SKILL.md"] = "---\nname: " + skill + "\ndescription: Do " + skill + "\n---\n\n# " + skill + "\n\nRevision " + revision + ".\n"
+	}
+	writeTree(t, source, files)
+	pkg, err := sdkagentartifact.PackageExtension(source, version)
+	if err != nil {
+		t.Fatalf("package @putnami/typescript@%s: %v", version, err)
+	}
+	return pkg
+}
+
+// init with the TypeScript web starter writes the app skills its extension
+// ships, installing that extension once; upgrade follows the extension's
+// release, and refuses to overwrite a skill the user edited, which it keeps
+// and names.
+func TestAgentWorkflows_InitWritesTheTypeScriptAppSkills(t *testing.T) {
+	spectest.Proves(t, "cli/agent-workflow-lifecycle", "starter-agent-content-opt-in", "init-writes-the-app-skills-and-upgrade-keeps-an-edit")
+	registry := newContentRegistry(t)
+	registry.publish(appSkillsExtension(t, "r1", "1.0.0"))
+	root := t.TempDir()
+	t.Chdir(root)
+	stubWorkspaceInitStages(t, "", 0)
+	// The stage stubs opt every starter out; restore the production datum.
+	starterOptsInto(t, "typescript", "@putnami/typescript")
+	var calls [][]string
+	stubbed := installExtension
+	installExtension = func(ctx context.Context, root string, cfg *wsproto.Config, names []string, format string) error {
+		calls = append(calls, append([]string(nil), names...))
+		return productionInstallExtension(ctx, root, cfg, names, format)
+	}
+	t.Cleanup(func() { installExtension = stubbed })
+
+	if out, err := captureStdout(t, func() error {
+		return WorkspaceInit(context.Background(), "", []string{"--workspace", "app-ws", "--extension", "typescript", "--project", "web"}, LifecycleEnv{})
+	}); err != nil {
+		t.Fatalf("WorkspaceInit: %v\n%s", err, out)
+	}
+	if fmt.Sprint(calls) != "[[@putnami/typescript]]" {
+		t.Errorf("init installed %v, want the TypeScript extension once", calls)
+	}
+	config := readWorkspaceConfigAt(root)
+	if config == nil || strings.Join(config.AgentArtifacts, ",") != "extension:@putnami/typescript" {
+		t.Fatalf("workspace config agentArtifacts = %+v, want the app skills opt-in", config)
+	}
+	for _, host := range []string{".agents", ".claude"} {
+		for _, skill := range []string{"putnami-add-page", "putnami-add-table"} {
+			if got := readAgentFile(t, root, host+"/skills/"+skill+"/SKILL.md"); !strings.Contains(got, "description: Do "+skill) || !strings.Contains(got, "Revision r1.") {
+				t.Fatalf("%s/skills/%s = %q", host, skill, got)
+			}
 		}
-		if got := initAgentArtifacts(t.TempDir(), starter); len(got) != 0 {
-			t.Errorf("starter %q declares agentArtifacts %v, want none", name, got)
-		}
+	}
+
+	// upgrade follows the extension's release.
+	registry.publish(appSkillsExtension(t, "r2", "2.0.0"))
+	runContentUpgrade(t, root)
+	if got := readAgentFile(t, root, ".claude/skills/putnami-add-page/SKILL.md"); !strings.Contains(got, "Revision r2.") {
+		t.Fatalf("upgraded skill = %q", got)
+	}
+
+	// An edited skill is kept and named, never overwritten.
+	writeAgentFile(t, root, ".claude/skills/putnami-add-page/SKILL.md", "my page skill\n")
+	registry.publish(appSkillsExtension(t, "r3", "3.0.0"))
+	selector := upgradeSelector{Mode: "channel", Display: "stable", RegistryTarget: "latest", DepsTarget: "latest"}
+	var failed bool
+	out, err := captureStdout(t, func() error {
+		failed = upgradeArtifactPhases(context.Background(), root, wsproto.Load(root), selector, UpgradeFlags{Extensions: true})
+		return nil
+	})
+	if err != nil || !failed {
+		t.Fatalf("an upgrade over an edited skill must report it (err %v, failed %v):\n%s", err, failed, out)
+	}
+	if err := agentctx.AdoptAgentWorkflows(context.Background(), root, wsproto.Load(root), nil); !errors.Is(err, agentartifacts.ErrCollision) || !strings.Contains(err.Error(), ".claude/skills/putnami-add-page/SKILL.md [modified]") {
+		t.Fatalf("error = %v, want a collision naming the edited skill", err)
+	}
+	if got := readAgentFile(t, root, ".claude/skills/putnami-add-page/SKILL.md"); got != "my page skill\n" {
+		t.Fatalf("the edited skill was overwritten: %q", got)
 	}
 }
 
@@ -1536,4 +1647,56 @@ func TestSupersededOwners_AreRefusedUntilTheRecordIsDeleted(t *testing.T) {
 		}
 	}
 	assertNoAgentArtifactPins(t, root)
+}
+
+// init renders no app, or resolves a release of the extension that ships no
+// content: it opts into nothing and writes no skill, so a later install has
+// nothing to refuse.
+func TestAgentWorkflows_InitOptsIntoTheAppSkillsOnlyWhenItRendersAnAppAndTheyShip(t *testing.T) {
+	spectest.Proves(t, "cli/agent-workflow-lifecycle", "starter-agent-content-opt-in", "init-opts-into-no-app-skill-it-does-not-write")
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		content bool
+	}{
+		{"no project", []string{"--extension", "typescript"}, true},
+		{"a library", []string{"--extension", "typescript", "--project", "lib", "--template", "library"}, true},
+		{"a release without content", []string{"--extension", "typescript", "--project", "web"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			registry := newContentRegistry(t)
+			if tc.content {
+				registry.publish(appSkillsExtension(t, "r1", "1.0.0"))
+			} else {
+				manifest := `{"name":"@putnami/typescript","version":"0.9.0","commands":{}}`
+				archive := buildManifestArchive(t, extension.ManifestFilename, manifest)
+				registry.publish(&sdkagentartifact.ExtensionPackage{
+					Name: "@putnami/typescript", Version: "0.9.0", Manifest: []byte(manifest),
+					Archive: archive, ArchiveSHA256: sha256Hex(archive),
+				})
+			}
+			root := t.TempDir()
+			t.Chdir(root)
+			stubWorkspaceInitStages(t, "", 0)
+			starterOptsInto(t, "typescript", "@putnami/typescript")
+			stubbed := installExtension
+			installExtension = productionInstallExtension
+			t.Cleanup(func() { installExtension = stubbed })
+
+			out, err := captureStdout(t, func() error {
+				return WorkspaceInit(context.Background(), "", append([]string{"--workspace", "app-ws"}, tc.args...), LifecycleEnv{})
+			})
+			if err != nil {
+				t.Fatalf("WorkspaceInit: %v\n%s", err, out)
+			}
+			if strings.Contains(out, "Agent content:") {
+				t.Errorf("init reported an agent content failure:\n%s", out)
+			}
+			if config := readWorkspaceConfigAt(root); config == nil || len(config.AgentArtifacts) != 0 {
+				t.Fatalf("workspace config agentArtifacts = %+v, want none", config)
+			}
+			assertFileMissing(t, root, ".claude/skills/putnami-add-page/SKILL.md")
+			assertFileMissing(t, root, ".agents/skills/putnami-add-page/SKILL.md")
+		})
+	}
 }

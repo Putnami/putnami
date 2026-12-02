@@ -124,6 +124,32 @@ the project still lints, type-checks and passes its tests.
 
 **Use case:** Full-stack web applications with React SSR, file-based routing, loaders, and actions.
 
+## Skills for coding agents
+
+When `putnami init` creates a `typescript-web` or `typescript-server` project, it opts the workspace
+into the agent content of this extension (`extension:@putnami/typescript` in
+`agentArtifacts`) and writes its app skills under `.agents/skills/` and
+`.claude/skills/`, one per common step of an app:
+
+| Skill | Step |
+|---|---|
+| `putnami-add-page` | A page with its loader and a route parameter |
+| `putnami-add-form-action` | A form with the action that validates its POST |
+| `putnami-add-table` | A Postgres table with its repository and migration |
+| `putnami-test-with-database` | A test against an isolated, migrated database |
+| `putnami-build-for-production` | The production build, its start and its image |
+
+A coding agent reads each skill's name and description up front and its body,
+at most 4 KB of code and the reference it comes from, only when its step needs
+it. A library, or a workspace without a project, opts into none.
+
+The CLI manages the skills like any agent content: `putnami install` writes
+the release the lock pins, and `putnami upgrade` follows the extension. A skill
+you edit is never overwritten: the upgrade names it and writes no agent content
+until you restore the file or move your copy. To customize one, copy it under
+another name. A workspace made without these
+templates opts in with `putnami extensions install @putnami/typescript`.
+
 ## What each template promises
 
 Each template declares its own feature in its `putnami.features.json`:

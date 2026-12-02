@@ -199,7 +199,9 @@
         "verification": {
           "kind": "acceptance",
           "checks": [
-            "no-built-in-starter-opts-into-agent-content",
+            "only-an-app-starter-opts-into-its-app-skills",
+            "init-writes-the-app-skills-and-upgrade-keeps-an-edit",
+            "init-opts-into-no-app-skill-it-does-not-write",
             "init-installs-the-extension-and-its-content",
             "a-failed-starter-install-points-at-install",
             "extensions-install-opts-into-the-content-it-ships",

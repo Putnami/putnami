@@ -28,7 +28,8 @@
         "../../cloud/runtime/typescript/src/**",
         "../../cloud/runtime/typescript/package.json",
         "../create/AI.md",
-        "../create/README.md"
+        "../create/README.md",
+        "../extension/agent-src/skills/*/SKILL.md"
       ]
     }
   }
