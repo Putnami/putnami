@@ -33,7 +33,7 @@ import { API_ROUTE_FILES, holdsRouteFile, MissingGeneratedRoutesError } from '..
 import { registerWsHandlers, upgradeToWebSocket } from './api-ws.utils';
 import type { DiscoveredRoute } from './discovered-route.type';
 import { normalizeGeneratedHttpRoutePath, type GeneratedHttpRoute } from '../http-routes/generation';
-import { isEndpointDefinition } from './route';
+import { type EndpointDefinition, isEndpointDefinition } from './route';
 import { buildDefinition, buildHttpEndpointHandler } from './route/endpoint-helpers';
 import { assertCookieSecrets } from '../session/cookie-signing';
 import type { EndpointMeta, ResponseDeclarations, ResponseMeta } from './route/response-meta';
@@ -240,6 +240,7 @@ export class ApiPlugin implements Plugin {
           // otherwise fall back to the api-level default. Never widens siblings.
           csrfExempt: endpointTarget.csrfExempt ?? csrfExempt,
           minimal: endpointTarget.minimal,
+          maxBodySizeBytes: endpointBodyLimit(endpointTarget),
           firstPartyErrors: this.servesFirstParty(endpointTarget.meta?.client),
           problemDetails: endpointTarget.responses?.problemDetails,
         });
@@ -257,6 +258,7 @@ export class ApiPlugin implements Plugin {
             // otherwise fall back to the api-level default. Never widens siblings.
             csrfExempt: ep.csrfExempt ?? csrfExempt,
             minimal: ep.minimal,
+            maxBodySizeBytes: endpointBodyLimit(ep),
             firstPartyErrors: this.servesFirstParty(ep.meta?.client),
             problemDetails: ep.responses?.problemDetails,
           });
@@ -956,4 +958,13 @@ function declaredStreamBounds(
     maxFrameBytes: stream.maxFrameBytes,
     heartbeatMs: stream.heartbeatMs,
   };
+}
+
+/**
+ * The request body limit of an endpoint's route: its own `.maxBodySize()`,
+ * else the bound of its declared raw octet body, which reads past the
+ * server's limit up to that bound; otherwise the server's.
+ */
+function endpointBodyLimit(definition: EndpointDefinition): number | undefined {
+  return definition.maxBodySizeBytes ?? definition.schemas?.bodyBinary?.maxBytes;
 }

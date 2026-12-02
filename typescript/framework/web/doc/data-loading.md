@@ -228,9 +228,7 @@ import { action } from '@putnami/web';
 import { json } from '@putnami/application';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const title = formData.get('title') as string;
-  const content = formData.get('content') as string;
+  const { title, content } = (await ctx.body<{ title: string; content: string }>()) ?? {};
 
   const post = await createPost({ title, content });
 
@@ -276,7 +274,7 @@ import { action } from '@putnami/web';
 import { json, redirect } from '@putnami/application';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
+  const form = await ctx.body();
 
   // Option 1: Return JSON data (wrapped with ok and status)
   return { message: 'Success', ok: true, status: 200 };
@@ -306,8 +304,7 @@ import { action } from '@putnami/web';
 import { json } from '@putnami/application';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const email = formData.get('email') as string;
+  const email = (await ctx.body<{ email?: string }>())?.email;
 
   // Validate
   if (!email || !isValidEmail(email)) {
@@ -333,8 +330,7 @@ import { HttpException } from '@putnami/runtime';
 
 export default action(async (ctx) => {
   try {
-    const formData = await ctx.req.formData();
-    await processForm(formData);
+    await processForm(await ctx.body());
     return { message: 'Success', ok: true, status: 200 };
   } catch (error) {
     if (error instanceof HttpException) {
@@ -587,8 +583,7 @@ import { action } from '@putnami/web';
 export default action()
   .evict('loader:/posts/*') // Evict all post loaders
   .handle(async (ctx) => {
-    const formData = await ctx.req.formData();
-    await createPost(formData);
+    await createPost(await ctx.body());
     return { ok: true };
   });
 ```

@@ -129,10 +129,10 @@ export default function PostsPage() {
 ```ts
 import { action } from '@putnami/web';
 
-// Simple
+// Simple: ctx.body() parses the form or JSON body
 export default action(async (ctx) => {
-  const form = await ctx.req.formData();
-  await saveContact(form.get('name'), form.get('email'));
+  const form = await ctx.body<{ name: string; email: string }>();
+  await saveContact(form?.name, form?.email);
   return { ok: true };
 });
 
@@ -154,6 +154,8 @@ export default action()
     return { ok: true };
   });
 ```
+
+Read the body with `ctx.body()`. `ctx.req.formData()`, `text()`, `json()` and `arrayBuffer()` read the raw request under the same bound: the server's `maxBodySizeBytes` (1 MiB), 413 over it.
 
 ```tsx
 import { Form, useActionData } from '@putnami/web';

@@ -30,10 +30,11 @@ export interface CsrfOptions {
   cookieMaxAge?: number;
   /**
    * Maximum request body size (bytes) when extracting the CSRF token from a
-   * form body — the same guard `ctx.body()` applies before buffering. The HTTP
-   * plugin threads its resolved `maxBodySizeBytes` in automatically; an explicit
-   * value here overrides it. `0` disables the limit (not recommended).
-   * Default: `1_048_576` (1 MiB).
+   * form body — the same guard `ctx.body()` applies before buffering. Without
+   * it, the request's own limit applies: the matched route's
+   * `maxBodySizeBytes`, else the HTTP plugin's. An explicit value here
+   * overrides it. `0` disables the limit (not recommended).
+   * Default: `1_048_576` (1 MiB) outside the HTTP plugin.
    */
   maxBodySizeBytes?: number;
 }
@@ -208,7 +209,7 @@ async function extractBodyToken(
   const cloned = req.clone();
   // Enforce the same body-size limit as ctx.body()/parseBody BEFORE buffering
   // the form. Deliberately outside the try/catch below: an oversized body must
-  // surface as the same 413 HttpAbortException parseBody raises — never buffer
+  // surface as the same 413 parseBody raises — never buffer
   // an unbounded attacker-controlled body, and never degrade the rejection into
   // a 403 CSRF mismatch.
   await ensureBodyWithinLimit(cloned, maxBodySizeBytes);
@@ -232,7 +233,7 @@ export const CsrfMiddleware = (options: CsrfOptions = {}): HttpMiddleware => {
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
   const store = options.store ?? (options.storage === 'memory' ? new MemoryCsrfStore(ttlMs) : undefined);
   const cookieMaxAge = options.cookieMaxAge;
-  const maxBodySizeBytes = options.maxBodySizeBytes ?? DEFAULT_MAX_BODY_SIZE_BYTES;
+  const maxBodySizeBytes = options.maxBodySizeBytes;
 
   const middleware: HttpMiddleware = async (ctx, next) => {
     const matchedHandlers = (ctx as HttpRequestContextInternal).__matchedHandlers;
@@ -277,7 +278,11 @@ export const CsrfMiddleware = (options: CsrfOptions = {}): HttpMiddleware => {
       let submittedToken = normalizeHeaderToken(ctx.req.headers.get(headerName), cookieValue, secret);
       // Fall back to form body field when no header is present (plain HTML form submissions)
       if (!submittedToken) {
-        const bodyToken = await extractBodyToken(ctx.req, fieldName, maxBodySizeBytes);
+        const bodyToken = await extractBodyToken(
+          ctx.req,
+          fieldName,
+          maxBodySizeBytes ?? (ctx as HttpRequestContextInternal).__maxBodySizeBytes ?? DEFAULT_MAX_BODY_SIZE_BYTES,
+        );
         submittedToken = normalizeHeaderToken(bodyToken ?? null, cookieValue, secret);
       }
       if (!submittedToken || !csrfToken || !constantTimeEqual(submittedToken, csrfToken)) {

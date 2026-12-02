@@ -45,7 +45,7 @@
     {
       "id": "request-bounds",
       "text": [
-        "A request body larger than maxBodySizeBytes answers 413, and a Content-Length past the bound is refused from the header alone.",
+        "A request body past maxBodySizeBytes, or the route's own limit, answers 413 whatever API reads it, and a Content-Length past the bound is refused from the header alone.",
         "A handler that outlives requestTimeoutMs answers 408 Request Timeout.",
         "Stopping the application lets an in-flight request finish instead of aborting it.",
         "The idle timeout is the request timeout plus five seconds, 35 seconds when the request timeout is off, and stays within the 1 to 255 seconds Bun accepts."

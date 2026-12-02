@@ -27,6 +27,7 @@ export function buildDefinition(
   csrfExempt?: boolean,
   dependencies?: readonly string[],
   provenance?: EndpointDefinition['provenance'],
+  maxBodySizeBytes?: number,
 ): EndpointDefinition {
   const needsWrapping = needsValidation(schemas);
   const hasMiddleware = middleware && middleware.length > 0;
@@ -54,6 +55,7 @@ export function buildDefinition(
     // only on `true` would make `.csrfExempt(false)` silently inherit (and thus
     // stay exempt under a default api()), the opposite of the caller's intent.
     ...(csrfExempt !== undefined ? { csrfExempt } : {}),
+    ...(maxBodySizeBytes !== undefined ? { maxBodySizeBytes } : {}),
   };
 }
 

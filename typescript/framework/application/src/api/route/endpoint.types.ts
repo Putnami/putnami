@@ -135,6 +135,12 @@ export interface EndpointDefinition {
    */
   readonly csrfExempt?: boolean;
   /**
+   * The request body limit of the route this endpoint produces, in bytes, in
+   * place of the server's `maxBodySizeBytes`; `0` lifts it. Set by
+   * `.maxBodySize(bytes)`.
+   */
+  readonly maxBodySizeBytes?: number;
+  /**
    * @internal The handler before the generic validation wrapper (but after DI
    * injection). The build-time AOT path rebuilds validation around this, swapping
    * the generic `validateSchema` for compiled validators.

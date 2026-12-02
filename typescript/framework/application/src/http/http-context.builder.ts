@@ -3,6 +3,7 @@ import {
   type ContainerContext,
   type Context,
   type DetachedScope,
+  HttpException,
   type ScopeContext,
 } from '@putnami/runtime';
 import { SCOPE_CONTAINER_KEY } from '@putnami/runtime/inject';
@@ -10,6 +11,7 @@ import { parseQueryString } from '@putnami/utils';
 import { declaredError } from './declared-error';
 import { type DeferredRun, type DeferredTask, DeferredTasks, type DeferredWork } from './deferred-work';
 import { HttpAbortException } from './http.exception';
+import { bodyTooLarge } from './request-body-bound';
 import type { HttpRequestContext, Server } from './http-context.type';
 import type { HttpMethod } from './http-method.type';
 import type { HttpResponse } from './http-response';
@@ -122,7 +124,10 @@ class HttpContext {
   private _domain?: () => string;
   private _path?: () => string;
   private _query?: () => string;
-  private readonly _maxBodySizeBytes?: number;
+  /** The request's body limit; see `HttpRequestContextInternal.__maxBodySizeBytes`. */
+  __maxBodySizeBytes?: number;
+  /** See `HttpRequestContextInternal.__bodyRefusal`. */
+  __bodyRefusal?: HttpException;
 
   private _signal?: AbortSignal;
   private _signalSource?: () => AbortSignal;
@@ -195,7 +200,8 @@ class HttpContext {
     this.__callbacks = undefined;
     this.__matchedHandlers = undefined;
 
-    this._maxBodySizeBytes = args.maxBodySizeBytes;
+    this.__maxBodySizeBytes = args.maxBodySizeBytes;
+    this.__bodyRefusal = undefined;
     this._queryParams = undefined;
     this._body = undefined;
     this._secured = undefined;
@@ -243,7 +249,7 @@ class HttpContext {
   get body(): <T>() => Promise<T | undefined> {
     if (this._body === undefined) {
       const owner = requestOf(this);
-      owner._body = parseBody(owner.req, owner._maxBodySizeBytes);
+      owner._body = parseBody(owner.req, owner.__maxBodySizeBytes);
     }
     return this._body as <T>() => Promise<T | undefined>;
   }
@@ -702,7 +708,7 @@ const parseBody =
         // A body cut before its closing boundary, or a multipart content type
         // with no boundary, is the caller's malformed request; a refusal the
         // size guard raised keeps its own status.
-        if (error instanceof HttpAbortException) throw error;
+        if (error instanceof HttpException) throw error;
         throw new BadRequestException('Malformed form body');
       }
       const data = {} as Record<string, string | File>;
@@ -732,7 +738,7 @@ export const DEFAULT_MAX_BODY_SIZE_BYTES = 1_048_576;
 
 /**
  * Reject a request whose body exceeds `maxBodySizeBytes` with a 413
- * `HttpAbortException` — via the `Content-Length` header when present (no body
+ * `PayloadTooLargeException` — via the `Content-Length` header when present (no body
  * read at all), otherwise by stream-counting a clone with early rejection.
  * Exported so every body-buffering consumer (e.g. CSRF form-token extraction)
  * enforces the same limit as `parseBody`.
@@ -746,7 +752,7 @@ export async function ensureBodyWithinLimit(req: Request, maxBodySizeBytes?: num
   const contentLength = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : Number.NaN;
   if (!Number.isNaN(contentLength)) {
     if (contentLength > maxBodySizeBytes) {
-      throw new HttpAbortException(413, `Payload Too Large: body exceeds ${maxBodySizeBytes} bytes`);
+      throw bodyTooLarge(maxBodySizeBytes);
     }
     return; // Content-Length is present and within limit
   }
@@ -760,7 +766,7 @@ export async function ensureBodyWithinLimit(req: Request, maxBodySizeBytes?: num
       write(chunk) {
         totalBytes += chunk.byteLength;
         if (totalBytes > maxBodySizeBytes) {
-          throw new HttpAbortException(413, `Payload Too Large: body exceeds ${maxBodySizeBytes} bytes`);
+          throw bodyTooLarge(maxBodySizeBytes);
         }
       },
     }),

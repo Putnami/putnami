@@ -29,10 +29,17 @@ export interface ServerOptions {
    */
   secure?: boolean;
   /**
-   * Maximum request body size in bytes.
+   * Maximum request body size in bytes, for every read of the body:
+   * `ctx.body()` and `ctx.req`'s own `formData()`, `text()`, `json()`,
+   * `arrayBuffer()` and `body` stream alike. A `Content-Length` over it
+   * answers 413 before the handler runs; a body without a length fails its
+   * read with the 413 at the limit.
    *
    * Default: `1_048_576` (1 MiB).
-   * Set to `0` to disable body size checks.
+   * Set to `0` to disable body size checks. A route sets its own limit with
+   * `endpoint().maxBodySize(bytes)` or the `maxBodySizeBytes` route option.
+   * gRPC calls bound each message themselves; a `native()` route, outside
+   * the pipeline, is not bounded.
    */
   maxBodySizeBytes?: number;
   /**

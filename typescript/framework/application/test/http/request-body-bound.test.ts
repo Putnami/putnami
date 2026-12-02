@@ -1,0 +1,283 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { PayloadTooLargeException } from '@putnami/runtime';
+import { specTest } from '@putnami/runtime/spectest';
+import { api } from '../../src/api/api.plugin';
+import { Binary } from '../../src/api/route/binary';
+import type { Application } from '../../src/application';
+import { application } from '../../src/application';
+import { EndpointBuilder } from '../../src/api/route/endpoint';
+import type { HttpRequestContext } from '../../src/http/http-context.type';
+import { http } from '../../src/http/http.plugin';
+import { HttpResponse } from '../../src/http/http-response';
+import { logger } from '../../src/http/logger.plugin';
+import { bodyTooLarge, routeBodyLimit } from '../../src/http/request-body-bound';
+
+const everyRead = {
+  feature: 'typescript/http-services',
+  requirement: 'request-bounds',
+  check: 'every-read-of-the-request-body-is-bounded',
+};
+
+const routeLimit = {
+  feature: 'typescript/http-services',
+  requirement: 'request-bounds',
+  check: 'a-route-sets-its-own-body-limit',
+};
+
+const LIMIT = 1024;
+
+type Reader = 'formData' | 'text' | 'json' | 'arrayBuffer';
+
+const READERS: Record<Reader, (ctx: HttpRequestContext) => Promise<number>> = {
+  formData: async (ctx) => String((await ctx.req.formData()).get('title') ?? '').length,
+  text: async (ctx) => (await ctx.req.text()).length,
+  json: async (ctx) => JSON.stringify(await ctx.req.json()).length,
+  arrayBuffer: async (ctx) => (await ctx.req.arrayBuffer()).byteLength,
+};
+
+/** A body of `size` octets of `reader`'s content type. */
+function payload(reader: Reader, size: number): { body: string; contentType: string } {
+  if (reader === 'formData')
+    return { body: `title=${'x'.repeat(size)}`, contentType: 'application/x-www-form-urlencoded' };
+  if (reader === 'json') return { body: JSON.stringify({ title: 'x'.repeat(size) }), contentType: 'application/json' };
+  return { body: 'x'.repeat(size), contentType: 'text/plain' };
+}
+
+/** `body` as a stream, which the client sends chunked, with no `Content-Length`. */
+function streamed(body: string): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(body);
+  return new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += 256) controller.enqueue(bytes.slice(i, i + 256));
+      controller.close();
+    },
+  });
+}
+
+async function post(url: string, reader: Reader, size: number, chunked: boolean): Promise<Response> {
+  const { body, contentType } = payload(reader, size);
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': contentType },
+    body: chunked ? streamed(body) : body,
+    duplex: 'half',
+  } as RequestInit);
+}
+
+// The chain (with a middleware that has no compiled form) and the compiled
+// route Bun matches serve a request apart: both bound it.
+for (const served of ['the middleware chain', 'a compiled route'] as const) {
+  describe(`request body bound, served by ${served}`, () => {
+    let app: Application;
+    let baseUrl: string;
+    const ran: string[] = [];
+
+    beforeAll(async () => {
+      const plugin = http({ port: 0, maxBodySizeBytes: LIMIT });
+      for (const reader of Object.keys(READERS) as Reader[]) {
+        plugin.post(`/${reader}`, async (ctx) => {
+          ran.push(reader);
+          return HttpResponse.json({ read: await READERS[reader](ctx) });
+        });
+      }
+      plugin.post(
+        '/raised',
+        async (ctx) => {
+          ran.push('raised');
+          return HttpResponse.json({ read: (await ctx.req.text()).length });
+        },
+        { maxBodySizeBytes: 8 * LIMIT },
+      );
+      plugin.post(
+        '/raised-body',
+        async (ctx) => HttpResponse.json({ read: String((await ctx.body<{ title: string }>())?.title).length }),
+        { maxBodySizeBytes: 8 * LIMIT },
+      );
+      plugin.post(
+        '/lowered',
+        async (ctx) => {
+          ran.push('lowered');
+          return HttpResponse.json({ read: (await ctx.req.text()).length });
+        },
+        { maxBodySizeBytes: 64 },
+      );
+      plugin.post('/unbounded', async (ctx) => HttpResponse.json({ read: (await ctx.req.text()).length }), {
+        maxBodySizeBytes: 0,
+      });
+      plugin.post('/stream', async (ctx) => {
+        let read = 0;
+        const reader = ctx.req.body?.getReader();
+        while (reader) {
+          // biome-ignore lint/performance/noAwaitInLoops: the test reads the body chunk by chunk
+          const { done, value } = await reader.read();
+          if (done) break;
+          read += value.byteLength;
+        }
+        return HttpResponse.json({ read });
+      });
+      app = served === 'the middleware chain' ? application().use(plugin).use(logger()) : application().use(plugin);
+      await app.start();
+      baseUrl = `http://localhost:${plugin.getServer()?.port}`;
+    });
+
+    afterAll(async () => {
+      await app.stop();
+    });
+
+    for (const reader of Object.keys(READERS) as Reader[]) {
+      specTest(`ctx.req.${reader}() over the limit answers 413 from its Content-Length`, everyRead, async () => {
+        ran.length = 0;
+        const res = await post(`${baseUrl}/${reader}`, reader, 4 * LIMIT, false);
+        expect(res.status).toBe(413);
+        expect(await res.text()).toContain('Payload Too Large');
+        // Refused before the handler ran.
+        expect(ran).toEqual([]);
+      });
+
+      specTest(`ctx.req.${reader}() over the limit answers 413 without a Content-Length`, everyRead, async () => {
+        const res = await post(`${baseUrl}/${reader}`, reader, 4 * LIMIT, true);
+        expect(res.status).toBe(413);
+        expect(await res.text()).toContain('Payload Too Large');
+      });
+
+      it(`ctx.req.${reader}() under the limit reads the body unchanged, with or without a Content-Length`, async () => {
+        for (const chunked of [false, true]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+          const res = await post(`${baseUrl}/${reader}`, reader, 512, chunked);
+          expect(res.status).toBe(200);
+          const { read } = (await res.json()) as { read: number };
+          expect(read).toBeGreaterThanOrEqual(512);
+        }
+      });
+    }
+
+    specTest('a stream read of ctx.req.body over the limit answers 413', everyRead, async () => {
+      const res = await post(`${baseUrl}/stream`, 'text', 4 * LIMIT, true);
+      expect(res.status).toBe(413);
+    });
+
+    specTest("a route's own limit raises the server's", routeLimit, async () => {
+      for (const chunked of [false, true]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+        const res = await post(`${baseUrl}/raised`, 'text', 4 * LIMIT, chunked);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { read: number }).read).toBe(4 * LIMIT);
+        const over = await post(`${baseUrl}/raised`, 'text', 16 * LIMIT, chunked);
+        expect(over.status).toBe(413);
+      }
+      // ctx.body() takes the route's limit too.
+      const res = await post(`${baseUrl}/raised-body`, 'json', 4 * LIMIT, false);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { read: number }).read).toBe(4 * LIMIT);
+    });
+
+    specTest("a route's own limit lowers the server's", routeLimit, async () => {
+      ran.length = 0;
+      const res = await post(`${baseUrl}/lowered`, 'text', 512, false);
+      expect(res.status).toBe(413);
+      expect(ran).toEqual([]);
+      expect((await post(`${baseUrl}/lowered`, 'text', 512, true)).status).toBe(413);
+      expect((await post(`${baseUrl}/lowered`, 'text', 32, true)).status).toBe(200);
+    });
+
+    specTest('a route limit of 0 lifts the bound on that route', routeLimit, async () => {
+      for (const chunked of [false, true]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one request at a time
+        const res = await post(`${baseUrl}/unbounded`, 'text', 16 * LIMIT, chunked);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { read: number }).read).toBe(16 * LIMIT);
+      }
+    });
+  });
+}
+
+describe('request body bound with CSRF', () => {
+  it("reads a form-body token up to the route's own limit", async () => {
+    const plugin = http({ port: 0, csrf: true, maxBodySizeBytes: LIMIT });
+    plugin.get('/form', () => HttpResponse.json({ ok: true }));
+    plugin.post('/upload', async (ctx) => HttpResponse.json({ read: (await ctx.req.formData()).has('payload') }), {
+      maxBodySizeBytes: 8 * LIMIT,
+    });
+    const app = application().use(plugin);
+    await app.start();
+    try {
+      const baseUrl = `http://localhost:${plugin.getServer()?.port}`;
+      const token = (await fetch(`${baseUrl}/form`)).headers.get('Set-Cookie')?.match(/_csrf=([^;]+)/)?.[1];
+      expect(token).toBeTruthy();
+      const form = new URLSearchParams();
+      form.set('_csrf', token as string);
+      form.set('payload', 'x'.repeat(4 * LIMIT));
+      const res = await fetch(`${baseUrl}/upload`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `_csrf=${token}` },
+        body: form.toString(),
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ read: true });
+    } finally {
+      await app.stop();
+    }
+  });
+});
+
+describe('request body bound of a declared raw octet body', () => {
+  it("takes the declared maxBytes as the route's limit, past the server's", async () => {
+    const plugin = api({ autoScan: false });
+    plugin.register(
+      '/blob',
+      new EndpointBuilder()
+        .body(Binary({ mediaType: 'application/octet-stream', maxBytes: 4 * LIMIT }))
+        .handle(async (ctx) => ({ read: ((await ctx.body()) as Uint8Array).byteLength })),
+      'POST',
+    );
+    const server = http({ port: 0, maxBodySizeBytes: LIMIT });
+    const app = application().use(server).use(plugin);
+    await app.start();
+    try {
+      const url = `http://localhost:${server.getServer()?.port}/blob`;
+      const headers = { 'Content-Type': 'application/octet-stream' };
+      const res = await fetch(url, { method: 'POST', headers, body: new Uint8Array(2 * LIMIT) });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ read: 2 * LIMIT });
+      const over = await fetch(url, { method: 'POST', headers, body: new Uint8Array(8 * LIMIT) });
+      expect(over.status).toBe(413);
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('refuses with the framework exception whose wire code is http.payload_too_large', () => {
+    const refusal = bodyTooLarge(LIMIT);
+    expect(refusal).toBeInstanceOf(PayloadTooLargeException);
+    expect(refusal.getStatus()).toBe(413);
+  });
+});
+
+describe('routeBodyLimit', () => {
+  const candidate = (maxBodySizeBytes?: number) => ({ maxBodySizeBytes }) as never;
+
+  it("takes the server's limit for a route that sets none, and for no match", () => {
+    expect(routeBodyLimit(undefined, LIMIT)).toBe(LIMIT);
+    expect(routeBodyLimit([], LIMIT)).toBe(LIMIT);
+    expect(routeBodyLimit([candidate()], LIMIT)).toBe(LIMIT);
+  });
+
+  it('takes the largest of several candidates, and none when one lifts it', () => {
+    expect(routeBodyLimit([candidate(64), candidate()], LIMIT)).toBe(LIMIT);
+    expect(routeBodyLimit([candidate(64), candidate(4 * LIMIT)], LIMIT)).toBe(4 * LIMIT);
+    expect(routeBodyLimit([candidate(64), candidate(0)], LIMIT)).toBe(0);
+  });
+});
+
+describe('endpoint().maxBodySize()', () => {
+  it("sets the route's limit on the definition", () => {
+    const definition = new EndpointBuilder().maxBodySize(20 * LIMIT).handle(() => ({ ok: true }));
+    expect(definition.maxBodySizeBytes).toBe(20 * LIMIT);
+    expect(new EndpointBuilder().handle(() => ({ ok: true })).maxBodySizeBytes).toBeUndefined();
+  });
+
+  it('refuses a limit that is not a byte count', () => {
+    expect(() => new EndpointBuilder().maxBodySize(-1)).toThrow('maxBodySize');
+    expect(() => new EndpointBuilder().maxBodySize(Number.NaN)).toThrow('maxBodySize');
+  });
+});

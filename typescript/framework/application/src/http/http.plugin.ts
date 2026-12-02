@@ -42,6 +42,7 @@ import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
 import { clientSweep, type SweptClient } from './client-sweep';
 import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
+import { boundRequestBody } from './request-body-bound';
 import { type NativeEndpoint, nativeEndpoints, patternsMayOverlap, spellsPath } from './native-endpoints';
 import { RouteController } from './route.controller';
 import { requestAcceptOf } from './request-accept';
@@ -337,7 +338,7 @@ export class HttpPlugin implements Plugin {
    * middleware, no secure-by-default headers, no DI scope, no content
    * negotiation. A fixed `Response`/`HttpResponse` is served at bare-metal speed
    * (Bun answers it without invoking JS per request); a function gets the raw
-   * `Request`. Use only for trusted, self-contained hot paths (health, version,
+   * `Request`, which no `maxBodySizeBytes` bounds. Use only for trusted, self-contained hot paths (health, version,
    * static payloads). Path params use the usual `[name]` syntax.
    *
    * @example Static health/version (bare-metal)
@@ -482,7 +483,7 @@ export class HttpPlugin implements Plugin {
 
     // The full chain, and for each matched route the chain of only the
     // middlewares that act on it, composed on the route's first request.
-    const routeChains = new RouteChains(this.buildMiddlewares(maxBodySizeBytes));
+    const routeChains = new RouteChains(this.buildMiddlewares());
 
     // Secure-by-default opt-out must be explicit and loud.
     if (this.options.secure === false) {
@@ -622,6 +623,8 @@ export class HttpPlugin implements Plugin {
           // Match route BEFORE running middlewares so ctx.route/params are available
           if (matched === undefined) httpDispatcher.matchRoute(context);
           else httpDispatcher.useMatch(context, matched);
+          // Bound the body before any middleware or handler reads it.
+          boundRequestBody(context, maxBodySizeBytes);
           middlewareChain = routeChains.select(context);
           dispatch = () => httpDispatcher.handle(context);
           // Attach the DI context so a per-request scope is created lazily — only
@@ -695,6 +698,8 @@ export class HttpPlugin implements Plugin {
 
       let answered: CompiledAnswer;
       try {
+        // Bound the body before any middleware or handler reads it.
+        boundRequestBody(context, maxBodySizeBytes);
         if (containerContext) attachRequestScope(context, containerContext);
         const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
         answered = runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler) as CompiledAnswer;
@@ -748,6 +753,7 @@ export class HttpPlugin implements Plugin {
         minimal: match.minimal,
         securityHeaders: match.securityHeaders,
         firstPartyErrors: match.firstPartyErrors,
+        maxBodySizeBytes: match.maxBodySizeBytes,
       });
       const compiled = compiledForms(
         routeChains.middlewaresFor({
@@ -908,7 +914,7 @@ export class HttpPlugin implements Plugin {
   }
 
   /** The server's middlewares, outermost first. */
-  private buildMiddlewares(maxBodySizeBytes?: number): HttpMiddleware[] {
+  private buildMiddlewares(): HttpMiddleware[] {
     const middlewares: HttpMiddleware[] = [];
     // Keep one explicit CSRF middleware at most. When server-level CSRF is
     // configured, it is materialised below with the authoritative options, so
@@ -968,7 +974,7 @@ export class HttpPlugin implements Plugin {
       // Thread the server's body-size limit into the CSRF form-token extraction
       // so it enforces the same bound as ctx.body(); an explicit CsrfOptions
       // value still wins.
-      middlewares.push(CsrfMiddleware({ maxBodySizeBytes, ...csrfOpts }));
+      middlewares.push(CsrfMiddleware(csrfOpts));
     }
 
     // Auto-handle HEAD / OPTIONS / TRACE (part of the secure defaults — skipped
@@ -1504,6 +1510,7 @@ function nativeEndpointHandler(
         minimal: match.minimal,
         securityHeaders: match.securityHeaders,
         firstPartyErrors: match.firstPartyErrors,
+        maxBodySizeBytes: match.maxBodySizeBytes,
       },
     ];
     // The context takes the URL and the method read here, as they are.

@@ -327,7 +327,7 @@ An empty part with no file name, which a browser sends for a file input left emp
 
 Importing `File` from `@putnami/application` shadows the platform `File` class in that module; reach the platform one as `globalThis.File`, or import the schema helper under another name (`import { File as FileField }`).
 
-The whole request is still bounded by the server's `maxBodySizeBytes` (1 MiB by default), which answers 413 before any part is read: raise it for larger uploads. OpenAPI publishes the body as `multipart/form-data`, each file as `type: string, format: binary`, and its types as the part's `encoding.contentType`; the generated TypeScript client sends it as `FormData`.
+The whole request is still bounded by the server's `maxBodySizeBytes` (1 MiB by default), which answers 413 before any part is read: raise it for larger uploads, or on this route alone with `.maxBodySize(bytes)`. OpenAPI publishes the body as `multipart/form-data`, each file as `type: string, format: binary`, and its types as the part's `encoding.contentType`; the generated TypeScript client sends it as `FormData`.
 
 ### `.returns(schema)` and `.response(status, ...)`
 
@@ -534,6 +534,23 @@ export default endpoint()
 ```
 
 `.csrfExempt()` is sugar over the route's existing `csrfExempt` flag (the same flag `api()` routes set by default) — it does not introduce a separate CSRF code path. Endpoints default to **not** exempt.
+
+### `.maxBodySize(bytes)`
+
+Bound this route's request body at `bytes`, in place of the server's `maxBodySizeBytes` (1 MiB by default): raise it for a route that takes larger uploads, lower it for one that takes small ones. `0` lifts the limit on this route, for a handler that bounds the body itself.
+
+```typescript
+import { endpoint } from '@putnami/application';
+
+export default endpoint()
+  .maxBodySize(20 * 1024 * 1024)
+  .handle(async (ctx) => {
+    const form = await ctx.req.formData();
+    return { files: form.getAll('file').length };
+  });
+```
+
+The limit holds for every read of the body: `ctx.body()`, and `ctx.req`'s own `formData()`, `text()`, `json()`, `arrayBuffer()` and `body` stream. A `Content-Length` over it answers 413 before the handler runs; a body sent without a length (chunked) fails its read with the 413 once it passes the limit. A declared raw octet body (`.body(Binary(...))`) takes its declared `maxBytes` as the route's limit, gRPC calls bound each message themselves, and a function registered with `http().native()` reads the raw request outside the pipeline, unbounded.
 
 ### `.handle(handler)`
 

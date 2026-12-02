@@ -207,6 +207,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   private _throws: ResponseMeta[] = [];
   private _meta: { -readonly [K in keyof EndpointMeta]?: EndpointMeta[K] } = {};
   private _minimal = false;
+  private _maxBodySizeBytes?: number;
   private _problemDetails = false;
   // `undefined` (unset) inherits the api-level default; `true`/`false` is an
   // explicit per-endpoint override. Kept tri-state so `.csrfExempt(false)` can
@@ -879,6 +880,32 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
   }
 
   /**
+   * Bound this route's request body at `bytes`, in place of the server's
+   * `maxBodySizeBytes` (1 MiB by default): raise it for a route that takes
+   * larger uploads, lower it for one that takes small ones. `0` lifts the
+   * limit on this route, for a body the handler bounds itself. The limit
+   * holds for every read of the body, `ctx.body()` and `ctx.req`'s own
+   * readers alike: over it, the request answers 413.
+   *
+   * @example
+   * ```ts
+   * endpoint()
+   *   .maxBodySize(20 * 1024 * 1024)
+   *   .handle(async (ctx) => {
+   *     const form = await ctx.req.formData();
+   *     return { files: form.getAll('file').length };
+   *   });
+   * ```
+   */
+  maxBodySize(bytes: number): this {
+    if (!Number.isFinite(bytes) || bytes < 0) {
+      throw new Error(`maxBodySize: expected a byte count of 0 or more, got ${bytes}`);
+    }
+    this._maxBodySizeBytes = bytes;
+    return this;
+  }
+
+  /**
    * Answer this endpoint's errors as RFC 9457 `application/problem+json`:
    * `type`, `title`, `status`, the message as `detail`, and the declared body
    * of `ctx.error` or the exception's other fields as extension members. The
@@ -1082,6 +1109,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
       this._csrfExempt,
       this._inject ? Object.values(this._inject).map(tokenName).sort() : undefined,
       this._provenance,
+      this._maxBodySizeBytes,
     ) as DefinitionForState<S>;
   }
 }

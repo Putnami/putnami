@@ -28,11 +28,11 @@ endpoints, DI and plugin lifecycle.
 | `.body(BinaryStream({ maxBytes }))` | Raw bounded upload; `await ctx.body()` returns a `ReadableStream<Uint8Array>` |
 | `.returns(schema)` | Success schema: OpenAPI 200 and dev-mode validation; `Stream(T)` for a stream |
 | `.returns(Binary({ mediaType?, maxBytes }))` | Raw bytes: return an `HttpResponse` with its `Content-Type`; a returned `Uint8Array` takes the JSON path |
-| `.returns(BinaryStream({ maxBytes }))` | Bounded raw response: return an `HttpResponse` over a reader, with its `Content-Type` |
+| `.returns(BinaryStream({ maxBytes }))` | Bounded raw response: an `HttpResponse` over a reader, with its `Content-Type` |
 | `.response(status, ...)` | Another documented status |
 | `.throws(status, desc, schema?)` | Documented error response |
 | `.mayThrow(...codes)` | Stable framework error codes the operation may answer |
-| `.mayThrowWith(code, { retryable })` | A stable error code, and whether generated clients may retry it |
+| `.mayThrowWith(code, { retryable })` | A stable error code, and whether clients may retry it |
 | `.mayThrowDetails(code, schema)` | A stable error code and its typed `details` |
 | `ctx.error(status, body)` / `.problemDetails()` | Answer a `.throws()` status, typed by its schema / RFC 9457 errors (app-wide: `http({ problemDetails: true })`) |
 | `.description(text)` | OpenAPI operation description |
@@ -41,7 +41,7 @@ endpoints, DI and plugin lifecycle.
 | `.cors()` / `.rateLimit()` / `.cache()` / `.use(...mw)` | CORS, rate limit, caching; route-only middleware, in order |
 | `.inject(tokens)` | DI injection, resolved on `ctx.deps` |
 | `.subprotocol(token)` | A provider-owned WebSocket wire on a bidirectional stream ([WebSockets](doc/websockets.md)) |
-| `.minimal()` / `.csrfExempt(exempt?)` | Fast lane without the default middleware / CSRF exemption for token-authenticated routes |
+| `.minimal()` / `.csrfExempt(exempt?)` / `.maxBodySize(bytes)` | Fast lane, no default middleware / CSRF exemption for token auth / own body limit |
 | `.handle(handler)` | **Required, last**: the route handler |
 
 ## Canonical example

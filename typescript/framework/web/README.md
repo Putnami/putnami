@@ -322,8 +322,8 @@ export default function ContactPage() {
 import { action } from '@putnami/web';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  await sendEmail(formData.get('email'));
+  const form = await ctx.body<{ email: string }>();
+  await sendEmail(form?.email);
   return { message: 'Email sent!' };
 });
 ```

@@ -1,4 +1,4 @@
-import { HttpException } from '@putnami/runtime';
+import { BadRequestException, HttpException } from '@putnami/runtime';
 import type { DiscoveredRoute } from '../api';
 import { buildHttpContext } from '../http/http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal } from '../http/http-context.type';
@@ -23,19 +23,43 @@ interface RequestBodyOptions {
   readonly enums?: ProtoEnumRegistry;
 }
 
+const messageTooLarge = () =>
+  new HttpException(`Payload Too Large: gRPC message exceeds ${MAX_GRPC_MESSAGE_BYTES} bytes`, 413);
+
 /**
- * Read the raw request body, enforcing the gRPC message-size limit that the
- * direct `ctx.req.arrayBuffer()` reads would otherwise bypass (the `ctx.body()`
- * guard does not cover the binary/compressed paths).
+ * Read the raw request body, bounded by the gRPC message-size limit: a gRPC
+ * route lifts the server's body limit, so this is the bound of every unary
+ * call. A `Content-Length` over it is refused before a byte is read; a body
+ * without one (HTTP/2, chunked) is counted as it streams, and the read stops
+ * one chunk past the limit.
  */
 async function readRequestBytes(ctx: HttpRequestContext): Promise<Uint8Array> {
   const declared = Number(ctx.req.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > MAX_GRPC_MESSAGE_BYTES) {
-    throw new HttpException(`Payload Too Large: gRPC message exceeds ${MAX_GRPC_MESSAGE_BYTES} bytes`, 413);
+    throw messageTooLarge();
   }
-  const buffer = new Uint8Array(await ctx.req.arrayBuffer());
-  if (buffer.length > MAX_GRPC_MESSAGE_BYTES) {
-    throw new HttpException(`Payload Too Large: gRPC message exceeds ${MAX_GRPC_MESSAGE_BYTES} bytes`, 413);
+  const body = ctx.req.body;
+  if (body === null) return new Uint8Array(0);
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    // biome-ignore lint/performance/noAwaitInLoops: body chunks arrive one after another
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_GRPC_MESSAGE_BYTES) {
+      void reader.cancel().catch(() => {});
+      throw messageTooLarge();
+    }
+    chunks.push(value);
+  }
+  if (chunks.length === 1) return chunks[0];
+  const buffer = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.byteLength;
   }
   return buffer;
 }
@@ -105,9 +129,21 @@ export async function parseRequestBody(
       const decompressed = decompressGzip(raw);
       return JSON.parse(new TextDecoder().decode(decompressed));
     }
-    const raw = await ctx.body();
-    if (raw && typeof raw === 'object') {
-      return raw as Record<string, unknown>;
+    // Read through the message bound: the route lifts the server's body
+    // limit, which `ctx.body()` would otherwise apply. As `ctx.body()` did, a
+    // body that is not JSON is no message, and malformed JSON answers 400.
+    const contentType = ctx.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+    if (contentType !== 'application/json') return {};
+    const text = new TextDecoder().decode(await readRequestBytes(ctx));
+    if (text.trim() === '') return {};
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new BadRequestException('Malformed JSON body');
+    }
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, unknown>;
     }
   } catch (error) {
     // Size-limit / decompression-bomb rejections must surface as a gRPC error,

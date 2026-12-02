@@ -46,6 +46,15 @@ export type RouteOptions = {
    */
   minimal?: boolean;
   /**
+   * This route's request body limit in bytes, in place of the server's
+   * `maxBodySizeBytes`: higher for a route that takes larger uploads, lower
+   * for one that takes small ones. `0` lifts the limit on this route, for a
+   * route that bounds its body itself (a gRPC stream bounds each message).
+   * Every read of the body is held to it, `ctx.body()` and `ctx.req`'s own
+   * readers alike.
+   */
+  maxBodySizeBytes?: number;
+  /**
    * When `false`, only the secure response headers middleware is skipped for
    * this route. Other secure defaults such as the origin guard still run.
    */

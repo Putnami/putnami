@@ -165,7 +165,7 @@ The CSRF cookie is `Secure` by default. For plain HTTP local development, opt ou
 2. Safe methods (`GET`, `HEAD`, `OPTIONS`) pass through without validation.
 3. Unsafe methods (`POST`, `PUT`, `DELETE`, `PATCH`) must include the token either in the `X-CSRF-Token` header **or** in a form body field named `_csrf`. The header is checked first; the body field is used as a fallback for plain HTML form submissions.
 4. Mismatched or missing tokens result in `403 Forbidden`.
-5. Form-body token extraction enforces the server's `maxBodySizeBytes` limit (default 1 MiB) before buffering: an oversized form body is rejected with `413 Payload Too Large` — the same guard `ctx.body()` applies. Override per middleware with `csrf: { maxBodySizeBytes }`.
+5. Form-body token extraction enforces the request's body limit before buffering: the route's own `maxBodySizeBytes` (`endpoint().maxBodySize()`), else the server's (default 1 MiB). An oversized form body is rejected with `413 Payload Too Large` — the same bound every read of the body has. Override per middleware with `csrf: { maxBodySizeBytes }`.
 
 ### Client integration
 

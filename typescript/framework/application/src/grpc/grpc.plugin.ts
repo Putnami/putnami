@@ -176,6 +176,11 @@ export class GrpcPlugin implements Plugin {
         // gRPC/Connect calls stay on the fetch path (see servedByFetch).
         httpPlugin.route('POST', grpcPath, servedByFetch(handler), {
           accept: this.config.acceptContentTypes,
+          // A call bounds its body itself and answers its refusal as a gRPC
+          // status: a unary call reads at most MAX_GRPC_MESSAGE_BYTES, a
+          // stream each frame at most its maxFrameBytes. The server's body
+          // limit, which answers HTTP 413, does not apply.
+          maxBodySizeBytes: 0,
         });
         this.rpcCount++;
       }

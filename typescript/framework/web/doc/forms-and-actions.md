@@ -56,11 +56,8 @@ export default function ContactPage() {
 import { action } from '@putnami/web';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-
-  const name = formData.get('name') as string;
-  const email = formData.get('email') as string;
-  const message = formData.get('message') as string;
+  // ctx.body() parses the form (or a JSON body) into a record of its fields.
+  const { name, email, message } = (await ctx.body<{ name: string; email: string; message: string }>()) ?? {};
 
   // Process the form (send email, save to database, etc.)
   await sendContactEmail({ name, email, message });
@@ -72,6 +69,13 @@ export default action(async (ctx) => {
   };
 });
 ```
+
+`ctx.body()` reads an urlencoded or multipart form, or a JSON body, and an
+action declared with `action().body({ ... })` validates it. `ctx.req` stays the
+raw request: its `formData()`, `text()`, `json()`, `arrayBuffer()` and `body`
+stream read the same body under the same bound. Every read is held to the
+server's `maxBodySizeBytes`, 1 MiB by default: a body over it answers 413,
+before the action runs when its `Content-Length` announces it.
 
 ### Displaying Action Results
 
@@ -191,9 +195,9 @@ export interface SignupFailure {
 }
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const email = String(formData.get('email') ?? '');
-  const password = String(formData.get('password') ?? '');
+  const form = await ctx.body<{ email?: string; password?: string }>();
+  const email = String(form?.email ?? '');
+  const password = String(form?.password ?? '');
 
   const errors: SignupFailure['errors'] = {};
   if (!isValidEmail(email)) {
@@ -374,8 +378,7 @@ export default function UploadPage() {
 import { action, invalid } from '@putnami/web';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const file = formData.get('file') as File;
+  const file = (await ctx.body<{ file?: File }>())?.file;
 
   if (!file) {
     return invalid({ error: 'No file provided' }, { status: 400 });
@@ -387,6 +390,10 @@ export default action(async (ctx) => {
   return { path, ok: true, status: 200 };
 });
 ```
+
+The whole upload counts toward the server's `maxBodySizeBytes` (1 MiB by
+default): raise it with `http({ maxBodySizeBytes })` for larger files. An API
+route takes its own limit with `endpoint().maxBodySize(bytes)`.
 
 ### Multi-Step Forms
 
@@ -455,8 +462,7 @@ import { action } from '@putnami/web';
 import { redirect } from '@putnami/application';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const post = await createPost(formData);
+  const post = await createPost(await ctx.body<{ title: string; content: string }>());
 
   // Redirect after successful creation
   return redirect(`/posts/${post.id}`);
@@ -501,10 +507,10 @@ Client-side validation is for UX, server-side validation is for security:
 import { action, invalid } from '@putnami/web';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
+  const form = await ctx.body();
 
   // Server-side validation (required)
-  if (!isValid(formData)) {
+  if (!isValid(form)) {
     return invalid({ errors: {...} });
   }
 
@@ -625,9 +631,9 @@ export interface LoginFailure {
 }
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const email = String(formData.get('email') ?? '');
-  const password = String(formData.get('password') ?? '');
+  const form = await ctx.body<{ email?: string; password?: string }>();
+  const email = String(form?.email ?? '');
+  const password = String(form?.password ?? '');
 
   const user = await authenticateUser(email, password);
 

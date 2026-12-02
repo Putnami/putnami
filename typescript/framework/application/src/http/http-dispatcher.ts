@@ -102,6 +102,11 @@ export class HttpDispatcher {
     } catch (error) {
       return Promise.reject(error);
     }
+    // A body over the request's limit is refused in place of the handler.
+    const refusal = httpContext.__bodyRefusal;
+    if (refusal !== undefined && handlers.length > 0) {
+      return this.handleError(refusal, httpContext).then(flushContext);
+    }
     // One candidate, inside the request's context: no loop and no async frame of its own.
     if (handlers.length === 1 && alreadyInContext) {
       useCandidate(httpContext, handlers[0]);
@@ -123,6 +128,9 @@ export class HttpDispatcher {
     handler: RouteHandler<HttpRequestContext>,
     continuation: RouteContinuation,
   ): CompiledAnswer {
+    // A body over the request's limit is refused in place of the handler.
+    const refusal = httpContext.__bodyRefusal;
+    if (refusal !== undefined) return this.routeError(refusal, httpContext, continuation);
     const parts = endpointAnswerOf(handler as RouteHandler);
     const call = parts === undefined ? handler : (parts.inner as RouteHandler<HttpRequestContext>);
     let result: ReturnType<RouteHandler<HttpRequestContext>>;

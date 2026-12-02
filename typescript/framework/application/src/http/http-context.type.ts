@@ -1,4 +1,4 @@
-import type { Context } from '@putnami/runtime';
+import type { Context, HttpException } from '@putnami/runtime';
 import type { Principal } from '../security/security.types';
 import type { HttpMethod } from './http-method.type';
 import type { HttpResponse } from './http-response';
@@ -106,6 +106,20 @@ export type HttpRequestContextInternal = HttpRequestContext & {
 
   /** Whether the matched route is a first-party `api({ client })` endpoint — see `RouteOptions.firstPartyErrors`. */
   __firstPartyErrors?: boolean;
+
+  /**
+   * The request's body limit in bytes, `0` for none: the server's, or the
+   * matched route's own `maxBodySizeBytes`. `ctx.body()` and the CSRF
+   * form-token read take it.
+   */
+  __maxBodySizeBytes?: number;
+
+  /**
+   * The 413 of a body over the request's limit: its `Content-Length` was over
+   * it, or a read of the body passed it. The dispatcher answers it in place
+   * of the handler. Set by `boundRequestBody`.
+   */
+  __bodyRefusal?: HttpException;
 
   /**
    * The body a route answers for one `HttpException` it threw, in place of its

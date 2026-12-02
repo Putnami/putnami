@@ -238,6 +238,7 @@ export function nativeEndpoints(routes: readonly RegisteredRoute[]): NativeEndpo
           minimal: options?.minimal,
           securityHeaders: options?.securityHeaders,
           firstPartyErrors: options?.firstPartyErrors,
+          maxBodySizeBytes: options?.maxBodySizeBytes,
         },
       });
     }

@@ -172,9 +172,7 @@ import { action } from '@putnami/web';
 import { json } from '@putnami/application';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  const email = formData.get('email') as string;
-  const message = formData.get('message') as string;
+  const { email, message } = (await ctx.body<{ email?: string; message?: string }>()) ?? {};
 
   // Validate and process the form
   if (!email || !message) {

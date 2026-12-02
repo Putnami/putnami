@@ -13,6 +13,7 @@ export interface HandlerResult<T> {
   minimal?: boolean;
   securityHeaders?: false;
   firstPartyErrors?: boolean;
+  maxBodySizeBytes?: number;
 }
 
 type Handler<T> = {
@@ -24,6 +25,7 @@ type Handler<T> = {
   minimal?: boolean;
   securityHeaders?: false;
   firstPartyErrors?: boolean;
+  maxBodySizeBytes?: number;
 };
 
 type Node<T> = {
@@ -220,6 +222,7 @@ export class Router<T = undefined> {
           minimal: option.minimal,
           securityHeaders: option.securityHeaders,
           firstPartyErrors: option.firstPartyErrors,
+          maxBodySizeBytes: option.maxBodySizeBytes,
         });
         break;
       }
@@ -289,6 +292,7 @@ export class Router<T = undefined> {
       minimal: option?.minimal,
       securityHeaders: option?.securityHeaders,
       firstPartyErrors: option?.firstPartyErrors,
+      maxBodySizeBytes: option?.maxBodySizeBytes,
     };
     n.handlers ||= [];
     n.handlers.push(entryHandler);
@@ -383,6 +387,7 @@ export class Router<T = undefined> {
           minimal: m.handler.minimal,
           securityHeaders: m.handler.securityHeaders,
           firstPartyErrors: m.handler.firstPartyErrors,
+          maxBodySizeBytes: m.handler.maxBodySizeBytes,
         },
       ];
     }
@@ -401,6 +406,7 @@ export class Router<T = undefined> {
       minimal: m.handler.minimal,
       securityHeaders: m.handler.securityHeaders,
       firstPartyErrors: m.handler.firstPartyErrors,
+      maxBodySizeBytes: m.handler.maxBodySizeBytes,
     }));
   }
 }
@@ -469,6 +475,7 @@ function matchStaticEntry<T>(entry: StaticEntry<T>, requestAccept: readonly stri
       minimal: handler.minimal,
       securityHeaders: handler.securityHeaders,
       firstPartyErrors: handler.firstPartyErrors,
+      maxBodySizeBytes: handler.maxBodySizeBytes,
     });
   }
   if (results.length > 1) {

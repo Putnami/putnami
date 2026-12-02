@@ -382,11 +382,11 @@ export default loader(async (ctx) => {
 import { action } from '@putnami/web';
 
 export default action(async (ctx) => {
-  const formData = await ctx.req.formData();
-  console.log('Form data:', Object.fromEntries(formData));
+  const form = await ctx.body();
+  console.log('Form data:', form);
 
   try {
-    const result = await processForm(formData);
+    const result = await processForm(form);
     console.log('Action result:', result);
     return { result, ok: true, status: 200 };
   } catch (error) {
