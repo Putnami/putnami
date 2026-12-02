@@ -498,6 +498,22 @@ export function templateCall(conn: unknown, strings: TemplateStringsArray, value
   }
 }
 
+type OnFulfilled = ((value: unknown) => unknown) | null | undefined;
+type OnRejected = ((reason: unknown) => unknown) | null | undefined;
+
+/**
+ * The query whose first `then` runs its dispatch now, and that call's
+ * callbacks: {@link CapturedQuery.runOn} continues its driver query with them
+ * when the dispatch runs it in that call. One slot for the process, since a
+ * dispatch that runs the query at once does so before `then` returns.
+ */
+let offered: CapturedQuery | undefined;
+let offeredFulfilled: OnFulfilled;
+let offeredRejected: OnRejected;
+
+/** Whether runOn continued a query's first `then`, and where that query stands: see {@link CapturedQuery.runOn}. */
+type Fused = 'no' | 'pending' | 'fulfilled' | 'rejected';
+
 /** A query that captures its template and runs, when first awaited or executed, through its client's dispatch. */
 export class CapturedQuery implements SqlQuery {
   #mode: Mode = 'rows';
@@ -505,6 +521,12 @@ export class CapturedQuery implements SqlQuery {
   #cancelled = false;
   #driver: DriverQuery | undefined;
   #promise: Promise<unknown> | undefined;
+  /** Whether runOn continued the first `then` with its callbacks, and the outcome once settled. */
+  #fused: Fused = 'no';
+  /** The value or the reason the query settled with, once {@link #fused} is settled. */
+  #outcome: unknown;
+  /** A later `then` that came while the continued query ran: settled with its outcome. */
+  #waiter: { resolve(value: unknown): void; reject(reason: unknown): void } | undefined;
 
   constructor(
     readonly dispatch: Dispatch,
@@ -564,6 +586,27 @@ export class CapturedQuery implements SqlQuery {
     onfulfilled?: ((value: never) => A | PromiseLike<A>) | null,
     onrejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
   ): Promise<A | B> {
+    if (this.#promise === undefined && this.#fused === 'no' && !this.#cancelled) {
+      // The first then, an await most often: a dispatch that runs the query
+      // now continues its driver query with these callbacks (see runOn).
+      const previous = offered;
+      const previousFulfilled = offeredFulfilled;
+      const previousRejected = offeredRejected;
+      offered = this;
+      offeredFulfilled = onfulfilled as OnFulfilled;
+      offeredRejected = onrejected;
+      let started: Promise<unknown>;
+      try {
+        started = this.dispatch(this);
+      } finally {
+        offered = previous;
+        offeredFulfilled = previousFulfilled;
+        offeredRejected = previousRejected;
+      }
+      if (this.#fused !== 'no') return started as Promise<A | B>;
+      this.#promise = started;
+      return started.then(onfulfilled as (value: unknown) => A | PromiseLike<A>, onrejected);
+    }
     return this.#start().then(onfulfilled as (value: unknown) => A | PromiseLike<A>, onrejected);
   }
 
@@ -581,9 +624,36 @@ export class CapturedQuery implements SqlQuery {
 
   #start(): Promise<unknown> {
     if (!this.#promise) {
-      this.#promise = this.#cancelled ? Promise.reject(queryCancelledError()) : this.dispatch(this);
+      if (this.#fused === 'no') {
+        this.#promise = this.#cancelled ? Promise.reject(queryCancelledError()) : this.dispatch(this);
+      } else if (this.#fused === 'pending') {
+        // runOn continued the first then: a later one waits for its outcome.
+        this.#promise = new Promise((resolve, reject) => {
+          this.#waiter = { resolve, reject };
+        });
+      } else {
+        this.#promise = this.#fused === 'fulfilled' ? Promise.resolve(this.#outcome) : Promise.reject(this.#outcome);
+      }
     }
     return this.#promise;
+  }
+
+  /**
+   * Keeps the outcome of a query runOn continued, settles a later then that
+   * waits for it, and hands it to the first then's callbacks.
+   */
+  #settle(fulfilled: boolean, outcome: unknown, onfulfilled: OnFulfilled, onrejected: OnRejected): unknown {
+    this.#fused = fulfilled ? 'fulfilled' : 'rejected';
+    this.#outcome = outcome;
+    const waiter = this.#waiter;
+    if (waiter !== undefined) {
+      this.#waiter = undefined;
+      if (fulfilled) waiter.resolve(outcome);
+      else waiter.reject(outcome);
+    }
+    if (fulfilled) return onfulfilled ? onfulfilled(outcome) : outcome;
+    if (onrejected) return onrejected(outcome);
+    throw outcome;
   }
 
   /** Build the driver query on `conn` without running it; a nested captured query becomes a fragment built on `conn`. */
@@ -621,6 +691,10 @@ export class CapturedQuery implements SqlQuery {
    * executed synchronously, so a statement the caller executed on `conn`
    * just before runs first. A `member` goes back before the query settles,
    * whatever its outcome; a release that throws settles it with what it threw.
+   *
+   * Run within the first `then` of this query, the driver query continues
+   * with that call's callbacks: the promise that call returns, one promise
+   * and one job fewer than a promise of the result continued by them.
    */
   runOn(conn: DriverSql, debug = false, member?: Releasable): Promise<unknown> {
     if (this.#cancelled) {
@@ -638,23 +712,49 @@ export class CapturedQuery implements SqlQuery {
     const mode = this.#mode;
     const template = this.template;
     const statement = template.kind === 'template' ? template.strings : undefined;
+    const fused = offered === this;
+    const onfulfilled = offeredFulfilled;
+    const onrejected = offeredRejected;
+    if (fused) {
+      offered = undefined;
+      this.#fused = 'pending';
+    }
     // The driver query is a promise: continuing it directly skips the job a
     // Promise.resolve of a thenable adds. The member goes back in the same
     // step that reads the result: no promise of its own.
     return (query as unknown as Promise<unknown>).then(
       (result) => {
-        member?.release();
-        if (mode === 'raw' || mode === 'driver') return result;
-        if (mode !== 'tracked') return clientResult(result, mode === 'rows', statement);
-        if (typeof result === 'object' && result !== null) driverResults.add(result);
-        return result;
+        let value: unknown;
+        try {
+          member?.release();
+          value = queryResult(result, mode, statement);
+        } catch (error) {
+          if (!fused) throw error;
+          return this.#settle(false, error, onfulfilled, onrejected);
+        }
+        return fused ? this.#settle(true, value, onfulfilled, onrejected) : value;
       },
       (error) => {
-        member?.release();
-        throw normalizeError(error);
+        let reason: unknown;
+        try {
+          member?.release();
+          reason = normalizeError(error);
+        } catch (releaseError) {
+          reason = releaseError;
+        }
+        if (!fused) throw reason;
+        return this.#settle(false, reason, onfulfilled, onrejected);
       },
     );
   }
+}
+
+/** A driver result as a query of `mode` settles with it: see {@link CapturedQuery.runOn}. */
+function queryResult(result: unknown, mode: Mode, statement: object | undefined): unknown {
+  if (mode === 'raw' || mode === 'driver') return result;
+  if (mode !== 'tracked') return clientResult(result, mode === 'rows', statement);
+  if (typeof result === 'object' && result !== null) driverResults.add(result);
+  return result;
 }
 
 /** What {@link CapturedQuery.runOn} gives back once its query settled: the pool member it ran on. */

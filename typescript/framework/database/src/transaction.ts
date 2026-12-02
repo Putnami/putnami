@@ -1,5 +1,5 @@
 import { tryContext, useContext, useLogger } from '@putnami/runtime';
-import { throwIfAborted } from './abort';
+import { type AbortContext, throwIfAbortedIn } from './abort';
 import { openClient } from './datasource-registry';
 import { classifyRollbackCause } from './errors';
 import { database } from './factory';
@@ -176,8 +176,10 @@ export function useTxConnection(dbName: string | undefined, mode: 'read' | 'writ
   // client with no frame of its own. A check or a connection source that
   // throws still rejects.
   try {
-    throwIfAborted();
-    const tx = getTxState();
+    // One read of the context for the abort check and the transaction.
+    const context = tryContext<AbortContext & Record<symbol, unknown>>();
+    throwIfAbortedIn(context);
+    const tx = context?.[TX_KEY] as TransactionState | undefined;
     const resolvedDbName = resolveDatasourceName(dbName);
     // Check timeout before active — rollback sets active=false, but we still want to reject operations
     if (tx?.timedOut) {

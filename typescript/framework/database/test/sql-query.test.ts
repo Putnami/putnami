@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SQL } from 'bun';
-import { normalizeError, poolClient } from '../src/postgres/sql-query';
+import { CapturedQuery, normalizeError, poolClient, type Releasable } from '../src/postgres/sql-query';
 
 type DriverResult = unknown[] & { count: number; command: string };
 
@@ -186,6 +186,105 @@ describe('client results', () => {
       [{ taskId: 6 }],
     ]);
     expect(outcomes[3]?.[0] as unknown).toBe(answers[3]?.[0]);
+  });
+});
+
+const SELECT_ONE = Object.freeze(Object.assign(['SELECT 1'], { raw: ['SELECT 1'] })) as unknown as TemplateStringsArray;
+
+/**
+ * A query whose dispatch runs it at once on a driver stand-in, as a
+ * datasource client does with a free member: `answer` makes each driver
+ * query's outcome, and `member` goes back once it settles.
+ */
+function queryRunAtOnce(answer: () => Promise<unknown>, member?: Releasable) {
+  let sent = 0;
+  const conn = () => {
+    sent++;
+    const query = answer() as Promise<unknown> & Record<string, unknown>;
+    for (const mode of ['execute', 'values', 'raw', 'simple']) query[mode] = () => query;
+    query['cancel'] = () => {};
+    return query;
+  };
+  const query = new CapturedQuery((captured) => captured.runOn(conn as unknown as SQL, false, member), {
+    kind: 'template',
+    strings: SELECT_ONE,
+    values: [],
+  });
+  return { query, sent: () => sent };
+}
+
+/** `query` as what awaiting it gives: rows. */
+function rows(query: CapturedQuery): Promise<unknown[]> {
+  return query as unknown as Promise<unknown[]>;
+}
+
+/** What `query` rejects with, through its catch. */
+function reasonOf(query: CapturedQuery): Promise<unknown> {
+  return query.catch((error: unknown) => error) as Promise<unknown>;
+}
+
+describe('awaiting a query run at once', () => {
+  it('settles the first await with the rows and a later await with the same rows, sending the query once', async () => {
+    const { query, sent } = queryRunAtOnce(async () => result([{ task_id: 1 }]));
+    const first = await rows(query);
+    expect(first[0]).toEqual({ taskId: 1 });
+    expect(await rows(query)).toBe(first);
+    expect(sent()).toBe(1);
+  });
+
+  it('settles a then that comes while the query runs with the same rows', async () => {
+    const { query, sent } = queryRunAtOnce(async () => result([{ task_id: 1 }]));
+    const first = query.then((rows) => rows);
+    const second = query.then((rows) => rows);
+    const [a, b] = await Promise.all([first, second]);
+    expect(b).toBe(a);
+    expect(sent()).toBe(1);
+  });
+
+  it('rejects the first await and every later one with the same normalized error', async () => {
+    const failure = Object.assign(new Error('duplicate key'), { code: 'ERR_POSTGRES_SERVER_ERROR', errno: '23505' });
+    const { query } = queryRunAtOnce(() => Promise.reject(failure));
+    const first = query.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    // A catch that comes while the query runs.
+    const waiting = reasonOf(query);
+    expect(await first).toBe(failure);
+    expect((failure as { code: string }).code).toBe('23505');
+    expect(await waiting).toBe(failure);
+    expect(await reasonOf(query)).toBe(failure);
+  });
+
+  it('gives the member back before the first await resumes, and rejects with what a release throws', async () => {
+    const released: string[] = [];
+    const { query } = queryRunAtOnce(async () => result([{ id: 1 }]), { release: () => released.push('released') });
+    await rows(query);
+    expect(released).toEqual(['released']);
+
+    const boom = new Error('release failed');
+    const failing = queryRunAtOnce(async () => result([{ id: 1 }]), {
+      release: () => {
+        throw boom;
+      },
+    }).query;
+    expect(
+      await failing.then(
+        () => undefined,
+        (error: unknown) => error,
+      ),
+    ).toBe(boom);
+    expect(await reasonOf(failing)).toBe(boom);
+  });
+
+  it('rejects only the promise of a then whose callback throws', async () => {
+    const { query } = queryRunAtOnce(async () => result([{ id: 1 }]));
+    const thrown = new Error('callback failed');
+    const first = query.then(() => {
+      throw thrown;
+    });
+    expect(await first.catch((error: unknown) => error)).toBe(thrown);
+    expect((await rows(query))[0]).toEqual({ id: 1 });
   });
 });
 
