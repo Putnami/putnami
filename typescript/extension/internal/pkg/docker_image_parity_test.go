@@ -1,8 +1,11 @@
 package pkg
 
 import (
+	"archive/tar"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,8 +20,9 @@ import (
 const imageParityCorpus = "../../../framework/application/test/fixtures/image-parity.json"
 
 type imageParityLayer struct {
-	Path string `json:"path"`
-	Mode string `json:"mode"`
+	Path  string `json:"path"`
+	Mode  string `json:"mode"`
+	Owner string `json:"owner,omitempty"`
 }
 
 type imageParityCase struct {
@@ -70,6 +74,9 @@ func TestDockerSpecMatchesTheImageCorpus(t *testing.T) {
 				}
 			}
 			stamp := filepath.Join(compileOutput, contentStampFile)
+			if err := writeCacheFolderLayer(compileOutput); err != nil {
+				t.Fatal(err)
+			}
 			spec, err := dockerSpec(corpus.Base, c.Platform, compileOutput, c.Binary, c.ProjectName, stamp, c.Port, c.HasAssets)
 			if err != nil {
 				t.Fatal(err)
@@ -79,6 +86,10 @@ func TestDockerSpecMatchesTheImageCorpus(t *testing.T) {
 			}
 			var layers []imageParityLayer
 			for _, layer := range spec.Layers {
+				if layer.Tarball != "" {
+					layers = append(layers, prebuiltParityLayer(t, layer.Tarball))
+					continue
+				}
 				if len(layer.Files) == 0 {
 					t.Fatal("a layer holds no file")
 				}
@@ -113,5 +124,32 @@ func TestDockerSpecMatchesTheImageCorpus(t *testing.T) {
 				t.Errorf("the corpus case contradicts itself: entrypoint %s, port %d", c.Expect.Entrypoint[0], c.Port)
 			}
 		})
+	}
+}
+
+// prebuiltParityLayer describes a prebuilt layer of one empty directory: its
+// image path, its mode and its owner.
+func prebuiltParityLayer(t *testing.T, tarball string) imageParityLayer {
+	t.Helper()
+	file, err := os.Open(tarball)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	reader := tar.NewReader(file)
+	header, err := reader.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if header.Typeflag != tar.TypeDir {
+		t.Fatalf("prebuilt layer entry %s is not a directory", header.Name)
+	}
+	if _, err := reader.Next(); !errors.Is(err, io.EOF) {
+		t.Fatalf("prebuilt layer %s holds more than one entry", tarball)
+	}
+	return imageParityLayer{
+		Path:  "/" + header.Name,
+		Mode:  fmt.Sprintf("%04o", header.Mode),
+		Owner: fmt.Sprintf("%d:%d", header.Uid, header.Gid),
 	}
 }

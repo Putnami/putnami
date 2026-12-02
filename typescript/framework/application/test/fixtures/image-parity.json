@@ -1,5 +1,5 @@
 {
-  "description": "The distroless image of a compiled executable, which `putnami package --docker` assembles from Go (typescript/extension/internal/pkg/docker_image_parity_test.go) and the Dockerfile putnami-build stages describes (test/build/image.test.ts): both must describe this image. base is the pinned base image. Per case: projectName names the executable in the image, binary its file in the build context, port and platform the image's, hasAssets whether .gen/public ships. expect.layers lists each layer's image path and file mode in order; a path ending in / is a directory whose files all take that mode.",
+  "description": "The distroless image of a compiled executable, which `putnami package --docker` assembles from Go (typescript/extension/internal/pkg/docker_image_parity_test.go) and the Dockerfile putnami-build stages describes (test/build/image.test.ts): both must describe this image. base is the pinned base image. Per case: projectName names the executable in the image, binary its file in the build context, port and platform the image's, hasAssets whether .gen/public ships. expect.layers lists each layer's image path and file mode in order; a path ending in / is a directory whose files all take that mode. A layer with an owner is an empty directory that the uid:gid owner owns, with that mode: the folder the image's user writes the disk cache in.",
   "base": "gcr.io/distroless/cc-debian12:nonroot@sha256:b0ae8e989418b458e0f25489bc3be523718938a2b70864cc0f6a00af1ddbd985",
   "cases": [
     {
@@ -13,6 +13,7 @@
         "layers": [
           { "path": "/app/@example/03-web", "mode": "0755" },
           { "path": "/app/.gen/public/", "mode": "0644" },
+          { "path": "/app/.putnami/", "mode": "0755", "owner": "65532:65532" },
           { "path": "/app/.gen/version.json", "mode": "0644" }
         ],
         "env": ["NODE_ENV=production", "PORT=3903", "PWD=/app"],
@@ -29,7 +30,11 @@
       "platform": "linux/arm64",
       "hasAssets": false,
       "expect": {
-        "layers": [{ "path": "/app/api", "mode": "0755" }, { "path": "/app/.gen/version.json", "mode": "0644" }],
+        "layers": [
+          { "path": "/app/api", "mode": "0755" },
+          { "path": "/app/.putnami/", "mode": "0755", "owner": "65532:65532" },
+          { "path": "/app/.gen/version.json", "mode": "0644" }
+        ],
         "env": ["NODE_ENV=production", "PORT=3000", "PWD=/app"],
         "entrypoint": ["/app/api"],
         "workingDir": "/app",

@@ -198,6 +198,8 @@ This ensures:
 - Safe rollbacks (each version has its own cache)
 - No stale data from previous builds
 
+In the image that `putnami package --docker` builds, the cache folder is `/app/.putnami/cache/{contentHash}/{cacheName}/`. The image gives its user, `65532`, the folder `/app/.putnami`. To keep the cache across containers, mount a volume at `/app/.putnami` that user `65532` can write.
+
 Old cache versions are automatically evicted (keeping the last 5).
 
 ### Custom storage

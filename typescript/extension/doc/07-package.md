@@ -356,6 +356,7 @@ inputs produce an identical digest on any machine:
 FROM gcr.io/distroless/cc-debian12@sha256:<pinned>
 COPY <binary> /app/<binary>         # mode 0755
 COPY .gen /app/.gen                 # Only if .gen/public/ exists
+COPY --chown=65532:65532 <empty folder> /app/.putnami   # mode 0755
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=<port>
@@ -364,6 +365,13 @@ EXPOSE <port>
 ENTRYPOINT ["/app/<binary>"]
 COPY putnami-buildinfo.json /app/.gen/version.json
 ```
+
+The image keeps the user of its base: `65532`, the user of the distroless
+`:nonroot` bases. That user cannot write `/app`. The image gives it the folder
+`/app/.putnami`, where the disk cache of `@putnami/application` writes
+`.putnami/cache`. The folder is one prebuilt layer with the same bytes in every
+image. A base given with `--docker-base-image` that runs as another user gets
+the same folder, owned by `65532`.
 
 The base is pinned by digest because a moving tag would make the digest
 depend on when the base was resolved; base CVE updates arrive as explicit,
@@ -407,6 +415,7 @@ FROM gcr.io/distroless/nodejs<major>-debian12@sha256:<pinned>
 COPY <production dependencies> /app/node_modules/
 COPY <node bundle> /app/            # src/main.js, its map, package.json
 COPY .gen /app/.gen                 # Only if .gen/public/ exists
+COPY --chown=65532:65532 <empty folder> /app/.putnami   # mode 0755
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=<port>

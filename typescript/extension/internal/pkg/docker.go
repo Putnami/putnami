@@ -1,6 +1,8 @@
 package pkg
 
 import (
+	"archive/tar"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,6 +86,9 @@ func PackageDocker(workspaceRoot, projectName, projectPath string, params Docker
 	publishVersion := resolveDockerVersion(wsVersion, versionInfo)
 
 	stampPath := filepath.Join(compileOutput, contentStampFile)
+	if err := writeCacheFolderLayer(compileOutput); err != nil {
+		return nil, err
+	}
 	var spec oci.Spec
 	if node {
 		baseRef := params.BaseImage
@@ -209,10 +214,11 @@ const stampImagePath = "/app/.gen/version.json"
 const contentStampPlanIdentity = "putnami/typescript/content-stamp/v1"
 
 // dockerSpec describes the COPY-only TS service image: the bun-compiled
-// binary, the staged .gen assets, and the content stamp — with nothing
-// git-derived anywhere. The release id is injected as environment at deploy
-// time and getBuildInfo() overlays it on the stamp. User and base env are
-// inherited from the distroless :nonroot base.
+// binary, the staged .gen assets, the cache folder, and the content stamp —
+// with nothing git-derived anywhere. The release id is injected as
+// environment at deploy time and getBuildInfo() overlays it on the stamp.
+// User and base env are inherited from the distroless :nonroot base. The
+// caller stages the cache folder layer in the compile output first.
 func dockerSpec(baseRef, platform, compileOutput, binaryName, appName, stampPath string, port int, hasAssets bool) (oci.Spec, error) {
 	if port <= 0 {
 		port = DefaultImagePort
@@ -227,7 +233,10 @@ func dockerSpec(baseRef, platform, compileOutput, binaryName, appName, stampPath
 		}
 		layers = append(layers, oci.Layer{Files: assets})
 	}
-	layers = append(layers, oci.Layer{Files: []oci.File{{Source: stampPath, Path: stampImagePath, Mode: 0o644}}})
+	layers = append(layers,
+		oci.Layer{Tarball: filepath.Join(compileOutput, cacheFolderLayerFile)},
+		oci.Layer{Files: []oci.File{{Source: stampPath, Path: stampImagePath, Mode: 0o644}}},
+	)
 
 	return oci.Spec{
 		BaseRef:  baseRef,
@@ -462,6 +471,45 @@ func resolveDockerVersion(wsVersion string, versionInfo *git.VersionInfo) string
 // contentStampFile is the staging name of the build-info stamp inside the
 // compile output.
 const contentStampFile = "putnami-buildinfo.json"
+
+// imageUserID is the user and the group of the distroless :nonroot bases.
+// The image keeps the base user, so its process runs as this user.
+const imageUserID = 65532
+
+// cacheFolderImagePath is the folder the image gives its user. The disk cache
+// of @putnami/application writes .putnami/cache under the working folder
+// /app, and the process user cannot create a folder in /app.
+const cacheFolderImagePath = "/app/.putnami"
+
+// cacheFolderLayerFile is the staging name of the cache folder layer inside
+// the compile output.
+const cacheFolderLayerFile = "putnami-cache-folder.tar"
+
+// writeCacheFolderLayer stages the layer of the cache folder in dir, as
+// cacheFolderLayerFile. The layer holds one directory, owned by the image
+// user, with the fixed time of every layer, so its bytes are the same for
+// every image.
+func writeCacheFolderLayer(dir string) error {
+	var buffer bytes.Buffer
+	writer := tar.NewWriter(&buffer)
+	if err := writer.WriteHeader(&tar.Header{
+		Typeflag: tar.TypeDir,
+		Name:     strings.TrimPrefix(cacheFolderImagePath, "/") + "/",
+		Mode:     0o755,
+		Uid:      imageUserID,
+		Gid:      imageUserID,
+		ModTime:  time.Unix(0, 0).UTC(),
+	}); err != nil {
+		return fmt.Errorf("writing the cache folder layer: %w", err)
+	}
+	if err := writer.Close(); err != nil {
+		return fmt.Errorf("writing the cache folder layer: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, cacheFolderLayerFile), buffer.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("staging the cache folder layer: %w", err)
+	}
+	return nil
+}
 
 // contentStamp is the build-info subset baked into the image. It carries no
 // git-derived bytes — no version, revision, or branch — so identical content

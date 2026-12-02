@@ -302,7 +302,7 @@ func nodeBundleFiles(compileOutput string) ([]oci.File, error) {
 			}
 			return nil
 		}
-		if rel == contentStampFile {
+		if rel == contentStampFile || rel == cacheFolderLayerFile {
 			return nil
 		}
 		files = append(files, oci.File{Source: source, Path: path.Join("/app", rel), Mode: 0o644})
@@ -312,8 +312,8 @@ func nodeBundleFiles(compileOutput string) ([]oci.File, error) {
 }
 
 // nodeDockerSpec describes the image of a workload on the node runtime: the
-// production dependencies, the Node bundle, the staged .gen assets and the
-// content stamp on a distroless Node base, started with node
+// production dependencies, the Node bundle, the staged .gen assets, the cache
+// folder and the content stamp on a distroless Node base, started with node
 // --enable-source-maps on the bundle.
 func nodeDockerSpec(baseRef, platform, projectDir, compileOutput, stampPath string, port int, hasAssets bool) (oci.Spec, error) {
 	if port <= 0 {
@@ -351,7 +351,10 @@ func nodeDockerSpec(baseRef, platform, projectDir, compileOutput, stampPath stri
 		}
 		layers = append(layers, oci.Layer{Files: assets})
 	}
-	layers = append(layers, oci.Layer{Files: []oci.File{{Source: stampPath, Path: stampImagePath, Mode: 0o644}}})
+	layers = append(layers,
+		oci.Layer{Tarball: filepath.Join(compileOutput, cacheFolderLayerFile)},
+		oci.Layer{Files: []oci.File{{Source: stampPath, Path: stampImagePath, Mode: 0o644}}},
+	)
 
 	return oci.Spec{
 		BaseRef:  baseRef,
