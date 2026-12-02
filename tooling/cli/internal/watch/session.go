@@ -95,6 +95,8 @@ func NewSession(cfg SessionConfig) *Session {
 		Roots:    watchRoots,
 		Debounce: DefaultDebounce,
 		Ignored:  gitIgnored(ws.Root),
+
+		OutputDirIgnored: gitIgnoredDir(ws.Root),
 	})
 
 	watchRend := NewWatchRenderer(cfg.Renderer, os.Stderr, cfg.ServeMode)
@@ -132,6 +134,22 @@ func gitIgnored(root string) func(paths []string) map[string]bool {
 			}
 		}
 		return ignored
+	}
+}
+
+// gitIgnoredDir answers the watcher's OutputDirIgnored question with `git
+// check-ignore` run in root: a dist directory Git ignores holds build output,
+// while a build directory Git tracks, such as a Go internal/build package,
+// holds sources. When Git cannot answer, the answer is unknown and the
+// watcher skips the directory, as it did before.
+func gitIgnoredDir(root string) func(path string) (bool, bool) {
+	return func(path string) (bool, bool) {
+		rel := filepath.ToSlash(path)
+		answer, err := runnersource.IgnoredPaths(context.Background(), root, []string{rel})
+		if err != nil {
+			return false, false
+		}
+		return answer[rel], true
 	}
 }
 

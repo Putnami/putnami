@@ -155,6 +155,20 @@
             "a-restart-says-why-first-and-to-reload-once-ready"
           ]
         }
+      },
+      {
+        "id": "a-source-directory-named-build-is-watched",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-tracked-build-directory-is-watched-and-an-ignored-dist-is-not",
+            "an-output-directory-git-cannot-tell-about-is-skipped"
+          ]
+        }
       }
     ]
   }

@@ -341,6 +341,7 @@
     "cli/supervised-serve-run#a-lost-supervisor-stops-the-run",
     "cli/supervised-serve-run#a-manifest-env-conflict-is-refused",
     "cli/supervised-serve-run#a-serve-step-names-its-process-group",
+    "cli/supervised-serve-run#a-source-directory-named-build-is-watched",
     "cli/supervised-serve-run#a-supervised-serve-run-splits-its-output",
     "cli/supervised-serve-run#an-ephemeral-port-waits-on-the-announced-port",
     "cli/supervised-serve-run#ready-claims-are-never-elided",

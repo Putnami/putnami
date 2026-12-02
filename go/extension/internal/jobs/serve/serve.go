@@ -11,9 +11,12 @@
 package serve
 
 import (
+	"bufio"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -29,6 +32,8 @@ import (
 
 	"go.putnami.dev/go/extension/internal/platform"
 	"go.putnami.dev/go/extension/internal/toolchain"
+	protocolcli "go.putnami.dev/protocol/cli"
+	runtimeproto "go.putnami.dev/protocol/runtime"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
 	"go.putnami.dev/sdk/extension/procstat"
@@ -151,7 +156,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	exitCode := 0
 	if !isProd && watch {
 		emit.Log("debug", "Watch mode enabled")
-		exitCode = runWithWatch(cmdArgs, ctx.Project.FullPath, runEnv, emit)
+		exitCode = runWithWatch(cmdArgs, ctx.Project.FullPath, runEnv, emit, protocolcli.ServeRestartedByWatch())
 	} else {
 		exitCode = runCommand(cmdArgs, ctx.Project.FullPath, runEnv, emit)
 	}
@@ -253,12 +258,25 @@ func runCommand(cmdArgs []string, dir string, env []string, emit *jsonl.Emitter)
 	return 0
 }
 
-func runWithWatch(cmdArgs []string, projectPath string, env []string, emit *jsonl.Emitter) int {
+// runWithWatch runs cmdArgs as one process tree, restarts the tree after a
+// change to the project's files, and stops it when this process is asked to
+// stop.
+//
+// With handOffOnReady, the CLI's watch loop runs this serve
+// (protocolcli.ServeRestartsEnv): the loop restarts the serve after every
+// change, but it watches files only once the program announces readiness. So
+// the serve watches files until the program it started announces readiness,
+// and then stops watching: a watcher of its own would restart the program a
+// second time after the same change. A program that announces no readiness
+// keeps this watcher, the only one that restarts it.
+func runWithWatch(cmdArgs []string, projectPath string, env []string, emit *jsonl.Emitter, handOffOnReady bool) int {
 	snapshot := computeWatchSnapshot(projectPath)
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(sigChan)
 
+	handedOff := false
 	for {
 		// Watch mode is dev-only, so env is always the workspace-resolved
 		// environment (GOWORK re-pointed at the governing go.work).
@@ -269,6 +287,13 @@ func runWithWatch(cmdArgs []string, projectPath string, env []string, emit *json
 
 		restart := false
 		ticker := time.NewTicker(time.Second)
+		// A nil channel never delivers: once the restarts are handed off, the
+		// loop below waits only for a stop request or the program's exit.
+		changes := ticker.C
+		var ready <-chan struct{}
+		if handOffOnReady {
+			ready = server.ready
+		}
 
 	loop:
 		for {
@@ -285,7 +310,11 @@ func runWithWatch(cmdArgs []string, projectPath string, env []string, emit *json
 					return 1
 				}
 				break loop
-			case <-ticker.C:
+			case <-ready:
+				handedOff = true
+				changes, ready = nil, nil
+				ticker.Stop()
+			case <-changes:
 				current := computeWatchSnapshot(projectPath)
 				if current != snapshot {
 					snapshot = current
@@ -297,7 +326,7 @@ func runWithWatch(cmdArgs []string, projectPath string, env []string, emit *json
 		}
 
 		ticker.Stop()
-		if !restart {
+		if !restart || handedOff {
 			return 0
 		}
 	}
@@ -312,6 +341,8 @@ type watchedServer struct {
 	// done delivers the wait error of `go run` once every process holding
 	// its output pipes has exited; the tree is closed by then.
 	done chan error
+	// ready is closed once the program announced readiness on its output.
+	ready chan struct{}
 }
 
 // startWatchedServer starts cmdArgs in dir with env as the root of a new
@@ -336,10 +367,14 @@ func startWatchedServer(cmdArgs []string, dir string, env []string, emit *jsonl.
 	}
 	procstat.Started(procstat.Classify(cmd.Path), cmd.Args)
 
+	ready := make(chan struct{})
+	var readyOnce sync.Once
+	announced := func() { readyOnce.Do(func() { close(ready) }) }
+
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go jsonl.ForwardPipe(emit, stdoutPipe, "info", &wg)
-	go jsonl.ForwardPipe(emit, stderrPipe, "warn", &wg)
+	go forwardServerOutput(emit, stdoutPipe, "info", &wg, announced)
+	go forwardServerOutput(emit, stderrPipe, "warn", &wg, announced)
 
 	done := make(chan error, 1)
 	go func() {
@@ -348,7 +383,43 @@ func startWatchedServer(cmdArgs []string, dir string, env []string, emit *jsonl.
 		_ = tree.Close()
 		done <- err
 	}()
-	return &watchedServer{tree: tree, done: done}, nil
+	return &watchedServer{tree: tree, done: done, ready: ready}, nil
+}
+
+// forwardServerOutput is jsonl.ForwardPipe that also calls announced for each
+// line that carries the readiness marker, the line the forwarder turns into the
+// `ready` event that arms the CLI's watch loop.
+func forwardServerOutput(emit *jsonl.Emitter, pipe io.Reader, fallbackLevel string, wg *sync.WaitGroup, announced func()) {
+	defer wg.Done()
+	scanner := bufio.NewScanner(pipe)
+	for scanner.Scan() {
+		line := scanner.Text()
+		jsonl.ForwardLine(emit, line, fallbackLevel)
+		if announcesReadiness(line) {
+			announced()
+		}
+	}
+}
+
+// announcesReadiness reports whether line is a structured log record that
+// carries a valid readiness marker, the record jsonl.ForwardLine turns into a
+// `ready` event.
+func announcesReadiness(line string) bool {
+	if !strings.HasPrefix(line, "{") {
+		return false
+	}
+	var record map[string]any
+	if err := json.Unmarshal([]byte(line), &record); err != nil {
+		return false
+	}
+	if _, ok := record["severity"].(string); !ok {
+		return false
+	}
+	if _, ok := record["message"].(string); !ok {
+		return false
+	}
+	_, ok := runtimeproto.ReadyMarkerFromLogRecord(record)
+	return ok
 }
 
 // stop asks every process of the tree to exit, kills the tree when it still

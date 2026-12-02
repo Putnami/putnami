@@ -109,6 +109,7 @@ Development mode uses `go run <entrypoint>` to compile-and-run the application i
 - Ignores `vendor/`, `.git/`, `node_modules/`, `.putnami/`, `dist/`, `bin/`
 - Uses a content-hash snapshot (SHA256 of `path + mtime`) to detect changes
 - 500 ms debounce after the last change before restarting
+- Under `putnami serve`, the CLI's watch loop restarts the serve after each change and hands it `PUTNAMI_SERVE_RESTARTS=watch`. The loop watches files only once the program announces readiness, as `go.putnami.dev/app` and `go.putnami.dev/http` do when they listen; serve watches until then, and stops watching once the program is ready, so one change restarts the server once. A ready program then restarts only on the files the loop watches: a change to a Git-ignored file restarts it no more. A program that announces no readiness, such as a plain `net/http` server, keeps this watcher; served beside a project that has announced readiness, it can then restart twice after one change
 
 **Signal handling:**
 - `SIGINT`/`SIGTERM` gracefully stop the running process. On Windows the stop request is the console's `CTRL_BREAK_EVENT` or Ctrl+C

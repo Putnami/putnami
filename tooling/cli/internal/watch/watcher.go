@@ -11,6 +11,7 @@ package watch
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,11 +32,15 @@ var DefaultIgnorePatterns = []string{
 	".git",
 	"node_modules",
 	".putnami",
-	"dist",
-	"build",
 	"__pycache__",
 	".venv",
 }
+
+// OutputDirNames are directory names a build commonly writes its output to.
+// A source package can bear one of them too, such as a Go internal/build
+// package, so the watcher skips such a directory only when Git ignores it, or
+// when Git cannot answer (WatcherConfig.OutputDirIgnored).
+var OutputDirNames = []string{"dist", "build"}
 
 // FileEvent represents a detected file change.
 type FileEvent struct {
@@ -53,6 +58,11 @@ type WatcherConfig struct {
 	// drop: a log or a browser snapshot Git ignores is not a source edit
 	// (NewSession binds it to gitIgnored). Nil drops nothing.
 	Ignored func(paths []string) map[string]bool
+	// OutputDirIgnored reports whether Git ignores a directory named in
+	// OutputDirNames, by its path relative to its root, and whether Git
+	// answered. The watcher walks the directory only on an answer that it is
+	// not ignored; nil, or no answer, skips it. NewSession binds it to Git.
+	OutputDirIgnored func(path string) (ignored, answered bool)
 	// Debounce is the window to coalesce changes.
 	Debounce time.Duration
 	// PollInterval is how often to check for changes.
@@ -65,7 +75,10 @@ type WatcherConfig struct {
 type Watcher struct {
 	cfg      WatcherConfig
 	snapshot map[string]time.Time // path → modTime
-	mu       sync.Mutex
+	// skippedOutputDirs caches, by absolute path, whether a directory named in
+	// OutputDirNames is skipped, so Git is asked once per directory.
+	skippedOutputDirs map[string]bool
+	mu                sync.Mutex
 }
 
 // NewWatcher creates a file watcher with the given config.
@@ -81,8 +94,9 @@ func NewWatcher(cfg WatcherConfig) *Watcher {
 		cfg.PollInterval = DefaultPollInterval
 	}
 	return &Watcher{
-		cfg:      cfg,
-		snapshot: make(map[string]time.Time),
+		cfg:               cfg,
+		snapshot:          make(map[string]time.Time),
+		skippedOutputDirs: make(map[string]bool),
 	}
 }
 
@@ -170,7 +184,7 @@ func (w *Watcher) detectChanges() []string {
 				return nil
 			}
 			if info.IsDir() {
-				if w.shouldIgnore(info.Name()) {
+				if w.skipDir(path, info.Name()) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -231,7 +245,7 @@ func (w *Watcher) walkRoot(root string) error {
 			return nil // skip inaccessible paths
 		}
 		if info.IsDir() {
-			if w.shouldIgnore(info.Name()) {
+			if w.skipDir(path, info.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -239,6 +253,29 @@ func (w *Watcher) walkRoot(root string) error {
 		w.snapshot[path] = info.ModTime()
 		return nil
 	})
+}
+
+// skipDir reports whether the walk skips the directory at path: its name
+// matches an ignore pattern, or it is an output directory (OutputDirNames)
+// that Git ignores or that Git cannot tell about. Callers hold w.mu.
+func (w *Watcher) skipDir(path, name string) bool {
+	if w.shouldIgnore(name) {
+		return true
+	}
+	if !slices.Contains(OutputDirNames, name) {
+		return false
+	}
+	if skip, known := w.skippedOutputDirs[path]; known {
+		return skip
+	}
+	skip := true
+	if w.cfg.OutputDirIgnored != nil {
+		if ignored, answered := w.cfg.OutputDirIgnored(w.relativePath(path)); answered {
+			skip = ignored
+		}
+	}
+	w.skippedOutputDirs[path] = skip
+	return skip
 }
 
 // shouldIgnore returns true if the directory name matches an ignore pattern.

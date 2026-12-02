@@ -10,6 +10,7 @@
     "go/deps-edit#deps-tidy-resolves-as-the-workspace-does",
     "go/deps-edit#prune-names-the-module-the-target-declares",
     "go/go-project-toolchain#a-check-run-writes-no-source",
+    "go/go-project-toolchain#a-serve-the-watch-loop-restarts-runs-no-watcher",
     "go/go-project-toolchain#a-test-run-keys-on-the-identity-of-its-test-binaries",
     "go/go-project-toolchain#api-compatibility-marker",
     "go/go-project-toolchain#api-verdict-names-no-commit",

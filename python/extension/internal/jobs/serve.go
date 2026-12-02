@@ -1,16 +1,22 @@
 package jobs
 
 import (
+	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	protocolcli "go.putnami.dev/protocol/cli"
+	runtimeproto "go.putnami.dev/protocol/runtime"
 	"go.putnami.dev/python/extension/internal/toolchain"
 	"go.putnami.dev/python/extension/internal/workspace"
 	"go.putnami.dev/sdk/extension/cli"
@@ -71,35 +77,60 @@ func Serve(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[s
 		return "FAILED", nil, nil
 	}
 
-	// Watch mode
+	return watchServer(emit, cmdArgs, projectRoot, env, sigChan, protocolcli.ServeRestartedByWatch()), nil, nil
+}
+
+// watchServer runs the server, restarts it after a change to the project's
+// .py and .toml files, stops it on a signal from sigChan, and ends the serve
+// phase with the status it returns.
+//
+// With handOffOnReady, the CLI's watch loop runs this serve
+// (protocolcli.ServeRestartsEnv): the loop restarts the serve after every
+// change, but it watches files only once the server announces readiness. So
+// the serve watches files until the server it started announces readiness,
+// and then stops watching: a watcher of its own would restart the server a
+// second time after the same change. A server that announces no readiness
+// keeps this watcher, the only one that restarts it.
+func watchServer(emit *jsonl.Emitter, cmdArgs []string, projectRoot string, env []string, sigChan <-chan os.Signal, handOffOnReady bool) string {
 	snapshot, _ := workspace.FileSnapshot(projectRoot)
 	proc, err := spawnServer(emit, cmdArgs, projectRoot, env)
 	if err != nil {
 		emit.PhaseEnd("serve", "failed")
 		emit.Diagnostic("error", fmt.Sprintf("Failed to start server: %v", err), "", 0)
-		return "FAILED", nil, nil
+		return "FAILED"
 	}
 
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
+	// A nil channel never delivers: once the restarts are handed off, the loop
+	// waits only for a signal or the server's exit.
+	changes := ticker.C
+	var ready <-chan struct{}
+	if handOffOnReady {
+		ready = proc.ready
+	}
 
 	for {
 		select {
 		case <-sigChan:
 			stopProcess(proc, proctree.Relay)
 			emit.PhaseEnd("serve", "success")
-			return "OK", nil, nil
+			return "OK"
 
 		case <-proc.done:
 			// Process exited on its own; waitErr is set before done closes.
 			if proc.waitErr == nil {
 				emit.PhaseEnd("serve", "success")
-				return "OK", nil, nil
+				return "OK"
 			}
 			emit.PhaseEnd("serve", "failed")
-			return "FAILED", nil, nil
+			return "FAILED"
 
-		case <-ticker.C:
+		case <-ready:
+			changes, ready = nil, nil
+			ticker.Stop()
+
+		case <-changes:
 			// Check for file changes
 			current, _ := workspace.FileSnapshot(projectRoot)
 			if snapshotsEqual(snapshot, current) {
@@ -114,7 +145,7 @@ func Serve(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[s
 			select {
 			case <-sigChan:
 				emit.PhaseEnd("serve", "success")
-				return "OK", nil, nil
+				return "OK"
 			default:
 			}
 
@@ -122,7 +153,10 @@ func Serve(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[s
 			if err != nil {
 				emit.PhaseEnd("serve", "failed")
 				emit.Diagnostic("error", fmt.Sprintf("Failed to restart server: %v", err), "", 0)
-				return "FAILED", nil, nil
+				return "FAILED"
+			}
+			if handOffOnReady {
+				ready = proc.ready
 			}
 		}
 	}
@@ -142,6 +176,8 @@ type serverProcess struct {
 	tree    *proctree.Tree
 	done    chan struct{}
 	waitErr error
+	// ready is closed once the server announced readiness on its output.
+	ready chan struct{}
 }
 
 func (p *serverProcess) wait() {
@@ -183,12 +219,15 @@ func spawnServerOn(goos string, emit *jsonl.Emitter, cmdArgs []string, cwd strin
 		return nil, fmt.Errorf("start server: %w", err)
 	}
 
+	proc := &serverProcess{cmd: cmd, tree: tree, done: make(chan struct{}), ready: make(chan struct{})}
+	var readyOnce sync.Once
+	announced := func() { readyOnce.Do(func() { close(proc.ready) }) }
+
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go jsonl.ForwardPipe(emit, stdoutPipe, "info", &wg)
-	go jsonl.ForwardPipe(emit, stderrPipe, "warn", &wg)
+	go forwardServerOutput(emit, stdoutPipe, "info", &wg, announced)
+	go forwardServerOutput(emit, stderrPipe, "warn", &wg, announced)
 
-	proc := &serverProcess{cmd: cmd, tree: tree, done: make(chan struct{})}
 	go func() {
 		wg.Wait()
 		proc.waitErr = procstat.Wait(cmd)
@@ -287,6 +326,42 @@ func awaitStop(proc *serverProcess, ask func(*os.Process) error) {
 // It is not used on Windows, where the server roots a tree and
 // stopProcessWithin asks the tree instead.
 func terminateServer(process *os.Process) error { return process.Signal(syscall.SIGTERM) }
+
+// forwardServerOutput is jsonl.ForwardPipe that also calls announced for each
+// line that carries the readiness marker, the line the forwarder turns into the
+// `ready` event that arms the CLI's watch loop.
+func forwardServerOutput(emit *jsonl.Emitter, pipe io.Reader, fallbackLevel string, wg *sync.WaitGroup, announced func()) {
+	defer wg.Done()
+	scanner := bufio.NewScanner(pipe)
+	for scanner.Scan() {
+		line := scanner.Text()
+		jsonl.ForwardLine(emit, line, fallbackLevel)
+		if announcesReadiness(line) {
+			announced()
+		}
+	}
+}
+
+// announcesReadiness reports whether line is a structured log record that
+// carries a valid readiness marker, the record jsonl.ForwardLine turns into a
+// `ready` event.
+func announcesReadiness(line string) bool {
+	if !strings.HasPrefix(line, "{") {
+		return false
+	}
+	var record map[string]any
+	if err := json.Unmarshal([]byte(line), &record); err != nil {
+		return false
+	}
+	if _, ok := record["severity"].(string); !ok {
+		return false
+	}
+	if _, ok := record["message"].(string); !ok {
+		return false
+	}
+	_, ok := runtimeproto.ReadyMarkerFromLogRecord(record)
+	return ok
+}
 
 func snapshotsEqual(a, b map[string]int64) bool {
 	if len(a) != len(b) {

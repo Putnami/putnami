@@ -478,6 +478,15 @@
         "A test run keys on the trimmed content IDs of its test binaries' link closures, listed with the compile flags of the run, and on what its project's own steps wrote, not on the keys of those steps: a dependency edit that compiles to the same bytes leaves the test's key unchanged.",
         "A closure that does not compile leaves the identity unresolved, and the test then runs under a key no other run shares."
       ]
+    },
+    {
+      "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
+      "text": [
+        "Under the CLI's watch loop (PUTNAMI_SERVE_RESTARTS=watch), a development serve watches files until the program announces readiness, which arms the loop's watcher, then leaves restarts to the loop.",
+        "One change restarts the server once when the loop's serves have all announced readiness or none does; a program that announces none keeps the serve's watcher.",
+        "A ready program then restarts only on files the loop watches, not Git-ignored ones.",
+        "Outside the loop the watch flag decides."
+      ]
     }
   ],
   "decisions": [

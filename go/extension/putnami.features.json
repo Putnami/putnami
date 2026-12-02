@@ -1155,6 +1155,21 @@
               "the-identity-names-what-the-binaries-compile-to"
             ]
           }
+        },
+        {
+          "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-serve-hands-restarts-to-the-watch-loop-once-the-server-is-ready",
+              "an-edit-after-readiness-under-the-watch-loop-starts-no-second-server",
+              "a-server-that-announces-no-readiness-still-restarts-under-the-watch-loop"
+            ]
+          }
         }
       ]
     },

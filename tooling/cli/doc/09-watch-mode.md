@@ -27,10 +27,10 @@ The watcher polls the workspace for file system changes using a configurable int
 - `.git/`
 - `node_modules/`
 - `.putnami/`
-- `dist/`
-- `build/`
 - `__pycache__/`
 - `.venv/`
+
+A `dist/` or `build/` directory is skipped when Git ignores it, or outside a Git repository: it holds build output. A tracked one, such as a Go `internal/build` package, holds sources and is watched.
 
 A change to a path Git ignores (through `.gitignore`, `.git/info/exclude` or the global excludes file) is dropped as well, so a log or a browser snapshot written into `.context/`, `log/` or `.playwright-mcp/` re-runs nothing. A dotenv file, any file whose name starts with `.env`, still counts wherever it is: `.env` and `conf/.env.local.yaml` are ignored because they hold local values, and a runtime or a config task reads them. A tracked file always counts, and outside a Git repository every change counts.
 
@@ -70,10 +70,20 @@ The watch loop restarts the server after every change. Its serve step, and no
 other step, runs with `PUTNAMI_SERVE_RESTARTS=watch` in its process
 environment, which tells the extension to start the server without a file
 watcher of its own. The TypeScript extension reads it and starts Bun without
-`--watch`; an extension that does not read it keeps its own watcher. A second
-watcher restarts the server once more after the same change, and the loop then
-stops the server that watcher started. The variable is execution-only: it
-moves no cache key, and a serve run with `--no-watch` does not set it.
+`--watch`. The Go and Python extensions keep their watcher until the server
+announces readiness, since the loop watches files only from then on, and stop
+it once the server is ready, so a ready server restarts only on the files the
+loop watches, not Git-ignored ones. An extension
+that does not read it keeps its own watcher. A second watcher restarts the server once more after the same change,
+and the loop then stops the server that watcher started. The variable is
+execution-only: it moves no cache key, and a serve run with `--no-watch` does
+not set it.
+
+With several serves, the loop starts watching once the first of them is ready
+and restarts them all. One change restarts each server once when the serves
+have all announced readiness, or when none announces it. A serve that has not
+announced readiness yet, beside one that has, still runs its own watcher, and
+can restart twice after one change.
 
 A restart reads in order:
 

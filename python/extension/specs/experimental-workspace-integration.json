@@ -86,6 +86,15 @@
     {
       "id": "experimental-boundary",
       "text": "The extension's support status is experimental, non-default, and unsupported for parity; upgrade documentation must not imply a supported Python framework release set."
+    },
+    {
+      "id": "a-serve-the-watch-loop-restarts-runs-no-watcher",
+      "text": [
+        "Under the CLI's watch loop (PUTNAMI_SERVE_RESTARTS=watch), a watching serve watches files until the server announces readiness, which arms the loop's watcher, then leaves restarts to the loop.",
+        "One change restarts the server once when the loop's serves have all announced readiness or none does; a server that announces none keeps the serve's watcher.",
+        "A ready server then restarts only on files the loop watches, not Git-ignored paths.",
+        "Outside the loop the watch flag decides."
+      ]
     }
   ],
   "decisions": [
