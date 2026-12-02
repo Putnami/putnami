@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileExists, getBuildInfo, joinPath } from '@putnami/utils';
 import { type Application, HttpPlugin, application, http, staticFiles } from '@putnami/application';
 import { specTest } from '@putnami/spectest';
 import { ReactPlugin, react } from '@putnami/web';
+import { contentSecurityPolicy } from '../src/content-security-policy';
 import { MOVED_DOCS_PAGES } from '../src/lib/docs/moved-pages';
 import { statusLabel, statusOf } from '../src/lib/support/catalog';
 import { installerRun } from '../src/plugins/installer-run.plugin';
@@ -15,6 +17,19 @@ import { toolList } from '../src/lib/tools';
 /** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
 function plainText(html: string): string {
   return html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
+}
+
+/** The contents of every inline script of a page the browser executes: no `src`, no data type. */
+function executableInlineScripts(html: string): string[] {
+  const scripts: string[] = [];
+  for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const attributes = match[1] ?? '';
+    const type = /\btype="([^"]*)"/.exec(attributes)?.[1];
+    if (/\bsrc=/.test(attributes)) continue;
+    if (type !== undefined && type !== 'module' && type !== 'text/javascript') continue;
+    scripts.push(match[2] ?? '');
+  }
+  return scripts;
 }
 
 const PROJECT_ROOT = joinPath(import.meta.dir, '..');
@@ -96,7 +111,7 @@ describe('putnami.dev', () => {
     }
 
     app = application()
-      .use(http({ port: 0 }))
+      .use(http({ port: 0, securityHeaders: { contentSecurityPolicy } }))
       .use(react({ scanPath }))
       .use(installerRun())
       .use(staticFiles({ publicFolder: 'public', cacheMaxAge: STATIC_CACHE_MAX_AGE }));
@@ -122,6 +137,32 @@ describe('putnami.dev', () => {
 
   afterAll(async () => {
     await app.stop();
+  });
+
+  describe('Content Security Policy', () => {
+    /** The sources of the `script-src` directive of a response's policy. */
+    function scriptSources(res: Response): string[] {
+      const policy = res.headers.get('content-security-policy') ?? '';
+      const directive = policy.split(';').find((part) => part.trim().startsWith('script-src ')) ?? '';
+      return directive.trim().split(/\s+/).slice(1);
+    }
+
+    for (const path of ['/', '/docs/getting-started', '/privacy']) {
+      it(`allows by its hash the color-mode script that ${path} injects, with no unsafe-inline`, async () => {
+        const res = await fetch(`${baseUrl}${path}`);
+        expect(res.status).toBe(200);
+        const sources = scriptSources(res);
+        expect(sources).not.toContain("'unsafe-inline'");
+        const colorModeScripts = executableInlineScripts(await res.text()).filter((script) =>
+          script.includes('putnami-color-mode'),
+        );
+        expect(colorModeScripts).toHaveLength(1);
+        const hash = createHash('sha256')
+          .update(colorModeScripts[0] ?? '')
+          .digest('base64');
+        expect(sources).toContain(`'sha256-${hash}'`);
+      });
+    }
   });
 
   describe('Static Files', () => {

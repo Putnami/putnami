@@ -14,6 +14,7 @@ import {
 } from '@putnami/application';
 import { react } from '@putnami/web';
 import { siteEvents } from './analytics';
+import { contentSecurityPolicy } from './content-security-policy';
 import './config';
 import { audienceMeasurementFeature, publicDocumentationFeature } from './features';
 import { publicDocumentationAccess } from './lib/darc/public-docs';
@@ -41,19 +42,9 @@ export const app = () => {
         http({
           compression: true,
           // Secure-by-default headers are applied automatically; override the CSP
-          // to permit the jsDelivr CDN used by the docs site.
+          // to permit the jsDelivr CDN used by the docs site and the color-mode script.
           securityHeaders: {
-            contentSecurityPolicy: [
-              "default-src 'self'",
-              "script-src 'self' https://cdn.jsdelivr.net",
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data:",
-              "font-src 'self'",
-              "connect-src 'self'",
-              "frame-ancestors 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-            ].join('; '),
+            contentSecurityPolicy,
           },
         }),
       )
