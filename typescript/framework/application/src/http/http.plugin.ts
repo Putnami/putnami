@@ -46,7 +46,7 @@ import {
 } from './problem-details';
 import { retainRawHttpStreamScope } from './raw-http-stream';
 import { OriginGuardMiddleware } from './origin-guard.middleware';
-import { clientSweep, type SweptClient } from './client-sweep';
+import { FollowedClient } from './client-sweep';
 import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
 import { boundRequestBody } from './request-body-bound';
 import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
@@ -624,7 +624,8 @@ export class HttpPlugin implements Plugin {
       // requestTimeoutMs, so its queries, client calls and render stop
       // instead of running on after the 408. The signal is built the first
       // time something reads it: a request that never reads it pays for no
-      // controller.
+      // controller. A request with no deadline has hooks that follow its
+      // client alone: its queries are swept, not each listened to.
       const lifetime = deadlines !== undefined ? new ServedRequest(req, deadlines) : undefined;
       const context = buildHttpContext<HttpRequestContextInternal>({
         req,
@@ -633,6 +634,7 @@ export class HttpPlugin implements Plugin {
         // Bun.serve returns a Server type that is structurally compatible with HttpServer
         server: server as unknown as HttpServer,
         lifetime,
+        abortHooks: lifetime ?? new FollowedClient(req),
         maxBodySizeBytes,
       });
       context.__drain = drain;
@@ -743,6 +745,7 @@ export class HttpPlugin implements Plugin {
         method: route.method,
         server: server as unknown as HttpServer,
         lifetime,
+        abortHooks: lifetime ?? new FollowedClient(req),
         maxBodySizeBytes,
       });
       context.__drain = drain;
@@ -1262,15 +1265,11 @@ function captureResolvers(resolve: (response: Response) => void, reject: (reason
  * signal it builds on first read, its stop, its entry in the shared deadline
  * queue and the answer that the response or the 408 settles first.
  */
-class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
+class ServedRequest extends FollowedClient implements RequestLifetime, RequestDeadline {
   at = 0;
   prev: RequestDeadline | undefined = undefined;
   next: RequestDeadline | undefined = undefined;
   queued = false;
-  sweepPrev: SweptClient | undefined = undefined;
-  sweepNext: SweptClient | undefined = undefined;
-  sweepTick = 0;
-  swept = false;
   /** Whether the deadline answered the request with a 408. */
   timedOut = false;
   private stopReason: DOMException | undefined = undefined;
@@ -1279,96 +1278,17 @@ class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
   private resolve: ((response: Response) => void) | undefined = undefined;
   private reject: ((reason: unknown) => void) | undefined = undefined;
   private context: HttpRequestContextInternal | undefined = undefined;
-  /**
-   * Whether the request follows its client for its abort listeners: one
-   * listener on `req.signal`, added at its second tick of the shared
-   * {@link clientSweep}, once it held them for one to two intervals.
-   */
-  private following = false;
-  /**
-   * The abort listener while the request holds one alone: the common case, a
-   * request whose queries run one at a time, needs no set.
-   */
-  private listener: (() => void) | undefined = undefined;
-  /** The abort listeners, in the order they came, once the request held two at once. */
-  private listeners: Set<() => void> | undefined = undefined;
 
   constructor(
-    private readonly req: Request,
+    req: Request,
     private readonly deadlines: RequestDeadlines,
-  ) {}
+  ) {
+    super(req);
+  }
 
   /** Whether the request ended: it stopped, or its client left. */
-  aborted(): boolean {
+  override aborted(): boolean {
     return this.stopReason !== undefined || this.req.signal.aborted;
-  }
-
-  /**
-   * Calls `listener` once, when the request stops or its client leaves: at
-   * once on the stop. On the client leaving: within one interval of the
-   * shared {@link clientSweep} (later while the event loop is saturated)
-   * while the request is on the sweep, which it leaves once it held its
-   * listeners for one to two intervals; at once afterwards.
-   */
-  onAbort(listener: () => void): void {
-    // A short statement ends before its second sweep tick: no listener on the
-    // client's signal, which costs Bun about 2.5 us a request.
-    if (!this.following) clientSweep.add(this);
-    if (this.listeners !== undefined) {
-      this.listeners.add(listener);
-    } else if (this.listener === undefined) {
-      this.listener = listener;
-    } else {
-      this.listeners = new Set([this.listener, listener]);
-      this.listener = undefined;
-    }
-  }
-
-  offAbort(listener: () => void): void {
-    if (this.listener === listener) {
-      this.listener = undefined;
-    } else {
-      this.listeners?.delete(listener);
-    }
-    if (this.swept && this.listener === undefined && (this.listeners === undefined || this.listeners.size === 0)) {
-      clientSweep.remove(this);
-    }
-  }
-
-  /** Whether the client left, read for the {@link clientSweep} without a listener. */
-  clientLeft(): boolean {
-    return this.req.signal.aborted;
-  }
-
-  /**
-   * The request held its listeners until its second sweep tick: one listener
-   * on the client's signal for every later one. A listener that could not be
-   * added leaves the request to the sweep for its next statement.
-   */
-  follow(): void {
-    this.req.signal.addEventListener('abort', this, { once: true });
-    this.following = true;
-  }
-
-  /** The client left. */
-  handleEvent(): void {
-    this.abortListeners();
-  }
-
-  private abortListeners(): void {
-    clientSweep.remove(this);
-    const one = this.listener;
-    this.listener = undefined;
-    const listeners = this.listeners;
-    if (one !== undefined) {
-      callAbortListener(one);
-    }
-    if (listeners === undefined || listeners.size === 0) return;
-    const called = [...listeners];
-    listeners.clear();
-    for (const listener of called) {
-      callAbortListener(listener);
-    }
   }
 
   /**
@@ -1491,15 +1411,6 @@ class ServedRequest implements RequestLifetime, RequestDeadline, SweptClient {
   private fail(error: unknown): void {
     this.deadlines.remove(this);
     this.reject?.(error);
-  }
-}
-
-/** Calls one abort listener of a request; what it throws is logged, and the others are still called. */
-function callAbortListener(listener: () => void): void {
-  try {
-    listener();
-  } catch (error) {
-    useLogger().error('Request abort listener failed', error);
   }
 }
 

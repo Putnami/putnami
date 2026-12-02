@@ -127,8 +127,9 @@ CPU per request again, as the Consequences do.
   interval later than before, more while the event loop is saturated; the
   statement's result, if it answers within that time, is read and the
   request answers a client that is gone.
-- A request served with `requestTimeoutMs: 0` has no abort hooks: its
-  statements still follow `req.signal` with one listener each.
+- A request served with `requestTimeoutMs: 0` has abort hooks too, with no
+  deadline: its client alone ends it, through the same sweep. Before, it had
+  none, and each of its statements added one listener to `req.signal`.
 - Tests: `test/http/client-sweep.test.ts` and
   `test/http/request-abort-hooks.test.ts` in `@putnami/application`;
   `test/request-cancel.live.test.ts` here, against PostgreSQL, which counts

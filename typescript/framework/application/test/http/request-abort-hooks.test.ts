@@ -7,8 +7,9 @@ import { REQUEST_ABORT_HOOKS, type RequestAbortHooks } from '../../src/http/http
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 
 /**
- * The abort hooks of a request with a deadline, as a query of the database
- * uses them: a request holds its one listener in a slot of its own, and a
+ * The abort hooks of a request, as a query of the database uses them; a
+ * request served with no deadline has them too, with the client alone to end
+ * it: a request holds its one listener in a slot of its own, and a
  * set once it holds two at once. The deadline and the client leaving call
  * every listener the request still holds, once, in the order they came.
  * The client leaving reaches them through the shared client sweep while the
@@ -337,5 +338,48 @@ describe('the abort hooks of a request', () => {
     await pending;
     await Promise.race([leaving, sleep(1000)]);
     expect(calls).toEqual(['first', 'second']);
+  });
+
+  it('gives a request served with no deadline hooks that follow its client through the sweep', async () => {
+    await app.stop();
+    await serve(0);
+    let count: { added: number } = { added: 0 };
+    let addedAtCall = -1;
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (hooks, _calls, req) => {
+      count = countSignalListeners(req);
+      expect(hooks.aborted()).toBe(false);
+      hooks.onAbort(() => {
+        addedAtCall = count.added;
+        calls.push(hooks.aborted() ? 'left' : 'not left');
+        left();
+      });
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([leaving, sleep(1000)]);
+    expect(calls).toEqual(['left']);
+    expect(addedAtCall).toBe(0);
+    expect(clientSweep.size).toBe(0);
+  });
+
+  it('adds no listener to the client signal of a request with no deadline for a listener given back within a sweep interval', async () => {
+    let count: { added: number } = { added: 0 };
+    script = (hooks, _calls, req) => {
+      count = countSignalListeners(req);
+      for (let statement = 0; statement < 3; statement++) {
+        const own = listener('own', () => calls);
+        hooks.onAbort(own);
+        hooks.offAbort(own);
+      }
+    };
+    await app.stop();
+    await serve(0);
+    expect((await fetch(`${baseUrl}/hooks`)).status).toBe(200);
+    expect(count.added).toBe(0);
+    expect(calls).toEqual([]);
+    expect(clientSweep.size).toBe(0);
   });
 });

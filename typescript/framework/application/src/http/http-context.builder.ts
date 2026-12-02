@@ -72,6 +72,12 @@ type BuildContextArgs = {
    * first read and gives the context its `__endRequest`.
    */
   lifetime?: RequestLifetime;
+  /**
+   * The request's abort hooks: its lifetime when it has one, else hooks that
+   * follow its client alone. Without them, code that follows the request's
+   * end reads its `signal`.
+   */
+  abortHooks?: RequestAbortHooks;
   maxBodySizeBytes?: number;
 };
 
@@ -160,7 +166,7 @@ class HttpContext {
     const req = args.req;
     this.req = req;
     this._lifetime = args.lifetime;
-    this[REQUEST_ABORT_HOOKS] = args.lifetime;
+    this[REQUEST_ABORT_HOOKS] = args.abortHooks ?? args.lifetime;
     this._endRequest = undefined;
     // Without a signal, the first read of `signal` takes the lifetime's or the request's.
     if (typeof args.signal === 'function') {
