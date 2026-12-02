@@ -168,8 +168,9 @@ type PhysicalFactory = (options: ConnectionOptions) => SQL;
  * options. A host that starts with `/` is the directory of a Unix socket.
  * `bigint` reads an `int8` as a JavaScript `BigInt`, as the postgres.js
  * configuration did. A `maxLifetime` of 0 is left out: the driver pool then
- * draws one between 45 and 90 minutes per connection (see driver-pool.ts). TLS is set either way, so an environment default never
- * decides it.
+ * draws one between 45 and 90 minutes per connection (see driver-pool.ts); a
+ * negative one turns the lifetime off. TLS is set either way, so an
+ * environment default never decides it.
  */
 export function driverOptions(options: ConnectionOptions): DriverPoolOptions {
   const socket = options.host.startsWith('/');

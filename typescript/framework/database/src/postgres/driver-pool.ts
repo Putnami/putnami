@@ -39,7 +39,9 @@ import { SQL } from 'bun';
  * A member lives `maxLifetime` seconds. When the configuration leaves it at 0,
  * each member draws a lifetime between 45 and 90 minutes, as postgres.js did:
  * `Bun.SQL`'s own default never recycles a connection, and every connection
- * keeps one prepared statement per distinct statement text it ran. The pool
+ * keeps one prepared statement per distinct statement text it ran. A negative
+ * `maxLifetime` turns the lifetime off, as `Bun.SQL`'s default: a member never
+ * retires, and giving one back reads no clock for its lifetime. The pool
  * retires the member itself, once no operation runs on it: `Bun.SQL` would
  * retire a busy connection and run the statements queued on it on a new
  * session at the server-default `search_path`
@@ -120,10 +122,16 @@ export const DEFAULT_LIFETIME_MIN_SECONDS = 45 * 60;
 /** The upper bound of that lifetime, in seconds. */
 export const DEFAULT_LIFETIME_MAX_SECONDS = 90 * 60;
 
-/** memberLifetime returns the configured lifetime, or draws one between 45 and 90 minutes. */
+/**
+ * memberLifetime returns the configured lifetime, draws one between 45 and 90
+ * minutes when none is set (0), or returns Infinity when it is off (negative).
+ */
 export function memberLifetime(configured: number | undefined, random: () => number = Math.random): number {
   if (configured !== undefined && configured > 0) {
     return configured;
+  }
+  if (configured !== undefined && configured < 0) {
+    return Number.POSITIVE_INFINITY;
   }
   return Math.round(
     DEFAULT_LIFETIME_MIN_SECONDS + random() * (DEFAULT_LIFETIME_MAX_SECONDS - DEFAULT_LIFETIME_MIN_SECONDS),
@@ -208,13 +216,17 @@ class MemberSet {
    */
   private readonly free: Member[] = [];
   private readonly waiters: Waiter[] = [];
+  /** Whether members retire: false when the lifetime is off, so no clock is read for it. */
+  private readonly retires: boolean;
 
   constructor(
     private readonly max: number,
     private readonly maxLifetime: number | undefined,
     private readonly open: (session: MemberSession) => SQL,
     private readonly now: PoolClock,
-  ) {}
+  ) {
+    this.retires = !(maxLifetime !== undefined && maxLifetime < 0);
+  }
 
   private create(): Member {
     const session: MemberSession = { searchPath: UNKNOWN_SEARCH_PATH, closes: 0 };
@@ -248,12 +260,12 @@ class MemberSet {
    * A member no operation uses: an idle one whose session holds `searchPath`
    * (the most recently released first), else the most recently released, else
    * a new one while the pool holds fewer than `max`. An idle member past its
-   * lifetime retires instead.
+   * lifetime retires instead; `at` is undefined when members never retire.
    */
-  private takeIdle(searchPath: string | undefined, at: number): Member | undefined {
+  private takeIdle(searchPath: string | undefined, at: number | undefined): Member | undefined {
     for (let i = this.free.length - 1; i >= 0; i--) {
       const member = this.free[i] as Member;
-      if (at >= member.retiresAt) {
+      if (at !== undefined && at >= member.retiresAt) {
         this.retire(member);
       } else if (searchPath !== undefined && member.session.searchPath === searchPath) {
         this.free.splice(i, 1);
@@ -283,9 +295,10 @@ class MemberSet {
   /**
    * Hands `member`, which no operation uses, to one operation: shared when its
    * session holds the path, else alone. `at` is the pool clock read in this
-   * turn, or undefined when none was. The `this.now()` fallback is defensive:
-   * with today's callers it never runs, as a member opened in the same turn
-   * is never shared, so every sharing grant comes with a clock reading.
+   * turn, or undefined when none was. Sharing begins at `at`, or at a clock
+   * read here when none was: the stall guard counts from it. With the
+   * lifetime on, every sharing grant comes with a reading; with it off, a
+   * release and an idle lease read the clock only here.
    */
   private grant(member: Member, searchPath: string | undefined, at: number | undefined): Grant {
     if (searchPath !== undefined && member.session.searchPath === searchPath) {
@@ -303,11 +316,11 @@ class MemberSet {
    * Otherwise the member goes to the first waiter; when that waiter shares it,
    * the waiters right behind it that need the same path share it too, up to
    * an even share of the waiting operations per member. Without a waiter, it
-   * goes back to the idle list.
+   * goes back to the idle list. `at` is undefined when members never retire.
    */
-  private settle(member: Member, at: number): void {
+  private settle(member: Member, at: number | undefined): void {
     let next = member;
-    if (at >= member.retiresAt) {
+    if (at !== undefined && at >= member.retiresAt) {
       this.retire(member);
       if (this.waiters.length === 0 || this.members.length >= this.max) return;
       next = this.create();
@@ -348,9 +361,10 @@ class MemberSet {
   leaseNow(searchPath: string | undefined): Grant | undefined {
     if (this.waiters.length > 0) return undefined;
     // One clock read per lease, and only when an idle member's lifetime is
-    // to be checked or a shared member's progress: a new member needs none.
-    const at = this.free.length > 0 ? this.now() : undefined;
-    const idle = this.takeIdle(searchPath, at ?? 0);
+    // to be checked or a shared member's progress: a new member needs none,
+    // and with the lifetime off an idle member needs one only to be shared.
+    const at = this.retires && this.free.length > 0 ? this.now() : undefined;
+    const idle = this.takeIdle(searchPath, at);
     if (idle) return this.grant(idle, searchPath, at);
     if (searchPath !== undefined) {
       const busy = this.takeShared(searchPath, at ?? this.now());
@@ -362,18 +376,23 @@ class MemberSet {
     return undefined;
   }
 
-  /** Gives back what one operation held; the pool clock is read once. */
+  /**
+   * Gives back what one operation held. The pool clock is read once while
+   * other operations still use the member, for the stall guard, and once when
+   * none does, for its lifetime: with the lifetime off, not then.
+   */
   release(grant: Grant): void {
     const member = grant.member;
-    const at = this.now();
     if (grant.shared) {
       member.shared--;
-      member.progressAt = at;
-      if (member.shared === 0 && !member.exclusive) this.settle(member, at);
+      if (member.shared > 0 || member.exclusive) {
+        member.progressAt = this.now();
+        return;
+      }
     } else {
       member.exclusive = false;
-      this.settle(member, at);
     }
+    this.settle(member, this.retires ? this.now() : undefined);
   }
 
   /** Rejects every waiting operation. */
@@ -512,8 +531,9 @@ export function createDriverPool(
         return Promise.reject(poolClosedError());
       }
       // The listener keeps the configured lifetime: it runs no pooled
-      // statement, so nothing of it can land on a new session.
-      listener ??= makeMember({ ...memberOptions, maxLifetime: options.maxLifetime });
+      // statement, so nothing of it can land on a new session. Off is
+      // `Bun.SQL`'s 0.
+      listener ??= makeMember({ ...memberOptions, maxLifetime: Math.max(0, options.maxLifetime ?? 0) });
       return listener.listen(channel, onnotify, onlisten);
     },
     end,

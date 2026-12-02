@@ -8,6 +8,7 @@ package database
 import (
 	"context"
 	stderrors "errors"
+	"math"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -105,7 +106,8 @@ type PoolConfig struct {
 	MinConns int32
 
 	// MaxConnLifetime is the maximum lifetime of a connection.
-	// Defaults to 1 hour. A connection stating pool_max_conn_lifetime wins.
+	// Defaults to 1 hour. A negative value turns it off: a connection never
+	// retires. A connection stating pool_max_conn_lifetime wins.
 	MaxConnLifetime time.Duration
 
 	// MaxConnIdleTime is the maximum time a connection can be idle.
@@ -388,6 +390,11 @@ func (c PoolConfig) buildPoolConfig(ctx context.Context) (*pgxpool.Config, error
 	// connections a test run is holding.
 	if !dsnSpecifiesPoolOption(dsn, dsnPoolMaxConnLifetime) {
 		poolCfg.MaxConnLifetime = c.MaxConnLifetime
+		if c.MaxConnLifetime < 0 {
+			// pgxpool has no off value: a connection whose lifetime is the
+			// longest duration never retires.
+			poolCfg.MaxConnLifetime = time.Duration(math.MaxInt64)
+		}
 	}
 	if !dsnSpecifiesPoolOption(dsn, dsnPoolMaxConnIdleTime) {
 		poolCfg.MaxConnIdleTime = c.MaxConnIdleTime

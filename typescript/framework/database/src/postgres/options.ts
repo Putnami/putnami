@@ -20,7 +20,7 @@ export interface ConnectionOptions {
   max: number;
   connectTimeout: number;
   idleTimeout: number;
-  /** Omitted when connections live for ever. */
+  /** In seconds; omitted for the default draw of 45 to 90 minutes, negative when connections never retire. */
   maxLifetime?: number;
   ssl?: 'require';
   /** Startup parameters sent with each connection. */
@@ -114,7 +114,7 @@ export async function buildOptions(config: InferConfig<typeof PostgresConfig>): 
     max: config.poolSize,
     connectTimeout: config.connectTimeout,
     idleTimeout: config.idleTimeout,
-    ...(config.maxLifetime > 0 ? { maxLifetime: config.maxLifetime } : {}),
+    ...(config.maxLifetime !== 0 ? { maxLifetime: config.maxLifetime } : {}),
   };
 
   if (!isUnixSocket(host)) {
