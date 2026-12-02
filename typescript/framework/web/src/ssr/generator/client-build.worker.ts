@@ -23,6 +23,14 @@ import { basename, join, resolve } from 'node:path';
 import type { BunPlugin } from 'bun';
 import { canonicalPath } from './canonical-path';
 import { productionBuildsPlugin } from './production-builds';
+import {
+  formatServerImportError,
+  explainedByChains,
+  linkErrorsOf,
+  recordLoadedModules,
+  serverImportChains,
+  serverImportsOf,
+} from './server-imports';
 
 /** What `build.ts` asks for. */
 export interface ClientBuildRequest {
@@ -150,10 +158,42 @@ export function eagerStylesheetInputs(
   return { stylesheets, modules };
 }
 
+/**
+ * The error of a failed client build. When Bun refused a Node.js builtin, it names the module of
+ * a package that imports it, far from the page that started the chain; when a package's browser
+ * entry lacks a name its server module exports, it names a missing export and no builtin. A second
+ * build of the same entry, for Bun's own target, finds the chains from the pages, and a third for
+ * the browser records the modules it takes, so a chain is one the browser follows. They run only
+ * here, on a failure, so a build that succeeds costs nothing more.
+ */
+async function clientBuildFailure(
+  logs: readonly unknown[],
+  request: ClientBuildRequest,
+  analyse: () => Promise<{ graph: Metafile; loaded: Set<string> } | undefined>,
+): Promise<AggregateError> {
+  const what = 'the client build failed';
+  const found = serverImportsOf(logs);
+  const through = linkErrorsOf(logs);
+  if (found.length === 0 && through.length === 0) return failure(logs, what);
+  try {
+    const analysis = await analyse();
+    const chains = analysis
+      ? serverImportChains(analysis.graph, request.entrypoint, found, process.cwd(), through, analysis.loaded)
+      : [];
+    if (chains.length === 0) return failure(logs, what);
+    const others = logs.filter((log) => !explainedByChains(log, chains));
+    const text = [formatServerImportError(chains, request.projectRoot), ...others.map(formatBuildLog)].join('\n\n');
+    return new AggregateError(logs, text);
+  } catch {
+    // The analysis is a courtesy: Bun's own messages stand when it cannot run.
+    return failure(logs, what);
+  }
+}
+
 export async function runClientBuild(request: ClientBuildRequest): Promise<ClientBuildReport> {
   const tailwind = await tailwindPlugin(request.projectRoot);
   const plugins = tailwind ? [tailwind] : [];
-  const result = await Bun.build({
+  const config: Bun.BuildConfig & { metafile: true } = {
     entrypoints: [request.entrypoint],
     outdir: request.outdir,
     // The project bounds what a plugin reads, such as the sources Tailwind scans for classes.
@@ -172,8 +212,45 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     metafile: true,
     // A package whose exports name only its development build gets its production build.
     plugins: [productionBuildsPlugin(), ...plugins],
-  });
-  if (!result.success) throw failure(result.logs, 'the client build failed');
+  };
+  // The browser build fails at its link step too when a server module imports a name the browser
+  // export of a package lacks, so the analysis builds for Bun, whose builtins are no error, without
+  // the browser condition. The framework's client API stays external: its server entry would reach
+  // every builtin, and a page's import of it is no way to server code.
+  const analyse = async () => {
+    // What the browser build takes, from a build of its own that fails the same way.
+    const loaded = new Set<string>();
+    try {
+      await Bun.build({
+        ...config,
+        outdir: undefined,
+        minify: false,
+        banner: undefined,
+        plugins: [...(config.plugins ?? []), recordLoadedModules(loaded)],
+      });
+    } catch (error) {
+      if (!(error instanceof AggregateError)) throw error;
+    }
+    const analysis = await Bun.build({
+      ...config,
+      outdir: undefined,
+      minify: false,
+      banner: undefined,
+      target: 'bun',
+      conditions: undefined,
+      external: ['bun', '@putnami/web', '@putnami/web/*'],
+    });
+    return analysis.success ? { graph: analysis.metafile as Metafile, loaded } : undefined;
+  };
+  let result: Bun.BuildOutput;
+  try {
+    result = await Bun.build(config);
+  } catch (error) {
+    // Bun throws its messages as an AggregateError when a build cannot start or finish.
+    if (error instanceof AggregateError) throw await clientBuildFailure(error.errors, request, analyse);
+    throw error;
+  }
+  if (!result.success) throw await clientBuildFailure(result.logs, request, analyse);
   const metafile = result.metafile as Metafile;
   // The CSS Modules with bytes in a stylesheet of the bundle.
   const modules = new Set<string>();

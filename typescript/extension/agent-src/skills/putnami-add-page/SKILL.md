@@ -52,6 +52,11 @@ export default page().render(function ItemPage() {
 });
 ```
 
+Besides the framework's client API, a page imports types and pure helpers
+only; data reaches a page through its loader, and shared pure helpers live
+apart from server modules (`src/lib/`): a page that imports a module reaching
+the database fails the client build.
+
 `src/app/layout.tsx` wraps every page; a `layout.tsx` in a folder wraps the
 pages under it. `putnami serve <project>` reloads on each save.
 

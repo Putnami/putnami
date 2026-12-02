@@ -219,6 +219,21 @@ export default function Page() {
    }
    ```
 
+### Issue: "The client build failed: a page imports server-only code"
+
+The client build prints the page and the chain of imports from it down to the Node.js builtin
+(`src/app/tasks/page.tsx -> src/db/tasks.ts -> @putnami/database -> @putnami/runtime -> async_hooks`),
+or, when a package has no browser build of a name a module imports, down to that import
+(`src/app/tasks/page.tsx -> src/db/tasks.ts -> @putnami/database (imports "Config", ...)`). A page is bundled for the
+browser, so what it imports must not reach the database or any other server code.
+
+**Solutions:**
+
+1. Use `import type` for types: type-only imports are erased from the bundle.
+2. Move the pure helpers the page imports to a module that imports no server code, such as
+   `src/lib/`, and import them from there in the page and in the server module.
+3. Read data in the page's `loader.ts` and return it: the page gets it with `useLoaderData()`.
+
 ### Issue: Routes not generated
 
 **Solutions:**

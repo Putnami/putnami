@@ -177,6 +177,11 @@ export default loader()
   }));
 ```
 
+Besides the framework's client API, a page imports types and pure helpers
+only: data reaches it through its loader, and a helper it shares with server
+code lives apart from the server modules, such as in `src/lib/`. A page that
+imports a module reaching the database fails the client build.
+
 ## Handle the form
 
 Create `src/app/action.ts`: it answers the POST of the page's form.
