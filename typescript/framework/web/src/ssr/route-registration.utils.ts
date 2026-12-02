@@ -11,6 +11,7 @@ import { ACTION_REQUEST_HEADER } from '../shared/client-redirect';
 import { generatePageId, notFoundCatchAll, type RouteTreeHelper } from '../shared/route-tree.utils';
 import type { ActionDefinition } from './action';
 import RootHtml from './default.html';
+import { documentSubmissions } from './document-submission';
 import { followableRedirects } from './followable-redirect';
 import { actionHandler, loaderHandler, recordActionFailure, recordActionOutcome } from './handlers';
 import type { LoaderDefinition } from './loader';
@@ -295,6 +296,12 @@ interface RouteActionRegistration {
    */
   middleware: MiddlewareSource;
   routeOptions?: RouteOptions;
+  /**
+   * The page's renderer, built at its first use: a form posted without
+   * JavaScript whose action returns data answers the page (see
+   * {@link documentSubmissions}). Without it, the route answers the data.
+   */
+  render?: () => RouteHandler;
 }
 
 /**
@@ -303,8 +310,12 @@ interface RouteActionRegistration {
  * after a successful run (see {@link runAndEvict}).
  */
 export function registerRouteAction(reg: RouteActionRegistration): void {
-  const { httpPlugin, cache, route, httpRoute, node, action, isLazy, middleware, routeOptions } = reg;
+  const { httpPlugin, cache, route, httpRoute, node, action, isLazy, middleware, routeOptions, render } = reg;
   const postOptions: RouteOptions = { ...routeOptions, accept: ['application/json', '*/*'] };
+  const served = (handler: RouteHandler): RouteHandler => {
+    const endpoint = followableRedirects(applyMiddlewareSource(publishing(handler), middleware), ACTION_REQUEST_HEADER);
+    return render ? documentSubmissions(endpoint, render) : endpoint;
+  };
 
   if (isLazy) {
     const lazyAction = action as LazyActionModule;
@@ -317,11 +328,7 @@ export function registerRouteAction(reg: RouteActionRegistration): void {
       return undefined;
     };
     node.action = actionHandler(lazyActionHandler);
-    httpPlugin.post(
-      httpRoute,
-      followableRedirects(applyMiddlewareSource(publishing(lazyActionHandler), middleware), ACTION_REQUEST_HEADER),
-      postOptions,
-    );
+    httpPlugin.post(httpRoute, served(lazyActionHandler), postOptions);
     return;
   }
 
@@ -330,11 +337,7 @@ export function registerRouteAction(reg: RouteActionRegistration): void {
     const actionFn: RouteHandler = (ctx) =>
       runAndEvict(async () => noContentIfEmpty(await actionDef.handler(ctx)), actionDef.evict);
     node.action = actionHandler(actionFn);
-    httpPlugin.post(
-      httpRoute,
-      followableRedirects(applyMiddlewareSource(publishing(actionFn), middleware), ACTION_REQUEST_HEADER),
-      postOptions,
-    );
+    httpPlugin.post(httpRoute, served(actionFn), postOptions);
   }
 }
 

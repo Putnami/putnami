@@ -1,6 +1,13 @@
 import { type HttpRequestContext, HttpResponse } from '@putnami/application';
 import { useContext, HttpException } from '@putnami/runtime';
-import { ACTION_OUTCOME_CONTEXT_KEY, type ActionOutcome, contextSlots } from '../../shared/context-slots';
+import { data } from 'react-router';
+import {
+  ACTION_OUTCOME_CONTEXT_KEY,
+  type ActionOutcome,
+  contextSlots,
+  DOCUMENT_ACTION_RESULT_CONTEXT_KEY,
+  type DocumentActionResult,
+} from '../../shared/context-slots';
 
 /**
  * Publishes how the action settled on the request context. The handler decides
@@ -69,8 +76,21 @@ export function recordActionFailure(ctx: HttpRequestContext, error: unknown): vo
   record(ctx, outcomeOf(error instanceof HttpException ? error.getStatus() : 500));
 }
 
+/**
+ * The router's action of a page, on the server.
+ *
+ * A form posted without JavaScript runs its action on the HTTP route, which
+ * then renders the page (see `documentSubmissions`): the router finds the
+ * action's data on the request and returns it, in the shape the client action
+ * gives it, with the action's status, instead of running the action again.
+ */
 export const actionHandler = (handler: (ctx: HttpRequestContext) => unknown | HttpResponse) => async () => {
   const ctx = useContext<HttpRequestContext>();
+  const submitted = contextSlots(ctx)[DOCUMENT_ACTION_RESULT_CONTEXT_KEY] as DocumentActionResult | undefined;
+  if (submitted) {
+    const { status } = submitted;
+    return data({ status, ok: status >= 200 && status < 300, ...submitted.data }, { status });
+  }
   try {
     const result = await handler(ctx);
     recordActionOutcome(ctx, result);

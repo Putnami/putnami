@@ -160,6 +160,11 @@ export default function ContactPage() {
 }
 ```
 
+Without JavaScript, the browser posts the form itself: when the action returns
+data (a plain object or `json(data, { status })`), the action route answers the
+page's HTML, with that data as `useActionData()` and the action's status; a
+redirect answers the redirect. See `doc/forms-and-actions.md`.
+
 ### Error boundary and layout
 
 ```tsx

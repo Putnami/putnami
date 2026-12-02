@@ -103,6 +103,24 @@ export default function ContactPage() {
 }
 ```
 
+## With and Without JavaScript
+
+The same form and the same action serve both:
+
+- **With JavaScript** — `<Form>` submits through the router: the action answers
+  its data, `useActionData()` returns it and the page updates in place.
+- **Without JavaScript** — the browser posts the form itself and asks for a
+  page. When the action returns data, a plain object or `json(...)`, the action
+  route answers the page's HTML: the action runs once, its loaders run after it,
+  `useActionData()` returns the data in the server render and after hydration,
+  and the document takes the action's status (`422` for `json(data, { status:
+  422 })`, else `200`). Other headers of a `json(...)` response, such as a
+  cookie, stay on the page.
+
+A redirect answers the redirect in both cases (see
+[Form with Redirect](#form-with-redirect)). A client that does not ask for HTML,
+such as `fetch` with `Accept: application/json`, receives the data as JSON.
+
 ## CSRF Protection
 
 Action POST endpoints are CSRF-validated by default. Page GETs issue a `_csrf`

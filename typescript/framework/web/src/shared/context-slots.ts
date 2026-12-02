@@ -62,6 +62,22 @@ export const CLIENT_BOOTSTRAP_EMITTED_CONTEXT_KEY = 'clientBootstrapEmitted';
 /** Request slot written by the action handler once the action settled. */
 export const ACTION_OUTCOME_CONTEXT_KEY = 'actionOutcome';
 
+/**
+ * Request slot written by the action route of a form posted without
+ * JavaScript, once its action returned data: the page render that answers the
+ * submission reads it, so the router's action hands it over instead of running
+ * the action a second time.
+ */
+export const DOCUMENT_ACTION_RESULT_CONTEXT_KEY = 'documentActionResult';
+
+/** What the action route publishes under {@link DOCUMENT_ACTION_RESULT_CONTEXT_KEY}. */
+export interface DocumentActionResult {
+  /** The data the action returned. */
+  data: Record<string, unknown>;
+  /** The status the action answered with. */
+  status: number;
+}
+
 /** How an action settled, from the caller's point of view. */
 export type ActionOutcome = 'ok' | 'validation_error' | 'error';
 

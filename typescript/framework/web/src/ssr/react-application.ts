@@ -567,6 +567,8 @@ export class ReactApplication {
           isLazy: isLazyAction,
           middleware: pageMiddleware,
           routeOptions: this.routeOptions(),
+          // Never cached: the page answers one submission.
+          render: () => createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, undefined),
         });
       }
     }
