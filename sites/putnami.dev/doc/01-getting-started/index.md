@@ -49,13 +49,15 @@ $ putnami serve webapp
     index http://localhost:3000/
     /webapp  http://127.0.0.1:25796  ready in 111ms  (no injected configuration, watch)
       http://webapp.localhost:3000/
+
+  open http://webapp.localhost:3000/
 --- browser http://webapp.localhost:3000/
 Welcome to Putnami
 Your React application is up and running.
 ```
 
-Open `http://webapp.localhost:3000/`, the last URL that `putnami serve`
-prints: a React web app, rendered on the server, answers. `init` takes about
+Open `http://webapp.localhost:3000/`, the address on the last line that
+`putnami serve` prints: a React web app, rendered on the server, answers. `init` takes about
 40 s the first time, because it downloads Bun and the starter's packages.
 
 This project is TypeScript. The same CLI runs Go, Python, Java, Rust and more.

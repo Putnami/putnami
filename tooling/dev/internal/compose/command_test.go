@@ -290,3 +290,68 @@ func TestRun_AResetComesFromTheCommandLineOnly(t *testing.T) {
 		t.Errorf("a command-line reset: exit %d, stderr %q", code, stderr.String())
 	}
 }
+
+// The human start output ends with the address a person opens: the shortest
+// front URL of each selected member that is ready, or its stable address on a
+// secondary run, never the port its process listens on. A member started only
+// because a selected one needs it, and a member that is down, get no line.
+func TestWriteStatus_EndsWithTheAddressToOpen(t *testing.T) {
+	spectest.Proves(t, "tooling/local-system", "the-start-document-names-addresses-and-urls",
+		"the-human-start-output-ends-with-the-address-to-open")
+	web := MemberStatus{
+		Project: "/apps/web", Address: "http://127.0.0.1:25796", BackendPort: 34063, State: StateReady, Selected: true,
+		URLs: []string{"http://web.apps.localhost:3000/", "http://web.localhost:3000/"},
+	}
+	provider := MemberStatus{
+		Project: "/apps/api", Address: "http://127.0.0.1:20473", State: StateReady,
+		URLs: []string{"http://api.localhost:3000/"},
+	}
+	down := MemberStatus{Project: "/apps/admin", Address: "http://127.0.0.1:28685", State: StateDown, Selected: true,
+		URLs: []string{"http://admin.localhost:3000/"}}
+	secondary := MemberStatus{Project: "/apps/web", Address: "http://127.0.0.1:41000", State: StateReady, Selected: true}
+	docs := MemberStatus{Project: "/apps/docs", Address: "http://127.0.0.1:28700", State: StateReady, Selected: true,
+		URLs: []string{"http://docs.localhost:3000/"}}
+	for _, test := range []struct {
+		name    string
+		front   string
+		members []MemberStatus
+		want    []string
+	}{
+		{"one member", "http://localhost:3000/", []MemberStatus{provider, web}, []string{"  open http://web.localhost:3000/"}},
+		{"a member that is down", "http://localhost:3000/", []MemberStatus{web, down}, []string{"  open http://web.localhost:3000/"}},
+		{"several members", "http://localhost:3000/", []MemberStatus{web, docs},
+			[]string{"  open http://web.localhost:3000/  (/apps/web)", "  open http://docs.localhost:3000/  (/apps/docs)"}},
+		{"a secondary run", "", []MemberStatus{secondary}, []string{"  open http://127.0.0.1:41000"}},
+		{"nothing ready", "http://localhost:3000/", []MemberStatus{down}, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var human bytes.Buffer
+			status := Status{ID: "0123456789abcdef", Run: RunPrimary, Front: test.front, Members: test.members, Isolation: IsolationNone}
+			if err := writeStatus(&human, "", status, nil); err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(strings.TrimRight(human.String(), "\n"), "\n")
+			var opens []string
+			for i, line := range lines {
+				if strings.HasPrefix(line, "  open ") {
+					opens = lines[i:]
+					if lines[i-1] != "" {
+						t.Errorf("no blank line before the address to open:\n%s", human.String())
+					}
+					break
+				}
+			}
+			if !reflect.DeepEqual(opens, test.want) {
+				t.Errorf("open lines = %q, want %q\n%s", opens, test.want, human.String())
+			}
+			if strings.Contains(strings.Join(opens, "\n"), "34063") {
+				t.Errorf("the address to open names the backend port:\n%s", human.String())
+			}
+		})
+	}
+	var exit bytes.Buffer
+	_ = writeStatus(&exit, "", Status{ID: "0123456789abcdef", Members: []MemberStatus{web}, Cleanup: &CleanupReport{State: CleanupClean}}, nil)
+	if strings.Contains(exit.String(), "open ") {
+		t.Errorf("the exit output names an address to open: %q", exit.String())
+	}
+}

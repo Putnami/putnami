@@ -788,6 +788,7 @@
             "kind": "acceptance",
             "checks": [
               "the-start-document-names-addresses-and-urls",
+              "the-human-start-output-ends-with-the-address-to-open",
               "every-code-is-a-serve-code"
             ]
           }

@@ -34,16 +34,17 @@
 // # A first generation
 //
 // An output that held no bytes before the run has nothing to drift from: it is
-// a new project's first generation, or an output nobody committed. Only the
-// run's context tells them apart, so on a developer's machine it is a warning
-// that asks for the commit. In a hosted run, where the checkout is what the
-// repository holds, `fail` keeps failing (SchedulerConfig.FirstGenerationFails).
-// In CI it fails only when the Git index tracks a file under the output's root
-// (SchedulerConfig.FirstGenerationTrackedOnly, ADR 0143): a project Git does
-// not track is one the run created, as `putnami init` in a release smoke does.
-// A workspace outside Git, or a host without git, tracks nothing. An index the
-// run cannot read for another reason keeps the failure, and the diagnostic
-// names the error.
+// a new project's first generation, or an output nobody committed. Outside a
+// hosted run (SchedulerConfig.FirstGenerationTrackedOnly), the Git index tells
+// them apart: when it tracks no file under the output's root, the project is
+// one nobody committed yet, as after `putnami init`, and the first generation
+// reports nothing (ADR 0144). When it tracks one, a developer's machine warns
+// and asks for the commit, and CI fails under `fail`
+// (SchedulerConfig.FirstGenerationFails, ADR 0143). In a hosted run, where the
+// checkout is what the repository holds, `fail` keeps failing. A workspace
+// outside Git, or a host without git, tracks nothing. An index the run cannot
+// read for another reason proves nothing: the first generation warns, or fails
+// in CI with the error in the diagnostic.
 //
 // # What never happens here
 //
@@ -448,7 +449,8 @@ func compareDriftTrees(before, after driftTree) driftDiff {
 // applyDriftVerdict turns one output's diff into the declared consequence: no
 // diff, nothing; `warn`, one warning diagnostic; `fail`, one error diagnostic
 // and a failed result whose error carries the same code. A first generation
-// under `fail` is treated as `warn` unless firstGenerationFails says otherwise.
+// takes the verdict firstGenerationVerdict gives: none, a warning, or a
+// failure under `fail`.
 func (s *Scheduler) applyDriftVerdict(
 	job *ScheduledJob,
 	result *JobResult,
@@ -462,9 +464,13 @@ func (s *Scheduler) applyDriftVerdict(
 	location := driftOutputLocation(job, root, rel)
 	message := driftMessage(id, location, diff)
 	fails := output.Drift == extension.OutputDriftFail
-	if fails && diff.first {
-		var unread error
-		if fails, unread = s.firstGenerationFails(job, root); unread != nil {
+	if diff.first {
+		report, firstFails, unread := s.firstGenerationVerdict(job, root, fails)
+		if !report {
+			return result
+		}
+		fails = firstFails
+		if unread != nil {
 			message += "; the Git index could not be read, so the output counts as committed: " + driftReadCause(unread)
 		}
 	}
@@ -495,32 +501,52 @@ func (s *Scheduler) applyDriftVerdict(
 }
 
 // FirstGenerationPolicy is the SchedulerConfig a run's context gives a first
-// generation under `fail` (ADR 0084, ADR 0143): FirstGenerationFails in CI or
-// a hosted run, narrowed by FirstGenerationTrackedOnly in a run that is not
-// hosted. So it warns on a developer's machine, fails in a hosted run, and in
-// CI fails only in a root Git tracks. A hosted run in CI stays hosted.
+// generation (ADR 0084, ADR 0143, ADR 0144): FirstGenerationFails in CI or a
+// hosted run, and FirstGenerationTrackedOnly in a run that is not hosted. So a
+// run that is not hosted reports nothing in a root Git does not track; in a
+// tracked root it warns on a developer's machine and fails in CI under `fail`.
+// A hosted run fails under `fail`. A hosted run in CI stays hosted.
 func FirstGenerationPolicy(inCI, hosted bool) (fails, trackedOnly bool) {
 	return inCI || hosted, !hosted
 }
 
-// firstGenerationFails reports whether a first generation of an output under
-// root fails (ADR 0084, ADR 0143): never on a developer's machine, always in a
-// hosted run, and in CI only when the Git index tracks a file under the
-// output's root, the workspace root for a workspace output and the project
+// firstGenerationVerdict decides a first generation of an output under root
+// (ADR 0084, ADR 0143, ADR 0144): whether it is reported at all, whether it
+// fails, and the read error a failure names. policyFails is the output's
+// `fail` policy.
+//
+// A hosted run reports it and fails it under `fail`, without reading the
+// index. Any other run answers from the run's read of the index
+// (outputRootTracked): an untracked root reports nothing; a tracked one
+// reports it and fails it under `fail` in CI. A read error proves nothing:
+// the first generation is reported, and fails under `fail` in CI with the
+// error returned so the diagnostic names it.
+func (s *Scheduler) firstGenerationVerdict(job *ScheduledJob, root string, policyFails bool) (report, fails bool, unread error) {
+	fails = policyFails && s.cfg.FirstGenerationFails
+	if !s.cfg.FirstGenerationTrackedOnly {
+		return true, fails, nil
+	}
+	tracked, err := s.outputRootTracked(job, root)
+	switch {
+	case err != nil && fails:
+		return true, true, err
+	case err != nil:
+		return true, false, nil
+	case !tracked:
+		return false, false, nil
+	}
+	return true, fails, nil
+}
+
+// outputRootTracked reports whether the Git index tracks a file under the
+// output's root: the workspace root for a workspace output and the project
 // directory otherwise. It answers from the run's read of the index
 // (trackedIndexPaths). A workspace outside a Git work tree, or a host without
 // git (gitread.UnmanagedError), tracks nothing. A Git entry at or above the
 // workspace root that Git calls no repository, such as a gitfile naming a
-// missing directory, is a broken checkout, not an absent one. It and any other
-// error of the read fail as ADR 0084 does, and are returned so the diagnostic
-// names them.
-func (s *Scheduler) firstGenerationFails(job *ScheduledJob, root string) (bool, error) {
-	if !s.cfg.FirstGenerationFails {
-		return false, nil
-	}
-	if !s.cfg.FirstGenerationTrackedOnly {
-		return true, nil
-	}
+// missing directory, is a broken checkout, not an absent one: it and any other
+// error of the read are returned.
+func (s *Scheduler) outputRootTracked(job *ScheduledJob, root string) (bool, error) {
 	workspaceRoot := s.outputRoots().Root
 	if workspaceRoot == "" {
 		return false, nil
@@ -533,7 +559,7 @@ func (s *Scheduler) firstGenerationFails(job *ScheduledJob, root string) (bool, 
 		}
 	}
 	if err != nil {
-		return true, err
+		return false, err
 	}
 	rel := "."
 	if root != extension.OutputRootWorkspace {

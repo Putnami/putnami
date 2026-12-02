@@ -99,6 +99,7 @@
       "id": "the-start-document-names-addresses-and-urls",
       "text": [
         "The start document lists each member with its address, its front URLs, its state and its readiness time, the excluded projects with their addresses, the selected projects it skipped, the front proxy's URL and whether the run is primary or secondary.",
+        "Human output ends with the address to open of each selected member that is ready: its shortest front URL, or its address on a secondary run.",
         "Every error code serve-up and its composition report starts with serve."
       ]
     }

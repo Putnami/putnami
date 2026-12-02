@@ -64,15 +64,16 @@ type SchedulerConfig struct {
 	// FirstGenerationFails fails a task under a `fail` drift policy when its
 	// output held no bytes before the run. A CI or hosted run sets it: there, a
 	// missing output is one nobody committed. On a developer's machine it is a new
-	// project's first generation, which warns (task_drift.go). In CI,
+	// project's first generation, which warns at most (task_drift.go). In CI,
 	// FirstGenerationTrackedOnly narrows it.
 	FirstGenerationFails bool
-	// FirstGenerationTrackedOnly narrows FirstGenerationFails to an output
-	// whose root holds a file the Git index tracks (ADR 0143). A run that is
-	// not hosted sets it: in CI, a project Git does not track is one the run
-	// created, not one whose output nobody committed. A workspace outside a Git
-	// work tree, or a host without git, counts as untracked; an index the run
-	// cannot read for another reason does not.
+	// FirstGenerationTrackedOnly reports a first generation only when its
+	// output's root holds a file the Git index tracks, and narrows
+	// FirstGenerationFails to that case (ADR 0143, ADR 0144). A run that is not
+	// hosted sets it: a project Git does not track is one nobody committed yet,
+	// as after `putnami init`, not one whose output is missing. A workspace
+	// outside a Git work tree, or a host without git, counts as untracked; an
+	// index the run cannot read for another reason does not.
 	FirstGenerationTrackedOnly bool
 	Debug                      bool
 	// CacheVerification enables observation-only cache checks. Verification

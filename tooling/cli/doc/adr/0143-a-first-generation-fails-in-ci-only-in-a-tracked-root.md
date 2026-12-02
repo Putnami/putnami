@@ -6,6 +6,10 @@
 - **Scope**: `@putnami/cli` (`internal/jobs/scheduler`, `internal/engine`),
   requirement `generated-output-drift` of feature `cli/job-planning-execution`
 
+Outside a hosted run, a first generation in a root Git does not track now
+reports nothing: see
+[ADR 0144](0144-a-first-generation-in-an-untracked-root-reports-nothing.md).
+
 ## Context
 
 ADR 0084 tells a new project's first generation from an output nobody

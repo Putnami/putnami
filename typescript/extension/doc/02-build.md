@@ -285,9 +285,11 @@ The inventory is committed for every project and reads no project option, so
 the task's cache key needs no extra input. The declared `httpRoutes` output
 carries `drift: "fail"`: when the regenerated, removed or restored inventory
 differs from the committed one, the task fails with `generated-output-drift`,
-and the worktree holds the new inventory to commit. The first build of an
-application that has never committed its inventory warns and asks for the
-commit; in CI it fails.
+and the worktree holds the new inventory to commit. The first build of a
+project nobody committed yet, such as the first `putnami serve` after
+`putnami init`, reports nothing. Once Git tracks the project, a missing
+inventory warns and asks for the commit, and fails in CI
+([CLI ADR 0144](../../../tooling/cli/doc/adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md)).
 
 The committed contract `schema/openapi.json` follows the same rule. On a
 developer's machine, a `putnami build`, `test` or `lint` in text output that

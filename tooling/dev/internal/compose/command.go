@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -471,6 +472,40 @@ func resolveReadyTimeout(raw string) (time.Duration, error) {
 	return timeout, nil
 }
 
+// writeOpenLines ends the human start output with the address a person opens
+// for each selected member that is ready: its shortest front URL, the name a
+// person types, or its stable address on a secondary run, which opens no front
+// proxy. The member's own log may name the port its process listens on behind
+// that address, which changes at each restart. With several such members, each
+// line names its project.
+func writeOpenLines(w io.Writer, members []MemberStatus) {
+	type target struct{ project, address string }
+	var targets []target
+	for _, member := range members {
+		if !member.Selected || member.State != StateReady {
+			continue
+		}
+		address := member.Address
+		if len(member.URLs) > 0 {
+			address = slices.MinFunc(member.URLs, func(a, b string) int { return len(a) - len(b) })
+		}
+		if address != "" {
+			targets = append(targets, target{member.Project, address})
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	fmt.Fprintln(w)
+	for _, target := range targets {
+		if len(targets) == 1 {
+			fmt.Fprintf(w, "  open %s\n", target.address)
+			continue
+		}
+		fmt.Fprintf(w, "  open %s  (%s)\n", target.address, target.project)
+	}
+}
+
 // writeStatus prints a composition document: the result envelope in a
 // structured mode, a short member table otherwise. The envelope carries
 // warnings, the launch's workspace load warnings, in workspaceWarnings.
@@ -523,6 +558,7 @@ func writeStatus(w io.Writer, mode protocolcli.OutputMode, status Status, warnin
 		for _, skipped := range status.Skipped {
 			fmt.Fprintf(w, "    skipped %s: not serveable\n", skipped)
 		}
+		writeOpenLines(w, status.Members)
 		return nil
 	}
 	fmt.Fprintf(w, "  composition %s stopped: cleanup %s\n", status.ID, status.Cleanup.State)

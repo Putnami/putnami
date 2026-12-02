@@ -27,9 +27,11 @@ It prints the system once every member is ready or has failed, then keeps it run
     /go/samples/service-to-service/consumer-ts  http://127.0.0.1:28685  ready in 130ms  (clients, watch)
       http://consumer-ts.service-to-service.samples.go.localhost:3000/
       http://consumer-ts.localhost:3000/
+
+  open http://consumer-ts.localhost:3000/
 ```
 
-Each member has three ways in: its address, `http://127.0.0.1:<port>`, for programs, and two names under `localhost` for people. Each member's own log, on stderr, may print the port its process listens on behind the address, or `0`: that port changes at each restart, so use the address or the names.
+The `open` lines at the end are the addresses to open: one per project you selected that is ready, its shortest name, followed by the project when there are several lines. Each member has three ways in: its address, `http://127.0.0.1:<port>`, for programs, and two names under `localhost` for people. Each member's own log, on stderr, may print the port its process listens on behind the address, or `0`: that port changes at each restart, so use the address or the names.
 
 A member that fails leaves the others running: its address answers `503` and the error names it. A member that watches restarts on your next edit; the others stay down until the next `putnami serve`.
 

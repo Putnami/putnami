@@ -174,9 +174,11 @@ var ValidOutputDriftPolicies = []string{
 // task wrote it. It is an ordinary task diagnostic, so it reaches the session
 // record, machine output and the terminal like any other; under
 // OutputDriftFail it is also the failed task's error code. An output that held
-// no bytes before the run is a first generation: under OutputDriftFail it stays
-// a warning unless the run is hosted, or in CI with a file Git tracks under the
-// output's root or an index the run cannot read.
+// no bytes before the run is a first generation: outside a hosted run it
+// reports nothing when Git tracks no file under the output's root. Otherwise it
+// is a warning, which under OutputDriftFail fails in a hosted run, and in CI
+// with a file Git tracks under the output's root or an index the run cannot
+// read.
 const OutputDriftDiagnosticCode = "generated-output-drift"
 
 // HostUnsupportedFailureCode is the error code of a failed task result that

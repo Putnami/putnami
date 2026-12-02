@@ -265,7 +265,10 @@ the pinned image ships (`docker exec`), so the CLI carries no database driver.
 Human output names the run, primary or secondary, and the index, then lists
 each member with its address, its state, its readiness time, its injected
 sections and its front URLs on stdout, then the excluded projects with the
-command that serves each on its address. Each member's serve run renders its
+command that serves each on its address. `putnami serve` then ends with the
+address to open of each selected member that is ready: its shortest front URL,
+or its address on a secondary run, after a blank line, with its project named
+when there are several. Each member's serve run renders its
 serve log on stderr, as `putnami serve` does, in every output mode. With
 `--output=json` or `--output=jsonl`, stdout carries exactly two result
 documents:

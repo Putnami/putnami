@@ -419,8 +419,12 @@ func TestRun_AMemberThatExitsAfterReadyIsReportedAndTheRunExitsOne(t *testing.T)
 	}
 	member := run.line(t)
 	proxyURL := strings.Fields(member)[1]
-	if url := run.line(t); !strings.HasPrefix(strings.TrimSpace(url), "http://app.localhost:") {
+	url := strings.TrimSpace(run.line(t))
+	if !strings.HasPrefix(url, "http://app.localhost:") {
 		t.Fatalf("url line = %q", url)
+	}
+	if blank, open := run.line(t), run.line(t); blank != "" || open != "  open "+url {
+		t.Fatalf("the start output ends with %q, %q, want the address to open %s", blank, open, url)
 	}
 	if code, _ := get(t, proxyURL+"/exit"); code != 200 {
 		t.Fatalf("GET /exit answered %d", code)

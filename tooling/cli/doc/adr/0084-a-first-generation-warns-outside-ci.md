@@ -10,6 +10,9 @@
 
 In CI, a first generation now fails only when Git tracks the output's root:
 see [ADR 0143](0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md).
+Outside a hosted run, a first generation in a root Git does not track reports
+nothing: see
+[ADR 0144](0144-a-first-generation-in-an-untracked-root-reports-nothing.md).
 
 ## Context
 
