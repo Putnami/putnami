@@ -1,5 +1,6 @@
 import {
   applyInputValidation,
+  HttpResponse,
   type EndpointRequestContext,
   type HttpMiddleware,
   type HttpRequestContext,
@@ -270,4 +271,46 @@ function wrapActionWithValidation(
     applyInputValidation(ctx, schemas);
     return handler(ctx);
   };
+}
+
+// ---------------------------------------------------------------------------
+// invalid() — fail an action with typed data
+// ---------------------------------------------------------------------------
+
+/** The status and headers of {@link invalid}. */
+export interface InvalidInit {
+  /** A 4xx or 5xx status: 422 by default. */
+  status?: number;
+  headers?: Record<string, string> | [string, string][];
+}
+
+/**
+ * Fails an action with typed data and a status, 422 by default: the values the
+ * user typed and the message to show next to them, for example.
+ *
+ * The page reads the data on the failure branch of `useActionData`, typed
+ * with its second parameter: `useActionData<Success, Failure>()`. With
+ * JavaScript, `<Form>` receives it as the action's data; without, the action
+ * route renders the page with it and the status.
+ *
+ * @example
+ * ```typescript
+ * export default action(async (ctx) => {
+ *   const title = String((await ctx.req.formData()).get('title') ?? '');
+ *   if (!title.trim()) return invalid({ title, error: 'Title is required.' });
+ *   return redirect('/tasks', 303);
+ * });
+ * ```
+ *
+ * @param data - The failure's data.
+ * @param init - Its status, 422 by default, and headers.
+ * @returns The JSON response the action returns.
+ * @throws RangeError when the status is not a 4xx or 5xx.
+ */
+export function invalid<TFailure extends object>(data: TFailure, init: InvalidInit = {}): HttpResponse {
+  const status = init.status ?? 422;
+  if (!Number.isInteger(status) || status < 400 || status > 599) {
+    throw new RangeError(`invalid() fails an action with a 4xx or 5xx status, not ${status}`);
+  }
+  return HttpResponse.json(data, init.headers ? { status, headers: init.headers } : { status });
 }

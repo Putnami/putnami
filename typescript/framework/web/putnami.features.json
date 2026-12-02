@@ -397,6 +397,34 @@
           }
         },
         {
+          "id": "document-submission",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-document-submission-renders-the-page-with-the-action-data-and-status",
+              "a-document-submission-runs-the-action-once",
+              "a-document-submission-that-redirects-answers-the-redirect",
+              "a-submission-that-asks-for-json-answers-json",
+              "an-enhanced-submission-answers-the-action-data"
+            ]
+          }
+        },
+        {
+          "id": "typed-action-failure",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "invalid-fails-an-action-with-its-data-and-status",
+              "the-failure-branch-of-an-action-result-takes-a-type",
+              "an-action-result-keeps-its-default-failure"
+            ]
+          }
+        },
+        {
           "id": "ssr-response",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

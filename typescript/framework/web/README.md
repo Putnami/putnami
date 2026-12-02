@@ -200,9 +200,11 @@ function Profile() {
 }
 ```
 
-#### `useActionData<T>()`
+#### `useActionData<T, F>()`
 
 Returns action data with `ok` and `status` fields, or `undefined` if no action has been performed.
+`T` types a success; `F` types a failure, such as the data an action fails with
+through `invalid(data, { status })`, and defaults to `{ error?: string; errors?: Record<string, string[]> }`.
 
 ```tsx
 interface FormResult {

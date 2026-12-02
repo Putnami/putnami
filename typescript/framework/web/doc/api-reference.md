@@ -246,16 +246,20 @@ function Profile() {
 }
 ```
 
-#### `useActionData<T>()`
+#### `useActionData<T, F>()`
 
 Returns action data with `ok` and `status` fields, or `undefined` if no action has been performed.
 
-```typescript
-useActionData<T = unknown>(): (T & { ok: boolean; status: number }) | undefined
+```typescript nocheck
+useActionData<T = unknown, F = ActionFailure>(): ActionResult<T, F> | undefined
+
+type ActionResult<T, F> = ({ ok: true; status: number } & T) | ({ ok: false; status: number } & F);
+interface ActionFailure { error?: string; errors?: Record<string, string[]> }
 ```
 
 **Type Parameters:**
-- `T` - The expected return type of the action data
+- `T` - The data of a successful action
+- `F` - The data of a failed action, such as the one `invalid()` sends; `ActionFailure` by default
 
 **Returns:** The action data with `ok` and `status` fields, or `undefined`
 

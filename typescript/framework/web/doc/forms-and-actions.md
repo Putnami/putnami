@@ -103,6 +103,25 @@ export default function ContactPage() {
 }
 ```
 
+## With and Without JavaScript
+
+The same form and the same action serve both:
+
+- **With JavaScript** — `<Form>` submits through the router: the action answers
+  its data, `useActionData()` returns it and the page updates in place.
+- **Without JavaScript** — the browser posts the form itself and asks for a
+  page. When the action returns data, a plain object, `json(...)` or
+  `invalid(...)`, the action
+  route answers the page's HTML: the action runs once, its loaders run after it,
+  `useActionData()` returns the data in the server render and after hydration,
+  and the document takes the action's status (`422` for `json(data, { status:
+  422 })`, else `200`). Other headers of a `json(...)` response, such as a
+  cookie, stay on the page.
+
+A redirect answers the redirect in both cases (see
+[Form with Redirect](#form-with-redirect)). A client that does not ask for HTML,
+such as `fetch` with `Accept: application/json`, receives the data as JSON.
+
 ## CSRF Protection
 
 Action POST endpoints are CSRF-validated by default. Page GETs issue a `_csrf`
@@ -156,71 +175,73 @@ When customising `fieldName`, pass the same name to
 
 ### Server-Side Validation
 
-Always validate on the server:
+Always validate on the server. An action fails with `invalid(data, { status })`:
+the data is what the page shows again, such as the values the user typed and
+the messages next to them, and the status is `422` unless you name another
+4xx or 5xx.
 
 ```typescript
-import { action } from '@putnami/web';
-import { json } from '@putnami/application';
+// src/app/signup/action.ts
+import { action, invalid } from '@putnami/web';
+import { redirect } from '@putnami/application';
+
+export interface SignupFailure {
+  email: string;
+  errors: { email?: string; password?: string };
+}
 
 export default action(async (ctx) => {
   const formData = await ctx.req.formData();
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
+  const email = String(formData.get('email') ?? '');
+  const password = String(formData.get('password') ?? '');
 
-  // Validate
-  const errors: Record<string, string> = {};
-
-  if (!email || !isValidEmail(email)) {
+  const errors: SignupFailure['errors'] = {};
+  if (!isValidEmail(email)) {
     errors.email = 'Invalid email address';
   }
-
-  if (!password || password.length < 8) {
+  if (password.length < 8) {
     errors.password = 'Password must be at least 8 characters';
   }
 
-  if (Object.keys(errors).length > 0) {
-    return json(
-      { errors, ok: false },
-      { status: 400 }
-    );
+  if (errors.email || errors.password) {
+    // Never send the password back: the page asks for it again.
+    return invalid<SignupFailure>({ email, errors });
   }
 
-  // Process valid data
   await createUser({ email, password });
-
-  return { message: 'User created!', ok: true, status: 200 };
+  return redirect('/welcome', 303);
 });
 ```
 
 ### Displaying Validation Errors
 
+`useActionData<Success, Failure>()` types both branches of the result: after
+`result.ok` narrows it, the failure branch holds the data `invalid()` sent, with
+its `status`. Without a second parameter, the failure branch keeps its default
+shape, `{ error?: string; errors?: Record<string, string[]> }`.
+
 ```tsx
-interface ActionResult {
-  errors?: Record<string, string>;
-  message?: string;
-  ok: boolean;
-  status: number;
-}
+// src/app/signup/page.tsx
+import { CsrfInput, Form, useActionData } from '@putnami/web';
+import type { SignupFailure } from './action';
 
 export default function SignupPage() {
-  const result = useActionData<ActionResult>();
+  const result = useActionData<unknown, SignupFailure>();
+  const failed = result && !result.ok ? result : undefined;
 
   return (
     <Form method="post">
+      <CsrfInput />
       <label>
         Email:
-        <input name="email" type="email" required />
-        {result?.errors?.email && (
-          <span style={{ color: 'red' }}>{result.errors.email}</span>
-        )}
+        <input name="email" type="email" defaultValue={failed?.email} required />
+        {failed?.errors.email && <span role="alert">{failed.errors.email}</span>}
       </label>
 
       <label>
         Password:
         <input name="password" type="password" required />
-        {result?.errors?.password && (
-          <span style={{ color: 'red' }}>{result.errors.password}</span>
-        )}
+        {failed?.errors.password && <span role="alert">{failed.errors.password}</span>}
       </label>
 
       <button type="submit">Sign Up</button>
@@ -228,6 +249,12 @@ export default function SignupPage() {
   );
 }
 ```
+
+The same page works with JavaScript and without it (see
+[With and Without JavaScript](#with-and-without-javascript)): with
+JavaScript, `<Form>` receives the failure and the page updates in place;
+without, the browser posts the form and the action route answers the page,
+rendered with the failure, the typed email in its field and the `422` status.
 
 ### Client-Side Validation (Progressive Enhancement)
 
@@ -238,17 +265,18 @@ Add client-side validation for better UX, but keep server-side validation:
 
 import { Form, useActionData } from '@putnami/web';
 import { useState } from 'react';
+import type { SignupFailure } from './action';
 
 export default function SignupPage() {
-  const result = useActionData<ActionResult>();
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const result = useActionData<unknown, SignupFailure>();
+  const [errors, setErrors] = useState<SignupFailure['errors']>({});
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     const formData = new FormData(e.currentTarget);
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
 
-    const newErrors: Record<string, string> = {};
+    const newErrors: SignupFailure['errors'] = {};
 
     if (!isValidEmail(email)) {
       newErrors.email = 'Invalid email';
@@ -267,7 +295,7 @@ export default function SignupPage() {
     setErrors({});
   };
 
-  const displayErrors = result?.errors || errors;
+  const displayErrors = result && !result.ok ? result.errors : errors;
 
   return (
     <Form method="post" onSubmit={handleSubmit}>
@@ -343,18 +371,14 @@ export default function UploadPage() {
 
 ```typescript
 // src/app/upload/action.ts
-import { action } from '@putnami/web';
-import { json } from '@putnami/application';
+import { action, invalid } from '@putnami/web';
 
 export default action(async (ctx) => {
   const formData = await ctx.req.formData();
   const file = formData.get('file') as File;
 
   if (!file) {
-    return json(
-      { error: 'No file provided' },
-      { status: 400 }
-    );
+    return invalid({ error: 'No file provided' }, { status: 400 });
   }
 
   // Save file
@@ -474,15 +498,14 @@ export default function DeleteButton({ postId }: { postId: string }) {
 Client-side validation is for UX, server-side validation is for security:
 
 ```typescript nocheck
-import { action } from '@putnami/web';
-import { json } from '@putnami/application';
+import { action, invalid } from '@putnami/web';
 
 export default action(async (ctx) => {
   const formData = await ctx.req.formData();
 
   // Server-side validation (required)
   if (!isValid(formData)) {
-    return json({ errors: {...} }, { status: 400 });
+    return invalid({ errors: {...} });
   }
 
   // Process
@@ -521,12 +544,16 @@ if (result?.ok) {
 
 ### 6. Preserve Form Data on Error
 
+Send the typed values back with `invalid()`, and read them on the failure
+branch, typed with the second parameter of `useActionData`:
+
 ```tsx
-const result = useActionData<ActionResult>();
+const result = useActionData<unknown, SignupFailure>();
+const failed = result && !result.ok ? result : undefined;
 
 <input
   name="email"
-  defaultValue={result?.values?.email || ''}
+  defaultValue={failed?.email ?? ''}
 />
 ```
 
@@ -554,9 +581,11 @@ const result = useActionData<ActionResult>();
 ```tsx
 // src/app/login/page.tsx
 import { Form, useActionData, useNavigation } from '@putnami/web';
+import type { LoginFailure } from './action';
 
 export default function LoginPage() {
-  const result = useActionData<ActionResult>();
+  const result = useActionData<unknown, LoginFailure>();
+  const failed = result && !result.ok ? result : undefined;
   const navigation = useNavigation();
   const isSubmitting = navigation.state === 'submitting';
 
@@ -565,11 +594,9 @@ export default function LoginPage() {
       <div>
         <label>
           Email:
-          <input name="email" type="email" required />
+          <input name="email" type="email" defaultValue={failed?.email} required />
         </label>
-        {result?.errors?.email && (
-          <span className="error">{result.errors.email}</span>
-        )}
+        {failed && <span className="error">{failed.error}</span>}
       </div>
 
       <div>
@@ -577,9 +604,6 @@ export default function LoginPage() {
           Password:
           <input name="password" type="password" required />
         </label>
-        {result?.errors?.password && (
-          <span className="error">{result.errors.password}</span>
-        )}
       </div>
 
       <button type="submit" disabled={isSubmitting}>
@@ -592,21 +616,23 @@ export default function LoginPage() {
 
 ```typescript
 // src/app/login/action.ts
-import { action } from '@putnami/web';
-import { json, redirect } from '@putnami/application';
+import { action, invalid } from '@putnami/web';
+import { redirect } from '@putnami/application';
+
+export interface LoginFailure {
+  email: string;
+  error: string;
+}
 
 export default action(async (ctx) => {
   const formData = await ctx.req.formData();
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
+  const email = String(formData.get('email') ?? '');
+  const password = String(formData.get('password') ?? '');
 
   const user = await authenticateUser(email, password);
 
   if (!user) {
-    return json(
-      { errors: { email: 'Invalid credentials' } },
-      { status: 401 }
-    );
+    return invalid<LoginFailure>({ email, error: 'Invalid credentials' }, { status: 401 });
   }
 
   // Store the user in the session

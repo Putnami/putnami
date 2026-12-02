@@ -137,7 +137,7 @@ describe('actionHandler internal logic', () => {
       const objectWrapped = actionHandler(() => ({ ok: true }));
       const arrayWrapped = actionHandler(() => [1, 2, 3]);
 
-      const emptyResponse = await runInContext(createContext(), async () => emptyWrapped());
+      const emptyResponse = await runInContext(createContext(), async () => (await emptyWrapped()) as HttpResponse);
       const objectResponse = await runInContext(createContext(), async () => (await objectWrapped()) as HttpResponse);
       const arrayResponse = await runInContext(createContext(), async () => (await arrayWrapped()) as HttpResponse);
 
