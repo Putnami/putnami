@@ -45,8 +45,11 @@ export type QueryTemplate =
   | { readonly kind: 'unsafe'; readonly text: string; readonly parameters: readonly unknown[] | undefined }
   | { readonly kind: 'file'; readonly path: string; readonly parameters: readonly unknown[] | undefined };
 
-/** `driver`: the rows of a row query as the driver made them; see {@link asDriverRows}. */
-type Mode = 'rows' | 'values' | 'raw' | 'driver';
+/**
+ * `driver`: the result as the driver made it, see {@link CapturedQuery.driverRows};
+ * `tracked`: the same, recorded for the Repository, see {@link asDriverRows}.
+ */
+type Mode = 'rows' | 'values' | 'raw' | 'driver' | 'tracked';
 
 /** Runs a captured query on a connection the client chooses and settles with its result. */
 export type Dispatch = (query: CapturedQuery) => Promise<unknown>;
@@ -87,10 +90,10 @@ export type RunNow = (
  * client settles as it always does. Not part of the public API.
  */
 export function asDriverRows(query: unknown): void {
-  if (query instanceof CapturedQuery) query.driverRows();
+  if (query instanceof CapturedQuery) query.trackedRows();
 }
 
-/** The results a query settled with in the `driver` mode of {@link asDriverRows}. */
+/** The results a query settled with in the `tracked` mode of {@link asDriverRows}. */
 const driverResults = new WeakSet<object>();
 
 /**
@@ -484,9 +487,15 @@ export class CapturedQuery implements SqlQuery {
     return this;
   }
 
-  /** @internal See {@link asDriverRows}. */
+  /** See {@link SqlQuery.driverRows}. */
   driverRows(): this {
     this.#mode = 'driver';
+    return this;
+  }
+
+  /** @internal See {@link asDriverRows}. */
+  trackedRows(): this {
+    this.#mode = 'tracked';
     return this;
   }
 
@@ -585,8 +594,8 @@ export class CapturedQuery implements SqlQuery {
     return (query as unknown as Promise<unknown>).then(
       (result) => {
         member?.release();
-        if (mode === 'raw') return result;
-        if (mode !== 'driver') return clientResult(result, mode === 'rows');
+        if (mode === 'raw' || mode === 'driver') return result;
+        if (mode !== 'tracked') return clientResult(result, mode === 'rows');
         if (typeof result === 'object' && result !== null) driverResults.add(result);
         return result;
       },

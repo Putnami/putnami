@@ -83,12 +83,23 @@ value is a bound parameter, and a query runs when you await it.
 | `sql.json(value)` | A parameter sent as JSON |
 | `sql.unsafe(text, parameters)` | A statement given as text, with `$1` parameters |
 | ``sql`...`.values()`` | Each row as an array of its values, untransformed |
+| ``sql`...`.driverRows()`` | The driver's rows as they are: no camelCase step |
 
 A row query copies its rows to give them camelCase keys. When every column
 already has its camelCase name, such as `created_at AS "createdAt"`, and no
 column is an integer or float array, you get the driver's row objects as they
 are, with no copy of them. The result is the same plain array with `count` and
 `command` either way.
+
+To skip the camelCase step, call `.driverRows()` on the query. You get the
+driver's result as it is: the column names the statement returns, no copy of
+the array, and no check of each value. Integer and float arrays stay typed
+arrays. Map the rows once in your own code:
+
+```ts
+const rows = await sql<{ id: string; created_at: Date }[]>`SELECT id, created_at FROM tasks LIMIT 20`.driverRows();
+return rows.map((row) => ({ id: row.id, createdAt: row.created_at.toISOString() }));
+```
 
 A query used inside another one runs as part of it, on the same connection.
 

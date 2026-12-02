@@ -47,6 +47,14 @@ export interface SqlQuery<T extends readonly any[] = SqlRow[]> extends PromiseLi
   /** Return each row as an array of the raw column bytes, untransformed. */
   // biome-ignore lint/suspicious/noExplicitAny: a row's column values are untyped
   raw(): SqlQuery<any[][]>;
+  /**
+   * Settle with the driver's result as it is: the rows keep the column names
+   * the statement returns, with no camelCase copy and no check of each value;
+   * integer and float arrays stay typed arrays; `count` and `command` are the
+   * driver's. Name each column as you want to read it (`created_at AS
+   * "createdAt"`), or map the rows once yourself.
+   */
+  driverRows(): SqlQuery<T>;
   /** Send the statement over the simple protocol, which runs several statements and takes no parameter. */
   simple(): SqlQuery<T>;
   /** Start the query now instead of on its first await. */

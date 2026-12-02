@@ -6,6 +6,7 @@ import { closeAllDatabases, database } from '../src/factory';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import { createDatasourceClient, SET_SEARCH_PATH_SQL } from '../src/postgres/datasource-client';
 import { createDriverPool, leaseMember } from '../src/postgres/driver-pool';
+import { isDriverResult } from '../src/postgres/sql-query';
 import { __setPhysicalPoolFactoryForTests } from '../src/postgres/physical-pool';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory, useTxConnection } from '../src/transaction';
@@ -213,6 +214,27 @@ describe('a datasource query reaches its statement', () => {
       (reason: unknown) => reason,
     );
     expect((error as Error).message).toBe('cannot bind the parameters');
+    expect(memberIsFree(pool)).toBe(true);
+  });
+
+  it('hands out the driver result as it is for a driverRows() query: no camelCase step, no value read', async () => {
+    const { pool, sent } = await primedPool('app');
+    const query = clientOf(pool, 'app')`SELECT 1`.driverRows();
+    query.execute();
+    let reads = 0;
+    const row = {
+      get created_at() {
+        reads++;
+        return 1;
+      },
+    };
+    const result = Object.assign([row], { count: 1, command: 'SELECT' });
+    (sent[0] as FakeQuery).settle(result);
+
+    const answered: unknown = await query;
+    expect(answered).toBe(result);
+    expect(reads).toBe(0);
+    expect(isDriverResult(answered)).toBe(false);
     expect(memberIsFree(pool)).toBe(true);
   });
 
