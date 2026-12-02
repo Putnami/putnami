@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -151,6 +152,32 @@ func TestPoolLifecycle_KeywordDSNValueWins(t *testing.T) {
 	}
 	if poolCfg.HealthCheckPeriod != 10*time.Second {
 		t.Errorf("HealthCheckPeriod = %s, want the DSN's 10s", poolCfg.HealthCheckPeriod)
+	}
+}
+
+// A negative lifetime turns retirement off. pgxpool has no off value, so the
+// pool gets the longest duration: the age limit pgxpool computes for a new
+// connection, now plus the lifetime, lies centuries ahead rather than wrapping
+// into the past. A DSN that states a lifetime still wins.
+func TestPoolLifecycle_NegativeLifetimeNeverRetires(t *testing.T) {
+	poolCfg := resolvedPoolConfig(t, PoolConfig{
+		DSN:             "postgres://u:p@localhost:5432/db",
+		MaxConnLifetime: -1,
+	})
+	if poolCfg.MaxConnLifetime != time.Duration(math.MaxInt64) {
+		t.Errorf("MaxConnLifetime = %s, want the longest duration", poolCfg.MaxConnLifetime)
+	}
+	century := 100 * 365 * 24 * time.Hour
+	if maxAge := time.Now().Add(poolCfg.MaxConnLifetime); !maxAge.After(time.Now().Add(century)) {
+		t.Errorf("a new connection's age limit = %s, want more than a century ahead", maxAge)
+	}
+
+	stated := resolvedPoolConfig(t, PoolConfig{
+		DSN:             "postgres://u:p@localhost:5432/db?pool_max_conn_lifetime=2m",
+		MaxConnLifetime: -1,
+	})
+	if stated.MaxConnLifetime != 2*time.Minute {
+		t.Errorf("MaxConnLifetime = %s, want the DSN's 2m", stated.MaxConnLifetime)
 	}
 }
 

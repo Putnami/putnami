@@ -11,6 +11,7 @@ import {
 import type { SQL } from 'bun';
 import type { PostgresConfig } from '../src/postgres/config';
 import { __setIdentityResolverForTests, __setTokenFetcherForTests, buildOptions } from '../src/postgres/options';
+import { driverOptions } from '../src/postgres/physical-pool';
 import { poolClient } from '../src/postgres/sql-query';
 
 const baseConfig: InferConfig<typeof PostgresConfig> = {
@@ -45,6 +46,15 @@ describe('buildOptions', () => {
       poolSize: 25,
     });
     expect(opts.max).toBe(25);
+  });
+
+  it('leaves out a maxLifetime of 0 and forwards a set or negative one to the driver pool', async () => {
+    const remote = { ...baseConfig, host: 'db.example.com', port: 5432, user: 'app', password: 'secret' };
+    expect((await buildOptions(remote)).maxLifetime).toBeUndefined();
+    expect((await buildOptions({ ...remote, maxLifetime: 600 })).maxLifetime).toBe(600);
+    const off = await buildOptions({ ...remote, maxLifetime: -1 });
+    expect(off.maxLifetime).toBe(-1);
+    expect(driverOptions(off).maxLifetime).toBe(-1);
   });
 
   it('requires SSL by default for a remote TCP host', async () => {

@@ -303,6 +303,60 @@ describe('driver pool — connection lifetime', () => {
       next.release();
     },
   );
+
+  specTest(
+    'a negative lifetime never retires a member, and reads the clock only for the stall guard',
+    {
+      feature: FEATURE,
+      requirement: 'connection-lifetime',
+      check: 'a-negative-lifetime-never-retires-a-connection',
+    },
+    async () => {
+      expect(memberLifetime(-1)).toBe(Number.POSITIVE_INFINITY);
+      let clock = 0;
+      let reads = 0;
+      const { created, factory } = fakeMembers();
+      const pool = createDriverPool({ max: 1, maxLifetime: -1 }, factory, () => {
+        reads++;
+        return clock;
+      });
+      const lease = async () => {
+        const leased = await leaseMember(pool, 'app');
+        if (!leased) throw new Error('no lease');
+        return leased;
+      };
+      const primed = await lease();
+      primed.session.searchPath = 'app';
+      primed.release();
+      expect(created[0]?.options.maxLifetime).toBe(0);
+
+      // Far past any lifetime, sharing begins at a clock read, for the stall guard; the release that ends it reads none.
+      clock = 1e12;
+      reads = 0;
+      const alone = await lease();
+      expect(reads).toBe(1);
+      alone.release();
+      expect(reads).toBe(1);
+
+      // While a member is shared, a joiner and a release read the clock, as with a lifetime.
+      const first = await lease();
+      const second = await lease();
+      expect(second.sql).toBe(first.sql);
+      reads = 0;
+      first.release();
+      expect(reads).toBe(1);
+      second.release();
+      expect(reads).toBe(1);
+
+      // An exclusive lease and its release read no clock.
+      reads = 0;
+      const reserved = (await pool.reserve()) as Reserved;
+      reserved.release();
+      expect(reads).toBe(0);
+      expect(created).toHaveLength(1);
+      expect(created[0]?.ended).toBe(false);
+    },
+  );
 });
 
 describe('driver pool — what it knows of a session', () => {

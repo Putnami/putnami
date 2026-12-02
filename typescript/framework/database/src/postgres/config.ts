@@ -54,6 +54,10 @@ export const PostgresConfig = Config('database', {
   connectTimeout: Default(Int, 10),
   /** Close idle connections after this many seconds. 0 disables. */
   idleTimeout: Default(Int, 60),
-  /** Maximum connection lifetime in seconds. 0 draws one between 45 and 90 minutes for each connection. */
+  /**
+   * Maximum connection lifetime in seconds. 0 draws one between 45 and 90
+   * minutes for each connection. A negative value turns it off: a connection
+   * never retires, as with `Bun.SQL`'s default.
+   */
   maxLifetime: Default(Int, 0),
 });

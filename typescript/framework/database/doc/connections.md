@@ -113,7 +113,7 @@ const config: InferConfig<typeof PostgresConfig> = {
   idleInTransactionTimeoutMs: 300_000,
   connectTimeout: 10,
   idleTimeout: 60,
-  maxLifetime: 0, // 0: each connection draws a lifetime between 45 and 90 minutes
+  maxLifetime: 0, // 0: each connection draws a lifetime between 45 and 90 minutes; -1: never retires
 };
 
 const sql = await database(undefined, config);
@@ -254,7 +254,12 @@ inside a transaction should set a `lock_timeout`.
 The pool forgets a connection's path when the connection closes. Each
 connection retires after `maxLifetime` seconds, once no query runs on it, and
 takes no new query past that time; with `maxLifetime: 0`, each one draws a
-lifetime between 45 and 90 minutes.
+lifetime between 45 and 90 minutes. A negative `maxLifetime` (`-1`) turns the
+lifetime off, as `Bun.SQL`'s default does: a connection never retires, so it
+keeps one prepared statement per distinct statement text for as long as it
+lives. Giving a connection back then reads the clock only while other
+queries share it: a shared connection still counts the time since its last
+statement finished.
 
 Do not change `search_path` with a pooled query (`sql.unsafe('SET search_path
 ...')`, `DISCARD ALL`). The pool does not see it, so the change holds on that
