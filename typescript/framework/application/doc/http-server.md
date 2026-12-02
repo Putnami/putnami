@@ -94,7 +94,10 @@ that answers at once is answered without a promise. Any other middleware on
 the route (one added with `use()`, CSRF, rate limiting, an asynchronous
 session store) keeps it on the middleware chain, with the same answers. At
 the `debug` log level, the server lists at start which routes are compiled
-and, for each other one, the middleware that keeps it on the chain.
+and, for each other one, the middleware that keeps it on the chain. A
+compiled route with no middleware and no `requestTimeoutMs` makes its
+Response in the continuation of its handler: an asynchronous handler adds one
+promise to its own.
 
 ## Automatic HTTP Methods
 
@@ -325,6 +328,30 @@ as in-flight requests (eight seconds), then logs `Deferred work abandoned at
 shutdown` once per abandoned run, in that run's context (its request's log
 context and trace). A request that defers nothing
 pays nothing for it.
+
+### Async context
+
+Each request runs inside an async context (`AsyncLocalStorage`): `useContext()`
+and `tryContext()` find the request from any code the handler calls, however
+deep. `http({ asyncContext: false })` enters no async context, so a request
+costs no `AsyncLocalStorage` entry. Then `useContext()` throws and
+`tryContext()` returns `undefined`, and these stop working:
+
+| Reads the async context | With `asyncContext: false` |
+|---|---|
+| **`resolve()`, `useContainer()`** | throw: no DI scope |
+| **`useLogger()`** | logs without the request's fields |
+| **`logger()`, sessions, cookies, OAuth** | do not work |
+| **`trace()` spans** | have no parent |
+| **Database request abort, request-scoped `UnitOfWork`** | do not see the request |
+
+The handler's `ctx` and an endpoint's `.inject()` still work: they read the
+request itself. Build other services once, at module load. Turn it off only
+when nothing you use reads the async context.
+
+```typescript
+http({ asyncContext: false });
+```
 
 ## Response Handling
 

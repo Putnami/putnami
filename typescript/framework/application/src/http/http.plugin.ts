@@ -9,7 +9,13 @@ import { Application, type GenerateResult, type Module, type Plugin } from '../a
 import { PutnamiConfig } from '../application/putnami.config';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
-import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteDispatcher } from './compiled-route';
+import {
+  type CompiledAnswer,
+  CompiledRequest,
+  compiledForms,
+  type RouteContinuation,
+  type RouteDispatcher,
+} from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
@@ -105,6 +111,23 @@ function runCompiledRequest(
   handler: RouteHandler<HttpRequestContext>,
 ): CompiledAnswer {
   return request.run(dispatcher, handler);
+}
+
+/** The Response of a compiled route, or its promise: what the server's finishing continuation makes. */
+type FinishedAnswer = Response | Promise<Response>;
+
+/**
+ * Runs the handler of a compiled route with no middleware form straight to
+ * its Response, through `finishing`: `serveCompiled` passes these to
+ * `runInContext` as its arguments, so running it builds no function.
+ */
+function runFinishedRoute(
+  ctx: HttpRequestContextInternal,
+  dispatcher: RouteDispatcher,
+  handler: RouteHandler<HttpRequestContext>,
+  finishing: RouteContinuation<FinishedAnswer>,
+): FinishedAnswer {
+  return dispatcher.runRoute(ctx, handler, finishing);
 }
 
 /**
@@ -463,6 +486,10 @@ export class HttpPlugin implements Plugin {
     const contentNegotiation = this.options.contentNegotiation !== false;
     httpDispatcher.contentNegotiation = contentNegotiation;
     this.router.contentNegotiation = contentNegotiation;
+    // With `asyncContext: false`, a request runs in no async context: no
+    // AsyncLocalStorage entry per request.
+    const asyncContext = this.options.asyncContext !== false;
+    httpDispatcher.asyncContext = asyncContext;
     // One timer for the deadlines of every request this run serves.
     const deadlines = requestTimeoutMs > 0 ? new RequestDeadlines(requestTimeoutMs) : undefined;
     if (this._drain.signal.aborted) this._drain = new AbortController();
@@ -637,9 +664,11 @@ export class HttpPlugin implements Plugin {
 
         let answered: Promise<HttpResponse | undefined>;
         try {
-          answered = runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError) as Promise<
-            HttpResponse | undefined
-          >;
+          answered = (
+            asyncContext
+              ? runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError)
+              : runRequestChain(context, middlewareChain, dispatch, answerError)
+          ) as Promise<HttpResponse | undefined>;
         } catch (error) {
           return Promise.reject(error);
         }
@@ -657,6 +686,30 @@ export class HttpPlugin implements Plugin {
         (error: unknown) => lifetime.settle(failRequest, error),
       );
       return response;
+    };
+
+    /**
+     * The continuation of every compiled route with no middleware form,
+     * served without a deadline: it makes the Response of the handler's
+     * answer, or of its error, as `serveCompiled` does after the request's
+     * forms. The answer of an asynchronous handler then takes one promise
+     * past the handler's own, and the request builds no `CompiledRequest`.
+     */
+    const finishing: RouteContinuation<FinishedAnswer> = {
+      answered: (context, res) => finishResponse(context, undefined, res),
+      failed: (context, error) => {
+        let answer: HttpResponse | Promise<HttpResponse>;
+        try {
+          answer = answerChainError(context, undefined, error);
+        } catch (thrown) {
+          return failResponse(context, thrown);
+        }
+        if (!(answer instanceof Promise)) return finishResponse(context, undefined, answer);
+        return answer.then(
+          (res) => finishResponse(context, undefined, res),
+          (thrown: unknown) => failResponse(context, thrown),
+        );
+      },
     };
 
     /**
@@ -693,11 +746,28 @@ export class HttpPlugin implements Plugin {
       context.statusCode = route.statusCode;
       context.__firstPartyErrors = route.firstPartyErrors;
 
+      if (lifetime === undefined && route.forms.length === 0) {
+        try {
+          if (containerContext) attachRequestScope(context, containerContext);
+          return (
+            asyncContext
+              ? runInContext(context, runFinishedRoute, context, httpDispatcher, route.handler, finishing)
+              : runFinishedRoute(context, httpDispatcher, route.handler, finishing)
+          ) as FinishedAnswer;
+        } catch (error) {
+          return failResponse(context, error);
+        }
+      }
+
       let answered: CompiledAnswer;
       try {
         if (containerContext) attachRequestScope(context, containerContext);
         const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
-        answered = runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler) as CompiledAnswer;
+        answered = (
+          asyncContext
+            ? runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler)
+            : runCompiledRequest(request, httpDispatcher, route.handler)
+        ) as CompiledAnswer;
       } catch (error) {
         answered = Promise.reject(error);
       }

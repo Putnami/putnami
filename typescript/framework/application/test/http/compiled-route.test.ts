@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   HttpException,
   Logger,
@@ -7,13 +8,14 @@ import {
   resetLoggerConfig,
   setLogLevel,
   setRootLogger,
+  tryContext,
 } from '@putnami/runtime';
 import { resolve } from '@putnami/runtime/inject';
 import { MemorySink } from '@putnami/runtime/testing';
 import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import { application } from '../../src/application';
-import { type CompiledAnswer, CompiledRequest } from '../../src/http/compiled-route';
+import { type CompiledAnswer, CompiledRequest, type RouteDispatcher } from '../../src/http/compiled-route';
 import type { HttpRequestContextInternal } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
@@ -69,9 +71,9 @@ describe('CompiledRequest', () => {
           try {
             response = inner();
           } catch (error) {
-            return continuation.failed(error);
+            return continuation.failed(_ctx, error);
           }
-          return continuation.answered(response);
+          return continuation.answered(_ctx, response);
         },
       },
       () => undefined,
@@ -171,7 +173,12 @@ describe('CompiledRequest', () => {
       throw new Error('cannot answer');
     };
     const request = new CompiledRequest(ctx, forms, undefined, throwing);
-    expect(() => request.run({ runRoute: () => undefined }, () => undefined)).toThrow('cannot answer');
+    const unused: RouteDispatcher = {
+      runRoute: () => {
+        throw new Error('the route never runs');
+      },
+    };
+    expect(() => request.run(unused, () => undefined)).toThrow('cannot answer');
     expect(outerFails).toBe(1);
   });
 
@@ -381,6 +388,78 @@ describe('a route Bun matches, compiled', () => {
     expect(await scoped.json()).toEqual({ scoped: true });
   });
 
+  it('answers a route with no middleware form and no deadline in one promise past its handler, with no CompiledRequest', async () => {
+    class Resource {}
+    let closed = 0;
+    const plugin = http({
+      port: 0,
+      secure: false,
+      httpMethods: false,
+      requestTimeoutMs: 0,
+      maxBodySizeBytes: 0,
+      contentNegotiation: false,
+    });
+    plugin.get('/tasks', async () => ({ ok: true }));
+    plugin.get('/missing', async () => {
+      throw new HttpException('missing', 404);
+    });
+    plugin.get('/boom', () => {
+      throw new Error('boom');
+    });
+    plugin.get('/scoped', async () => {
+      resolve(Resource);
+      return { scoped: true };
+    });
+    const served = await startCapturing(
+      () =>
+        application()
+          .provide(Resource, () => new Resource(), {
+            scope: 'scoped',
+            onClose: async () => {
+              await sleep(10);
+              closed++;
+            },
+          })
+          .use(plugin),
+      plugin,
+    );
+    stop = () => served.app.stop();
+
+    // The framework's own `then` calls and request runs while one request is answered.
+    const then = Promise.prototype.then;
+    const run = CompiledRequest.prototype.run;
+    let thens = 0;
+    let runs = 0;
+    // biome-ignore lint/suspicious/noThenProperty: counts the promise steps of one request
+    Promise.prototype.then = function (this: Promise<unknown>, ...args: Parameters<typeof then>) {
+      thens++;
+      return then.apply(this, args);
+    } as typeof then;
+    CompiledRequest.prototype.run = function (this: CompiledRequest<unknown>, ...args: Parameters<typeof run>) {
+      runs++;
+      return run.apply(this, args);
+    };
+    let tasks: Response;
+    try {
+      tasks = await served.call('GET', '/tasks', `${served.base}/tasks`);
+    } finally {
+      // biome-ignore lint/suspicious/noThenProperty: puts the native then back
+      Promise.prototype.then = then;
+      CompiledRequest.prototype.run = run;
+    }
+    expect({ thens, runs }).toEqual({ thens: 1, runs: 0 });
+    expect(tasks.status).toBe(200);
+    expect(await tasks.json()).toEqual({ ok: true });
+
+    const missing = await served.call('GET', '/missing', `${served.base}/missing`);
+    expect(missing.status).toBe(404);
+    const boom = await served.call('GET', '/boom', `${served.base}/boom`);
+    expect(boom.status).toBe(500);
+    const scoped = await served.call('GET', '/scoped', `${served.base}/scoped`);
+    expect(closed).toBe(1);
+    expect(await scoped.json()).toEqual({ scoped: true });
+  });
+
   it('keeps the middleware chain on a route a middleware without a form acts on, and says why', async () => {
     const sink = new MemorySink();
     setRootLogger(new Logger([sink]));
@@ -404,6 +483,92 @@ describe('a route Bun matches, compiled', () => {
     }[];
     expect(chained[0]?.route).toBe('/stamped');
     expect(chained[0]?.reason).toContain('(stamp) has no synchronous form');
+  });
+
+  class Greeter {
+    hello() {
+      return 'hello';
+    }
+  }
+
+  const servePaths: [string, Parameters<typeof http>[0], boolean][] = [
+    [
+      'a compiled route with no form and no deadline',
+      { requestTimeoutMs: 0, secure: false, httpMethods: false, maxBodySizeBytes: 0, contentNegotiation: false },
+      false,
+    ],
+    ['a compiled route with a deadline', {}, false],
+    ['a route on the middleware chain', {}, true],
+  ];
+
+  it.each(servePaths)(
+    'serves %s in no async context with asyncContext: false, and .inject() still resolves',
+    async (_path, options, chained) => {
+      const seen: unknown[] = [];
+      const plugin = http({ port: 0, ...options, asyncContext: false });
+      if (chained) {
+        plugin.use(async function stamp(_ctx, next) {
+          seen.push(tryContext());
+          return next();
+        });
+      }
+      const routes = api({ autoScan: false }).register(
+        '/seen',
+        {
+          GET: endpoint()
+            .inject({ greeter: Greeter })
+            .handle((ctx) => {
+              seen.push(tryContext());
+              return { hello: ctx.deps.greeter.hello() };
+            }),
+        },
+        'GET',
+      );
+      const served = await startCapturing(
+        () =>
+          application()
+            .provide(Greeter, () => new Greeter())
+            .use(plugin)
+            .use(routes),
+        plugin,
+      );
+      stop = () => served.app.stop();
+
+      // Every async context the request enters.
+      const run = AsyncLocalStorage.prototype.run;
+      let runs = 0;
+      AsyncLocalStorage.prototype.run = function (this: AsyncLocalStorage<unknown>, ...args: unknown[]) {
+        runs++;
+        return (run as (...args: unknown[]) => unknown).apply(this, args);
+      } as typeof run;
+      let res: Response;
+      try {
+        res = await served.call('GET', '/seen', `${served.base}/seen`);
+      } finally {
+        AsyncLocalStorage.prototype.run = run;
+      }
+      expect(runs).toBe(0);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ hello: 'hello' });
+      expect(seen).toEqual(chained ? [undefined, undefined] : [undefined]);
+    },
+  );
+
+  it('serves each request in its own async context by default', async () => {
+    let seen: unknown;
+    let handled: unknown;
+    const plugin = http({ port: 0 });
+    plugin.get('/seen', (ctx) => {
+      seen = tryContext();
+      handled = ctx;
+      return { ok: true };
+    });
+    const served = await startCapturing(() => application().use(plugin), plugin);
+    stop = () => served.app.stop();
+    const res = await served.call('GET', '/seen', `${served.base}/seen`);
+    expect(res.status).toBe(200);
+    expect(handled).toBeDefined();
+    expect(seen).toBe(handled);
   });
 });
 
