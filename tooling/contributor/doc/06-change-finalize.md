@@ -299,6 +299,18 @@ that text. When the text names an agent, for example the attribution footer a
 Claude Code cloud session appends after each write, the error says to publish
 from a local session.
 
+A provider that writes through Putnami, such as `@putnami/cloud`, needs a
+signed-in CLI, and a remote session starts with none: the provider denies the
+call with `not authenticated; run putnami cloud login`. Sign it in before the
+first run: start `putnami cloud login` in the background, approve the user
+code it prints with the Putnami connector's `approve_cli_login` on the
+workspace the repository is linked to, and check `putnami cloud whoami`. The
+approval acts in the name of the person who owns the session: send it with
+their go-ahead, and only for the code this session's CLI printed. Such a provider writes the body
+exactly as sent, so no host footer reaches it. A session that cannot sign in
+pushes its branch and leaves the publication to a local session; it does not
+publish through the code host's own API instead.
+
 ## Output and exit codes
 
 The command prints `PROPOSAL_REF=<json>`, then `PROPOSAL_URL=<url>` when the

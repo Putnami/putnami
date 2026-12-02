@@ -58,8 +58,10 @@ the same. `--push-only` pushes the branch at each checkpoint and opens no
 proposal: a cloud child of an [epic](../epic/SKILL.md) runs it, and the epic
 session publishes its proposal. A remote session is not push-only by itself:
 it signs the CLI in through the Putnami connector, as the merge stage's "Sign
-in from a remote session" section says, and publishes. A mandate that says to push without `change finalize` does the
-same. `--dry-run` projects the work without edits or external writes.
+in from a remote session" section says, and publishes; without a sign-in, it
+runs push-only. A mandate that says to push without
+`change finalize` does the same. `--dry-run` projects the work without edits
+or external writes.
 
 ## The loop
 

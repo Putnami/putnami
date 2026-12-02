@@ -10,6 +10,8 @@ The checks that read this repository's files as text, on every change:
 - the governance record answers the questions it claims to (`GOVERNANCE.md`,
   `RELEASING.md`, `SECURITY.md`, `CONTRIBUTING.md`, `README.md`,
   `protocols/support/README.md`);
+- the pull request template is a body `change finalize` publishes: no
+  Markdown heading, within the policy's `publication.bodyMaxBytes`;
 - the README and the getting-started page print the block the first-use smoke
   runs;
 - the URL the CLI cites for moved commands names a heading the site publishes;

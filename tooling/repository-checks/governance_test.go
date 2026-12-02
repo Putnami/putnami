@@ -116,6 +116,10 @@ var governanceQuestions = []governanceQuestion{
 		[]string{"native runner", "no credential"}},
 	{contributorGuideRepoPath, "where governance is recorded",
 		[]string{"governance.md", "releasing.md"}},
+	{contributorGuideRepoPath, "that a pull request is published through change finalize, and how a cloud session signs its CLI in first",
+		[]string{"one publishing path", "change finalize", "cloud login", "approve_cli_login", "cloud whoami"}},
+	{contributorGuideRepoPath, "that commits, pull requests, reviews, comments and issue bodies name no agent",
+		[]string{"no agent attribution", "review, comment or issue body names an", "co-authored-by"}},
 
 	{supportProtocolRepoPath, "what each status requires and how a subject moves",
 		[]string{"promotion and demotion", "experimental` → `preview` → `stable`", "demotion"}},

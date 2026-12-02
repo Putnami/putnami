@@ -1,38 +1,17 @@
-## Summary
+<!--
+The title and this body become the squash commit on main. Title: Conventional
+Commits, `type(scope): summary`. Body: plain paragraphs, no Markdown heading,
+1500 bytes at most, which is what `putnami change finalize` publishes. Say why
+the change is needed, what changes for a reader of the history, and what it
+deletes. End with `Closes <issue URL>`, or `Refs <issue URL>` for one part of
+an issue. Run `./putnamiw lint,test,build,validate --impacted` first. No line
+names an agent: no generated-by footer, co-author trailer or session link.
+Replace this comment with the body.
+-->
 
-<!-- Brief description of what this PR does and why. -->
+Why the change is needed.
 
-## Changes
+What changes for a reader of the history, and what it deletes, or "Deletes
+nothing."
 
-<!-- Bullet list of the key changes. -->
-
--
-
-## Deletes
-
-<!-- What this PR deletes: code, files, options, decisions or docs. Write "Nothing" when it deletes nothing. -->
-
--
-
-## Type
-
-<!-- Check the one that applies. -->
-
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-- [ ] Refactoring
-- [ ] Other (describe below)
-
-## Checklist
-
-- [ ] `./putnamiw lint,test,build,validate --impacted` passes
-- [ ] Tests added/updated for new functionality
-- [ ] Documentation updated in package `doc/` folder
-- [ ] Documentation updated in `sites/putnami.dev/doc/` (if user-facing)
-- [ ] PR title follows conventional commits: `type(scope): summary`
-
-## Related Issues
-
-<!-- Link related issues: Fixes #123, Relates to #456 -->
+Closes https://github.com/Putnami/putnami/issues/

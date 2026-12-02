@@ -128,9 +128,17 @@ without headings, file lists, proof or checklists. It names what the change
 deletes and the P3 findings left unfixed. Rewrite it whole whenever a push
 changes what the proposal does.
 
-No commit, proposal, comment, code comment or document names an agent: no
-co-author trailer for a model, no generated-with line, no model name. The
-models that worked on a mission belong in its memory checkpoint.
+No commit, proposal, review, comment, issue body, code comment or document
+names an agent: no co-author trailer for a model, no generated-with line, no
+session link, no model name. The models that worked on a mission belong in
+its memory checkpoint. The run writes to the code host only through Putnami:
+`change finalize` for the proposal, `proposals review` for a review or an
+answer, the `tasks` commands for an issue. Before ready, and again after each
+review or answer the run writes later, read the run's own proposal, its
+reviews and comments back with `proposals status` and `proposals comments`,
+and each issue the run created or edited with `tasks get`: a text the run
+wrote that carries such a line is a finding the end report names, with the
+comment, review or issue it sits in.
 
 A host or tool that appends an attribution footer to the proposal body after
 each write fails the readback of `change finalize`, and the error names the
@@ -141,8 +149,8 @@ by this rule: send none.
 ## Sign in from a remote session
 
 A remote session, such as a cloud container, starts with no `putnami cloud
-login`, and a command that needs it answers `cloud authentication is
-required`. When the session has the Putnami MCP connector, sign the CLI in
+login`, and `change finalize` is denied with `not authenticated; run putnami
+cloud login`. When the session has the Putnami MCP connector, sign the CLI in
 through it before the first `change finalize`, without asking the owner to do
 it on their machine:
 
@@ -151,13 +159,18 @@ it on their machine:
 2. Approve that code with the connector's `approve_cli_login`, on the
    workspace the repository is linked to: the `workspace_id` that
    `putnami.workspace.json` names under the Cloud extension's options, or
-   the one `list_workspaces` answers for the repository. Send only the code
-   this session's CLI printed.
+   the one `list_workspaces` answers for the repository. The approval acts in
+   the person's name: send it only with their go-ahead or a mandate that
+   grants it, and only the code this session's CLI printed.
 3. `"$PUTNAMI_CLI" cloud whoami` then names the account and the workspace.
 
 `change finalize` then publishes through the bound proposals provider, which
-writes the body exactly as sent. A session without the connector runs
-push-only and ends with what a local session needs to publish.
+writes the body exactly as sent. A session without the connector, or whose
+sign-in fails, runs push-only: it pushes the branch and ends with what a
+local session needs to publish. It never falls back to the code host's own
+API or command line to open, mark ready, comment on or review the proposal:
+that path skips the delivery record and the verification comment, and a
+host may sign what it writes.
 
 ## After ready
 
