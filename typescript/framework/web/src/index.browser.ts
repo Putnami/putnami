@@ -1,2 +1,2 @@
-/// <reference path="./css-modules.d.ts" />
+/// <reference path="./css-imports.ts" preserve="true" />
 export * from './client/index';

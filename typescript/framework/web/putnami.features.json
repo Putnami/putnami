@@ -470,7 +470,8 @@
               "an-app-without-css-ships-no-stylesheet-client-code",
               "client-navigation-loads-a-route-stylesheet-once",
               "tailwind-compiles-at-build-time-when-its-plugin-is-installed",
-              "the-published-package-compiles-stylesheets-outside-a-workspace"
+              "the-published-package-compiles-stylesheets-outside-a-workspace",
+              "the-published-package-types-css-imports"
             ]
           }
         }
