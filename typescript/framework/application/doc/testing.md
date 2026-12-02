@@ -91,7 +91,9 @@ dependencies declare.
   `node_modules`, `dist`, `coverage` and `__tests__` directories are not
   inputs; a symbolic link counts by its target, a link to a file by that
   file's content too, and a link to a directory is never followed. A run
-  writes its stamp to `.gen/.test-generate.json`.
+  writes its stamp to `.gen/.test-generate.json`, one fingerprint per set of
+  declared inputs, so two callers that declare different inputs do not make
+  each other stale.
 - The suites of one process share one run. Concurrent `bun test` processes of
   one project take turns on the lock `.gen/.test-generate.lock`, which records
   the holder's pid and host; the next one finds the outputs fresh.
@@ -110,7 +112,22 @@ dependencies declare.
 
 A plugin names what it reads with a `generatedOutputs()` method that returns
 `{ outputs, inputs }` (the `GeneratedOutputs` type), absolute paths. Only
-`createTestApp` calls it; a production start never generates.
+`createTestApp` calls it; a production start never generates. `optional: true`
+marks outputs the generate step writes only when the project has something to
+put in them, such as the migration bundle of a project without migrations:
+their absence does not make the step stale.
+
+A test helper that reads a generated output calls `ensureGeneratedForTest`
+itself, with such a declaration and the same stamp, lock and CLI rule:
+`provision()` of `@putnami/database` generates the migration bundle this way.
+
+```ts
+import { join } from 'node:path';
+import { ensureGeneratedForTest } from '@putnami/application/testing';
+
+const bundle = join(process.cwd(), '.gen', 'migration-bundle', 'bundle.json');
+await ensureGeneratedForTest([{ generatedOutputs: () => ({ outputs: [bundle], inputs: [], optional: true }) }]);
+```
 
 ## `waitFor`
 

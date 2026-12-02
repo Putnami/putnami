@@ -11,7 +11,7 @@ export const TEMPLATES = {
 
 /**
  * The tsconfig.json of a created project: the TypeScript extension's config,
- * which a workspace's root tsconfig extends. A template's tsconfig extends the
+ * whose compiler options a workspace's root tsconfig holds. A template's tsconfig extends the
  * workspace root, which a project outside a workspace does not have, so a
  * create writes this one in its place.
  */

@@ -576,6 +576,20 @@
           }
         },
         {
+          "id": "workspace-tsconfig-needs-no-putnami-directory",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-root-tsconfig-holds-the-shipped-compiler-options",
+              "a-root-tsconfig-that-only-extends-the-putnami-directory-is-rewritten"
+            ]
+          }
+        },
+        {
           "id": "workspace-install-keeps-the-package-manager",
           "stage": "coded",
           "evidenceKinds": [

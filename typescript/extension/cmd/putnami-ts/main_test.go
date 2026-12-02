@@ -75,13 +75,16 @@ func successExec(_ string, _ []string, _ ...exec.Option) (*exec.Result, error) {
 	return &exec.Result{Success: true, ExitCode: 0}, nil
 }
 
-func writeExtensionBiomeDefault(t *testing.T, extensionRoot string) {
+func writeExtensionConfigDefaults(t *testing.T, extensionRoot string) {
 	t.Helper()
 	configDir := filepath.Join(extensionRoot, "config")
 	if err := os.MkdirAll(configDir, 0755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(configDir, "biome.json"), []byte("{\"root\":false}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir, "tsconfig.json"), []byte("{\n  \"compilerOptions\": {\n    \"strict\": true\n  }\n}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -788,37 +791,102 @@ func TestEnsureWorkspaceDevDeps_AddsTheBiomeTheRulesTarget(t *testing.T) {
 
 // ---- ensureWorkspaceTsConfig ----
 
-func TestEnsureWorkspaceTsConfig_CreatesWithExtends(t *testing.T) {
+func TestEnsureWorkspaceTsConfig_HoldsTheShippedCompilerOptions(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-tsconfig-needs-no-putnami-directory",
+		"the-root-tsconfig-holds-the-shipped-compiler-options")
 	wsDir := t.TempDir()
-	extDir := t.TempDir()
+	extDir := extensionProjectRoot(t)
+	ctx := &pctx.Context{WorkspaceRoot: wsDir, Extension: pctx.Extension{Root: extDir}}
 
-	// Create extension config/tsconfig.json
-	configDir := filepath.Join(extDir, "config")
-	os.MkdirAll(configDir, 0755)
-	os.WriteFile(filepath.Join(configDir, "tsconfig.json"), []byte(`{"compilerOptions":{"strict":true}}`), 0644)
-
-	ctx := &pctx.Context{
-		WorkspaceRoot: wsDir,
-		Extension:     pctx.Extension{Root: extDir},
-	}
-	emit := jsonl.New()
-
-	if err := ensureWorkspaceTsConfig(ctx, emit); err != nil {
+	if err := ensureWorkspaceTsConfig(ctx, jsonl.New()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(wsDir, "tsconfig.json"))
-	if err != nil {
-		t.Fatal("tsconfig.json should have been created")
+	got := readTsConfig(t, filepath.Join(wsDir, "tsconfig.json"))
+	shipped := readTsConfig(t, filepath.Join(extDir, "config", "tsconfig.json"))
+	if _, ok := got["extends"]; ok {
+		t.Errorf("the root tsconfig.json extends %v: a fresh clone holds no .putnami to read it from", got["extends"])
 	}
+	for _, key := range []string{"include", "exclude"} {
+		if _, ok := got[key]; ok {
+			t.Errorf("the root tsconfig.json holds %q, a path relative to the shipped file", key)
+		}
+	}
+	options, _ := got["compilerOptions"].(map[string]any)
+	want, _ := shipped["compilerOptions"].(map[string]any)
+	delete(want, "rootDir")
+	if _, ok := options["rootDir"]; ok {
+		t.Error("the root tsconfig.json holds rootDir, a path relative to the shipped file")
+	}
+	if !reflect.DeepEqual(options, want) {
+		t.Errorf("root compilerOptions = %v, want the shipped ones without rootDir: %v", options, want)
+	}
+}
 
-	content := string(data)
-	if !strings.Contains(content, `"extends"`) {
-		t.Error("tsconfig should contain extends field")
+func TestEnsureWorkspaceTsConfig_RewritesAnExtendsUnderPutnami(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-tsconfig-needs-no-putnami-directory",
+		"a-root-tsconfig-that-only-extends-the-putnami-directory-is-rewritten")
+	extDir := extensionProjectRoot(t)
+	for name, c := range map[string]struct {
+		content string
+		rewrite bool
+	}{
+		"the earlier install's":            {content: "{\n  \"extends\": \"./.putnami/bin/extensions/putnami-typescript/config/tsconfig.json\"\n}\n", rewrite: true},
+		"without the leading dot":          {content: `{"extends": ".putnami/bin/extensions/putnami-typescript/config/tsconfig.json"}`, rewrite: true},
+		"with options of its own":          {content: `{"extends": "./.putnami/bin/extensions/putnami-typescript/config/tsconfig.json", "compilerOptions": {"strict": false}}`},
+		"extending a package":              {content: `{"extends": "@acme/tsconfig/base.json"}`},
+		"extending a path out of .putnami": {content: `{"extends": "./.putnami/../config/tsconfig.json"}`},
+		"not JSON":                         {content: `{"extends": ".putnami/x.json",}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wsDir := t.TempDir()
+			path := filepath.Join(wsDir, "tsconfig.json")
+			if err := os.WriteFile(path, []byte(c.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ctx := &pctx.Context{WorkspaceRoot: wsDir, Extension: pctx.Extension{Root: extDir}}
+			if err := ensureWorkspaceTsConfig(ctx, jsonl.New()); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rewritten := string(data) != c.content; rewritten != c.rewrite {
+				t.Fatalf("rewritten = %v, want %v; the file now holds:\n%s", rewritten, c.rewrite, data)
+			}
+			if c.rewrite && strings.Contains(string(data), ".putnami") {
+				t.Errorf("the rewritten tsconfig.json still names .putnami:\n%s", data)
+			}
+		})
 	}
-	if !strings.Contains(content, "config/tsconfig.json") {
-		t.Errorf("tsconfig should extend extension config, got: %s", content)
+}
+
+// The root tsconfig.json keeps the shipped file's layout, which Biome
+// formats, so the workspace's own Biome check passes it unchanged.
+func TestWorkspaceTsConfig_KeepsTheShippedLayout(t *testing.T) {
+	shipped := []byte("{\n  \"compileOnSave\": false,\n  \"compilerOptions\": {\n    \"rootDir\": \".\",\n    \"strict\": true,\n    \"lib\": [\"ESNext\", \"DOM\"]\n  },\n  \"include\": [\"**/*.ts\"],\n  \"exclude\": [\"node_modules\"]\n}\n")
+	got, err := workspaceTsConfig(shipped)
+	if err != nil {
+		t.Fatal(err)
 	}
+	want := "{\n  \"compileOnSave\": false,\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"lib\": [\"ESNext\", \"DOM\"]\n  }\n}\n"
+	if string(got) != want {
+		t.Errorf("workspaceTsConfig =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func readTsConfig(t *testing.T, path string) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var config map[string]any
+	if err := json.Unmarshal(data, &config); err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	return config
 }
 
 func TestEnsureWorkspaceTsConfig_SkipsIfExists(t *testing.T) {
@@ -1961,7 +2029,7 @@ func TestRunWorkspaceInstall_Success(t *testing.T) {
 	// Create extension manifest
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"private":true}`), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 
 	mockAllExec(t, successExec)
 
@@ -1981,7 +2049,7 @@ func TestRunWorkspaceInstall_ExecFails(t *testing.T) {
 	ctx, dir := makeTestCtx(t)
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"private":true}`), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 
 	mockAllExec(t, func(name string, args []string, opts ...exec.Option) (*exec.Result, error) {
 		return &exec.Result{Success: false, ExitCode: 1, Stderr: "install failed"}, nil

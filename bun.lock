@@ -465,6 +465,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@putnami/application": "workspace:*",
+        "@putnami/database": "workspace:*",
+        "@putnami/migration": "workspace:*",
         "@putnami/runtime": "workspace:*",
         "@putnami/ui": "workspace:*",
         "@putnami/web": "workspace:*",

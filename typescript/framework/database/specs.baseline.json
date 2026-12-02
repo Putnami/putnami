@@ -24,6 +24,7 @@
     "typescript/sql-migrations#byte-order-apply",
     "typescript/sql-migrations#failure-is-recorded",
     "typescript/sql-migrations#migrated-test-databases",
+    "typescript/sql-migrations#provision-generates-the-bundle",
     "typescript/sql-migrations#reverse-order-rollback",
     "typescript/sql-migrations#rollback-integrity",
     "typescript/sql-migrations#schema-scoped-ddl",

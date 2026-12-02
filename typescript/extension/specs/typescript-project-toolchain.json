@@ -151,7 +151,11 @@
     },
     {
       "id": "workspace-install-writes-the-tsconfig-a-task-reads",
-      "text": "Workspace install writes a root tsconfig.json extending the extension's when the root holds none and a member running the extension reads it: its tsconfig.json, tsconfig.app.json or tsconfig.lib.json extends the root's, or it holds none of them and runs a build, a package with that build or a test that type-checks. A lint or a validate reads none. The root project counts as a member when no other TypeScript project does. A context without the membership writes it. An existing file is never touched."
+      "text": "Workspace install writes a root tsconfig.json holding the extension's compiler options when the root holds none and a member running the extension reads it: its tsconfig.json, tsconfig.app.json or tsconfig.lib.json extends the root's, or it holds none of them and runs a build, a package with that build or a test that type-checks. A lint or a validate reads none. The root project counts as a member when no other TypeScript project does. A context without the membership writes it."
+    },
+    {
+      "id": "workspace-tsconfig-needs-no-putnami-directory",
+      "text": "The root tsconfig.json workspace install writes extends nothing under .putnami, so a fresh clone type-checks after its package manager's install alone. An existing root tsconfig.json is never touched, except one that only extends the extension's configuration under .putnami, as an earlier install wrote it, which is rewritten the same way."
     },
     {
       "id": "workspace-install-keeps-the-package-manager",

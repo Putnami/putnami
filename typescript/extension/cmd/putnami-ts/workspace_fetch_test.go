@@ -56,7 +56,7 @@ func fetchUnitWorkspace(t *testing.T) *pctx.Context {
 	t.Helper()
 	ctx, dir := makeTestCtx(t)
 	writeProbeFile(t, filepath.Join(dir, "putnami.extension.json"), `{}`)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 	writeProbeFile(t, filepath.Join(dir, "package.json"),
 		`{"name":"ws","private":true,"workspaces":["pkgs/*"],"dependencies":{"@fake/marker":"1.0.0"}}`)
 	writeProbeFile(t, filepath.Join(dir, "pkgs", "a", "package.json"), `{"name":"a"}`)

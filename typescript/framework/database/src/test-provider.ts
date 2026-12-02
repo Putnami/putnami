@@ -1,4 +1,5 @@
 import {
+  BUNDLE_FILE_NAME,
   collectBundleContributions,
   computeBundleDigest,
   MigrationRegistry,
@@ -154,6 +155,38 @@ export function migrationsApply(tb: DatabaseTestBinding, sources: readonly SQLSo
 }
 
 /**
+ * generateBundleForTest runs the project's generate step when its migration
+ * bundle is missing or the project's inputs changed since the last test
+ * generation, through the same stamp `createTestApp` keeps (see
+ * `ensureGeneratedForTest` of `@putnami/application/testing`), so `bun test`
+ * alone migrates the databases of a fresh clone. With nothing changed it only
+ * fingerprints the inputs; under `putnami test`, which generated before the
+ * tests, it does nothing. The bundle is optional: a project without migrations
+ * writes none. A directory without a package.json declares no hook and is
+ * left alone. A failed run is reported and the bundle on disk, if any, is
+ * used: defaultSources then warns about it.
+ */
+async function generateBundleForTest(projectRoot: string): Promise<void> {
+  // The generate step runs the hooks the package.json dependencies declare:
+  // a directory without one has none, and would only lose its generated files.
+  if (!existsSync(join(projectRoot, 'package.json'))) {
+    return;
+  }
+  const manifest = join(projectBundleDir(projectRoot), BUNDLE_FILE_NAME);
+  try {
+    // Loaded here: a production import of @putnami/database never pays for the test helpers.
+    const { ensureGeneratedForTest } = await import('@putnami/application/testing');
+    await ensureGeneratedForTest([{ generatedOutputs: () => ({ outputs: [manifest], inputs: [], optional: true }) }], {
+      projectRoot,
+    });
+  } catch (error) {
+    useLogger('database').warn(
+      `provision: the generate step that writes the migration bundle failed (${error instanceof Error ? error.message : String(error)}): run \`bun run putnami-generate\` in the project to see why.`,
+    );
+  }
+}
+
+/**
  * defaultSources returns the project's own migration sources — those of the
  * bundle the build wrote under `projectRoot` — and the warnings a suite needs
  * to see when they cannot migrate its databases: no bundle, a bundle that names
@@ -193,7 +226,7 @@ export function defaultSources(
   const newer = newestSourceChange(projectRoot);
   if (newer !== undefined && newer > bundle.writtenAt) {
     warnings.push(
-      `provision: the migration bundle at ${dir} is older than the project's src/ files: run \`putnami build\` again if you changed a migration.`,
+      `provision: the migration bundle at ${dir} is older than the project's src/ files: run \`putnami build\`, or \`bun run putnami-generate\` without the CLI, again if you changed a migration.`,
     );
   }
   return { sources: bundle.sources, warnings };
@@ -401,6 +434,13 @@ export function runtimeBinding(plans: Plan[]): DatabaseBinding {
  * open connection that are older than an hour (see reclaimOrphans).
  */
 export async function provision(options: ProvisionOptions = {}): Promise<ProvisionResult> {
+  // A binding built from DATABASE_URL takes the datasources the project
+  // declares, which the bundle may name: generate it first. That binding
+  // always applies the project's migrations.
+  const fromUrl = options.binding === undefined && bindingFromDatabaseUrl();
+  if (fromUrl && options.sources === undefined) {
+    await generateBundleForTest(options.projectRoot ?? getProjectRoot());
+  }
   const bound = options.binding ?? readEnvBinding(options.datasources, options.projectRoot);
   if (!bound || Object.keys(bound.databases ?? {}).length === 0) {
     if (effectiveMode(bound) === 'skip') {
@@ -420,7 +460,11 @@ export async function provision(options: ProvisionOptions = {}): Promise<Provisi
   if (options.sources !== undefined) {
     sources = options.sources;
   } else {
-    const found = defaultSources(tb, options.projectRoot ?? getProjectRoot());
+    const projectRoot = options.projectRoot ?? getProjectRoot();
+    if (tb.applyMigrations && !fromUrl) {
+      await generateBundleForTest(projectRoot);
+    }
+    const found = defaultSources(tb, projectRoot);
     sources = found.sources;
     for (const warning of found.warnings) {
       useLogger('database').warn(warning);
@@ -689,6 +733,11 @@ async function applyInto(
  */
 function sourcesTargeting(sources: readonly SQLSource[], datasources: ReadonlySet<string>): readonly SQLSource[] {
   return sources.filter((s) => datasources.has(s.datasource));
+}
+
+/** Whether readEnvBinding builds the binding from DATABASE_URL. */
+function bindingFromDatabaseUrl(): boolean {
+  return !process.env[ENV_TEST_BINDING]?.trim() && !underCli() && !!process.env[ENV_DATABASE_URL]?.trim();
 }
 
 function readEnvBinding(datasources?: readonly string[], projectRoot?: string): DatabaseTestBinding | undefined {

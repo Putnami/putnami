@@ -524,6 +524,7 @@ describe('the migrations provision applies', () => {
       const found = defaultSources(tb({ default: {} }, { applyMigrations: true }), root);
       expect(found.sources).toEqual([]);
       expect(found.warnings.join('\n')).toContain('Run `putnami build`');
+      expect(found.warnings.join('\n')).toContain('`bun run putnami-generate`');
     },
   );
 
@@ -560,6 +561,9 @@ describe('the migrations provision applies', () => {
       utimesSync(join(root, 'src', 'main.ts'), later, later);
       expect(defaultSources(tb({ default: {} }, { applyMigrations: true }), root).warnings.join('\n')).toContain(
         'is older than the project',
+      );
+      expect(defaultSources(tb({ default: {} }, { applyMigrations: true }), root).warnings.join('\n')).toContain(
+        '`bun run putnami-generate`',
       );
     },
   );

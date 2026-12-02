@@ -132,7 +132,7 @@ export default endpoint()
 putnami build --projects api
 ```
 
-The build writes `api/infra/requirements.json`, which says the service needs a Postgres database, and the migration bundle under `api/.gen/migration-bundle/`. Commit `infra/requirements.json`: `putnami test` reads it to give the tests a database. `putnami test` and `bun run putnami-generate` write both too, so the first test run already gets its database. Build again after you add or change a migration.
+The build writes `api/infra/requirements.json`, which says the service needs a Postgres database, and the migration bundle under `api/.gen/migration-bundle/`. Commit `infra/requirements.json`: `putnami test` reads it to give the tests a database. `putnami test` and `bun run putnami-generate` write both too, and `provision()` runs that generate step under `bun test` when the project changed since its last test generation, so the first test run already gets its database. Build again after you add or change a migration.
 
 ### 7) Test against Postgres
 
@@ -178,10 +178,10 @@ putnami test --projects api
 
 A passing run prints its counts and the database the suite used, such as `api test~test done  1.2s  1/1 passed, database default (postgres)`.
 
-Without the CLI, point `DATABASE_URL` at a Postgres server whose role may create databases: `provision()` builds its binding from it, with the datasources the project declares, when no test binding is set. `bun run putnami-generate` writes the migration bundle and the `infra/requirements.json` the build writes.
+Without the CLI, point `DATABASE_URL` at a Postgres server whose role may create databases: `provision()` builds its binding from it, with the datasources the project declares, when no test binding is set. `provision()` runs the generate step first when the project changed since its last test generation, which also writes the `infra/requirements.json` the build writes.
 
 ```bash
-cd api && bun run putnami-generate && DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bun test
+cd api && DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bun test
 ```
 
 ### 8) Package the image

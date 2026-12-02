@@ -38,7 +38,7 @@ func TestWorkspaceInstallDeclaresTheBunItInstallsWith(t *testing.T) {
 	ctx, dir := makeTestCtx(t)
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte("{\"name\":\"fresh\",\"workspaces\":[\"app\"],\"private\":true}\n"), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 	var calls [][]string
 	mockAllExec(t, bunVersionExec("1.3.14\n", &calls))
 

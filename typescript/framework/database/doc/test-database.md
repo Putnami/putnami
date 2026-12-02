@@ -27,9 +27,16 @@ workload's migration sources when the test binding sets `applyMigrations` (the
 binding `putnami test` passes does) — `options.sources` when given (`[]`
 applies none), otherwise the project's own: the bundle `putnami build` writes
 under `<projectRoot>/.gen/migration-bundle/`, the TypeScript counterpart of the
-Go provider's `Options.Bundle`. It warns when the bundle is missing, older than
+Go provider's `Options.Bundle`. Outside a Putnami CLI task, it first runs the
+project's generate step when no test generation ran there yet or the project
+changed since, on the stamp `createTestApp` keeps (see
+`@putnami/application`'s `doc/testing.md`), so `bun test` alone migrates the
+databases of a fresh clone; with nothing changed it only fingerprints the
+project's files. Under `putnami test`, which generated before the tests, it
+generates nothing. It warns when the bundle is missing, older than
 `src/`, targets none of the provisioned datasources, or the binding does not
-ask for migrations. Each source loses its declared schema, as in Go: the
+ask for migrations; the missing and stale warnings name
+`bun run putnami-generate`. Each source loses its declared schema, as in Go: the
 binding's schema is the search_path the migrations run in. Under schema
 isolation each suite records its migrations under its isolated schema's name,
 so two suites never share state-store rows; the teardown deletes them. The
@@ -80,11 +87,12 @@ URL, with database isolation and the project's migrations, as the binding
 3. else `default`, with the `public` schema.
 
 Each datasource gets its own database on the URL's server, so the role needs
-`CREATEDB`, and the URL's own database is never written. Run the generate step
-once so the migration bundle exists, then the tests:
+`CREATEDB`, and the URL's own database is never written. `provision()` runs
+the generate step first when the project changed since the last test
+generation, so the
+datasources the bundle declares count:
 
 ```bash
-bun run putnami-generate   # writes .gen/migration-bundle/; again after a migration changes
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/app bun test
 ```
 

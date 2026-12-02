@@ -81,6 +81,15 @@
           }
         },
         {
+          "id": "test-generation-optional-outputs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["an-absent-optional-output-is-fresh", "a-stamp-keeps-one-fingerprint-per-set-of-inputs"]
+          }
+        },
+        {
           "id": "test-app-runs-the-project-application",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

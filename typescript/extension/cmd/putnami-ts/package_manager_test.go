@@ -60,7 +60,7 @@ func managerWorkspace(t *testing.T, rootManifest string, files map[string]string
 	t.Helper()
 	ctx, dir := makeTestCtx(t)
 	writeProbeFile(t, filepath.Join(dir, "putnami.extension.json"), `{}`)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 	if rootManifest != "" {
 		writeProbeFile(t, filepath.Join(dir, "package.json"), rootManifest)
 	}

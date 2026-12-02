@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -493,31 +494,106 @@ func managedScopePrefix(line string, wanted map[string]string) string {
 	return ""
 }
 
-// ensureWorkspaceTsConfig creates a workspace tsconfig.json that extends the
-// extension's default config if one does not already exist and a member reads
-// it (devDependencyNeed.needsRootTSConfig).
+// ensureWorkspaceTsConfig writes a workspace tsconfig.json that holds the
+// compiler options of the extension's default config when none exists and a
+// member reads it (devDependencyNeed.needsRootTSConfig). The file extends
+// nothing under .putnami, which Git ignores: a fresh clone type-checks after
+// its package manager's install alone. A root file that only extends the
+// extension's config under .putnami, as earlier installs wrote it, is
+// rewritten the same way; any other existing file is kept.
 func ensureWorkspaceTsConfig(ctx *pctx.Context, emit *jsonl.Emitter) error {
 	tsconfigPath := filepath.Join(ctx.WorkspaceRoot, "tsconfig.json")
-	if _, err := os.Stat(tsconfigPath); err == nil {
-		return nil
+	existing, err := os.ReadFile(tsconfigPath)
+	switch {
+	case err == nil:
+		if !extendsOnlyUnderPutnamiDir(ctx.WorkspaceRoot, existing) {
+			return nil
+		}
+	case !os.IsNotExist(err):
+		return fmt.Errorf("read tsconfig.json: %w", err)
 	}
 	if !devDependencyNeeds(ctx).needsRootTSConfig() {
 		return nil
 	}
 
-	// Compute the relative path from workspace root to extension config.
-	relPath, err := filepath.Rel(ctx.WorkspaceRoot, filepath.Join(ctx.Extension.Root, "config", "tsconfig.json"))
+	shipped, err := os.ReadFile(filepath.Join(ctx.Extension.Root, "config", "tsconfig.json"))
 	if err != nil {
-		return fmt.Errorf("compute relative path: %w", err)
+		return fmt.Errorf("read extension tsconfig.json: %w", err)
 	}
-
-	content := fmt.Sprintf("{\n  \"extends\": \"./%s\"\n}\n", filepath.ToSlash(relPath))
-	if err := os.WriteFile(tsconfigPath, []byte(content), 0644); err != nil {
+	content, err := workspaceTsConfig(shipped)
+	if err != nil {
+		return fmt.Errorf("parse extension tsconfig.json: %w", err)
+	}
+	if err := os.WriteFile(tsconfigPath, content, 0644); err != nil {
 		return fmt.Errorf("write tsconfig.json: %w", err)
 	}
 
-	emit.Log("info", "created workspace tsconfig.json extending extension defaults")
+	if existing != nil {
+		emit.Log("info", "rewrote workspace tsconfig.json with the extension defaults, which no longer extends a file under .putnami")
+	} else {
+		emit.Log("info", "created workspace tsconfig.json from extension defaults")
+	}
 	return nil
+}
+
+// workspaceTsConfigDroppedKeys are the members of the extension's default
+// config that hold paths relative to the file itself: at the workspace root
+// they would widen a project's sources to the whole workspace, so the root
+// file leaves them to each project's own tsconfig.
+var workspaceTsConfigDroppedKeys = []string{`"rootDir":`, `"include":`, `"exclude":`}
+
+// workspaceTsConfig renders the extension's default config as the workspace
+// root's: the same file, in its own layout, without the path members
+// (workspaceTsConfigDroppedKeys). Each of those sits on one line of the
+// shipped file; a comma left before a closing brace is removed.
+func workspaceTsConfig(shipped []byte) ([]byte, error) {
+	lines := strings.Split(string(shipped), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if slices.ContainsFunc(workspaceTsConfigDroppedKeys, func(key string) bool { return strings.HasPrefix(trimmed, key) }) {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	for i := range kept {
+		next := nextNonBlank(kept, i+1)
+		if next != "" && (next[0] == '}' || next[0] == ']') {
+			kept[i] = strings.TrimSuffix(strings.TrimRight(kept[i], " \t"), ",")
+		}
+	}
+	content := []byte(strings.Join(kept, "\n"))
+	if !json.Valid(content) {
+		return nil, fmt.Errorf("the rendered root tsconfig.json is not valid JSON")
+	}
+	return content, nil
+}
+
+// nextNonBlank returns the trimmed first non-blank line of lines from index
+// from on, or "" when there is none.
+func nextNonBlank(lines []string, from int) string {
+	for _, line := range lines[from:] {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+// extendsOnlyUnderPutnamiDir reports whether a root tsconfig.json holds
+// nothing but an extends of a file under the workspace's .putnami directory,
+// as the install wrote it before the root file held the options itself.
+func extendsOnlyUnderPutnamiDir(root string, data []byte) bool {
+	var config map[string]any
+	if err := json.Unmarshal(data, &config); err != nil || len(config) != 1 {
+		return false
+	}
+	extends, ok := config["extends"].(string)
+	if !ok || filepath.IsAbs(extends) {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Join(root, ".putnami"), filepath.Join(root, filepath.FromSlash(extends)))
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 }
 
 // ensureWorkspaceBiomeConfig projects the extension-owned nested default into

@@ -10,13 +10,22 @@ import { acquireLock } from './project-lock';
  * at warmup, and the sources they are generated from.
  *
  * A plugin declares them with a `generatedOutputs()` method. `createTestApp`
- * reads it, and only there: a production start never calls it.
+ * reads it, and only there: a production start never calls it. A test helper
+ * that reads a generated output, as `provision()` of `@putnami/database` reads
+ * the migration bundle, passes such a declaration to
+ * {@link ensureGeneratedForTest} itself.
  */
 export interface GeneratedOutputs {
   /** Absolute paths of the generated files the plugin reads. */
   outputs: readonly string[];
   /** Absolute paths, files or directories, the outputs are generated from. */
   inputs: readonly string[];
+  /**
+   * The generate step writes these outputs only when the project has
+   * something to put in them, as the migration bundle of a project without
+   * migrations: their absence does not make the step stale. Default: false.
+   */
+  optional?: boolean;
 }
 
 /** A plugin that reads generated outputs. */
@@ -88,7 +97,10 @@ const inFlight = new Map<string, Promise<TestGenerateOutcome>>();
  *   stamp (`generated`). A failed run throws with the runner's message.
  *
  * Concurrent test processes of one project take turns through a lock under
- * `.gen` (see acquireLock), and the second one finds the stamp fresh.
+ * `.gen` (see acquireLock), and the second one finds the stamp fresh. The
+ * stamp keeps one fingerprint per set of inputs, so callers that declare
+ * different inputs, such as `createTestApp` and `provision()` in one suite,
+ * do not make each other stale.
  */
 export function ensureGeneratedForTest(
   plugins: readonly unknown[],
@@ -102,8 +114,11 @@ export function ensureGeneratedForTest(
   if (outputs.length === 0) {
     return Promise.resolve('none-needed');
   }
+  // The outputs that must exist for the step to be fresh: an optional one may
+  // legitimately be absent after a run.
+  const required = declared.flatMap((generated) => (generated.optional ? [] : generated.outputs));
   const env = options.env ?? process.env;
-  if (env['PUTNAMI_PROJECT_ROOT'] && outputs.every((output) => existsSync(output))) {
+  if (env['PUTNAMI_PROJECT_ROOT'] && required.every((output) => existsSync(output))) {
     return Promise.resolve('cli');
   }
   const projectRoot = resolve(options.projectRoot ?? getProjectRoot());
@@ -116,7 +131,7 @@ export function ensureGeneratedForTest(
   if (running) {
     return running;
   }
-  const run = generateWhenStale(projectRoot, outputs, inputs, env, options).finally(() => inFlight.delete(key));
+  const run = generateWhenStale(projectRoot, required, inputs, env, options).finally(() => inFlight.delete(key));
   inFlight.set(key, run);
   return run;
 }
@@ -130,8 +145,10 @@ async function generateWhenStale(
 ): Promise<TestGenerateOutcome> {
   const genDir = join(projectRoot, '.gen');
   const stampPath = join(genDir, TEST_GENERATE_STAMP);
-  const current = () => fingerprint(inputs, [`mode=${MODE}`, ...putnamiVersions(projectRoot)]);
-  if (isFresh(stampPath, outputs, current)) {
+  const slot = inputsKey(inputs);
+  const extra = (): string[] => [`mode=${MODE}`, ...putnamiVersions(projectRoot)];
+  const current = () => fingerprint(inputs, extra());
+  if (isFresh(stampPath, slot, inputs, outputs, current, extra)) {
     return 'fresh';
   }
   const lockPath = join(genDir, TEST_GENERATE_LOCK);
@@ -139,14 +156,16 @@ async function generateWhenStale(
     waitMs: options.lockWaitMs ?? DEFAULT_LOCK_WAIT_MS,
     onWait: (holder) => {
       const by = holder ? `process ${holder.pid} on ${holder.host}` : 'another process';
-      process.stderr.write(`createTestApp: waiting for ${by}, which holds the generate lock ${lockPath}\n`);
+      process.stderr.write(`test generation: waiting for ${by}, which holds the generate lock ${lockPath}\n`);
     },
   });
   try {
     // Another process may have generated while this one waited.
-    if (isFresh(stampPath, outputs, current)) {
+    if (isFresh(stampPath, slot, inputs, outputs, current, extra)) {
       return 'fresh';
     }
+    // A run that fails leaves no stamp, so every caller generates again.
+    const kept = { ...readStamp(stampPath), [slot]: { inputs: [...inputs], fingerprint: '' } };
     rmSync(stampPath, { force: true });
     await generate({
       workspaceRoot: resolveWorkspaceRoot(projectRoot, env),
@@ -155,7 +174,17 @@ async function generateWhenStale(
       mode: MODE,
       onLog: options.onLog ?? logToStderr,
     });
-    writeFileSync(stampPath, `${JSON.stringify({ fingerprint: current() }, null, 2)}\n`);
+    // The run regenerated every output, so every caller recorded here is
+    // fresh again: refresh each entry against its own inputs, so a suite that
+    // calls createTestApp and provision() generates once per change.
+    const versions = extra();
+    const entries = Object.fromEntries(
+      Object.entries(kept).map(([key, entry]) => [
+        key,
+        { inputs: entry.inputs, fingerprint: fingerprint(entry.inputs, versions) },
+      ]),
+    );
+    writeFileSync(stampPath, `${JSON.stringify({ entries }, null, 2)}\n`);
     return 'generated';
   } finally {
     release();
@@ -168,16 +197,61 @@ function logToStderr(event: HookLogEvent): void {
   }
 }
 
-function isFresh(stampPath: string, outputs: readonly string[], current: () => string): boolean {
+function isFresh(
+  stampPath: string,
+  slot: string,
+  inputs: readonly string[],
+  outputs: readonly string[],
+  current: () => string,
+  extra: () => string[],
+): boolean {
   if (!outputs.every((output) => existsSync(output))) {
     return false;
   }
-  try {
-    const stamp = JSON.parse(readFileSync(stampPath, 'utf8')) as { fingerprint?: unknown };
-    return stamp.fingerprint === current();
-  } catch {
-    return false;
+  const stamp = readStamp(stampPath);
+  const recorded = stamp[slot];
+  if (recorded !== undefined) {
+    return recorded.fingerprint === current();
   }
+  // A caller not recorded yet is fresh when a recorded run covered all of its
+  // inputs and none changed since: createTestApp's run covers provision().
+  return Object.values(stamp).some(
+    (entry) =>
+      inputs.every((input) => entry.inputs.includes(input)) && entry.fingerprint === fingerprint(entry.inputs, extra()),
+  );
+}
+
+/** One caller's record in the stamp: the inputs it declared and their fingerprint after the last run. */
+interface StampEntry {
+  inputs: string[];
+  fingerprint: string;
+}
+
+/** The entries the stamp records, by set of inputs; empty when it holds none. */
+function readStamp(stampPath: string): Record<string, StampEntry> {
+  try {
+    const stamp = JSON.parse(readFileSync(stampPath, 'utf8')) as { entries?: unknown };
+    const entries = stamp.entries;
+    if (typeof entries !== 'object' || entries === null || Array.isArray(entries)) return {};
+    return Object.fromEntries(
+      Object.entries(entries).filter(
+        (entry): entry is [string, StampEntry] =>
+          typeof entry[1]?.fingerprint === 'string' &&
+          Array.isArray(entry[1]?.inputs) &&
+          entry[1].inputs.every((input: unknown) => typeof input === 'string'),
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** The key of a set of inputs in the stamp: the digest of its sorted paths. */
+function inputsKey(inputs: readonly string[]): string {
+  return createHash('sha256')
+    .update([...new Set(inputs)].sort().join('\0'))
+    .digest('hex')
+    .slice(0, 16);
 }
 
 /**

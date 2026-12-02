@@ -23,7 +23,7 @@ func membershipTree(t *testing.T) (*pctx.Context, string) {
 	t.Helper()
 	ctx, dir := makeTestCtx(t)
 	writeProbeFile(t, filepath.Join(dir, "putnami.extension.json"), `{}`)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 	writeProbeFile(t, filepath.Join(dir, "package.json"),
 		"{\n  \"name\": \"fresh\",\n  \"private\": true,\n  \"packageManager\": \"bun@1.3.14\"\n}\n")
 	writeProbeFile(t, filepath.Join(dir, "web", "package.json"), `{"name":"web"}`)

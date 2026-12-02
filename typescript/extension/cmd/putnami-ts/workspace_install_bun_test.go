@@ -119,7 +119,7 @@ func TestWorkspaceInstall_RunsTheProvisionedBun(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"),
 		[]byte(`{"name":"fresh","private":true,"packageManager":"bun@`+pinnedBunVersion+`"}`+"\n"), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 	requests := pinBunFromAMirror(t, dir)
 	installDir, program := provisionBun(t, putnamiHome)
 	provisioned := filesUnder(t, putnamiHome)

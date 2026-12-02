@@ -244,7 +244,7 @@ func TestRunWorkspaceInstall_InstallExecError(t *testing.T) {
 	ctx, dir := makeTestCtx(t)
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"private":true}`), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 
 	mockAllExec(t, func(_ string, _ []string, _ ...exec.Option) (*exec.Result, error) {
 		return nil, errors.New("bun install crashed")
@@ -265,7 +265,7 @@ func TestRunWorkspaceInstall_ForceFlag(t *testing.T) {
 	ctx.Params = pctx.Params{"force": json.RawMessage(`true`)}
 	os.WriteFile(filepath.Join(dir, "putnami.extension.json"), []byte(`{}`), 0644)
 	os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"private":true}`), 0644)
-	writeExtensionBiomeDefault(t, dir)
+	writeExtensionConfigDefaults(t, dir)
 
 	var gotArgs []string
 	mockAllExec(t, func(_ string, args []string, _ ...exec.Option) (*exec.Result, error) {

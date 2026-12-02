@@ -91,7 +91,7 @@ func newFetchFixture(t *testing.T, bun, token, linker string) *fetchFixture {
 	fixture.cache = filepath.Join(fixture.home, ".bun", "install", "cache")
 
 	writeProbeFile(t, filepath.Join(extensionRoot, "putnami.extension.json"), `{}`)
-	writeExtensionBiomeDefault(t, extensionRoot)
+	writeExtensionConfigDefaults(t, extensionRoot)
 	root := fixture.root
 	writeProbeFile(t, filepath.Join(root, "package.json"),
 		`{"name":"fetch-fixture","private":true,"workspaces":["pkgs/*"],"dependencies":{"@fake/marker":"1.0.0"},"trustedDependencies":["@fake/marker"]}`)

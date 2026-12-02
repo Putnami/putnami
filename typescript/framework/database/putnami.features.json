@@ -357,6 +357,18 @@
           }
         },
         {
+          "id": "provision-generates-the-bundle",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "provision-generates-a-missing-or-stale-bundle-once",
+              "provision-generates-only-the-bundle-it-applies"
+            ]
+          }
+        },
+        {
           "id": "test-database-from-url",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

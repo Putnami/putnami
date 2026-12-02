@@ -60,8 +60,12 @@
       "id": "migrated-test-databases",
       "text": [
         "When the test binding sets applyMigrations and the caller passes no sources, provision() applies the project's migration bundle that the build wrote under .gen/migration-bundle/.",
-        "provision() warns when that bundle is missing, older than the project's sources, targets none of the provisioned datasources, or the binding does not ask for migrations."
+        "provision() warns when that bundle is missing, older than the project's sources, targets none of the provisioned datasources, or the binding does not ask for migrations; a missing or stale bundle's warning names bun run putnami-generate."
       ]
+    },
+    {
+      "id": "provision-generates-the-bundle",
+      "text": "Outside a Putnami CLI task, provision() first runs the project's generate step, as createTestApp does and on its stamp, when no test generation ran there yet or the project's inputs changed since, so bun test alone migrates the databases of a fresh clone; with nothing changed it generates nothing. Under a CLI task, putnami test has generated it."
     },
     {
       "id": "test-database-from-url",
@@ -73,6 +77,7 @@
   ],
   "decisions": [
     "typescript/framework/database/doc/adr/0002-migration-order-is-the-name-not-the-clock.md",
-    "typescript/framework/database/doc/adr/0004-provision-applies-the-project-migration-bundle.md"
+    "typescript/framework/database/doc/adr/0004-provision-applies-the-project-migration-bundle.md",
+    "typescript/framework/database/doc/adr/0009-provision-generates-the-bundle-it-applies.md"
   ]
 }

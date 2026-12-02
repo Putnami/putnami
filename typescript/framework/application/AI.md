@@ -226,7 +226,7 @@ off); see `doc/telemetry.md`.
 | Sessions, OAuth2 | `doc/sessions.md`, `doc/oauth.md` |
 | Plugin lifecycle and custom plugins | `doc/plugins.md` |
 | Telemetry | `doc/telemetry.md` |
-| Test utilities; `bun test` without the CLI: `createTestApp` generates stale pages, the lock | `doc/testing.md` |
+| Test utilities; `bun test` without the CLI: `createTestApp` and `ensureGeneratedForTest` generate stale outputs, the lock | `doc/testing.md` |
 | `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
 | `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI | `doc/dev.md` |
 | `putnami-build`: the production executable and its image with Bun alone | `doc/build.md` |

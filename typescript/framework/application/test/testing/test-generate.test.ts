@@ -121,6 +121,82 @@ describe('createTestApp generation', () => {
   );
 
   specTest(
+    'an optional output may stay absent and fresh',
+    {
+      feature: SPEC.feature,
+      requirement: 'test-generation-optional-outputs',
+      check: 'an-absent-optional-output-is-fresh',
+    },
+    async () => {
+      const options = { projectRoot: project, env: {} };
+      const bundle = {
+        generatedOutputs: () => ({
+          outputs: [join(project, '.gen', 'migration-bundle', 'bundle.json')],
+          inputs: [],
+          optional: true,
+        }),
+      };
+      expect(await ensureGeneratedForTest([bundle], options)).toBe('generated');
+      expect(await ensureGeneratedForTest([bundle], options)).toBe('fresh');
+      expect(runs(project)).toBe(1);
+      // Under putnami test, an absent optional output is no reason to generate.
+      expect(
+        await ensureGeneratedForTest([bundle], { projectRoot: project, env: { PUTNAMI_PROJECT_ROOT: project } }),
+      ).toBe('cli');
+      writeFileSync(join(project, 'src', 'app', 'about.tsx'), 'export default 2;\n');
+      expect(await ensureGeneratedForTest([bundle], options)).toBe('generated');
+      expect(runs(project)).toBe(2);
+    },
+  );
+
+  specTest(
+    'two callers with different inputs do not make each other stale',
+    {
+      feature: SPEC.feature,
+      requirement: 'test-generation-optional-outputs',
+      check: 'a-stamp-keeps-one-fingerprint-per-set-of-inputs',
+    },
+    async () => {
+      const options = { projectRoot: project, env: {} };
+      const outside = join(root, 'pages');
+      mkdirSync(outside);
+      writeFileSync(join(outside, 'page.tsx'), 'export default 3;\n');
+      const other = {
+        generatedOutputs: () => ({ outputs: [join(project, '.gen', 'out.txt')], inputs: [outside] }),
+      };
+      expect(await ensureGeneratedForTest([reader(project)], options)).toBe('generated');
+      expect(await ensureGeneratedForTest([other], options)).toBe('generated');
+      expect(await ensureGeneratedForTest([reader(project)], options)).toBe('fresh');
+      expect(await ensureGeneratedForTest([other], options)).toBe('fresh');
+      expect(runs(project)).toBe(2);
+      // Once both are recorded, a change generates once for both.
+      writeFileSync(join(project, 'src', 'app', 'about.tsx'), 'export default 2;\n');
+      expect(await ensureGeneratedForTest([reader(project)], options)).toBe('generated');
+      expect(await ensureGeneratedForTest([other], options)).toBe('fresh');
+      expect(runs(project)).toBe(3);
+    },
+  );
+
+  specTest(
+    'a caller whose inputs a recorded run covered generates nothing',
+    {
+      feature: SPEC.feature,
+      requirement: 'test-generation-optional-outputs',
+      check: 'a-stamp-keeps-one-fingerprint-per-set-of-inputs',
+    },
+    async () => {
+      const options = { projectRoot: project, env: {} };
+      const bundle = {
+        generatedOutputs: () => ({ outputs: [join(project, '.gen', 'bundle.json')], inputs: [], optional: true }),
+      };
+      // createTestApp then provision() in one suite of a fresh clone: one run.
+      expect(await ensureGeneratedForTest([reader(project)], options)).toBe('generated');
+      expect(await ensureGeneratedForTest([bundle], options)).toBe('fresh');
+      expect(runs(project)).toBe(1);
+    },
+  );
+
+  specTest(
     'generates again once a source changes or an output goes missing',
     { ...SPEC, check: 'a-stale-generated-output-is-generated-again' },
     async () => {

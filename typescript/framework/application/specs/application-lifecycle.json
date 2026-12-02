@@ -37,6 +37,10 @@
       ]
     },
     {
+      "id": "test-generation-optional-outputs",
+      "text": "An output a plugin declares optional, which the generate step writes only when the project has something to put in it, may be absent and still be fresh. The test generation stamp keeps one fingerprint per set of declared inputs, so two callers that declare different inputs do not make each other stale."
+    },
+    {
       "id": "dev-command",
       "text": [
         "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",

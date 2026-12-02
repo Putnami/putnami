@@ -24,7 +24,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 /** The TypeScript extension every TypeScript template names. */
 export const TYPESCRIPT_EXTENSION = '@putnami/typescript';
@@ -278,14 +278,17 @@ export function evalTemplate(content: string, vars: RenderVars): string {
  *
  * - putnami.workspace.json is the one `putnami templates test` writes;
  * - .gitignore is the one `putnami init` writes, which Biome reads;
- * - tsconfig.json extends the TypeScript extension's config, as
- *   ensureWorkspaceTsConfig writes it;
+ * - tsconfig.json holds the TypeScript extension's config without its path
+ *   members, as ensureWorkspaceTsConfig writes it: it extends nothing, so the
+ *   workspace type-checks as a fresh clone does;
  * - biome.json is the TypeScript extension's config marked as the root one, as
  *   ensureWorkspaceBiomeConfig writes it;
  * - node_modules holds the extension's workspaceDevDependencies that the lint
  *   and the type-check read (@biomejs/biome, typescript and @types/bun);
  * - the project's node_modules links every dependency the rendered package.json
- *   declares to the package this proof project installed under the same name.
+ *   declares to the package this proof project installed under the same name,
+ *   and node_modules/.bin links the bins each one ships, as an install does, so
+ *   a package.json script such as `tsc --noEmit` finds its tool.
  *   A `@putnami/*` package therefore resolves to this repository's framework
  *   source, and every other package to the version bun.lock pins.
  */
@@ -298,11 +301,7 @@ export function prepareProject(root: string, proofDir: string, template: Templat
       workspaces: [vars.projectPath],
     });
     writeFileSync(join(workspace, '.gitignore'), WORKSPACE_GITIGNORE);
-    const extensionConfig = join(root, 'typescript', 'extension', 'config', 'tsconfig.json');
-    const relativeConfig = relative(workspace, extensionConfig);
-    writeJson(join(workspace, 'tsconfig.json'), {
-      extends: isAbsolute(relativeConfig) ? toSlash(relativeConfig) : `./${toSlash(relativeConfig)}`,
-    });
+    writeJson(join(workspace, 'tsconfig.json'), workspaceTsConfig(root));
     const biomeConfig = readFileSync(join(root, BIOME_CONFIG), 'utf8');
     if (!biomeConfig.includes('"root": false,')) {
       throw new Error(`${BIOME_CONFIG} no longer declares "root": false`);
@@ -315,13 +314,29 @@ export function prepareProject(root: string, proofDir: string, template: Templat
     const project = join(workspace, vars.projectPath);
     renderTemplate(template.dir, project, vars);
     for (const name of Object.keys(declaredDependencies(readPackageJson(project)))) {
-      linkDirectory(resolvePackageDir(proofDir, name), join(project, 'node_modules', name));
+      linkDependency(proofDir, project, name);
     }
     return { template, workspace, project, vars };
   } catch (err) {
     rmSync(workspace, { recursive: true, force: true });
     throw err;
   }
+}
+
+/**
+ * The root tsconfig.json workspace install writes (ensureWorkspaceTsConfig):
+ * the TypeScript extension's config without rootDir, include and exclude,
+ * which hold paths relative to the shipped file.
+ */
+export function workspaceTsConfig(root: string): Record<string, unknown> {
+  const config = JSON.parse(readFileSync(join(root, 'typescript', 'extension', 'config', 'tsconfig.json'), 'utf8')) as {
+    compilerOptions?: Record<string, unknown>;
+    include?: unknown;
+    exclude?: unknown;
+  };
+  const { include: _include, exclude: _exclude, ...rest } = config;
+  const { rootDir: _rootDir, ...compilerOptions } = config.compilerOptions ?? {};
+  return { ...rest, compilerOptions };
 }
 
 /** Removes the throwaway workspace. */
@@ -683,7 +698,26 @@ function defaultTypeRoots(dir: string): string[] {
 }
 
 /** Links `target` at `path`: a directory symlink, or a junction on Windows (D-W6). */
-function linkDirectory(target: string, path: string): void {
+/**
+ * Links the dependency `name` this proof project installed into the project's
+ * node_modules, and each bin its package.json declares into node_modules/.bin,
+ * as `bun install` does.
+ */
+export function linkDependency(proofDir: string, project: string, name: string): void {
+  const dir = resolvePackageDir(proofDir, name);
+  linkDirectory(dir, join(project, 'node_modules', name));
+  const bin = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { bin?: string | Record<string, string> })
+    .bin;
+  const bins = typeof bin === 'string' ? { [name.split('/').pop() as string]: bin } : (bin ?? {});
+  for (const [command, target] of Object.entries(bins)) {
+    const link = join(project, 'node_modules', '.bin', command);
+    if (existsSync(link)) continue;
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(join(dir, target), link);
+  }
+}
+
+export function linkDirectory(target: string, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
   symlinkSync(target, path, 'junction');
 }

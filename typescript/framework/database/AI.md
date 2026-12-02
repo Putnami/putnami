@@ -63,7 +63,7 @@ Filters take operators (`{ age: { gte: 18 } }`, `in`, `like`, …) and `$or` / `
 | `UnitOfWork`, `UnitOfWorkMiddleware` | The request is the transaction |
 | `provideRepository(T)`, `repositoryToken(T)` | Register and inject a repository |
 | `PostgresScheduleLock` | The `ScheduleLock` `sql()` provides: a scheduled job of `@putnami/application` runs an occurrence once across replicas through a session advisory lock |
-| `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, with no injected binding, it reads `DATABASE_URL` |
+| `provision({ sources?, datasources? })` | An isolated, migrated test database ([test database](doc/test-database.md)); outside a CLI task, it runs the generate step first when the project changed since its last test generation and, with no injected binding, reads `DATABASE_URL` |
 | `sqlBundleContributions(sources)` | Migration-bundle operations, identical to Go's |
 
 ## Canonical example
