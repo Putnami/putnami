@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { UrlScanner } from '../../src/http/url.scanner';
+import { securedRequest, UrlScanner } from '../../src/http/url.scanner';
 
 describe('UrlScanner', () => {
   describe('secured', () => {
@@ -173,6 +173,45 @@ describe('UrlScanner', () => {
       const scanner = new UrlScanner('http://example.com/path?foo=bar');
       expect(scanner.query).toBe('?foo=bar');
       expect(scanner.query).toBe('?foo=bar');
+    });
+  });
+
+  describe('the headers of a holder', () => {
+    /** A holder that counts the reads of its headers, as a request context builds them on first read. */
+    function holder(init: Record<string, string>): { headers: Headers; reads: number } {
+      const headers = new Headers(init);
+      const counted = {
+        reads: 0,
+        get headers() {
+          counted.reads++;
+          return headers;
+        },
+      };
+      return counted;
+    }
+
+    it('are not read for the path, the query, an https scheme or an absolute host', () => {
+      const held = holder({ host: 'proxy.example.com', 'x-forwarded-proto': 'http' });
+      const scanner = new UrlScanner('https://example.com/tasks?limit=20', held);
+      expect(scanner.pathname).toBe('/tasks');
+      expect(scanner.path).toBe('tasks');
+      expect(scanner.query).toBe('?limit=20');
+      expect(scanner.secured).toBe(true);
+      expect(scanner.host).toBe('example.com');
+      expect(scanner.domain).toBe('https://example.com');
+      expect(securedRequest('https://example.com/tasks', held)).toBe(true);
+      expect(held.reads).toBe(0);
+    });
+
+    it('are read for the forwarded scheme of a plaintext URL and the host of a relative one', () => {
+      const plaintext = holder({ 'x-forwarded-proto': 'https' });
+      expect(new UrlScanner('http://example.com/tasks', plaintext).secured).toBe(true);
+      expect(securedRequest('http://example.com/tasks', plaintext)).toBe(true);
+      expect(plaintext.reads).toBe(2);
+
+      const relative = holder({ host: 'example.com' });
+      expect(new UrlScanner('/tasks', relative).host).toBe('example.com');
+      expect(relative.reads).toBe(1);
     });
   });
 });

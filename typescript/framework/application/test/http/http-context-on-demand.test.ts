@@ -93,6 +93,32 @@ describe('the request fields a context reads', () => {
     expect(reads).toBe(1);
   });
 
+  it('reads no request header for its path, query and query params, and reads them for a plaintext scheme', () => {
+    const target = new Request('http://localhost/tasks?limit=20', { headers: { 'x-forwarded-proto': 'https' } });
+    let reads = 0;
+    const req = new Proxy(target, {
+      get(request, key) {
+        if (key === 'headers') reads++;
+        const value = Reflect.get(request, key, request);
+        return typeof value === 'function' ? value.bind(request) : value;
+      },
+    });
+    const ctx = buildHttpContext<HttpRequestContextInternal>({
+      req,
+      url: 'http://localhost/tasks?limit=20',
+      method: 'GET',
+    });
+    expect(ctx.queryParams()).toEqual({ limit: '20' });
+    expect(ctx.path()).toBe('tasks');
+    expect(ctx.query()).toBe('?limit=20');
+    expect(ctx.host()).toBe('localhost');
+    expect(reads).toBe(0);
+    // A plaintext URL behind a TLS proxy: the forwarded scheme is a header.
+    expect(ctx.secured()).toBe(true);
+    expect(ctx.domain()).toBe('https://localhost');
+    expect(reads).toBe(1);
+  });
+
   it('keeps a rewritten URL apart from the request', () => {
     const ctx = buildHttpContext<HttpRequestContextInternal>({
       req: new Request('http://localhost/old?q=1'),

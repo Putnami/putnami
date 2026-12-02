@@ -48,9 +48,9 @@ function run(list: MiddlewareForm<unknown>[], inner: () => HttpResponse): Compil
     {
       runRoute: (_ctx, _handler, continuation) => {
         try {
-          return continuation.answered(inner());
+          return continuation.answered(_ctx, inner());
         } catch (error) {
-          return continuation.failed(error);
+          return continuation.failed(_ctx, error);
         }
       },
     },

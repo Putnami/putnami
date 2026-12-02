@@ -6,6 +6,7 @@ import { closeAllDatabases, database } from '../src/factory';
 import { setDatabaseBindingOverride } from '../src/postgres/binding';
 import { createDatasourceClient, SET_SEARCH_PATH_SQL } from '../src/postgres/datasource-client';
 import { createDriverPool, leaseMember } from '../src/postgres/driver-pool';
+import { isDriverResult } from '../src/postgres/sql-query';
 import { __setPhysicalPoolFactoryForTests } from '../src/postgres/physical-pool';
 import type { SqlClient } from '../src/sql-client';
 import { __setTransactionConnectionFactory, useTxConnection } from '../src/transaction';
@@ -163,6 +164,77 @@ describe('a datasource query reaches its statement', () => {
     );
     expect((error as { code?: unknown }).code).toBe('57014');
     expect(sent).toEqual([]);
+    expect(memberIsFree(pool)).toBe(true);
+  });
+
+  it('reads the result and gives the member back in one promise step past the driver query', async () => {
+    const { pool, sent } = await primedPool('app');
+    const query = clientOf(pool, 'app')`SELECT 1`;
+    const then = Promise.prototype.then;
+    let steps = 0;
+    // biome-ignore lint/suspicious/noThenProperty: counts the promise steps of one query
+    Promise.prototype.then = function (this: Promise<unknown>, ...args: Parameters<typeof then>) {
+      steps++;
+      return then.apply(this, args);
+    } as typeof then;
+    try {
+      query.execute();
+    } finally {
+      // biome-ignore lint/suspicious/noThenProperty: puts the native then back
+      Promise.prototype.then = then;
+    }
+
+    // One step reads the driver's result and gives the member back; the
+    // other is the catch of execute(), which awaits nothing.
+    expect(steps).toBe(2);
+    (sent[0] as FakeQuery).settle(Object.assign([{ created_at: 1 }], { count: 1, command: 'SELECT' }));
+    expect([...((await query) as unknown[])]).toEqual([{ createdAt: 1 }]);
+    expect(memberIsFree(pool)).toBe(true);
+  });
+
+  it('gives the member back, and rejects, when the driver cannot build the statement', async () => {
+    const pool = createDriverPool(
+      { max: 1 },
+      () =>
+        Object.assign(
+          () => {
+            throw new Error('cannot bind the parameters');
+          },
+          { close: async () => {}, end: async () => {} },
+        ) as unknown as SQL,
+    );
+    const member = await leaseMember(pool, 'app');
+    if (!member) throw new Error('no lease');
+    member.session.searchPath = 'app';
+    member.release();
+    const query = clientOf(pool, 'app')`SELECT 1`;
+
+    const error = await Promise.resolve(query).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect((error as Error).message).toBe('cannot bind the parameters');
+    expect(memberIsFree(pool)).toBe(true);
+  });
+
+  it('hands out the driver result as it is for a driverRows() query: no camelCase step, no value read', async () => {
+    const { pool, sent } = await primedPool('app');
+    const query = clientOf(pool, 'app')`SELECT 1`.driverRows();
+    query.execute();
+    let reads = 0;
+    const row = {
+      get created_at() {
+        reads++;
+        return 1;
+      },
+    };
+    const result = Object.assign([row], { count: 1, command: 'SELECT' });
+    (sent[0] as FakeQuery).settle(result);
+
+    const answered: unknown = await query;
+    expect(answered).toBe(result);
+    expect(reads).toBe(0);
+    expect(isDriverResult(answered)).toBe(false);
     expect(memberIsFree(pool)).toBe(true);
   });
 

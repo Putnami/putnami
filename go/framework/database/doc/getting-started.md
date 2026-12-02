@@ -50,7 +50,7 @@ database.PoolConfig{
     DSN:               "postgres://user:pass@localhost:5432/mydb?sslmode=disable",
     MaxConns:          10,              // Maximum connections (default: 10)
     MinConns:          2,               // Minimum idle connections (default: 2)
-    MaxConnLifetime:   time.Hour,       // Max lifetime per connection (default: 1h)
+    MaxConnLifetime:   time.Hour,       // Max lifetime per connection (default: 1h; negative: never retires)
     MaxConnIdleTime:   30 * time.Minute, // Max idle time per connection (default: 30m)
     HealthCheckPeriod: time.Minute,     // Health check interval (default: 1m)
 }

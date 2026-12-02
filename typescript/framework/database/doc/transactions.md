@@ -147,6 +147,8 @@ When the HTTP request carries an `AbortSignal` (e.g. client disconnect or server
 
 This means aggressive HTTP timeouts won't pile up abandoned queries or exhaust your connection pool.
 
+To turn this off, set `sql({ requestAbort: false })`. The SQL layer then reads no request signal: no query is refused after the client left, and no running query is cancelled. `throwIfAborted()`, `abortableQuery()`, `useTxConnection()` and the repositories do not check the request. A query then costs no read of the request's signal: Bun builds that signal on its first read. The `TransactionMiddleware` and the `UnitOfWorkMiddleware` still roll back on abort. The setting is process-wide.
+
 ### Using abort utilities directly
 
 For custom queries outside the Repository, you can use the abort helpers:

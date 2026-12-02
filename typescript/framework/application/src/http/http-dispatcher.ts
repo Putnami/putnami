@@ -1,15 +1,8 @@
-import {
-  HttpException,
-  NotAcceptableException,
-  runInContext,
-  tryContext,
-  useContext,
-  useLogger,
-} from '@putnami/runtime';
+import { HttpException, NotAcceptableException, runInContext, tryContext, useLogger } from '@putnami/runtime';
 import { stableWireCode } from '../api/route/error-codes';
 import { negotiateResponse } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
-import type { CompiledAnswer, RouteContinuation } from './compiled-route';
+import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import { buildHttpContext } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
@@ -55,6 +48,13 @@ export class HttpDispatcher {
    */
   contentNegotiation = true;
 
+  /**
+   * Whether a handler runs inside the request's async context, where
+   * `useContext()` reads it: the server's `asyncContext` option. `false`
+   * enters no async context for a handler.
+   */
+  asyncContext = true;
+
   constructor(private router: RouteController<HttpRequestContext>) {}
 
   /** Builds an HTTP context from a raw request and dispatches it through the router. */
@@ -98,14 +98,14 @@ export class HttpDispatcher {
       // so re-entering AsyncLocalStorage with the same store per handler is redundant.
       // Only establish the context here when called outside one (e.g. the standalone
       // dispatch() entrypoint used by gRPC / testing).
-      alreadyInContext = tryContext() === httpContext;
+      alreadyInContext = !this.asyncContext || tryContext() === httpContext;
     } catch (error) {
       return Promise.reject(error);
     }
     // A body over the request's limit is refused in place of the handler.
     const refusal = httpContext.__bodyRefusal;
     if (refusal !== undefined && handlers.length > 0) {
-      return this.handleError(refusal, httpContext).then(flushContext);
+      return this.handleError(refusal, httpContext).then((r) => flushContext(httpContext, r));
     }
     // One candidate, inside the request's context: no loop and no async frame of its own.
     if (handlers.length === 1 && alreadyInContext) {
@@ -123,11 +123,11 @@ export class HttpDispatcher {
    * answer goes to `continuation.failed`. An endpoint is called through its
    * parts, so its empty answer adds no promise either.
    */
-  runRoute(
+  runRoute<A>(
     httpContext: HttpRequestContextInternal,
     handler: RouteHandler<HttpRequestContext>,
-    continuation: RouteContinuation,
-  ): CompiledAnswer {
+    continuation: RouteContinuation<A>,
+  ): A | Promise<Awaited<A>> {
     // A body over the request's limit is refused in place of the handler.
     const refusal = httpContext.__bodyRefusal;
     if (refusal !== undefined) return this.routeError(refusal, httpContext, continuation);
@@ -143,18 +143,18 @@ export class HttpDispatcher {
       return Promise.resolve(result).then(
         (value) => this.routeValue(parts, value, httpContext, continuation),
         (e: unknown) => this.routeError(e, httpContext, continuation),
-      );
+      ) as Promise<Awaited<A>>;
     }
     return this.routeValue(parts, result, httpContext, continuation);
   }
 
   /** The answer of a compiled route's handler that gave `value`, as `runHandler` wraps and flushes it. */
-  private routeValue(
+  private routeValue<A>(
     parts: EndpointAnswer | undefined,
     value: unknown,
     httpContext: HttpRequestContextInternal,
-    continuation: RouteContinuation,
-  ): CompiledAnswer {
+    continuation: RouteContinuation<A>,
+  ): A | Promise<Awaited<A>> {
     let wrapped: HttpResponse | undefined;
     try {
       wrapped = wrapResponse(
@@ -169,29 +169,29 @@ export class HttpDispatcher {
     try {
       flushed = flushRequest(httpContext, wrapped);
     } catch (e) {
-      return continuation.failed(e);
+      return continuation.failed(httpContext, e);
     }
-    return continuation.answered(flushed);
+    return continuation.answered(httpContext, flushed);
   }
 
   /** The answer of a compiled route's handler that failed with `e`, as `runHandler` answers it. */
-  private routeError(
+  private routeError<A>(
     e: unknown,
     httpContext: HttpRequestContextInternal,
-    continuation: RouteContinuation,
-  ): Promise<HttpResponse | undefined> {
+    continuation: RouteContinuation<A>,
+  ): Promise<Awaited<A>> {
     return this.handleError(e, httpContext).then(
       (answer) => {
         let flushed: HttpResponse | undefined;
         try {
           flushed = flushRequest(httpContext, answer);
         } catch (x) {
-          return continuation.failed(x);
+          return continuation.failed(httpContext, x);
         }
-        return continuation.answered(flushed);
+        return continuation.answered(httpContext, flushed);
       },
-      (x: unknown) => continuation.failed(x),
-    );
+      (x: unknown) => continuation.failed(httpContext, x),
+    ) as Promise<Awaited<A>>;
   }
 
   private async handleEach(
@@ -229,7 +229,7 @@ export class HttpDispatcher {
     handler: RouteHandler<CONTEXT>,
     context: CONTEXT,
   ): Promise<HttpResponse | undefined> => {
-    const answerError = (e: unknown) => this.handleError(e, context).then(flushContext);
+    const answerError = (e: unknown) => this.handleError(e, context).then((r) => flushContext(context, r));
     let result: ReturnType<RouteHandler<CONTEXT>>;
     try {
       result = handler(context);
@@ -244,7 +244,7 @@ export class HttpDispatcher {
         } catch (e) {
           return answerError(e);
         }
-        return flushContext(wrapped);
+        return flushContext(context, wrapped);
       }, answerError);
     }
     let wrapped: HttpResponse | undefined;
@@ -254,7 +254,7 @@ export class HttpDispatcher {
       return answerError(e);
     }
     try {
-      return Promise.resolve(flushContext(wrapped));
+      return Promise.resolve(flushContext(context, wrapped));
     } catch (e) {
       return Promise.reject(e);
     }
@@ -459,8 +459,9 @@ const wrapResponse = (result: unknown, context: HttpRequestContext, negotiate: b
   return negotiateResponse(result, context.headers.get('Accept'));
 };
 
-const flushContext = <R = undefined | HttpResponse | Promise<HttpResponse>>(r: R | undefined): R => {
-  const cbs = useContext<ContextWithCallback>().__callbacks;
+/** The request's response callbacks applied to `r`, read from the request's own context. */
+const flushContext = <R = undefined | HttpResponse | Promise<HttpResponse>>(context: object, r: R | undefined): R => {
+  const cbs = (context as ContextWithCallback).__callbacks;
   if (cbs && r instanceof HttpResponse) {
     let rh = r as HttpResponse;
     for (const cb of cbs) {

@@ -118,6 +118,18 @@ export interface ServerOptions {
    */
   contentNegotiation?: boolean;
   /**
+   * Run each request inside an async context, where `useContext()` and
+   * `tryContext()` find the request from any code the handler calls. On by
+   * default. `false` enters no async context: the request costs no
+   * `AsyncLocalStorage` entry, but `useContext()` throws and `tryContext()`
+   * returns `undefined`, so what reads them stops working: `resolve()` and
+   * `useContainer()`, the request fields of `useLogger()`, `logger()`,
+   * sessions and cookies, OAuth, `trace()` spans, the database's request
+   * abort and its request-scoped `UnitOfWork`. The handler's `ctx` and an
+   * endpoint's `.inject()` still work.
+   */
+  asyncContext?: boolean;
+  /**
    * Enable response compression (gzip/deflate) for compressible content types.
    *
    * Disabled by default. When enabled, the server compresses text-based

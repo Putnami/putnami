@@ -753,6 +753,8 @@ Content-Type: application/json
 
 Under a first-party client contract, the same error leaves as the `{ code, error, message }` envelope. An empty body is no body: `ctx.body()` returns `undefined`, and a declared `.body()` schema reports its required fields.
 
+A declared `.body()` schema with no file field is checked in the async frame that reads the body. With `maxBodySizeBytes: 0`, `ctx.body()` takes as many promise turns as `JSON.parse(await req.text())`. A middleware that reads or replaces `ctx.body` before the check keeps its own accessor, and the check wraps it.
+
 Validation errors return a `400 Bad Request` with a descriptive message and a structured list of issues:
 
 ```

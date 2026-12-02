@@ -7,19 +7,23 @@ import type { RouteHandler } from './route.type';
 /** What a compiled route's middlewares answer: at once, or through a promise. */
 export type CompiledAnswer = HttpResponse | undefined | Promise<HttpResponse | undefined>;
 
-/** Where the handler of a compiled route hands its answer, or the error past its own answer. */
-export interface RouteContinuation {
-  answered(response: HttpResponse | undefined): CompiledAnswer;
-  failed(error: unknown): CompiledAnswer;
+/**
+ * Where the handler of a compiled route hands its answer, or the error past
+ * its own answer, with the request's context: one continuation may serve
+ * every request of a route. `A` is what it makes of them.
+ */
+export interface RouteContinuation<A = CompiledAnswer> {
+  answered(ctx: HttpRequestContextInternal, response: HttpResponse | undefined): A;
+  failed(ctx: HttpRequestContextInternal, error: unknown): A;
 }
 
 /** Runs a compiled route's handler and hands its answer on; see `HttpDispatcher.runRoute`. */
 export interface RouteDispatcher {
-  runRoute(
+  runRoute<A>(
     ctx: HttpRequestContextInternal,
     handler: RouteHandler<HttpRequestContext>,
-    continuation: RouteContinuation,
-  ): CompiledAnswer;
+    continuation: RouteContinuation<A>,
+  ): A | Promise<Awaited<A>>;
 }
 
 /**
@@ -136,11 +140,11 @@ export class CompiledRequest<E> implements RouteContinuation {
     return dispatcher.runRoute(ctx, handler, this);
   }
 
-  answered(response: HttpResponse | undefined): CompiledAnswer {
+  answered(_ctx: HttpRequestContextInternal, response: HttpResponse | undefined): CompiledAnswer {
     return this.unwind(this.forms.length, response);
   }
 
-  failed(error: unknown): CompiledAnswer {
+  failed(_ctx: HttpRequestContextInternal, error: unknown): CompiledAnswer {
     return this.fail(this.forms.length, error);
   }
 

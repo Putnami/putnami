@@ -1,5 +1,6 @@
 import type { AotFieldValidator, AotValidators, SchemaDefinition } from '@putnami/runtime';
 import { PayloadTooLargeException, UnsupportedMediaTypeException } from '@putnami/runtime';
+import { checkRequestBody } from '../../http/http-context.builder';
 import type { HttpRequestContext } from '../../http/http-context.type';
 import { baseMediaType, type BinaryBody, type BinaryMeta, isConcreteBinaryContentType } from './binary';
 import type { BodyContentType } from './endpoint.types';
@@ -113,20 +114,25 @@ export function applyInputValidation(
     const cached = uploadPlans.get(bodySchema);
     const plan = cached === undefined ? planUploads(bodySchema) : cached;
     const aotBody = aot?.body;
-    const originalBody = ctx.body;
-    ctx.body = (
-      plan === null
-        ? async () => runValidator(bodySchema, (await originalBody()) ?? {}, options, aotBody)
-        : async () => {
-            const input = shapeFormInput(plan, await originalBody());
-            const data = runValidator(bodySchema, input ?? {}, options, aotBody);
-            if (plan.files.length > 0) {
-              const errors = await checkUploadedFileTypes(plan.files, data);
-              if (errors.length > 0) throw validationFailure(errors);
-            }
-            return data;
-          }
-    ) as HttpRequestContext['body'];
+    if (plan === null) {
+      const check = (raw: unknown) => runValidator(bodySchema, raw, options, aotBody);
+      // The request's own reader checks the body in the frame that reads it.
+      if (!checkRequestBody(ctx, check)) {
+        const originalBody = ctx.body;
+        ctx.body = (async () => check((await originalBody()) ?? {})) as HttpRequestContext['body'];
+      }
+    } else {
+      const originalBody = ctx.body;
+      ctx.body = (async () => {
+        const input = shapeFormInput(plan, await originalBody());
+        const data = runValidator(bodySchema, input ?? {}, options, aotBody);
+        if (plan.files.length > 0) {
+          const errors = await checkUploadedFileTypes(plan.files, data);
+          if (errors.length > 0) throw validationFailure(errors);
+        }
+        return data;
+      }) as HttpRequestContext['body'];
+    }
   }
 
   if (schemas?.headers) {

@@ -153,6 +153,7 @@
             "kind": "acceptance",
             "checks": [
               "a-busy-member-retires-once-drained-and-takes-no-new-operation",
+              "a-negative-lifetime-never-retires-a-connection",
               "an-unset-lifetime-draws-45-to-90-minutes-per-connection"
             ]
           }

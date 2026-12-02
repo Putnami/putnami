@@ -29,6 +29,7 @@ import {
 } from '@putnami/utils';
 import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
+import { setRequestAbort } from './abort';
 import { pingDatabase } from './factory';
 import { buildInfraRequirements, collectTableDefinitions, DATABASE_ENGINE, type InfraRequirements } from './infra';
 import { SQLRunner } from './migrations';
@@ -96,6 +97,15 @@ export interface SqlPluginConfig {
    * true. Mirrors the Go adapter's `PluginConfig.UnitOfWorkTimeout`.
    */
   unitOfWorkTimeoutMs?: number;
+  /**
+   * Whether queries follow the end of the request. Default true: a query
+   * started after the client left or the request timed out rejects with
+   * `QueryAbortError`, and a running one is cancelled. With false, the SQL
+   * layer reads no request signal: every query runs to its end, and
+   * `throwIfAborted`, `abortableQuery` and the repositories do not check the
+   * request. Process-wide, set at warmup.
+   */
+  requestAbort?: boolean;
 }
 
 /**
@@ -321,6 +331,7 @@ export function sql(
       // it. One application per process (serverless-first), so a single primary
       // is unambiguous. Set before any request handling, which runs after warmup.
       setPrimaryDatasource(primary);
+      setRequestAbort(config.requestAbort !== false);
 
       // Opt-in DI request-scoped UnitOfWork. Registered during warmup — the
       // Application rebuilds the DI context after every warmup, so this scoped

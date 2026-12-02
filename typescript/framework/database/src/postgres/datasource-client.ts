@@ -147,24 +147,15 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
       return runLeased(query, leased);
     }
     // The common case: a member whose session holds the path, at once. The
-    // statement goes in this turn, with no frame of its own.
-    let running: Promise<unknown>;
+    // statement goes in this turn, with no frame of its own, and the member
+    // goes back in the step that reads the result.
     try {
-      running = query.runOn(leased.sql, debug);
+      return query.runOn(leased.sql, debug, leased);
     } catch (error) {
+      // Only the statement log throws here, before the query takes the member.
       leased.release();
       return Promise.reject(error);
     }
-    return running.then(
-      (result) => {
-        leased.release();
-        return result;
-      },
-      (error: unknown) => {
-        leased.release();
-        throw error;
-      },
-    );
   };
 
   /**
