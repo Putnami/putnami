@@ -103,7 +103,11 @@ describe('the request fields a context reads', () => {
         return typeof value === 'function' ? value.bind(request) : value;
       },
     });
-    const ctx = buildHttpContext<HttpRequestContextInternal>({ req, url: 'http://localhost/tasks?limit=20', method: 'GET' });
+    const ctx = buildHttpContext<HttpRequestContextInternal>({
+      req,
+      url: 'http://localhost/tasks?limit=20',
+      method: 'GET',
+    });
     expect(ctx.queryParams()).toEqual({ limit: '20' });
     expect(ctx.path()).toBe('tasks');
     expect(ctx.query()).toBe('?limit=20');
