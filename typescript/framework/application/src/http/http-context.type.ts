@@ -36,7 +36,14 @@ export type HttpRequestContext = Context & {
   req: Request;
   server?: Server;
   route?: string;
-  params?: Record<string, string>;
+  /**
+   * The route's path parameters, always defined: an empty object on a route
+   * without parameters and on a request no route matched. Read a value with
+   * the bracket form, `ctx.params['id']`. The empty object is one frozen object
+   * shared by every such request: assign a new object, `ctx.params = { ...ctx.params, x }`,
+   * rather than mutate it.
+   */
+  params: Record<string, string>;
   statusCode?: number;
   queryParams: () => Record<string, string>;
   body: <T>() => Promise<T | undefined>;

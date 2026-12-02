@@ -1238,6 +1238,8 @@
             "checks": [
               "a-parameter-matches-exactly-one-segment",
               "a-parameter-arrives-percent-decoded",
+              "a-route-without-parameters-hands-an-empty-params-object",
+              "a-websocket-stream-endpoint-reads-its-route-params",
               "a-parameter-may-precede-a-literal-suffix",
               "the-most-specific-match-runs-first-and-the-rest-stay-for-fallthrough",
               "a-route-with-accept-types-matches-only-a-request-that-accepts-them",

@@ -1,6 +1,7 @@
 import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { HttpException, runInContext, useLogger } from '@putnami/runtime';
 import { parseQueryString } from '@putnami/utils';
+import { NO_PARAMS } from '../http/http-context.builder';
 import type { HttpMethod } from '../http/http-method.type';
 import type { RouteController } from '../http/route.controller';
 import { UrlScanner } from '../http/url.scanner';
@@ -134,6 +135,7 @@ function buildWsContextBase(ws: ServerWebSocket<WsDataType>): WsContextBase {
     headers: req.headers,
     method: req.method as HttpMethod,
     url: req.url,
+    params: ws.data.context.params ?? NO_PARAMS,
     queryParams: () => parseQueryString(urlScanner.query),
     secured: () => urlScanner.secured,
     host: () => urlScanner.host,

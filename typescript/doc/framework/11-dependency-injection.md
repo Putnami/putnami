@@ -59,9 +59,10 @@ await app.start();
 Use `.inject()` on `endpoint()`, `loader()`, or `action()` builders. This is the preferred path for handler-level DI — dependencies are resolved automatically before the handler runs. An endpoint handler reads them on `ctx.deps`; a loader or action handler receives them as its first argument, `(deps, ctx)`:
 
 ```ts
-import { endpoint } from '@putnami/application';
+import { endpoint, Uuid } from '@putnami/application';
 
 export default endpoint()
+  .params({ id: Uuid })
   .inject({ users: UserService, notifications: NotificationService })
   .handle(async (ctx) => {
     const { users, notifications } = ctx.deps;

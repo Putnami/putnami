@@ -58,7 +58,7 @@ export interface StreamHandlerBaseContext {
   readonly req: Request;
   readonly headers: Headers;
   readonly url: string;
-  params: Record<string, string> | undefined;
+  params: Record<string, string>;
   queryParams: () => Record<string, string>;
   secured: () => boolean;
   host: () => string;

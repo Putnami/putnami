@@ -294,7 +294,7 @@ export default function PostPage() {
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
-  const slug = ctx.params.slug;
+  const slug = ctx.params['slug'];
   const post = await getPost(slug);
   return { post };
 });

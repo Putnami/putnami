@@ -106,6 +106,7 @@ function createHttpContext(): HttpRequestContext {
     host: () => 'app.test',
     logger: new MemoryLogger(),
     method: 'GET',
+    params: {},
     path: () => '/callback',
     query: () => '',
     queryParams: () => ({}),

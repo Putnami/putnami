@@ -17,7 +17,7 @@ const SERVED_BY_FETCH = Symbol.for('putnami.http.servedByFetch');
  *
  * @example
  * ```ts
- * http().get('/legacy/[id]', servedByFetch((ctx) => ({ id: ctx.params?.['id'] })));
+ * http().get('/legacy/[id]', servedByFetch((ctx) => ({ id: ctx.params['id'] })));
  * ```
  */
 export function servedByFetch<H extends RouteHandler>(handler: H): H {

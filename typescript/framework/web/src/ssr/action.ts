@@ -60,7 +60,7 @@ export function isActionDefinition(value: unknown): value is ActionDefinition {
  * ```typescript
  * // action.ts
  * const myHandler = async (ctx: EndpointRequestContext) => {
- *   return { success: true, id: ctx.params.id };
+ *   return { success: true, id: ctx.params['id'] };
  * };
  * export default action(myHandler);
  * export type ActionData = InferActionData<typeof myHandler>;
@@ -143,7 +143,7 @@ export class ActionBuilder<
    *
    * @example Custom guard function
    * ```ts
-   * action().secure((user, ctx) => user.orgId === ctx.params?.orgId).handle(...)
+   * action().secure((user, ctx) => user.orgId === ctx.params['orgId']).handle(...)
    * ```
    */
   secure(optionsOrGuard?: SecurityOptions | SecurityGuard): ActionBuilder<TParams, TQuery, TBody, TInject> {

@@ -217,7 +217,7 @@ export type EndpointRequestContext<
   TCookies = undefined,
 > = Context &
   OmitDeclared<HttpRequestContext, 'params' | 'queryParams' | 'body'> & {
-    params: TParams extends undefined ? Record<string, string> | undefined : TParams;
+    params: TParams extends undefined ? Record<string, string> : TParams;
     queryParams: TQuery extends undefined ? () => Record<string, string> : () => TQuery;
     body: TBody extends undefined ? <T>() => Promise<T | undefined> : () => Promise<TBody>;
     error: DeclaredError<TErrors>;
@@ -254,7 +254,7 @@ export type StreamHandlerContext<
   readonly req: Request;
   readonly headers: Headers;
   readonly url: string;
-  params: TParams extends undefined ? Record<string, string> | undefined : TParams;
+  params: TParams extends undefined ? Record<string, string> : TParams;
   queryParams: TQuery extends undefined ? () => Record<string, string> : () => TQuery;
   secured: () => boolean;
   host: () => string;

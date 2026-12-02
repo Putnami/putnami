@@ -228,7 +228,7 @@ export async function POST(ctx: HttpRequestContext) {
 
 // src/api/users/[id]/get.ts
 export function GET(ctx: HttpRequestContext) {
-  const id = ctx.params?.id;
+  const id = ctx.params['id'];
   return { user: { id } };
 }
 ```

@@ -165,23 +165,19 @@ Common issues and solutions when building React applications with `@putnami/web`
 
 **Solution:**
 
-TypeScript automatically infers route parameters from file structure:
+`ctx.params` is a `Record<string, string>`, always defined. Read a parameter with the bracket form, or declare it with `.params()` to type it:
 
 ```typescript
 // Route: /posts/[id]
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
-  // ctx.params.id is automatically typed as string
-  const id = ctx.params.id;
+  const id = ctx.params['id'];
   // ...
 });
 ```
 
-If you get type errors, ensure:
-1. File structure matches route pattern
-2. Dynamic segments use `[param]` syntax
-3. TypeScript can resolve the route structure
+If you get type errors, read the parameter with the bracket form (`ctx.params['id']`), or declare it with `.params({ id: Uuid })` so that `ctx.params.id` is typed.
 
 ### Issue: useLoaderData type errors
 

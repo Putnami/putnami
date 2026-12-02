@@ -447,7 +447,7 @@ For complex authorization logic, pass a function instead of options:
 
 ```ts
 export default endpoint()
-  .secure((user, ctx) => user.orgId === ctx.params?.orgId)
+  .secure((user, ctx) => user.orgId === ctx.params['orgId'])
   .handle((ctx) => ({ data: 'org-scoped' }));
 ```
 

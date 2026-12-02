@@ -174,6 +174,16 @@ describe('buildWsContext', () => {
     expect(ctx.req).toBeInstanceOf(Request);
   });
 
+  it('carries the upgrade params, and an empty object when the upgrade has none', () => {
+    const withParams = makeWs('http://localhost/ws/room');
+    withParams.ws.data.context.params = { room: '42' };
+    const without = makeWs('http://localhost/ws/room');
+    (without.ws.data.context as { params?: Record<string, string> }).params = undefined;
+
+    expect(buildWsContext<WsMessageContext>(withParams.ws, { method: 'OPEN' }).params).toEqual({ room: '42' });
+    expect(buildWsContext<WsMessageContext>(without.ws, { method: 'OPEN' }).params).toEqual({});
+  });
+
   it('caches the connection-invariant base on ws.data and reuses it across frames', () => {
     const { ws } = makeWs('http://localhost/ws/room?x=1');
 

@@ -259,7 +259,7 @@ export class Module implements ContainerHolder {
    * @example Custom guard function
    * ```typescript
    * module('org')
-   *   .secure((user, ctx) => user.orgId === ctx.params?.orgId)
+   *   .secure((user, ctx) => user.orgId === ctx.params['orgId'])
    *   .use(api())
    * ```
    */

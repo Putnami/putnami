@@ -808,7 +808,7 @@ export class EndpointBuilder<S extends EndpointState = EndpointInitialState> {
    *
    * @example Custom guard function
    * ```ts
-   * endpoint().secure((user, ctx) => user.orgId === ctx.params?.orgId).handle(...)
+   * endpoint().secure((user, ctx) => user.orgId === ctx.params['orgId']).handle(...)
    * ```
    */
   secure(optionsOrGuard?: SecurityOptions | SecurityGuard): this {

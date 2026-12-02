@@ -73,8 +73,8 @@ export default loader(async (ctx) => {
   const searchParams = new URL(ctx.req.url).searchParams;
   const page = searchParams.get('page') || '1';
 
-  // Route parameters (for dynamic routes)
-  const id = ctx.params.id; // TypeScript knows this from route structure
+  // Route parameters (for dynamic routes): a Record<string, string>
+  const id = ctx.params['id'];
 
   // Headers
   const userAgent = ctx.req.headers.get('user-agent');
@@ -91,19 +91,39 @@ export default loader(async (ctx) => {
 
 ### Type Safety
 
-TypeScript automatically infers route parameters from your file structure:
+`ctx.params` is always defined: a `Record<string, string>` that is empty on a
+route without parameters. TypeScript does not infer the parameters of a route
+from its file structure, so read one with the bracket form: a Putnami project is
+strict and sets `noPropertyAccessFromIndexSignature`, which rejects
+`ctx.params.id` on an index signature.
 
 ```typescript
 // src/app/users/[id]/loader.ts
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
-  // ctx.params.id is typed as string
-  const userId = ctx.params.id;
+  const userId = ctx.params['id'];
 
   const user = await getUser(userId);
   return { user };
 });
+```
+
+Declare the parameters with `.params()` to type them. The loader then reads
+`ctx.params.id` directly, and the request is rejected when the value does not
+validate:
+
+```typescript
+// src/app/users/[id]/loader.ts
+import { loader } from '@putnami/web';
+import { Uuid } from '@putnami/application';
+
+export default loader()
+  .params({ id: Uuid })
+  .handle(async (ctx) => {
+    const user = await getUser(ctx.params.id);
+    return { user };
+  });
 ```
 
 For better type safety, define your return types:
@@ -120,7 +140,7 @@ interface UserData {
 }
 
 export default loader(async (ctx): Promise<UserData> => {
-  const user = await getUser(ctx.params.id);
+  const user = await getUser(ctx.params['id']);
   return { user };
 });
 ```
@@ -135,7 +155,7 @@ import { json } from '@putnami/application';
 import { HttpException } from '@putnami/runtime';
 
 export default loader(async (ctx) => {
-  const post = await getPost(ctx.params.id);
+  const post = await getPost(ctx.params['id']);
 
   if (!post) {
     // Option 1: Throw HttpException (caught by error boundary)
@@ -488,9 +508,10 @@ Cache keys are auto-generated from the route, its parameters and its query strin
 
 ```typescript
 export default loader()
+  .params({ id: Uuid })
   .cache({
     ttl: 60000,
-    key: (ctx) => `user:${ctx.params.id}`
+    key: (ctx) => `user:${ctx.params['id']}`
   })
   .handle(async (ctx) => {
     return { user: await getUser(ctx.params.id) };

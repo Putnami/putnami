@@ -38,7 +38,7 @@ export interface PageCacheOptions extends HttpCacheOptions {
    * appends the origin the page is served at to every key, this one included.
    *
    * @example
-   * key: (ctx) => `page:${ctx.params.slug}`
+   * key: (ctx) => `page:${ctx.params['slug']}`
    */
   key?: (ctx: HttpRequestContext) => string;
 }
@@ -109,7 +109,7 @@ export class PageBuilder extends withMiddleware(PageBuilderBase) {
    *
    * @example
    * // Custom cache key
-   * page().cache({ ttl: 60000, key: (ctx) => `page:${ctx.params.slug}` }).render(MyPage)
+   * page().cache({ ttl: 60000, key: (ctx) => `page:${ctx.params['slug']}` }).render(MyPage)
    */
   cache(options: PageCacheOptions = {}): this {
     this._cache = options;

@@ -108,7 +108,7 @@ export interface SecurityOptions {
  * @example
  * ```ts
  * endpoint()
- *   .secure((user, ctx) => user.organizationId === ctx.params?.orgId)
+ *   .secure((user, ctx) => user.organizationId === ctx.params['orgId'])
  *   .handle((ctx) => { ... });
  * ```
  */

@@ -19,6 +19,12 @@ import type { RouteHandler } from './route.type';
 import type { HandlerResult } from './router';
 import { securedRequest, UrlScanner } from './url.scanner';
 
+/**
+ * The path parameters of a request no route matched, and of a route without
+ * parameters: one frozen empty object every such request shares.
+ */
+export const NO_PARAMS: Record<string, string> = Object.freeze({}) as Record<string, string>;
+
 /** The lifetime of a served request that has a deadline: its signal and its end. */
 /**
  * The key a request context holds its {@link RequestAbortHooks} under.
@@ -106,7 +112,7 @@ class HttpContext {
   readonly server?: Server;
 
   route?: string;
-  params?: Record<string, string>;
+  params: Record<string, string>;
   statusCode?: number;
   user?: Record<string, unknown>;
   /** Set by the HTTP plugin on a request it serves with a deadline. */
@@ -193,7 +199,7 @@ class HttpContext {
 
     // Pre-initialise the mutable plumbing so assigning these later keeps the shape stable.
     this.route = undefined;
-    this.params = undefined;
+    this.params = NO_PARAMS;
     this.statusCode = undefined;
     this.user = undefined;
     this.deadlineAt = undefined;

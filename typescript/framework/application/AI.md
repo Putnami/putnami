@@ -86,7 +86,7 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 
 | Member | Value |
 |--------|-------|
-| `ctx.params` | Typed path parameters |
+| `ctx.params` | Path parameters, always set |
 | `ctx.queryParams()` | Typed query parameters |
 | `await ctx.body()` | Typed, validated request body |
 | `ctx.deps` | Injected providers |

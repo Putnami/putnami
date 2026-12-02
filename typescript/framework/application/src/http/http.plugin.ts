@@ -23,6 +23,7 @@ import { acceptsHtml, renderDevErrorPage } from './dev-error-page';
 import {
   attachRequestScope,
   buildHttpContext,
+  NO_PARAMS,
   endRequestScope,
   type RequestLifetime,
   DEFAULT_MAX_BODY_SIZE_BYTES,
@@ -752,7 +753,7 @@ export class HttpPlugin implements Plugin {
       if (lifetime !== undefined) context.deadlineAt = Date.now() + requestTimeoutMs;
       context.__matchedHandlers = route.matched;
       context.route = route.route;
-      context.params = params;
+      context.params = params ?? NO_PARAMS;
       context.statusCode = route.statusCode;
       context.__firstPartyErrors = route.firstPartyErrors;
 

@@ -38,7 +38,7 @@ import { refusal } from '../http/problem-details';
  *
  * @example Custom guard
  * ```ts
- * SecurityMiddleware((user, ctx) => user.orgId === ctx.params?.orgId)
+ * SecurityMiddleware((user, ctx) => user.orgId === ctx.params['orgId'])
  * ```
  */
 export const SecurityMiddleware = (optionsOrGuard: SecurityOptions | SecurityGuard = {}): HttpMiddleware => {

@@ -22,7 +22,18 @@ export type WsDataType = {
  */
 export type WsContextBase = Pick<
   HttpRequestContext,
-  'req' | 'headers' | 'method' | 'url' | 'queryParams' | 'secured' | 'host' | 'domain' | 'path' | 'query' | 'defer'
+  | 'req'
+  | 'headers'
+  | 'method'
+  | 'url'
+  | 'params'
+  | 'queryParams'
+  | 'secured'
+  | 'host'
+  | 'domain'
+  | 'path'
+  | 'query'
+  | 'defer'
 >;
 
 /**

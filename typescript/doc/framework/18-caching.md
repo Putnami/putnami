@@ -31,10 +31,14 @@ export default loader()
 Cache keys are auto-generated from the route, its parameters and its query string. For custom keys:
 
 ```ts
+import { loader } from '@putnami/web';
+import { Uuid } from '@putnami/application';
+
 export default loader()
+  .params({ id: Uuid })
   .cache({
     ttl: 60000,
-    key: (ctx) => `user:${ctx.params.id}`
+    key: (ctx) => `user:${ctx.params['id']}`
   })
   .handle(async (ctx) => {
     return { user: await getUser(ctx.params.id) };
@@ -265,10 +269,11 @@ export default action()
 
 ```ts
 export default loader()
+  .params({ id: Uuid })
   .cache({
     ttl: 60000, // 1 minute server cache
     maxAge: 0,  // No browser cache (user data)
-    key: (ctx) => `user:${ctx.params.id}`
+    key: (ctx) => `user:${ctx.params['id']}`
   })
   .handle(async (ctx) => {
     return { user: await getUser(ctx.params.id) };

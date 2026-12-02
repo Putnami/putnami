@@ -129,7 +129,8 @@ describe('HttpPlugin', () => {
         () =>
           new HttpResponse(JSON.stringify({ message: 'hello' }), { headers: { 'Content-Type': 'application/json' } }),
       );
-      plugin.get('/users/[id]', (ctx) => new HttpResponse(`User: ${ctx.params?.['id']}`));
+      plugin.get('/users/[id]', (ctx) => new HttpResponse(`User: ${ctx.params['id']}`));
+      plugin.get('/no-params', (ctx) => HttpResponse.json({ params: ctx.params }));
       plugin.post('/echo', async (ctx) => {
         const data = await ctx.body<{ name: string }>();
         return new HttpResponse(JSON.stringify({ received: data }), {
@@ -166,6 +167,20 @@ describe('HttpPlugin', () => {
       const text = await res.text();
       expect(text).toBe('User: 42');
     });
+
+    specTest(
+      'hands a route without parameters an empty params object',
+      {
+        feature: 'typescript/http-services',
+        requirement: 'routing',
+        check: 'a-route-without-parameters-hands-an-empty-params-object',
+      },
+      async () => {
+        const res = await fetch(`${baseUrl}/no-params`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ params: {} });
+      },
+    );
 
     it('should handle POST with body', async () => {
       const res = await fetch(`${baseUrl}/echo`, {

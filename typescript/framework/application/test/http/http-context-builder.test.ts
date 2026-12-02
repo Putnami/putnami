@@ -40,6 +40,12 @@ describe('buildHttpContext', () => {
     expect(ctx.method).toBe('POST');
   });
 
+  it('starts with an empty params object, as a request no route matched keeps', () => {
+    const ctx = buildHttpContext<HttpRequestContext>({ req: new Request('http://localhost/nowhere') });
+    expect(ctx.params).toEqual({});
+    expect(Object.isFrozen(ctx.params)).toBe(true);
+  });
+
   it('extracts url from request', () => {
     const req = new Request('http://localhost/api/users');
     const ctx = buildHttpContext<HttpRequestContext>({ req });

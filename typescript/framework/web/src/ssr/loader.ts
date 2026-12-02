@@ -34,7 +34,7 @@ export interface LoaderCacheOptions extends HttpCacheOptions {
    * Custom cache key generator.
    * When not provided, defaults to: `loader:{route}:{params}:{contentHash}`
    * @example
-   * key: (ctx) => `user:${ctx.params.id}`
+   * key: (ctx) => `user:${ctx.params['id']}`
    */
   key?: (ctx: HttpRequestContext) => string;
 }
@@ -115,7 +115,7 @@ export function isLoaderDefinition(value: unknown): value is LoaderDefinition {
  * ```typescript
  * // loader.ts
  * const myHandler = async (ctx: EndpointRequestContext) => {
- *   return { user: await getUser(ctx.params.id) };
+ *   return { user: await getUser(ctx.params['id']) };
  * };
  * export default loader(myHandler);
  * export type LoaderData = InferLoaderData<typeof myHandler>;
@@ -159,7 +159,7 @@ export class LoaderBuilder<
    *
    * @example
    * // Custom cache key
-   * loader().cache({ ttl: 60000, key: (ctx) => `user:${ctx.params.id}` }).handle(...)
+   * loader().cache({ ttl: 60000, key: (ctx) => `user:${ctx.params['id']}` }).handle(...)
    */
   cache(options: LoaderCacheOptions): LoaderBuilder<TParams, TQuery, TInject> {
     this._cache = options;
@@ -210,7 +210,7 @@ export class LoaderBuilder<
    *
    * @example Custom guard function
    * ```ts
-   * loader().secure((user, ctx) => user.orgId === ctx.params?.orgId).handle(...)
+   * loader().secure((user, ctx) => user.orgId === ctx.params['orgId']).handle(...)
    * ```
    */
   secure(optionsOrGuard?: SecurityOptions | SecurityGuard): LoaderBuilder<TParams, TQuery, TInject> {

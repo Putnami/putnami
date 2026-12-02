@@ -1,4 +1,5 @@
 import type { HttpRequestContext, HttpRequestContextInternal } from './http-context.type';
+import { NO_PARAMS } from './http-context.builder';
 import type { HttpMethod } from './http-method.type';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
@@ -97,7 +98,7 @@ export function HttpMethodsMiddleware(
       const handlers = router.find(ctx);
       if (handlers.length > 0) {
         ctx.route = handlers[0].route;
-        ctx.params = handlers[0].params;
+        ctx.params = handlers[0].params ?? NO_PARAMS;
         ctx.statusCode = handlers[0].statusCode;
         // Update cached handlers so handle() uses the GET handlers
         // RouteController<CONTEXT>.find() returns handlers typed to CONTEXT; cast aligns with base HttpRequestContext

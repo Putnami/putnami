@@ -4,7 +4,7 @@ import { negotiateResponse } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
 import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
-import { buildHttpContext } from './http-context.builder';
+import { buildHttpContext, NO_PARAMS } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
 import { HttpResponse } from './http-response';
 import { getHttpStatusText } from './http-status.type';
@@ -81,7 +81,7 @@ export class HttpDispatcher {
     if (handlers.length > 0) {
       const first = handlers[0];
       httpContext.route = first.route;
-      httpContext.params = first.params;
+      httpContext.params = first.params ?? NO_PARAMS;
       httpContext.statusCode = first.statusCode;
       httpContext.__firstPartyErrors = first.firstPartyErrors;
     }
@@ -502,7 +502,7 @@ function useCandidate(
   candidate: HandlerResult<RouteHandler<HttpRequestContext>>,
 ): void {
   httpContext.route = candidate.route;
-  httpContext.params = candidate.params;
+  httpContext.params = candidate.params ?? NO_PARAMS;
   httpContext.statusCode = candidate.statusCode;
   httpContext.__firstPartyErrors = candidate.firstPartyErrors;
 }

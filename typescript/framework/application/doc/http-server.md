@@ -39,15 +39,15 @@ httpPlugin.post('/users', async (ctx) => {
   return { created: body };
 });
 httpPlugin.put('/users/[id]', async (ctx) => {
-  const id = ctx.params?.id;
+  const id = ctx.params['id'];
   return { updated: id };
 });
 httpPlugin.delete('/users/[id]', async (ctx) => {
-  const id = ctx.params?.id;
+  const id = ctx.params['id'];
   return { deleted: id };
 });
 httpPlugin.patch('/users/[id]', async (ctx) => {
-  const id = ctx.params?.id;
+  const id = ctx.params['id'];
   return { patched: id };
 });
 ```
@@ -86,7 +86,7 @@ to keep it there too:
 ```typescript
 import { servedByFetch } from '@putnami/application';
 
-httpPlugin.get('/legacy/[id]', servedByFetch((ctx) => ({ id: ctx.params?.id })));
+httpPlugin.get('/legacy/[id]', servedByFetch((ctx) => ({ id: ctx.params['id'] })));
 ```
 
 A route Bun matches is compiled at start when every middleware acting on it
@@ -187,13 +187,13 @@ Use `[param]` syntax for path parameters:
 ```typescript
 // Single parameter
 httpPlugin.get('/users/[id]', (ctx) => {
-  const userId = ctx.params?.id;
+  const userId = ctx.params['id'];
   return { userId };
 });
 
 // Multiple parameters
 httpPlugin.get('/users/[userId]/posts/[postId]', (ctx) => {
-  const { userId, postId } = ctx.params || {};
+  const { userId, postId } = ctx.params;
   return { userId, postId };
 });
 ```

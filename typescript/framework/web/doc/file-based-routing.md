@@ -366,7 +366,7 @@ Access the parameter in your loader or component:
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
-  const id = ctx.params.id; // TypeScript knows this exists!
+  const id = ctx.params['id']; // a Record<string, string>, always defined
   const post = await getPost(id);
   return { post };
 });
@@ -398,14 +398,15 @@ src/app/
         └── page.tsx   → /docs/* (matches /docs/a, /docs/a/b, etc.)
 ```
 
-The parameter will be an array:
+The matched rest of the path arrives as one string under the key `*`, whatever
+the segment is named:
 
 ```typescript
 import { loader } from '@putnami/web';
 
 export default loader(async (ctx) => {
-  const path = ctx.params.path; // string[]
-  // path = ['getting-started', 'installation'] for /docs/getting-started/installation
+  const path = ctx.params['*']; // 'getting-started/installation' for /docs/getting-started/installation
+  const segments = path.split('/');
 });
 ```
 
