@@ -29,6 +29,17 @@ interface RequestAbortHooks {
   offAbort(listener: () => void): void;
 }
 
+/**
+ * Whether the SQL layer follows the end of the request: `sql({ requestAbort })`,
+ * true by default. Off, no helper of this module reads the request's signal.
+ */
+let requestAbort = true;
+
+/** Sets whether the SQL layer follows the end of the request; `sql()` sets it at warmup. */
+export function setRequestAbort(follow: boolean): void {
+  requestAbort = follow;
+}
+
 /** What the abort helpers read of a context: its own signal, or the HTTP request's abort hooks. */
 export type AbortContext = { signal?: AbortSignal; [REQUEST_ABORT_HOOKS]?: RequestAbortHooks };
 
@@ -55,13 +66,15 @@ export function useAbortSignal(): AbortSignal | undefined {
 /**
  * Throw a `QueryAbortError` if the context signal is already aborted.
  * Safe to call at the start of any operation that should not begin after cancellation.
+ * With `sql({ requestAbort: false })`, it reads no context and never throws.
  */
 export function throwIfAborted(): void {
-  throwIfAbortedIn(tryContext<AbortContext>());
+  if (requestAbort) throwIfAbortedIn(tryContext<AbortContext>());
 }
 
 /** {@link throwIfAborted} on a context its caller already read. */
 export function throwIfAbortedIn(context: AbortContext | undefined): void {
+  if (!requestAbort) return;
   const hooks = requestHooksOf(context);
   if (hooks !== undefined ? hooks.aborted() : context?.signal?.aborted) {
     throw new QueryAbortError();
@@ -80,7 +93,8 @@ export function throwIfAbortedIn(context: AbortContext | undefined): void {
  *   settles the query.
  * - The listener is cleaned up once the query settles.
  *
- * Pass-through when there is no signal in the context.
+ * Pass-through when there is no signal in the context, and with
+ * `sql({ requestAbort: false })`.
  *
  * It starts the query in the call and adds no async frame: the promise it
  * returns is settled by the query, or rejected at the abort. It never throws;
@@ -88,7 +102,7 @@ export function throwIfAbortedIn(context: AbortContext | undefined): void {
  */
 export function abortableQuery<T extends readonly any[]>(pending: SqlQuery<T>): Promise<SqlResult<T>> {
   try {
-    const context = tryContext<AbortContext>();
+    const context = requestAbort ? tryContext<AbortContext>() : undefined;
     const hooks = requestHooksOf(context);
     if (hooks !== undefined) {
       // Never await nor cancel a query refused here: cancel() on a query
@@ -317,8 +331,9 @@ export function abortableRun<R>(
   context: AbortContext | undefined,
 ): Promise<R> | undefined {
   try {
-    const hooks = requestHooksOf(context);
-    const signal = hooks === undefined ? context?.signal : undefined;
+    const watched = requestAbort ? context : undefined;
+    const hooks = requestHooksOf(watched);
+    const signal = hooks === undefined ? watched?.signal : undefined;
     if (hooks !== undefined ? hooks.aborted() : signal?.aborted) {
       return Promise.reject(failure(statement, new QueryAbortError()));
     }
