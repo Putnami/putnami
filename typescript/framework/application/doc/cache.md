@@ -130,6 +130,16 @@ This ensures that:
 
 Old cache versions are automatically evicted (keeping the last 5 versions).
 
+### In a packaged image
+
+The image that `putnami package --docker` builds runs in `/app`, outside a workspace. So the disk cache writes:
+
+```
+/app/.putnami/cache/{contentHash}/{cacheName}/
+```
+
+The image gives its user, `65532`, the folder `/app/.putnami` (mode `0755`). The working folder `/app` stays read-only for that user. A new container starts with an empty disk cache. To keep the cache across containers, mount a volume at `/app/.putnami` that user `65532` can write.
+
 ## Storage Implementations
 
 ### InMemoryCacheStorage

@@ -437,15 +437,18 @@ func TestDockerSpec_Basic(t *testing.T) {
 	if !strings.Contains(spec.BaseRef, "@sha256:") {
 		t.Errorf("base ref must be digest-pinned for reproducible digests, got %q", spec.BaseRef)
 	}
-	// Without assets: binary layer + stamp layer.
-	if len(spec.Layers) != 2 {
-		t.Fatalf("expected binary + stamp layers, got %+v", spec.Layers)
+	// Without assets: binary layer + cache folder layer + stamp layer.
+	if len(spec.Layers) != 3 {
+		t.Fatalf("expected binary + cache folder + stamp layers, got %+v", spec.Layers)
 	}
 	binary := spec.Layers[0].Files[0]
 	if binary.Path != "/app/my-app" || binary.Mode != 0o755 {
 		t.Errorf("binary file = %+v, want /app/my-app mode 0755", binary)
 	}
-	stamp := spec.Layers[1].Files[0]
+	if spec.Layers[1].Tarball != "/out/"+cacheFolderLayerFile {
+		t.Errorf("cache folder layer = %+v, want the staged %s", spec.Layers[1], cacheFolderLayerFile)
+	}
+	stamp := spec.Layers[2].Files[0]
 	if stamp.Path != stampImagePath || stamp.Mode != 0o644 {
 		t.Errorf("stamp file = %+v, want %s mode 0644", stamp, stampImagePath)
 	}
@@ -493,21 +496,25 @@ func TestDockerSpec_WithAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Binary, assets, stamp — the stamp last, after the asset layer.
-	if len(spec.Layers) != 3 {
-		t.Fatalf("expected binary + assets + stamp layers, got %d", len(spec.Layers))
+	// Binary, assets, cache folder, stamp — the stamp last, after the asset layer.
+	if len(spec.Layers) != 4 {
+		t.Fatalf("expected binary + assets + cache folder + stamp layers, got %d", len(spec.Layers))
 	}
 	asset := spec.Layers[1].Files[0]
 	if asset.Path != "/app/.gen/public/style.css" || asset.Mode != 0o644 {
 		t.Errorf("asset file = %+v", asset)
 	}
-	if spec.Layers[2].Files[0].Path != stampImagePath {
-		t.Errorf("expected stamp as the last layer, got %+v", spec.Layers[2].Files)
+	if spec.Layers[3].Files[0].Path != stampImagePath {
+		t.Errorf("expected stamp as the last layer, got %+v", spec.Layers[3].Files)
 	}
 }
 
 func TestDockerSpec_NoGitBytes(t *testing.T) {
-	spec, err := dockerSpec(dockerBaseImagePinned, "linux/amd64", "/out", "bin", "app", "/out/stamp.json", 3000, false)
+	out := t.TempDir()
+	if err := writeCacheFolderLayer(out); err != nil {
+		t.Fatal(err)
+	}
+	spec, err := dockerSpec(dockerBaseImagePinned, "linux/amd64", out, "bin", "app", filepath.Join(out, "stamp.json"), 3000, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +530,7 @@ func TestDockerSpec_NoGitBytes(t *testing.T) {
 			t.Errorf("spec must not carry %q, got: %s", forbidden, canonical)
 		}
 	}
-	again, err := dockerSpec(dockerBaseImagePinned, "linux/amd64", "/out", "bin", "app", "/out/stamp.json", 3000, false)
+	again, err := dockerSpec(dockerBaseImagePinned, "linux/amd64", out, "bin", "app", filepath.Join(out, "stamp.json"), 3000, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,6 +605,9 @@ func stampedIdentity(spec oci.Spec) (string, error) {
 
 func TestDockerSpec_HashStableAndInputSensitive(t *testing.T) {
 	dir := t.TempDir()
+	if err := writeCacheFolderLayer(dir); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "app-linux-x64"), []byte("binary-v1"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -649,6 +659,9 @@ func TestDockerSpec_HashStableAndInputSensitive(t *testing.T) {
 
 func TestDockerSpec_AssetsAffectHash(t *testing.T) {
 	dir := t.TempDir()
+	if err := writeCacheFolderLayer(dir); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "app-linux-x64"), []byte("binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}

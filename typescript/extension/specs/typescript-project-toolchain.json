@@ -333,6 +333,10 @@
       "text": "package --docker gives a runnable image on a fresh workspace: with no commit, no repository or no git its advisory version ends in nogit, but a bound revision or an unreadable repository fails; it runs the executable compiled for --platform, a missing one fails naming the platform and paths searched; a --docker-tag holding ':' or '/' is the whole reference; PORT is --port or options.package.port, else putnami.port of conf/.env.production.yaml then conf/.env.yaml, else options.serve.port, else 3000."
     },
     {
+      "id": "image-cache-folder",
+      "text": "The image of package --docker, on Bun or on Node, gives its user 65532, the user of the distroless nonroot bases, the folder /app/.putnami with mode 0755, so the disk cache of @putnami/application writes .putnami/cache under the working folder. The folder is one prebuilt layer below the content stamp, with the same bytes in every image."
+    },
+    {
       "id": "tsc-compiler-choice",
       "text": "A project's compiler is the compiler parameter of build, test, serve, run and package, set by options[\"@putnami/typescript\"].compiler or --compiler: bun, tsc or auto, the default. Under auto it is tsc when the package.json build script runs tsc alone (tsc, tsc -b or tsc -p with at most one config, plus --pretty or --verbose, and nothing else), else bun. A tsc project runs no Bun transpile or types step; an explicit tsc whose build script is something else fails naming it."
     },

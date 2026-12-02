@@ -2,12 +2,23 @@
  * The Docker build context of the distroless image `putnami package --docker`
  * assembles (the TypeScript extension's `pkg.dockerSpec`): the same base, the
  * executable at `/app/<project name>`, the client assets under
- * `/app/.gen/public`, the build stamp at `/app/.gen/version.json`, and the
- * same environment, working directory, port and entrypoint. A corpus both test
+ * `/app/.gen/public`, the cache folder `/app/.putnami` the image's user owns,
+ * the build stamp at `/app/.gen/version.json`, and the same environment,
+ * working directory, port and entrypoint. A corpus both test
  * suites read (`test/fixtures/image-parity.json`) holds the two to one image.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** The pinned distroless base the CLI's image starts from. */
@@ -19,6 +30,20 @@ export const DEFAULT_IMAGE_PORT = 3000;
 
 /** The build stamp's file in the build context; the image holds it at /app/.gen/version.json. */
 export const IMAGE_STAMP_FILE = 'putnami-buildinfo.json';
+
+/**
+ * The user and the group of the distroless :nonroot base. The image keeps the
+ * base user, so its process runs as this user.
+ */
+export const IMAGE_USER = '65532:65532';
+
+/**
+ * The empty folder in the build context that becomes `/app/.putnami`, the
+ * folder the image's user writes the disk cache in: the disk cache writes
+ * `.putnami/cache` under the working folder `/app`, and the image's user
+ * cannot create a folder in `/app`.
+ */
+export const IMAGE_CACHE_FOLDER = 'putnami-cache-folder';
 
 /** The config environment an image runs in. */
 const IMAGE_CONFIG_ENV = 'production';
@@ -94,6 +119,7 @@ export function dockerfile(options: DockerfileOptions): string {
     // The staged assets carry their modes (directories 0755, files 0644): a
     // --chmod on a directory COPY would set the directories' mode too.
     ...(options.hasAssets ? ['COPY .gen/public /app/.gen/public'] : []),
+    `COPY --chown=${IMAGE_USER} --chmod=0755 ${IMAGE_CACHE_FOLDER} /app/.putnami`,
     `COPY --chmod=0644 ${IMAGE_STAMP_FILE} /app/.gen/version.json`,
     `ENV NODE_ENV=production PORT=${options.port} PWD=/app`,
     'WORKDIR /app',
@@ -158,8 +184,9 @@ export interface ImageContextOptions {
 
 /**
  * Stage the image's build context in outdir beside the executable: the
- * project's `.gen/public`, the build stamp and the Dockerfile. Answer the
- * Dockerfile's path. `docker build <outdir>` builds the image.
+ * project's `.gen/public`, the empty cache folder, the build stamp and the
+ * Dockerfile. Answer the Dockerfile's path. `docker build <outdir>` builds the
+ * image.
  */
 export function writeImageContext(options: ImageContextOptions): string {
   assertImageOutdir(options.projectRoot, options.outdir);
@@ -182,6 +209,9 @@ export function writeImageContext(options: ImageContextOptions): string {
     hash.update(readFileSync(file));
   }
   const contentHash = hash.digest('hex').slice(0, 12);
+  const cacheFolder = join(options.outdir, IMAGE_CACHE_FOLDER);
+  rmSync(cacheFolder, { recursive: true, force: true });
+  mkdirSync(cacheFolder);
   writeFileSync(
     join(options.outdir, IMAGE_STAMP_FILE),
     `${JSON.stringify({ name: options.projectName, contentHash }, null, 2)}\n`,

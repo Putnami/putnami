@@ -8,7 +8,14 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { assertImageOutdir, dockerfile, IMAGE_BASE, imagePort, writeImageContext } from '../../src/build/image';
+import {
+  assertImageOutdir,
+  dockerfile,
+  IMAGE_BASE,
+  IMAGE_CACHE_FOLDER,
+  imagePort,
+  writeImageContext,
+} from '../../src/build/image';
 
 const SPEC = { feature: 'typescript/application-lifecycle', requirement: 'build-runner' } as const;
 
@@ -20,12 +27,19 @@ interface ImageCase {
   platform: string;
   hasAssets: boolean;
   expect: {
-    layers: { path: string; mode: string }[];
+    layers: Layer[];
     env: string[];
     entrypoint: string[];
     workingDir: string;
     exposedPorts: string[];
   };
+}
+
+/** A layer: its image path, its mode and, for an empty directory the image's user owns, its uid:gid owner. */
+interface Layer {
+  path: string;
+  mode: string;
+  owner?: string;
 }
 
 const corpus = JSON.parse(readFileSync(join(import.meta.dir, '../fixtures/image-parity.json'), 'utf8')) as {
@@ -35,10 +49,10 @@ const corpus = JSON.parse(readFileSync(join(import.meta.dir, '../fixtures/image-
 
 /** The image a Dockerfile of COPY, ENV, WORKDIR, EXPOSE and ENTRYPOINT lines describes. */
 function describeImage(text: string) {
-  const image = { from: '', platform: '', layers: [] as { path: string; mode: string }[], env: [] as string[] } as {
+  const image = { from: '', platform: '', layers: [] as Layer[], env: [] as string[] } as {
     from: string;
     platform: string;
-    layers: { path: string; mode: string }[];
+    layers: Layer[];
     env: string[];
     entrypoint?: string[];
     workingDir?: string;
@@ -56,9 +70,19 @@ function describeImage(text: string) {
         // A file COPY names its mode. The asset directory COPY names none: a
         // --chmod would set its directories' mode too, so the staged context
         // carries the modes (0755 directories, 0644 files; see the staging test).
-        const chmod = args[0]?.startsWith('--chmod=') ? (args.shift() as string).slice('--chmod='.length) : undefined;
+        // The cache folder COPY also names its owner: the image's user writes it.
+        const flags: Record<string, string> = {};
+        while (args[0]?.startsWith('--')) {
+          const [name, value] = (args.shift() as string).slice(2).split('=');
+          flags[name] = value;
+        }
+        const { chmod, chown } = flags;
         const [source, target] = args;
-        if (source === '.gen/public') {
+        if (chown !== undefined) {
+          if (source !== IMAGE_CACHE_FOLDER || chmod === undefined)
+            throw new Error(`a --chown COPY that is not the cache folder with its mode: ${line}`);
+          image.layers.push({ path: `${target}/`, mode: chmod, owner: chown });
+        } else if (source === '.gen/public') {
           if (chmod !== undefined)
             throw new Error(`a --chmod on the asset directory COPY sets its directories' mode: ${line}`);
           image.layers.push({ path: `${target}/`, mode: '0644' });
@@ -139,8 +163,11 @@ describe('image', () => {
     expect(image.layers.map((layer) => layer.path)).toEqual([
       '/app/@example/app',
       '/app/.gen/public/',
+      '/app/.putnami/',
       '/app/.gen/version.json',
     ]);
+    // The cache folder is empty in the context, so the image's folder is empty too.
+    expect(readdirSync(join(outdir, IMAGE_CACHE_FOLDER))).toEqual([]);
     expect(image.exposedPorts).toEqual(['3000/tcp']);
     const stamp = JSON.parse(readFileSync(join(outdir, 'putnami-buildinfo.json'), 'utf8'));
     expect(stamp.name).toBe('@example/app');

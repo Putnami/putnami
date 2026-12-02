@@ -1206,6 +1206,19 @@
           }
         },
         {
+          "id": "image-cache-folder",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-image-user-owns-the-cache-folder"
+            ]
+          }
+        },
+        {
           "id": "node-docker-base",
           "stage": "coded",
           "evidenceKinds": [
