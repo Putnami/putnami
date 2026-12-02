@@ -132,6 +132,13 @@
       ]
     },
     {
+      "id": "typed-action-failure",
+      "text": [
+        "An action fails with typed data and a status through `invalid(data, { status })`, 422 by default, which refuses a status that is no 4xx or 5xx;",
+        "`ActionResult<TSuccess, TFailure>` and `useActionData<TSuccess, TFailure>()` type the failure branch with `TFailure`, and default it to today's `{ error?, errors? }` shape, so code that names one parameter compiles unchanged."
+      ]
+    },
+    {
       "id": "security-propagation",
       "text": [
         "Security middleware declared on a layout or page wraps its SSR page, loader JSON endpoint, action endpoint, and not-found boundary, including lazy descendants;",

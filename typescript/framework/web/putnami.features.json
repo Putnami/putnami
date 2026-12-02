@@ -412,6 +412,19 @@
           }
         },
         {
+          "id": "typed-action-failure",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "invalid-fails-an-action-with-its-data-and-status",
+              "the-failure-branch-of-an-action-result-takes-a-type",
+              "an-action-result-keeps-its-default-failure"
+            ]
+          }
+        },
+        {
           "id": "ssr-response",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
