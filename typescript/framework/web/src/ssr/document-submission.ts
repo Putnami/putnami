@@ -25,10 +25,7 @@ import { DOCUMENT_ACTION_RESULT_CONTEXT_KEY, type DocumentActionResult, setConte
  */
 export function documentSubmissions(handler: RouteHandler, render: () => RouteHandler): RouteHandler {
   let renderer: RouteHandler | undefined;
-  return async (ctx) => {
-    if (ctx.headers.get(ACTION_REQUEST_HEADER) || !asksForHtml(ctx.headers.get('Accept'))) {
-      return handler(ctx);
-    }
+  const document: RouteHandler = async (ctx) => {
     const result = await handler(ctx);
     const submitted = submittedData(result);
     if (!submitted) {
@@ -42,6 +39,10 @@ export function documentSubmissions(handler: RouteHandler, render: () => RouteHa
     }
     return page;
   };
+  // The enhanced submission and a data client reach the route as before: no
+  // frame of their own.
+  return (ctx) =>
+    ctx.headers.get(ACTION_REQUEST_HEADER) || !asksForHtml(ctx.headers.get('Accept')) ? handler(ctx) : document(ctx);
 }
 
 /**
