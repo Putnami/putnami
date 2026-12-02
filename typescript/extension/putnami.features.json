@@ -409,6 +409,7 @@
             "kind": "acceptance",
             "checks": [
               "a-missing-workspace-biome-config-materializes-extension-rules-as-a-root-config",
+              "the-materialized-workspace-biome-config-keeps-the-shipped-layout",
               "an-existing-workspace-biome-config-is-preserved",
               "a-missing-extension-biome-default-fails-install",
               "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config",

@@ -303,8 +303,11 @@ export function prepareProject(root: string, proofDir: string, template: Templat
     writeJson(join(workspace, 'tsconfig.json'), {
       extends: isAbsolute(relativeConfig) ? toSlash(relativeConfig) : `./${toSlash(relativeConfig)}`,
     });
-    const biomeConfig = JSON.parse(readFileSync(join(root, BIOME_CONFIG), 'utf8')) as Record<string, unknown>;
-    writeJson(join(workspace, 'biome.json'), { ...biomeConfig, root: true });
+    const biomeConfig = readFileSync(join(root, BIOME_CONFIG), 'utf8');
+    if (!biomeConfig.includes('"root": false,')) {
+      throw new Error(`${BIOME_CONFIG} no longer declares "root": false`);
+    }
+    writeFileSync(join(workspace, 'biome.json'), biomeConfig.replace('"root": false,', '"root": true,'));
     for (const name of [BIOME_PACKAGE, 'typescript', '@types/bun']) {
       linkDirectory(resolveWorkspaceTool(proofDir, name), join(workspace, 'node_modules', name));
     }

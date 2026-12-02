@@ -284,7 +284,7 @@ Biome configuration is resolved in this order:
 
 The first `biome.json` found wins. To customize, place a `biome.json` in your project or workspace root.
 
-When a project lints with Biome, `putnami deps install` materializes a missing workspace `biome.json` with the rules shipped by the resolved TypeScript extension and marks it as the workspace-root configuration. It preserves an existing workspace configuration byte-for-byte and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
+When a project lints with Biome, `putnami deps install` materializes a missing workspace `biome.json` with the rules shipped by the resolved TypeScript extension and marks it as the workspace-root configuration. It keeps the shipped file's layout, which is Biome's own, so the workspace's `biome check .` passes it unchanged. It preserves an existing workspace configuration byte-for-byte and stops with an explicit error if the installed extension default cannot be read, so every project resolves one stable workspace configuration.
 
 ## Biome Resolution
 

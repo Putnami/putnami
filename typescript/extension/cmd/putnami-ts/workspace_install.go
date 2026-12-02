@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	wsproto "go.putnami.dev/protocol/workspace"
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -554,7 +555,9 @@ func ensureWorkspaceBiomeConfig(ctx *pctx.Context, emit *jsonl.Emitter) error {
 // workspaceBiomeConfig keeps the resolved extension's formatter and lint rules
 // intact while changing only the role of the config. The shipped default is a
 // nested fallback and therefore declares root:false; the materialized file is
-// the workspace root and must declare root:true.
+// the workspace root and must declare root:true. It is rendered in the
+// shipped file's own layout, which Biome formats: every other byte stays the
+// shipped one, so the workspace's own Biome check passes it unchanged.
 func workspaceBiomeConfig(extensionContent []byte) ([]byte, error) {
 	var config map[string]json.RawMessage
 	if err := json.Unmarshal(extensionContent, &config); err != nil {
@@ -564,11 +567,7 @@ func workspaceBiomeConfig(extensionContent []byte) ([]byte, error) {
 		return nil, fmt.Errorf("configuration must be a JSON object")
 	}
 	config["root"] = json.RawMessage("true")
-	content, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	return append(content, '\n'), nil
+	return wsproto.RenderConfigFile(config, extensionContent)
 }
 
 // defaultCatalogSeedChannel is the channel a catalog seed reads when the

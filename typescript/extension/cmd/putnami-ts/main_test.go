@@ -27,6 +27,7 @@ import (
 	"go.putnami.dev/typescript/extension/internal/lint"
 	"go.putnami.dev/typescript/extension/internal/parse"
 	"go.putnami.dev/typescript/extension/internal/testjob"
+	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
 
 // mockBunResolution sets up a mock for bun resolution that returns a fake path
@@ -884,6 +885,49 @@ func TestEnsureWorkspaceBiomeConfig_ProjectsShippedRulesAsWorkspaceRoot(t *testi
 	}
 }
 
+// The materialized file differs from the shipped one by its root member
+// alone: the shipped rules are in Biome's own layout, so the workspace's own
+// Biome check passes the file a fresh init writes.
+func TestEnsureWorkspaceBiomeConfig_KeepsTheShippedLayout(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
+	wsDir := t.TempDir()
+	extDir := extensionProjectRoot(t)
+	shipped, err := os.ReadFile(filepath.Join(extDir, "config", "biome.json"))
+	if err != nil {
+		t.Fatalf("read shipped biome config: %v", err)
+	}
+	ctx := &pctx.Context{WorkspaceRoot: wsDir, Extension: pctx.Extension{Root: extDir}}
+
+	if err := ensureWorkspaceBiomeConfig(ctx, jsonl.New()); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(wsDir, "biome.json"))
+	if err != nil {
+		t.Fatal("biome.json should have been created")
+	}
+	if bytes.Count(shipped, []byte(`"root": false,`)) != 1 {
+		t.Fatalf("shipped biome config should declare \"root\": false once:\n%s", shipped)
+	}
+	want := bytes.Replace(shipped, []byte(`"root": false,`), []byte(`"root": true,`), 1)
+	if !bytes.Equal(got, want) {
+		t.Fatalf("workspace biome config changes more than root\ngot:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A short array the shipped rules write on one line stays on one line, and
+// the members keep the shipped order, whatever their alphabetical order.
+func TestWorkspaceBiomeConfig_KeepsShortArraysAndMemberOrder(t *testing.T) {
+	shipped := []byte("{\n  \"root\": false,\n  \"$schema\": \"s\",\n  \"files\": {\n    \"includes\": [\"**\", \"!dist\"]\n  }\n}\n")
+	got, err := workspaceBiomeConfig(shipped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"root\": true,\n  \"$schema\": \"s\",\n  \"files\": {\n    \"includes\": [\"**\", \"!dist\"]\n  }\n}\n"
+	if string(got) != want {
+		t.Fatalf("workspaceBiomeConfig =\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func extensionProjectRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -904,6 +948,7 @@ func extensionProjectRoot(t *testing.T) string {
 
 func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "a-fresh-workspace-install-is-idempotent-and-lint-uses-the-root-config")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
 	putnami := spawningPutnami(t)
@@ -958,6 +1003,22 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 	}
 	if !bytes.Equal(reinstalled, installed) {
 		t.Fatal("second putnami deps install changed the materialized workspace biome config")
+	}
+
+	// The workspace's own Biome check passes the file install writes: the
+	// check of the Biome the install added finds nothing to report.
+	biome, err := toolchain.ResolveBiome(workspaceRoot, workspaceRoot)
+	if err != nil {
+		t.Fatalf("resolve the installed biome: %v", err)
+	}
+	name, args, err := toolchain.Command(biome, []string{"check", "biome.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := stdexec.Command(name, args...) //nolint:gosec // the Biome the fixture workspace installed
+	check.Dir = workspaceRoot
+	if output, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("biome check rejects the materialized workspace biome.json: %v\n%s", err, output)
 	}
 
 	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache")
