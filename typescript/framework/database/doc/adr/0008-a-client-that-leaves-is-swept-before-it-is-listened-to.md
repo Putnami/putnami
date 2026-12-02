@@ -1,6 +1,7 @@
 # ADR 0008 — A client that leaves is swept before it is listened to
 
-- **Status**: accepted
+- **Status**: accepted; decision 4 amended by
+  [ADR 0010](0010-the-check-before-a-statement-does-not-build-the-request-signal.md)
 - **Scope**: `@putnami/database` (`typescript/framework/database`) and the
   request abort hooks of `@putnami/application`
   (`src/http/http.plugin.ts`, `src/http/client-sweep.ts`); amends decision 5

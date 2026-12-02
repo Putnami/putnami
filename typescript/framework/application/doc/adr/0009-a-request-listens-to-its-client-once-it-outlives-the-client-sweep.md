@@ -15,3 +15,8 @@ held its listeners for one to two intervals. While the request is on the
 sweep, a client that leaves is seen within one interval, later while the
 event loop is saturated; after that, at once. The request timeout and
 `ctx.signal` still act at once.
+
+The abort hooks' `aborted()` does not build `req.signal` to look: it tells
+a client that left only once the sweep or the listener read the signal
+(`@putnami/database`'s
+[ADR 0010](../../../database/doc/adr/0010-the-check-before-a-statement-does-not-build-the-request-signal.md)).

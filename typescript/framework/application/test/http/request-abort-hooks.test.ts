@@ -3,7 +3,7 @@ import { connect } from 'node:net';
 import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { CLIENT_SWEEP_INTERVAL_MS, clientSweep } from '../../src/http/client-sweep';
-import { REQUEST_ABORT_HOOKS, type RequestAbortHooks } from '../../src/http/http-context.builder';
+import { REQUEST_ABORT_HOOKS, type RequestAbortHooks, type RequestLifetime } from '../../src/http/http-context.builder';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 
 /**
@@ -78,6 +78,20 @@ describe('the abort hooks of a request', () => {
       }
       return (add as (...args: unknown[]) => void)(type, ...rest);
     }) as typeof signal.addEventListener;
+    return count;
+  }
+
+  /** Counts the reads of `req.signal` from now on: Bun builds the signal on the first one. */
+  function countSignalReads(req: Request): { reads: number } {
+    const count = { reads: 0 };
+    const read = Object.getOwnPropertyDescriptor(Request.prototype, 'signal')?.get;
+    if (read === undefined) throw new Error('Request.prototype.signal is not a getter');
+    Object.defineProperty(req, 'signal', {
+      get() {
+        count.reads++;
+        return read.call(req);
+      },
+    });
     return count;
   }
 
@@ -381,5 +395,57 @@ describe('the abort hooks of a request', () => {
     expect(count.added).toBe(0);
     expect(calls).toEqual([]);
     expect(clientSweep.size).toBe(0);
+  });
+
+  it('does not read the client signal to tell whether a request ended, and sees a client that left through the sweep', async () => {
+    await app.stop();
+    await serve(0);
+    let count: { reads: number } = { reads: 0 };
+    let readsBeforeListener = -1;
+    const seen: boolean[] = [];
+    let left: () => void = () => {};
+    const leaving = new Promise<void>((done) => {
+      left = done;
+    });
+    script = (_hooks, _calls, req) => {
+      count = countSignalReads(req);
+    };
+    hold = async () => {
+      // The client is gone by now: the hooks do not read its signal to tell.
+      await sleep(50);
+      const hooks = held as RequestAbortHooks;
+      seen.push(hooks.aborted());
+      readsBeforeListener = count.reads;
+      hooks.onAbort(() => {
+        seen.push(hooks.aborted());
+        left();
+      });
+      await Promise.race([leaving, sleep(1000)]);
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([leaving, sleep(1000)]);
+    expect(readsBeforeListener).toBe(0);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('tells at once that the client left once the request built its signal', async () => {
+    await app.stop();
+    await serve(10_000);
+    const seen: boolean[] = [];
+    let looked: () => void = () => {};
+    const looking = new Promise<void>((done) => {
+      looked = done;
+    });
+    script = (hooks) => {
+      (hooks as unknown as RequestLifetime).signal();
+    };
+    hold = async () => {
+      await sleep(50);
+      seen.push((held as RequestAbortHooks).aborted());
+      looked();
+    };
+    sendAndLeave('/hooks');
+    await Promise.race([looking, sleep(1000)]);
+    expect(seen).toEqual([true]);
   });
 });

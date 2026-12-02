@@ -179,12 +179,23 @@ export class FollowedClient implements RequestAbortHooks, SweptClient {
   private listener: (() => void) | undefined = undefined;
   /** The abort listeners, in the order they came, once the request held two at once. */
   private listeners: Set<() => void> | undefined = undefined;
+  /**
+   * Whether the request read `req.signal`: Bun builds the signal on its first
+   * read, about 0.2 µs, and a request whose statements all end within one
+   * sweep interval never reads it.
+   */
+  protected signalRead = false;
 
   constructor(protected readonly req: Request) {}
 
-  /** Whether the request ended: its client left. */
+  /**
+   * Whether the request ended: its client left, as the sweep or the listener
+   * on its signal saw. It does not build `req.signal` to look: a client that
+   * left before a statement is seen by the {@link clientSweep} within one
+   * interval once the statement holds a listener.
+   */
   aborted(): boolean {
-    return this.req.signal.aborted;
+    return this.signalRead && this.req.signal.aborted;
   }
 
   /**
@@ -221,6 +232,7 @@ export class FollowedClient implements RequestAbortHooks, SweptClient {
 
   /** Whether the client left, read for the {@link clientSweep} without a listener. */
   clientLeft(): boolean {
+    this.signalRead = true;
     return this.req.signal.aborted;
   }
 
@@ -230,6 +242,7 @@ export class FollowedClient implements RequestAbortHooks, SweptClient {
    * added leaves the request to the sweep for its next statement.
    */
   follow(): void {
+    this.signalRead = true;
     this.req.signal.addEventListener('abort', this, { once: true });
     this.following = true;
   }

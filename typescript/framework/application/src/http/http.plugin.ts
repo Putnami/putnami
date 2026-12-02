@@ -1286,9 +1286,9 @@ class ServedRequest extends FollowedClient implements RequestLifetime, RequestDe
     super(req);
   }
 
-  /** Whether the request ended: it stopped, or its client left. */
+  /** Whether the request ended: it stopped, or its client left, as the sweep or a listener on its signal saw. */
   override aborted(): boolean {
-    return this.stopReason !== undefined || this.req.signal.aborted;
+    return this.stopReason !== undefined || (this.signalRead && this.req.signal.aborted);
   }
 
   /**
@@ -1298,6 +1298,7 @@ class ServedRequest extends FollowedClient implements RequestLifetime, RequestDe
    */
   signal(): AbortSignal {
     if (this.controller !== undefined) return this.controller.signal;
+    this.signalRead = true;
     const controller = new LinkedAbortController(this.req.signal);
     this.controller = controller;
     if (this.stopReason !== undefined) {

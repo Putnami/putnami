@@ -38,6 +38,11 @@ export const REQUEST_ABORT_HOOKS = Symbol.for('putnami.request.abortHooks');
  * listeners for one to two intervals, and sees the client leave at once then.
  */
 export interface RequestAbortHooks {
+  /**
+   * Whether the request ended: its timeout, or a client that left once the
+   * sweep or the listener on its signal read that signal. It never builds
+   * `req.signal` to look, which costs Bun about 0.2 µs a request.
+   */
   aborted(): boolean;
   onAbort(listener: () => void): void;
   offAbort(listener: () => void): void;
