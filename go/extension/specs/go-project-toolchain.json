@@ -487,6 +487,13 @@
         "A ready program then restarts only on files the loop watches, not Git-ignored ones.",
         "Outside the loop the watch flag decides."
       ]
+    },
+    {
+      "id": "the-go-environment-keys-every-task",
+      "text": [
+        "The Go toolchain declares go env of the variables that change what go produces: GOFLAGS, GOOS, GOARCH, CGO_ENABLED, GOEXPERIMENT, GOFIPS140, GO111MODULE, GO_EXTLINK_ENABLED, the architecture levels and the cgo tools and flags.",
+        "Every Go task keys on the values go really uses, from the environment or Go's env file: a changed GOFLAGS rebuilds, an unchanged one restores."
+      ]
     }
   ],
   "decisions": [

@@ -232,6 +232,13 @@
         "A verb may declare supervisor, a command of the same manifest other than the verb itself, that runs the verb invocation; strict validation refuses a supervisor that is not a command name with invalid-verb-supervisor, and one that names the verb or no command of the manifest with unknown-verb-supervisor.",
         "A manifest whose verb names a supervisor requires contract 33 from every origin; a manifest whose vocabulary names none keeps its stamp."
       ]
+    },
+    {
+      "id": "a-toolchain-declares-its-settings",
+      "text": [
+        "A runtime toolchain may declare settings: one to sixty-four non-empty args without a token, of a command whose answer describes what changes the toolchain's output; validation refuses any other args.",
+        "A manifest whose toolchain declares settings requires contract 34 from every origin; one that declares none keeps its stamp."
+      ]
     }
   ],
   "decisions": [

@@ -95,6 +95,14 @@
         "A provisioned candidate resolves to the executable the host platform's archive names, inside toolchains/<lock>/<lock>-<version> under the Putnami home, from the workspace lock's pin.",
         "A missing folder or a pin below format 5 leaves it unresolved, and a job that needs it fails naming putnami install."
       ]
+    },
+    {
+      "id": "settings-key-results",
+      "text": [
+        "A toolchain that declares settings runs them once per run, once its candidate qualifies, with the environment its jobs receive.",
+        "The digest of the answer, or of its failure, keys every task that uses the toolchain; a failure does not fail the run.",
+        "The answer is never recorded between runs, and no toolchain identity or prepared runtime digest reads it."
+      ]
     }
   ],
   "decisions": [

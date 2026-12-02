@@ -45,6 +45,33 @@ type RuntimeToolchain struct {
 	Probe       RuntimeToolchainProbe                  `json:"probe"`
 	Environment map[string]RuntimeToolchainEnvironment `json:"environment,omitempty"`
 	PrependPath bool                                   `json:"prependPath,omitempty"`
+	Settings    *RuntimeToolchainSettings              `json:"settings,omitempty"`
+}
+
+// RuntimeToolchainSettings declares the command whose standard output
+// describes the settings that change what the toolchain produces under the
+// environment it runs in, such as `go env GOFLAGS GOOS GOARCH`. The CLI runs
+// Args on the resolved executable once per run, with the environment the
+// toolchain's jobs receive, and keys every task that uses the toolchain on the
+// answer, never the toolchain's identity (ADR 0024). Declaring it requires
+// protocol/cli.RuntimeToolchainSettingsContract.
+type RuntimeToolchainSettings struct {
+	Args []string `json:"args"`
+}
+
+// DeclaresRuntimeToolchainSettings reports whether a runtime toolchain of the
+// manifest declares settings, which requires
+// protocolcli.RuntimeToolchainSettingsContract.
+func DeclaresRuntimeToolchainSettings(m *Manifest) bool {
+	if m == nil || m.Runtime == nil {
+		return false
+	}
+	for _, requirement := range m.Runtime.Toolchains {
+		if requirement.Settings != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // RuntimeToolchainCandidate declares one ordered location for the executable.
@@ -170,6 +197,9 @@ func validateRuntimeToolchain(base string, requirement RuntimeToolchain) []diag.
 	if requirement.Probe.Self != nil {
 		diags = append(diags, validateRuntimeToolchainProbeSelf(base+".probe.self", *requirement.Probe.Self)...)
 	}
+	if requirement.Settings != nil {
+		diags = append(diags, validateRuntimeToolchainSettings(base+".settings", *requirement.Settings)...)
+	}
 	for i, name := range requirement.Probe.Unset {
 		if !validEnvironmentName(name) {
 			diags = append(diags, diag.Errorf("invalid-value", fmt.Sprintf("%s.probe.unset[%d]", base, i), "invalid environment name %q", name))
@@ -210,6 +240,25 @@ func validateRuntimeToolchain(base string, requirement RuntimeToolchain) []diag.
 			}
 		default:
 			diags = append(diags, diag.Errorf("invalid-value", field+".from", "unknown environment binding source %q", binding.From))
+		}
+	}
+	return diags
+}
+
+// validateRuntimeToolchainSettings checks a toolchain's settings: one to
+// sixty-four arguments, each non-empty, at most 256 bytes and free of tokens.
+func validateRuntimeToolchainSettings(field string, settings RuntimeToolchainSettings) []diag.Diagnostic {
+	var diags []diag.Diagnostic
+	if len(settings.Args) == 0 {
+		diags = append(diags, diag.Errorf("required-field", field+".args", "settings need at least one argument"))
+	}
+	if len(settings.Args) > 64 {
+		diags = append(diags, diag.Errorf("limit-exceeded", field+".args", "settings arguments are bounded to 64 entries"))
+	}
+	for i, arg := range settings.Args {
+		if arg == "" || len(arg) > 256 || strings.ContainsAny(arg, "{}") {
+			diags = append(diags, diag.Errorf("invalid-value", fmt.Sprintf("%s.args[%d]", field, i),
+				"a settings argument must be non-empty, at most 256 bytes and hold no token"))
 		}
 	}
 	return diags

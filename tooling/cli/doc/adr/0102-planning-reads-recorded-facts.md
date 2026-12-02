@@ -2,7 +2,9 @@
 
 - **Status**: accepted, amended by
   [ADR 0105](0105-a-toolchain-that-names-its-own-executable-is-recorded.md)
-  (decision 2)
+  (decision 2), and by extension protocol
+  [ADR 0024](../../../../protocols/extension/doc/adr/0024-a-runtime-toolchain-may-declare-its-settings.md)
+  (consequences: a toolchain's settings command runs once per run)
 - **Date**: 2026-11-25
 - **Amends**: [ADR 0078](0078-the-core-asks-extensions-to-expand-their-input-selectors.md),
   decision 1 (one resolver per run asks and keeps)
@@ -113,7 +115,11 @@ request and the tree its basis selects are the same.
 - Planning an unchanged workspace whose toolchains are all Putnami home
   releases starts its git calls alone: the orchestration counts of the
   `tooling/cli` e2e orchestration tests say so for each extension they hold.
-  Each system toolchain adds its probes, once per run.
+  Each system toolchain adds its probes, once per run, and each toolchain
+  that declares settings adds its settings command, once per run, a held
+  answer included: the answer follows the environment and the toolchain's
+  own configuration files, which no record witnesses (extension protocol
+  ADR 0024).
 - A hosted run that loads a source-built runtime the store holds starts no
   handshake when the store recorded one: it starts fewer programs, never
   others.

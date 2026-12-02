@@ -73,6 +73,11 @@ type extensionCase struct {
 	// settles is whether the case holds that a run after a run of the
 	// unchanged workspace executes no task but everyRun.
 	settles bool
+	// settings is how many settings commands the case's runtime toolchains
+	// declare: each runs once per run, planning an unchanged workspace
+	// included, as an engine process of kind other (extension protocol ADR
+	// 0024, CLI ADR 0102 amended).
+	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
 	// the cache.
@@ -167,9 +172,11 @@ var extensionCases = []extensionCase{
 		setup:       [][]string{{"projects", "sync"}},
 		command:     []string{"lint,test,build", "--all", "--max-parallel", "1"},
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		cold:    "engine job 9 · cli 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		plan:    "engine none | engine git none | jobs none | jobs git none",
-		settles: true,
+		// other 1: the Go toolchain's settings command, go env, once per run: its answer follows the environment and Go's env file.
+		cold:     "engine job 9 · cli 1 · git 14 · other 1 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:     "engine other 1 | engine git none | jobs none | jobs git none",
+		settles:  true,
+		settings: 1,
 	},
 	{
 		name:        "typescript",
@@ -488,7 +495,7 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 			}
 			holdCeiling(t, "a run with every task executed", cold.Ledger(), tc.cold)
 			holdCeiling(t, "planning the unchanged workspace", plan.Ledger(), tc.plan)
-			if startsOnlyGit(t, plan.Ledger()) {
+			if startsOnlyGit(t, plan.Ledger(), tc.settings) {
 				held++
 			}
 			if tc.name == "go" {
@@ -503,17 +510,21 @@ func holdExtensionCounts(t *testing.T, framework bool) (held, unwritten int) {
 }
 
 // startsOnlyGit reports whether a plan's ledger names no process but the
-// engine's git calls, whatever its ceiling allows.
-func startsOnlyGit(t *testing.T, ledger string) bool {
+// engine's git calls and the settings commands the case declares, whatever its
+// ceiling allows.
+func startsOnlyGit(t *testing.T, ledger string, settings int) bool {
 	t.Helper()
 	counts, err := parseLedger(ledger)
 	if err != nil {
 		t.Errorf("planning the unchanged workspace: %v", err)
 		return false
 	}
-	for kind := range counts.engine {
+	for kind, n := range counts.engine {
+		if kind == "other" && n <= settings {
+			continue
+		}
 		if kind != "git" {
-			t.Errorf("planning the unchanged workspace started engine %s processes, want git alone: %s", kind, ledger)
+			t.Errorf("planning the unchanged workspace started engine %s processes, want git and %d settings commands alone: %s", kind, settings, ledger)
 			return false
 		}
 	}

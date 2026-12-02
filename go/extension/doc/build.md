@@ -242,6 +242,23 @@ linux — so linux-only compile errors would pass CI.
 > the platform its binaries are built for and folds the host platform
 > ([ADR 0017](adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md)).
 
+### The Go environment is in the cache key
+
+The Go toolchain declares the variables that change what `go` produces as its
+`settings`: `GOFLAGS`, `GOOS`, `GOARCH`, `CGO_ENABLED`, `GOEXPERIMENT`,
+`GOFIPS140`, `GO111MODULE`, `GO_EXTLINK_ENABLED`, the architecture levels
+(`GO386`, `GOAMD64`, `GOARM`, `GOARM64`, `GOMIPS`, `GOMIPS64`, `GOPPC64`,
+`GORISCV64`, `GOWASM`), and the cgo tools and flags (`CC`, `CXX`, `FC`, `AR`,
+`PKG_CONFIG`, `CGO_CFLAGS`, `CGO_CPPFLAGS`, `CGO_CXXFLAGS`, `CGO_FFLAGS`,
+`CGO_LDFLAGS`). Putnami asks `go env` for them once per run and keys every Go
+task on the answer, so the key holds the values `go` really uses, from the
+environment or from Go's environment file (`go env -w`). A run under
+`GOFLAGS=-tags=sometag` builds and tests again; the next run under the same
+value restores. The module proxy variables, `GOCACHE`, `GOPATH` and
+`GOMODCACHE` are not in the list: they change where `go` finds or places files,
+not what it compiles. `GODEBUG` is not either: it changes how a program runs,
+and `go env -w` cannot set it.
+
 ### Why test files are not in the build cache key
 
 `build-generate`, `build-describe` and `build-compile` declare their sources as

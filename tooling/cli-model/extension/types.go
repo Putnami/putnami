@@ -356,7 +356,9 @@ type ExtensionDescription struct {
 
 // RuntimeToolchainResolution is the provider-neutral result of one exact
 // workspace-lock resolution. Host paths affect the child environment while
-// Identity remains portable and is the only value folded into cache keys.
+// Identity remains portable. Identity and Settings, the answer of the
+// toolchain's declared settings command, are the values folded into cache
+// keys; only Identity enters the prepared runtime's digest.
 //
 // Executable is the symlink-resolved absolute path that answered the probe. It
 // is what lets a child environment be built minimally: the CLI knows both the
@@ -367,6 +369,12 @@ type RuntimeToolchainResolution struct {
 	Executable  string
 	Environment map[string]string
 	Identity    string
+	// Settings is the digest of the answer of the toolchain's declared
+	// settings command, run once per run with the environment its jobs
+	// receive, or of the failure that command met. It keys the tasks that use
+	// the toolchain and never enters Identity. Empty when the toolchain
+	// declares no settings or is unavailable.
+	Settings string
 }
 
 // JobDefinition is the resolved definition of a schedulable job.

@@ -1170,6 +1170,19 @@
               "a-server-that-announces-no-readiness-still-restarts-under-the-watch-loop"
             ]
           }
+        },
+        {
+          "id": "the-go-environment-keys-every-task",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-toolchain-declares-the-go-environment",
+              "a-changed-goflags-rebuilds-and-an-unchanged-one-restores",
+              "a-go-env-file-goflags-keys-the-task"
+            ]
+          }
         }
       ]
     },

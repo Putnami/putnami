@@ -334,6 +334,7 @@
     "cli/runtime-toolchain-pinning#provisioned-candidate-resolves-the-pin",
     "cli/runtime-toolchain-pinning#provisioning-reports-the-installed-toolchain",
     "cli/runtime-toolchain-pinning#provisioning-runs-unpinned",
+    "cli/runtime-toolchain-pinning#settings-key-results",
     "cli/runtime-toolchain-pinning#unplanned-toolchains-do-not-stop-the-run",
     "cli/runtime-toolchain-pinning#workspace-installed-candidates",
     "cli/sdd-extraction#recorded-parity-with-the-replaced-surface",

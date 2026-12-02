@@ -459,7 +459,15 @@ const ArtifactInputsContract = 32
 // would plan the verb's steps itself, so it refuses the stamp instead.
 const VerbSupervisorContract = 33
 
+// RuntimeToolchainSettingsContract is required by a manifest whose runtime
+// toolchain declares settings: a command whose answer describes the settings
+// that change what the toolchain produces. A reader at this contract runs it
+// once per run and keys every task that uses the toolchain on its answer. An
+// older reader would drop the member and key those tasks without it, serving
+// a result built under other settings, so it refuses the stamp instead.
+const RuntimeToolchainSettingsContract = 34
+
 // LatestContract is the highest contract this CLI reads. A manifest stamped
 // above it is refused as written for a newer putnami; a manifest stamped at or
 // below it loads when the stamp covers the vocabulary the manifest uses.
-const LatestContract = VerbSupervisorContract
+const LatestContract = RuntimeToolchainSettingsContract

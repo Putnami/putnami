@@ -493,6 +493,21 @@
               "supervisor-rules-report-their-codes"
             ]
           }
+        },
+        {
+          "id": "a-toolchain-declares-its-settings",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "toolchain-settings-are-validated",
+              "toolchain-settings-below-contract-34-do-not-load",
+              "no-toolchain-settings-keep-the-stamp"
+            ]
+          }
         }
       ]
     }

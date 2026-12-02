@@ -23,6 +23,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/inputresolve"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
@@ -418,5 +419,9 @@ func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, si
 	req.inputResolver = inputresolve.New(ctx, run.ws, append(slices.Clone(run.extensions), run.discovered.Extensions...), req.preparation)
 	iox.Fprint(os.Stderr, held.stderr.String())
 	iox.Fprint(req.stdout(), held.stdout.String())
+	// The settings a toolchain declares follow the environment and its own
+	// configuration files, which no witness of the hold sees: ask them again
+	// before phase 4 keys the held plan (extension protocol ADR 0024).
+	toolchain.RefreshRuntimeToolchainSettings(ctx, run.extensions, run.planned, os.Environ())
 	return e.executePlanned(ctx, req, run, newRunCacheManager(req, run.ws), sink), nil
 }

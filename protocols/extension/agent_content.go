@@ -99,7 +99,8 @@ func (c AgentContentContribution) Packaged() bool {
 }
 
 // RequiredCLIContract returns the lowest CLI contract whose vocabulary covers
-// the manifest: VerbSupervisorContract for a verb that names its supervisor,
+// the manifest: RuntimeToolchainSettingsContract for a runtime toolchain that
+// declares settings, VerbSupervisorContract for a verb that names its supervisor,
 // ArtifactInputsContract for a task input port that declares
 // fold or a task output port that declares artifactExcludes,
 // SelectionFreeTaskContract for a task that declares selection none,
@@ -282,6 +283,11 @@ func RequiredLoadContract(m *Manifest) int {
 	// hands it over, whatever origin the manifest loads from.
 	if DeclaresVerbSupervisor(m) {
 		required = max(required, protocolcli.VerbSupervisorContract)
+	}
+	// A toolchain's settings key its tasks only in a reader that runs them,
+	// whatever origin the manifest loads from.
+	if DeclaresRuntimeToolchainSettings(m) {
+		required = max(required, protocolcli.RuntimeToolchainSettingsContract)
 	}
 	return required
 }

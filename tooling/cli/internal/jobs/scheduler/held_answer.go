@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -104,9 +105,14 @@ func (s *Scheduler) witnessServed(job *ScheduledJob, witness store.EntryWitness)
 // served from. Results and Session are copies, so what the engine does with
 // the result it was handed never reaches a later answer.
 type heldPlan struct {
-	keys   []string
-	deps   [][]string
-	result SchedulerResult
+	keys []string
+	deps [][]string
+	// toolchains are the toolchain fields of the jobs' keys, in plan order:
+	// the settings a toolchain declares follow the environment and its own
+	// configuration files, which no witness of the hold sees, so a refreshed
+	// answer that moved one refuses the record (extension protocol ADR 0024).
+	toolchains []string
+	result     SchedulerResult
 	// entries are the witnesses of the entries the tasks served from the
 	// local cache were read from, and served those tasks' keys, in plan order.
 	entries []store.EntryWitness
@@ -130,9 +136,10 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		return nil
 	}
 	held := &heldPlan{
-		keys:   make([]string, len(req.Plan)),
-		deps:   make([][]string, len(req.Plan)),
-		result: *result,
+		keys:       make([]string, len(req.Plan)),
+		deps:       make([][]string, len(req.Plan)),
+		toolchains: make([]string, len(req.Plan)),
+		result:     *result,
 	}
 	held.result.Results = make(map[string]*JobResult, len(result.Results))
 	held.result.served = nil
@@ -164,6 +171,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 		copied := *r
 		held.result.Results[key] = &copied
 		held.keys[i], held.deps[i] = key, slices.Clone(job.DependsOn)
+		held.toolchains[i] = toolchain.CacheToolchainVersion(job)
 	}
 	session := *result.Session
 	held.result.Session = &session
@@ -191,6 +199,19 @@ func (h *heldPlan) matches(planned []*ScheduledJob) bool {
 	return true
 }
 
+// movedToolchain names the first job of planned whose toolchain field, the
+// toolchain identity and the answer of its settings command, differs from the
+// one the record held, or "". The plan matches the record, so job i is the
+// job the record holds at i.
+func (h *heldPlan) movedToolchain(planned []*ScheduledJob) string {
+	for i, job := range planned {
+		if i < len(h.toolchains) && toolchain.CacheToolchainVersion(job) != h.toolchains[i] {
+			return job.Key()
+		}
+	}
+	return ""
+}
+
 // answerHeld answers req from offered, the record the worker holds for this
 // plan, and returns the result with the record to keep holding; it returns a
 // nil result, and the plan runs, when offered is no record, the run may not be
@@ -213,6 +234,9 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	held, ok := offered.(*heldPlan)
 	if !ok || held == nil || ctx.Err() != nil || !holdable(req) || !held.matches(req.Plan) {
 		return nil, nil, ""
+	}
+	if moved := held.movedToolchain(req.Plan); moved != "" {
+		return nil, nil, "a toolchain's settings moved: " + moved
 	}
 	start := time.Now()
 	moved, stamp := req.Cache.ServeWitnessed(held.entries)

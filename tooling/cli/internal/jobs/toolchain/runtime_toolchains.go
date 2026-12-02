@@ -447,6 +447,7 @@ func resolveRuntimeToolchainRefs(ctx context.Context, workspaceRoot string, ext 
 			}
 			return newRuntimeToolchainMismatchError(ext.Name, ref, entry.Version, rejections)
 		}
+		resolution.Settings = runtimeToolchainSettings(ctx, requirement, resolution, base)
 		ext.RuntimeToolchains[ref] = resolution
 	}
 	return validateResolvedRuntimeToolchainEnvironment(ext, refs)

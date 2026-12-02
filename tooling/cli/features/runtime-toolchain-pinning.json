@@ -161,6 +161,22 @@
             "a-missing-folder-or-a-pin-below-format-5-names-putnami-install"
           ]
         }
+      },
+      {
+        "id": "settings-key-results",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-task-cache-key-follows-the-settings-answer",
+            "the-settings-run-with-the-job-environment",
+            "a-failed-settings-command-keys-its-failure",
+            "the-toolchain-identity-does-not-read-the-settings"
+          ]
+        }
       }
     ]
   }

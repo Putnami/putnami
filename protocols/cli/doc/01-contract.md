@@ -410,6 +410,14 @@ context names the projects it supervises; the verb combined with other
 commands plans as before. A reader below 33 would plan the verb's steps
 itself, so the floor binds a manifest wherever it loads from. Only a manifest
 whose verb names a supervisor is stamped 33.
+Contract `34` (`RuntimeToolchainSettingsContract`) is additive for a runtime
+toolchain that declares `settings`, a command whose answer describes the
+settings that change what the toolchain produces (extension protocol ADR
+0024). From 34 on, the CLI runs it once per run with the environment the
+toolchain's jobs receive and keys every task that uses the toolchain on the
+answer. A reader below 34 would key those tasks without it and serve a result
+built under other settings, so the floor binds a manifest wherever it loads
+from. Only a manifest whose toolchain declares settings is stamped 34.
 Contract `6` was additive for `go-embed:build` and `go-embed:test` in an
 extension's project task inputs, which the CLI expanded itself. Contract 14
 retires that meaning; the number stays taken.

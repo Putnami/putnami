@@ -217,6 +217,25 @@ whose answer comes from `argv[0]`, such as PHP's `PHP_BINARY`, since a
 dispatcher that execs it with its own argv would be named. The member is read from CLI contract 26 and raises no stamp: an older
 reader drops it and probes the binary once per run.
 
+A toolchain may declare the settings that change what it produces, `settings`:
+
+```json
+"settings": { "args": ["env", "GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED"] }
+```
+
+`settings.args`, one to sixty-four non-empty arguments without a token, run on
+the resolved executable once per run, after the candidate qualifies, in an
+empty directory of their own, with the environment the toolchain's jobs
+receive: the run's environment, the toolchain's `environment` bindings, and the
+executable's directory first on `PATH` when `prependPath` is set. The digest of
+the standard output, or of the failure when the command fails, keys every task
+that uses the toolchain, beside its identity. The answer reads what the
+toolchain itself reads, its configuration files included: Go's `go env`
+answers a `GOFLAGS` set with `go env -w` as well as one set in the environment.
+A failure does not fail the run, and the answer is never recorded between runs.
+The toolchain's identity and the prepared runtime's digest do not read it. The
+member requires CLI contract 34: an older reader would key the tasks without it.
+
 A candidate comes `from` one of five sources:
 
 - `path`: the bare executable name `path`, looked up on `PATH`.

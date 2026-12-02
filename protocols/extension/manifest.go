@@ -141,6 +141,8 @@ func NegotiateManifest(path string, data []byte) (*Manifest, error) {
 	default:
 		reason := ""
 		switch {
+		case required == protocolcli.RuntimeToolchainSettingsContract:
+			reason = " for a runtime toolchain that declares its settings"
 		case required == protocolcli.VerbSupervisorContract:
 			reason = " for a verb that names its supervisor"
 		case required == protocolcli.ArtifactInputsContract:

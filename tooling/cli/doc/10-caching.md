@@ -78,7 +78,7 @@ v9                          ← format version (for compatibility)
 + extension name            ← e.g., "@putnami/typescript"
 + extension version         ← only when the extension has no implementation digest (see below)
 + implementation digest     ← what the extension runs; empty when it has none
-+ toolchain                 ← the CLI's Go runtime and each declared runtime toolchain's lock identity
++ toolchain                 ← the CLI's Go runtime, each declared runtime toolchain's lock identity, and the answer of each one's settings command
 + runtime identity          ← declared runtime inputs such as hostPlatform or releaseBaseline, absent when none
 + OS class                  ← "windows" on Windows, absent elsewhere
 + source state              ← "unmanaged" where Git does not manage the workspace root, absent inside a repository
@@ -285,6 +285,15 @@ declaration.
 
 A runtime toolchain pin keys the task through the toolchain field, whatever
 the implementation digest.
+
+A runtime toolchain that declares `settings` also keys the task on the answer
+of that command, which the CLI runs once per run with the environment the
+toolchain's jobs receive: the Go toolchain's `go env` answers the `GOFLAGS`,
+`GOOS`, `GOARCH`, `CGO_ENABLED` and other variables `go` uses, from the
+environment or from Go's environment file. A refusal keys like an answer; a
+command that does not answer keys the task apart from every other run. The
+answer is the machine's own, so a task that keys on it shares an entry with
+another machine only when both answer the same.
 
 ### Task Parameters
 

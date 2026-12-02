@@ -85,8 +85,17 @@ func CacheToolchainVersion(job *jobs.ScheduledJob) string {
 	if job == nil || job.Extension == nil || job.JobDef == nil {
 		return base
 	}
-	if identity := RuntimeToolchainIdentityForRefs(job.Extension, job.JobDef.Toolchains); identity != "" {
-		return base + ";runtime-tools=" + identity
+	identity := RuntimeToolchainIdentityForRefs(job.Extension, job.JobDef.Toolchains)
+	if identity == "" {
+		return base
 	}
-	return base
+	version := base + ";runtime-tools=" + identity
+	// The settings a toolchain declares key its tasks beside its identity: a
+	// changed GOFLAGS, from the environment or Go's environment file, changes
+	// what the same Go produces (protocols/extension ADR 0024). A toolchain that
+	// declares none keeps the key it had.
+	if settings := RuntimeToolchainSettingsForRefs(job.Extension, job.JobDef.Toolchains); settings != "" {
+		version += ";runtime-settings=" + settings
+	}
+	return version
 }

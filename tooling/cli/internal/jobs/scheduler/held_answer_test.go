@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	toolchainmodel "go.putnami.dev/cli/model/extension"
+	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
@@ -585,3 +587,42 @@ func TestAWorkersRunWitnessesTheEntriesItsHitsRead(t *testing.T) {
 // The tests stamp an answer's last use in place, so a test reads it as soon
 // as the answer returned and its store outlives the stamping.
 func init() { stampLastUse = func(stamp func()) { stamp() } }
+
+// TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved pins the hold against a
+// toolchain's settings (extension protocol ADR 0024): the engine asks them
+// again before it answers from memory, and a plan whose toolchain field moved,
+// as after `go env -w GOFLAGS=...`, is refused and runs, while one whose
+// settings answer the same is answered.
+func TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved(t *testing.T) {
+	t.Parallel()
+	root := heldTestStore(t)
+	ext := &extension.ExtensionDescription{Name: "@putnami/test", Path: "/ext/test",
+		RuntimeToolchains: map[string]toolchainmodel.RuntimeToolchainResolution{
+			"compiler": {Available: true, Identity: "lock-a", Settings: "settings-a"},
+		}}
+	plan := func() []*ScheduledJob {
+		planned := heldTestPlan()
+		for _, job := range planned {
+			job.Extension = ext
+			job.JobDef.Toolchains = []string{"compiler"}
+		}
+		return planned
+	}
+	kept := plan()
+	held := holdRecord(heldTestRequest(t, root, kept, &mockRenderer{}, nil), servedResult(t, root, kept))
+	if held == nil {
+		t.Fatal("a plan served from the local cache left no record to hold")
+	}
+	if result, _, refused := answerHeld(context.Background(), heldTestRequest(t, root, plan(), &mockRenderer{}, nil), held); result == nil {
+		t.Fatalf("unchanged settings: refused %q, want answered", refused)
+	}
+	ext.RuntimeToolchains["compiler"] = toolchainmodel.RuntimeToolchainResolution{Available: true, Identity: "lock-a", Settings: "settings-b"}
+	renderer := &mockRenderer{}
+	result, record, refused := answerHeld(context.Background(), heldTestRequest(t, root, plan(), renderer, nil), held)
+	if result != nil || record != nil || refused != "a toolchain's settings moved: /app:build" {
+		t.Fatalf("moved settings: answered %v, record %v, refused %q; want refused naming the first job", result != nil, record, refused)
+	}
+	if renderer.started || len(renderer.jobStarts) > 0 {
+		t.Error("the renderer saw a record whose settings moved")
+	}
+}

@@ -11,6 +11,11 @@ Putnami ships multiple frameworks that share the same architectural principles b
 Go build, test, and lint cache keys also include the exact bytes selected by
 `//go:embed`. See [Go extension caching and dependencies](/docs/frameworks/go/extension/caching-and-dependencies)
 for the source and asset inputs that make an asset-only change rerun a job.
+They also include the Go environment that changes what `go` produces, as
+`go env` answers it: `GOFLAGS`, `GOOS`, `GOARCH`, `CGO_ENABLED`,
+`GOEXPERIMENT` and the other build settings, whether they come from the
+environment or from `go env -w`. A run under `GOFLAGS=-tags=sometag` builds
+again; the next run under the same value restores.
 
 The Python surface is the extension and its templates. No Putnami Python
 framework package family ships today, it is never enabled by default, and it

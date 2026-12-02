@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-extension.json",
   "name": "@putnami/go",
-  "cliContract": 32,
+  "cliContract": 34,
   "extensionDependencies": {"@putnami/dev": ""},
   "runtime": {
     "executable": "compiled/putnami-go",
@@ -34,7 +34,15 @@
           "GOROOT": { "from": "ancestor", "levels": 2 },
           "GOTOOLCHAIN": { "from": "literal", "value": "local" }
         },
-        "prependPath": true
+        "prependPath": true,
+        "settings": {
+          "args": [
+            "env", "GOFLAGS", "GOOS", "GOARCH", "CGO_ENABLED", "GOEXPERIMENT", "GOFIPS140", "GO111MODULE",
+            "GO_EXTLINK_ENABLED", "GO386", "GOAMD64", "GOARM", "GOARM64", "GOMIPS", "GOMIPS64",
+            "GOPPC64", "GORISCV64", "GOWASM", "CC", "CXX", "FC", "AR", "PKG_CONFIG", "CGO_CFLAGS",
+            "CGO_CPPFLAGS", "CGO_CXXFLAGS", "CGO_FFLAGS", "CGO_LDFLAGS"
+          ]
+        }
       }
     },
     "runToolchains": ["runtimeCompiler"],

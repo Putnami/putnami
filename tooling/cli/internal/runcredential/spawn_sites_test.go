@@ -315,6 +315,8 @@ var spawnSites = map[string]spawnSite{
 		why: "git rev-parse, through gitread.Unmanaged"},
 	"jobs/toolchain/runtime_toolchains.go:probeRuntimeToolchainAnswer": {spawns: 1, verdict: noRepositoryCode,
 		why: "the version and self probes of a pinned toolchain"},
+	"jobs/toolchain/settings.go:runToolchainSettings": {spawns: 1, verdict: noRepositoryCode,
+		why: "the settings command of a pinned toolchain, in an empty directory of its own"},
 	"launch/credential_probe.go:credentialProbe": {spawns: 1, verdict: noRepositoryCode,
 		why: "the --help of the pinned CLI, which receives no credential"},
 	"launch/launch_windows.go:reexec": {spawns: 1, verdict: noRepositoryCode,
