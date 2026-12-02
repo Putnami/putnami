@@ -263,6 +263,34 @@
               "a-refused-stream-or-upgrade-answers-400-bad-request"
             ]
           }
+        },
+        {
+          "id": "origin-guard",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-cross-origin-state-change-answers-403",
+              "a-same-origin-or-non-browser-request-passes",
+              "a-trusted-or-cors-allowed-origin-passes",
+              "the-origin-guard-reports-or-turns-off"
+            ]
+          }
+        },
+        {
+          "id": "secure-headers",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-json-answer-carries-nosniff-and-frame-ancestors-none",
+              "a-document-answer-carries-the-document-headers",
+              "hsts-is-sent-only-over-tls",
+              "secure-headers-keep-inner-headers-and-turn-off"
+            ]
+          }
         }
       ]
     }

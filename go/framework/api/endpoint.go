@@ -397,6 +397,13 @@ type EndpointDefinition struct {
 // Method returns the HTTP method.
 func (d EndpointDefinition) Method() string { return d.builder.method }
 
+// CORSOptions returns the options the endpoint declared with Cors, and false
+// when it declared none.
+func (d EndpointDefinition) CORSOptions() (phttp.CORSOptions, bool) {
+	opts, ok := d.builder.corsMeta.(phttp.CORSOptions)
+	return opts, ok
+}
+
 // Path returns the route path, before the api plugin's prefix is applied.
 func (d EndpointDefinition) Path() string { return d.builder.path }
 

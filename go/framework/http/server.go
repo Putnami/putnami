@@ -80,6 +80,15 @@ type ServerConfig struct {
 	// pinning a goroutine and file descriptor. Default: 30s. Set to a negative
 	// value to disable (not recommended).
 	StreamWriteTimeout time.Duration `json:"streamWriteTimeout" default:"30s"`
+	// OriginGuard configures the origin guard the server installs by default,
+	// which answers 403 to a cross-origin POST, PUT, PATCH or DELETE (see
+	// OriginGuard). Its zero value keeps the guard on; set Disabled to turn it
+	// off, or TrustedOrigins to let named origins through.
+	OriginGuard OriginGuardOptions `json:"originGuard"`
+	// SecurityHeaders configures the security headers the server sets on every
+	// response by default (see SecurityHeadersWith). Its zero value keeps them
+	// on; set Disabled to turn them off.
+	SecurityHeaders SecurityHeadersOptions `json:"securityHeaders"`
 }
 
 // ServerPlugin implements the HTTP server as a framework plugin.
@@ -89,6 +98,8 @@ type ServerPlugin struct {
 	routes             *RouteController
 	routeBodyLimits    map[routeID]int64
 	routeWriteTimeouts map[routeID]time.Duration
+	routeOrigins       map[routeID][]string
+	refusalHeaders     Middleware
 	httpRouteFacts     []httpRouteFact
 	projectName        string
 	middlewares        []Middleware
@@ -252,6 +263,41 @@ func (p *ServerPlugin) HandleWithBodyLimit(method, path string, handler Handler,
 	}
 	p.Handle(method, path, handler)
 	p.routeBodyLimits[routeKey(method, path)] = maxBytes
+}
+
+// TrustOrigins makes the origin guard trust origins on the route method and
+// pattern, as it trusts ServerConfig.OriginGuard.TrustedOrigins on every
+// route. The api package calls it for an endpoint that declares CORS origins.
+// Call it before the server starts.
+func (p *ServerPlugin) TrustOrigins(method, pattern string, origins []string) {
+	var named []string
+	for _, origin := range origins {
+		if origin != "" && origin != "*" {
+			named = append(named, origin)
+		}
+	}
+	if len(named) == 0 {
+		return
+	}
+	if p.routeOrigins == nil {
+		p.routeOrigins = make(map[routeID][]string)
+	}
+	key := routeKey(method, pattern)
+	p.routeOrigins[key] = append(p.routeOrigins[key], named...)
+}
+
+// routeTrustsOrigin reports whether the route ctx matched trusts origin.
+func (p *ServerPlugin) routeTrustsOrigin(ctx *Context, origin string) bool {
+	return slices.Contains(p.routeOrigins[routeKey(ctx.Method, ctx.Route)], origin)
+}
+
+// secureRefusal gives a refusal the server answers before any route, such as
+// a 404, the security headers every routed answer carries.
+func (p *ServerPlugin) secureRefusal(w http.ResponseWriter, r *http.Request, refusal *Response) *Response {
+	if p.refusalHeaders == nil {
+		return refusal
+	}
+	return p.refusalHeaders(NewContext(w, r), func(*Context) *Response { return refusal })
 }
 
 // recordRouteBounds keeps the route's own body limit and write timeout, which
@@ -438,7 +484,18 @@ func (p *ServerPlugin) wrapRoutesOnce() {
 	if p.routesWrapped {
 		return
 	}
-	chain := Chain(p.middlewares...)
+	// The secure defaults run after every middleware the application added,
+	// so its logging, tracing and recovery see the requests they refuse.
+	middlewares := slices.Clip(p.middlewares)
+	if !p.config.SecurityHeaders.Disabled {
+		headers := SecurityHeadersWith(p.config.SecurityHeaders)
+		middlewares = append(middlewares, headers)
+		p.refusalHeaders = headers
+	}
+	if !p.config.OriginGuard.Disabled {
+		middlewares = append(middlewares, newOriginGuard(p.config.OriginGuard, p.routeTrustsOrigin))
+	}
+	chain := Chain(middlewares...)
 	p.routes.wrapAll(chain)
 	// Retain the composed chain so synthesized handlers (e.g. the OPTIONS
 	// preflight fallback in buildHandler) run the same middleware stack —
@@ -543,6 +600,7 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 				if slices.ContainsFunc(allowed, func(method string) bool { return method != http.MethodOptions }) {
 					refusal = methodNotAllowed(allowed)
 				}
+				refusal = p.secureRefusal(w, r, refusal)
 				if err := writeResponse(w, r, refusal); err != nil {
 					p.logWriteFailure(r, "write response", err)
 				}

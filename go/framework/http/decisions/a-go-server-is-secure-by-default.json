@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-go-server-is-secure-by-default",
+  "statement": "A Go server installs the origin guard and the security headers by default; the zero ServerConfig keeps both on, Disabled turns one off, and the guard trusts named origins, never a CORS wildcard",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

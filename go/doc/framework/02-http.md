@@ -52,6 +52,8 @@ fhttp.NewServerPlugin(fhttp.ServerConfig{
 | `IdleTimeout` | `time.Duration` | `620s` | Idle keep-alive timeout, HTTP/1.1 and HTTP/2 |
 | `ShutdownTimeout` | `time.Duration` | `10s` | Graceful shutdown timeout |
 | `MaxBodySize` | `int64` | `1048576` | Max request body size in bytes |
+| `OriginGuard` | `OriginGuardOptions` | on | Cross-origin refusal; see [Secure defaults](#secure-defaults) |
+| `SecurityHeaders` | `SecurityHeadersOptions` | on | Response security headers; see [Secure defaults](#secure-defaults) |
 
 `IdleTimeout` must exceed the idle timeout of every proxy in front of the
 server. A proxy pools connections to the server, and when the server closes an
@@ -392,6 +394,32 @@ server.Use(fhttp.Compression(fhttp.CompressionOptions{
     Threshold: 1024, // Minimum body size in bytes (default: 1024)
 }))
 ```
+
+### Secure defaults
+
+Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR 0006](https://github.com/Putnami/putnami/blob/main/go/framework/http/doc/adr/0006-a-server-is-secure-by-default.md)):
+
+- **Origin guard.** A request with any method but `GET`, `HEAD` and `OPTIONS` answers `403` with the code `forbidden` when it comes from another origin: `Sec-Fetch-Site: cross-site`, or, without that header, an `Origin` whose host is not the request `Host`. Same-origin and same-site requests pass, and so do requests with no `Origin` (server-to-server calls). So do the origins in `TrustedOrigins`, an origin that a `CORS` middleware added with `server.Use` allows by an explicit `AllowOrigins` entry for the request's method (never `*`), and, on its route, an origin an `api` endpoint names with `.Cors(...)`. A per-endpoint `.Use(fhttp.CORS(...))` runs after the guard and grants no trust; an application middleware that answers without calling `next` answers before the guard.
+- **Security headers.** `X-Content-Type-Options: nosniff` on every answer and `Strict-Transport-Security` over TLS; `Content-Security-Policy: frame-ancestors 'none'` on a JSON answer; a document policy, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and `X-XSS-Protection: 0` on any other. A header the response sets is kept. A handler that writes to `ctx.Writer` and returns `nil` gets `nosniff` and `Strict-Transport-Security` only.
+
+Configure or turn them off in `ServerConfig`:
+
+```go
+server := fhttp.NewServerPlugin(fhttp.ServerConfig{
+    Port: 8080,
+    OriginGuard: fhttp.OriginGuardOptions{
+        TrustedOrigins: []string{"https://admin.example.com"},
+        // ReportOnly: true logs refusals instead; Disabled: true turns the guard off.
+    },
+    SecurityHeaders: fhttp.SecurityHeadersOptions{
+        ContentSecurityPolicy: "default-src 'self' https://cdn.example.com",
+        PermissionsPolicy:     fhttp.OmitHeader, // "-" omits a header
+        // Disabled: true sets no header.
+    },
+})
+```
+
+`fhttp.OriginGuard(opts)` and `fhttp.SecurityHeadersWith(opts)` are the same middleware for a chain built with `fhttp.Chain`.
 
 ## Endpoint builder
 

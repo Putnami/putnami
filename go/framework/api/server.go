@@ -21,6 +21,13 @@ type bodyLimitServer interface {
 	HandleWithBodyLimit(method, path string, handler phttp.Handler, maxBytes int64)
 }
 
+// originTrustingServer is implemented by transports whose origin guard runs
+// ahead of an endpoint's own middleware: an endpoint declaring CORS origins
+// tells the guard to trust them on its route.
+type originTrustingServer interface {
+	TrustOrigins(method, path string, origins []string)
+}
+
 // StreamServer is the optional transport contract for SSE/WebSocket stream
 // endpoints.
 type StreamServer interface {

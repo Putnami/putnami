@@ -378,6 +378,32 @@ server.Use(http.Compression(http.CompressionOptions{
 }))
 ```
 
+#### Secure defaults
+
+Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR 0006](adr/0006-a-server-is-secure-by-default.md)):
+
+- **Origin guard.** A request with any method but `GET`, `HEAD` and `OPTIONS` answers `403` with the code `forbidden` when it comes from another origin: `Sec-Fetch-Site: cross-site`, or, without that header, an `Origin` whose host is not the request `Host`. Same-origin and same-site requests pass, and so do requests with no `Origin` (server-to-server calls). So do the origins in `TrustedOrigins`, an origin that a `CORS` middleware added with `server.Use` allows by an explicit `AllowOrigins` entry for the request's method (never `*`), and, on its route, an origin an `api` endpoint names with `.Cors(...)`. A per-endpoint `.Use(http.CORS(...))` runs after the guard and grants no trust; an application middleware that answers without calling `next` answers before the guard.
+- **Security headers.** `X-Content-Type-Options: nosniff` on every answer and `Strict-Transport-Security` over TLS; `Content-Security-Policy: frame-ancestors 'none'` on a JSON answer; a document policy, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and `X-XSS-Protection: 0` on any other. A header the response sets is kept. A handler that writes to `ctx.Writer` and returns `nil` gets `nosniff` and `Strict-Transport-Security` only.
+
+Configure or turn them off in `ServerConfig`:
+
+```go
+server := http.NewServerPlugin(http.ServerConfig{
+    Port: 8080,
+    OriginGuard: http.OriginGuardOptions{
+        TrustedOrigins: []string{"https://admin.example.com"},
+        // ReportOnly: true logs refusals instead; Disabled: true turns the guard off.
+    },
+    SecurityHeaders: http.SecurityHeadersOptions{
+        ContentSecurityPolicy: "default-src 'self' https://cdn.example.com",
+        PermissionsPolicy:     http.OmitHeader, // "-" omits a header
+        // Disabled: true sets no header.
+    },
+})
+```
+
+`http.OriginGuard(opts)` and `http.SecurityHeadersWith(opts)` are the same middleware for a chain built with `http.Chain`.
+
 ## Endpoint Builder
 
 The fluent endpoint builder provides automatic input validation, dependency injection, OpenAPI metadata, and per-endpoint middleware. It lives in the [`go.putnami.dev/api`](../../api) package as **`api.Endpoint`** — there is no `http.Endpoint`. This package supplies the request-side primitives the builder binds to: `http.EndpointContext` and the typed extractors `http.ParamsAs`, `http.QueryAs`, `http.BodyAs`, and `http.InjectedAs`.

@@ -223,6 +223,15 @@ func (b *ApiBridge) Configure(_ context.Context, owner *app.Module) error {
 			route.unary = b.bridgeHandler(def, path)
 		}
 		b.server.Handle("POST", rpcPath, b.connectHandler(route))
+		// The endpoint's CORS runs after the server's origin guard, so the
+		// guard learns the origins it names for the Connect route too.
+		if cors, ok := def.CORSOptions(); ok {
+			if trusting, ok := b.server.(interface {
+				TrustOrigins(method, path string, origins []string)
+			}); ok {
+				trusting.TrustOrigins("POST", rpcPath, cors.TrustedOrigins("POST"))
+			}
+		}
 	}
 	// A mounted bridge is what makes a Connect transport honorable: the contract
 	// advertises Connect only for a provider that serves it, and only with the

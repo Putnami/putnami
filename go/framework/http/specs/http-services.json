@@ -147,6 +147,22 @@
         "a preflight names the same.",
         "The rate limiter's 429 carries the code http.too_many_requests, and a stream route or WebSocket upgrade it refuses answers 400 with the code http.bad_request, each in the canonical error envelope."
       ]
+    },
+    {
+      "id": "origin-guard",
+      "text": [
+        "A request with any method but GET, HEAD and OPTIONS answers 403 with the code forbidden when cross-origin: Sec-Fetch-Site cross-site, or an Origin host other than Host without it.",
+        "Same-origin and same-site requests and requests with neither header pass; so do origins in TrustedOrigins, named by a CORS entry ahead of the guard for the request's method, or trusted by the route.",
+        "ReportOnly logs instead of refusing; Disabled turns the guard off."
+      ]
+    },
+    {
+      "id": "secure-headers",
+      "text": [
+        "Every routed answer carries nosniff, and HSTS only over TLS; a returned JSON response adds Content-Security-Policy: frame-ancestors 'none', any other the document policy, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy and X-XSS-Protection 0.",
+        "A header the answer or an application middleware set is kept unless an option sets it; \"-\" omits one; Disabled sets none.",
+        "Guard, 404 and 405 refusals carry them."
+      ]
     }
   ],
   "decisions": [
@@ -155,6 +171,7 @@
     "go/framework/http/doc/adr/0002-framework-owned-bounds.md",
     "go/framework/http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md",
     "go/framework/http/doc/adr/0004-an-idle-connection-outlives-the-proxy-idle-timeout.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md"
+    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
+    "go/framework/http/doc/adr/0006-a-server-is-secure-by-default.md"
   ]
 }

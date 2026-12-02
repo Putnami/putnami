@@ -27,7 +27,7 @@ func CORS(opts CORSOptions) Middleware {
 		opts.AllowOrigins = []string{"*"}
 	}
 	if len(opts.AllowMethods) == 0 {
-		opts.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
+		opts.AllowMethods = defaultCORSMethods
 	}
 	if len(opts.AllowHeaders) == 0 {
 		opts.AllowHeaders = []string{"Content-Type", "Authorization"}
@@ -75,6 +75,11 @@ func CORS(opts CORSOptions) Middleware {
 		// authenticated responses — the misconfiguration the "* + credentials"
 		// rule in the CORS spec forbids. Only emit the credentials header when
 		// the origin matched an explicit (non-wildcard) allowlist entry.
+		if matchedExplicit && opts.allowsMethod(ctx.Method) {
+			// The origin guard trusts an origin allowed by name for the
+			// request's method, never one that only a wildcard allows.
+			ctx.corsOrigin = origin
+		}
 		if opts.AllowCredentials && matchedExplicit {
 			ctx.SetHeader("Access-Control-Allow-Credentials", "true")
 		}
@@ -94,14 +99,36 @@ func CORS(opts CORSOptions) Middleware {
 	}
 }
 
-// SecurityHeaders returns a middleware that sets standard security headers
-// on every response to protect against common web vulnerabilities.
-func SecurityHeaders() Middleware {
-	return func(ctx *Context, next Handler) *Response {
-		ctx.SetHeader("X-Content-Type-Options", "nosniff")
-		ctx.SetHeader("X-Frame-Options", "DENY")
-		ctx.SetHeader("X-XSS-Protection", "0")
-		ctx.SetHeader("Referrer-Policy", "strict-origin-when-cross-origin")
-		return next(ctx)
+// defaultCORSMethods are the methods CORS allows when AllowMethods is empty.
+var defaultCORSMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
+
+// allowsMethod reports whether o allows method, AllowMethods or, when empty,
+// the default methods.
+func (o CORSOptions) allowsMethod(method string) bool {
+	allowed := o.AllowMethods
+	if len(allowed) == 0 {
+		allowed = defaultCORSMethods
 	}
+	for _, m := range allowed {
+		if strings.EqualFold(m, method) {
+			return true
+		}
+	}
+	return false
+}
+
+// TrustedOrigins returns the origins o names by an explicit AllowOrigins
+// entry, never "*", when o allows method; nil otherwise. The origin guard
+// trusts them for a request with that method.
+func (o CORSOptions) TrustedOrigins(method string) []string {
+	if !o.allowsMethod(method) {
+		return nil
+	}
+	var named []string
+	for _, origin := range o.AllowOrigins {
+		if origin != "" && origin != "*" {
+			named = append(named, origin)
+		}
+	}
+	return named
 }

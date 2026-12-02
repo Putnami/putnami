@@ -55,6 +55,9 @@ type Context struct {
 	// state is the storage the server allocated this Context in. Nil means the
 	// Context was built outside a server.
 	state *requestState
+	// corsOrigin is the request's Origin when a CORS middleware allowed it by
+	// an explicit AllowOrigins entry; the origin guard trusts it.
+	corsOrigin string
 	// params are the route's path parameters, held in paramBuf while they fit.
 	params   []routeParam
 	paramBuf [2]routeParam

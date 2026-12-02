@@ -169,6 +169,8 @@ func newApp(cfg ServerConfig) (*app.Application, *http.ServerPlugin) {
 
 Never open the pool or query in `main` itself: the build runs `main` to describe the service, with no database.
 
+The server is secure by default: it answers `403` to any request but `GET`, `HEAD` and `OPTIONS` that a browser sends from another origin, and sets security headers on every answer. A front end served from another origin needs its origin in `http.ServerConfig{OriginGuard: http.OriginGuardOptions{TrustedOrigins: ...}}` or in an explicit `http.CORS` entry; `Disabled: true` turns either protection off. See [Secure defaults](/docs/frameworks/go/http#secure-defaults).
+
 ### 5) Run it locally
 
 ```bash

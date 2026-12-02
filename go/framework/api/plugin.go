@@ -374,6 +374,13 @@ func (p *Plugin) Configure(_ context.Context, _ *app.Module) error {
 		} else {
 			p.server.Handle(def.Method(), path, handler)
 		}
+		// The origin guard runs ahead of the endpoint's own middleware, so it
+		// learns the origins the endpoint's CORS allows by name here.
+		if cors, ok := def.CORSOptions(); ok {
+			if trusting, ok := p.server.(originTrustingServer); ok {
+				trusting.TrustOrigins(def.Method(), path, cors.TrustedOrigins(def.Method()))
+			}
+		}
 		p.routes = append(p.routes, toDiscoveredRoute(def, path))
 		p.dispatched = append(p.dispatched, def)
 	}

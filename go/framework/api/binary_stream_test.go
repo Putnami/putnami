@@ -20,7 +20,9 @@ type observedOctetReader struct {
 
 func TestBinaryStreamUsesItsRouteLimitAndMapsOverflowTo413(t *testing.T) {
 	server := phttp.NewServerPlugin(phttp.ServerConfig{MaxBodySize: 4})
-	server.Use(phttp.CORS(phttp.CORSOptions{}))
+	// The origin is named, not matched by a wildcard, so the origin guard
+	// trusts the announced request below and the body limit answers it.
+	server.Use(phttp.CORS(phttp.CORSOptions{AllowOrigins: []string{"https://consumer.example"}}))
 	provider := New(server)
 	provider.Register(Endpoint("POST", "/stream").Body(BinaryStream(8)).Handle(func(ctx *phttp.EndpointContext) *phttp.Response {
 		body, err := BinaryStreamBody(ctx)

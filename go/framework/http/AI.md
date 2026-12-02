@@ -101,7 +101,7 @@ func MyMiddleware(ctx *http.Context, next http.Handler) *http.Response {
 server.Use(MyMiddleware)
 ```
 
-**Built-in:** `Recovery()`, `RequestID()`, `Logging()`, `RateLimit()`, `Compression()`.
+**Built-in:** `Recovery()`, `RequestID()`, `Logging()`, `RateLimit()`, `Compression()`, `CORS()`, `SecurityHeaders()`, `OriginGuard()`; the last two run by default (see Secure defaults).
 
 `Logging()` writes one record per request: ERROR at 5xx, DEBUG below. A `499`
 answer has the outcome `canceled`; any other status under 500 has `success`.
@@ -111,6 +111,32 @@ body written without a status logs `200`. A handler that returns a 5xx after it
 wrote a lower status logs the written status at ERROR with the outcome
 `failure`. A failure carried in gRPC trailers or a Connect end-stream message
 rides on a written `200` and logs as `success`.
+
+## Secure defaults
+
+Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR 0006](doc/adr/0006-a-server-is-secure-by-default.md)):
+
+- **Origin guard.** A request with any method but `GET`, `HEAD` and `OPTIONS` answers `403` with the code `forbidden` when it comes from another origin: `Sec-Fetch-Site: cross-site`, or, without that header, an `Origin` whose host is not the request `Host`. Same-origin and same-site requests pass, and so do requests with no `Origin` (server-to-server calls). So do the origins in `TrustedOrigins`, an origin that a `CORS` middleware added with `server.Use` allows by an explicit `AllowOrigins` entry for the request's method (never `*`), and, on its route, an origin an `api` endpoint names with `.Cors(...)`. A per-endpoint `.Use(http.CORS(...))` runs after the guard and grants no trust; an application middleware that answers without calling `next` answers before the guard.
+- **Security headers.** `X-Content-Type-Options: nosniff` on every answer and `Strict-Transport-Security` over TLS; `Content-Security-Policy: frame-ancestors 'none'` on a JSON answer; a document policy, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and `X-XSS-Protection: 0` on any other. A header the response sets is kept. A handler that writes to `ctx.Writer` and returns `nil` gets `nosniff` and `Strict-Transport-Security` only.
+
+Configure or turn them off in `ServerConfig`:
+
+```go
+server := http.NewServerPlugin(http.ServerConfig{
+    Port: 8080,
+    OriginGuard: http.OriginGuardOptions{
+        TrustedOrigins: []string{"https://admin.example.com"},
+        // ReportOnly: true logs refusals instead; Disabled: true turns the guard off.
+    },
+    SecurityHeaders: http.SecurityHeadersOptions{
+        ContentSecurityPolicy: "default-src 'self' https://cdn.example.com",
+        PermissionsPolicy:     http.OmitHeader, // "-" omits a header
+        // Disabled: true sets no header.
+    },
+})
+```
+
+`http.OriginGuard(opts)` and `http.SecurityHeadersWith(opts)` are the same middleware for a chain built with `http.Chain`.
 
 ## Request Deadline
 
