@@ -93,26 +93,34 @@ my-app/
 ├── src/
 │   ├── main.ts               # Application bootstrap
 │   ├── app/
-│   │   ├── layout.tsx        # Root layout
+│   │   ├── layout.tsx        # Root layout, plain HTML
 │   │   ├── page.tsx          # Home page
-│   │   ├── about/
-│   │   │   └── page.tsx      # About page
-│   │   ├── guestbook/
-│   │   │   ├── page.tsx      # Guestbook page
-│   │   │   ├── loader.ts     # Data loader
-│   │   │   └── action.ts     # Form action
 │   │   ├── error.tsx         # Error boundary
-│   │   └── not-found.tsx     # 404 page
-│   └── components/
-│       └── counter.tsx       # Interactive client component
+│   │   ├── not-found.tsx     # 404 page
+│   │   └── (examples)/       # Example pages, a route group
+│   │       ├── examples-shell.tsx # Their shell, with @putnami/ui
+│   │       ├── counter.tsx   # Interactive client component
+│   │       ├── about/
+│   │       │   └── page.tsx  # About page, at /about
+│   │       └── guestbook/
+│   │           ├── page.tsx  # Guestbook page, at /guestbook
+│   │           ├── loader.ts # Data loader
+│   │           └── action.ts # Form action
 ├── test/
-│   └── app.test.ts           # Application test
+│   ├── app.test.ts           # Application test
+│   └── examples.test.ts      # Example pages test
 ├── tsconfig.json
 ├── putnami.json
 └── package.json
 ```
 
 **package.json:** Depends on `@putnami/application`, `@putnami/web`, `@putnami/ui`, `react`, and `react-dom`.
+
+The app's shell, the root layout, the home page and the error and not-found
+pages, is plain HTML. Only the example pages under `src/app/(examples)/` use
+`@putnami/ui`. The project's README gives the step that removes them, their test
+and the package together; the template proof applies that step and checks that
+the project still lints, type-checks and passes its tests.
 
 **Use case:** Full-stack web applications with React SSR, file-based routing, loaders, and actions.
 

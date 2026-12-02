@@ -12,19 +12,22 @@
  * declared input, so a change to a template or to the framework reruns it.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import {
+  applyExampleRemoval,
   BIOME_CONFIG,
   declaredDependencies,
   discoverTemplates,
   disposeProject,
+  filesImporting,
   findWorkspaceRoot,
   INIT_SOURCE,
   lint,
   prepareProject,
   type RenderedProject,
+  readExampleRemoval,
   readPackageJson,
   runPreBuildHooks,
   runTests,
@@ -64,7 +67,30 @@ const STEPS = {
   lint: { requirement: 'a-rendered-project-passes-lint', check: 'the-biome-check-reports-nothing' },
   types: { requirement: 'a-rendered-project-type-checks', check: 'it-type-checks-as-build-types-does' },
   tests: { requirement: 'a-rendered-project-passes-its-tests', check: 'bun-test-passes' },
+  staticIds: { requirement: 'a-server-rendered-form-keeps-static-ids', check: 'static-ids-pass-the-biome-check' },
+  removal: {
+    requirement: 'the-examples-leave-with-the-ui-kit',
+    check: 'the-documented-removal-leaves-a-passing-project',
+  },
 } as const satisfies Record<string, StepCheck>;
+
+/**
+ * A server-rendered page whose form fields carry static ids: a label names its
+ * input, and the input names its hint. Server rendering has no useId to call.
+ */
+const STATIC_IDS_PAGE = `import { page } from '@putnami/web';
+
+export default page().render(function StaticIdsPage() {
+  return (
+    <form method='post'>
+      <label htmlFor='title'>Title</label>
+      <input id='title' name='title' aria-describedby='title-hint' required />
+      <p id='title-hint'>Between 1 and 200 characters.</p>
+      <button type='submit'>Save</button>
+    </form>
+  );
+});
+`;
 
 const proofConfig = JSON.parse(readFileSync(join(proofDir, 'putnami.json'), 'utf8')) as {
   dependencies?: string[];
@@ -93,6 +119,26 @@ function declaredChecks(template: Template): string[] {
   );
 }
 
+/** Whether the template's project renders server-side pages with @putnami/web. */
+function rendersPages(template: Template): boolean {
+  const templatePackage = JSON.parse(readFileSync(join(template.dir, 'package.json.template'), 'utf8'));
+  return '@putnami/web' in declaredDependencies(templatePackage);
+}
+
+/** Whether a step's check applies to the template. */
+function applies(template: Template, name: keyof typeof STEPS): boolean {
+  switch (name) {
+    case 'hooks':
+      return hasPreBuildHook(template);
+    case 'staticIds':
+      return rendersPages(template);
+    case 'removal':
+      return readExampleRemoval(template) !== undefined;
+    default:
+      return true;
+  }
+}
+
 /** Whether a package the template declares runs a preBuild hook. */
 function hasPreBuildHook(template: Template): boolean {
   const templatePackage = JSON.parse(readFileSync(join(template.dir, 'package.json.template'), 'utf8'));
@@ -106,13 +152,19 @@ function hasPreBuildHook(template: Template): boolean {
  * Registers one step of a template's proof: a specTest observing `observes`
  * when the template's feature declares that check, and a plain test otherwise.
  */
-function step(template: Template, name: string, observes: StepCheck, body: () => Promise<void>): void {
+function step(
+  template: Template,
+  name: string,
+  observes: StepCheck,
+  body: () => Promise<void>,
+  timeoutMs = STEP_TIMEOUT_MS,
+): void {
   const feature = template.features[0];
   if (feature && declaredChecks(template).includes(`${observes.requirement}#${observes.check}`)) {
-    specTest(name, { feature: feature.id, ...observes }, body, STEP_TIMEOUT_MS);
+    specTest(name, { feature: feature.id, ...observes }, body, timeoutMs);
     return;
   }
-  test(name, body, STEP_TIMEOUT_MS);
+  test(name, body, timeoutMs);
 }
 
 describe('the proof keeps its cache key complete', () => {
@@ -232,7 +284,7 @@ describe('every template declares the promise this proof observes', () => {
   test('every template declares the check of each step it runs, and only those', () => {
     for (const template of templates) {
       const expected = Object.entries(STEPS)
-        .filter(([name]) => name !== 'hooks' || hasPreBuildHook(template))
+        .filter(([name]) => applies(template, name as keyof typeof STEPS))
         .map(([, { requirement, check }]) => `${requirement}#${check}`)
         .sort((left, right) => left.localeCompare(right));
       const declared = declaredChecks(template).sort((left, right) => left.localeCompare(right));
@@ -284,5 +336,58 @@ for (const template of templates) {
     step(template, 'passes the tests it ships', STEPS.tests, async () => {
       expectSuccess('bun test', await runTests(current()));
     });
+
+    // Last: it adds a page to the rendered project, lints it and takes it out again.
+    if (applies(template, 'staticIds')) {
+      step(template, 'accepts static ids on a server-rendered form', STEPS.staticIds, async () => {
+        const dir = join(current().project, 'src', 'app', 'static-ids');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'page.tsx'), STATIC_IDS_PAGE);
+        try {
+          expectSuccess('the Biome check of a page with static ids', await lint(current()));
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
   });
+
+  const removal = readExampleRemoval(template);
+  if (removal) {
+    describe(`the ${template.name} template without its examples`, () => {
+      let rendered: RenderedProject | undefined;
+
+      beforeAll(() => {
+        rendered = prepareProject(root, proofDir, template);
+      });
+
+      afterAll(() => {
+        disposeProject(rendered);
+      });
+
+      step(
+        template,
+        'passes lint, the type-check and its tests after the README removal step',
+        STEPS.removal,
+        async () => {
+          if (!rendered) {
+            throw new Error(`the ${template.name} template was not rendered`);
+          }
+          expect(filesImporting(rendered, removal.packageName).length).toBeGreaterThan(0);
+          applyExampleRemoval(rendered, removal);
+          expect(filesImporting(rendered, removal.packageName)).toEqual([]);
+          if (hasPreBuildHook(template)) {
+            expectSuccess('the preBuild hooks', await runPreBuildHooks(rendered, 'test'));
+          }
+          expectSuccess('the Biome check', await lint(rendered));
+          expectSuccess('the type-check', await typeCheck(rendered));
+          if (BUN_ONLY_TEMPLATES.has(template.name)) {
+            expectSuccess('bun run typecheck', await runTypecheckScript(rendered));
+          }
+          expectSuccess('bun test', await runTests(rendered));
+        },
+        4 * STEP_TIMEOUT_MS,
+      );
+    });
+  }
 }

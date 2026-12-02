@@ -9,6 +9,7 @@
   "options": {
     "test": {
       "filePatterns": [
+        "AI.md",
         "../../../protocols/database/conformance/**",
         "../../../protocols/database/fixtures/**",
         "../../../protocols/infra/fixtures/equivalence/**",

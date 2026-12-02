@@ -23,6 +23,14 @@
     {
       "id": "a-rendered-project-passes-its-tests",
       "text": "A project rendered from typescript-web ships a test beside the pages it renders, and bun test passes in it against the packages it declares."
+    },
+    {
+      "id": "the-examples-leave-with-the-ui-kit",
+      "text": "A project rendered from typescript-web keeps its example pages in one route group, the only files that import @putnami/ui; after the removal step its README documents, the project declares no @putnami/ui and still passes the Biome check, the type-check and its tests."
+    },
+    {
+      "id": "a-server-rendered-form-keeps-static-ids",
+      "text": "A server-rendered page of a project rendered from typescript-web that gives its form fields static ids, for a label's htmlFor or an input's aria-describedby, passes the Biome check putnami lint runs with no warning."
     }
   ],
   "decisions": [

@@ -56,6 +56,32 @@
               "bun-test-passes"
             ]
           }
+        },
+        {
+          "id": "the-examples-leave-with-the-ui-kit",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-documented-removal-leaves-a-passing-project"
+            ]
+          }
+        },
+        {
+          "id": "a-server-rendered-form-keeps-static-ids",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "static-ids-pass-the-biome-check"
+            ]
+          }
         }
       ]
     }

@@ -69,8 +69,8 @@ The server's own log, printed before it, names the same address:
 
 Open <http://localhost:3000>:
 
-- the web app answers with its home page, which links to `/about` and
-  `/guestbook`;
+- the web app answers with its home page, and its example pages answer at
+  `/about` and `/guestbook`;
 - the API service answers `{"message":"Hello, World!"}`, and
   `curl 'http://localhost:3000/?name=Putnami'` answers
   `{"message":"Hello, Putnami!"}`.

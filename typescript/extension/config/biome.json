@@ -71,7 +71,7 @@
         "useJsonImportAttributes": "off",
         "useQwikClasslist": "off",
         "useSingleJsDocAsterisk": "warn",
-        "useUniqueElementIds": "warn"
+        "useUniqueElementIds": "off"
       },
       "performance": {
         "preset": "recommended",

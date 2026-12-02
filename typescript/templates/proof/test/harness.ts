@@ -702,3 +702,90 @@ function byteOrder(a: string, b: string): number {
   }
   return a > b ? 1 : 0;
 }
+
+/** The removal step a template's README documents for its example pages. */
+export interface ExampleRemoval {
+  /** The project-relative paths it deletes. */
+  paths: string[];
+  /** The package it removes from the project's package.json. */
+  packageName: string;
+}
+
+/**
+ * Reads the removal step of a template's README.md.template: the first fenced
+ * bash block of its `## Example pages` section, an `rm -rf` of the example
+ * paths, then a `putnami deps remove <package>`. A template whose README has
+ * no such section documents none.
+ */
+export function readExampleRemoval(template: Template): ExampleRemoval | undefined {
+  const readme = join(template.dir, 'README.md.template');
+  if (!existsSync(readme)) {
+    return undefined;
+  }
+  const section = readFileSync(readme, 'utf8').split('\n## Example pages\n')[1]?.split('\n## ')[0];
+  const block = section?.match(/```bash\n([\s\S]*?)```/)?.[1];
+  if (!block) {
+    return undefined;
+  }
+  const lines = block.split('\n').map((line) => line.replace(/\s+#.*$/, '').trim());
+  const rm = lines.find((line) => line.startsWith('rm -rf '));
+  const deps = lines.find((line) => line.startsWith('putnami deps remove '));
+  if (!rm || !deps) {
+    throw new Error(`${template.name}: the Example pages block holds no rm -rf and putnami deps remove`);
+  }
+  const paths = [...rm.slice('rm -rf '.length).matchAll(/'([^']+)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? '');
+  const packageName = deps.split(/\s+/)[3] ?? '';
+  return { paths, packageName };
+}
+
+/**
+ * Applies a documented removal to a rendered project: deletes its paths,
+ * drops the package from package.json as `putnami deps remove` does, and
+ * unlinks it from the project's node_modules, so nothing can still resolve it.
+ */
+export function applyExampleRemoval(rendered: RenderedProject, removal: ExampleRemoval): void {
+  for (const path of removal.paths) {
+    const target = join(rendered.project, path);
+    if (!existsSync(target)) {
+      throw new Error(`the removal step deletes ${path}, which the rendered project does not hold`);
+    }
+    rmSync(target, { recursive: true, force: true });
+  }
+  const pkg = readPackageJson(rendered.project);
+  if (!(removal.packageName in declaredDependencies(pkg))) {
+    throw new Error(`the removal step removes ${removal.packageName}, which package.json does not declare`);
+  }
+  delete pkg.dependencies?.[removal.packageName];
+  delete pkg.devDependencies?.[removal.packageName];
+  writeJson(join(rendered.project, 'package.json'), pkg);
+  rmSync(join(rendered.project, 'node_modules', removal.packageName), { recursive: true, force: true });
+}
+
+/** The project-relative source files under src and test that import `packageName`. */
+export function filesImporting(rendered: RenderedProject, packageName: string): string[] {
+  const found: string[] = [];
+  const walk = (rel: string) => {
+    const dir = join(rendered.project, rel);
+    if (!existsSync(dir)) {
+      return;
+    }
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const childRel = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(childRel);
+      } else if (/\.(ts|tsx)$/.test(entry.name)) {
+        const text = readFileSync(join(rendered.project, childRel), 'utf8');
+        if (
+          text.includes(`'${packageName}'`) ||
+          text.includes(`'${packageName}/`) ||
+          text.includes(`"${packageName}`)
+        ) {
+          found.push(childRel);
+        }
+      }
+    }
+  };
+  walk('src');
+  walk('test');
+  return found.sort(byteOrder);
+}

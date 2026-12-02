@@ -21,6 +21,28 @@ putnami lint,test,build <%= projectName %>  # check it the way CI does
 bun test                                    # run the tests without the CLI, from this directory
 ```
 
+## Example pages
+
+The app's shell is plain HTML: the root layout, the home page, and the error
+and not-found pages under `src/app/`. The example pages, `/about` and
+`/guestbook`, sit apart in the `src/app/(examples)/` route group, each wrapped
+in the group's own `ExamplesShell`, and are the only files that use the
+`@putnami/ui` component kit. To
+start from the shell alone, remove the examples, their test and the kit
+together, from this directory:
+
+```bash
+rm -rf 'src/app/(examples)' test/examples.test.ts
+putnami deps remove @putnami/ui --projects <%= projectName %>
+```
+
+Outside a Putnami workspace, run `bun remove @putnami/ui` in place of the
+second command. The project then still lints, type-checks and passes its tests.
+
+To keep the kit and use it in your own pages instead, move its `ThemeProvider`
+from `src/app/(examples)/examples-shell.tsx` to the root layout: a `@putnami/ui`
+component renders only inside one.
+
 ## Documentation
 
 This README is the project's entry point. Put longer pages under `doc/` and

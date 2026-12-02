@@ -1,5 +1,4 @@
 import { page } from '@putnami/web';
-import { Card, CardBody, Heading, HStack, Link, Text, VStack } from '@putnami/ui';
 
 const docs = [
   {
@@ -31,53 +30,20 @@ const docs = [
 
 export default page().render(function HomePage() {
   return (
-    <VStack spacing='xl' style={{ maxWidth: '40rem' }}>
-      <VStack as='header' spacing='xs' align='center'>
-        <Heading level={1} align='center'>
-          Welcome to Putnami
-        </Heading>
-        <Text color='secondary' size='lg'>
-          Your React application is up and running.
-        </Text>
-      </VStack>
-
-      <VStack as='nav' spacing='sm'>
-        <Heading level={6} color='secondary'>
-          Explore this app
-        </Heading>
-        <HStack spacing='sm'>
-          <Card variant='outline' p='md'>
-            <Link to='/about'>About</Link>
-          </Card>
-          <Card variant='outline' p='md'>
-            <Link to='/guestbook'>Guestbook</Link>
-          </Card>
-        </HStack>
-      </VStack>
-
-      <VStack as='section' spacing='sm'>
-        <Heading level={6} color='secondary'>
-          Documentation
-        </Heading>
+    <>
+      <h1>Welcome to Putnami</h1>
+      <p>Your React application is up and running. Edit src/app/page.tsx to change this page.</p>
+      <h2>Documentation</h2>
+      <ul>
         {docs.map((doc) => (
-          <Card key={doc.href} variant='outline'>
-            <CardBody>
-              <a
-                href={doc.href}
-                target='_blank'
-                rel='noopener noreferrer'
-                style={{ textDecoration: 'none', color: 'inherit' }}
-              >
-                <Text weight='medium'>{doc.label}</Text>
-                <Text color='secondary' size='sm'>
-                  {' '}
-                  {doc.desc}
-                </Text>
-              </a>
-            </CardBody>
-          </Card>
+          <li key={doc.href}>
+            <a href={doc.href} target='_blank' rel='noopener noreferrer'>
+              {doc.label}
+            </a>{' '}
+            {doc.desc}
+          </li>
         ))}
-      </VStack>
-    </VStack>
+      </ul>
+    </>
   );
 });

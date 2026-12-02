@@ -12,7 +12,7 @@ Start in an empty directory after [installing Putnami](/docs/getting-started):
 putnami init webapp
 ```
 
-This scaffolds a full React SSR application from the `typescript-web` template, with file-based routing, a layout, pages, and a client-side counter component.
+This scaffolds a full React SSR application from the `typescript-web` template, with file-based routing, a plain-HTML layout and home page, and example pages built with `@putnami/ui`.
 
 ### 2) Run it
 
@@ -20,7 +20,7 @@ This scaffolds a full React SSR application from the `typescript-web` template, 
 putnami serve webapp
 ```
 
-`putnami serve` prints the app's URL, `http://webapp.localhost:3000/` when port 3000 is free at your first run. Open it. You see the welcome page with navigation to About and Guestbook pages.
+`putnami serve` prints the app's URL, `http://webapp.localhost:3000/` when port 3000 is free at your first run. Open it. You see the welcome page. The example pages answer at `/about` and `/guestbook`.
 
 ### 3) Explore the project structure
 
@@ -32,20 +32,27 @@ webapp/
 │   ├── main.ts               # Application entrypoint
 │   ├── serve.ts               # Server bootstrap
 │   ├── app/
-│   │   ├── layout.tsx         # Root layout (nav, theme toggle)
+│   │   ├── layout.tsx         # Root layout, plain HTML
 │   │   ├── page.tsx           # Home page
-│   │   ├── about/page.tsx     # About page
-│   │   ├── guestbook/
-│   │   │   ├── page.tsx       # Guestbook page
-│   │   │   ├── loader.ts      # Server-side data loader
-│   │   │   └── action.ts      # Form action handler
 │   │   ├── error.tsx          # Error boundary
-│   │   └── not-found.tsx      # 404 page
-│   └── components/
-│       └── counter.tsx        # Client-side interactive component
+│   │   ├── not-found.tsx      # 404 page
+│   │   └── (examples)/        # Example pages, the only users of @putnami/ui
+│   │       ├── examples-shell.tsx # Their shell (nav, theme toggle)
+│   │       ├── counter.tsx    # Client-side interactive component
+│   │       ├── about/page.tsx # About page, at /about
+│   │       └── guestbook/     # Guestbook, at /guestbook
+│   │           ├── page.tsx   # Guestbook page
+│   │           ├── loader.ts  # Server-side data loader
+│   │           └── action.ts  # Form action handler
 └── test/
-    └── app.test.ts
+    ├── app.test.ts
+    └── examples.test.ts
 ```
+
+The parentheses make `(examples)` a route group: it groups files without
+adding a URL segment. The project's README gives the one step that removes the
+examples, their test and `@putnami/ui` together, for an app built on plain HTML
+or another component kit.
 
 ### 4) Add a new page
 
@@ -53,13 +60,12 @@ Create `webapp/src/app/hello/page.tsx`:
 
 ```tsx
 import { page } from '@putnami/web';
-import { Heading, Text } from '@putnami/ui';
 
 export default page().render(function HelloPage() {
   return (
     <>
-      <Heading level={1}>Hello</Heading>
-      <Text as='p' color='secondary'>This is a new page.</Text>
+      <h1>Hello</h1>
+      <p>This is a new page.</p>
     </>
   );
 });
@@ -83,15 +89,14 @@ Update `webapp/src/app/hello/page.tsx` to use the loaded data:
 
 ```tsx
 import { page, useLoaderData } from '@putnami/web';
-import { Heading, Text } from '@putnami/ui';
 
 export default page().render(function HelloPage() {
   const { message, timestamp } = useLoaderData<{ message: string; timestamp: string }>();
 
   return (
     <>
-      <Heading level={1}>{message}</Heading>
-      <Text as='p' color='secondary'>Loaded at {timestamp}</Text>
+      <h1>{message}</h1>
+      <p>Loaded at {timestamp}</p>
     </>
   );
 });
@@ -139,8 +144,8 @@ You have a React SSR app with layout, file-based routing, and server-side data l
 
 ## Next steps
 
-- Check the existing `guestbook/` page for an example of form actions with `action.ts`
-- See the `components/counter.tsx` for a client-side interactive component
+- Check the existing `(examples)/guestbook/` page for an example of form actions with `action.ts`
+- See `(examples)/counter.tsx` for a client-side interactive component
 - Add [persistence](/docs/how-to/add-persistence) for database-backed data
 - Add [authentication](/docs/how-to/add-authentication) to protect routes
 

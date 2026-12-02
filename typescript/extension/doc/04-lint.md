@@ -309,7 +309,7 @@ The extension ships a comprehensive Biome config that covers TypeScript, JSON, C
 
 | Category | Key Rules |
 |----------|-----------|
-| Correctness | `noUnusedImports` (error), `noUnusedVariables` (error) |
+| Correctness | `noUnusedImports` (error), `noUnusedVariables` (error); `useUniqueElementIds` off, since a server-rendered form gives its fields static ids for `htmlFor`, `aria-describedby` and tests; a workspace whose `biome.json` was written before keeps its own setting |
 | Complexity | `noExcessiveCognitiveComplexity` max 15 (warn), `noExcessiveLinesPerFunction` max 100 (warn) |
 | Performance | `noAccumulatingSpread` (warn), `noAwaitInLoops` (warn) |
 | Suspicious | `noConsole` (error), `noExplicitAny` (warn) |

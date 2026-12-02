@@ -16,10 +16,27 @@ plugin and a route.
 | `Column(type, { columnName?, default? })` | Column; snake_case column names need no `columnName` |
 | `InferTable<typeof T>` | The row type |
 
-Schema types are those of `@putnami/application`: `String`, `Number`,
-`Boolean`, `Int`, `Uuid`, `Email`, `DateIso`, `Optional(T)`, `ArrayOf(T)`,
-`Default(T, value)`. A table definition creates no SQL: the migration owns the
-table, its types, constraints and defaults.
+A column takes a schema type. Three are JavaScript globals, imported from
+nowhere; the others are exports of `@putnami/database`:
+
+| Column type | Import | Row type |
+|---|---|---|
+| `String` | global | `string` |
+| `Number` | global | `number` |
+| `Boolean` | global | `boolean` |
+| `Int` | `@putnami/database` | `number`, an integer |
+| `Uuid` | `@putnami/database` | `string`, a UUID |
+| `Email` | `@putnami/database` | `string`, an email address |
+| `Url` | `@putnami/database` | `string`, a URL |
+| `DateIso` | `@putnami/database` | `string`, an ISO 8601 date |
+| `Optional(T)` | `@putnami/database` | `T \| undefined`, a nullable column |
+| `ArrayOf(T)` | `@putnami/database` | `T[]` |
+| `Default(T, value)` | `@putnami/database` | `T` |
+| `OneOf(...values)` | `@putnami/database` | the union of `values` |
+| `MapOf(K, V)` | `@putnami/database` | `Record<K, V>` |
+
+A table definition creates no SQL: the migration owns the table, its types,
+constraints and defaults.
 
 | `Repository<typeof T>` | Returns | Description |
 |--------|---------|-------------|

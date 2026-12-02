@@ -4,6 +4,8 @@
   "executableRequirements": [
     "typescript/web-template#a-rendered-project-passes-its-tests",
     "typescript/web-template#a-rendered-project-passes-lint",
-    "typescript/web-template#a-rendered-project-type-checks"
+    "typescript/web-template#a-rendered-project-type-checks",
+    "typescript/web-template#a-server-rendered-form-keeps-static-ids",
+    "typescript/web-template#the-examples-leave-with-the-ui-kit"
   ]
 }

@@ -171,16 +171,11 @@ const UsersTable = Table("users", {
 
 ### Schema Primitives
 
-Use schema primitives from `@putnami/runtime` for column types:
-
-- `String` - Text columns
-- `Number` - Numeric columns
-- `Int` - Integer columns
-- `Uuid` - UUID columns
-- `Email` - Email strings
-- `DateIso` - ISO date strings
-- `Boolean` - Boolean columns
-- `Optional(Type)` - Nullable columns
+Column types are schema primitives. `String`, `Number` and `Boolean` are the
+JavaScript globals, imported from nowhere; `Int`, `Uuid`, `Email`, `Url`,
+`DateIso`, `Optional(T)`, `ArrayOf(T)`, `Default(T, value)`, `OneOf(...values)`
+and `MapOf(K, V)` are exports of `@putnami/database`. The package's `AI.md`
+lists each one with the row type it gives.
 
 ### Options
 
