@@ -38,7 +38,9 @@ It runs at dev time only. A production request never reaches it.
 3. A change waits 30 ms for the changes saved with it, and a file that came and
    went in that time (a tool's temporary file) is no change; a folder moved
    out of `src/` is. A change saved
-   while a cycle runs runs one more cycle afterwards. Editor scratch files
+   while a cycle runs runs one more cycle afterwards, unless the cycle listed
+   its files with the same contents. FSEvents, on macOS, can report the
+   writes made shortly before the watch opened this way. Editor scratch files
    (Vim swap and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes,
    `.tmp`) are ignored.
 4. Bun's watch reloads the server in place when a module it loaded changes,

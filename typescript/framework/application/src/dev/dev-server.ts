@@ -15,9 +15,19 @@
  * when the server answers again and when it fails. It runs at dev time only: a
  * production request never reaches this module.
  */
-import { existsSync, type FSWatcher, readdirSync, readFileSync, realpathSync, watch } from 'node:fs';
+import {
+  type Dirent,
+  existsSync,
+  type FSWatcher,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  type Stats,
+  statSync,
+  watch,
+} from 'node:fs';
 import { createServer } from 'node:net';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { generate, type HookLogEvent, resolveProjectName, resolveWorkspaceRoot } from '../generate/runner';
 import { parseDevError, startupFailure, syntaxError } from './dev-errors';
 import { type DevError, type DevEvent, DevFront, readDevClient, readDevStylesheets } from './dev-front';
@@ -178,8 +188,8 @@ export class DevServer {
   private watcher: FSWatcher | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | undefined;
-  /** The files under `src/` at the last cycle. */
-  private files: Set<string> | undefined;
+  /** Each file under `src/` at the last cycle, by absolute path. */
+  private files: Map<string, Source> | undefined;
   /** The paths changed since the last cycle started, absolute. */
   private readonly changed = new Set<string>();
   /** The digest of each file under `.gen/` after the last successful generate step; none after a failed one. */
@@ -223,7 +233,12 @@ export class DevServer {
     if (existsSync(sources)) {
       this.watcher = watch(sources, { recursive: true }, (_event, name) => {
         if (name && isScratchFile(name)) return;
-        this.schedule(name ? join(sources, name) : sources);
+        const path = name ? join(sources, name) : sources;
+        // While a cycle runs, an event whose sources it listed as they are
+        // adds nothing to it, and must not supersede it. FSEvents (macOS) can
+        // report writes made shortly before the watch opened this way.
+        if (this.running && this.files && sameSources(this.files, path)) return;
+        this.schedule(path);
       });
       this.watcher.on('error', (error) => this.log(`putnami-dev: watching src/ failed: ${error.message}`));
     }
@@ -398,11 +413,13 @@ export class DevServer {
     this.timer = setTimeout(() => {
       this.timer = undefined;
       // A file that came and went before the cycle (a tool's temporary file)
-      // is no change.
+      // is no change, nor, while a cycle runs, a path whose sources it listed
+      // as they are.
       const known = this.files;
-      for (const file of this.changed) {
-        const removedKnown = known !== undefined && (known.has(file) || hasFileUnder(known, file));
-        if (!existsSync(file) && !removedKnown && file !== join(this.projectRoot, 'src')) this.changed.delete(file);
+      if (known) {
+        for (const path of this.changed) {
+          if ((this.running || !existsSync(path)) && sameSources(known, path)) this.changed.delete(path);
+        }
       }
       if (this.changed.size === 0) return;
       if (this.running) {
@@ -419,11 +436,11 @@ export class DevServer {
     const run = (async () => {
       do {
         this.pending = false;
-        if (this.front) this.checkSyntax(this.changed);
+        const changed = [...this.changed];
         this.changed.clear();
         const started = Date.now();
         try {
-          cycle = await this.runOnce();
+          cycle = await this.runOnce(changed);
         } catch (error) {
           // Whatever failed, the dev server keeps watching: the next change
           // runs a full cycle again.
@@ -455,12 +472,15 @@ export class DevServer {
    * Bun's watch; a change that adds, removes or renames a file is not loaded
    * until the step rewrites the route loader that imports it.
    */
-  private async runOnce(): Promise<DevCycle> {
+  private async runOnce(saved: readonly string[]): Promise<DevCycle> {
     const started = Date.now();
-    const files = listFiles(join(this.projectRoot, 'src'));
     const known = this.files;
+    const files = listFiles(join(this.projectRoot, 'src'), known);
     this.files = files;
-    const kind: DevCycle['kind'] = known && sameFiles(known, files) ? 'edit' : 'structural';
+    // The changed paths, and the files the listing found changed: an edit
+    // whose event came after a listing that already held it was dropped.
+    if (this.front) this.checkSyntax(new Set([...saved, ...changedFiles(known, files)]));
+    const kind: DevCycle['kind'] = known && samePaths(known, files) ? 'edit' : 'structural';
     const before = this.generated;
     const generated = await this.runGenerate();
     if (!generated.ok) {
@@ -735,21 +755,105 @@ async function listensOn(port: number): Promise<boolean> {
   }
 }
 
-/** Every source file under `dir`, by absolute path, without editor scratch files; none when it does not exist. */
-function listFiles(dir: string): Set<string> {
-  if (!existsSync(dir)) return new Set();
-  const entries = readdirSync(dir, { recursive: true, withFileTypes: true });
-  return new Set(
-    entries
-      .filter((entry) => entry.isFile() && !isScratchFile(entry.name))
-      .map((entry) => join(entry.parentPath, entry.name)),
-  );
+/** A source file as a listing saw it: its stat, and the digest of its content. */
+interface Source {
+  stat: string;
+  digest: string;
+  /**
+   * Modified within a timestamp tick of when it was hashed: a write of the
+   * same size in that tick keeps its stat, so its digest is never reused.
+   */
+  racy: boolean;
 }
 
-function sameFiles(a: Set<string>, b: Set<string>): boolean {
+/** The coarsest file timestamp a digest is kept across: 2 s, as FAT stores it. */
+const TIMESTAMP_TICK_NS = 2_000_000_000n;
+
+/**
+ * Every source file under `dir`, by absolute path, without editor scratch
+ * files; none when it does not exist. A file whose stat is the one `previous`
+ * lists keeps its digest, so a cycle hashes only the files that changed.
+ */
+function listFiles(dir: string, previous?: ReadonlyMap<string, Source>): Map<string, Source> {
+  const files = new Map<string, Source>();
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { recursive: true, withFileTypes: true });
+  } catch {
+    return files;
+  }
+  for (const entry of entries) {
+    if (!entry.isFile() || isScratchFile(entry.name)) continue;
+    const file = join(entry.parentPath, entry.name);
+    // A file gone since the directory was read is not listed; the others still are.
+    const source = readSource(file, previous?.get(file));
+    if (source) files.set(file, source);
+  }
+  return files;
+}
+
+/** The source at `file`, reusing `previous` when its stat did not change; undefined when it is no regular file. */
+function readSource(file: string, previous?: Source): Source | undefined {
+  try {
+    const stat = statSync(file, { bigint: true });
+    if (!stat.isFile()) return undefined;
+    const key = `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    if (previous?.stat === key && !previous.racy) return previous;
+    const hashedAt = BigInt(Date.now()) * 1_000_000n;
+    return { stat: key, digest: digestFile(file), racy: hashedAt - stat.mtimeNs < TIMESTAMP_TICK_NS };
+  } catch {
+    return undefined;
+  }
+}
+
+function digestFile(file: string): string {
+  return new Bun.CryptoHasher('sha1').update(readFileSync(file)).digest('hex');
+}
+
+function samePaths(a: ReadonlyMap<string, Source>, b: ReadonlyMap<string, Source>): boolean {
   if (a.size !== b.size) return false;
-  for (const file of a) if (!b.has(file)) return false;
+  for (const file of a.keys()) if (!b.has(file)) return false;
   return true;
+}
+
+/** The files added, removed or changed from `before` to `after`; none before a first listing. */
+function changedFiles(before: ReadonlyMap<string, Source> | undefined, after: ReadonlyMap<string, Source>): string[] {
+  if (!before) return [];
+  const changed = [...after].filter(([file, source]) => before.get(file)?.digest !== source.digest).map(([f]) => f);
+  for (const file of before.keys()) if (!after.has(file)) changed.push(file);
+  return changed;
+}
+
+/**
+ * Whether the sources at `path`, a file or a directory, are the ones `known`
+ * lists there, with the same contents: an event that names it changed nothing.
+ */
+function sameSources(known: ReadonlyMap<string, Source>, path: string): boolean {
+  let stat: Stats | undefined;
+  try {
+    stat = statSync(path);
+  } catch {
+    stat = undefined;
+  }
+  if (stat?.isFile()) {
+    const listed = known.get(path);
+    return listed !== undefined && readSource(path, listed)?.digest === listed.digest;
+  }
+  // Neither a file nor a directory (a FIFO, a socket): no source.
+  if (stat && !stat.isDirectory()) return !known.has(path);
+  // A listed file that is gone, or became a directory, changed.
+  if (known.has(path)) return false;
+  // A directory, or a path that is gone: the files listed under it.
+  const now = stat ? listFiles(path, known) : new Map<string, Source>();
+  const prefix = path.endsWith(sep) ? path : `${path}${sep}`;
+  let listed = 0;
+  for (const [file, source] of known) {
+    if (file === path) return false;
+    if (!file.startsWith(prefix)) continue;
+    if (now.get(file)?.digest !== source.digest) return false;
+    listed += 1;
+  }
+  return listed === now.size;
 }
 
 /** The digest of each file under `dir`, by absolute path. */
@@ -759,14 +863,7 @@ function digestFiles(dir: string): Map<string, string> {
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
-    digests.set(file, new Bun.CryptoHasher('sha1').update(readFileSync(file)).digest('hex'));
+    digests.set(file, digestFile(file));
   }
   return digests;
-}
-
-/** Whether `files` holds a file under the directory `dir`. */
-function hasFileUnder(files: Set<string>, dir: string): boolean {
-  const prefix = dir.endsWith('/') ? dir : `${dir}/`;
-  for (const file of files) if (file.startsWith(prefix)) return true;
-  return false;
 }

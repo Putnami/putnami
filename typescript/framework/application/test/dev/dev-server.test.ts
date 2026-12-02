@@ -7,7 +7,16 @@
  * Bun process on a free port.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
@@ -448,6 +457,35 @@ describe('DevServer', () => {
     rmSync(temporary);
     await Bun.sleep(300);
     expect(cycles).toHaveLength(1);
+  });
+
+  it('lets no event for a source the running cycle listed as it is supersede that cycle', async () => {
+    // A source rewritten with the same bytes while the first cycle runs is
+    // named by an event that changes nothing, the shape FSEvents (macOS) can
+    // give the writes made shortly before the watch opened.
+    const project = makeProject();
+    const port = await freePort();
+    const cycles: DevCycle[] = [];
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    server.onCycle((cycle) => cycles.push(cycle));
+    const sources = ['main.ts', 'serve.ts', join('api', 'hello', 'get.ts')].map((file) => join(project, 'src', file));
+    const first = server.start();
+    for (const file of sources) writeFileSync(file, readFileSync(file));
+    expect(await first).toMatchObject({ ok: true, kind: 'structural', restart: 'process' });
+    await Bun.sleep(300);
+    expect(cycles).toHaveLength(1);
+  });
+
+  it('runs a cycle for a source saved unchanged while no cycle runs', async () => {
+    // A save restarts a server that exited, even when it changes no byte.
+    const project = makeProject();
+    const port = await freePort();
+    server = new DevServer({ projectRoot: project, port, log: () => undefined });
+    await server.start();
+    const saved = nextCycle(server);
+    const main = join(project, 'src', 'main.ts');
+    writeFileSync(main, readFileSync(main));
+    expect(await saved).toMatchObject({ ok: true, kind: 'edit' });
   });
 
   it('keeps the other routes up when an imported route file is deleted', async () => {
