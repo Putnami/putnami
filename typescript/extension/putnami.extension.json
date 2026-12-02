@@ -420,12 +420,12 @@
         },
         "test-name-pattern": {
           "type": "string",
-          "description": "Run tests matching regex"
+          "description": "Run the tests whose name matches this regex: the filter --test (-t) names. A different value given to both flags fails the task"
         },
         "test": {
           "type": "string",
           "short": "-t",
-          "description": "Test filter to run"
+          "description": "Run the tests whose name matches this regex"
         },
         "concurrent": {
           "type": "string",

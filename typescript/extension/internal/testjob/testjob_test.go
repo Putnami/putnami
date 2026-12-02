@@ -1019,3 +1019,86 @@ func TestNodeRunnersTakeTheCPUBudget(t *testing.T) {
 		t.Fatalf("a configured worker count is replaced by %q", got)
 	}
 }
+
+// --test-name-pattern names the filter -t names: bun test receives it as -t.
+func TestBuildTestArgs_TestNamePatternReachesBun(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "the-pattern-reaches-bun-test")
+	for _, params := range []TestParams{
+		{TestNamePattern: "auth.*login"},
+		{Test: "auth.*login"},
+		{TestNamePattern: "auth.*login", Test: "auth.*login"},
+	} {
+		args := buildTestArgs("/out", params)
+		if !slices.Contains(args, "-t=auth.*login") {
+			t.Errorf("params %+v: args = %v, want -t=auth.*login", params, args)
+		}
+		if n := countPrefix(args, "-t="); n != 1 {
+			t.Errorf("params %+v: args hold %d -t filters, want 1", params, n)
+		}
+	}
+	if n := countPrefix(buildTestArgs("/out", TestParams{}), "-t="); n != 0 {
+		t.Errorf("args without a filter hold %d -t filters", n)
+	}
+}
+
+// --test-name-pattern reaches Vitest and Jest as --testNamePattern, as -t does.
+func TestNodeRunnerArgs_TestNamePatternReachesVitestAndJest(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "the-pattern-reaches-vitest-and-jest")
+	for _, params := range []TestParams{
+		{TestNamePattern: "auth.*login"},
+		{Test: "auth.*login"},
+		{TestNamePattern: "auth.*login", Test: "auth.*login"},
+	} {
+		for runner, args := range map[string][]string{
+			"vitest": vitestArgs("/out/junit.xml", "/cov", false, params),
+			"jest":   jestArgs("/out/result.json", "/cov", false, params),
+		} {
+			if !slices.Contains(args, "--testNamePattern=auth.*login") {
+				t.Errorf("%s, params %+v: args = %v, want --testNamePattern=auth.*login", runner, params, args)
+			}
+			if n := countPrefix(args, "--testNamePattern="); n != 1 {
+				t.Errorf("%s, params %+v: args hold %d filters, want 1", runner, params, n)
+			}
+		}
+	}
+}
+
+// Two different filters fail the run, naming both flags, before any runner
+// starts; no filter and one filter resolve.
+func TestNameFilter_ConflictingFiltersFail(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "test-name-filter", "conflicting-filters-fail-the-task")
+	params := TestParams{TestNamePattern: "login", Test: "logout"}
+	_, err := params.NameFilter()
+	if err == nil || !strings.Contains(err.Error(), "--test-name-pattern") || !strings.Contains(err.Error(), "--test ") {
+		t.Fatalf("NameFilter() error = %v, want one that names both flags", err)
+	}
+	for _, runner := range []Runner{RunnerBun, RunnerVitest, RunnerJest} {
+		command := Command{Runner: runner, Program: filepath.Join(t.TempDir(), "absent-runner")}
+		if ok, _, err := RunSuite(command, t.TempDir(), t.TempDir(), params); ok || err == nil || !strings.Contains(err.Error(), "--test-name-pattern") {
+			t.Errorf("%s: RunSuite = %v, %v; want the conflict", runner, ok, err)
+		}
+	}
+	for _, tc := range []struct {
+		params TestParams
+		want   string
+	}{
+		{TestParams{}, ""},
+		{TestParams{TestNamePattern: "login"}, "login"},
+		{TestParams{Test: "login"}, "login"},
+		{TestParams{TestNamePattern: "login", Test: "login"}, "login"},
+	} {
+		if got, err := tc.params.NameFilter(); err != nil || got != tc.want {
+			t.Errorf("%+v.NameFilter() = %q, %v; want %q", tc.params, got, err, tc.want)
+		}
+	}
+}
+
+func countPrefix(args []string, prefix string) int {
+	n := 0
+	for _, a := range args {
+		if strings.HasPrefix(a, prefix) {
+			n++
+		}
+	}
+	return n
+}

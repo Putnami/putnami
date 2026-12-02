@@ -754,6 +754,21 @@
           }
         },
         {
+          "id": "test-name-filter",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-pattern-reaches-bun-test",
+              "the-pattern-reaches-vitest-and-jest",
+              "conflicting-filters-fail-the-task"
+            ]
+          }
+        },
+        {
           "id": "test-runner-choice",
           "stage": "coded",
           "evidenceKinds": [

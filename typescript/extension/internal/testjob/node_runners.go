@@ -27,6 +27,9 @@ const (
 // results.junit.xml, and lcov.info when params.Coverage holds, in outputPath.
 // It returns whether the runner succeeded and its transcript.
 func RunSuite(command Command, projectPath, outputPath string, params TestParams) (bool, string, error) {
+	if _, err := params.NameFilter(); err != nil {
+		return false, "", err
+	}
 	switch command.Runner {
 	case RunnerVitest, RunnerJest:
 		return runNodeSuite(command, projectPath, outputPath, params)
@@ -106,8 +109,8 @@ func vitestArgs(junitPath, coverageDir string, coverage bool, params TestParams)
 			"--coverage.reportsDirectory="+coverageDir,
 		)
 	}
-	if params.Test != "" {
-		args = append(args, "--testNamePattern="+params.Test)
+	if filter := params.nameFilter(); filter != "" {
+		args = append(args, "--testNamePattern="+filter)
 	}
 	if params.Bail > 0 {
 		args = append(args, fmt.Sprintf("--bail=%d", params.Bail))
@@ -129,8 +132,8 @@ func jestArgs(resultPath, coverageDir string, coverage bool, params TestParams) 
 	if coverage {
 		args = append(args, "--coverage", "--coverageReporters=lcovonly", "--coverageDirectory="+coverageDir)
 	}
-	if params.Test != "" {
-		args = append(args, "--testNamePattern="+params.Test)
+	if filter := params.nameFilter(); filter != "" {
+		args = append(args, "--testNamePattern="+filter)
 	}
 	if params.Bail > 0 {
 		args = append(args, fmt.Sprintf("--bail=%d", params.Bail))

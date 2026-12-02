@@ -206,6 +206,10 @@
       "text": "putnami test --rerun-each N, under its flag or its rerunEach option, passes --rerun-each=N to bun test, so each test file of the project runs N times; without it each file runs once."
     },
     {
+      "id": "test-name-filter",
+      "text": "putnami test --test-name-pattern <regex> filters the tests by name as -t <regex> does: bun test receives -t=<regex>, vitest and jest receive --testNamePattern=<regex>, and the flag keys the test task's cache like every flag of the test command. When both flags are given with different values, the task fails and names both flags rather than run either filter; the same value given to both is one filter."
+    },
+    {
       "id": "test-runner-choice",
       "text": "A project's test runner is the runner parameter of the test command (bun, vitest or jest), set by --runner or options[\"@putnami/typescript:test\"].runner, else the runner its package.json test script runs, else Bun. Vitest and Jest run the bin entry of their package in the node_modules of the project or the workspace with the node on PATH; with no node the task fails and names node. A Vitest or Jest project's tests are type-checked with its own tsconfig's compiler options."
     },

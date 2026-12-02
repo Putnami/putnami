@@ -120,8 +120,8 @@ func buildTestArgs(outputPath string, params TestParams) []string {
 	if params.UpdateSnapshots {
 		args = append(args, "--update-snapshots")
 	}
-	if params.Test != "" {
-		args = append(args, "-t="+params.Test)
+	if filter := params.nameFilter(); filter != "" {
+		args = append(args, "-t="+filter)
 	}
 	if params.Only {
 		args = append(args, "--only")
@@ -320,7 +320,10 @@ type TestParams struct {
 	CoverageThreshold float64
 	Bail              int
 	// RerunEach runs each test file this many times; 0 runs it once.
-	RerunEach       int
+	RerunEach int
+	// TestNamePattern (--test-name-pattern) and Test (--test, -t) name the
+	// same filter: the regex a test's name must match to run. NameFilter
+	// resolves the two into the one the runner receives.
 	TestNamePattern string
 	Test            string
 	Concurrent      string
@@ -351,6 +354,27 @@ type TestParams struct {
 	// the reserved putnami-feature-verification report artifact after the
 	// suite returns.
 	SpecFragmentsDir string
+}
+
+// NameFilter is the test name filter of the run, the regex bun test receives
+// as -t and Vitest and Jest as --testNamePattern. --test-name-pattern and
+// --test (-t) name the same filter, so either one sets it and the same value
+// given to both is one filter. Two different values fail rather than run
+// either one, or the whole suite.
+func (p TestParams) NameFilter() (string, error) {
+	if p.TestNamePattern != "" && p.Test != "" && p.TestNamePattern != p.Test {
+		return "", fmt.Errorf("--test-name-pattern %q and --test %q name two different test filters; pass one of them", p.TestNamePattern, p.Test)
+	}
+	return p.nameFilter(), nil
+}
+
+// nameFilter is NameFilter for the argument builders, which run after the
+// conflict check: it prefers --test-name-pattern.
+func (p TestParams) nameFilter() string {
+	if p.TestNamePattern != "" {
+		return p.TestNamePattern
+	}
+	return p.Test
 }
 
 // ANSI escape code stripper

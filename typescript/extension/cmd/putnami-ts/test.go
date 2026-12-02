@@ -32,6 +32,9 @@ func runTest(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 
 	projectPath := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path)
 	params := testParamsFromContext(ctx)
+	if _, err := params.NameFilter(); err != nil {
+		return "FAILED", nil, err
+	}
 
 	// Phase 1: Discover
 	// This is only an emptiness gate — bun re-discovers tests itself — so we
@@ -256,6 +259,7 @@ func testParamsFromContext(ctx *pctx.Context) testjob.TestParams {
 		CoverageThreshold: coverageThreshold,
 		Bail:              ctx.Params.Int("bail", 0),
 		RerunEach:         ctx.Params.Int("rerun-each", 0, "rerunEach"),
+		TestNamePattern:   ctx.Params.String("test-name-pattern", "testNamePattern"),
 		Test:              ctx.Params.String("test"),
 		Concurrent:        ctx.Params.String("concurrent"),
 		Parallel:          ctx.Params.String("parallel"),

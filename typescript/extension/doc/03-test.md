@@ -48,7 +48,7 @@ putnami test . --test-verbose
 ### Advanced Usage
 
 ```bash
-# Filter tests by regex pattern
+# Filter tests by regex pattern (the filter -t names)
 putnami test . --test-name-pattern "auth.*login"
 
 # Run only tests marked with test.only()
@@ -92,7 +92,7 @@ The runner keeps reading its own configuration. Its configuration and setup file
 | Vitest | `node <vitest entry> run` | its `junit` reporter, and with coverage its `lcovonly` coverage reporter |
 | Jest | `node <jest entry> --json --testLocationInResults` | its JSON result, which the task converts to JUnit, so no reporter package is needed; with coverage its `lcovonly` coverage reporter |
 
-`--test`, `--bail`, `--update-snapshots` and `--pass-with-no-tests` reach every runner. The per-test `--timeout` reaches Bun alone: a Vitest or Jest project sets its `testTimeout` in its configuration. `--concurrent`, `--parallel`, `--only`, `--todo` and `--rerun-each` are Bun options.
+`--test`, `--test-name-pattern`, `--bail`, `--update-snapshots` and `--pass-with-no-tests` reach every runner. The per-test `--timeout` reaches Bun alone: a Vitest or Jest project sets its `testTimeout` in its configuration. `--concurrent`, `--parallel`, `--only`, `--todo` and `--rerun-each` are Bun options.
 
 Vitest instruments coverage through a provider package: with coverage on and neither `@vitest/coverage-v8` nor `@vitest/coverage-istanbul` installed, the run reports no coverage and says so, and `--coverage-threshold` fails for lack of data. Jest needs no extra package.
 
@@ -313,8 +313,8 @@ Unhandled errors between tests (module-level crashes) are extracted and reported
 | `--coverage` | `boolean` | `true` | Per-project coverage policy. Set `false` (typically in project config) to opt a project out of coverage entirely — authoritative, honored even under `--enforce-coverage` |
 | `--coverage-threshold` | `number` | `0` | Minimum required line coverage percentage; fails the job when coverage is below it (`0` disables the gate). Enforced only in the validation cadence (pass `--enforce-coverage`); a configured threshold no longer turns coverage on by itself. Configurable per workspace, language, or project. |
 | `--bail` | `number` | — | Exit after N test failures |
-| `--test-name-pattern` | `string` | — | Run tests matching this regex pattern |
-| `--test` / `-t` | `string` | — | Run tests matching this filter string |
+| `--test-name-pattern` | `string` | — | Run the tests whose name matches this regex: the filter `--test` names. Bun receives it as `-t`, Vitest and Jest as `--testNamePattern` |
+| `--test` / `-t` | `string` | — | Run the tests whose name matches this regex. Given with `--test-name-pattern`, the same value is one filter, and a different value fails the task, naming both flags |
 | `--concurrent` | `string` | — | Treat all tests as concurrent |
 | `--pass-with-no-tests` | `boolean` | `true` | Pass if no test files are found |
 | `--types` | `boolean` | `true` | Type-check every TypeScript file of the project, tests included, in the `types` step |

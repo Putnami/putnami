@@ -67,6 +67,9 @@ func runTestBatch(ctx *pctx.Context, emit *jsonl.Emitter) (string, map[string]an
 	// Every batch-mate resolved identical effective params (the scheduler folds
 	// them into the batch key), so a single resolution is correct for all.
 	params := testParamsFromContext(ctx)
+	if _, err := params.NameFilter(); err != nil {
+		return "FAILED", nil, err
+	}
 
 	results := make([]testBatchProjectResult, 0, len(projects))
 	for _, proj := range projects {
