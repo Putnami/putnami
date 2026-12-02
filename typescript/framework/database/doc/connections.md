@@ -243,7 +243,9 @@ inside a transaction should set a `lock_timeout`.
   (`SELECT set_config('search_path', $1, false)`, or `RESET search_path` for a
   datasource on the server default) and then sends the statement. A failed set
   rejects the operation before its statement is sent. A workload with one
-  datasource per database sets the path once per connection;
+  datasource per database sets the path once per connection. A statement on a
+  connection that holds the path adds one promise step to the driver's query:
+  that step reads the rows and gives the connection back;
 - `sql.reserve()` and `sql.begin(...)` set the `search_path` on the pinned
   connection before handing it out, so everything you run on it resolves in
   the datasource's schema. Afterwards the pool treats that connection's path
