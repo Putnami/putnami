@@ -12,7 +12,7 @@ import { CsrfInput } from '../../src/client/form/csrf-input';
 import { useActionData } from '../../src/client/hooks/use-action-data.hook';
 import { useLoaderData } from '../../src/client/hooks/use-loader.hook';
 import { ACTION_REQUEST_HEADER } from '../../src/shared/client-redirect';
-import { action as actionBuilder } from '../../src/ssr/action';
+import { action as actionBuilder, invalid } from '../../src/ssr/action';
 import { asksForHtml } from '../../src/ssr/document-submission';
 import { loader as loaderBuilder } from '../../src/ssr/loader';
 import { ReactApplication } from '../../src/ssr/react-application';
@@ -26,14 +26,15 @@ const spec = (check: string) => ({
 
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
-type TaskResult = { title?: string; error?: string; created?: string };
+type Created = { title: string; created: string };
+type TitleError = { title: string; error: string };
 
 let actionRuns = 0;
 let server: { stop: () => Promise<void> } | undefined;
 let base = '';
 
 function TaskPage() {
-  const result = useActionData<TaskResult>();
+  const result = useActionData<Created, TitleError>();
   const tasks = useLoaderData<{ count: number }>();
   return React.createElement(
     'main',
@@ -47,7 +48,7 @@ function TaskPage() {
       React.createElement(CsrfInput),
       React.createElement('input', {
         name: 'title',
-        defaultValue: (result as { title?: string } | undefined)?.title ?? '',
+        defaultValue: result?.title ?? '',
       }),
     ),
   );
@@ -72,7 +73,7 @@ beforeAll(async () => {
         if (title === 'cookie') {
           return json({ title, error: 'Try again.' }, { status: 409, headers: { 'Set-Cookie': 'tried=1; Path=/' } });
         }
-        return json({ title, error: 'Title is required.' }, { status: 422 });
+        return invalid({ title, error: 'Title is required.' });
       }),
     },
   });

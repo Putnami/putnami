@@ -5,26 +5,34 @@ import {
   UNSAFE_RouteContext as RouteContext,
 } from 'react-router';
 
+/** The data of a failed action when its type names none: an error message, or messages by field. */
+export interface ActionFailure {
+  error?: string;
+  errors?: Record<string, string[]>;
+}
+
 /**
  * Discriminated union for action responses.
- * Use `result.ok` to narrow the type — success returns your data,
- * failure returns error details.
+ * Use `result.ok` to narrow the type — success returns your data, failure
+ * returns the failure's data: {@link ActionFailure} by default, or the type
+ * `TFailure` names, such as the values the user typed next to the message an
+ * action fails with `invalid()`.
  *
  * @example
  * ```tsx
- * const result = useActionData<{ user: User }>();
+ * const result = useActionData<{ user: User }, { title: string; error: string }>();
  * if (result?.ok) {
  *   // result.user is typed
  *   console.log(result.user.name);
  * } else if (result) {
- *   // result.error is typed
- *   console.log(result.error);
+ *   // result.title and result.error are typed
+ *   console.log(result.title, result.error);
  * }
  * ```
  */
-export type ActionResult<TSuccess = unknown> =
+export type ActionResult<TSuccess = unknown, TFailure = ActionFailure> =
   | ({ ok: true; status: number } & TSuccess)
-  | { ok: false; status: number; error?: string; errors?: Record<string, string[]> };
+  | ({ ok: false; status: number } & TFailure);
 
 /**
  * Returns the action data for the current route, if an action has been performed.
@@ -33,6 +41,7 @@ export type ActionResult<TSuccess = unknown> =
  * success data (your return type) and error data.
  *
  * @template R - The expected return type on success
+ * @template F - The data of a failure, {@link ActionFailure} by default
  * @returns The action result, or undefined if no action has been performed
  *
  * @example
@@ -54,17 +63,17 @@ export type ActionResult<TSuccess = unknown> =
  * on the layout route when the form's address carries no `?index`, and stores
  * the result there.
  */
-export const useActionData = <R = unknown>(): ActionResult<R> | undefined => {
+export const useActionData = <R = unknown, F = ActionFailure>(): ActionResult<R, F> | undefined => {
   const own = _useActionData();
   const state = useContext(DataRouterStateContext);
   const matches = useContext(RouteContext)?.matches ?? [];
   if (own !== undefined) {
-    return own as ActionResult<R>;
+    return own as ActionResult<R, F>;
   }
   const route = matches.at(-1)?.route;
   const parent = matches.at(-2)?.route;
   if (!route?.index || !parent?.id) {
     return undefined;
   }
-  return state?.actionData?.[parent.id] as ActionResult<R> | undefined;
+  return state?.actionData?.[parent.id] as ActionResult<R, F> | undefined;
 };

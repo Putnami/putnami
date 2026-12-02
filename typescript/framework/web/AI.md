@@ -24,6 +24,10 @@ enhancement, static rendering and islands.
 | `.evict(...patterns)` | Evict cached loader data on success (`action()` only) |
 | `.handle(handler)` | **Required, last**: returns the loader data or the action result |
 
+An action fails with typed data and a status, 422 by default, through
+`invalid(data, { status })`; the page reads it with
+`useActionData<Success, Failure>()`, on the branch `result.ok` narrows to false.
+
 A loader or action handler takes the context alone, and the deps first after
 `.inject()`: `loader().inject({ posts: PostService }).handle((deps, ctx) => ...)`.
 Given its handler directly: `loader((ctx) => ...)`.
@@ -34,7 +38,7 @@ Given its handler directly: `loader((ctx) => ...)`.
 
 | Hook / component | Use |
 |------|-----|
-| `useLoaderData<T>()` / `useActionData<T>()` | The route's loader data / last action result |
+| `useLoaderData<T>()` / `useActionData<T, F>()` | The route's loader data / last action result, its failure typed `F` |
 | `useNavigation()` / `useNavigate()` / `useParams()` | Navigation state, programmatic navigation, route parameters |
 | `useRouteError()` / `isRouteErrorResponse(err)` | The error in an error boundary, narrowed to a thrown response, `data()` or a loader's `HttpException` |
 | `<Form method="post">` / `<CsrfInput />` | Progressive-enhancement form / CSRF token for no-JavaScript forms |
@@ -161,7 +165,7 @@ export default function ContactPage() {
 ```
 
 Without JavaScript, the browser posts the form itself: when the action returns
-data (a plain object or `json(data, { status })`), the action route answers the
+data (a plain object, `json(data, { status })` or `invalid(data)`), the action route answers the
 page's HTML, with that data as `useActionData()` and the action's status; a
 redirect answers the redirect. See `doc/forms-and-actions.md`.
 

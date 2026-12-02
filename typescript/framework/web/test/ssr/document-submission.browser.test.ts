@@ -10,14 +10,14 @@
  * everywhere, and a local gate on a host with a Chromium runs this test too.
  */
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
-import { application, HttpPlugin, json } from '@putnami/application';
+import { application, HttpPlugin } from '@putnami/application';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import React from 'react';
 import { CsrfInput } from '../../src/client/form/csrf-input';
 import { useActionData } from '../../src/client/hooks/use-action-data.hook';
-import { action as actionBuilder } from '../../src/ssr/action';
+import { action as actionBuilder, invalid } from '../../src/ssr/action';
 import { ReactApplication } from '../../src/ssr/react-application';
 import { createMockReactConfig } from '../fixtures/route.fixtures';
 
@@ -38,7 +38,7 @@ afterAll(() => {
 });
 
 function NewTaskPage() {
-  const result = useActionData<{ title?: string; error?: string }>();
+  const result = useActionData<unknown, { title: string; error: string }>();
   return React.createElement(
     'form',
     { method: 'post' },
@@ -46,7 +46,7 @@ function NewTaskPage() {
     React.createElement('input', {
       id: 'title',
       name: 'title',
-      defaultValue: (result as { title?: string } | undefined)?.title ?? '',
+      defaultValue: result && !result.ok ? result.title : '',
     }),
     result && !result.ok ? React.createElement('p', { id: 'error' }, result.error) : null,
     React.createElement('button', { id: 'save', type: 'submit' }, 'Save'),
@@ -144,7 +144,7 @@ describe('a form posted from a browser without JavaScript', () => {
       action: {
         action: actionBuilder(async (ctx) => {
           const title = String((await ctx.req.formData()).get('title') ?? '');
-          return json({ title, error: 'Title is required.' }, { status: 422 });
+          return invalid({ title, error: 'Title is required.' });
         }),
       },
     });
