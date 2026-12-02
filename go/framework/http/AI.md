@@ -147,6 +147,21 @@ server cuts the response. `context.Canceled` then means the caller left:
 with the code `canceled`. WebSocket upgrades, Server-Sent Events, and gRPC or
 Connect streams run without that deadline.
 
+A request body not received by the deadline ends its read there (or at
+`ReadTimeout`, whichever comes first; a read the handler starts after the
+deadline ends halfway to the write timeout, and one started later only at
+`ReadTimeout`), and the request answers `408` with the
+code `timeout` in place of what the handler returns, unless the handler wrote
+its own answer. A handler that stalls on its own work still reads the body the
+client sent in time and keeps its 5xx, unless that body is still arriving
+halfway to the write timeout, and an oversized body keeps its `413`.
+
+Every bound stays on by default, and zero means its documented default. A
+negative `ReadTimeout` or `WriteTimeout` turns that timeout off: a negative
+`ReadTimeout` also lifts the bound on reading the request headers, and a
+negative `WriteTimeout` also removes the request deadline. A negative `MaxBodySize`
+turns the server-wide body limit off; a route's `WithMaxBodySize` still applies.
+
 A route that answers after the write timeout on purpose, such as one bounded
 pass of a scheduled job, declares its own bound with `WithWriteTimeout(d)`. Its
 response must be written within `d`, and its request context ends at nine

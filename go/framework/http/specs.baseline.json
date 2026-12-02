@@ -2,6 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "go/http-services#bound-opt-outs",
     "go/http-services#bounded-streams",
     "go/http-services#caller-withdrawal",
     "go/http-services#error-envelope",
@@ -19,6 +20,7 @@
     "go/http-services#route-write-timeout",
     "go/http-services#routing",
     "go/http-services#secure-headers",
+    "go/http-services#stalled-request-body",
     "go/http-services#streamed-responses",
     "go/http-services#upgrade-admitted-wires",
     "go/http-services#websocket-framing"

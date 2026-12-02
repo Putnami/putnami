@@ -14,9 +14,12 @@ import (
 type requestState struct {
 	ctx       Context
 	deadline  requestContext
-	body      maxBytesBody
+	body      requestBody
 	requestID requestIDContext
 	status    flushHijackStatusWriter
+	// bodyStatus records whether the route handler of a request with a body
+	// wrote its own answer.
+	bodyStatus flushHijackStatusWriter
 
 	// requestIDTaken and statusTaken hand each slot to one caller only: a
 	// later caller allocates its own.

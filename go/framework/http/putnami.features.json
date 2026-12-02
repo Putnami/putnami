@@ -199,6 +199,35 @@
           }
         },
         {
+          "id": "stalled-request-body",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-stalled-request-body-answers-408-over-http1",
+              "a-stalled-request-body-answers-408-over-h2c",
+              "a-stalled-handler-past-the-deadline-keeps-5xx",
+              "a-handler-that-wrote-its-answer-keeps-it",
+              "a-late-read-of-a-stalled-body-ends-before-the-write-timeout",
+              "the-deadline-cut-spares-a-read-started-after-it"
+            ]
+          }
+        },
+        {
+          "id": "bound-opt-outs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-negative-read-timeout-turns-the-read-timeout-off",
+              "a-negative-write-timeout-removes-the-request-deadline",
+              "a-negative-max-body-size-turns-the-body-limit-off"
+            ]
+          }
+        },
+        {
           "id": "route-write-timeout",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

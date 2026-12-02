@@ -46,7 +46,8 @@ type Context struct {
 	queryParams url.Values
 	ctx         context.Context
 	// maxBodySize is the request-body limit the server applied to this
-	// request's route. Zero means the Context was built outside a server.
+	// request's route. Zero means the Context was built outside a server, and
+	// a negative value that the server applies no limit.
 	maxBodySize int64
 	// startedAt is when the server routed the request, read once and shared by
 	// the request deadline and the access record. Zero means the Context was
@@ -200,8 +201,9 @@ func (c *Context) Body(target any) (retErr error) {
 
 // RawBody reads the whole request body. It reads at most the body limit of the
 // request's route: the route's own limit (WithMaxBodySize or
-// HandleWithBodyLimit), otherwise ServerConfig.MaxBodySize. A Context built
-// outside a server reads at most DefaultMaxBodySize.
+// HandleWithBodyLimit), otherwise ServerConfig.MaxBodySize, with no limit
+// when a negative MaxBodySize turned it off. A Context built outside a server
+// reads at most DefaultMaxBodySize.
 //
 // A body past the limit returns an error, and a server answers the request
 // with 413 Payload Too Large. To read less for one request, wrap Request.Body
@@ -230,11 +232,15 @@ func (c *Context) RawBody() (_ []byte, retErr error) {
 }
 
 // bodyLimit returns the request-body limit RawBody applies: the limit the
-// server recorded for the request's route, or DefaultMaxBodySize when no
-// server recorded one.
+// server recorded for the request's route, no limit when the server's
+// negative MaxBodySize turned it off, or DefaultMaxBodySize when no server
+// recorded one.
 func (c *Context) bodyLimit() int64 {
-	if c.maxBodySize > 0 {
+	switch {
+	case c.maxBodySize > 0:
 		return c.maxBodySize
+	case c.maxBodySize < 0:
+		return math.MaxInt64
 	}
 	return DefaultMaxBodySize
 }

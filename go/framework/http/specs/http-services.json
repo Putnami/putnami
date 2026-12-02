@@ -108,6 +108,21 @@
       ]
     },
     {
+      "id": "stalled-request-body",
+      "text": [
+        "A body not received by the request deadline answers 408, code timeout, over HTTP/1.1 and HTTP/2, scoped or not, and logs 408.",
+        "A body read waiting at the deadline ends there, or at an earlier ReadTimeout; one started after it ends halfway to the write timeout, a later one at ReadTimeout.",
+        "A handler stalled on its own work reads a body sent in time and answers 5xx; an oversized body answers 413; a written answer stands."
+      ]
+    },
+    {
+      "id": "bound-opt-outs",
+      "text": [
+        "ReadTimeout, WriteTimeout and MaxBodySize stay on by default: zero resolves each to its documented default, and a negative value turns it off.",
+        "A negative WriteTimeout also removes the request deadline, and a negative MaxBodySize removes the server-wide body limit while a route registered WithMaxBodySize keeps its own."
+      ]
+    },
+    {
       "id": "route-write-timeout",
       "text": [
         "A route registered WithWriteTimeout(d) is written within d instead of the server write timeout, and its request context ends with context.DeadlineExceeded at nine tenths of d, so its success returned past the server bound answers 2xx.",

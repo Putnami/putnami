@@ -22,7 +22,23 @@ constructed config and a loaded one behave identically.
 
 Where opting out is legitimate, the opt-out is a negative value, never zero. A
 negative `ShutdownTimeout` drains under the caller's context alone; a negative
-`WebSocketIdleTimeout` or `StreamWriteTimeout` disables that deadline.
+`WebSocketIdleTimeout` or `StreamWriteTimeout` disables that deadline. A
+negative `ReadTimeout` or `WriteTimeout` turns that server timeout off: a
+negative `ReadTimeout` also lifts the bound on reading the request headers
+unless the `http.Server` sets its own `ReadHeaderTimeout`, and a negative
+`WriteTimeout` also removes the request deadline it sets. A negative
+`MaxBodySize` removes the server-wide body limit; a route registered
+`WithMaxBodySize` keeps its own. Every bound stays on by default: an opt-out is
+always explicit.
+
+The request deadline also bounds the reception of the request body: a read
+still waiting for the client at the deadline ends there, never later than
+`ReadTimeout`, and the request answers `408`. A read that starts after the
+deadline ends halfway from it to the write timeout, so a handler that was busy
+past its deadline still reads a body sent in time, and a client that stalls
+still gets its answer before the write timeout. A read that starts later
+still is bounded by `ReadTimeout` alone, and a body still arriving halfway to
+the write timeout answers `408`.
 
 A stream clears the server-wide write deadline and re-arms a per-write one.
 

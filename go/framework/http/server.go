@@ -4,7 +4,6 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.putnami.dev/app"
@@ -40,13 +38,19 @@ const defaultIdleTimeout = 620 * time.Second
 type ServerConfig struct {
 	// Port is the TCP port to listen on. Default: 8080. Overridden by PORT env var.
 	Port int `json:"port" default:"8080" env:"PORT"`
-	// ReadTimeout is the maximum duration for reading the entire request. Default: 30s.
+	// ReadTimeout is the maximum duration for reading the entire request. Zero
+	// means the 30s default; a negative value turns it off (not recommended),
+	// and with it the bound on reading the request headers unless the
+	// http.Server sets its own ReadHeaderTimeout. Default: 30s.
 	ReadTimeout time.Duration `json:"readTimeout" default:"30s"`
 	// WriteTimeout is the maximum duration for writing the response. Default: 30s.
 	// Each request context ends with context.DeadlineExceeded at nine tenths of
 	// it, so a stalled handler can still answer 5xx; WebSocket, Server-Sent
-	// Events, gRPC and Connect streams run without that deadline. A route
-	// registered WithWriteTimeout answers under its own bound instead.
+	// Events, gRPC and Connect streams run without that deadline. A request
+	// body not received by that deadline ends its read there, and the request
+	// answers 408. A route registered WithWriteTimeout answers under its own
+	// bound instead. Zero means the 30s default; a negative value turns the
+	// write timeout and the request deadline off (not recommended).
 	WriteTimeout time.Duration `json:"writeTimeout" default:"30s"`
 	// IdleTimeout is how long a keep-alive connection, HTTP/1.1 or HTTP/2 (h2c
 	// included), stays open while it waits for its next request. Keep it above
@@ -60,7 +64,10 @@ type ServerConfig struct {
 	// directly constructed ServerConfig drains exactly like a config-loaded one.
 	// Set a negative value to drain under the caller's context deadline alone.
 	ShutdownTimeout time.Duration `json:"shutdownTimeout" default:"10s"`
-	// MaxBodySize is the maximum request body size in bytes. Requests exceeding this are rejected. Default: 1 MiB.
+	// MaxBodySize is the maximum request body size in bytes. Requests exceeding
+	// this are rejected with 413. Zero means the 1 MiB default; a negative value
+	// turns the server-wide limit off (not recommended), while a route
+	// registered WithMaxBodySize keeps its own. Default: 1 MiB.
 	MaxBodySize int64 `json:"maxBodySize" default:"1048576"`
 	// MaxHeaderBytes is the maximum size of request headers in bytes. Default: 64 KiB.
 	MaxHeaderBytes int `json:"maxHeaderBytes" default:"65536"`
@@ -496,7 +503,7 @@ func (p *ServerPlugin) wrapRoutesOnce() {
 		middlewares = append(middlewares, newOriginGuard(p.config.OriginGuard, p.routeTrustsOrigin))
 	}
 	chain := Chain(middlewares...)
-	p.routes.wrapAll(chain)
+	p.routes.wrapAll(func(handler Handler) Handler { return chain(p.answerBodyRefusal(handler)) })
 	// Retain the composed chain so synthesized handlers (e.g. the OPTIONS
 	// preflight fallback in buildHandler) run the same middleware stack —
 	// crucially the CORS middleware — as registered routes.
@@ -559,6 +566,7 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 	if maxBody == 0 {
 		maxBody = DefaultMaxBodySize
 	}
+	// A negative MaxBodySize turns the server-wide body limit off.
 
 	requestDeadline := p.config.requestDeadline()
 
@@ -613,9 +621,15 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		startedAt := time.Now()
 		route := routeKey(matchedMethod, match.Pattern)
 		state := &requestState{}
+		// readBy is when a stalled body read ends: the request deadline. Zero
+		// means the request has none. lateBy, halfway from it to the write
+		// timeout, ends a read that started after it.
+		var readBy, lateBy time.Time
 		if !longLivedRequest(r) {
 			deadline := requestDeadline
+			writeTimeout := p.config.writeTimeout()
 			if timeout := p.routeWriteTimeouts[route]; timeout > 0 {
+				writeTimeout = timeout
 				// The route answers under its own bound: move the write deadline
 				// the server armed from WriteTimeout. A writer that does not
 				// expose its deadline, such as a recorder, keeps the bound its
@@ -628,6 +642,8 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 				reqCtx.init(r.Context(), deadline, startedAt)
 				defer reqCtx.cancel()
 				r = r.WithContext(reqCtx)
+				readBy = reqCtx.deadline
+				lateBy = readBy.Add((writeTimeout - deadline) / 2)
 			}
 		}
 		ctx := &state.ctx
@@ -641,10 +657,11 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 			bodyLimit = routeLimit
 		}
 		// A request without a body has nothing to bound.
-		var body *maxBytesBody
+		var body *requestBody
 		if r.Body != nil && r.Body != http.NoBody {
 			body = &state.body
-			body.ReadCloser = http.MaxBytesReader(w, r.Body, bodyLimit)
+			body.init(w, r.Body, bodyLimit, readBy, lateBy)
+			defer body.stop()
 			r.Body = body
 		}
 		// RawBody reads up to the same limit the reader above enforces.
@@ -722,13 +739,13 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 
 		// Execute pre-composed handler (middleware chain applied at Start time)
 		resp := match.Handlers[0](ctx)
-		if body != nil && body.exceeded.Load() {
-			if resp != nil && resp.stream != nil {
-				if err := resp.stream.Close(); err != nil {
-					p.log.Error("close refused response stream", err)
-				}
+		if body != nil && !body.guarded {
+			// A middleware answered without calling the route handler, after
+			// reading the body itself: its refusal still carries the security
+			// headers.
+			if answered := body.answer(p, resp, false); answered != resp {
+				resp = p.secureRefusal(w, r, answered)
 			}
-			resp = payloadTooLargeResponse()
 		}
 		if resp != nil && resp.stream != nil {
 			// Commit before headers so a failed transaction still answers 500,
@@ -746,9 +763,10 @@ func (p *ServerPlugin) buildHandler() http.HandlerFunc {
 		outcome := requestOutcome(r.Context(), resp)
 		finalize(outcome)
 		if scope != nil && resp != nil && resp.Status < http.StatusInternalServerError &&
-			stderrors.Is(outcome, context.DeadlineExceeded) {
+			stderrors.Is(outcome, context.DeadlineExceeded) && (body == nil || !body.refused) {
 			// The request deadline rolled the work back while the caller is
-			// still waiting: a success answer would report discarded work.
+			// still waiting: a success answer would report discarded work. A
+			// refused body rolls its work back too, and answers its refusal.
 			commitErr = outcome
 		}
 		if commitErr != nil {
@@ -791,22 +809,14 @@ func (p *ServerPlugin) logWriteFailure(r *http.Request, msg string, err error) {
 	p.log.ErrorCtx(ctx, msg, err)
 }
 
-type maxBytesBody struct {
-	io.ReadCloser
-	exceeded atomic.Bool
-}
-
-func (body *maxBytesBody) Read(value []byte) (int, error) {
-	n, err := body.ReadCloser.Read(value)
-	var maxErr *http.MaxBytesError
-	if stderrors.As(err, &maxErr) {
-		body.exceeded.Store(true)
-	}
-	return n, err
-}
-
 func payloadTooLargeResponse() *Response {
 	return ErrorResponse(errors.New(errors.CodePayloadTooLarge, "Request body exceeds the declared bound"))
+}
+
+// requestTimeoutResponse answers a request whose body was not received by its
+// deadline.
+func requestTimeoutResponse() *Response {
+	return errorEnvelope(http.StatusRequestTimeout, errors.CodeTimeout, "The request body was not received within the request deadline")
 }
 
 // routeID identifies a route by its method and pattern.

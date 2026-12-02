@@ -166,7 +166,16 @@ raw, err := ctx.RawBody()
 
 `RawBody` and `Body` read at most the route's body limit: the route's own
 `WithMaxBodySize`, otherwise `ServerConfig.MaxBodySize`. A larger body is
-answered `413 Payload Too Large`.
+answered `413 Payload Too Large`. A body the client has not finished sending
+by the request deadline, nine tenths of `WriteTimeout`, is answered
+`408 Request Timeout`.
+
+Every bound of `ServerConfig` is on by default, and zero means its documented
+default. A negative value turns one off: a negative `ReadTimeout` or
+`WriteTimeout` disables that timeout (a negative `ReadTimeout` also lifts the
+bound on reading the request headers, and a negative `WriteTimeout` also
+removes the request deadline), and a negative `MaxBodySize` removes the server-wide
+body limit while a route's `WithMaxBodySize` still applies.
 
 ### Authentication State
 
