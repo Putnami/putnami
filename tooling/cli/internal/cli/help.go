@@ -73,15 +73,16 @@ type CommandInfo struct {
 // The help of a scope that lists no job command says why and how to add an
 // extension that declares one, wrapped for the text help.
 const (
-	noExtensionLoaded = `No extension is loaded. Name a language extension in
+	noExtensionLoaded = `No extension is loaded. Outside a workspace, run putnami init to create
+  one with a first project. In a workspace, name a language extension in
   putnami.workspace.json, then run: putnami extensions install`
 	noJobCommandDeclared = `No extension of this workspace declares a job command. Name a language
   extension in putnami.workspace.json, then run: putnami extensions install`
 )
 
 // noJobCommandHelp returns what help says when scope lists no job command:
-// outside a workspace no extension is loaded, and inside one none declares a
-// job command.
+// outside a workspace no extension is loaded and putnami init creates one,
+// and inside one none declares a job command.
 func noJobCommandHelp(scope *helpScope) string {
 	if scope == nil {
 		return noExtensionLoaded

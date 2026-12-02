@@ -18,7 +18,7 @@ func TestRecipeLineNamesTheRecipeOfEachLoadedLanguage(t *testing.T) {
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-service-recipe", "the-guidance-links-the-recipe-of-each-loaded-language")
 	goURL := "https://putnami.dev/docs/how-to/build-a-postgres-api-in-go"
 	tsURL := "https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript"
-	tsLink := "`node_modules/@putnami/database/doc/build-a-postgres-api.md` (TypeScript, published at " + tsURL + ")"
+	tsLink := "`doc/build-a-postgres-api.md` of `@putnami/database` (TypeScript, published at " + tsURL + "), under the `node_modules` of a project that depends on it, which `putnami deps add @putnami/database --projects <p>` makes"
 	cases := []struct {
 		name   string
 		loaded map[string]bool
@@ -130,11 +130,10 @@ func TestTheTypeScriptRecipeIsThePageTheDatabasePackageShips(t *testing.T) {
 		if recipe.extension != "@putnami/typescript" {
 			continue
 		}
-		source, ok := strings.CutPrefix(recipe.local, "node_modules/@putnami/database/")
-		if !ok {
-			t.Fatalf("the TypeScript recipe names %q, not a page of @putnami/database", recipe.local)
+		if recipe.pkg != "@putnami/database" {
+			t.Fatalf("the TypeScript recipe names %q in %q, not a page of @putnami/database", recipe.local, recipe.pkg)
 		}
-		shipped := filepath.ToSlash(filepath.Join("typescript", "framework", "database", source))
+		shipped := filepath.ToSlash(filepath.Join("typescript", "framework", "database", recipe.local))
 		slug := strings.TrimPrefix(recipe.url, "https://putnami.dev/docs/how-to/")
 		if pages := publishedHowTos(t, root, slug); len(pages) != 1 || pages[0] != shipped {
 			t.Fatalf("the site publishes %v at %s, want the shipped page %s", pages, recipe.url, shipped)
@@ -198,7 +197,7 @@ func publishedHowTos(t *testing.T, root, slug string) []string {
 // neither line.
 func TestGuidanceNamesTheFrameworkReferenceOfEachLoadedLanguage(t *testing.T) {
 	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-framework-reference", "the-guidance-names-the-framework-reference-of-each-loaded-language")
-	tsReference := "`node_modules/@putnami/<package>/AI.md`"
+	tsReference := "`putnami context pack --project <p>`, which prints the path of the `AI.md`"
 	goReference := "Go framework modules ship an `AI.md` at their root, in the Go module cache"
 	fullText := "https://putnami.dev/llms-full.txt"
 	cases := []struct {
@@ -208,7 +207,7 @@ func TestGuidanceNamesTheFrameworkReferenceOfEachLoadedLanguage(t *testing.T) {
 		absent []string
 	}{
 		{name: "neither", loaded: map[string]bool{"@putnami/rust": true}},
-		{name: "typescript", loaded: map[string]bool{"@putnami/typescript": true}, want: []string{tsReference, "putnami context pack --project <p>", "https://putnami.dev/llms.txt"}, absent: []string{goReference, fullText}},
+		{name: "typescript", loaded: map[string]bool{"@putnami/typescript": true}, want: []string{tsReference, "a project's own `AGENTS.md` first", "https://putnami.dev/llms.txt"}, absent: []string{goReference, fullText}},
 		{name: "go", loaded: map[string]bool{"@putnami/go": true}, want: []string{goReference, "https://putnami.dev/llms.txt"}, absent: []string{tsReference, fullText}},
 		{name: "both", loaded: map[string]bool{"@putnami/go": true, "@putnami/typescript": true}, want: []string{tsReference, goReference}, absent: []string{fullText}},
 	}
@@ -271,5 +270,18 @@ func TestGuidanceNamesTheFrameworkReferenceOfEachLoadedLanguage(t *testing.T) {
 	writePathFile(t, dir, renderedRecipeIndexPath, "# Putnami recipes\n")
 	if after := recipeGuidanceForWorkspace(dir); after != before {
 		t.Fatalf("installing the recipe index changed the guidance:\nbefore %q\nafter  %q", before, after)
+	}
+}
+
+// No generated line names a node_modules path from the workspace root: a
+// workspace installs a project's packages under the project, so such a path
+// does not exist in every workspace (a workspace made from typescript-web
+// holds them under apps/<name>/node_modules).
+func TestGuidanceNamesNoNodeModulesPathFromTheWorkspaceRoot(t *testing.T) {
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-framework-reference", "the-guidance-names-the-framework-reference-of-each-loaded-language")
+	loaded := map[string]bool{"@putnami/go": true, "@putnami/typescript": true}
+	body := guidanceBody("lint", "", recipeLines(loaded, true))
+	if strings.Contains(body, "`node_modules/") {
+		t.Fatalf("the guidance names a path from the workspace root under node_modules:\n%s", body)
 	}
 }

@@ -1,12 +1,12 @@
 # AGENTS.md
 
-<!-- putnami:guidance v2 begin sha256:1cf76a0f177ae03990bcf453c1bd41ebb9364760f61ed5dd19e2b22cfcafbf36 -->
+<!-- putnami:guidance v2 begin sha256:93b372ef96a89d2953968e0531c733e9d5f1d3d5f271617cab90f46e84968012 -->
 This is a Putnami workspace.
 - Build, test, lint, install, add dependencies, and generate with `./putnamiw` when present, otherwise `putnami`. Never call npm, bun, go, pip, or cargo directly for those.
 - While iterating, select the projects you changed with `--projects <a>,<b>`; unlike `--impacted`, it skips every project that depends on them. Before declaring work complete, run `putnami lint,test,build,validate --impacted --enforce-coverage` once, when feasible.
 - Discover code through the CLI, then grep: `putnami projects list|describe|owner|deps|why` for the project graph, `putnami context map|pack` to orient on the workspace or a project, and `putnami <verb> --impacted --dry-run` for what a change affects and which of its tasks the cache serves. Use grep for literal text.
-- To build an HTTP API with Postgres, follow https://putnami.dev/docs/how-to/build-a-postgres-api-in-go (Go) or `node_modules/@putnami/database/doc/build-a-postgres-api.md` (TypeScript, published at https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript): the template, the framework docs, the database, migrations, tests and the Docker image.
-- Framework reference: `node_modules/@putnami/<package>/AI.md` for each `@putnami/*` package (`putnami context pack --project <p>` lists a project's, with token estimates); the Go framework modules ship an `AI.md` at their root, in the Go module cache. https://putnami.dev/llms.txt indexes the docs, each page as Markdown.
+- To build an HTTP API with Postgres, follow https://putnami.dev/docs/how-to/build-a-postgres-api-in-go (Go) or `doc/build-a-postgres-api.md` of `@putnami/database` (TypeScript, published at https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript), under the `node_modules` of a project that depends on it, which `putnami deps add @putnami/database --projects <p>` makes: the template, the framework docs, the database, migrations, tests and the Docker image.
+- Framework reference: a project's own `AGENTS.md` first, when it has one, then `putnami context pack --project <p>`, which prints the path of the `AI.md` of each `@putnami/*` package the project depends on, with token estimates; each package ships its guides beside it, under `doc/`; the Go framework modules ship an `AI.md` at their root, in the Go module cache. https://putnami.dev/llms.txt indexes the docs, each page as Markdown.
 - Before a common task (an endpoint, a table, a page, a migration, a client), read `.agents/skills/build/references/recipes.md`: each recipe names its primitives and shows its code.
 - Skills and agents that an extension's agent content installs under `.agents/`, `.claude/` and `.codex/` are managed by Putnami. To customize one, copy it under another name; edited managed files are preserved and reported, never overwritten.
 - Read `.agents/constraints.md` when it exists.

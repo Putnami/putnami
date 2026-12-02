@@ -78,7 +78,8 @@ var providerFlags = []string{"--where", "--providers", "--cache-trust"}
 
 // TestHelpOutsideAWorkspaceListsNoExtension pins the nil scope: outside a
 // workspace no extension is loaded, so help lists no job command, no alias
-// and no provider-bound flag, and says how to add an extension.
+// and no provider-bound flag, names putnami init and says how to add an
+// extension.
 func TestHelpOutsideAWorkspaceListsNoExtension(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "workspace-scoped-help", "help-outside-a-workspace-says-no-extension-is-loaded")
@@ -101,7 +102,7 @@ func TestHelpOutsideAWorkspaceListsNoExtension(t *testing.T) {
 		t.Error("help must always list --credential-fd")
 	}
 	text := oneLine(noJobCommandHelp(nil))
-	for _, want := range []string{"No extension is loaded.", "putnami.workspace.json", "putnami extensions install"} {
+	for _, want := range []string{"No extension is loaded.", "Outside a workspace, run putnami init", "putnami.workspace.json", "putnami extensions install"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("help outside a workspace says %q, want it to contain %q", text, want)
 		}

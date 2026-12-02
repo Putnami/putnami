@@ -2,7 +2,20 @@
 
 This is a Putnami TypeScript HTTP server with API routes, run with Bun.
 
-- `bun install` installs it, `bun dev` serves it and restarts on a change under `src/`, `bun test` runs its tests, `bun run typecheck` type-checks it and `bun run build` type-checks it, then builds it.
-- Bun runs code with a type error, and `bun test` does not check types: run `bun run typecheck` after an edit. The `tsconfig.json` is strict, and reads such as `process.env['NAME']` need the bracket form.
-- Framework reference: `@putnami/<package>/AI.md` under `node_modules`, for each `@putnami/*` package in `package.json`: the project's own `node_modules`, or the workspace root's, where a workspace installs it. <https://putnami.dev/llms.txt> indexes the documentation, each page as Markdown.
-- Inside a Putnami workspace, `putnami serve`, `putnami test` and `putnami build` run the same steps.
+## Commands
+
+One rule picks the command: inside a Putnami workspace (a `putnami.workspace.json` in a parent directory), run `putnami` (`./putnamiw` when the workspace root has it) and never `bun install`, `bun test` or `bun run build`; outside one, run the Bun scripts. `<p>` is this project's name in `putnami projects list`.
+
+| Step | In a workspace | Outside one |
+|---|---|---|
+| Install | `putnami install` | `bun install` |
+| Add a package | `putnami deps add <package> --projects <p>` | `bun add <package>` |
+| Serve, restart on a change under `src/` | `putnami serve <p>` | `bun dev` |
+| Test | `putnami test --projects <p>` | `bun test` |
+| Type-check, then build | `putnami build --projects <p>` | `bun run build` |
+
+Bun runs code with a type error, and its test runner does not check types: type-check after an edit (`putnami build --projects <p>`, or `bun run typecheck` outside a workspace). The `tsconfig.json` is strict, and reads such as `process.env['NAME']` need the bracket form.
+
+## Reference
+
+Each `@putnami/*` package this project depends on ships an `AI.md` and guides under `doc/`, in this project's `node_modules`, or the workspace root's when the workspace hoists its packages; `putnami context pack --project <p>` prints where. The paths below are from this project: start with `node_modules/@putnami/application/AI.md`. The path for a service with Postgres, from the template to a running image: `node_modules/@putnami/database/doc/build-a-postgres-api.md`, once `@putnami/database` is added (see Commands). <https://putnami.dev/llms.txt> indexes the published documentation, each page as Markdown.

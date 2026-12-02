@@ -82,6 +82,19 @@
               "static-ids-pass-the-biome-check"
             ]
           }
+        },
+        {
+          "id": "its-agent-guidance-starts-here",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-path-its-agents-md-names-exists"
+            ]
+          }
         }
       ]
     }

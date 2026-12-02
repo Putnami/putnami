@@ -31,6 +31,10 @@
     {
       "id": "a-server-rendered-form-keeps-static-ids",
       "text": "A server-rendered page of a project rendered from typescript-web that gives its form fields static ids, for a label's htmlFor or an input's aria-describedby, passes the Biome check putnami lint runs with no warning."
+    },
+    {
+      "id": "its-agent-guidance-starts-here",
+      "text": "The AGENTS.md of a project rendered from typescript-web gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, and has a short start here: the primitives of a server-rendered page with data, one line each, each naming its local page by a path relative to the project. A path in a package the project declares exists once it is installed; a package it does not declare is named with the command that adds it. It stays under 5 KB."
     }
   ],
   "decisions": [

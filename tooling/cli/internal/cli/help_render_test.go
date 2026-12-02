@@ -198,7 +198,7 @@ func testTopLevelHelpRendersTheCatalog(t *testing.T) {
 	// flag only extension commands read.
 	want := strings.Replace(wantTopLevelHelp,
 		"  build, deploy\n  Multi-command: putnami <command>,<command> --impacted\n",
-		"  No extension is loaded. Name a language extension in\n  putnami.workspace.json, then run: putnami extensions install\n", 1)
+		"  No extension is loaded. Outside a workspace, run putnami init to create\n  one with a first project. In a workspace, name a language extension in\n  putnami.workspace.json, then run: putnami extensions install\n", 1)
 	want = strings.Replace(want, "  --plan                       Show the plan\n", "", 1)
 	assertRendered(t, "top-level help outside a workspace", renderHelp(nil), want)
 }

@@ -92,6 +92,11 @@ export default page().render(function StaticIdsPage() {
 });
 `;
 
+/** The guidance check agents-guidance.test.ts observes, by the template that declares it. */
+const GUIDANCE_CHECKS: Record<string, string> = {
+  'typescript-web': 'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
+};
+
 const proofConfig = JSON.parse(readFileSync(join(proofDir, 'putnami.json'), 'utf8')) as {
   dependencies?: string[];
   options?: { test?: { filePatterns?: string[] } };
@@ -286,6 +291,7 @@ describe('every template declares the promise this proof observes', () => {
       const expected = Object.entries(STEPS)
         .filter(([name]) => applies(template, name as keyof typeof STEPS))
         .map(([, { requirement, check }]) => `${requirement}#${check}`)
+        .concat(GUIDANCE_CHECKS[template.name] ?? [])
         .sort((left, right) => left.localeCompare(right));
       const declared = declaredChecks(template).sort((left, right) => left.localeCompare(right));
       expect({ template: template.name, checks: declared }).toEqual({ template: template.name, checks: expected });

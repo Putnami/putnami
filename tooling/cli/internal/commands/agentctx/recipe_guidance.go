@@ -14,13 +14,18 @@ const recipePlaceholder = "{{RECIPE}}"
 // serviceRecipe is the public page that builds an HTTP API with Postgres in
 // one language, from the template to a running image. The documentation
 // examples check its code blocks. A recipe a framework package ships also has
-// a local path: an agent reads it in node_modules, where it cannot fetch the
-// page.
+// a local copy: an agent reads it in the node_modules of a project that
+// depends on the package, where it cannot fetch the page. The guidance names
+// that copy by its path inside the package, never from the workspace root: a
+// workspace installs a project's packages under the project, and a package
+// the project does not depend on yet is installed nowhere.
 type serviceRecipe struct {
 	extension string
 	language  string
 	url       string
-	// local is the workspace-relative path of the copy a package ships, or "".
+	// pkg is the framework package that ships a copy of the recipe, or "".
+	pkg string
+	// local is the path of that copy inside the package.
 	local string
 }
 
@@ -30,7 +35,8 @@ var serviceRecipes = []serviceRecipe{
 	{
 		extension: "@putnami/typescript", language: "TypeScript",
 		url:   "https://putnami.dev/docs/how-to/build-a-postgres-api-in-typescript",
-		local: "node_modules/@putnami/database/doc/build-a-postgres-api.md",
+		pkg:   "@putnami/database",
+		local: "doc/build-a-postgres-api.md",
 	},
 }
 
@@ -86,11 +92,14 @@ func optsIntoRecipeIndex(wsRoot string, cfg *wsproto.Config) bool {
 
 // referenceLine names where the framework reference of each loaded language
 // lives and the Markdown index of the documentation site, or nothing for a
-// workspace that loads neither language.
+// workspace that loads neither language. For TypeScript it leads with the
+// command that prints each AI.md by its workspace-relative path: a workspace
+// installs a project's packages under that project, so no path from the
+// workspace root is right in every workspace.
 func referenceLine(loaded map[string]bool) string {
 	var parts []string
 	if loaded["@putnami/typescript"] {
-		parts = append(parts, "`node_modules/@putnami/<package>/AI.md` for each `@putnami/*` package (`putnami context pack --project <p>` lists a project's, with token estimates)")
+		parts = append(parts, "a project's own `AGENTS.md` first, when it has one, then `putnami context pack --project <p>`, which prints the path of the `AI.md` of each `@putnami/*` package the project depends on, with token estimates; each package ships its guides beside it, under `doc/`")
 	}
 	if loaded["@putnami/go"] {
 		parts = append(parts, "the Go framework modules ship an `AI.md` at their root, in the Go module cache")
@@ -117,8 +126,8 @@ func recipeLine(loaded map[string]bool) string {
 		if !loaded[recipe.extension] {
 			continue
 		}
-		if recipe.local != "" {
-			links = append(links, "`"+recipe.local+"` ("+recipe.language+", published at "+recipe.url+")")
+		if recipe.pkg != "" {
+			links = append(links, "`"+recipe.local+"` of `"+recipe.pkg+"` ("+recipe.language+", published at "+recipe.url+"), under the `node_modules` of a project that depends on it, which `putnami deps add "+recipe.pkg+" --projects <p>` makes")
 			continue
 		}
 		links = append(links, recipe.url+" ("+recipe.language+")")

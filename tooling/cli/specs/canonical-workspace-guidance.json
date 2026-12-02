@@ -34,11 +34,11 @@
     },
     {
       "id": "generated-service-recipe",
-      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; for TypeScript it names first the local copy @putnami/database ships under node_modules, which an agent reads without fetching the page; a workspace that loads neither renders no such line."
+      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension links the public recipe that takes that language from a template to a running image of an HTTP API with Postgres; for TypeScript it names first the copy @putnami/database ships, by its path in the package and the putnami deps add command that installs it, never by a path from the workspace root; a workspace that loads neither renders no such line."
     },
     {
       "id": "generated-framework-reference",
-      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension names where that language's framework reference lives, the AI.md each framework package ships, the context pack listing of a project's references for TypeScript, and the Markdown index of the documentation site, then the rendered recipe index when the workspace opts into the agent content that carries it; a workspace that loads neither renders no such line."
+      "text": "The generated guidance of a workspace that loads the Go or TypeScript extension names where that language's framework reference lives: for TypeScript the project's own AGENTS.md, then the context pack listing of each AI.md a project depends on by its workspace-relative path, never a path from the workspace root; the Markdown index of the site; then the rendered recipe index when the workspace opts into it. A workspace that loads neither renders no such line."
     },
     {
       "id": "recipes-carry-inline-code",
