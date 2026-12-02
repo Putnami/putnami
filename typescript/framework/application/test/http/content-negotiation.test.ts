@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { negotiateResponse, negotiateType, parseAccept } from '../../src/http/content-negotiation';
+import { NotAcceptableException } from '@putnami/runtime';
+import { chosenTypesKept, negotiateResponse, negotiateType, parseAccept } from '../../src/http/content-negotiation';
 import { HttpResponse } from '../../src/http/http-response';
 
 describe('content negotiation', () => {
@@ -202,6 +203,45 @@ describe('content negotiation', () => {
       const data = { name: 'John' };
       const response = negotiateResponse(data, 'text/html;q=0.5, application/json;q=0.9');
       expect(response.getHeader('Content-Type')).toBe('application/json');
+    });
+  });
+
+  describe('the type an Accept value chooses, kept per value', () => {
+    const browserPage = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8';
+
+    it('answers the same type on each request with the same Accept value', () => {
+      for (const [accept, type] of [
+        ['application/json, text/plain, */*', 'application/json'],
+        [browserPage, 'text/html'],
+        ['application/yaml;q=0.9, application/xml', 'application/xml'],
+      ] as const) {
+        for (let i = 0; i < 3; i++) {
+          expect(negotiateResponse({ name: 'John' }, accept).getHeader('Content-Type')).toContain(type);
+        }
+      }
+    });
+
+    it('refuses an unsupported Accept value on each request', () => {
+      for (let i = 0; i < 3; i++) {
+        expect(() => negotiateResponse({ name: 'John' }, 'image/png, image/webp')).toThrow(NotAcceptableException);
+      }
+    });
+
+    it('keeps at most 64 values when clients send many distinct ones, and still answers each', () => {
+      for (let i = 0; i < 1000; i++) {
+        const accept = `application/x-${i};q=0.5, application/yaml`;
+        expect(negotiateResponse({ i }, accept).getHeader('Content-Type')).toContain('application/yaml');
+        expect(chosenTypesKept()).toBeLessThanOrEqual(64);
+      }
+    });
+
+    it('keeps no value longer than 256 characters, and still answers it', () => {
+      for (let i = 0; i < 70; i++) negotiateResponse({}, `application/x-${i}, */*`);
+      const kept = chosenTypesKept();
+      const long = `${'application/x-long;q=0.1, '.repeat(12)}text/yaml`;
+      expect(long.length).toBeGreaterThan(256);
+      expect(negotiateResponse({}, long).getHeader('Content-Type')).toContain('text/yaml');
+      expect(chosenTypesKept()).toBe(kept);
     });
   });
 });

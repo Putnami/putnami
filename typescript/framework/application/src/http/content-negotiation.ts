@@ -102,11 +102,9 @@ export function negotiateResponse(data: unknown, acceptHeader: string | null): H
     return serializeJson(data);
   }
 
-  const accepted = parseAccept(acceptHeader);
+  const chosen = chosenType(acceptHeader);
 
-  const chosen = negotiateType(accepted, OFFERED_TYPES as unknown as string[]);
-
-  if (!chosen) {
+  if (chosen === null) {
     throw new NotAcceptableException(
       `None of the requested types are supported. Supported: ${OFFERED_TYPES.join(', ')}`,
     );
@@ -126,6 +124,36 @@ export function negotiateResponse(data: unknown, acceptHeader: string | null): H
     default:
       return serializeJson(data);
   }
+}
+
+/**
+ * The offered type an Accept header chooses, by header value, `null` for none:
+ * clients send a handful of distinct values, and a browser's Accept costs more
+ * than a microsecond to parse and match.
+ */
+const chosenTypes = new Map<string, string | null>();
+/** The cache is cleared when full: a flood of distinct values keeps it bounded, and a hit stays one lookup. */
+const CHOSEN_TYPES_SIZE = 64;
+/** A longer header is negotiated each time rather than kept. */
+const CHOSEN_TYPES_MAX_HEADER = 256;
+
+function chosenType(acceptHeader: string): string | null {
+  const cached = chosenTypes.get(acceptHeader);
+  if (cached !== undefined) return cached;
+  const chosen = negotiateType(parseAccept(acceptHeader), OFFERED_TYPES as unknown as string[]) ?? null;
+  if (acceptHeader.length <= CHOSEN_TYPES_MAX_HEADER) {
+    if (chosenTypes.size >= CHOSEN_TYPES_SIZE) chosenTypes.clear();
+    chosenTypes.set(acceptHeader, chosen);
+  }
+  return chosen;
+}
+
+/**
+ * The number of Accept values whose chosen type is kept, at most 64.
+ * @internal
+ */
+export function chosenTypesKept(): number {
+  return chosenTypes.size;
 }
 
 function serializeJson(data: unknown): HttpResponse {

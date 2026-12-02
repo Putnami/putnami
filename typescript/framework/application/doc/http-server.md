@@ -345,7 +345,7 @@ A raw route that returns `undefined` has not answered: the next route that match
 
 An object answer takes the format the request's `Accept` header asks for: JSON for `application/json`, `*/*` or no header, YAML for `application/yaml`, `text/yaml` or `text/plain`, and HTML or XML on request. A route answers only the media types it declares.
 
-`http({ contentNegotiation: false })` reads no `Accept` header: every object answer is JSON, and every route answers whatever the client accepts. Use it for a JSON-only API. With negotiation on, each object answer reads the request's headers, and Bun builds them on that first read.
+`http({ contentNegotiation: false })` reads no `Accept` header: every object answer is JSON, and every route answers whatever the client accepts. Use it for a JSON-only API. With negotiation on, each object answer reads the request's headers, and Bun builds them on that first read. The format an `Accept` value chooses is kept for the next request with the same value, for up to 64 distinct values.
 
 ```typescript
 http({ contentNegotiation: false });
