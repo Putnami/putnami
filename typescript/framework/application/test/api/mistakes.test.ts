@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatMistake, mistakeOf } from '@putnami/runtime';
@@ -72,9 +72,19 @@ describe('an invalid native schema field', () => {
     },
   );
 
-  it('names the file and line that declared the endpoint', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'putnami-schema-site-'));
-    tempDirs.push(root);
+  it.each([
+    ['as its path', false],
+    ['through a symbolic link', true],
+  ])('names the file and line that declared the endpoint of a project reached %s', async (_reached, linked) => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-schema-site-')));
+    tempDirs.push(base);
+    const real = join(base, 'real');
+    mkdirSync(real);
+    // Bun names the imported file by its real path while the root keeps the
+    // link, as on macOS, where the temporary directory lies under `/var`, a
+    // link to `/private/var`.
+    const root = linked ? join(base, 'link') : real;
+    if (linked) symlinkSync(real, root, 'dir');
     process.env['PUTNAMI_PROJECT_ROOT'] = root;
     const routeModule = join(import.meta.dir, '../../src/api/route/index.ts');
     mkdirSync(join(root, 'src', 'api', 'users'), { recursive: true });

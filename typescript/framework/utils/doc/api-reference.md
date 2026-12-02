@@ -1110,8 +1110,11 @@ Finds the first caller from outside @putnami packages.
 
 **Type:**
 ```typescript
-function getExternalCaller(): StackElement | undefined
+function getExternalCaller(projectRoot?: string): StackElement | undefined
 ```
+
+**Parameters:**
+- `projectRoot` - Optional root that makes the returned `filePath` relative; a caller outside it yields `undefined`. A root or a file reached through a symbolic link is compared by its real path.
 
 **Returns:** The first stack element from external code, or undefined if not found
 

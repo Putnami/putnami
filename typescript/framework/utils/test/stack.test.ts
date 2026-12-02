@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getCallerInfo, getExternalCaller, parseStackTrace, type StackElement } from '../src';
 import { isPutnamiInternalPath } from '../src/server/stack.utils';
 
@@ -86,6 +89,34 @@ describe('stack.utils', () => {
         expect(getExternalCaller('/workspace/app')).toBeUndefined();
       } finally {
         stackError.prepareStackTrace = previous;
+      }
+    });
+
+    it('finds the file of a project whose root or file goes through a symbolic link', () => {
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-stack-link-')));
+      try {
+        const real = join(base, 'real');
+        mkdirSync(join(real, 'src'), { recursive: true });
+        writeFileSync(join(real, 'src', 'feature.ts'), 'export {};\n');
+        const link = join(base, 'link');
+        symlinkSync(real, link, 'dir');
+
+        // Bun names an imported file by its real path; the root keeps the link.
+        const realFrame = `Error\n    at declareFeature (${join(real, 'src', 'feature.ts')}:12:4)`;
+        expect(withStack(realFrame, () => getExternalCaller(link))).toMatchObject({
+          filePath: 'src/feature.ts',
+          lineNumber: 12,
+        });
+        // A frame that keeps the link, under a root given by its real path.
+        const linkFrame = `Error\n    at declareFeature (${join(link, 'src', 'feature.ts')}:12:4)`;
+        expect(withStack(linkFrame, () => getExternalCaller(real))).toMatchObject({ filePath: 'src/feature.ts' });
+
+        // A file outside the real root stays outside.
+        writeFileSync(join(base, 'outside.ts'), 'export {};\n');
+        const outside = `Error\n    at declareFeature (${join(base, 'outside.ts')}:1:1)`;
+        expect(withStack(outside, () => getExternalCaller(link))).toBeUndefined();
+      } finally {
+        rmSync(base, { recursive: true, force: true });
       }
     });
 

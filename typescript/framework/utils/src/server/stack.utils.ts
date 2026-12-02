@@ -7,6 +7,7 @@
  * @module @putnami/utils
  */
 
+import { realpathSync } from 'node:fs';
 import { isAbsolute, relative } from 'node:path';
 
 /**
@@ -53,7 +54,8 @@ export function getCallerInfo(depth = 0): StackElement | undefined {
  * where function inlining changes stack trace depth.
  *
  * @param projectRoot - Optional root used to make the returned path relative;
- *   callers outside this root are ignored
+ *   callers outside this root are ignored. A root or a file reached through a
+ *   symbolic link is compared by its real path.
  * @returns The first stack element from external code, or undefined if not found
  *
  * @example
@@ -83,11 +85,13 @@ export function getExternalCaller(projectRoot?: string): StackElement | undefine
         if (file === '..' || file.startsWith('../')) return undefined;
         return { ...frame, filePath: file };
       }
-      const projectRelative = relative(projectRoot, frame.filePath).replaceAll('\\', '/');
-      if (projectRelative === '..' || projectRelative.startsWith('../') || isAbsolute(projectRelative)) {
-        return undefined;
-      }
-      return { ...frame, filePath: projectRelative };
+      // A root reached through a symbolic link names the file by another path
+      // than the stack frame: Bun names an imported file by its real path,
+      // and on macOS `/var` links to `/private/var`. Compare the real paths
+      // when the paths as given do not match.
+      const projectRelative =
+        insideRoot(projectRoot, frame.filePath) ?? insideRoot(realPath(projectRoot), realPath(frame.filePath));
+      return projectRelative === undefined ? undefined : { ...frame, filePath: projectRelative };
     }
     return undefined;
   } catch {
@@ -95,6 +99,24 @@ export function getExternalCaller(projectRoot?: string): StackElement | undefine
     // across JS engines and instrumentation; failure must never break the API
     // declaration or client-construction path it annotates.
     return undefined;
+  }
+}
+
+/** The path of `file` relative to `root`, with `/` separators, or undefined when it lies outside. */
+function insideRoot(root: string, file: string): string | undefined {
+  const projectRelative = relative(root, file).replaceAll('\\', '/');
+  if (projectRelative === '..' || projectRelative.startsWith('../') || isAbsolute(projectRelative)) {
+    return undefined;
+  }
+  return projectRelative;
+}
+
+/** The real path of `path`, or `path` itself when it cannot be resolved. */
+function realPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
   }
 }
 

@@ -108,14 +108,21 @@ function routeHook(fragment: string, path: string): string {
 }
 
 describe('putnami-generate', () => {
+  let base: string;
   let root: string;
 
+  // The suite reaches its root through a symbolic link, as on macOS, where the
+  // temporary directory lies under `/var`, a link to `/private/var`: a path
+  // the CLI is handed keeps the link, a path the OS reports is the real one.
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'putnami-generate-'));
+    base = realpathSync(mkdtempSync(join(tmpdir(), 'putnami-generate-')));
+    mkdirSync(join(base, 'real'));
+    root = join(base, 'root');
+    symlinkSync(join(base, 'real'), root, 'dir');
   });
 
   afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
   });
 
   specTest(
@@ -133,8 +140,9 @@ describe('putnami-generate', () => {
       expect(generated.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
       expect(committed).not.toContain('digest');
       expect(JSON.parse(committed).routes).toEqual(generated.routes);
-      // The project is its own workspace root.
-      expect(recorded(project, '@fake/web')['workspaceRoot']).toBe(project);
+      // The project is its own workspace root. The default project is the
+      // working directory, which the OS reports by its real path.
+      expect(recorded(project, '@fake/web')['workspaceRoot']).toBe(realpathSync(project));
     },
   );
 
@@ -158,7 +166,8 @@ describe('putnami-generate', () => {
         extension: '@fake/web',
         projectName: '@example/app',
         mode: 'serve',
-        cwd: project,
+        // A hook's own working directory is the real path the OS reports.
+        cwd: realpathSync(project),
       });
       expect(context.env).toEqual({
         PUTNAMI_PROJECT_ROOT: project,
