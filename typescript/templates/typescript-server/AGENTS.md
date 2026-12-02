@@ -12,7 +12,8 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Add a package | `putnami deps add <package> --projects <p>` | `bun add <package>` |
 | Serve, restart on a change under `src/` | `putnami serve <p>` | `bun dev` |
 | Test | `putnami test --projects <p>` | `bun test` |
-| Type-check, then build | `putnami build --projects <p>` | `bun run build` |
+| Type-check | `putnami build --projects <p>` | `bun run typecheck` |
+| Production executable, for this machine | `putnami build --projects <p> --types --compile`: `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` being this project's directory | `bun run build`: `dist/serve.bundled-<os>-<arch>` |
 
 Bun runs code with a type error, and its test runner does not check types: type-check after an edit (`putnami build --projects <p>`, or `bun run typecheck` outside a workspace). The `tsconfig.json` is strict, and reads such as `process.env['NAME']` need the bracket form.
 

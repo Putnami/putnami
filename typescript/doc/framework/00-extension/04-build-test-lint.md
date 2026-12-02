@@ -9,15 +9,21 @@ Build compiles TypeScript packages for distribution with Bun and TypeScript decl
 Default build phases:
 
 1. `generate` - pre-build hooks and generated artifacts
-2. `transpile` - JavaScript package output in `output/lib`
-3. `types` - declaration output in `output/types`
+2. `transpile` - JavaScript package output in `lib/`
+3. `types` - declaration output in `types/`
 
-`compile` is opt-in and creates standalone executable output.
+Each lands under `.putnami/out/<project path>/~build/` at the workspace root,
+where `<project path>` is the project's directory relative to the root.
+
+`compile` is opt-in and creates the production executable, for the machine that
+runs the build, at `.putnami/out/<project path>/~build/compile/<entry>-<os>-<arch>`,
+such as `serve.bundled-linux-x64`.
 
 ```bash
 putnami build .
-putnami build . --compile
+putnami build . --types --compile                   # type-check, then the executable
 putnami build . --compile --compile-target bun-linux-x64
+putnami build . --compile --compile-target all      # the four-target matrix
 ```
 
 Common options:

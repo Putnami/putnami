@@ -70,12 +70,17 @@ values with environment variables: fields declared with `Env(...)`,
 [Configuration](/docs/frameworks/typescript/configuration) and
 [Persistence](/docs/frameworks/typescript/persistence#database-configuration).
 
-To run the binary without Docker:
+To run the binary without Docker, build it for this machine and start it. A
+project `api` at `api/` writes `.putnami/out/api/~build/compile/serve.bundled-<os>-<arch>`,
+such as `serve.bundled-darwin-arm64` on an Apple silicon Mac:
 
 ```bash
 putnami build --projects api --compile
-PORT=8080 .putnami/out/api/~build/compile/serve.bundled-darwin-arm64
+NODE_ENV=production PORT=8080 .putnami/out/api/~build/compile/serve.bundled-darwin-arm64
 ```
+
+A web application serves its client files from `.gen/public` under the
+directory it starts from: start its executable from the project's directory.
 
 ## Publish channels
 

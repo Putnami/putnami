@@ -1055,6 +1055,14 @@ func TestPackageDockerBindsTheCompileTarget(t *testing.T) {
 		t.Errorf("package compile step if = %q, want %q; the docker channel is the only reason this compile "+
 			"exists, and that is what lets it build one target", got, want)
 	}
+	// The task's params do not carry the publish channels the `if` resolves: a
+	// project that declares docker in `publish` alone reaches the compile with
+	// docker unset, so the step binds it, or the compile builds the host's
+	// target and the image finds no executable for its platform.
+	if binding, ok := compileStep.With["docker"]; !ok || !binding.HasValue || binding.Value != true {
+		t.Errorf("package compile step with.docker = %+v, present=%t; want the literal true, so a project "+
+			"that declares docker in publish alone compiles the image's target", binding, ok)
+	}
 
 	compile, ok := m.Tasks["build-compile"]
 	if !ok {
@@ -1073,6 +1081,12 @@ func TestPackageDockerBindsTheCompileTarget(t *testing.T) {
 			t.Errorf("derived cache key params = %v, missing %q; a target set the key cannot see lets a "+
 				"four-target entry answer a one-target request", derived.Params, name)
 		}
+	}
+	// An unbound compile builds the host's target: the host is in the key, or
+	// an executable compiled on darwin would answer a compile on linux.
+	if !slices.Contains(derived.Runtime, "hostPlatform") {
+		t.Errorf("derived cache key runtime inputs = %v, missing \"hostPlatform\"; build --compile compiles "+
+			"for the host, so an entry from another platform must never answer it", derived.Runtime)
 	}
 
 	// The parameter must be nameable where the image is: `--platform` is a flag

@@ -19,16 +19,22 @@ var execRunFunc = exec.Run
 
 // DefaultBunTargets are the cross-compilation targets for bun build --compile.
 //
-// They are the DISTRIBUTION matrix, not a default every compile owes: a compile
-// bound to a package channel resolves the one target that channel consumes (see
-// ResolveCompileTargets). Windows support is suspended, so the matrix holds no
-// Windows target; `--compile-target bun-windows-x64` still names one.
+// They are the DISTRIBUTION matrix, which `--compile-target all` asks for, not a
+// default every compile owes: an unbound compile builds the host's target, and a
+// compile bound to a package channel resolves the one target that channel
+// consumes (see ResolveCompileTargets). Windows support is suspended, so the
+// matrix holds no Windows target; `--compile-target bun-windows-x64` still names
+// one.
 var DefaultBunTargets = []string{
 	"bun-linux-x64",
 	"bun-linux-arm64",
 	"bun-darwin-x64",
 	"bun-darwin-arm64",
 }
+
+// AllCompileTargets is the `--compile-target` value that names the
+// distribution matrix, DefaultBunTargets.
+const AllCompileTargets = "all"
 
 // DefaultDockerPlatform is the image platform assumed when none is named. It
 // mirrors the `platform` flag default of the `package` command.
@@ -58,6 +64,12 @@ type CompileTargetRequest struct {
 	Docker bool
 	// DockerPlatform is the image platform (`--platform`), empty for the default.
 	DockerPlatform string
+	// HostOS and HostArch name the machine an unbound compile builds for, in
+	// Go's spelling (runtime.GOOS, runtime.GOARCH). The task declares the
+	// `hostPlatform` runtime input, so the key carries them too: an entry
+	// compiled on darwin never answers a compile on linux.
+	HostOS   string
+	HostArch string
 }
 
 // ResolveCompileTargets resolves the bun target set from plan-time inputs.
@@ -68,9 +80,14 @@ type CompileTargetRequest struct {
 // findBinaryForPlatform uses to pick the binary back out, so the file the
 // packager looks for is by construction the file the compile wrote.
 //
-// Everything else keeps the full matrix: `build --compile` is not bound to a
-// channel and its output is a distribution artifact set.
+// `build --compile` is bound to no channel: it builds the executable the
+// machine runs, as `putnami-build` of @putnami/application does, so a local
+// production build writes one file a start script names. `--compile-target
+// all` asks for the four-target distribution matrix.
 func ResolveCompileTargets(req CompileTargetRequest) ([]string, error) {
+	if req.CompileTarget == AllCompileTargets {
+		return append([]string(nil), DefaultBunTargets...), nil
+	}
 	if req.CompileTarget != "" {
 		return []string{req.CompileTarget}, nil
 	}
@@ -81,7 +98,27 @@ func ResolveCompileTargets(req CompileTargetRequest) ([]string, error) {
 		}
 		return []string{target}, nil
 	}
-	return append([]string(nil), DefaultBunTargets...), nil
+	target, err := HostCompileTarget(req.HostOS, req.HostArch)
+	if err != nil {
+		return nil, err
+	}
+	return []string{target}, nil
+}
+
+// HostCompileTarget maps a Go platform ("linux", "amd64") to the bun compile
+// target of an executable that machine runs ("bun-linux-x64"), the target
+// hostCompileTarget of @putnami/application names for the same machine. A
+// musl host, such as Alpine, needs the -musl target named explicitly.
+func HostCompileTarget(goos, goarch string) (string, error) {
+	if goos == "" || goarch == "" {
+		return "", fmt.Errorf("the host platform is unknown (os %q, arch %q): name one with --compile-target", goos, goarch)
+	}
+	switch goarch {
+	case "amd64", "arm64":
+	default:
+		return "", fmt.Errorf("bun compiles no executable for the host architecture %q: name a target with --compile-target, such as bun-linux-x64", goarch)
+	}
+	return "bun-" + goos + "-" + bunArch(goarch), nil
 }
 
 // ImageCompileTarget maps a Docker platform ("linux/amd64") to the bun compile

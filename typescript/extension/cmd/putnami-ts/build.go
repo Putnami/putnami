@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	goruntime "runtime"
 
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -313,20 +314,25 @@ func compileProject(ctx *pctx.Context, bunBin, projectPath, compileOutput, entry
 // `package --docker` schedules its compile step for one reason — the image —
 // and an image carries one executable, so the compile is bound to the image's
 // `--platform` and the other three targets are never built. `build --compile`
-// is bound to no channel and keeps the full matrix.
+// is bound to no channel and builds the host's target, which the task's
+// `hostPlatform` runtime input keys; `--compile-target all` asks for the
+// distribution matrix.
 //
-// The docker intent is read as a PARAMETER (`--docker`, or the project's
-// `options.package.docker`) rather than from the project's publish declaration,
-// because the parameter is what the task's cache key can see and what a batched
-// invocation shares across its projects. The pipeline's own `if: params.docker`
-// gate resolves declared publish channels too, so a project that declares the
-// channel without the option still packages an image — it just keeps the full
-// target set, which is the safe direction: extra targets, never a missing one.
+// The docker intent is read as a PARAMETER rather than from the project's
+// publish declaration, because the parameter is what the task's cache key can
+// see and what a batched invocation shares across its projects. The `package`
+// pipeline binds it on its compile step (`with: {"docker": {"value": true}}`):
+// the step's `if: params.docker` gate resolves declared publish channels too,
+// and the task's own params do not, so a project that declares the channel
+// without `--docker` or `options.package.docker` would otherwise fall through
+// to the host's target and miss the image's.
 func compileTargets(ctx *pctx.Context) ([]string, error) {
 	return build.ResolveCompileTargets(build.CompileTargetRequest{
 		CompileTarget:  ctx.Params.String("compile-target", "compileTarget"),
 		Docker:         ctx.Params.Bool("docker", false),
 		DockerPlatform: ctx.Params.String("platform"),
+		HostOS:         goruntime.GOOS,
+		HostArch:       goruntime.GOARCH,
 	})
 }
 

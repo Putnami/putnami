@@ -8,6 +8,7 @@ import (
 	stdexec "os/exec"
 	"path/filepath"
 	"reflect"
+	goruntime "runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -2707,7 +2708,7 @@ func TestRunBuild_CompileSuccess(t *testing.T) {
 	// "OK" alone cannot tell the compiled branch from the skipped one — both
 	// return OK. The metric and the artifacts on disk only exist if RunCompile
 	// actually ran.
-	assertCompiledExecutables(t, events, len(build.DefaultBunTargets))
+	assertCompiledExecutables(t, events, 1)
 	assertCompileArtifacts(t, ctx.OutputPath, "main")
 	if findEvent(events, func(e map[string]any) bool {
 		return e["type"] == "log" && strings.Contains(str(e["message"]), "No compile entrypoint found")
@@ -2884,15 +2885,17 @@ func assertCompiledExecutables(t *testing.T, events []map[string]any, want int) 
 	}
 }
 
-// assertCompileArtifacts pins the tree effect: one executable per default bun
-// target, under the output path's compile directory.
+// assertCompileArtifacts pins the tree effect: the executable of the host's
+// bun target, under the output path's compile directory.
 func assertCompileArtifacts(t *testing.T, outputPath, entrypointBase string) {
 	t.Helper()
-	for _, target := range build.DefaultBunTargets {
-		artifact := filepath.Join(outputPath, "compile", entrypointBase+build.TargetSuffix(target))
-		if _, err := os.Stat(artifact); err != nil {
-			t.Errorf("compiled artifact %s is missing: %v", artifact, err)
-		}
+	host, err := build.HostCompileTarget(goruntime.GOOS, goruntime.GOARCH)
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact := filepath.Join(outputPath, "compile", entrypointBase+build.TargetSuffix(host))
+	if _, err := os.Stat(artifact); err != nil {
+		t.Errorf("compiled artifact %s is missing: %v", artifact, err)
 	}
 }
 
@@ -2931,7 +2934,7 @@ func TestRunBuildCompile_Success(t *testing.T) {
 		}
 	})
 
-	assertCompiledExecutables(t, events, len(build.DefaultBunTargets))
+	assertCompiledExecutables(t, events, 1)
 	assertCompileArtifacts(t, ctx.OutputPath, "main")
 }
 

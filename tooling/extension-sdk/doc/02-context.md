@@ -28,9 +28,9 @@ func myJob(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[s
     fmt.Println(ctx.Extension.Root) // "/home/user/my-project/.putnami/bin/extensions/@putnami/go"
     fmt.Println(ctx.Job.Name)       // "build"
 
-    // Output paths
-    fmt.Println(ctx.OutputPath) // ".putnami/projects/.../build/latest/output"
-    fmt.Println(ctx.CacheRoot)  // ".putnami/projects/.../build/latest"
+    // Output paths, absolute
+    fmt.Println(ctx.OutputPath) // "/home/user/my-project/.putnami/out/typescript/framework/my-lib/~build"
+    fmt.Println(ctx.CacheRoot)  // "/home/user/my-project/.putnami/cache"
 
     return "OK", nil, nil
 }
@@ -437,8 +437,8 @@ Reads and parses a Putnami context JSON file.
 | Field | Type | Description |
 |-------|------|-------------|
 | `WorkspaceRoot` | `string` | Absolute path to the workspace root |
-| `OutputPath` | `string` | Path for job output files |
-| `CacheRoot` | `string` | Path for job cache |
+| `OutputPath` | `string` | The command output directory, `<workspace root>/.putnami/out/<project path>/~<command>`, which every step of one command shares |
+| `CacheRoot` | `string` | The workspace's scratch directory, `<workspace root>/.putnami/cache`, never the content-addressed store |
 | `Workspace` | `Workspace` | Workspace metadata |
 | `Project` | `Project` | Project metadata |
 | `Selection` | `*Selection` | The invocation's resolved project selection (nil if the orchestrator resolved none) |

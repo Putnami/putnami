@@ -92,9 +92,15 @@ export default page().render(function StaticIdsPage() {
 });
 `;
 
-/** The guidance check agents-guidance.test.ts observes, by the template that declares it. */
-const GUIDANCE_CHECKS: Record<string, string> = {
-  'typescript-web': 'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
+/**
+ * The guidance checks agents-guidance.test.ts and production-executable.test.ts
+ * observe, by the template that declares them.
+ */
+const GUIDANCE_CHECKS: Record<string, string[]> = {
+  'typescript-web': [
+    'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
+    'its-production-executable-starts-where-its-agent-guidance-says#the-documented-executable-serves-its-home-page',
+  ],
 };
 
 const proofConfig = JSON.parse(readFileSync(join(proofDir, 'putnami.json'), 'utf8')) as {

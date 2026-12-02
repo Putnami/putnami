@@ -95,6 +95,19 @@
               "every-path-its-agents-md-names-exists"
             ]
           }
+        },
+        {
+          "id": "its-production-executable-starts-where-its-agent-guidance-says",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-documented-executable-serves-its-home-page"
+            ]
+          }
         }
       ]
     }

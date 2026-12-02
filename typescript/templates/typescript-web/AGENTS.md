@@ -12,7 +12,8 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Add a package | `putnami deps add <package> --projects <p>` | `bun add <package>` |
 | Serve, restart on a change under `src/` | `putnami serve <p>` | `bun dev` |
 | Test | `putnami test --projects <p>` | `bun test` |
-| Type-check, then build | `putnami build --projects <p>` | `bun run build` |
+| Type-check | `putnami build --projects <p>` | `bun run typecheck` |
+| Production executable | `putnami build --projects <p> --types --compile` | `bun run build` |
 
 Bun runs code with a type error, and its test runner does not check types: type-check after an edit (`putnami build --projects <p>`, or `bun run typecheck` outside a workspace). The `tsconfig.json` is strict, and reads such as `process.env['NAME']` need the bracket form.
 
@@ -27,6 +28,6 @@ Each `@putnami/*` package this project depends on ships an `AI.md` and guides un
 - **Repository and migration**: add `@putnami/database` (see Commands); `Table('name', { ... })` declares a table, a `Repository` reads and writes it, and an inline SQL migration creates it. `node_modules/@putnami/database/AI.md`, then its `doc/entities.md`, `doc/repository.md` and `doc/migrations.md`.
 - **Test database**: `provision()` of `@putnami/database` gives the tests an isolated, migrated database. `node_modules/@putnami/database/doc/test-database.md`
 - **Tests**: `createTestApp()` of `@putnami/application/testing` serves the app in a test; `test/` has an example. `node_modules/@putnami/application/doc/testing.md`
-- **Build and start**: `putnami serve <p>` starts it in development; `putnami build --projects <p>` (`bun run build` outside a workspace) writes the production executable that `node_modules/@putnami/application/doc/build.md` describes.
+- **Build and start**: `putnami serve <p>` starts it in development. The production executable command (see Commands) compiles for this machine into `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` being this project's directory from the root (`dist/serve.bundled-<os>-<arch>` outside a workspace). Start it from this directory, which holds the client files it serves: `NODE_ENV=production PORT=8080 <root>/.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>`, such as `serve.bundled-linux-x64`. `node_modules/@putnami/application/doc/build.md`
 
 The whole path for a service with Postgres, from the template to a running image: `node_modules/@putnami/database/doc/build-a-postgres-api.md`. <https://putnami.dev/llms.txt> indexes the published documentation, each page as Markdown.

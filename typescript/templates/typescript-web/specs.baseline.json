@@ -7,6 +7,7 @@
     "typescript/web-template#a-rendered-project-type-checks",
     "typescript/web-template#a-server-rendered-form-keeps-static-ids",
     "typescript/web-template#its-agent-guidance-starts-here",
+    "typescript/web-template#its-production-executable-starts-where-its-agent-guidance-says",
     "typescript/web-template#the-examples-leave-with-the-ui-kit"
   ]
 }

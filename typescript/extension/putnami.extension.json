@@ -162,7 +162,7 @@
         },
         "compile-target": {
           "type": "string",
-          "description": "Bun executable compile target"
+          "description": "Bun executable compile target, such as bun-linux-x64 (default: the host's), or all for the four-target distribution matrix"
         },
         "bundle": {
           "type": "string",
@@ -1003,7 +1003,12 @@
             "^tsc",
             "^tsc-auto"
           ],
-          "if": "params.docker && !params.image"
+          "if": "params.docker && !params.image",
+          "with": {
+            "docker": {
+              "value": true
+            }
+          }
         },
         {
           "id": "npm",
@@ -1855,7 +1860,7 @@
       }
     },
     "build-compile": {
-      "description": "Compile the project's entrypoint into standalone bun executables. The target set is scoped by PACKAGE CHANNEL: under `package --docker` the compile is bound to the image's `platform` and produces that one bun target, because an image carries one executable and the other three were compiled and discarded; `--compile-target` still names one target and wins; every other invocation keeps the full four-target distribution matrix. Both deciding inputs (`docker`, `platform`) are declared `from: \"params\"`, so the resolved set is a plan-time cache-key participant and a four-target entry can never answer a one-target request. The docker intent is read as a parameter rather than from the project's `publish` declaration because a parameter is what the key can see and what a batched invocation shares across its members; a project that declares the channel without `options.package.docker` still packages an image and simply keeps the full set — extra targets, never a missing one. The project's conf/.env.yaml and conf/.env.production.yaml are config inputs too: package-docker, which keys on no hidden file of the project, takes the image port from them and folds this key.",
+      "description": "Compile the project's entrypoint into standalone bun executables. The target set is scoped by PACKAGE CHANNEL: under `package --docker` the compile is bound to the image's `platform` and produces that one bun target, because an image carries one executable and the other three were compiled and discarded; `--compile-target` still names one target and wins, and `--compile-target all` names the four-target distribution matrix; every other invocation, `build --compile` among them, compiles the host's target, the executable the machine runs, at <command-output>/compile/<entry>-<os>-<arch>. The deciding inputs (`compile-target`, `docker`, `platform`) are declared `from: \"params\"` and the host is the `hostPlatform` runtime input, so the resolved set is a cache-key participant: a four-target entry never answers a one-target request, and an entry compiled for darwin never answers a compile on linux. The docker intent is read as a parameter rather than from the project's `publish` declaration because a parameter is what the key can see and what a batched invocation shares across its members; the `package` pipeline binds `docker: true` on its compile step, whose `if` resolves declared publish channels, so a project that declares the channel without `options.package.docker` compiles the image's target too. The host keys every compile, the image's and an explicit target's included, which costs their sharing between platforms and serves no entry on the wrong one. The project's conf/.env.yaml and conf/.env.production.yaml are config inputs too: package-docker, which keys on no hidden file of the project, takes the image port from them and folds this key.",
       "kind": "command",
       "command": "{extensionRuntime}",
       "args": [
@@ -1901,6 +1906,9 @@
         },
         "platform": {
           "from": "params"
+        },
+        "hostPlatform": {
+          "from": "runtime"
         },
         "workspaceConfig": {
           "from": "workspace",

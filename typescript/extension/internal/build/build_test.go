@@ -1974,9 +1974,9 @@ func TestComputeContentHash_FileOrderIndependent(t *testing.T) {
 // ---- ResolveCompileTargets (package-channel scoping) ----
 
 // TestResolveCompileTargets pins that a compile bound to the docker channel
-// builds ONE bun target — the image's — while an unbound compile keeps the
-// distribution matrix. An image carries one executable; the other three were
-// compiled and thrown away.
+// builds ONE bun target — the image's —, an unbound compile builds the host's,
+// and `--compile-target all` the distribution matrix. An image carries one
+// executable, and a local production build starts one.
 func TestResolveCompileTargets(t *testing.T) {
 	tests := []struct {
 		name string
@@ -1984,8 +1984,23 @@ func TestResolveCompileTargets(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "unbound compile keeps the distribution matrix",
-			req:  CompileTargetRequest{},
+			name: "unbound compile builds the host target",
+			req:  CompileTargetRequest{HostOS: "linux", HostArch: "amd64"},
+			want: []string{"bun-linux-x64"},
+		},
+		{
+			name: "the host target follows the machine",
+			req:  CompileTargetRequest{HostOS: "darwin", HostArch: "arm64"},
+			want: []string{"bun-darwin-arm64"},
+		},
+		{
+			name: "all names the distribution matrix",
+			req:  CompileTargetRequest{CompileTarget: "all", HostOS: "linux", HostArch: "amd64"},
+			want: DefaultBunTargets,
+		},
+		{
+			name: "all wins over the image",
+			req:  CompileTargetRequest{CompileTarget: "all", Docker: true},
 			want: DefaultBunTargets,
 		},
 		{
@@ -2010,8 +2025,8 @@ func TestResolveCompileTargets(t *testing.T) {
 		},
 		{
 			name: "an image platform without the docker intent changes nothing",
-			req:  CompileTargetRequest{DockerPlatform: "linux/arm64"},
-			want: DefaultBunTargets,
+			req:  CompileTargetRequest{DockerPlatform: "linux/arm64", HostOS: "darwin", HostArch: "amd64"},
+			want: []string{"bun-darwin-x64"},
 		},
 	}
 
@@ -2030,13 +2045,21 @@ func TestResolveCompileTargets(t *testing.T) {
 	// The default matrix must not be handed out by reference: a caller that
 	// appended to it would rewrite the matrix for every later compile in the
 	// process.
-	unbound, err := ResolveCompileTargets(CompileTargetRequest{})
+	unbound, err := ResolveCompileTargets(CompileTargetRequest{CompileTarget: AllCompileTargets})
 	if err != nil {
 		t.Fatal(err)
 	}
 	unbound[0] = "mutated"
 	if DefaultBunTargets[0] == "mutated" {
 		t.Fatal("ResolveCompileTargets returned the DefaultBunTargets backing array")
+	}
+
+	if _, err := ResolveCompileTargets(CompileTargetRequest{HostOS: "linux", HostArch: "386"}); err == nil {
+		t.Error("an unbound compile on a host bun cannot target resolved silently; it must name --compile-target")
+	}
+
+	if _, err := ResolveCompileTargets(CompileTargetRequest{}); err == nil {
+		t.Error("an unbound compile with no known host resolved silently; it must name --compile-target")
 	}
 
 	if _, err := ResolveCompileTargets(CompileTargetRequest{Docker: true, DockerPlatform: "linux"}); err == nil {

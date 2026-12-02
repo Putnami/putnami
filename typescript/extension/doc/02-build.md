@@ -9,7 +9,7 @@ The build command compiles TypeScript projects through a 5-phase pipeline: **gen
   library whose build script runs `tsc` alone with that `tsc` (see
   [A library built with tsc](#a-library-built-with-tsc))
 - Produces TypeScript declaration files (`.d.ts`) using `tsc`
-- Optionally compiles to standalone executables for cross-platform deployment
+- Optionally compiles the production executable, for this machine or for other platforms
 - Caches each phase independently with content-hash-based cache keys
 - Batches each producer phase across projects that are ready at the same time, so one `putnami-ts` process handles several projects and amortizes extension startup; every project keeps its own cache entry, outputs, and terminal row
 
@@ -22,13 +22,17 @@ The build command compiles TypeScript projects through a 5-phase pipeline: **gen
 putnami build .
 ```
 
-This runs the three default phases and writes output to `.putnami/projects/<project>/@putnami-typescript/build/latest/output/`.
+This runs the three default phases and writes their output under `.putnami/out/<project path>/~build/` at the workspace root, where `<project path>` is the project's directory relative to the root (see [Output Layout](#output-layout)).
 
 ### Common Patterns
 
 ```bash
-# Build with compiled binary (all 4 phases)
+# Build the production executable for this machine (generate + compile):
+# .putnami/out/<project path>/~build/compile/serve.bundled-<os>-<arch>
 putnami build . --compile
+
+# Type-check, then the production executable
+putnami build . --types --compile
 
 # Fast local build (skip type declarations)
 putnami build . --fast
@@ -52,8 +56,11 @@ putnami build . --types                  # Types only
 putnami build . --compile                # Compile only
 putnami build . --transpile --types      # Transpile + types (no generate)
 
-# Cross-compile for a single platform
+# Cross-compile for another platform
 putnami build . --compile --compile-target bun-linux-x64
+
+# Compile the four-target distribution matrix
+putnami build . --compile --compile-target all
 
 # Clear generated files before building
 putnami build . --clear
@@ -453,7 +460,7 @@ Every other framework package reaches a Bun API from its server exports:
 imports `bun`, and `@putnami/spectest` imports `bun:test`. A node build that
 imports one of them fails.
 
-Output is written to `output/lib/`.
+Output is written to `lib/` of the command output directory.
 
 #### The Node runtime
 
@@ -602,7 +609,7 @@ Source files are discovered from `src/` and `bin/` directories (excluding `.d.ts
 
 When the project has a tsconfig, tsc runs with a temporary config that extends it and includes only `src/`, `bin/` and `.gen/`, without test files; `putnami test` type-checks those (see [Test](./03-test.md#type-check)). That config lives in the task's cache directory, never in the project, because a project directory can hold another task's declared output, such as a generated client's `src/`, which the client's own `client-generate` writes. It resolves as it would from the project directory: its paths are absolute, `${configDir}` in the extends chain means the project directory, and type roots are the chain's own or the `node_modules/@types` directories of the project and its ancestors. A `tsconfig.types.*.json` an earlier release left in the project is removed.
 
-Output is written to `output/types/`.
+Output is written to `types/` of the command output directory.
 
 ### Phase 4: Compile
 
@@ -660,7 +667,16 @@ while `process.env` reads stay run-time reads: a compile in development would
 emit `jsxDEV` calls, which `react/jsx-dev-runtime` does not provide under
 `NODE_ENV=production`.
 
-**Default targets** — the distribution matrix an unbound compile produces:
+**Targets.** `putnami build --compile` compiles one executable, for the
+machine that runs the build: `<name>-<os>-<arch>`, such as
+`serve.bundled-linux-x64` on a Linux x64 host, the file `putnami-build` of
+`@putnami/application` writes for the same machine. The task's cache key holds
+the host platform (the `hostPlatform` runtime input), so an executable compiled
+on one platform never answers a build on another. On a musl host, such as
+Alpine, name the musl target: `--compile-target bun-linux-x64-musl`.
+
+`--compile-target <target>` compiles one other target, and
+`--compile-target all` the distribution matrix:
 
 | Target | Output |
 |--------|--------|
@@ -669,17 +685,31 @@ emit `jsxDEV` calls, which `react/jsx-dev-runtime` does not provide under
 | `bun-darwin-x64` | `<name>-darwin-x64` |
 | `bun-darwin-arm64` | `<name>-darwin-arm64` |
 
-Use `--compile-target` to build for a single platform. Windows support is
-suspended, so the matrix leaves Windows out: `--compile-target bun-windows-x64`
-still builds `<name>-windows-x64.exe`.
+Windows support is suspended, so the matrix leaves Windows out:
+`--compile-target bun-windows-x64` still builds `<name>-windows-x64.exe`.
 
 The matrix is **not** what a channel-bound compile produces: under
 `package --docker` this phase compiles exactly the image's target (see
 [Package](./07-package.md#platform-mapping)), because an image carries one
-executable. Both deciding inputs are plan-time parameters that participate in
-the phase's cache key.
+executable. The `package` pipeline binds `docker` on its compile step, so a
+project that declares the channel in `publish` alone compiles the image's
+target too. `compile-target`, `docker` and `platform` are plan-time parameters
+of the phase's cache key, and the host is in it too, so an image or an explicit
+target compiled on another platform is compiled again.
 
-Output is written to `output/compile/`.
+Output is written to `compile/` of the command output directory. For a web
+application `web` that `putnami init` created at `web/`, from the workspace
+root, on a Linux x64 host:
+
+```bash
+putnami build --projects web --types --compile
+cd web   # the project's directory, which holds .gen/public
+NODE_ENV=production PORT=8080 ../.putnami/out/web/~build/compile/serve.bundled-linux-x64
+```
+
+A web application serves its client files from `.gen/public` under the
+directory it starts from, so a start script runs the executable from the
+project's directory.
 
 On the [Node runtime](#the-node-runtime), the phase writes a Node bundle in
 place of the executables: `bun build --target node --format esm` of the same
@@ -687,11 +717,11 @@ entrypoint, with the project's own modules and the workspace projects it
 imports bundled, every installed package that the project or one of those
 workspace projects depends on left as an import, and
 a linked source map (`--sourcemap=linked`, which `node --enable-source-maps`
-reads). `output/compile/` then holds the bundle under the entrypoint's path
+reads). `compile/` then holds the bundle under the entrypoint's path
 with a `.js` extension, a `package.json` that makes its `.js` files ES modules,
 and `putnami-node.json`, which names the module node starts.
 
-Bun runs from a temporary directory under `output/compile/`, not from the
+Bun runs from a temporary directory under `compile/`, not from the
 project. Bun writes each executable to a temporary file in its working
 directory before it renames the file, so the project source tree never holds
 that file. The entrypoint still resolves against the project, and Bun reads the
@@ -809,10 +839,12 @@ To run that test:
 ## Output Layout
 
 Every step of one command shares a single output directory,
-`.putnami/out/<project>/~<command>/`, and each step owns an exact subpath of it:
+`.putnami/out/<project path>/~<command>/` at the workspace root, and each step
+owns an exact subpath of it. `<project path>` is the project's directory
+relative to the root, such as `apps/web`, not its name:
 
 ```text
-.putnami/out/<project>/~build/
+.putnami/out/<project path>/~build/
 ├── lib/                    # Transpiled JavaScript — owned by the transpile step
 │   ├── *.js
 │   ├── *.js.map
@@ -822,10 +854,7 @@ Every step of one command shares a single output directory,
 │   ├── *.d.ts.map
 │   └── ...
 └── compile/                # Standalone executables — owned by the compile step
-    ├── serve-linux-x64
-    ├── serve-linux-arm64
-    ├── serve-darwin-x64
-    └── serve-darwin-arm64
+    └── serve.bundled-linux-x64   # the host's; --compile-target all writes four
 ```
 
 ## Declared Outputs
@@ -905,7 +934,7 @@ When no phase flag is set, generate + transpile + types run by default. Setting 
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--compile-target` | `string` | — | Build for a single platform (e.g., `bun-linux-x64`) instead of all 4 defaults |
+| `--compile-target` | `string` | the host's | Build for another platform (e.g., `bun-linux-x64`), or `all` for the four-target distribution matrix |
 
 #### Output Controls
 
