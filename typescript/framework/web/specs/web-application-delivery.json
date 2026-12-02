@@ -125,6 +125,13 @@
       ]
     },
     {
+      "id": "document-submission",
+      "text": [
+        "A form submission without JavaScript (no client action header, a request that asks for HTML before JSON) whose action returns data, a plain object or a JSON response, answers the page's HTML document: the action runs once, its data is the page's action data in the server render and after hydration, in the shape the client action gives it, and the document takes the action's status, else 200;",
+        "a redirect, an enhanced submission and a request that does not ask for HTML answer as before."
+      ]
+    },
+    {
       "id": "security-propagation",
       "text": [
         "Security middleware declared on a layout or page wraps its SSR page, loader JSON endpoint, action endpoint, and not-found boundary, including lazy descendants;",

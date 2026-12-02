@@ -7,6 +7,7 @@
     "typescript/web-application-delivery#csrf-and-csp",
     "typescript/web-application-delivery#dev-aids-stay-out-of-production",
     "typescript/web-application-delivery#dev-hot-update",
+    "typescript/web-application-delivery#document-submission",
     "typescript/web-application-delivery#document-isolation",
     "typescript/web-application-delivery#entrypoint-boundary",
     "typescript/web-application-delivery#explicit-render-mode",
