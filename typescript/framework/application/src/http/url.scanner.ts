@@ -7,14 +7,33 @@
  * perceived scheme (e.g. adds the cookie `Secure` flag), so a spoofed header
  * fails safe rather than open.
  */
-export function securedRequest(url: string, headers: Headers | undefined): boolean {
-  return url.startsWith('https') || headers?.get('x-forwarded-proto') === 'https';
+export function securedRequest(url: string, headers: Headers | HeadersSource | undefined): boolean {
+  return url.startsWith('https') || headersOf(headers)?.get('x-forwarded-proto') === 'https';
 }
 
+/**
+ * What holds a request's headers, and builds them on their first read: a
+ * request context. Bun builds every header of a request on the first read of
+ * `req.headers`, so a reader that may not need them takes their holder.
+ */
+export interface HeadersSource {
+  readonly headers: Headers;
+}
+
+function headersOf(headers: Headers | HeadersSource | undefined): Headers | undefined {
+  return headers === undefined || headers instanceof Headers ? headers : headers.headers;
+}
+
+/**
+ * Reads the parts of a request URL. It reads the request's headers only for
+ * what the URL does not say, the forwarded scheme and the host of a relative
+ * URL: given their holder, a request whose path or query alone is read never
+ * builds them.
+ */
 export class UrlScanner {
   constructor(
     private url: string,
-    private headers?: Headers,
+    private headers?: Headers | HeadersSource,
   ) {
     //
   }
@@ -54,7 +73,8 @@ export class UrlScanner {
     }
 
     if (!this._host) {
-      this._host = this.headers?.get('host') || this.headers?.get('x-forwarded-host') || '';
+      const headers = headersOf(this.headers);
+      this._host = headers?.get('host') || headers?.get('x-forwarded-host') || '';
     }
 
     return this._host;

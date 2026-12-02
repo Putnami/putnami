@@ -243,6 +243,10 @@ once destructured. A spread of the context (`{ ...ctx }`) copies its own
 fields only, so it drops them: pass the context itself, or read the values
 you need first.
 
+Bun builds all the request headers on the first read of `ctx.headers`. The
+URL accessors read no header, except `secured()` and `domain()` on a plaintext
+URL (the `X-Forwarded-Proto` header) and `host()` on a relative URL.
+
 ### Context Properties
 
 | Property | Type | Description |

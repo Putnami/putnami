@@ -217,7 +217,8 @@ class HttpContext {
 
   /** The scanner of the request's URL, built on first use. */
   private scanner(): UrlScanner {
-    if (this._scanner === undefined) this._scanner = new UrlScanner(this.url, this.headers);
+    // The scanner reads the headers through the context, on first need only.
+    if (this._scanner === undefined) this._scanner = new UrlScanner(this.url, this);
     return this._scanner;
   }
 
@@ -272,7 +273,7 @@ class HttpContext {
   static securedOf(ctx: HttpRequestContext): boolean {
     if (ctx instanceof HttpContext && ctx._secured === undefined) {
       const owner = requestOf(ctx);
-      return owner._scanner === undefined ? securedRequest(owner.url, owner.headers) : owner._scanner.secured;
+      return owner._scanner === undefined ? securedRequest(owner.url, owner) : owner._scanner.secured;
     }
     return ctx.secured();
   }
