@@ -19,6 +19,8 @@ Bun runs code with a type error, and its test runner does not check types: type-
 
 ## Start here
 
+Read `node_modules/@putnami/web/doc/build-a-web-app.md` first: one page builds a server-rendered app with a table, a form, its validation, the configuration, a health check and the tests, with the code of each file.
+
 Each `@putnami/*` package this project depends on ships an `AI.md` and guides under `doc/`, in this project's `node_modules`, or the workspace root's when the workspace hoists its packages; `putnami context pack --project <p>` prints where. The paths below are from this project. The primitives of a server-rendered page with data, each with the local page that explains it:
 
 - **Page**: a folder of `src/app/` is a route, `[id]` a parameter; its `page.tsx` exports `page().render(Component)`. `node_modules/@putnami/web/doc/file-based-routing.md`

@@ -482,6 +482,7 @@ reviewed permissions.
 | `/typescript/samples/12-caching` | TypeScript sample | `framework` |
 | `/typescript/samples/13-fullstack-app` | TypeScript sample | `framework` |
 | `/typescript/samples/14-capabilities` | TypeScript sample | `framework` |
+| `/typescript/samples/15-web-app` | TypeScript sample | `framework` |
 
 The three nested client projects are excluded for the same reason as their
 parents. They exist to prove that a Go service and a TypeScript service can call

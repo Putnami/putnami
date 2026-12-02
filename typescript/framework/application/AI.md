@@ -105,6 +105,10 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 - A body that does not parse or fails its schema (`Constrained(MinLength(1), MaxLength(80))`): 400.
 - An `Accept` type it cannot serialize: 406 Not Acceptable.
 
+A plain-text health check is `src/api/health/get.ts` exporting
+`endpoint(() => 'ok')`; `platform()` adds `/livez`, `/readyz`, `/healthz` and
+`/version`, in JSON (`doc/health.md`).
+
 A raw `http()` route (`httpPlugin.get(...)`) differs: `undefined` lets the next
 matching route answer, and 404 when none does.
 
@@ -184,6 +188,7 @@ export default authed().handle((ctx) => ctx.deps.tenant.id);
 `conf/.env.yaml`, overlaid by `conf/.env.<env>.yaml` and the gitignored
 `conf/.env.local.yaml`; environment variables win. Typed blocks come from
 `@putnami/runtime`: `Config('app', { port: Int, debug: Optional(Boolean) })`.
+The HTTP port is `PORT`, else `putnami.port`, 3000 by default.
 A compiled binary or image embeds the committed `conf/` files, never a secrets
 file: pass secrets with environment variables. The config system is
 `@putnami/runtime`'s `doc/configuration.md`; plugin options are this
@@ -209,28 +214,29 @@ off); see `doc/telemetry.md`.
 
 `await createTestApp({ app })`, from `@putnami/application/testing`, starts the
 `app` of `src/main.ts` on a free port, migrations applied; call its
-`fetch('/users')`, then `stop()`.
+`fetch('/users')`, then `stop()`. `provision()` of `@putnami/database`, awaited
+first, gives it an isolated, migrated database.
 
 ## Where the rest is
 
 | Topic | Page |
 |-------|------|
 | Full builder reference | `doc/endpoint-builder.md` |
-| Standard Schema validators: what they receive, the published JSON Schema, limits | `doc/standard-schema.md` |
+| Standard Schema validators | `doc/standard-schema.md` |
 | Routing conventions, `route.ts`, prefixes | `doc/file-based-routing.md` |
 | Features: `.feature()` composition, `proves` | `doc/features.md` |
-| Generated-client contract: `api({ client })`, `.client(policy)`, transports, resume, SSE continuation, external routes, OpenAPI documents | `doc/client-contract.md` |
-| WebSocket and SSE streams, first-party service streams, provider-owned wires | `doc/websockets.md` |
+| Generated-client contract, transports, OpenAPI documents | `doc/client-contract.md` |
+| WebSocket and SSE streams | `doc/websockets.md` |
 | Connect and gRPC, the Connect facts this provider is held to | `doc/proto-grpc.md` |
 | Auth guards, CORS, rate limiting | `doc/security.md` |
 | Sessions, OAuth2 | `doc/sessions.md`, `doc/oauth.md` |
 | Plugin lifecycle and custom plugins | `doc/plugins.md` |
 | Telemetry | `doc/telemetry.md` |
-| Test utilities; `bun test` without the CLI: `createTestApp` and `ensureGeneratedForTest` generate stale outputs, the lock | `doc/testing.md` |
-| `putnami-generate`: the generate step with Bun alone, without the CLI | `doc/generate.md` |
-| `putnami-dev` (`bun dev`): serve in development and regenerate on change, without the CLI | `doc/dev.md` |
+| Test utilities, `bun test` without the CLI | `doc/testing.md` |
+| `putnami-generate`: the generate step without the CLI | `doc/generate.md` |
+| `putnami-dev` (`bun dev`): serve in development without the CLI | `doc/dev.md` |
 | `putnami-build`: the production executable and its image with Bun alone | `doc/build.md` |
-| Plugin and build-producer authoring: capabilities, loaders, build hooks | [doc/contributing/authoring.md](doc/contributing/authoring.md) |
+| Plugin and build-producer authoring | [doc/contributing/authoring.md](doc/contributing/authoring.md) |
 
 ## Maintained contract
 

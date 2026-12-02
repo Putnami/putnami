@@ -139,23 +139,21 @@ Layouts wrap child routes and persist across navigation.
 
 ```tsx
 // src/app/layout.tsx
-import { layout, Outlet } from '@putnami/web';
+import { Lang, layout, Outlet, Title } from '@putnami/web';
 
 export default layout().render(function RootLayout() {
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>My App</title>
-      </head>
-      <body>
-        <Outlet />
-      </body>
-    </html>
+    <>
+      <Lang>en</Lang>
+      <Title>My App</Title>
+      <Outlet />
+    </>
   );
 });
 ```
+
+The framework renders `<html>`, `<head>` and `<body>`; a layout renders what
+goes inside.
 
 ### Nested layouts
 

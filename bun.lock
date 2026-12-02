@@ -460,6 +460,22 @@
         "@putnami/runtime": "workspace:*",
       },
     },
+    "typescript/samples/15-web-app": {
+      "name": "@example/15-web-app",
+      "version": "0.0.0",
+      "dependencies": {
+        "@putnami/application": "workspace:*",
+        "@putnami/database": "workspace:*",
+        "@putnami/runtime": "workspace:*",
+        "@putnami/web": "workspace:*",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+      },
+      "devDependencies": {
+        "@types/react": "^19.2.3",
+        "@types/react-dom": "^19.2.3",
+      },
+    },
     "typescript/templates/proof": {
       "name": "@putnami/typescript-templates-proof",
       "version": "0.0.0",
@@ -591,6 +607,8 @@
     "@example/13-fullstack-app": ["@example/13-fullstack-app@workspace:typescript/samples/13-fullstack-app"],
 
     "@example/14-capabilities": ["@example/14-capabilities@workspace:typescript/samples/14-capabilities"],
+
+    "@example/15-web-app": ["@example/15-web-app@workspace:typescript/samples/15-web-app"],
 
     "@example/go-items-client": ["@example/go-items-client@workspace:go/samples/service-to-service/clients/ts"],
 

@@ -36,7 +36,10 @@ nowhere; the others are exports of `@putnami/database`:
 | `MapOf(K, V)` | `@putnami/database` | `Record<K, V>` |
 
 A table definition creates no SQL: the migration owns the table, its types,
-constraints and defaults.
+constraints and defaults (`read BOOLEAN NOT NULL DEFAULT false`). `save()`
+writes the properties the row holds, `undefined` as NULL: leave a column out
+of the row and its `DEFAULT` fills it.
+A web app with a table, forms and tests: `@putnami/web` `doc/build-a-web-app.md`.
 
 | `Repository<typeof T>` | Returns | Description |
 |--------|---------|-------------|
@@ -151,8 +154,10 @@ datasource has its own key under `database`; `default` is the one used when
 none is named, and `DATABASE_URL` sets only the primary datasource. TLS is on
 except for localhost and Unix sockets: add `?sslmode=disable` for a server
 without TLS. A binding a deploy target or `provision()` injects wins over both.
-Tuning keys (`poolSize`, `maxRowLimit`, timeouts) apply in every case.
-Datasources of one database share one pool. See `doc/connections.md`.
+Tuning keys apply in every case: `database.<name>.poolSize` sets the pool, 10
+connections by default (`?pool_max_conns=` in the URL sets it too), and
+`maxRowLimit` caps a `find()`, 10000 rows by default. Datasources of one
+database share one pool. See `doc/connections.md`.
 
 ## Facts to rely on
 

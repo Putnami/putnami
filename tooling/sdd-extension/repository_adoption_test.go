@@ -163,6 +163,7 @@ var excludedProjects = map[string]string{
 	"/typescript/samples/12-caching":                       reasonSample,
 	"/typescript/samples/13-fullstack-app":                 reasonSample,
 	"/typescript/samples/14-capabilities":                  reasonSample,
+	"/typescript/samples/15-web-app":                       reasonSample,
 	"/typescript/templates/proof":                          reasonTemplateProof,
 	"/typescript/doc-examples":                             reasonDocExamples,
 	"/typescript/bench/dx":                                 reasonMeasurementTool,

@@ -153,6 +153,7 @@ flowchart TD
 Comprehensive guides to help you build great React applications:
 
 - **[Getting Started](doc/getting-started.md)** - Installation, setup, and your first app
+- **[Build a Web App](doc/build-a-web-app.md)** - A server-rendered app with a table, forms, configuration, health and tests, in one page
 - **[Migration Guide](doc/migration-guide.md)** - Migrating from React v1 to v2
 - **[File-based Routing](doc/file-based-routing.md)** - Complete routing guide with patterns and conventions
 - **[Data Loading](doc/data-loading.md)** - Loaders, actions, and type-safe data fetching

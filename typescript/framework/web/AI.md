@@ -3,6 +3,10 @@
 React SSR with file-based routing, server-side data loading, progressive
 enhancement, static rendering and islands.
 
+[Build a web app with a table and forms](doc/build-a-web-app.md) is the quick
+start: a page, its layout and not-found page, a loader, a form and its action,
+a table and its migration, the configuration, a health check and the tests.
+
 ## Methods
 
 | `page()` (`page.tsx`) / `layout()` (`layout.tsx`) | Purpose |
@@ -33,6 +37,8 @@ A loader or action handler takes the context alone, and the deps first after
 Given its handler directly: `loader((ctx) => ...)`.
 
 `error()` (`error.tsx`) takes `.status(code)` and `.render(Component)`;
+`notFound()` (`not-found.tsx`) takes `.render(Component)` and answers a path no
+route matches, with status 404;
 `island()` (`*.island.tsx`) takes `.load(strategy)` or `.media(query)` and
 `.render(Component)`. An API route is `endpoint()` of `@putnami/application`.
 
@@ -43,6 +49,7 @@ Given its handler directly: `loader((ctx) => ...)`.
 | `useRouteError()` / `isRouteErrorResponse(err)` | The error in an error boundary, narrowed to a thrown response, `data()` or a loader's `HttpException` |
 | `<Form method="post">` / `<CsrfInput />` | Progressive-enhancement form / CSRF token for no-JavaScript forms |
 | `<Link to>` / `<Outlet />` / `Slot` | Client navigation / layout children / static children inside an island |
+| `<Title>` / `<Lang>` / `<Meta>` | The document's `<title>`, `<html lang>` and meta tags, from a layout or a page |
 
 ## Setup
 
@@ -184,20 +191,23 @@ export default error().render(function ErrorPage() {
 ```
 
 ```tsx
-import { layout, Outlet } from '@putnami/web';
+import { Lang, layout, Outlet, Title } from '@putnami/web';
 
 export default layout().render(function RootLayout() {
   return (
-    <html lang="en">
-      <head><title>My App</title></head>
-      <body>
-        <nav>...</nav>
-        <Outlet />
-      </body>
-    </html>
+    <>
+      <Lang>en</Lang>
+      <Title>My App</Title>
+      <nav>...</nav>
+      <Outlet />
+    </>
   );
 });
 ```
+
+The framework renders `<html>`, `<head>` and `<body>`; a layout renders what
+goes inside. Without `<Title>` the document has no title; without `<Lang>`, it
+is `lang="en"`.
 
 ## Rendering modes
 
@@ -273,6 +283,7 @@ translation. The full guide is
 | Loaders and data fetching | `doc/data-loading.md` |
 | Forms, actions, progressive enhancement | `doc/forms-and-actions.md` |
 | Hooks and navigation | `doc/client-side-features.md` |
+| A whole app: table, forms, configuration, health, tests | `doc/build-a-web-app.md` |
 | Head, meta and scripts | `doc/document-management.md` |
 | CSS imports, CSS Modules, Tailwind | `doc/styling.md` |
 | Middleware, streaming, auth, plugin seams (`mergeClientBootstrap`, `pushClientScript`, `onNavigation`) | `doc/advanced-patterns.md` |

@@ -51,21 +51,17 @@ export default function HomePage() {
 Create `src/app/layout.tsx`:
 
 ```tsx
-import { Outlet } from '@putnami/web';
+import { Lang, layout, Outlet, Title } from '@putnami/web';
 
-export default function RootLayout() {
+export default layout().render(function RootLayout() {
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <title>My App</title>
-      </head>
-      <body>
-        <Outlet />
-      </body>
-    </html>
+    <>
+      <Lang>en</Lang>
+      <Title>My App</Title>
+      <Outlet />
+    </>
   );
-}
+});
 ```
 
 ### 4. Run Your Application

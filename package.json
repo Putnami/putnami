@@ -73,6 +73,7 @@
     "typescript/samples/12-caching",
     "typescript/samples/13-fullstack-app",
     "typescript/samples/14-capabilities",
+    "typescript/samples/15-web-app",
     "typescript/templates/proof"
   ],
   "catalog": {

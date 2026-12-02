@@ -1,0 +1,24 @@
+{
+  "name": "@example/15-web-app",
+  "version": "0.0.0",
+  "description": "A server-rendered reading list: a table, a form and their tests, the code of the build-a-web-app page",
+  "private": true,
+  "main": "src/main.ts",
+  "dependencies": {
+    "@putnami/application": "workspace:*",
+    "@putnami/database": "workspace:*",
+    "@putnami/runtime": "workspace:*",
+    "@putnami/web": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.3",
+    "@types/react-dom": "^19.2.3"
+  },
+  "exports": {
+    "./serve": {
+      "default": "src/serve.ts"
+    }
+  }
+}

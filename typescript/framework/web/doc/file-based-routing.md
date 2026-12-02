@@ -90,24 +90,24 @@ Layouts wrap child routes and persist across navigation. They use the `<Outlet /
 
 ```tsx
 // src/app/layout.tsx (root layout)
-import { layout, Outlet } from '@putnami/web';
+import { layout, Outlet, Title } from '@putnami/web';
 
 export default layout().render(function RootLayout() {
   return (
-    <html>
-      <head>
-        <title>My App</title>
-      </head>
-      <body>
-        <nav>Navigation</nav>
-        <main>
-          <Outlet /> {/* Child routes render here */}
-        </main>
-      </body>
-    </html>
+    <>
+      <Title>My App</Title>
+      <nav>Navigation</nav>
+      <main>
+        <Outlet /> {/* Child routes render here */}
+      </main>
+    </>
   );
 });
 ```
+
+The framework renders `<html>`, `<head>` and `<body>`: a layout renders what
+goes inside, and sets the document's title and language with `<Title>` and
+`<Lang>`.
 
 Middleware can be chained before `.render()`:
 

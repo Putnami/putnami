@@ -496,23 +496,24 @@ Set document metadata in layouts for shared pages:
 
 ```tsx
 // src/app/layout.tsx
-import { Title, Meta } from '@putnami/web';
+import { Lang, layout, Meta, Outlet, Title } from '@putnami/web';
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default layout().render(function RootLayout() {
   return (
-    <html lang="en">
-      <head>
-        <Title>My App</Title>
-        <Meta name="description" content="My awesome app" />
-        <Meta property="og:site_name" content="My App" />
-      </head>
-      <body>
-        {children}
-      </body>
-    </html>
+    <>
+      <Lang>en</Lang>
+      <Title>My App</Title>
+      <Meta name="description" content="My awesome app" />
+      <Meta property="og:site_name" content="My App" />
+      <Outlet />
+    </>
   );
-}
+});
 ```
+
+The framework renders `<html>`, `<head>` and `<body>`; these components place
+their tags in the head. Without `<Title>` the document has no title; without
+`<Lang>`, it is `lang="en"`.
 
 ## Dynamic Meta Based on Route
 

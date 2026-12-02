@@ -1,0 +1,17 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-project.json",
+  "name": "@example/15-web-app",
+  "tags": ["e2e", "ts"],
+  "extensions": ["/typescript/extension"],
+  "featureAuthority": { "owner": "typescript/web-application-delivery" },
+  "options": {
+    "test": {
+      "coverage": false,
+      "coverage-threshold": 0,
+      "filePatterns": ["../../framework/web/doc/build-a-web-app.md"]
+    },
+    "serve": {
+      "port": 3915
+    }
+  }
+}

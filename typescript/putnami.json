@@ -38,6 +38,7 @@
     "samples/12-caching",
     "samples/13-fullstack-app",
     "samples/14-capabilities",
+    "samples/15-web-app",
     "templates/proof",
     "templates/typescript-library",
     "templates/typescript-server",

@@ -227,26 +227,25 @@ Layouts wrap pages and persist across navigation. Use them for shared UI like he
 
 ```tsx
 // src/app/layout.tsx
-import { Outlet } from '@putnami/web';
+import { Lang, layout, Outlet, Title } from '@putnami/web';
 
-export default function RootLayout() {
+export default layout().render(function RootLayout() {
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-      </head>
-      <body>
-        <header>My App</header>
-        <main>
-          <Outlet />
-        </main>
-        <footer>Copyright 2025</footer>
-      </body>
-    </html>
+    <>
+      <Lang>en</Lang>
+      <Title>My App</Title>
+      <header>My App</header>
+      <main>
+        <Outlet />
+      </main>
+      <footer>Copyright 2025</footer>
+    </>
   );
-}
+});
 ```
+
+The framework renders `<html>`, `<head>` and `<body>`; a layout renders what
+goes inside.
 
 Security declared by a layout propagates to descendant SSR pages, loader JSON
 endpoints, action endpoints, and not-found boundaries, including lazy routes.
