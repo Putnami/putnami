@@ -486,6 +486,10 @@ export class HttpPlugin implements Plugin {
     const contentNegotiation = this.options.contentNegotiation !== false;
     httpDispatcher.contentNegotiation = contentNegotiation;
     this.router.contentNegotiation = contentNegotiation;
+    // With `asyncContext: false`, a request runs in no async context: no
+    // AsyncLocalStorage entry per request.
+    const asyncContext = this.options.asyncContext !== false;
+    httpDispatcher.asyncContext = asyncContext;
     // One timer for the deadlines of every request this run serves.
     const deadlines = requestTimeoutMs > 0 ? new RequestDeadlines(requestTimeoutMs) : undefined;
     if (this._drain.signal.aborted) this._drain = new AbortController();
@@ -660,9 +664,11 @@ export class HttpPlugin implements Plugin {
 
         let answered: Promise<HttpResponse | undefined>;
         try {
-          answered = runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError) as Promise<
-            HttpResponse | undefined
-          >;
+          answered = (
+            asyncContext
+              ? runInContext(context, runRequestChain, context, middlewareChain, dispatch, answerError)
+              : runRequestChain(context, middlewareChain, dispatch, answerError)
+          ) as Promise<HttpResponse | undefined>;
         } catch (error) {
           return Promise.reject(error);
         }
@@ -743,13 +749,10 @@ export class HttpPlugin implements Plugin {
       if (lifetime === undefined && route.forms.length === 0) {
         try {
           if (containerContext) attachRequestScope(context, containerContext);
-          return runInContext(
-            context,
-            runFinishedRoute,
-            context,
-            httpDispatcher,
-            route.handler,
-            finishing,
+          return (
+            asyncContext
+              ? runInContext(context, runFinishedRoute, context, httpDispatcher, route.handler, finishing)
+              : runFinishedRoute(context, httpDispatcher, route.handler, finishing)
           ) as FinishedAnswer;
         } catch (error) {
           return failResponse(context, error);
@@ -760,7 +763,11 @@ export class HttpPlugin implements Plugin {
       try {
         if (containerContext) attachRequestScope(context, containerContext);
         const request = new CompiledRequest(context, route.forms, lifetime, answerChainError);
-        answered = runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler) as CompiledAnswer;
+        answered = (
+          asyncContext
+            ? runInContext(context, runCompiledRequest, request, httpDispatcher, route.handler)
+            : runCompiledRequest(request, httpDispatcher, route.handler)
+        ) as CompiledAnswer;
       } catch (error) {
         answered = Promise.reject(error);
       }

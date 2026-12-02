@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   HttpException,
   Logger,
@@ -7,6 +8,7 @@ import {
   resetLoggerConfig,
   setLogLevel,
   setRootLogger,
+  tryContext,
 } from '@putnami/runtime';
 import { resolve } from '@putnami/runtime/inject';
 import { MemorySink } from '@putnami/runtime/testing';
@@ -479,6 +481,92 @@ describe('a route Bun matches, compiled', () => {
     }[];
     expect(chained[0]?.route).toBe('/stamped');
     expect(chained[0]?.reason).toContain('(stamp) has no synchronous form');
+  });
+
+  class Greeter {
+    hello() {
+      return 'hello';
+    }
+  }
+
+  const servePaths: [string, Parameters<typeof http>[0], boolean][] = [
+    [
+      'a compiled route with no form and no deadline',
+      { requestTimeoutMs: 0, secure: false, httpMethods: false, maxBodySizeBytes: 0, contentNegotiation: false },
+      false,
+    ],
+    ['a compiled route with a deadline', {}, false],
+    ['a route on the middleware chain', {}, true],
+  ];
+
+  it.each(servePaths)(
+    'serves %s in no async context with asyncContext: false, and .inject() still resolves',
+    async (_path, options, chained) => {
+      const seen: unknown[] = [];
+      const plugin = http({ port: 0, ...options, asyncContext: false });
+      if (chained) {
+        plugin.use(async function stamp(_ctx, next) {
+          seen.push(tryContext());
+          return next();
+        });
+      }
+      const routes = api({ autoScan: false }).register(
+        '/seen',
+        {
+          GET: endpoint()
+            .inject({ greeter: Greeter })
+            .handle((ctx) => {
+              seen.push(tryContext());
+              return { hello: ctx.deps.greeter.hello() };
+            }),
+        },
+        'GET',
+      );
+      const served = await startCapturing(
+        () =>
+          application()
+            .provide(Greeter, () => new Greeter())
+            .use(plugin)
+            .use(routes),
+        plugin,
+      );
+      stop = () => served.app.stop();
+
+      // Every async context the request enters.
+      const run = AsyncLocalStorage.prototype.run;
+      let runs = 0;
+      AsyncLocalStorage.prototype.run = function (this: AsyncLocalStorage<unknown>, ...args: unknown[]) {
+        runs++;
+        return (run as (...args: unknown[]) => unknown).apply(this, args);
+      } as typeof run;
+      let res: Response;
+      try {
+        res = await served.call('GET', '/seen', `${served.base}/seen`);
+      } finally {
+        AsyncLocalStorage.prototype.run = run;
+      }
+      expect(runs).toBe(0);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ hello: 'hello' });
+      expect(seen).toEqual(chained ? [undefined, undefined] : [undefined]);
+    },
+  );
+
+  it('serves each request in its own async context by default', async () => {
+    let seen: unknown;
+    let handled: unknown;
+    const plugin = http({ port: 0 });
+    plugin.get('/seen', (ctx) => {
+      seen = tryContext();
+      handled = ctx;
+      return { ok: true };
+    });
+    const served = await startCapturing(() => application().use(plugin), plugin);
+    stop = () => served.app.stop();
+    const res = await served.call('GET', '/seen', `${served.base}/seen`);
+    expect(res.status).toBe(200);
+    expect(handled).toBeDefined();
+    expect(seen).toBe(handled);
   });
 });
 

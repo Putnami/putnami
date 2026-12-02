@@ -1,7 +1,7 @@
 import type { AotFieldValidator, AotValidators, SchemaDefinition, TagSelector, Token } from '@putnami/runtime';
 import { compileAcceptedInput } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
-import { resolveInjection, useContainer } from '@putnami/runtime/inject';
+import { resolveInjection, SCOPE_CONTAINER_KEY, type ScopeContext, useContainer } from '@putnami/runtime/inject';
 import type { HttpRequestContext, HttpRequestContextInternal } from '../../http/http-context.type';
 import type { HttpMiddleware } from '../../http/http-middleware.type';
 import { withEndpointAnswer } from '../../http/endpoint-answer';
@@ -302,7 +302,9 @@ export function wrapWithInjection(
   tokens: Record<string, Token | TagSelector>,
 ): RouteHandler {
   return async (ctx: HttpRequestContext) => {
-    const scope = useContainer();
+    // The request's own scope, which the request carries: it needs no async
+    // context (see the server's `asyncContext` option).
+    const scope = (ctx as unknown as Record<symbol, ScopeContext | undefined>)[SCOPE_CONTAINER_KEY] ?? useContainer();
     const deps = resolveInjection(tokens, scope);
     (ctx as HttpRequestContext & { deps: unknown }).deps = deps;
     return handler(ctx as HttpRequestContext & { deps: unknown }) as RouteHandlerResult;

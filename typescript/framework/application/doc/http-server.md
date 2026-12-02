@@ -325,6 +325,30 @@ shutdown` once per abandoned run, in that run's context (its request's log
 context and trace). A request that defers nothing
 pays nothing for it.
 
+### Async context
+
+Each request runs inside an async context (`AsyncLocalStorage`): `useContext()`
+and `tryContext()` find the request from any code the handler calls, however
+deep. `http({ asyncContext: false })` enters no async context, so a request
+costs no `AsyncLocalStorage` entry. Then `useContext()` throws and
+`tryContext()` returns `undefined`, and these stop working:
+
+| Reads the async context | With `asyncContext: false` |
+|---|---|
+| **`resolve()`, `useContainer()`** | throw: no DI scope |
+| **`useLogger()`** | logs without the request's fields |
+| **`logger()`, sessions, cookies, OAuth** | do not work |
+| **`trace()` spans** | have no parent |
+| **Database request abort, request-scoped `UnitOfWork`** | do not see the request |
+
+The handler's `ctx` and an endpoint's `.inject()` still work: they read the
+request itself. Build other services once, at module load. Turn it off only
+when nothing you use reads the async context.
+
+```typescript
+http({ asyncContext: false });
+```
+
 ## Response Handling
 
 ### Automatic Response Wrapping
