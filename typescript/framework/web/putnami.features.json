@@ -205,6 +205,20 @@
           }
         },
         {
+          "id": "react-options-have-an-effect-or-warn",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-public-folder-other-than-the-served-one-warns",
+              "a-retired-generation-key-warns",
+              "a-retired-react-option-warns",
+              "a-runtime-option-reaches-the-application"
+            ]
+          }
+        },
+        {
           "id": "dev-aids-stay-out-of-production",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

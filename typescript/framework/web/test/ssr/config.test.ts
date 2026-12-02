@@ -19,14 +19,9 @@ describe('PutnamiReactConfig', () => {
 
     expect(config.scanFolder).toBe('app');
     expect(config.autoScan).toBe(true);
-    expect(config.buildEnable).toBe(true);
-    expect(config.sourcemap).toBe('external');
-    expect(config.minify).toBe(true);
-    expect(config.splitting).toBe(false);
     expect(config.ssrTimeout).toBe(3000);
     expect(config.clientFetchTimeout).toBe(30_000);
     expect(config.moduleCacheSize).toBe(500);
-    expect(config.scriptsFolder).toBe('scripts');
   });
 
   it('isDevelopment defaults based on NODE_ENV', () => {
@@ -56,7 +51,7 @@ describe('PutnamiReactConfig', () => {
           { path: 'src/projects/web', routePrefix: '/projects' },
         ],
         ssrTimeout: 5000,
-        minify: false,
+        autoScan: false,
       },
     });
 
@@ -66,7 +61,7 @@ describe('PutnamiReactConfig', () => {
       { path: 'src/projects/web', routePrefix: '/projects' },
     ]);
     expect(config.ssrTimeout).toBe(5000);
-    expect(config.minify).toBe(false);
+    expect(config.autoScan).toBe(false);
   });
 
   it('allows overriding client fetch timeout and module cache size', () => {

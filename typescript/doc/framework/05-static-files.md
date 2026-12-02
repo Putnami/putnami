@@ -230,12 +230,16 @@ export default function Page() {
 }
 ```
 
-### Public folder in React config
+### Public folder of the React build
 
-```ts
-react({
-  publicFolder: 'public',  // Static files folder
-})
+The generate step writes the client scripts and the prerendered pages under
+`.gen/<publicFolder>/`, and the server serves them from the same folder.
+`react()` does not take it: set it under `putnami:` in a configuration file
+(`conf/.env.yaml`), which the build and the server both read.
+
+```yaml
+putnami:
+  publicFolder: public
 ```
 
 ## Security considerations

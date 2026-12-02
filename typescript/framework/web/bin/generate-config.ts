@@ -1,6 +1,6 @@
 import { PutnamiConfig } from '@putnami/application';
 import type { InferConfig } from '@putnami/runtime';
-import { PutnamiReactConfig } from '../src/ssr/react-ssr.config';
+import { PutnamiReactConfig, RETIRED_REACT_OPTIONS, retiredOptionWarning } from '../src/ssr/react-ssr.config';
 
 type SharedGenerationConfig = Partial<InferConfig<typeof PutnamiConfig>>;
 type ReactGenerationConfig = Partial<InferConfig<typeof PutnamiReactConfig>>;
@@ -8,12 +8,22 @@ type ReactGenerationConfig = Partial<InferConfig<typeof PutnamiReactConfig>>;
 interface ResolvedGenerationConfig {
   shared: SharedGenerationConfig;
   react: ReactGenerationConfig;
+  /** One warning per retired option the blocks give, which nothing applies. */
+  warnings: string[];
 }
 
 const sharedKeys = new Set(Object.keys(PutnamiConfig.schema));
 const reactOnlyKeys = Object.keys(PutnamiReactConfig.schema)
   .filter((key) => !sharedKeys.has(key))
   .sort();
+
+const retiredKeys = Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[];
+
+function retiredWarnings(block: Record<string, unknown>, place: string): string[] {
+  return retiredKeys
+    .filter((key) => Object.hasOwn(block, key))
+    .map((key) => retiredOptionWarning(`${place}.${key}`, key));
+}
 
 function asBlock(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -53,7 +63,15 @@ export function resolveGenerationConfig(
   const { react: legacyReact } = legacy;
   const { react: configuredReact } = configured;
 
+  const warnings = [
+    ...retiredWarnings(legacy, 'package.json#putnami'),
+    ...retiredWarnings(asBlock(legacyReact), 'package.json#putnami.react'),
+    ...retiredWarnings(configured, 'putnami.json#options["@putnami/web:generate"]'),
+    ...retiredWarnings(asBlock(configuredReact), 'putnami.json#options["@putnami/web:generate"].react'),
+  ];
+
   return {
+    warnings,
     shared: {
       ...selectKeys(legacy, sharedKeys),
       ...selectKeys(configured, sharedKeys),

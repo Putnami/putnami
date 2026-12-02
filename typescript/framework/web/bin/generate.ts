@@ -108,6 +108,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   // configuration is explicit; only package.json retains the legacy flat
   // React shape.
   const generationConfig = resolveGenerationConfig(legacyPutnamiBlock, configuredPutnamiBlock);
+  for (const warning of generationConfig.warnings) emitLog('warn', warning);
   const putnami = useConfig(PutnamiConfig, { confInit: generationConfig.shared });
   const reactConf = useConfig(PutnamiReactConfig, {
     confInit: generationConfig.react,

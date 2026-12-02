@@ -233,8 +233,6 @@ For production, you should:
    export const app = () => application().use(
      react({
        isDevelopment: false,
-       minify: true,
-       sourcemap: 'none',
      })
    );
    ```

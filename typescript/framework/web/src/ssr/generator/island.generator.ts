@@ -1,7 +1,5 @@
-import { useConfig } from '@putnami/runtime';
 import { GeneratorHelper, joinPath, relativePath, getProjectRoot, toPosixPath } from '@putnami/utils';
 import { type IslandStrategy, isIslandComponent } from '../../client/island/island-types';
-import { PutnamiReactConfig } from '../react-ssr.config';
 import { buildEntrypoint, type CompilationResult } from './build';
 
 /**
@@ -63,10 +61,6 @@ export class IslandClientGenerator {
     }
     generator.append('});');
 
-    const conf = useConfig(PutnamiReactConfig);
-    if (!conf.buildEnable) {
-      return;
-    }
     generator.write();
   }
 

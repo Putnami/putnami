@@ -63,6 +63,13 @@
       ]
     },
     {
+      "id": "react-options-have-an-effect-or-warn",
+      "text": [
+        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable and scriptsFolder, which nothing applies, and a publicFolder other than the folder the pages are served from.",
+        "The generation configuration logs the same warning for each of those retired keys it is given, instead of dropping it unseen."
+      ]
+    },
+    {
       "id": "ssr-response",
       "text": "SSR runs the static handler and loaders before rendering, keeps redirects and router status, gives a failed loader its loader endpoint's status and server-built error data, no more, logs an unexpected loader error, records it as the request error, then emits one HTML document whose React body streams and whose timer is released either way. Loaders and render stop when their request ends, logging and recording no error. Loaders run under an `ssr loaders` span and the shell under an `ssr render` span."
     },

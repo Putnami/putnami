@@ -11,12 +11,7 @@ export const createMockReactConfig = (
     skipLoading: false,
     scanFolder: 'app',
     autoScan: true,
-    buildEnable: true,
-    sourcemap: 'external',
-    minify: true,
-    splitting: false,
     ssrTimeout: 3000,
-    scriptsFolder: 'scripts',
     isDevelopment: true,
     ...overrides,
   }) as ReactPluginConfig & PutnamiReactConfigExtras;

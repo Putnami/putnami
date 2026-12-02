@@ -20,7 +20,12 @@ import {
   relativePath,
 } from '@putnami/utils';
 import type { ReactApplication } from './react-application.js';
-import { PutnamiReactConfig, type PutnamiReactConfigExtras } from './react-ssr.config';
+import {
+  PutnamiReactConfig,
+  type PutnamiReactConfigExtras,
+  RETIRED_REACT_OPTIONS,
+  retiredOptionWarning,
+} from './react-ssr.config';
 
 export type ReactPluginConfig = InferConfig<typeof PutnamiConfig> & InferConfig<typeof PutnamiReactConfig>;
 
@@ -169,9 +174,73 @@ export class ReactPlugin implements Plugin {
   }
 }
 
-export const react = (pConfig?: Partial<ReactPluginConfig> & PutnamiReactConfigExtras) => {
+/**
+ * Options `react()` accepts and does not apply. The docs used to show them,
+ * so a call that passes them still compiles, and `react()` logs a warning
+ * that says where the setting lives, if anywhere.
+ */
+export interface ReactIgnoredOptions {
+  /** @deprecated No effect: the production client build is always minified. */
+  minify?: boolean;
+  /** @deprecated No effect: the production client build writes no source maps. */
+  sourcemap?: string;
+  /** @deprecated No effect: the production client build always splits its chunks. */
+  splitting?: boolean;
+  /** @deprecated No effect: the generate step always builds the client. */
+  buildEnable?: boolean;
+  /** @deprecated No effect: the client scripts are written under `react/` in `.gen/<publicFolder>/`. */
+  scriptsFolder?: string;
+  /**
+   * @deprecated No effect: the pages are served from the folder the build
+   * wrote. Set `publicFolder` under `putnami:` in a configuration file, which
+   * the generate step, the client build and the server all read.
+   */
+  publicFolder?: string;
+  /**
+   * @deprecated No effect: the pages are served from the folder the build
+   * wrote. Set `assetsDir` under `putnami:` in a configuration file, or
+   * `PUTNAMI_ASSETS_DIR`, which the server reads.
+   */
+  assetsDir?: string;
+}
+
+/** The options `react()` takes. */
+export type ReactOptions = Partial<Omit<ReactPluginConfig, keyof ReactIgnoredOptions>> &
+  PutnamiReactConfigExtras &
+  ReactIgnoredOptions;
+
+/**
+ * Warn about each option given to `react()` that does not take effect, so an
+ * application that followed an older doc learns it instead of believing it.
+ * A warning, not an error: such an application starts and serves as before.
+ */
+function warnIgnoredOptions(
+  options: ReactOptions,
+  served: { publicFolder: string; assetsDir?: string | undefined },
+): void {
+  const logger = useLogger('@putnami/web');
+  for (const key of Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[]) {
+    if (options[key] !== undefined) logger.warn(retiredOptionWarning(`react({ ${key} })`, key));
+  }
+  if (options.publicFolder !== undefined && options.publicFolder !== served.publicFolder) {
+    logger.warn(
+      `react({ publicFolder: ${JSON.stringify(options.publicFolder)} }) has no effect: the pages are served from ` +
+        `${JSON.stringify(served.publicFolder)}. Set publicFolder under putnami: in a configuration file ` +
+        '(conf/.env.yaml), which the generate step, the client build and the server all read.',
+    );
+  }
+  if (options.assetsDir !== undefined && options.assetsDir !== served.assetsDir) {
+    logger.warn(
+      `react({ assetsDir: ${JSON.stringify(options.assetsDir)} }) has no effect: the server reads assetsDir ` +
+        'under putnami: in a configuration file, or PUTNAMI_ASSETS_DIR.',
+    );
+  }
+}
+
+export const react = (pConfig?: ReactOptions) => {
   const putnami = useConfig(PutnamiConfig, { confInit: pConfig });
   const reactConf = useConfig(PutnamiReactConfig, { confInit: pConfig });
+  if (pConfig) warnIgnoredOptions(pConfig, useConfig(PutnamiConfig));
   const config = { ...putnami, ...reactConf, page: pConfig?.page, notFound: pConfig?.notFound };
 
   if (config.autoScan && !config.scanPath && !(config.scanRoots && config.scanRoots.length > 0)) {

@@ -552,13 +552,8 @@ docker run -p 3000:3000 my-app:local
 
 ### Static Asset Optimization
 
-```typescript
-react({
-  minify: true,
-  sourcemap: 'none',
-  splitting: true, // Enable code splitting
-})
-```
+The production client build is always minified and split into chunks, with no source
+maps: it takes no option.
 
 ## Plugin bootstrap data and client scripts
 

@@ -1,5 +1,4 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { useConfig } from '@putnami/runtime';
 import {
   fileExists,
   GeneratorHelper,
@@ -12,7 +11,6 @@ import {
 } from '@putnami/utils';
 import type { ClientRouteNode } from '../../shared/route.types';
 import { generatePageId, notFoundCatchAll, RouteTreeHelper } from '../../shared/route-tree.utils';
-import { PutnamiReactConfig } from '../react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../react-ssr.utils';
 import { type BundleStyles, buildClientBundle, type ClientBundle } from './build';
 import { canonicalPath, canonicalRelativePath } from './canonical-path';
@@ -256,11 +254,6 @@ export class ReactClientGenerator {
       }
     } else {
       generator.append(`hydratePage('root', routes);`);
-    }
-
-    const conf = useConfig(PutnamiReactConfig);
-    if (!conf.buildEnable) {
-      return;
     }
 
     generator.write();

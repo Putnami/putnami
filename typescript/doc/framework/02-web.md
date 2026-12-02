@@ -31,17 +31,22 @@ export const app = () =>
 
 ```ts
 react({
-  scanFolder: 'app',        // Folder to scan for routes (default: 'app')
   autoScan: true,           // Auto-discover routes (default: true)
-  // publicFolder: set under `putnami:` in a config file; react() ignores it
   ssrTimeout: 3000,         // SSR render timeout in ms (default: 3000)
   crawlerUserAgents: '…',   // User agents that wait for every Suspense boundary (default: crawlers and link previews)
-  minify: true,             // Minify client bundles (default: true)
-  sourcemap: 'external',    // 'none' | 'inline' | 'external' (default: 'external')
-  splitting: false,         // Code splitting (default: false)
   isDevelopment: false,     // Development mode (default: NODE_ENV check)
 })
 ```
+
+The generate step, which writes the routes and builds the client, does not run
+`react()`. It scans `src/app`, or the `scanPath` set under
+`options["@putnami/web:generate"].react` in `putnami.json`; give `react()` a
+`scanPath` that names the same folder. The build writes to, and the server
+serves, the `publicFolder` set under `putnami:` in a configuration file. The
+production client build is always minified and split, with no source maps.
+
+`react()` does not apply `publicFolder`, `minify`, `sourcemap`, `splitting`,
+`buildEnable` or `scriptsFolder`, and logs a warning for each one it is given.
 
 React routes enable security headers and action CSRF validation by default.
 Opting out is explicit; see [Security defaults](#security-defaults).

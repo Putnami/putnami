@@ -18,13 +18,19 @@ export const app = () => application().use(
 );
 ```
 
-The runtime options, such as `csrf`, `securityHeaders`, `ssrTimeout` or
-`page`, reach the application that serves the pages. The build options, such
-as `minify` or `sourcemap`, and the folder the build writes to,
-`publicFolder`, are read by the generate step from the configuration files
-only. Every option can also be set under `putnami.react` (`putnami` for the
-shared ones) in a configuration file or in `CONFIG_DATA`; a value set there
-takes precedence over the one given to `react()`.
+The options of `react()`, such as `csrf`, `securityHeaders`, `ssrTimeout` or
+`page`, reach the application that serves the pages. The generate step, which
+writes the routes and builds the client, does not run `react()`: it reads the
+folders it scans (`scanPath`, `scanRoots`) from `putnami.json`, as
+[Configuration File](#configuration-file) shows, and the folder it writes to
+(`publicFolder`) from the configuration files, as
+[Shared Configuration](#shared-configuration) shows. Every option can also be set
+under `putnami.react` (`putnami` for the shared ones) in a configuration file
+or in `CONFIG_DATA`; a value set there takes precedence over the one given to
+`react()`.
+
+`react()` logs a warning for an option it does not apply; see
+[Options with no effect](#options-with-no-effect).
 
 ## Configuration Reference
 
@@ -33,11 +39,16 @@ takes precedence over the one given to `react()`.
 **Type:** `string`
 **Default:** `'app'`
 
-The folder name to scan for routes. The plugin looks for this folder relative to your entry point.
+The folder name, next to your entry point, where the server looks for the
+routes the generate step wrote. The generate step does not read it: it scans
+`src/app`, or the `scanPath` or `scanRoots` set under
+`options["@putnami/web:generate"].react` in `putnami.json`. To keep the pages
+in another folder, set `scanPath` there and give `react()` a `scanPath` that
+names the same folder.
 
 ```typescript
 react({
-  scanFolder: 'routes', // Scans src/routes/ instead of src/app/
+  scanPath: '/absolute/path/to/project/src/routes', // the folder the scanPath of putnami.json names
 })
 ```
 
@@ -46,7 +57,11 @@ react({
 **Type:** `string | undefined`
 **Default:** `undefined`
 
-Explicit path to scan for routes. If not provided, the plugin auto-detects based on `scanFolder` and your entry point.
+Explicit path to scan for routes. A relative path resolves against the
+directory the server starts in; an absolute one does not depend on it. If not
+provided, the plugin auto-detects based on `scanFolder` and your entry point.
+The generate step reads its own `scanPath` from `putnami.json`, relative to
+the project: both must name the same folder.
 
 ```typescript
 react({
@@ -85,61 +100,6 @@ Automatically scan for routes on startup. Set to `false` to disable automatic sc
 ```typescript
 react({
   autoScan: false, // Disable automatic route scanning
-})
-```
-
-### `buildEnable`
-
-**Type:** `boolean`
-**Default:** `true`
-
-Enable building client bundles. Set to `false` to skip client bundle generation.
-
-```typescript
-react({
-  buildEnable: false, // Skip client bundle building
-})
-```
-
-### `sourcemap`
-
-**Type:** `'none' | 'inline' | 'external'`
-**Default:** `'external'`
-
-Source map generation strategy:
-- `'none'` - No source maps
-- `'inline'` - Inline source maps in the bundle
-- `'external'` - Separate `.map` files
-
-```typescript
-react({
-  sourcemap: 'none', // No source maps (production)
-})
-```
-
-### `minify`
-
-**Type:** `boolean`
-**Default:** `true`
-
-Minify client bundles. Set to `false` for development.
-
-```typescript
-react({
-  minify: false, // Don't minify (development)
-})
-```
-
-### `splitting`
-
-**Type:** `boolean`
-**Default:** `false`
-
-Enable code splitting for client bundles. When enabled, routes are split into separate chunks.
-
-```typescript
-react({
-  splitting: true, // Enable code splitting
 })
 ```
 
@@ -231,19 +191,6 @@ option marks React routes as CSRF-exempt, including from the root HTTP
 middleware; reserve it for applications whose protection is enforced outside
 the Putnami request pipeline.
 
-### `scriptsFolder`
-
-**Type:** `string`
-**Default:** `'scripts'`
-
-Folder name for generated client scripts within the public folder.
-
-```typescript
-react({
-  scriptsFolder: 'js', // Use .gen/public/js/ instead
-})
-```
-
 ### `isDevelopment`
 
 **Type:** `boolean`
@@ -262,7 +209,11 @@ react({
 **Type:** `({ children }: { children?: ReactNode }) => ReactElement | undefined`
 **Default:** `undefined`
 
-Custom HTML page wrapper component. Overrides the default HTML template.
+Custom HTML page wrapper component. Overrides the default HTML template of
+the pages rendered per request. A `.static()` page renders the framework's own
+document, built at build time without `react()`: its head comes from the
+document helpers (`Meta`, `Style`, `Favicon`, `HeaderLink`) the page and its
+layouts render.
 
 ```typescript nocheck
 react({
@@ -315,8 +266,6 @@ const isProduction = process.env.NODE_ENV === 'production';
 export const app = () => application().use(
   react({
     isDevelopment: !isProduction,
-    minify: isProduction,
-    sourcemap: isProduction ? 'none' : 'inline',
     ssrTimeout: isProduction ? 3000 : 10000, // Longer timeout in dev
   })
 );
@@ -335,9 +284,10 @@ putnami:
     ssrTimeout: 5000      # react-specific
 ```
 
-Set `publicFolder` there, not in `react()`: the generate step reads it from the
-configuration files only, and the pages are served from the folder it wrote,
-so a `react({ publicFolder })` value is ignored.
+Set `publicFolder` there, not in `react()`: the generate step, the client
+build and the server all read it from the configuration files, and the pages
+are served from the folder the build wrote, so `react({ publicFolder })` takes
+no effect and logs a warning when it names another folder.
 
 ## Configuration File
 
@@ -354,8 +304,7 @@ must be nested under `react`:
         "scanRoots": [
           { "path": "src/app" },
           { "path": "src/projects/web", "routePrefix": "/projects" }
-        ],
-        "minify": true
+        ]
       }
     }
   }
@@ -376,8 +325,6 @@ historical flat React keys:
     "publicFolder": "public",
     "scanFolder": "app",
     "autoScan": true,
-    "minify": true,
-    "sourcemap": "external",
     "ssrTimeout": 3000
   }
 }
@@ -441,30 +388,21 @@ react({
 })
 ```
 
-## Build Configuration
+## Options with no effect
 
-### Development
+The production client build is always minified, split into chunks and built
+without source maps, and its scripts are written under `react/` in
+`.gen/<publicFolder>/`.
+`react()` still accepts the options earlier versions of this page showed, and
+logs a warning for each one it is given:
 
-```typescript
-react({
-  isDevelopment: true,
-  minify: false,
-  sourcemap: 'inline',
-  ssrTimeout: 10000, // Longer timeout for debugging
-})
-```
-
-### Production
-
-```typescript
-react({
-  isDevelopment: false,
-  minify: true,
-  sourcemap: 'none',
-  ssrTimeout: 3000,
-  splitting: true, // Enable code splitting
-})
-```
+| Option | What happens instead |
+|---|---|
+| `minify`, `sourcemap`, `splitting` | The production client build is minified, split, and has no source maps. Remove the option. |
+| `buildEnable` | The generate step always builds the client. Remove the option. |
+| `scriptsFolder` | The client scripts are written under `react/` in `.gen/<publicFolder>/`. Remove the option. |
+| `publicFolder` | The pages are served from the folder the generate step wrote: set it as [Shared Configuration](#shared-configuration) shows. |
+| `assetsDir` | The server reads it under `putnami:` in a configuration file, or from `PUTNAMI_ASSETS_DIR`. |
 
 ## Advanced Configuration
 
@@ -498,20 +436,23 @@ src/
         └── page.tsx
 ```
 
-### Custom Public Folder Structure
+### Custom Public Folder
 
-```typescript
-react({
-  publicFolder: 'static',
-  scriptsFolder: 'bundles',
-})
+The generate step writes the client scripts and the prerendered pages under
+`.gen/<publicFolder>/`, and the server serves them from the same folder. Set it
+under `putnami:` in a configuration file, which the three of them read, not in
+`react()`:
+
+```yaml
+putnami:
+  publicFolder: assets
 ```
 
 This creates:
 ```
 .gen/
-└── static/
-    └── bundles/
+└── assets/
+    └── react/
         └── hydrate.main.js
 ```
 
@@ -521,7 +462,7 @@ This creates:
 
 If routes aren't being found:
 
-1. Check `scanFolder` matches your folder structure
+1. Check that the pages are under `src/app`, or under the folder the `scanPath` of both `putnami.json` and `react()` names
 2. Verify `autoScan` is `true`
 3. Check that files follow naming conventions (`page.tsx`, `layout.tsx`, etc.)
 
@@ -529,9 +470,8 @@ If routes aren't being found:
 
 If client bundles aren't building:
 
-1. Ensure `buildEnable` is `true`
-2. Check for TypeScript errors
-3. Verify `publicFolder` is accessible
+1. Check for TypeScript errors
+2. Verify `publicFolder` is accessible
 
 ### SSR Timeout
 

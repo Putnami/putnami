@@ -12,10 +12,6 @@ export const PutnamiReactConfig = Config('putnami.react', {
     }),
   ),
   autoScan: Default(Boolean, true),
-  buildEnable: Default(Boolean, true),
-  sourcemap: Default(String, 'external'),
-  minify: Default(Boolean, true),
-  splitting: Default(Boolean, false),
   ssrTimeout: Default(Int, 3000),
   /**
    * Pattern of the user agents whose SSR response waits for every Suspense
@@ -29,7 +25,6 @@ export const PutnamiReactConfig = Config('putnami.react', {
   clientFetchTimeout: Default(Int, 30_000),
   /** Maximum entries in the SSR module and page-data LRU caches before eviction. */
   moduleCacheSize: Default(Int, 500),
-  scriptsFolder: Default(String, 'scripts'),
   /**
    * Whether `handleRenderError` may put the raw error into the 500 page.
    *
@@ -57,6 +52,24 @@ export const PutnamiReactConfig = Config('putnami.react', {
    */
   csrf: Default(Boolean, true),
 });
+
+/**
+ * The options earlier docs showed that no reader applies, with what happens
+ * instead. `react()` and the generation configuration warn about each one
+ * they are given.
+ */
+export const RETIRED_REACT_OPTIONS = {
+  minify: 'the production client build is always minified',
+  sourcemap: 'the production client build writes no source maps',
+  splitting: 'the production client build always splits its chunks',
+  buildEnable: 'the generate step always builds the client',
+  scriptsFolder: 'the client scripts are written under react/ in .gen/<publicFolder>/',
+} as const;
+
+/** The warning for a retired option, named as the place that gave it. */
+export function retiredOptionWarning(place: string, key: keyof typeof RETIRED_REACT_OPTIONS): string {
+  return `${place} has no effect: ${RETIRED_REACT_OPTIONS[key]}. Remove the option.`;
+}
 
 export interface PutnamiReactConfigExtras {
   page?: ({ children }: { children?: ReactNode }) => ReactElement;

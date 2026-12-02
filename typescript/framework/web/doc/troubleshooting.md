@@ -70,13 +70,10 @@ Common issues and solutions when building React applications with `@putnami/web`
    - Layouts must be `layout.tsx`
    - Loaders must be `loader.ts`
 
-2. **Verify scan folder:**
-   ```typescript
-   // Check your configuration
-   react({
-     scanFolder: 'app', // Should match your folder structure
-   })
-   ```
+2. **Verify the scanned folder:**
+   The generate step scans `src/app`, or the `scanPath` set under
+   `options["@putnami/web:generate"].react` in `putnami.json`; `react()` must
+   be given a `scanPath` that names the same folder.
 
 3. **Check file location:**
    ```
@@ -268,14 +265,7 @@ export default function Page() {
    });
    ```
 
-2. **Enable code splitting:**
-   ```typescript
-   react({
-     splitting: true,
-   })
-   ```
-
-3. **Use prefetching:**
+2. **Use prefetching:**
    ```tsx
    <Link to="/dashboard" prefetch="intent">Dashboard</Link>
    ```
@@ -341,8 +331,6 @@ export default function Page() {
    ```typescript
    react({
      isDevelopment: false,
-     minify: true,
-     sourcemap: 'none',
    })
    ```
 

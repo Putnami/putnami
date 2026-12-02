@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "react-options-with-no-effect-warn-in-0-6",
+  "statement": "In 0.6, react() and the generation configuration accept the options with no effect and log a warning, not an error; the react() types keep them as deprecated until one configuration resolution lands",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}
