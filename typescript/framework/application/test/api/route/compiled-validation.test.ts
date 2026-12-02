@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, type Mock, spyOn } from 'bun:test';
-import { BadRequestException, Default, Int, MaxLength, Optional, type SchemaDefinition, Uuid } from '@putnami/runtime';
+import {
+  BadRequestException,
+  Default,
+  Int,
+  MaxLength,
+  OneOf,
+  Optional,
+  type SchemaDefinition,
+  Uuid,
+} from '@putnami/runtime';
 import { api } from '../../../src/api/api.plugin';
 import { endpoint } from '../../../src/api/route/endpoint';
 import * as genericValidation from '../../../src/api/route/validate';
@@ -11,6 +20,8 @@ import { http } from '../../../src/http/http.plugin';
 const paramsSchema = { id: Uuid };
 const querySchema = { page: Default(Int, 1), q: Optional(String) };
 const bodySchema = { title: MaxLength(200), description: Default(String, ''), priority: Default(Int, 1) };
+const headersSchema = { 'x-tenant': String, 'x-page': Default(Int, 1) };
+const cookiesSchema = { theme: Optional(OneOf('light', 'dark')), visits: Default(Int, 0) };
 
 /** The body the generic validator answers for an input it rejects. */
 function genericRejection(schema: SchemaDefinition, value: unknown, coerce: boolean, label: string): string {
@@ -51,6 +62,16 @@ describe('endpoint input validation compiled per endpoint', () => {
             .handle(async (ctx) => ({ body: await ctx.body() })),
         },
         'POST',
+      )
+      .register(
+        '/prefs',
+        {
+          default: endpoint()
+            .headers(headersSchema)
+            .cookies(cookiesSchema)
+            .handle((ctx) => ({ headers: ctx.headerParams(), cookies: ctx.cookieParams() })),
+        },
+        'GET',
       );
     app = application().use(httpPlugin).use(routes);
     await app.start();
@@ -117,5 +138,32 @@ describe('endpoint input validation compiled per endpoint', () => {
     expect(answers).toEqual(
       bodies.map((body) => ({ status: 400, text: genericRejection(bodySchema, body, false, 'body'), generic: true })),
     );
+  });
+
+  it('answers the same for headers and cookies at each request, from the first, which compiles nothing', async () => {
+    const prefs = (headers: Record<string, string>) => fetch(`${baseUrl}/prefs`, { headers });
+    const valid = { 'X-Tenant': 'acme', 'X-Page': '2', Cookie: 'theme=dark; visits=3' };
+    const answers = [];
+    for (let call = 0; call < 3; call++) answers.push(await (await prefs(valid)).json());
+    expect(answers).toEqual(
+      Array.from({ length: 3 }, () => ({
+        headers: { 'x-tenant': 'acme', 'x-page': 2 },
+        cookies: { theme: 'dark', visits: 3 },
+      })),
+    );
+
+    const rejections = [];
+    for (let call = 0; call < 3; call++) {
+      const badHeader = await prefs({ 'X-Page': '1.5' });
+      const badCookie = await prefs({ 'X-Tenant': 'acme', Cookie: 'theme=blue' });
+      rejections.push([badHeader.status, await badHeader.text(), badCookie.status, await badCookie.text()]);
+    }
+    const expected = [
+      400,
+      genericRejection(headersSchema, { 'x-page': '1.5' }, true, 'headers'),
+      400,
+      genericRejection(cookiesSchema, { theme: 'blue' }, true, 'cookies'),
+    ];
+    expect(rejections).toEqual([expected, expected, expected]);
   });
 });

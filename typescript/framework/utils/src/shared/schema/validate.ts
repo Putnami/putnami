@@ -48,19 +48,22 @@ export interface ValidateResult {
 export function validateSchema<S extends SchemaDefinition>(
   schema: S,
   value: unknown,
-  options: ValidateOptions = {},
+  options?: ValidateOptions,
 ): ValidateResult {
-  const accepted = cachedAcceptedInput(schema, options.coerce === true);
+  const accepted = cachedAcceptedInput(schema, options?.coerce === true);
   if (accepted !== undefined) {
     const data = accepted(value);
     if (data !== undefined) return { data, errors: [] };
   }
   const errors: ValidationError[] = [];
-  const label = options.label ?? 'field';
+  const label = options?.label ?? 'field';
   const input = asInputObject(value);
-  const data = validateObjectFields(schema, input, label, options, errors);
+  const data = validateObjectFields(schema, input, label, options ?? NO_OPTIONS, errors);
   return { data, errors };
 }
+
+/** The options of a call that passes none: one object, which no one changes. */
+const NO_OPTIONS: ValidateOptions = Object.freeze({});
 
 /**
  * The check of one schema, compiled once: for an input {@link validateSchema}
@@ -84,14 +87,244 @@ export type AcceptedInput = (value: unknown) => Record<string, unknown> | undefi
  * and in `validateSchema`; constraints are stateless, so both runs agree.
  * `undefined` for a schema with a value of another base type at any depth, or
  * with a nested schema that holds itself, which keeps `validateSchema` alone.
+ *
+ * On a server runtime that builds functions from source (Bun, Node.js, Deno),
+ * the check is one function generated for the schema, with its field names
+ * written in its code: about two times faster than a tree of closures, whose
+ * shared code reads each field name from a variable. A runtime that refuses it
+ * (a Cloudflare worker), and every browser, gets the closure tree: a browser
+ * never tries, so its content security policy reports nothing. Both forms
+ * accept the same inputs and return the same data.
  */
-export function compileAcceptedInput(
-  schema: SchemaDefinition,
-  options: ValidateOptions = {},
-): AcceptedInput | undefined {
-  const fields = compileFields(schema, options.coerce === true, new Set());
+export function compileAcceptedInput(schema: SchemaDefinition, options?: ValidateOptions): AcceptedInput | undefined {
+  const coerceStrings = options?.coerce === true;
+  if (generatesFunctions()) {
+    const generated = generateAcceptedInput(schema, coerceStrings);
+    if (generated !== 'refused') return generated;
+  }
+  return compileAcceptedInputTree(schema, coerceStrings);
+}
+
+/**
+ * The {@link AcceptedInput} of a schema as a tree of closures, one per value:
+ * the form of a runtime that builds no function from source.
+ */
+export function compileAcceptedInputTree(schema: SchemaDefinition, coerceStrings: boolean): AcceptedInput | undefined {
+  const fields = compileFields(schema, coerceStrings, new Set());
   if (fields === undefined) return undefined;
   return (value) => fields(asInputObject(value));
+}
+
+// ---------------------------------------------------------------------------
+// Generated checks
+// ---------------------------------------------------------------------------
+
+/** Whether this runtime builds functions from source, probed on the first compile. */
+let functionsFromSource: boolean | undefined;
+
+/**
+ * Whether {@link generateAcceptedInput} may run: only on a server runtime,
+ * which `process.versions.node` names (Bun and Deno set it too), and only once
+ * a first function built from source ran.
+ */
+function generatesFunctions(): boolean {
+  if (functionsFromSource === undefined) {
+    const versions = (globalThis as { process?: { versions?: Record<string, unknown> } }).process?.versions;
+    functionsFromSource = typeof versions?.['node'] === 'string' && buildsFromSource();
+  }
+  return functionsFromSource;
+}
+
+function buildsFromSource(): boolean {
+  try {
+    return new Function('return true')() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The source of one generated check: its lines, and the values its code reads
+ * from outside (defaults and constraints), each bound once to a constant `kN`.
+ */
+class CheckSource {
+  readonly lines: string[] = [];
+  readonly values: unknown[] = [];
+  private count = 0;
+
+  /** A new variable name, unique in the check. */
+  name(prefix: string): string {
+    return `${prefix}${this.count++}`;
+  }
+
+  /** The constant that holds `value` in the check. */
+  value(value: unknown): string {
+    this.values.push(value);
+    return `k${this.values.length - 1}`;
+  }
+}
+
+/**
+ * Generates the {@link AcceptedInput} of a schema as one function, which
+ * reproduces the closure tree of {@link compileAcceptedInputTree} step by step:
+ * the same presence, default, coercion, base type and constraint checks, in
+ * the same order, and the same data. Field names enter the code only as JSON
+ * string literals, and every other value (a default, a constraint) is read
+ * from a constant, never written in the code. `undefined` for a schema the
+ * closure tree does not cover either; `'refused'` when the runtime refuses to
+ * build the function.
+ */
+function generateAcceptedInput(
+  schema: SchemaDefinition,
+  coerceStrings: boolean,
+): AcceptedInput | undefined | 'refused' {
+  const source = new CheckSource();
+  const data = emitFields(source, schema, 'input', coerceStrings, new Set());
+  if (data === undefined) return undefined;
+  const constants = source.values.map((_, index) => `const k${index} = values[${index}];`);
+  const body = [
+    ...constants,
+    'return function acceptedInput(value) {',
+    'const input = typeof value === "object" && value !== null ? value : {};',
+    ...source.lines,
+    `return ${data};`,
+    '};',
+  ].join('\n');
+  try {
+    return new Function('values', body)(source.values) as AcceptedInput;
+  } catch {
+    return 'refused';
+  }
+}
+
+/**
+ * Emits the check of an object's fields, as {@link compileFields} runs it, and
+ * returns the variable that holds its data. `open` holds the schemas being
+ * emitted, so a schema that holds itself stays with the walk.
+ */
+function emitFields(
+  source: CheckSource,
+  schema: SchemaDefinition,
+  input: string,
+  coerceStrings: boolean,
+  open: Set<SchemaDefinition>,
+): string | undefined {
+  if (open.has(schema)) return undefined;
+  open.add(schema);
+  const data = source.name('o');
+  source.lines.push(`const ${data} = {};`);
+  for (const [key, prop] of Object.entries(schema)) {
+    const descriptor = getDescriptor(prop);
+    const name = JSON.stringify(key);
+    const raw = source.name('f');
+    source.lines.push(`let ${raw} = ${input}[${name}];`);
+    if (descriptor?.default !== undefined) {
+      source.lines.push(`if (${raw} === undefined || ${raw} === null) ${raw} = ${source.value(descriptor.default)};`);
+    }
+    if (isRequiredField(descriptor)) {
+      source.lines.push(`if (${raw} === undefined || ${raw} === null) return undefined;`);
+    } else {
+      source.lines.push(`if (${raw} !== undefined && ${raw} !== null) {`);
+    }
+    const checked = emitValue(source, prop, raw, coerceStrings, open);
+    if (checked === undefined) return undefined;
+    source.lines.push(`${data}[${name}] = ${checked};`);
+    if (!isRequiredField(descriptor)) source.lines.push('}');
+  }
+  open.delete(schema);
+  return data;
+}
+
+/**
+ * Emits the check of one value held in `input`, in the order of the branches
+ * {@link compileValue} takes (array, map, nested object, then scalar), and
+ * returns the variable that holds the checked value.
+ */
+function emitValue(
+  source: CheckSource,
+  prop: SchemaPrimitive,
+  input: string,
+  coerceStrings: boolean,
+  open: Set<SchemaDefinition>,
+): string | undefined {
+  const descriptor = getDescriptor(prop);
+  if (descriptor?.array && descriptor.items) {
+    const items = source.name('a');
+    const index = source.name('i');
+    const item = source.name('e');
+    source.lines.push(
+      `if (!Array.isArray(${input})) return undefined;`,
+      `const ${items} = [];`,
+      `for (let ${index} = 0; ${index} < ${input}.length; ${index}++) {`,
+      `const ${item} = ${input}[${index}];`,
+    );
+    const checked = emitValue(source, descriptor.items as SchemaPrimitive, item, coerceStrings, open);
+    if (checked === undefined) return undefined;
+    source.lines.push(`${items}.push(${checked});`, '}');
+    return items;
+  }
+  if (descriptor?.map && descriptor.mapValue) {
+    const map = source.name('m');
+    const key = source.name('n');
+    const entry = source.name('e');
+    source.lines.push(
+      `if (typeof ${input} !== "object" || ${input} === null || Array.isArray(${input})) return undefined;`,
+      `const ${map} = Object.create(null);`,
+      `for (const ${key} of Object.keys(${input})) {`,
+      `const ${entry} = ${input}[${key}];`,
+    );
+    const checked = emitValue(source, descriptor.mapValue as SchemaPrimitive, entry, coerceStrings, open);
+    if (checked === undefined) return undefined;
+    source.lines.push(`${map}[${key}] = ${checked};`, '}');
+    return map;
+  }
+  const nested = descriptor?.schema ?? (isNestedSchema(prop) ? prop : undefined);
+  if (nested) {
+    source.lines.push(
+      `if (typeof ${input} !== "object" || ${input} === null || Array.isArray(${input})) return undefined;`,
+    );
+    return emitFields(source, nested as SchemaDefinition, input, coerceStrings, open);
+  }
+  const expectedType = baseTypeName(prop);
+  if (!COMPILED_BASE_TYPES.has(expectedType)) return undefined;
+  return emitScalar(source, expectedType, descriptor?.constraints ?? [], input, coerceStrings);
+}
+
+/** The base type check of each generated scalar: the code that is true for a value `checkBaseType` rejects. */
+const GENERATED_TYPE_REJECTS: Readonly<Record<string, (value: string) => string>> = {
+  string: (value) => `typeof ${value} !== "string"`,
+  number: (value) => `typeof ${value} !== "number" || ${value} !== ${value}`,
+  boolean: (value) => `typeof ${value} !== "boolean"`,
+};
+
+/** Emits the check of a scalar as {@link compileScalar} runs it: coercion when asked, the base type, each constraint. */
+function emitScalar(
+  source: CheckSource,
+  expectedType: string,
+  constraints: readonly SchemaConstraint[],
+  input: string,
+  coerceStrings: boolean,
+): string {
+  const rejects = GENERATED_TYPE_REJECTS[expectedType] as (value: string) => string;
+  if (constraints.length === 0 && !coerceStrings) {
+    source.lines.push(`if (${rejects(input)}) return undefined;`);
+    return input;
+  }
+  const value = source.name('s');
+  source.lines.push(`let ${value} = ${input};`);
+  if (coerceStrings && expectedType === 'number') {
+    const parsed = source.name('p');
+    source.lines.push(
+      `if (typeof ${value} === "string") { const ${parsed} = Number(${value}); if (${parsed} === ${parsed}) ${value} = ${parsed}; }`,
+    );
+  } else if (coerceStrings && expectedType === 'boolean') {
+    source.lines.push(`if (${value} === "true") ${value} = true; else if (${value} === "false") ${value} = false;`);
+  }
+  source.lines.push(`if (${rejects(value)}) return undefined;`);
+  for (const constraint of constraints) {
+    source.lines.push(`if (!${source.value(constraint)}.validate(${value})) return undefined;`);
+  }
+  return value;
 }
 
 // ---------------------------------------------------------------------------

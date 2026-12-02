@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { specTest } from '@putnami/spectest';
 import {
   ArrayOf,
   compileAcceptedInput,
@@ -11,12 +12,15 @@ import {
   Min,
   MinLength,
   Optional,
+  type AcceptedInput,
+  type SchemaConstraint,
   type SchemaDefinition,
   type SchemaDescriptor,
   type SchemaPrimitive,
   Uuid,
   validateSchema,
 } from '../src/shared/schema';
+import { compileAcceptedInputTree } from '../src/shared/schema/validate';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -119,24 +123,105 @@ const cases: { schema: SchemaDefinition; coerce: boolean; inputs: unknown[] }[] 
   },
 ];
 
+/** The two forms of the check: generated from source on this runtime, and the closure tree of a runtime that refuses it. */
+const forms: { name: string; compile: (schema: SchemaDefinition, coerce: boolean) => AcceptedInput | undefined }[] = [
+  { name: 'generated', compile: (schema, coerce) => compileAcceptedInput(schema, { coerce }) },
+  { name: 'closure tree', compile: compileAcceptedInputTree },
+];
+
+/** What the generic walk alone answers: a new schema object each call, so validateSchema compiles nothing. */
+function walk(schema: SchemaDefinition, input: unknown, coerce: boolean) {
+  return validateSchema({ ...schema }, input, { coerce, label: 'field' });
+}
+
 describe('compileAcceptedInput', () => {
-  for (const [index, { schema, coerce, inputs }] of cases.entries()) {
-    it(`accepts what validateSchema accepts, with the same data, and nothing else (case ${index})`, () => {
-      const accepted = compileAcceptedInput(schema, { coerce });
-      expect(accepted).toBeDefined();
-      for (const input of inputs) {
-        const generic = validateSchema(schema, input, { coerce, label: 'field' });
-        const data = accepted?.(input);
-        if (generic.errors.length > 0) {
-          expect(data).toBeUndefined();
-        } else {
-          // The same fields, in the same order, with the same values.
-          expect(data).toEqual(generic.data);
-          expect(Object.keys(data ?? {})).toEqual(Object.keys(generic.data));
-        }
-      }
-    });
+  for (const form of forms) {
+    for (const [index, { schema, coerce, inputs }] of cases.entries()) {
+      specTest(
+        `${form.name}: accepts what the walk accepts, with the same data, and nothing else (case ${index})`,
+        {
+          feature: 'typescript/declarative-schema',
+          requirement: 'compiled-parity',
+          check: 'valid-input-agrees-inline',
+        },
+        () => {
+          const accepted = form.compile(schema, coerce);
+          expect(accepted).toBeDefined();
+          for (const input of inputs) {
+            const generic = walk(schema, input, coerce);
+            const data = accepted?.(input);
+            if (generic.errors.length > 0) {
+              expect(data).toBeUndefined();
+            } else {
+              // The same fields, in the same order, with the same values.
+              expect(data).toEqual(generic.data);
+              expect(Object.keys(data ?? {})).toEqual(Object.keys(generic.data));
+            }
+          }
+        },
+      );
+    }
   }
+
+  it('generates the check on this runtime: its code names the fields, and holds no default', () => {
+    const accepted = compileAcceptedInput({ title: String, label: Default(String, 'default label') });
+    expect(accepted?.toString()).toContain('input["title"]');
+    expect(accepted?.toString()).not.toContain('default label');
+    expect(accepted?.({ title: 't' })).toEqual({ title: 't', label: 'default label' });
+  });
+
+  it('writes any field name into the generated code as a string literal', () => {
+    const names = [
+      'a"b',
+      'a\\b',
+      "it's",
+      'line\nbreak',
+      '\u2028',
+      '</script>',
+      '${x}',
+      '__proto__x',
+      'constructor',
+      '',
+    ];
+    const schema: SchemaDefinition = {};
+    const input: Record<string, unknown> = {};
+    for (const [index, name] of names.entries()) {
+      schema[name] = Int;
+      input[name] = index;
+    }
+    for (const form of forms) {
+      const accepted = form.compile(schema, false);
+      expect(accepted?.(input)).toEqual(walk(schema, input, false).data);
+      expect(accepted?.({ ...input, constructor: 'x' })).toBeUndefined();
+    }
+  });
+
+  it('runs each constraint of a field, in order, on the coerced value', () => {
+    const seen: unknown[] = [];
+    const recorded = (name: string, accepts: boolean): SchemaConstraint => ({
+      name,
+      message: `fails ${name}`,
+      validate: (value) => {
+        seen.push([name, value]);
+        return accepts;
+      },
+    });
+    const schema = { n: { ...Int, constraints: [recorded('first', true), recorded('second', true)] } };
+    for (const form of forms) {
+      seen.length = 0;
+      expect(form.compile(schema, true)?.({ n: '4' })).toEqual({ n: 4 });
+      expect(seen).toEqual([
+        ['first', 4],
+        ['second', 4],
+      ]);
+    }
+    const refusing = { n: { ...Int, constraints: [recorded('refuses', false), recorded('never', true)] } };
+    for (const form of forms) {
+      seen.length = 0;
+      expect(form.compile(refusing, true)?.({ n: '4' })).toBeUndefined();
+      expect(seen).toEqual([['refuses', 4]]);
+    }
+  });
 
   it('accepts the valid inputs it was built for', () => {
     expect(compileAcceptedInput({ id: Uuid }, { coerce: true })?.({ id })).toEqual({ id });

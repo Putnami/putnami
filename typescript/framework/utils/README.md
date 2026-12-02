@@ -76,7 +76,7 @@ const { data, errors } = validateSchema(DatabaseSchema, input);
 | `Min`, `Max`, `MinLength`, `MaxLength`, `Pattern`, `OneOf` | Constraints |
 | `validateSchema(schema, value, opts?)` | Validate, apply defaults, optionally coerce |
 | `compileSchemaValidator(schema)` | Fast path for hot validation; delegates what it cannot inline |
-| `compileAcceptedInput(schema, opts?)` | A check built once for a schema of `string`, `number` and `boolean` fields: the data `validateSchema` returns for an input it accepts, `undefined` for an input it rejects |
+| `compileAcceptedInput(schema, opts?)` | A check built once for a schema whose values end in `string`, `number` or `boolean` (arrays, maps and nested objects included): the data `validateSchema` returns for an input it accepts, `undefined` for an input it rejects. A server runtime generates it as one function ([ADR 0002](doc/adr/0002-a-server-runtime-generates-the-accepted-input-check.md)) |
 
 Coercion is off by default: a JSON body is checked against its declared type,
 while path and query segments — always strings on the wire — opt in.
