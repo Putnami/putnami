@@ -184,11 +184,8 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"lint,test,build", "--all", "--max-parallel", "1"},
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
-		cold: "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		// plan ls-files 1: the run with every task executed writes its outputs
-		// again in a directory the listing of the ignored directories reads,
-		// so planning after it lists them again.
-		plan:    "engine git 2 | engine git ls-files 1 · status 1 | jobs none | jobs git none",
+		cold:    "engine job 8 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
+		plan:    "engine git 1 | engine git status 1 | jobs none | jobs git none",
 		settles: true,
 	},
 	{
@@ -227,11 +224,8 @@ var extensionCases = []extensionCase{
 		command:    []string{"client-generate", "--projects", "client", "--max-parallel", "1"},
 		framework:  true,
 		cold:       "engine job 1 · control 1 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		// plan ls-files 1: the run with every task executed writes its outputs
-		// again in a directory the listing of the ignored directories reads,
-		// so planning after it lists them again.
-		plan:    "engine git 3 | engine git diff 1 · ls-files 1 · status 1 | jobs none | jobs git none",
-		settles: true,
+		plan:       "engine git 2 | engine git diff 1 · status 1 | jobs none | jobs git none",
+		settles:    true,
 	},
 	{
 		name:        "rust",
@@ -277,10 +271,7 @@ var extensionCases = []extensionCase{
 		framework:  true,
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold: "engine job 5 · control 1 · git 14 | engine git config 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
-		// plan ls-files 1: the run with every task executed writes its outputs
-		// again in a directory the listing of the ignored directories reads,
-		// so planning after it lists them again.
-		plan: "engine git 2 | engine git ls-files 1 · status 1 | jobs none | jobs git none",
+		plan: "engine git 1 | engine git status 1 | jobs none | jobs git none",
 	},
 	{
 		name:       "cloud",

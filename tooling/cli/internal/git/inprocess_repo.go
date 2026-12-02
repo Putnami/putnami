@@ -284,14 +284,19 @@ func (r *localRepo) hashSize() int {
 	return 20
 }
 
-// index reads the repository's index. A split index in a linked worktree is
-// unsupported: Git looks for its shared index in two places. The entries are
-// shared between the reads of the process that find the same index: a file
-// of the same size that ends with the same checksum, which Git writes anew
-// whenever the index changes. The caller does not change them.
+// index reads the repository's index (indexAt).
 func (r *localRepo) index() (*localIndex, error) {
-	path := filepath.Join(r.gitDir, "index")
-	key, keyed := indexKey(path, r.hashSize())
+	return indexAt(filepath.Join(r.gitDir, "index"), r.hashSize(), r.gitDir, r.linked)
+}
+
+// indexAt reads the index at path, whose objects take hashSize bytes, of the
+// repository whose git directory is gitDir. A split index in a linked
+// worktree is unsupported: Git looks for its shared index in two places. The
+// entries are shared between the reads of the process that find the same
+// index: a file of the same size that ends with the same checksum, which Git
+// writes anew whenever the index changes. The caller does not change them.
+func indexAt(path string, hashSize int, gitDir string, linked bool) (*localIndex, error) {
+	key, keyed := indexKey(path, hashSize)
 	if keyed {
 		if value, ok := indexCache.Load(path); ok {
 			if cached, ok := value.(*cachedIndex); ok && cached.key == key {
@@ -299,11 +304,11 @@ func (r *localRepo) index() (*localIndex, error) {
 			}
 		}
 	}
-	index, err := readIndex(path, r.hashSize(), r.gitDir)
+	index, err := readIndex(path, hashSize, gitDir)
 	if err != nil {
 		return nil, err
 	}
-	if index.split && r.linked {
+	if index.split && linked {
 		return nil, unsupported("a split index in a linked worktree")
 	}
 	if index.key != "" {

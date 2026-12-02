@@ -179,6 +179,25 @@ func TestAnUnchangedRepositoryAnswersItsGitReadsFromTheRecord(t *testing.T) {
 		{"a path asked of the ignore rules created", func() { write(t, filepath.Join(dir, "out", "x.txt"), "x\n") }},
 		{"a new file under an ignored directory", func() { write(t, filepath.Join(dir, "build", "more.txt"), "m\n") }},
 		{"a new ignore rule", func() { write(t, filepath.Join(dir, ".gitignore"), "build/\ndocs/\n") }},
+		{"an ignored directory written again under the same names", func() {
+			if err := os.RemoveAll(filepath.Join(dir, "build")); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(dir, "build", "out.txt"), "out again\n")
+			write(t, filepath.Join(dir, "build", "more.txt"), "m\n")
+		}},
+		{"an ignored directory removed", func() {
+			if err := os.RemoveAll(filepath.Join(dir, "docs")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"an ignored directory created", func() { write(t, filepath.Join(dir, "docs", "back.md"), "b\n") }},
+		{"an entry of a walked directory renamed", func() {
+			if err := os.Rename(filepath.Join(dir, "untracked.txt"), filepath.Join(dir, "renamed.txt")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"a file under an ignored directory tracked", func() { runGit(t, dir, "add", "-f", "build/out.txt") }},
 		{"a commit", func() { runGit(t, dir, "commit", "-am", "chore: two") }},
 		{"a lightweight tag at HEAD", func() { runGit(t, dir, "tag", "v1.1.0") }},
 		{"a branch switch", func() { runGit(t, dir, "switch", "-c", "topic") }},
@@ -207,6 +226,140 @@ func TestAnUnchangedRepositoryAnswersItsGitReadsFromTheRecord(t *testing.T) {
 			t.Errorf("after %s, the next unchanged run started %d git process(es), want none", change.name, started)
 		}
 		assertSameAnswers(t, change.name+", then unchanged", again, gitAnswers(t, dir))
+	}
+}
+
+// TestTheIgnoredListingHoldsWhenItsDirectoriesAreWrittenAgain holds that the
+// listing of the directories Git ignores is answered from the record after a
+// run wrote its outputs again under the same names, which moves the stats of
+// the directories they lie in, and that a run that changes what Git ignores
+// gets Git's new answer.
+func TestTheIgnoredListingHoldsWhenItsDirectoriesAreWrittenAgain(t *testing.T) {
+	dir := initGitRepo(t)
+	write(t, filepath.Join(dir, ".gitignore"), "dist/\n*.tsbuildinfo\n")
+	write(t, filepath.Join(dir, "lib", "src", "index.ts"), "x\n")
+	runGit(t, dir, "add", ".gitignore", "lib/src/index.ts")
+	runGit(t, dir, "commit", "-m", "chore: lib")
+	outputs := func(content string) {
+		t.Helper()
+		if err := os.RemoveAll(filepath.Join(dir, "lib", "dist")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(dir, "lib", "lib.tsbuildinfo")); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, "lib", "dist", "index.js"), content)
+		write(t, filepath.Join(dir, "lib", "lib.tsbuildinfo"), content)
+	}
+	outputs("one\n")
+	antedateTree(t, dir)
+	path := filepath.Join(t.TempDir(), "input-record")
+	listing := []string{"ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"}
+	run := func() (string, int64) {
+		t.Helper()
+		forgetProcessReads()
+		record := fileindex.OpenRecordAt(path, testRecordIdentity, time.Now().Add(time.Hour).UnixNano())
+		restoreRecord := fileindex.UseRecord(record)
+		restore := UseHeldReads(record)
+		before := procstat.Take().Of(procstat.Git).Starts
+		stdout, stderr, err := gitread.RunCapture(dir, listing...)
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", listing, err, stderr)
+		}
+		started := procstat.Take().Of(procstat.Git).Starts - before
+		restore()
+		restoreRecord()
+		if err := record.Save(); err != nil {
+			t.Fatalf("save the record: %v", err)
+		}
+		return stdout, started
+	}
+	git := func() string {
+		t.Helper()
+		stdout, stderr, err := gitread.RunCapture(dir, listing...)
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", listing, err, stderr)
+		}
+		return stdout
+	}
+
+	if _, started := run(); started == 0 {
+		t.Fatal("the first run started no git process: it had no record to answer from")
+	}
+	outputs("two\n")
+	if got, started := run(); started != 0 || got != git() {
+		t.Errorf("after the outputs were written again, the listing started %d git process(es) and answered %q; want none and %q", started, got, git())
+	}
+	for _, change := range []struct {
+		name   string
+		change func()
+	}{
+		{"a new ignored directory", func() { write(t, filepath.Join(dir, "lib", "dist2", "x.js"), "x\n") }},
+		{"a rule that ignores another directory", func() { write(t, filepath.Join(dir, ".gitignore"), "dist/\ndist2/\n*.tsbuildinfo\n") }},
+		{"an ignored directory removed", func() {
+			if err := os.RemoveAll(filepath.Join(dir, "lib", "dist2")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"a file under an ignored directory tracked", func() { runGit(t, dir, "add", "-f", "lib/dist/index.js") }},
+		{"a new file beside the tracked one in the ignored directory", func() { write(t, filepath.Join(dir, "lib", "dist", "extra.js"), "e\n") }},
+		{"a new directory beside the tracked one in the ignored directory", func() { write(t, filepath.Join(dir, "lib", "dist", "sub", "x.js"), "x\n") }},
+		{"untracked directories the rules do not ignore", func() {
+			write(t, filepath.Join(dir, "lib", "out3", "a.js"), "a\n")
+			write(t, filepath.Join(dir, "lib", "out4", "b.js"), "b\n")
+		}},
+		{"a global ignore file inside the work tree", func() {
+			write(t, filepath.Join(dir, "global-ignore"), "out3/\n")
+			runGit(t, dir, "config", "core.excludesFile", filepath.Join(dir, "global-ignore"))
+		}},
+		{"that global ignore file rewritten in place", func() { write(t, filepath.Join(dir, "global-ignore"), "out4/\n") }},
+	} {
+		change.change()
+		antedateTree(t, dir)
+		want := git()
+		got, _ := run()
+		if got != want {
+			t.Errorf("after %s, the listing answered %q, Git answers %q", change.name, got, want)
+		}
+		if got, started := run(); started != 0 || got != want {
+			t.Errorf("after %s, the next unchanged run started %d git process(es) and answered %q; want none and %q", change.name, started, got, want)
+		}
+	}
+}
+
+// TestTheIgnoredListingKeepsNoAnswerReadWhileADirectoryMoved holds that an
+// answer read while a directory of its witness was written again under the
+// same names is not kept: the names cannot tell the write, the stat does.
+func TestTheIgnoredListingKeepsNoAnswerReadWhileADirectoryMoved(t *testing.T) {
+	dir := initGitRepo(t)
+	write(t, filepath.Join(dir, ".gitignore"), "dist/\n")
+	write(t, filepath.Join(dir, "lib", "dist", "index.js"), "one\n")
+	antedateTree(t, dir)
+	forgetProcessReads()
+	record := fileindex.OpenRecordAt(filepath.Join(t.TempDir(), "input-record"), testRecordIdentity, time.Now().Add(time.Hour).UnixNano())
+	restoreRecord := fileindex.UseRecord(record)
+	defer restoreRecord()
+	listing := []string{"ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"}
+	held := heldReads{record: record}
+	k, ok := held.key(dir, "", repositoryEnvironment(), listing)
+	if !ok {
+		t.Fatal("the listing has no key")
+	}
+	keep := held.askingIgnoredListing(dir, k)
+	if keep == nil {
+		t.Fatal("the listing took no witness")
+	}
+	stdout, _, err := gitread.RunCapture(dir, listing...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "lib", "dist")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "lib", "dist", "index.js"), "two\n")
+	keep(stdout, "")
+	if _, _, ok := held.answerIgnoredListing(k); ok {
+		t.Error("an answer read while a directory of its witness was written again was kept")
 	}
 }
 
@@ -246,6 +399,7 @@ func TestTheHeldCallsAreTheirShapes(t *testing.T) {
 		{[]string{"for-each-ref", "--merged=" + sha, "--format=%(refname) %(objectname)", "refs/tags"}, classRepository},
 		{[]string{"status", "--porcelain"}, classWorkTree},
 		{[]string{"check-ignore", "-z", "--stdin"}, classIgnore},
+		{[]string{"ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"}, classIgnoredListing},
 		{[]string{"commit", "-m", "x"}, classNone},
 	} {
 		if got := classify(tc.args); got != tc.want {

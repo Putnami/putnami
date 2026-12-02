@@ -2,6 +2,9 @@
 
 - **Status**: accepted
 - **Date**: 2026-11-27
+- **Amended**: 2026-12-01, the listing of the directories Git ignores is a
+  class of its own whose witness reads the names of the walked directories
+  (§2)
 - **Extends**: [ADR 0113](0113-an-input-digest-whose-witness-holds-is-not-collected-again.md)
   (the input record and its rule) to the Git reads of a run, and
   [ADR 0112](0112-the-engine-reads-the-git-index-and-the-work-tree-itself.md)
@@ -48,8 +51,9 @@ calls: their number grows with the version lines, not with the tasks.
      again -- no --> drop[keep nothing]
    ```
 
-2. **Each held call is a function of a witness of stats.** The table names the
-   calls by their arguments, in three classes:
+2. **Each held call is a function of a witness.** The table names the
+   calls by their arguments, in four classes; the witness of the first three
+   is stats alone:
    - **The repository**: HEAD and the branch (`symbolic-ref`, `rev-parse`),
      the abbreviated name, the clone's depth, the common directory, the work
      tree's root, the commit time, the tags at HEAD, the tag names and the
@@ -66,8 +70,8 @@ calls: their number grows with the version lines, not with the tasks.
      the git executable. A `.git` directory is no part: every lock Git takes
      moves it. A repository that borrows objects (`objects/info/alternates`)
      holds nothing.
-   - **The work tree**: `status` (both forms), `diff HEAD`, the untracked and
-     the ignored listings. Their witness adds the index, every tracked path,
+   - **The work tree**: `status` (both forms), `diff HEAD` and the untracked
+     listing. Their witness adds the index, every tracked path,
      every untracked path, the directories and rule files the untracked walk
      reads (the cut's witness, ADR 0113 §3) and the attribute files a diff
      reads (`info/attributes`, `/etc/gitattributes`, `core.attributesFile` or
@@ -78,6 +82,27 @@ calls: their number grows with the version lines, not with the tasks.
    - **The ignore rules**: `check-ignore` of named paths. Its witness is the
      index, each path, the `.gitignore` of each directory from the root down
      to it, `info/exclude` and the global ignore file.
+   - **The ignored listing**: `ls-files --others --ignored
+     --exclude-standard --directory`, with or without `-z`. Which directories
+     Git ignores is a function of the names in the directories the untracked
+     walk reads, not of their stats: a run that writes its outputs again under
+     the same names (a `dist/`, a `.gen/`, a `.tsbuildinfo`) moves the stat of
+     the directory they lie in and leaves the listing as it was. Its witness is
+     the repository class's, the stats of the rule and configuration files the
+     walk reads (each `.gitignore`, `info/exclude`, the global ignore file and
+     the configuration that names it), a digest of the paths the index tracks,
+     and a digest of the name and type of each entry of each directory the
+     walk reads and of each directory a tracked path lies in, which Git
+     enters even where it ignores it, a missing one by its absence; the digest
+     is kept with the answer and read again at the call with one listing per
+     directory. The index's stat, the directories' stats and the untracked
+     files are no parts of it: a refresh of the index moves its stat and not
+     its paths, and an untracked file's name is in its directory's entries
+     while what it holds changes no ignored directory. The directories are
+     stated before and after Git reads them all the same, and the answer is
+     kept only when none moved and each changed outside the record's margin:
+     a name removed and written again during the read leaves the same names.
+     The bounds of the work tree class apply.
 
    The configuration reading itself (`git config --list --show-origin`) is kept
    in the same table under the files ADR 0112 §4 stamps, when it is a reading
@@ -116,6 +141,12 @@ calls: their number grows with the version lines, not with the tasks.
   store for answers that a stat witness already proves unchanged.
 - **Key the answers by HEAD alone**: a new tag, a staged change or a new
   untracked file moves an answer without moving HEAD.
+- **List the ignored directories in-process** with the untracked walk: it
+  would have to reproduce Git's collapsing of `--ignored --directory` (a
+  directory whose every entry is ignored, an empty excluded directory, a
+  nested repository), where one gap gives a wrong answer that no witness
+  catches; the names of the walked directories prove Git's own answer
+  unchanged instead.
 - **Hold the whole version snapshot as one value**: the snapshot, the version
   lines, the tree capture and the store root ask different questions at
   different moments of the run; one table of Git calls holds each where it is
@@ -131,7 +162,12 @@ calls: their number grows with the version lines, not with the tasks.
 - A run that records reads the cut once more for the work tree's witness,
   and a run that opens no repository otherwise reads Git's configuration for
   the witness; the orchestration ceilings say so.
+- Planning after a run that wrote its outputs again lists no ignored
+  directory with Git (`TestTheIgnoredListingHoldsWhenItsDirectoriesAreWrittenAgain`,
+  the extension counts' plan ceilings).
 - Keys and results do not move: an answer is Git's own output, and the record
-  answers it only while every stat Git's reading depended on holds.
+  answers it only while its witness holds: every stat Git's reading depended
+  on, and for the ignored listing the tracked paths and the names of the
+  directories it reads.
 - A machine-level process can hold the same answers in memory and drop one
   on a file event; the record stays the fallback.

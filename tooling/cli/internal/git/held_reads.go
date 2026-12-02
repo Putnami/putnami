@@ -48,6 +48,11 @@ const (
 	// classIgnore is a check of paths against the ignore rules: a function
 	// of the index, of the paths and of the rule files above them.
 	classIgnore
+	// classIgnoredListing is the listing of the directories Git ignores: a
+	// function of the paths the index tracks, of the rule files and of the
+	// names in the directories the untracked walk reads
+	// (held_ignored_listing.go).
+	classIgnoredListing
 )
 
 // heldReadCalls are the calls a run holds, by their arguments joined with a
@@ -74,8 +79,8 @@ var heldReadCalls = map[string]readClass{
 	"diff\x00HEAD\x00--no-color":                                                         classWorkTree,
 	"status\x00--porcelain=v2\x00-z\x00--no-renames\x00--ignore-submodules=none\x00-uno": classWorkTree,
 	"ls-files\x00--others\x00--exclude-standard\x00-z":                                   classWorkTree,
-	"ls-files\x00--others\x00--ignored\x00--exclude-standard\x00--directory":             classWorkTree,
-	"ls-files\x00--others\x00--ignored\x00--exclude-standard\x00--directory\x00-z":       classWorkTree,
+	"ls-files\x00--others\x00--ignored\x00--exclude-standard\x00--directory":             classIgnoredListing,
+	"ls-files\x00--others\x00--ignored\x00--exclude-standard\x00--directory\x00-z":       classIgnoredListing,
 }
 
 // heldHistoryCalls are the calls of the repository class that name a commit
@@ -130,6 +135,13 @@ func (h heldReads) Answer(dir, stdin string, env, args []string) (string, string
 	if class == classNone || !ok {
 		return "", "", false
 	}
+	if class == classIgnoredListing {
+		stdout, stderr, ok := h.answerIgnoredListing(k)
+		if ok {
+			heldReadAnswers.Add(1)
+		}
+		return stdout, stderr, ok
+	}
 	value, _, ok := h.record.Answer(GitReadTable, k, holdsNow)
 	if !ok {
 		return "", "", false
@@ -152,6 +164,9 @@ func (h heldReads) Asking(dir, stdin string, env, args []string) func(stdout, st
 	k, ok := h.key(dir, stdin, env, args)
 	if class == classNone || !ok {
 		return nil
+	}
+	if class == classIgnoredListing {
+		return h.askingIgnoredListing(dir, k)
 	}
 	before, ok := heldWitness(dir, class, stdin)
 	if !ok {
