@@ -98,6 +98,7 @@ func runBuild(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 			if len(typesResult.Diagnostics) == 0 && typesResult.RawOutput != "" {
 				emit.Log("error", typesResult.RawOutput)
 			}
+			reportPutnamiReleaseSkew(emit, ctx.WorkspaceRoot, projectPath)
 			emit.PhaseEnd("types", "failed")
 			return "FAILED", nil, nil
 		}

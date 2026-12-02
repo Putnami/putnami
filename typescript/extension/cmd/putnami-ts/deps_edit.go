@@ -193,8 +193,20 @@ func runDepsEdit(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, ma
 	}
 	emit.PhaseEnd("install", "success")
 	transaction.commit()
+	if skew := putnamiReleaseSkew(wsRoot, editedProjectDirs(wsRoot, edits)...); skew != "" {
+		emit.Diagnostic("warning", skew, "", 0)
+	}
 	emit.SummaryWithData(strings.Join(state.report, "\n"), map[string]any{"visibility": "always"})
 	return "OK", nil, nil
+}
+
+// editedProjectDirs returns the directories of the edited projects.
+func editedProjectDirs(wsRoot string, edits []depsEditEntry) []string {
+	dirs := make([]string, 0, len(edits))
+	for _, e := range edits {
+		dirs = append(dirs, filepath.Join(wsRoot, filepath.FromSlash(e.Path)))
+	}
+	return dirs
 }
 
 // parseDepsEditParams reads the action and the edits, or names what is wrong
@@ -434,7 +446,7 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 		entry, held := s.catalogLookup(selected, name)
 		switch {
 		case version != "" || !held:
-			resolved, err := s.resolve(name, version)
+			resolved, err := s.resolve(m, name, version)
 			if err != nil {
 				return err
 			}
@@ -449,7 +461,7 @@ func (s *depsEditState) add(project string, m *manifestFile, spec string) error 
 		}
 		want = catalog.Protocol + selected
 	default:
-		resolved, err := s.resolve(name, version)
+		resolved, err := s.resolve(m, name, version)
 		if err != nil {
 			return err
 		}
@@ -581,7 +593,26 @@ func setDependency(m *manifestFile, field, name, spec string) {
 // dist-tag, latest when the spec names none, becomes ^ and the version the
 // registry names for it; any other version, range or protocol is kept as
 // written.
-func (s *depsEditState) resolve(name, version string) (string, error) {
+//
+// A @putnami/* package named without a version resolves on the channel the
+// workspace's other @putnami/* entries come from, so it joins their release
+// set, and is pinned as exactly as the entry that named the channel.
+func (s *depsEditState) resolve(m *manifestFile, name, version string) (string, error) {
+	prefix := "^"
+	if version == "" && strings.HasPrefix(name, putnamiScope) {
+		release := s.putnamiReleaseFor(m, name)
+		switch {
+		case release.spec != "":
+			s.note(fmt.Sprintf("%s takes %s, the version of %s %s, which no channel names any more", name, release.spec, release.from.name, release.from.spec))
+			return release.spec, nil
+		case release.tag != "" && release.tag != depsEditLatestTag:
+			version = release.tag
+			if release.exact {
+				prefix = ""
+			}
+			s.note(fmt.Sprintf("%s resolves on %s, the channel of %s %s", name, release.tag, release.from.name, release.from.spec))
+		}
+	}
 	if version == "" {
 		version = depsEditLatestTag
 	}
@@ -591,16 +622,22 @@ func (s *depsEditState) resolve(name, version string) (string, error) {
 	if !npmDistTag.MatchString(version) || version == "x" || version == "X" || npmVersionPrefix.MatchString(version) {
 		return version, nil
 	}
-	if !s.credentialRefreshed {
-		refreshPutnamiNpmCredential(s.ctx, s.emit)
-		s.credentialRefreshed = true
-	}
+	s.refreshCredential()
 	resolved, err := lookupDepsEditVersion(s.ctx, name, version)
 	if err != nil {
 		reportRegistryRefusal(s.emit, err.Error())
 		return "", fmt.Errorf("deps add cannot resolve %s@%s: %w", name, version, err)
 	}
-	return "^" + resolved, nil
+	return prefix + resolved, nil
+}
+
+// refreshCredential refreshes the registry credential once per run, before
+// the first registry read.
+func (s *depsEditState) refreshCredential() {
+	if !s.credentialRefreshed {
+		refreshPutnamiNpmCredential(s.ctx, s.emit)
+		s.credentialRefreshed = true
+	}
 }
 
 // catalogHolders returns the catalogs that hold name: the default one first,

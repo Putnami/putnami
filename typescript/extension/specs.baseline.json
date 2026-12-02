@@ -18,6 +18,7 @@
     "typescript/typescript-project-toolchain#committed-route-inventory",
     "typescript/typescript-project-toolchain#compiled-service-config",
     "typescript/typescript-project-toolchain#declared-assets-must-exist",
+    "typescript/typescript-project-toolchain#deps-add-joins-the-release-set",
     "typescript/typescript-project-toolchain#deps-edit-keeps-the-catalog",
     "typescript/typescript-project-toolchain#deterministic-content-identity",
     "typescript/typescript-project-toolchain#dry-run-registry-probe",

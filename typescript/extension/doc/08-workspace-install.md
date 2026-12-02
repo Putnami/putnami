@@ -299,7 +299,7 @@ TypeScript project, the one `--projects <name>` names or the workspace's only
 editable project, then install with the workspace's package manager.
 
 ```bash
-putnami deps add @putnami/database --projects api   # latest release
+putnami deps add @putnami/database --projects api   # the release set of the other @putnami/* entries
 putnami deps add zod@^3.23.0 --projects api         # a version or a range
 putnami deps add @acme/shared --projects api        # a workspace package
 putnami deps remove zod --projects api
@@ -317,6 +317,23 @@ putnami deps add hono --projects api --dry-run      # print the edit, write noth
   change it.
 - **npm and Yarn read no catalog**: the version goes in the project's own
   `package.json`.
+- **A `@putnami/*` package joins the release set the workspace uses.** Named
+  without a version, it resolves on the channel of the workspace's other
+  `@putnami/*` entries (the catalog's, else the project's): the dist-tag that
+  names the versions of the most of them, `latest` on a tie. After a
+  `putnami init --channel canary`, `putnami deps add @putnami/database` writes
+  the canary version, exact as the entries init seeded. Once the channel has
+  moved past them, the package takes a version they pin when it publishes one.
+  Otherwise it resolves `latest` with a warning, which names the registry's
+  error when the registry did not answer. Entries that are ranges follow
+  `latest`, and so does a workspace with no other `@putnami/*` entry.
+- **A mixed release set is named.** When a `@putnami/*` package the workspace
+  reaches through its `node_modules` links is installed at more than one
+  version, as two release sets side by side install it,
+  `putnami install`, `putnami deps add` and a build whose type check fails
+  warn: the warning names each version, the packages that require it, the
+  catalog's `@putnami/*` entries, and `putnami upgrade --deps --channel
+  <channel>`, which moves them all to one release set.
 - **A workspace package** another member publishes is written as
   `"workspace:*"`, with no registry lookup; npm and Yarn 1, which do not read
   that protocol, get `^` and the package's version, or `*` when it has none.

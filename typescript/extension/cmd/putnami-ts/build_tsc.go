@@ -68,6 +68,7 @@ func runBuildTsc(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string,
 		if len(result.Diagnostics) == 0 && result.RawOutput != "" {
 			emit.Log("error", result.RawOutput)
 		}
+		reportPutnamiReleaseSkew(emit, ctx.WorkspaceRoot, projectPath)
 		emit.PhaseEnd("tsc", "failed")
 		return "FAILED", nil, nil
 	}

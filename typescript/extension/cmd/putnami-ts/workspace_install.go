@@ -85,6 +85,9 @@ func runWorkspaceInstall(ctx *pctx.Context, emit *jsonl.Emitter, args []string) 
 
 	emit.PhaseEnd("install", "success")
 	emit.Log("info", "Workspace dependencies installed with "+manager.label())
+	if skew := putnamiReleaseSkew(ctx.WorkspaceRoot); skew != "" {
+		emit.Diagnostic("warning", skew, "", 0)
+	}
 
 	return "OK", nil, nil
 }

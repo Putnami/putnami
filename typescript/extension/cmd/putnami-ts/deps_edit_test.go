@@ -47,8 +47,23 @@ func mustJSON(t *testing.T, v any) json.RawMessage {
 // name@tag, and records the lookups.
 func stubRegistry(t *testing.T, versions map[string]string) *[]string {
 	t.Helper()
-	orig := lookupDepsEditVersion
-	t.Cleanup(func() { lookupDepsEditVersion = orig })
+	orig, origPackument := lookupDepsEditVersion, lookupDepsEditPackument
+	t.Cleanup(func() { lookupDepsEditVersion, lookupDepsEditPackument = orig, origPackument })
+	// A key name@=version publishes version without a dist-tag naming it.
+	lookupDepsEditPackument = func(_ *pctx.Context, name string) (npmPackument, error) {
+		packument := npmPackument{DistTags: map[string]string{}, Versions: map[string]bool{}}
+		for key, version := range versions {
+			pkg, tag := splitPackageSpec(key)
+			if pkg != name {
+				continue
+			}
+			if !strings.HasPrefix(tag, "=") {
+				packument.DistTags[tag] = version
+			}
+			packument.Versions[version] = true
+		}
+		return packument, nil
+	}
 	var asked []string
 	lookupDepsEditVersion = func(_ *pctx.Context, name, tag string) (string, error) {
 		asked = append(asked, name+"@"+tag)

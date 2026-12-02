@@ -360,7 +360,29 @@ func resolvePutnamiNPMVersion(ctx context.Context, wsRoot string, declared npmRe
 	if v := exactNPMVersion(target); v != "" {
 		return v, nil
 	}
+	packument, fail, err := readPutnamiNPMPackument(ctx, wsRoot, declared, packageName, target)
+	if err != nil {
+		return "", err
+	}
+	version := strings.TrimSpace(packument.DistTags[target])
+	if version == "" {
+		return "", &npmUnpublishedError{fail("no dist-tag with that name", http.StatusOK, nil)}
+	}
+	return version, nil
+}
 
+// npmPackument is what a lookup reads of a package's packument: its dist-tags
+// and the versions it publishes.
+type npmPackument struct {
+	DistTags map[string]string
+	Versions map[string]bool
+}
+
+// readPutnamiNPMPackument reads the dist-tags and the published versions of
+// one package from the registry the workspace declares for it. target only
+// names the dist-tag asked about in the errors; fail builds a further error in
+// the same words.
+func readPutnamiNPMPackument(ctx context.Context, wsRoot string, declared npmRegistries, packageName, target string) (npmPackument, func(string, int, error) error, error) {
 	registry := resolvePutnamiNPMRegistry(declared, packageName)
 	host := npmRegistryHost(registry)
 	token := npmRegistryAuthToken(wsRoot, registry)
@@ -383,7 +405,7 @@ func resolvePutnamiNPMVersion(ctx context.Context, wsRoot string, declared npmRe
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, metadataURL, nil)
 	if err != nil {
-		return "", fail("cannot build the metadata request", 0, err)
+		return npmPackument{}, fail, fail("cannot build the metadata request", 0, err)
 	}
 	setPutnamiUserAgent(req)
 	req.Header.Set("Accept", npmPackumentAccept)
@@ -399,34 +421,35 @@ func resolvePutnamiNPMVersion(ctx context.Context, wsRoot string, declared npmRe
 	// supported npm workflow and are pinned by the request tests.
 	resp, err := npmMetadataClient.Do(req)
 	if err != nil {
-		return "", fail("registry is unreachable", 0, err)
+		return npmPackument{}, fail, fail("registry is unreachable", 0, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return "", &npmUnpublishedError{fail("packument request failed", resp.StatusCode, nil)}
+		return npmPackument{}, fail, &npmUnpublishedError{fail("packument request failed", resp.StatusCode, nil)}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fail("packument request failed", resp.StatusCode, nil)
+		return npmPackument{}, fail, fail("packument request failed", resp.StatusCode, nil)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, npmPackumentMaxBytes+1))
 	if err != nil {
-		return "", fail("packument is not readable", resp.StatusCode, err)
+		return npmPackument{}, fail, fail("packument is not readable", resp.StatusCode, err)
 	}
 	if int64(len(body)) > npmPackumentMaxBytes {
-		return "", fail(fmt.Sprintf("packument is larger than %d bytes", npmPackumentMaxBytes), resp.StatusCode, nil)
+		return npmPackument{}, fail, fail(fmt.Sprintf("packument is larger than %d bytes", npmPackumentMaxBytes), resp.StatusCode, nil)
 	}
 	var metadata struct {
-		DistTags map[string]string `json:"dist-tags"`
+		DistTags map[string]string          `json:"dist-tags"`
+		Versions map[string]json.RawMessage `json:"versions"`
 	}
 	if err := json.Unmarshal(body, &metadata); err != nil {
-		return "", fail("packument is not readable", resp.StatusCode, err)
+		return npmPackument{}, fail, fail("packument is not readable", resp.StatusCode, err)
 	}
-	version := strings.TrimSpace(metadata.DistTags[target])
-	if version == "" {
-		return "", &npmUnpublishedError{fail("no dist-tag with that name", resp.StatusCode, nil)}
+	packument := npmPackument{DistTags: metadata.DistTags, Versions: make(map[string]bool, len(metadata.Versions))}
+	for version := range metadata.Versions {
+		packument.Versions[version] = true
 	}
-	return version, nil
+	return packument, fail, nil
 }
 
 // npmUnpublishedError marks a package the registry answers as absent, or

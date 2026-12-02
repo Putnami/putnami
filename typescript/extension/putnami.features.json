@@ -623,6 +623,25 @@
           }
         },
         {
+          "id": "deps-add-joins-the-release-set",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-add-resolves-on-the-channel-of-the-catalog",
+              "a-reused-member-does-not-steer-the-channel",
+              "an-add-follows-the-pinned-version-once-the-channel-moved",
+              "an-unreadable-registry-warns-and-resolves-latest",
+              "an-add-with-no-putnami-entry-resolves-latest",
+              "a-mixed-release-set-names-both-versions",
+              "a-stale-store-entry-is-no-skew"
+            ]
+          }
+        },
+        {
           "id": "deps-edit-keeps-the-catalog",
           "stage": "coded",
           "evidenceKinds": [
