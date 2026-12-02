@@ -94,7 +94,10 @@ that answers at once is answered without a promise. Any other middleware on
 the route (one added with `use()`, CSRF, rate limiting, an asynchronous
 session store) keeps it on the middleware chain, with the same answers. At
 the `debug` log level, the server lists at start which routes are compiled
-and, for each other one, the middleware that keeps it on the chain.
+and, for each other one, the middleware that keeps it on the chain. A
+compiled route with no middleware and no `requestTimeoutMs` makes its
+Response in the continuation of its handler: an asynchronous handler adds one
+promise to its own.
 
 ## Automatic HTTP Methods
 

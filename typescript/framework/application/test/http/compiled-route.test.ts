@@ -13,7 +13,7 @@ import { MemorySink } from '@putnami/runtime/testing';
 import { api } from '../../src/api';
 import { endpoint } from '../../src/api/route/endpoint';
 import { application } from '../../src/application';
-import { type CompiledAnswer, CompiledRequest } from '../../src/http/compiled-route';
+import { type CompiledAnswer, CompiledRequest, type RouteDispatcher } from '../../src/http/compiled-route';
 import type { HttpRequestContextInternal } from '../../src/http/http-context.type';
 import { HttpResponse } from '../../src/http/http-response';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
@@ -69,9 +69,9 @@ describe('CompiledRequest', () => {
           try {
             response = inner();
           } catch (error) {
-            return continuation.failed(error);
+            return continuation.failed(_ctx, error);
           }
-          return continuation.answered(response);
+          return continuation.answered(_ctx, response);
         },
       },
       () => undefined,
@@ -171,7 +171,12 @@ describe('CompiledRequest', () => {
       throw new Error('cannot answer');
     };
     const request = new CompiledRequest(ctx, forms, undefined, throwing);
-    expect(() => request.run({ runRoute: () => undefined }, () => undefined)).toThrow('cannot answer');
+    const unused: RouteDispatcher = {
+      runRoute: () => {
+        throw new Error('the route never runs');
+      },
+    };
+    expect(() => request.run(unused, () => undefined)).toThrow('cannot answer');
     expect(outerFails).toBe(1);
   });
 
@@ -376,6 +381,76 @@ describe('a route Bun matches, compiled', () => {
     const empty = served.call('GET', '/empty', `${served.base}/empty`);
     expect(empty).toBeInstanceOf(Response);
     expect((empty as Response).status).toBe(204);
+    const scoped = await served.call('GET', '/scoped', `${served.base}/scoped`);
+    expect(closed).toBe(1);
+    expect(await scoped.json()).toEqual({ scoped: true });
+  });
+
+  it('answers a route with no middleware form and no deadline in one promise past its handler, with no CompiledRequest', async () => {
+    class Resource {}
+    let closed = 0;
+    const plugin = http({
+      port: 0,
+      secure: false,
+      httpMethods: false,
+      requestTimeoutMs: 0,
+      maxBodySizeBytes: 0,
+      contentNegotiation: false,
+    });
+    plugin.get('/tasks', async () => ({ ok: true }));
+    plugin.get('/missing', async () => {
+      throw new HttpException('missing', 404);
+    });
+    plugin.get('/boom', () => {
+      throw new Error('boom');
+    });
+    plugin.get('/scoped', async () => {
+      resolve(Resource);
+      return { scoped: true };
+    });
+    const served = await startCapturing(
+      () =>
+        application()
+          .provide(Resource, () => new Resource(), {
+            scope: 'scoped',
+            onClose: async () => {
+              await sleep(10);
+              closed++;
+            },
+          })
+          .use(plugin),
+      plugin,
+    );
+    stop = () => served.app.stop();
+
+    // The framework's own `then` calls and request runs while one request is answered.
+    const then = Promise.prototype.then;
+    const run = CompiledRequest.prototype.run;
+    let thens = 0;
+    let runs = 0;
+    Promise.prototype.then = function (this: Promise<unknown>, ...args: Parameters<typeof then>) {
+      thens++;
+      return then.apply(this, args);
+    } as typeof then;
+    CompiledRequest.prototype.run = function (this: CompiledRequest<unknown>, ...args: Parameters<typeof run>) {
+      runs++;
+      return run.apply(this, args);
+    };
+    let tasks: Response;
+    try {
+      tasks = await served.call('GET', '/tasks', `${served.base}/tasks`);
+    } finally {
+      Promise.prototype.then = then;
+      CompiledRequest.prototype.run = run;
+    }
+    expect({ thens, runs }).toEqual({ thens: 1, runs: 0 });
+    expect(tasks.status).toBe(200);
+    expect(await tasks.json()).toEqual({ ok: true });
+
+    const missing = await served.call('GET', '/missing', `${served.base}/missing`);
+    expect(missing.status).toBe(404);
+    const boom = await served.call('GET', '/boom', `${served.base}/boom`);
+    expect(boom.status).toBe(500);
     const scoped = await served.call('GET', '/scoped', `${served.base}/scoped`);
     expect(closed).toBe(1);
     expect(await scoped.json()).toEqual({ scoped: true });

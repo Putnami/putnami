@@ -9,7 +9,7 @@ import {
 import { stableWireCode } from '../api/route/error-codes';
 import { negotiateResponse } from './content-negotiation';
 import { acceptsHtml, devErrorsEnabled, renderDevErrorPage } from './dev-error-page';
-import type { CompiledAnswer, RouteContinuation } from './compiled-route';
+import type { RouteContinuation } from './compiled-route';
 import { type EndpointAnswer, endpointAnswerOf } from './endpoint-answer';
 import { buildHttpContext } from './http-context.builder';
 import type { HttpRequestContext, HttpRequestContextInternal, Server } from './http-context.type';
@@ -118,11 +118,11 @@ export class HttpDispatcher {
    * answer goes to `continuation.failed`. An endpoint is called through its
    * parts, so its empty answer adds no promise either.
    */
-  runRoute(
+  runRoute<A>(
     httpContext: HttpRequestContextInternal,
     handler: RouteHandler<HttpRequestContext>,
-    continuation: RouteContinuation,
-  ): CompiledAnswer {
+    continuation: RouteContinuation<A>,
+  ): A | Promise<Awaited<A>> {
     const parts = endpointAnswerOf(handler as RouteHandler);
     const call = parts === undefined ? handler : (parts.inner as RouteHandler<HttpRequestContext>);
     let result: ReturnType<RouteHandler<HttpRequestContext>>;
@@ -135,18 +135,18 @@ export class HttpDispatcher {
       return Promise.resolve(result).then(
         (value) => this.routeValue(parts, value, httpContext, continuation),
         (e: unknown) => this.routeError(e, httpContext, continuation),
-      );
+      ) as Promise<Awaited<A>>;
     }
     return this.routeValue(parts, result, httpContext, continuation);
   }
 
   /** The answer of a compiled route's handler that gave `value`, as `runHandler` wraps and flushes it. */
-  private routeValue(
+  private routeValue<A>(
     parts: EndpointAnswer | undefined,
     value: unknown,
     httpContext: HttpRequestContextInternal,
-    continuation: RouteContinuation,
-  ): CompiledAnswer {
+    continuation: RouteContinuation<A>,
+  ): A | Promise<Awaited<A>> {
     let wrapped: HttpResponse | undefined;
     try {
       wrapped = wrapResponse(
@@ -161,29 +161,29 @@ export class HttpDispatcher {
     try {
       flushed = flushRequest(httpContext, wrapped);
     } catch (e) {
-      return continuation.failed(e);
+      return continuation.failed(httpContext, e);
     }
-    return continuation.answered(flushed);
+    return continuation.answered(httpContext, flushed);
   }
 
   /** The answer of a compiled route's handler that failed with `e`, as `runHandler` answers it. */
-  private routeError(
+  private routeError<A>(
     e: unknown,
     httpContext: HttpRequestContextInternal,
-    continuation: RouteContinuation,
-  ): Promise<HttpResponse | undefined> {
+    continuation: RouteContinuation<A>,
+  ): Promise<Awaited<A>> {
     return this.handleError(e, httpContext).then(
       (answer) => {
         let flushed: HttpResponse | undefined;
         try {
           flushed = flushRequest(httpContext, answer);
         } catch (x) {
-          return continuation.failed(x);
+          return continuation.failed(httpContext, x);
         }
-        return continuation.answered(flushed);
+        return continuation.answered(httpContext, flushed);
       },
-      (x: unknown) => continuation.failed(x),
-    );
+      (x: unknown) => continuation.failed(httpContext, x),
+    ) as Promise<Awaited<A>>;
   }
 
   private async handleEach(

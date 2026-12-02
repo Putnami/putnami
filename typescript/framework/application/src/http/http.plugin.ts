@@ -9,7 +9,13 @@ import { Application, type GenerateResult, type Module, type Plugin } from '../a
 import { PutnamiConfig } from '../application/putnami.config';
 import { commitRequestSession, loadRequestSession } from '../session/request-session';
 import { SessionConfig } from '../session/session.config';
-import { type CompiledAnswer, CompiledRequest, compiledForms, type RouteDispatcher } from './compiled-route';
+import {
+  type CompiledAnswer,
+  CompiledRequest,
+  compiledForms,
+  type RouteContinuation,
+  type RouteDispatcher,
+} from './compiled-route';
 import { CompressionMiddleware } from './compression.middleware';
 import { CsrfMiddleware, isCsrfMiddleware } from './csrf.middleware';
 import { DeferredWork } from './deferred-work';
@@ -105,6 +111,23 @@ function runCompiledRequest(
   handler: RouteHandler<HttpRequestContext>,
 ): CompiledAnswer {
   return request.run(dispatcher, handler);
+}
+
+/** The Response of a compiled route, or its promise: what the server's finishing continuation makes. */
+type FinishedAnswer = Response | Promise<Response>;
+
+/**
+ * Runs the handler of a compiled route with no middleware form straight to
+ * its Response, through `finishing`: `serveCompiled` passes these to
+ * `runInContext` as its arguments, so running it builds no function.
+ */
+function runFinishedRoute(
+  ctx: HttpRequestContextInternal,
+  dispatcher: RouteDispatcher,
+  handler: RouteHandler<HttpRequestContext>,
+  finishing: RouteContinuation<FinishedAnswer>,
+): FinishedAnswer {
+  return dispatcher.runRoute(ctx, handler, finishing);
 }
 
 /**
@@ -660,6 +683,30 @@ export class HttpPlugin implements Plugin {
     };
 
     /**
+     * The continuation of every compiled route with no middleware form,
+     * served without a deadline: it makes the Response of the handler's
+     * answer, or of its error, as `serveCompiled` does after the request's
+     * forms. The answer of an asynchronous handler then takes one promise
+     * past the handler's own, and the request builds no `CompiledRequest`.
+     */
+    const finishing: RouteContinuation<FinishedAnswer> = {
+      answered: (context, res) => finishResponse(context, undefined, res),
+      failed: (context, error) => {
+        let answer: HttpResponse | Promise<HttpResponse>;
+        try {
+          answer = answerChainError(context, undefined, error);
+        } catch (thrown) {
+          return failResponse(context, thrown);
+        }
+        if (!(answer instanceof Promise)) return finishResponse(context, undefined, answer);
+        return answer.then(
+          (res) => finishResponse(context, undefined, res),
+          (thrown: unknown) => failResponse(context, thrown),
+        );
+      },
+    };
+
+    /**
      * Serves a request Bun matched to a compiled route: the same context,
      * protections and answers as `serveRequest`, with the route's match built
      * at start and its middlewares run through their forms, with no chain. A
@@ -692,6 +739,22 @@ export class HttpPlugin implements Plugin {
       context.params = params;
       context.statusCode = route.statusCode;
       context.__firstPartyErrors = route.firstPartyErrors;
+
+      if (lifetime === undefined && route.forms.length === 0) {
+        try {
+          if (containerContext) attachRequestScope(context, containerContext);
+          return runInContext(
+            context,
+            runFinishedRoute,
+            context,
+            httpDispatcher,
+            route.handler,
+            finishing,
+          ) as FinishedAnswer;
+        } catch (error) {
+          return failResponse(context, error);
+        }
+      }
 
       let answered: CompiledAnswer;
       try {
