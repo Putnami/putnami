@@ -53,40 +53,37 @@ export interface NativeEndpoint {
   /** Slash count of the route: the JS router's score is `slashes * 10 * accept score`. */
   readonly slashes: number;
   /**
-   * The route's segments after its leading slash: a static segment, or the
-   * name of a param. Bun matches the raw request target, while `req.url` is
-   * normalized: the path these segments and Bun's params give must be the
-   * URL's own path, or the JS router answers the request.
+   * The names of the route's params, in order. Bun matches the raw request
+   * target and decodes each param; the JS router reads the normalized URL.
+   * Bun's params stand when both read them the same way ({@link paramsAgree}).
    */
-  readonly parts: readonly { readonly param: boolean; readonly value: string }[];
+  readonly paramNames: readonly string[];
 }
 
-const CODE_SLASH = 47;
+const CODE_HASH = 35;
+const CODE_BACKSLASH = 92;
+/** U+FFFD: what Bun makes of an escape that does not decode. */
+const CODE_REPLACEMENT = 0xff_fd;
 
 /**
- * Whether a match of `endpoint` with `params` spells `url` from `start` to
- * `end`, the URL's own path: each segment, a static one or a param's value,
- * after its slash. It compares in place and builds no string.
+ * Whether Bun's params are the ones the JS router gives the same request.
+ * Both decode a param, but Bun matches the raw target and the JS router the
+ * normalized URL: a `.` or `..` param is a dot segment of the URL, a
+ * backslash a slash, a `#` the start of a fragment, and U+FFFD may be an
+ * escape that does not decode, which the JS router keeps as written. A
+ * request with such a param goes to the JS router. Bun sends every other
+ * spelling of the path to fetch (bun-router.test.ts).
  */
-export function spellsPath(
-  endpoint: NativeEndpoint,
-  params: Record<string, string> | undefined,
-  url: string,
-  start: number,
-  end: number,
-): boolean {
-  const parts = endpoint.parts;
-  if (parts.length === 0) return end - start === 1 && url.charCodeAt(start) === CODE_SLASH;
-  let at = start;
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] as { readonly param: boolean; readonly value: string };
-    const value = part.param ? params?.[part.value] : part.value;
-    if (value === undefined || at >= end || url.charCodeAt(at) !== CODE_SLASH) return false;
-    at++;
-    if (value.length > end - at || !url.startsWith(value, at)) return false;
-    at += value.length;
+export function paramsAgree(params: Record<string, string>, names: readonly string[]): boolean {
+  for (let i = 0; i < names.length; i++) {
+    const value = params[names[i] as string];
+    if (value === undefined || value === '.' || value === '..') return false;
+    for (let c = 0; c < value.length; c++) {
+      const code = value.charCodeAt(c);
+      if (code === CODE_BACKSLASH || code === CODE_HASH || code === CODE_REPLACEMENT) return false;
+    }
   }
-  return at === end;
+  return true;
 }
 
 /** A static segment both routers read the same way, or a whole-segment `[param]`. */
@@ -218,16 +215,10 @@ export function nativeEndpoints(routes: readonly RegisteredRoute[]): NativeEndpo
         bunPath: route.replace(/\[([^\]]+)\]/g, ':$1'),
         hasParams: segments.includes(null),
         slashes: segments.length === 0 ? 1 : segments.length,
-        parts:
-          route === '/'
-            ? []
-            : route
-                .slice(1)
-                .split('/')
-                .map((segment) => {
-                  const param = PARAM_SEGMENT.exec(segment);
-                  return param ? { param: true, value: param[1] } : { param: false, value: segment };
-                }),
+        paramNames: route
+          .slice(1)
+          .split('/')
+          .flatMap((segment) => PARAM_SEGMENT.exec(segment)?.[1] ?? []),
         match: {
           route,
           handler,

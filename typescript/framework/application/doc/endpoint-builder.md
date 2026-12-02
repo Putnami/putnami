@@ -175,7 +175,7 @@ Standard Schema validator such as Zod or Valibot: see
 
 ### `.params(schema)`
 
-Validate path parameters. Values are coerced from strings automatically (e.g., `"42"` → `42` for `Number`).
+Validate path parameters. Each value arrives percent-decoded, then is coerced from its string automatically (e.g., `"42"` → `42` for `Number`).
 
 ```typescript
 // src/api/users/[id]/get.ts

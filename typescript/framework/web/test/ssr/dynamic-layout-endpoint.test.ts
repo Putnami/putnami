@@ -90,11 +90,11 @@ describe('dynamic layout loader endpoint', () => {
     expect(data).toEqual({ layout: 'workspace', params: { workspace: 'team-a' } });
   });
 
-  specTest('passes an encoded value as the render receives it', sameParams, async () => {
+  specTest('passes an encoded value decoded, as the render receives it', sameParams, async () => {
     const data = await fetchLayoutData('/w/a%20b-layout.json');
 
-    expect(data).toEqual({ layout: 'workspace', params: { workspace: 'a%20b' } });
-    expect(await renderedParams('/w/a%20b/settings', 'workspace')).toEqual({ workspace: 'a%20b' });
+    expect(data).toEqual({ layout: 'workspace', params: { workspace: 'a b' } });
+    expect(await renderedParams('/w/a%20b/settings', 'workspace')).toEqual({ workspace: 'a b' });
   });
 
   specTest('answers a nested dynamic layout with every ancestor param', sameParams, async () => {

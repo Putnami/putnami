@@ -651,6 +651,21 @@ function visitWildcard<T>(ctx: Context<T>, slashesCounter: number): void {
 }
 
 /**
+ * A named param as a handler receives it: percent-decoded, as Bun's router
+ * and the browser's router decode it. A value that does not decode (a stray
+ * `%`, an escape that is not UTF-8) stays as written. The `*` catch-all stays
+ * as written: it is a path, and decoding would merge `%2F` with `/`.
+ */
+export function decodeParam(value: string): string {
+  if (value.indexOf('%') === -1) return value;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * Descend a parameter node: extract the segment value, try a suffix match
  * through `paramNode`, record a leaf handler, then continue past the next slash.
  */
@@ -662,7 +677,7 @@ function visitParamNode<T>(ctx: Context<T>, startIndex: number, slashesCounter: 
 
   const paramResult = extractParameterValue(n, path, startIndex);
   const i = paramResult.newIndex;
-  const currentParams = { ...params, [n.paramName]: paramResult.value };
+  const currentParams = { ...params, [n.paramName]: decodeParam(paramResult.value) };
 
   // Check for suffix match through paramNode
   if (n.paramNode && i < path.length && path.charCodeAt(i) !== CODE_SLASH) {

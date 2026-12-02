@@ -54,6 +54,17 @@ describe('the request fields a context reads', () => {
     expect(reads).toEqual({ url: 1, method: 1, signal: 0 });
   });
 
+  it('reads no URL until something asks for it, then once, for the contexts derived from it too', () => {
+    const { req, reads } = countingRequest('http://localhost/health');
+    const ctx = buildHttpContext<HttpRequestContextInternal>({ req, method: 'GET' });
+    expect(reads.url).toBe(0);
+    expect(ctx.path()).toBe('health');
+    expect(ctx.url).toBe('http://localhost/health');
+    expect((Object.create(ctx) as HttpRequestContextInternal).url).toBe('http://localhost/health');
+    expect(copyRequestContext(ctx).url).toBe('http://localhost/health');
+    expect(reads.url).toBe(1);
+  });
+
   it('reads the signal of a request without a deadline on its first read, once', () => {
     const { req, reads } = countingRequest('http://localhost/a');
     const ctx = buildHttpContext<HttpRequestContextInternal>({ req });

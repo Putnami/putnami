@@ -49,6 +49,24 @@ describe('putnami-route', () => {
     },
   );
   specTest(
+    'decodes a parameter, and keeps a catch-all and an escape that does not decode as written',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'routing',
+      check: 'a-parameter-arrives-percent-decoded',
+    },
+    () => {
+      const router = new Router<string>();
+      router.add('/users/[id]', 'user').add('/tags/[name].json', 'tag').add('/files/*', 'file');
+      expect(router.find('/users/a%20b')).toMatchObject([{ params: { id: 'a b' } }]);
+      expect(router.find('/users/a%2Fb')).toMatchObject([{ params: { id: 'a/b' } }]);
+      expect(router.find('/users/%C3%A9')).toMatchObject([{ params: { id: 'é' } }]);
+      expect(router.find('/users/%ZZ')).toMatchObject([{ params: { id: '%ZZ' } }]);
+      expect(router.find('/tags/a%2Eb.json')).toMatchObject([{ params: { name: 'a.b' } }]);
+      expect(router.find('/files/a%2Fb/c')).toMatchObject([{ params: { '*': 'a%2Fb/c' } }]);
+    },
+  );
+  specTest(
     'normalizes trailing slashes',
     {
       feature: 'typescript/http-services',

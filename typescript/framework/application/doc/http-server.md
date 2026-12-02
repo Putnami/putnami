@@ -74,8 +74,10 @@ everything else:
 - every route of a method that has a wildcard, optional or suffixed pattern;
 - a route whose path a `native()` route may share;
 - every route of a server with rewrites;
-- a request whose path Bun reads another way than its URL (an encoded
-  parameter, a `.` or `..` segment, a leading `//`).
+- a request whose parameter Bun reads another way than its URL (a `.` or
+  `..` parameter, a backslash, a `#`, an escape that does not decode). Bun
+  sends every other spelling of a path, such as a leading `//`, to the
+  framework's router.
 
 The pages of a React application, `api()` stream and WebSocket routes and
 gRPC calls stay on the framework's router. Wrap a handler in `servedByFetch`
@@ -196,6 +198,12 @@ httpPlugin.get('/users/[userId]/posts/[postId]', (ctx) => {
 });
 ```
 
+A parameter arrives percent-decoded: `/users/a%20b` gives `id` the value
+`a b`, and `/users/a%2Fb` the value `a/b`. An escape that does not decode
+(`%ZZ`, or bytes that are not UTF-8) stays as written. A catch-all (`*`,
+`[...rest]`) stays as written: it is a path, and decoding would merge `%2F`
+with `/`.
+
 ### Query Parameters
 
 Access query parameters:
@@ -255,7 +263,7 @@ URL (the `X-Forwarded-Proto` header) and `host()` on a relative URL.
 | Property | Type | Description |
 |----------|------|-------------|
 | `req` | `Request` | Native Fetch API Request object |
-| `params` | `Record<string, string>` | Path parameters |
+| `params` | `Record<string, string>` | Path parameters, percent-decoded |
 | `headers` | `Headers` | Request headers |
 | `user` | `Record<string, unknown> \| undefined` | Authenticated user claims (when set by auth middleware) |
 | `body<T>()` | `Promise<T>` | Parse the JSON, form or multipart body; a JSON body that does not parse throws a 400 Bad Request |

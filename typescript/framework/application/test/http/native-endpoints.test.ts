@@ -212,17 +212,28 @@ describe('endpoints served through Bun routes', () => {
     expect(routed()).toBe(0);
   });
 
+  it('hands an endpoint its params decoded, whether Bun or the JS router matched it', async () => {
+    const { base, routed } = await start();
+    const answer = async (path: string) => ((await (await fetch(`${base}${path}`)).json()) as { id: string }).id;
+    expect(await answer('/users/a%20b')).toBe('a b');
+    expect(await answer('/users/a%2Fb')).toBe('a/b');
+    expect(await answer('/users/%C3%A9')).toBe('é');
+    expect(routed()).toBe(0);
+    // An escape that does not decode stays as written: the JS router answers it.
+    expect(await answer('/users/%ZZ')).toBe('%ZZ');
+    expect(await answer('/users/a%5Cb')).toBe('a\\b');
+    expect(routed()).toBe(2);
+  });
+
   it('hands a request the JS router could answer differently back to it, with the same answer', async () => {
     const { base, routed } = await start();
-    const encoded = await fetch(`${base}/users/a%20b`);
-    expect(await encoded.json()).toEqual({ id: 'a%20b', route: '/users/[id]' });
     const head = await fetch(`${base}/users/42`, { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
     const slash = await fetch(`${base}/users/42/`);
     expect(await slash.json()).toEqual({ id: '42', route: '/users/[id]' });
     // HEAD matches twice: once in fetch, once more as GET in the HTTP methods middleware.
-    expect(routed()).toBe(4);
+    expect(routed()).toBe(3);
   });
 
   it('keeps 405, OPTIONS and 404 on the fetch path', async () => {
@@ -243,7 +254,9 @@ describe('endpoints served through Bun routes', () => {
     const { base, routed } = await start((plugin) => plugin.rewrite(() => undefined));
     const res = await fetch(`${base}/users/7`);
     expect(await res.json()).toEqual({ id: '7', route: '/users/[id]' });
-    expect(routed()).toBe(1);
+    const encoded = await fetch(`${base}/users/a%20b`);
+    expect(await encoded.json()).toEqual({ id: 'a b', route: '/users/[id]' });
+    expect(routed()).toBe(2);
   });
 
   it('matches a plain http() route in Bun, and leaves a route kept on fetch to the JS router', async () => {

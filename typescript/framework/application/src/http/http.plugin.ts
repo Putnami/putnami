@@ -1,5 +1,5 @@
 import './bun-serve-http2';
-import type { ServerWebSocket } from 'bun';
+import type { ServerWebSocket, WebSocketHandler } from 'bun';
 import { type Server, serve } from 'bun';
 import { type ContainerContext, HttpException, runInContext, useConfig, useLogger } from '@putnami/runtime';
 import { READY_LOG_KEY, type ReadyEndpoint, readyMarker } from '@putnami/runtime/jobs';
@@ -49,7 +49,7 @@ import { OriginGuardMiddleware } from './origin-guard.middleware';
 import { clientSweep, type SweptClient } from './client-sweep';
 import { LinkedAbortController, type RequestDeadline, RequestDeadlines } from './request-deadlines';
 import { boundRequestBody } from './request-body-bound';
-import { type NativeEndpoint, nativeEndpoints, patternsMayOverlap, spellsPath } from './native-endpoints';
+import { type NativeEndpoint, nativeEndpoints, paramsAgree, patternsMayOverlap } from './native-endpoints';
 import { RouteController } from './route.controller';
 import { requestAcceptOf } from './request-accept';
 import { acceptScore, type HandlerResult } from './router';
@@ -77,12 +77,11 @@ type ServeRequest = (
   method?: HttpMethod,
 ) => Promise<Response>;
 
-/** Serves a request Bun matched to a compiled route, with Bun's params and the request's URL. */
+/** Serves a request Bun matched to a compiled route, with Bun's params. */
 type CompiledServe = (
   req: Request,
   server: Server<WsDataType>,
   params: Record<string, string> | undefined,
-  url: string,
 ) => Response | Promise<Response>;
 
 /** An endpoint Bun matches, compiled at start: its match, its handler and its middlewares' forms. */
@@ -273,6 +272,11 @@ export class HttpPlugin implements Plugin {
   private readonly drainTimeoutMs = DRAIN_TIMEOUT_MS;
   private router = new RouteController<HttpRequestContext>();
   private server: Server<WsDataType> | undefined;
+  /**
+   * Adds the websocket handler to a running server that has none; set while
+   * the server runs without one. A WebSocket route registered after start calls it.
+   */
+  private _addWebSocket: (() => void) | undefined;
   private options: ServerOptions;
   private middlewares: HttpMiddleware[] = [];
   private outermostMiddlewares: HttpMiddleware[] = [];
@@ -331,6 +335,7 @@ export class HttpPlugin implements Plugin {
     this._routeEntries.push({ method, path, handler, options });
     if (options?.problemDetails) this._problemRoutes.add(problemRouteKey(method, path));
     this.router.route(method, path, handler, options);
+    if (this._addWebSocket !== undefined && WEBSOCKET_METHODS.has(method)) this._addWebSocket();
     return this;
   }
 
@@ -727,15 +732,14 @@ export class HttpPlugin implements Plugin {
       server: Server<WsDataType>,
       route: CompiledRoute,
       params: Record<string, string> | undefined,
-      url: string,
     ): Response | Promise<Response> => {
       // The deadline counts from the request's arrival, as on the chain, even
       // though the request is queued on it only once its answer waits.
       const arrivedAt = deadlines !== undefined ? performance.now() : 0;
       const lifetime = deadlines !== undefined ? new ServedRequest(req, deadlines) : undefined;
+      // The context reads the request's URL the first time code asks for it.
       const context = buildHttpContext<HttpRequestContextInternal>({
         req,
-        url,
         method: route.method,
         server: server as unknown as HttpServer,
         lifetime,
@@ -844,7 +848,7 @@ export class HttpPlugin implements Plugin {
         handler: match.handler,
         forms: compiled.forms,
       };
-      return (req, server, params, url) => serveCompiled(req, server, route, params, url);
+      return (req, server, params) => serveCompiled(req, server, route, params);
     };
 
     // Native routes are served by Bun's own router, ahead of (and bypassing)
@@ -852,13 +856,32 @@ export class HttpPlugin implements Plugin {
     // Endpoints Bun can match alone join them, through the pipeline.
     const nativeRoutes = this.buildNativeRoutes(serveRequest, compileEndpoint);
 
-    this.server = serve<WsDataType>({
+    const websocket: WebSocketHandler<WsDataType> = {
+      // Bound client-controlled memory: reject oversized inbound frames and
+      // close connections that build up unbounded outbound back-pressure (DoS).
+      maxPayloadLength: this.options.webSocket?.maxPayloadLength ?? DEFAULT_WS_MAX_PAYLOAD_BYTES,
+      backpressureLimit: this.options.webSocket?.backpressureLimit ?? DEFAULT_WS_BACKPRESSURE_BYTES,
+      closeOnBackpressureLimit: true,
+      // Bun's websocket handler types use a narrower WebSocket than ServerWebSocket<WsDataType>;
+      // the runtime objects are identical — cast bridges the bun.serve / dispatcher type gap.
+      message: async (ws, message) => wsDispatcher.message(ws as unknown as ServerWebSocket<WsDataType>, message),
+      open: async (ws) => wsDispatcher.open(ws as unknown as ServerWebSocket<WsDataType>),
+      close: async (ws, code, reason) => wsDispatcher.close(ws as unknown as ServerWebSocket<WsDataType>, code, reason),
+    };
+    // Native routes bypass the framework pipeline entirely (no context,
+    // middleware, security, DI, or negotiation). The cast bridges our dynamic
+    // builder to Bun's path-literal-generic `routes` type.
+    const routes = nativeRoutes ? { routes: nativeRoutes as never } : {};
+    const fetch = (req: Request, server: Server<WsDataType>) => serveRequest(req, server);
+    // A server with a websocket handler costs each request a WebSocket check:
+    // one with no WebSocket route and no `webSocket` option registers none.
+    const takesWebSocket =
+      this.options.webSocket !== undefined || this._routeEntries.some(({ method }) => WEBSOCKET_METHODS.has(method));
+
+    const options = {
       port,
       hostname: '0.0.0.0',
-      // Native routes bypass the framework pipeline entirely (no context,
-      // middleware, security, DI, or negotiation). The cast bridges our dynamic
-      // builder to Bun's path-literal-generic `routes` type.
-      ...(nativeRoutes ? { routes: nativeRoutes as never } : {}),
+      ...routes,
       // Explicit idle timeout bounds stalled/slow-loris sockets (Bun's default
       // is implicit). Derived from requestTimeoutMs so the 408 path fires first.
       idleTimeout: resolveIdleTimeoutSeconds(requestTimeoutMs),
@@ -867,21 +890,16 @@ export class HttpPlugin implements Plugin {
       // port. Its request body is read as it arrives, which is what carries a
       // Connect client or bidirectional stream.
       http2: this.options.http2 !== false,
-      fetch: (req, server) => serveRequest(req, server),
-      websocket: {
-        // Bound client-controlled memory: reject oversized inbound frames and
-        // close connections that build up unbounded outbound back-pressure (DoS).
-        maxPayloadLength: this.options.webSocket?.maxPayloadLength ?? DEFAULT_WS_MAX_PAYLOAD_BYTES,
-        backpressureLimit: this.options.webSocket?.backpressureLimit ?? DEFAULT_WS_BACKPRESSURE_BYTES,
-        closeOnBackpressureLimit: true,
-        // Bun's websocket handler types use a narrower WebSocket than ServerWebSocket<WsDataType>;
-        // the runtime objects are identical — cast bridges the bun.serve / dispatcher type gap.
-        message: async (ws, message) => wsDispatcher.message(ws as unknown as ServerWebSocket<WsDataType>, message),
-        open: async (ws) => wsDispatcher.open(ws as unknown as ServerWebSocket<WsDataType>),
-        close: async (ws, code, reason) =>
-          wsDispatcher.close(ws as unknown as ServerWebSocket<WsDataType>, code, reason),
-      },
-    });
+      fetch,
+    };
+    this.server = takesWebSocket ? serve<WsDataType>({ ...options, websocket }) : serve<WsDataType>(options);
+    // A WebSocket route registered after start adds the handler, once.
+    this._addWebSocket = takesWebSocket
+      ? undefined
+      : () => {
+          this._addWebSocket = undefined;
+          this.server?.reload({ ...routes, fetch, websocket } as never);
+        };
     // The framework's own refusals read the scope from the server a request arrived on.
     registerProblemScope(this.server, problemScope);
 
@@ -955,6 +973,7 @@ export class HttpPlugin implements Plugin {
     const server = this.server;
     if (!server) return;
     this.server = undefined;
+    this._addWebSocket = undefined;
     // Told first, so every negotiated stream and WebSocket conversation this
     // run serves ends now — the in-flight wait below would otherwise hold each
     // one to the deadline.
@@ -1523,7 +1542,8 @@ function toNativeResponse(result: Response | HttpResponse): Response {
   return result instanceof HttpResponse ? result.get() : result;
 }
 
-const CODE_SLASH = 47;
+/** The WebSocket lifecycle methods: a route of one of them makes the server take WebSocket upgrades. */
+const WEBSOCKET_METHODS: ReadonlySet<string> = new Set(['OPEN', 'MESSAGE', 'CLOSE']);
 
 /**
  * The Bun route handler of an endpoint: it hands Bun's match to the
@@ -1536,7 +1556,7 @@ function nativeEndpointHandler(
   compiled: CompiledServe | undefined,
   negotiate: boolean,
 ): BunNativeHandler {
-  const { method, match, slashes, hasParams, route } = endpoint;
+  const { method, match, slashes, hasParams, paramNames } = endpoint;
   // No Accept header refuses a route that declares no media type or `*​/*`, nor
   // any route of a server that does not negotiate: a compiled route then reads
   // no header to match.
@@ -1544,29 +1564,20 @@ function nativeEndpointHandler(
   return (req, server) => {
     // Bun serves HEAD from the GET route: the pipeline derives HEAD itself.
     if (req.method !== method) return serveRequest(req, server);
-    const url = req.url;
-    const pathStart = url.indexOf('/', url.indexOf('//') + 2);
-    // Bun folds a leading `//`; the JS router reads it as written.
-    if (url.charCodeAt(pathStart + 1) === CODE_SLASH) return serveRequest(req, server);
-    const query = url.indexOf('?', pathStart);
-    // The path is read in place, from pathStart to pathEnd: no copy of it.
-    const pathEnd = query === -1 ? url.length : query;
+    // Bun hands a route only a target that spells it (`/health`, with a
+    // query or in absolute form); `//health`, `/./health`, `/h%65alth` or
+    // `/HEALTH` go to fetch (bun-router.test.ts). A route Bun matches reads
+    // no URL: Bun builds `req.url` on each read, and the context reads it on
+    // demand. Bun's decoded params stand when the JS router reads them the same way.
     let params: Record<string, string> | undefined;
     if (hasParams) {
-      // Bun decodes params; the JS router hands them as written.
-      const percent = url.indexOf('%', pathStart);
-      if (percent !== -1 && percent < pathEnd) return serveRequest(req, server);
       params = (req as Request & { params: Record<string, string> }).params;
-      // Bun matched the raw target; req.url is normalized (dot segments,
-      // backslashes). Only a match that spells the URL's own path stands.
-      if (!spellsPath(endpoint, params, url, pathStart, pathEnd)) return serveRequest(req, server);
-    } else if (pathEnd - pathStart !== route.length || !url.startsWith(route, pathStart)) {
-      return serveRequest(req, server);
+      if (!paramsAgree(params, paramNames)) return serveRequest(req, server);
     }
-    if (compiled !== undefined && answersAnyAccept) return compiled(req, server, params, url);
+    if (compiled !== undefined && answersAnyAccept) return compiled(req, server, params);
     const accepted = acceptScore(match.accept, requestAcceptOf(negotiate ? req.headers.get('Accept') : null));
     if (accepted === 0) return serveRequest(req, server);
-    if (compiled !== undefined) return compiled(req, server, params, url);
+    if (compiled !== undefined) return compiled(req, server, params);
     const matched = [
       {
         route: match.route,
@@ -1583,7 +1594,7 @@ function nativeEndpointHandler(
         maxBodySizeBytes: match.maxBodySizeBytes,
       },
     ];
-    // The context takes the URL and the method read here, as they are.
-    return serveRequest(req, server, matched, url, method);
+    // The context takes the method read here.
+    return serveRequest(req, server, matched, undefined, method);
   };
 }

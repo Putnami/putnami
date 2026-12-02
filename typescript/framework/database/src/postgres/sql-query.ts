@@ -232,10 +232,10 @@ function convertsValue(value: unknown): boolean {
 }
 
 /**
- * Whether the rows of a row query need no conversion: every row an object
- * holding `columns`, the first row's, already camelCase, as own keys, and no
- * value one the client converts. The rows are then handed out as they are,
- * with no copy of them.
+ * Whether the rows of a row query need no conversion, given `columns`, the
+ * first row's own keys, already camelCase: every later row an object holding
+ * them as own keys, and no value one the client converts. The rows are then
+ * handed out as they are, with no copy of them.
  *
  * Like {@link convertRow}, it relies on every row of a statement having the
  * same columns: a row with a column beyond the first row's is not looked for
@@ -245,17 +245,63 @@ function convertsValue(value: unknown): boolean {
  * holds a typed array is scanned, then copied: the worst case costs the scan
  * on top of the copy.
  */
-function rowsNeedNothing(source: DriverResult, columns: readonly string[], keys: readonly string[]): boolean {
+function rowsNeedNothing(source: DriverResult, columns: readonly string[]): boolean {
+  const first = source[0] as Record<string, unknown>;
   for (let j = 0; j < columns.length; j++) {
-    if (keys[j] !== columns[j]) return false;
+    if (convertsValue(first[columns[j] as string])) return false;
   }
-  for (let i = 0; i < source.length; i++) {
+  for (let i = 1; i < source.length; i++) {
     const row = source[i];
     if (row === null || typeof row !== 'object' || Array.isArray(row)) return false;
     for (let j = 0; j < columns.length; j++) {
       const column = columns[j] as string;
       if (!Object.hasOwn(row, column) || convertsValue((row as Record<string, unknown>)[column])) return false;
     }
+  }
+  return true;
+}
+
+/** The columns of a row query's rows, their keys, and whether each key is its column's name. */
+interface RowShape {
+  readonly columns: readonly string[];
+  readonly keys: readonly string[];
+  readonly camelAlready: boolean;
+}
+
+/**
+ * The row shape a template statement returned last, on its strings: the
+ * rows of one statement hold the same columns, so their keys are camelCased
+ * once per statement rather than once per result. Only a tagged template's
+ * strings, frozen and kept by their call site, are a key: an array built per
+ * call would add an entry per query.
+ */
+const rowShapes = new WeakMap<object, RowShape>();
+
+/**
+ * The shape of rows whose first row holds `columns`: the one `statement`
+ * returned last when it holds the same columns. A statement whose values
+ * change its columns (a fragment, an identifier) takes a new shape.
+ */
+function rowShape(columns: readonly string[], statement: object | undefined): RowShape {
+  const memo = statement === undefined ? undefined : rowShapes.get(statement);
+  if (memo !== undefined && sameColumns(memo.columns, columns)) return memo;
+  const keys = columns.map(camelKey);
+  let camelAlready = true;
+  for (let j = 0; j < columns.length; j++) {
+    if (keys[j] !== columns[j]) {
+      camelAlready = false;
+      break;
+    }
+  }
+  const shape = { columns, keys, camelAlready };
+  if (statement !== undefined && Object.isFrozen(statement)) rowShapes.set(statement, shape);
+  return shape;
+}
+
+function sameColumns(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let j = 0; j < a.length; j++) {
+    if (a[j] !== b[j]) return false;
   }
   return true;
 }
@@ -272,20 +318,22 @@ function withTally(out: DriverResult, source: DriverResult): DriverResult {
  * query's rows get camelCase keys, a `values()` query's rows stay arrays;
  * nested results (a multi-statement simple query) too. A row query whose
  * rows need no conversion keeps the driver's rows themselves, in a new plain
- * array: every result has the same shape, whatever its data.
+ * array: every result has the same shape, whatever its data. `statement`, a
+ * tagged template's strings, keeps the row shape for its next result.
  */
-function clientResult(result: unknown, camel: boolean): unknown {
+function clientResult(result: unknown, camel: boolean, statement?: object): unknown {
   if (!Array.isArray(result)) return result;
   const source = result as DriverResult;
-  // The rows of one statement share its columns: their names are read, and
-  // camelCased, once per result rather than once per row.
-  let columns: string[] | undefined;
-  let keys: string[] | undefined;
+  // The rows of one statement share its columns: their names are read once
+  // per result rather than once per row, and camelCased once per statement.
+  let columns: readonly string[] | undefined;
+  let keys: readonly string[] | undefined;
   const first = source[0];
   if (camel && first !== null && typeof first === 'object' && !Array.isArray(first)) {
-    columns = Object.keys(first);
-    keys = columns.map(camelKey);
-    if (rowsNeedNothing(source, columns, keys)) {
+    const shape = rowShape(Object.keys(first), statement);
+    columns = shape.columns;
+    keys = shape.keys;
+    if (shape.camelAlready && rowsNeedNothing(source, columns)) {
       const out = new Array(source.length) as DriverResult;
       for (let i = 0; i < source.length; i++) out[i] = source[i];
       return withTally(out, source);
@@ -304,7 +352,7 @@ function clientResult(result: unknown, camel: boolean): unknown {
         columns = Object.keys(row);
         keys = camel ? columns.map(camelKey) : columns;
       }
-      out[i] = convertRow(row as Record<string, unknown>, columns, keys as string[], camel);
+      out[i] = convertRow(row as Record<string, unknown>, columns, keys as readonly string[], camel);
     } else {
       out[i] = row;
     }
@@ -588,6 +636,8 @@ export class CapturedQuery implements SqlQuery {
       return releasedRejection(member, normalizeError(error));
     }
     const mode = this.#mode;
+    const template = this.template;
+    const statement = template.kind === 'template' ? template.strings : undefined;
     // The driver query is a promise: continuing it directly skips the job a
     // Promise.resolve of a thenable adds. The member goes back in the same
     // step that reads the result: no promise of its own.
@@ -595,7 +645,7 @@ export class CapturedQuery implements SqlQuery {
       (result) => {
         member?.release();
         if (mode === 'raw' || mode === 'driver') return result;
-        if (mode !== 'tracked') return clientResult(result, mode === 'rows');
+        if (mode !== 'tracked') return clientResult(result, mode === 'rows', statement);
         if (typeof result === 'object' && result !== null) driverResults.add(result);
         return result;
       },

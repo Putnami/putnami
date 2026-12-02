@@ -105,6 +105,8 @@ export default endpoint()
   });
 ```
 
+A path parameter arrives percent-decoded: `/items/a%20b` gives the value `a b`, and the schema checks that value.
+
 ### 7) Add a route that answers no content
 
 Create `api/src/api/items/[id]/delete.ts`. A handler that returns nothing answers `204 No Content`:

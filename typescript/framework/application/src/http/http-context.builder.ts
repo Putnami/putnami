@@ -55,7 +55,7 @@ type BuildContextArgs = {
   /**
    * The URL the request is routed and handled at: the one a rewrite gave it,
    * or the request's own URL its caller already read. Without one, the
-   * context reads `req.url`.
+   * context reads `req.url` the first time something reads its `url`.
    */
   url?: string;
   /** The request's method, when its caller already read it. Without one, the context reads `req.method`. */
@@ -90,7 +90,8 @@ class HttpContext {
   /** The request's headers once read: Bun builds them on the first read of `req.headers`. */
   private _headers: Headers | undefined;
   readonly method: HttpMethod;
-  readonly url: string;
+  /** The URL its caller gave, or the request's own once read: Bun builds `req.url` on each read. */
+  private _url: string | undefined;
   readonly server?: Server;
 
   route?: string;
@@ -174,7 +175,7 @@ class HttpContext {
     // read on first use: a request no code asks a header of never builds them.
     this._headers = undefined;
     this.method = args.method ?? (req.method as HttpMethod);
-    this.url = args.url ?? req.url;
+    this._url = args.url;
     this.server = args.server;
     this._scanner = undefined;
     this._authorization = null;
@@ -209,6 +210,16 @@ class HttpContext {
     this._domain = undefined;
     this._path = undefined;
     this._query = undefined;
+  }
+
+  /** The URL the request is routed and handled at: its caller's, or `req.url` read on first use. */
+  get url(): string {
+    let url = this._url;
+    if (url === undefined) {
+      url = this.req.url;
+      this._url = url;
+    }
+    return url;
   }
 
   /** The request's headers, read from the request on first use. */
@@ -623,7 +634,7 @@ function ownerOf(ctx: HttpContext): HttpContext {
 
 /**
  * A copy of a request context, for a context that outlives the request (a
- * stream). A spread copies own fields only: this adds the request accessors,
+ * stream). A spread copies own fields only: this adds the URL, the request accessors,
  * the headers, the log context, `defer` and the Authorization header. It does not carry `throw`,
  * `signal`, `__endRequest` or the request's DI scope; a stream sets its own
  * signal.
@@ -631,6 +642,7 @@ function ownerOf(ctx: HttpContext): HttpContext {
 export function copyRequestContext(ctx: HttpRequestContext): HttpRequestContext {
   return {
     ...ctx,
+    url: ctx.url,
     headers: ctx.headers,
     queryParams: ctx.queryParams,
     body: ctx.body,

@@ -162,6 +162,31 @@ describe('client results', () => {
       expect(Array.isArray(rows[0]?.['scores'] ?? [])).toBe(true);
     }
   });
+
+  it('gives each result of one statement the keys of its own columns when they change from one call to the next', async () => {
+    const answers = [
+      result([{ task_id: 1 }]),
+      result([{ task_id: 2 }, { task_id: 3 }]),
+      result([{ user_id: 4, done: true }]),
+      result([{ id: 5, createdAt: 'a' }]),
+      result([{ task_id: 6 }]),
+    ];
+    // One call site, so one statement: a value of it could change its columns.
+    const outcomes = await Promise.all(
+      answers.map(async (answer) => {
+        const { sql } = fakeDriver(answer);
+        return [...(await sql`SELECT ${'columns'}`)];
+      }),
+    );
+    expect<unknown[]>(outcomes).toEqual([
+      [{ taskId: 1 }],
+      [{ taskId: 2 }, { taskId: 3 }],
+      [{ userId: 4, done: true }],
+      [{ id: 5, createdAt: 'a' }],
+      [{ taskId: 6 }],
+    ]);
+    expect(outcomes[3]?.[0] as unknown).toBe(answers[3]?.[0]);
+  });
 });
 
 describe('server errors', () => {
