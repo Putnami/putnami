@@ -72,6 +72,12 @@ import (
 // fact about the machine.
 const envProvidedServer = "PUTNAMI_TEST_PG_URL"
 
+// providedServerRemedy is what an error that found no server to start tells the
+// developer: a server they already run is named this way, with the connection
+// parameters of its URL (sslmode included).
+const providedServerRemedy = "to use a PostgreSQL server you already run, set " + envProvidedServer +
+	" to its URL (postgres://user:password@host:5432/postgres?sslmode=disable for a server without TLS)"
+
 // providedProviderID names the resource kind a provided-server lease reclaims.
 // It exists so a lease stays self-describing; there is nothing to reclaim,
 // because this run created nothing.

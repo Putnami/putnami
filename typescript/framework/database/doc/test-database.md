@@ -73,6 +73,20 @@ binding; on CI (`require`) it starts nothing. Unit tests
 pay no database cost — the live path runs only when `DATABASE_TEST_BINDINGS` or
 `DATABASE_URL` is set.
 
+### Against a PostgreSQL server you already run
+
+`putnami test` starts no server when `PUTNAMI_TEST_PG_URL` names one: the
+`test-env-up` step builds each project's binding on that server, locally and on
+CI. The binding keeps the URL's `sslmode`: `?sslmode=disable` reaches a
+server without TLS, on any host. Each suite gets its own schemas in
+the URL's database, so the role needs `CREATE` on it; nothing else is created or
+dropped. `putnami test` does not read `DATABASE_URL`, which names the
+application's database: point the run at that server explicitly.
+
+```bash
+PUTNAMI_TEST_PG_URL="$DATABASE_URL" putnami test --projects api
+```
+
 ### Without the Putnami CLI
 
 `bun test` alone reaches PostgreSQL through `DATABASE_URL` when no

@@ -403,6 +403,38 @@ function splitPoolParams(params: Record<string, string> | undefined): {
 }
 
 /**
+ * takeSslmode reads the libpq `sslmode` a structured connection carries in its
+ * params, as `PUTNAMI_TEST_PG_URL`'s query does, and maps it onto the ssl flag
+ * the way a dsn's is mapped (disable → false, anything else → true). As in the
+ * Go adapter, `sslmode` wins over the `ssl` flag. It leaves the params: it is a
+ * client option, not a server startup parameter.
+ */
+function takeSslmode(
+  params: Record<string, string> | undefined,
+  ssl: boolean | undefined,
+): { params?: Record<string, string>; ssl?: boolean } {
+  if (!params) {
+    return { params, ssl };
+  }
+  const rest: Record<string, string> = {};
+  let sslmode: string | undefined;
+  for (const [key, value] of Object.entries(params)) {
+    if (key === 'sslmode') {
+      sslmode = value.trim();
+      continue;
+    }
+    rest[key] = value;
+  }
+  if (sslmode === undefined) {
+    return { params, ssl };
+  }
+  return {
+    params: Object.keys(rest).length > 0 ? rest : undefined,
+    ssl: sslmode === '' ? ssl : sslmode !== 'disable',
+  };
+}
+
+/**
  * connectionToConfig maps a single connection spec onto the structured config
  * (and any extra DSN params) the connection factory consumes, choosing the one
  * declared transport strategy: dsn (decomposed like pgx), structured host (TCP),
@@ -416,7 +448,8 @@ export function connectionToConfig(conn: DatabaseConnectionSpec): {
   if (conn.dsn?.trim()) {
     return dsnToConfig(conn.dsn.trim());
   }
-  const { pool, connectionParams } = splitPoolParams(conn.params);
+  const { params, ssl } = takeSslmode(conn.params, conn.ssl);
+  const { pool, connectionParams } = splitPoolParams(params);
   if (conn.host?.trim()) {
     return {
       config: pruneUndefined({
@@ -425,7 +458,7 @@ export function connectionToConfig(conn: DatabaseConnectionSpec): {
         database: conn.database,
         user: conn.user,
         password: conn.password,
-        ssl: conn.ssl,
+        ssl,
         ...pool,
       }),
       connectionParams,

@@ -581,10 +581,39 @@ describe('binding → driver options', () => {
     for (const key of ['pool_max_conns', 'pool_min_conns', 'pool_max_conn_idle_time']) {
       expect(connection[key]).toBeUndefined();
     }
-    // An unrelated driver option still travels, and the size the connection
-    // asked for reaches the driver pool as its ceiling.
-    expect(connection['sslmode']).toBe('disable');
+    // sslmode is a client option, not a startup parameter: it turns TLS off
+    // instead. The size the connection asked for reaches the driver pool as its
+    // ceiling.
+    expect(connection?.['sslmode']).toBeUndefined();
+    expect(options.ssl).toBeUndefined();
     expect(options.max).toBe(2);
+  });
+
+  // PUTNAMI_TEST_PG_URL's query becomes a structured connection's params: a
+  // server that refuses TLS, on a host other than loopback, is reached with
+  // TLS off when the URL says sslmode=disable.
+  it('maps a structured connection sslmode param onto the ssl flag', async () => {
+    const structured = (params: Record<string, string>, ssl?: boolean) =>
+      resolveDatabaseBinding(
+        'primary',
+        binding({
+          primary: {
+            engine: 'postgres',
+            schema: 'app',
+            connection: { host: 'db.internal', database: 'app', user: 'u', password: 'p', ssl, params },
+          },
+        }),
+      );
+    const disabled = structured({ sslmode: 'disable', application_name: 'svc' });
+    expect(disabled?.config.ssl).toBe(false);
+    expect(disabled?.connectionParams).toEqual({ application_name: 'svc' });
+    const options = await buildOptions({ ...baseConfig, ...disabled?.config });
+    expect(options.ssl).toBeUndefined();
+
+    expect(structured({ sslmode: 'require' })?.config.ssl).toBe(true);
+    expect(structured({ sslmode: 'disable' }, true)?.config.ssl).toBe(false);
+    expect(structured({ sslmode: 'disable' })?.connectionParams).toBeUndefined();
+    expect(structured({ application_name: 'svc' }, true)?.config.ssl).toBe(true);
   });
 
   it('carries extra DSN params (application_name) into connection startup params', async () => {

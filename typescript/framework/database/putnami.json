@@ -10,6 +10,8 @@
     "test": {
       "filePatterns": [
         "AI.md",
+        "doc/test-database.md",
+        "../../extension/putnami.extension.json",
         "../../../protocols/database/conformance/**",
         "../../../protocols/database/fixtures/**",
         "../../../protocols/infra/fixtures/equivalence/**",

@@ -771,9 +771,17 @@ function cliRemedy(projectRoot: string): string {
   return (
     `infra/requirements.json declares ${declared.join(', ')}, but this run provisioned no server for it: ` +
     `its test-env step did not run or found neither a Docker daemon nor a PostgreSQL installed on the machine ` +
-    `(its output says which); start one and run putnami test again, or set ${ENV_TEST_BINDING}`
+    `(its output says which); start one and run putnami test again, ` +
+    `set ${ENV_TEST_PG_URL} to the URL of a PostgreSQL server you already run, or set ${ENV_TEST_BINDING}`
   );
 }
+
+/**
+ * ENV_TEST_PG_URL names a PostgreSQL server the developer already runs: with it
+ * set, the test-env step of `putnami test` builds each project's binding on that
+ * server, keeping the URL's sslmode.
+ */
+const ENV_TEST_PG_URL = 'PUTNAMI_TEST_PG_URL';
 
 /** Whether this process runs as a Putnami CLI task, which exports PUTNAMI_PROJECT_ROOT. */
 function underCli(): boolean {

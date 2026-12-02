@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "putnami-test-reads-no-database-url",
+  "statement": "putnami test builds its test bindings on the server PUTNAMI_TEST_PG_URL names and never falls back to DATABASE_URL, which names the application's database: a developer points the run at that server explicitly",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}

@@ -420,8 +420,14 @@ func TestLocalServerUsesTheNativeInstallWhenNoDockerDaemonAnswers(t *testing.T) 
 	t.Run("neither", func(t *testing.T) {
 		native := testNativeServer(t, &fakeNative{found: false})
 		l := testLocalServer(t, false, &fakeDocker{}, native)
-		if _, _, err := l.Provision(); !errors.Is(err, errNoNativePostgres) {
+		_, _, err := l.Provision()
+		if !errors.Is(err, errNoNativePostgres) {
 			t.Errorf("Provision error = %v, want one naming the missing install", err)
+		}
+		// The error names how to point the run at a server the developer
+		// already runs.
+		if err == nil || !strings.Contains(err.Error(), envProvidedServer) {
+			t.Errorf("Provision error = %v, want one naming %s", err, envProvidedServer)
 		}
 	})
 }

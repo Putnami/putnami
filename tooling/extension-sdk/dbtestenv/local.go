@@ -91,12 +91,13 @@ func (l *LocalServer) Provision() (pdb.Connection, string, error) {
 		return l.docker.Provision()
 	}
 	if !l.native.available() {
-		return pdb.Connection{}, "", fmt.Errorf("no Docker daemon answers, and %w", errNoNativePostgres)
+		return pdb.Connection{}, "", fmt.Errorf("no Docker daemon answers, and %w; %s", errNoNativePostgres, providedServerRemedy)
 	}
 	l.chosen = l.native
 	conn, digest, err := l.native.Provision()
 	if err != nil {
-		return conn, digest, fmt.Errorf("no Docker daemon answers, and the native postgres did not start: %w", err)
+		return conn, digest, fmt.Errorf("no Docker daemon answers, and the native postgres did not start: %w; %s",
+			err, providedServerRemedy)
 	}
 	return conn, digest, nil
 }

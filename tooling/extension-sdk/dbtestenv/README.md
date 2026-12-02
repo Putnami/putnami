@@ -49,6 +49,13 @@ Checked in this order, each one before the next can cost anything:
 3. **Otherwise the local server** — Docker when its daemon answers, the
    native install otherwise — under the unchanged fail-closed gate.
 
+`DATABASE_URL` is not a step (decision `putnami-test-reads-no-database-url`).
+It names the application's database, often one a developer must not have a
+test run write schemas into, and an ambient fallback would make which server a
+run writes to a property of the shell rather than of the command. A developer
+who wants that server says so: `PUTNAMI_TEST_PG_URL="$DATABASE_URL"`. The
+error a local run raises when it finds no server to start names that variable.
+
 `--require-test-db` changes no step of the precedence. It puts the `require`
 mode on the binding the run hands the test process, while provisioning keeps
 the resolved mode, so a developer run still starts its local server and a suite
