@@ -253,6 +253,17 @@ class HttpContext {
     this._body = body;
   }
 
+  /**
+   * Makes `body()` answer what `check` makes of the request's body, read and
+   * checked in one async frame, when no one read or replaced the accessor.
+   * Answers false otherwise: the caller then wraps the accessor.
+   */
+  checkBody(check: (raw: unknown) => unknown): boolean {
+    if (this._body !== undefined) return false;
+    this._body = parseBody(this.req, this._maxBodySizeBytes, check);
+    return true;
+  }
+
   get secured(): () => boolean {
     if (this._secured === undefined) {
       const owner = requestOf(this);
@@ -657,6 +668,16 @@ function requestOf(ctx: HttpContext): HttpContext {
   return owner;
 }
 
+/**
+ * Makes `ctx.body()` answer what `check` makes of the request's body, `{}`
+ * for an empty one, in the same async frame as the read: see
+ * {@link HttpContext.checkBody}. Answers false, and changes nothing, for a
+ * context of another kind or one whose accessor was read or replaced.
+ */
+export function checkRequestBody(ctx: HttpRequestContext, check: (raw: unknown) => unknown): boolean {
+  return ctx instanceof HttpContext && ctx.checkBody(check);
+}
+
 /** Attach a DI context to a request so its scope is created lazily on first resolve. */
 export function attachRequestScope(ctx: HttpRequestContext, containerContext: ContainerContext): void {
   (ctx as unknown as HttpContext).attachScope(containerContext);
@@ -688,10 +709,16 @@ export function closeRequestScope(ctx: HttpRequestContext): Promise<void> | void
  */
 export const FORM_DATA = Symbol.for('putnami.request.formData');
 
+/** What `check` makes of a read body, `{}` for an empty one; the body itself without a check. */
+function checkedBody<T>(body: unknown, check: ((raw: unknown) => unknown) | undefined): T | undefined {
+  return (check === undefined ? body : check(body ?? {})) as T | undefined;
+}
+
 const parseBody =
-  (req: Request, maxBodySizeBytes?: number) =>
+  (req: Request, maxBodySizeBytes?: number, check?: (raw: unknown) => unknown) =>
   async <T>(): Promise<T | undefined> => {
-    await ensureBodyWithinLimit(req, maxBodySizeBytes);
+    // A limit that is off awaits nothing: the read takes no frame for it.
+    if (bodyLimited(maxBodySizeBytes)) await ensureBodyWithinLimit(req, maxBodySizeBytes);
 
     const contentTypeHeader = req.headers.get('Content-Type');
     const contentType = contentTypeHeader?.split(';')[0]?.trim().toLowerCase() ?? '';
@@ -712,21 +739,28 @@ const parseBody =
       });
       Object.defineProperty(data, FORM_DATA, { value: form });
 
-      return data as T;
+      return checkedBody<T>(data, check);
     }
     if (contentType === 'application/json') {
       // The text is read first so that only a parse failure, the caller's
       // fault, answers 400; a failed read keeps its own error.
       const text = await req.text();
-      if (text.trim() === '') return undefined;
+      if (text.trim() === '') return checkedBody<T>(undefined, check);
+      let parsed: unknown;
       try {
-        return JSON.parse(text) as T;
+        parsed = JSON.parse(text);
       } catch {
         throw new BadRequestException('Malformed JSON body');
       }
+      return checkedBody<T>(parsed, check);
     }
-    return undefined;
+    return checkedBody<T>(undefined, check);
   };
+
+/** Whether `maxBodySizeBytes` bounds a body: a positive, finite size. */
+function bodyLimited(maxBodySizeBytes: number | undefined): maxBodySizeBytes is number {
+  return maxBodySizeBytes !== undefined && maxBodySizeBytes > 0 && Number.isFinite(maxBodySizeBytes);
+}
 
 /** Default request-body size limit (1 MiB), shared by `parseBody` and the CSRF form-token extraction. */
 export const DEFAULT_MAX_BODY_SIZE_BYTES = 1_048_576;
@@ -739,7 +773,7 @@ export const DEFAULT_MAX_BODY_SIZE_BYTES = 1_048_576;
  * enforces the same limit as `parseBody`.
  */
 export async function ensureBodyWithinLimit(req: Request, maxBodySizeBytes?: number): Promise<void> {
-  if (!maxBodySizeBytes || maxBodySizeBytes <= 0 || !Number.isFinite(maxBodySizeBytes)) {
+  if (!bodyLimited(maxBodySizeBytes)) {
     return;
   }
 
