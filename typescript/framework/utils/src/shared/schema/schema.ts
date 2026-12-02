@@ -325,28 +325,56 @@ export function Max(n: number): SchemaDescriptor<number> {
   });
 }
 
-/** Minimum string length */
+/**
+ * The number of characters of a string as JSON Schema counts them: Unicode code
+ * points, so a surrogate pair (an emoji, for example) counts once and a lone
+ * surrogate counts once. It copies nothing.
+ */
+function codePointLength(v: string): number {
+  let n = v.length;
+  for (let i = 0; i < v.length - 1; i++) {
+    const c = v.charCodeAt(i);
+    if (c >= 0xd8_00 && c <= 0xdb_ff) {
+      const d = v.charCodeAt(i + 1);
+      if (d >= 0xdc_00 && d <= 0xdf_ff) {
+        n--;
+        i++;
+      }
+    }
+  }
+  return n;
+}
+
+/**
+ * Minimum string length, in characters (Unicode code points), as JSON Schema
+ * and the generated client count it. A string has between `length / 2` and
+ * `length` characters, so most strings are decided without counting.
+ */
 export function MinLength(n: number): SchemaDescriptor<string> {
   return descriptor<string>('string', {
     constraints: [
       {
         name: 'minLength',
         value: n,
-        validate: (v) => typeof v === 'string' && v.length >= n,
+        validate: (v) => typeof v === 'string' && (v.length >= 2 * n || (v.length >= n && codePointLength(v) >= n)),
         message: `must have length >= ${n}`,
       },
     ],
   });
 }
 
-/** Maximum string length */
+/**
+ * Maximum string length, in characters (Unicode code points), as JSON Schema
+ * and the generated client count it. A string has between `length / 2` and
+ * `length` characters, so most strings are decided without counting.
+ */
 export function MaxLength(n: number): SchemaDescriptor<string> {
   return descriptor<string>('string', {
     constraints: [
       {
         name: 'maxLength',
         value: n,
-        validate: (v) => typeof v === 'string' && v.length <= n,
+        validate: (v) => typeof v === 'string' && (v.length <= n || (v.length <= 2 * n && codePointLength(v) <= n)),
         message: `must have length <= ${n}`,
       },
     ],

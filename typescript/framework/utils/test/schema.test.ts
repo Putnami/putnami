@@ -200,6 +200,38 @@ describe('schema utilities', () => {
     expect(() => Constrained()).toThrow('Constrained() requires at least one descriptor');
   });
 
+  it('counts a string length in characters, as JSON Schema and the generated client do', () => {
+    const atLeast = (n: number, v: string) => MinLength(n).constraints?.[0]?.validate(v);
+    const atMost = (n: number, v: string) => MaxLength(n).constraints?.[0]?.validate(v);
+    // One emoji is one character, held in 2 UTF-16 code units.
+    expect(atMost(1, '😀')).toBe(true);
+    expect(atLeast(2, '😀')).toBe(false);
+    expect(atMost(3, '😀😀😀')).toBe(true);
+    expect(atMost(2, '😀😀😀')).toBe(false);
+    expect(atLeast(3, '😀😀😀')).toBe(true);
+    expect(atLeast(4, '😀😀😀')).toBe(false);
+    expect(atMost(3, 'a😀b')).toBe(true);
+    expect(atLeast(4, 'a😀b')).toBe(false);
+    // A lone surrogate is one character, as the string iterator gives it.
+    expect(atMost(2, '\ud83dx')).toBe(true);
+    expect(atLeast(2, '\ude00\ud83d')).toBe(true);
+    expect(atMost(1, '\ude00\ud83d')).toBe(false);
+    // The bounds hold with no counting needed.
+    expect(atMost(0, '')).toBe(true);
+    expect(atLeast(0, '')).toBe(true);
+    expect(atLeast(1, '')).toBe(false);
+    expect(atMost(2, 'abcde')).toBe(false);
+    expect(atLeast(2, 'abcd')).toBe(true);
+    // Every string agrees with the count of the string iterator.
+    for (const v of ['', 'a', '😀', 'a😀', '😀😀b', '\ud83d', '\ud83d\ud83d', 'é', 'e\u0301', '🇫🇷']) {
+      const length = [...v].length;
+      for (const n of [0, 1, 2, 3, 4]) {
+        expect(atMost(n, v)).toBe(length <= n);
+        expect(atLeast(n, v)).toBe(length >= n);
+      }
+    }
+  });
+
   specTest(
     'Pattern validation is stable across repeated calls for stateful g/y flags',
     {

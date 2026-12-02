@@ -71,8 +71,8 @@ import { Uuid, Email, Int, Url, DateIso, Min, Max, MinLength, MaxLength, Pattern
 | `DateIso` | `string` | ISO 8601 date (e.g. `2024-01-15T10:30:00Z`) |
 | `Min(n)` | `number` | Value >= n |
 | `Max(n)` | `number` | Value <= n |
-| `MinLength(n)` | `string` | String length >= n |
-| `MaxLength(n)` | `string` | String length <= n |
+| `MinLength(n)` | `string` | At least n characters (Unicode code points: an emoji counts once) |
+| `MaxLength(n)` | `string` | At most n characters (Unicode code points: an emoji counts once) |
 | `Pattern(regex)` | `string` | Must match regular expression |
 
 ```typescript
