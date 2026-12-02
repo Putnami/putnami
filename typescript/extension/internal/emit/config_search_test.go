@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -101,8 +102,11 @@ func TestARootConfigIsKeyedUnderItsExactName(t *testing.T) {
 }
 
 // Bun takes paths from the nearest tsconfig.json or jsconfig.json above a
-// module. The search reads the members and the workspace root, which the key
-// holds; it does not read a directory between them (ADR 0016, decision 5).
+// module, up to the file system's root. The search reads the members and the
+// workspace root, which the key holds. When it would look anywhere else, a
+// directory between a member and the root or above a root that holds neither
+// config, a config created there would change what Bun resolves without
+// moving the key: the alias may reach the module.
 func TestAnAliasSearchReadsOnlyWhatTheKeyHolds(t *testing.T) {
 	ws := t.TempDir()
 	member := filepath.Join(ws, "lib")
@@ -116,15 +120,80 @@ func TestAnAliasSearchReadsOnlyWhatTheKeyHolds(t *testing.T) {
 	if !newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
 		t.Fatal("a root baseUrl does not reach the member's modules")
 	}
+	writeFile(t, filepath.Join(ws, "tsconfig.json"), "{}")
 	nested := filepath.Join(ws, "pkgs", "lib")
 	writeFile(t, filepath.Join(nested, "src", "index.ts"), "export {};\n")
 	if !newConfigResolver(ws, []Member{{Path: "pkgs/lib", Root: nested}}).aliasesReach(filepath.Join(nested, "src")) {
-		t.Fatal("a root baseUrl does not reach the modules of a member under pkgs/, through which the search passes")
+		t.Fatal("the search for a member under pkgs/ passes pkgs/, which the key does not read, and no alias reaches its modules")
+	}
+	writeFile(t, filepath.Join(nested, "jsconfig.json"), "{}")
+	if newConfigResolver(ws, []Member{{Path: "pkgs/lib", Root: nested}}).aliasesReach(filepath.Join(nested, "src")) {
+		t.Fatal("a member's own config with no alias does not stop the search")
+	}
+	if err := os.Remove(filepath.Join(ws, "tsconfig.json")); err != nil {
+		t.Fatal(err)
+	}
+	if !newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
+		t.Fatal("the search goes above a root that holds no config, which the key does not read, and no alias reaches the member's modules")
 	}
 	writeFile(t, filepath.Join(member, "jsconfig.json"), `{ "compilerOptions": { "paths": { "x": ["./x.ts"] } } }`)
 	writeFile(t, filepath.Join(ws, "tsconfig.json"), "{}")
 	if !newConfigResolver(ws, members).aliasesReach(filepath.Join(member, "src")) {
 		t.Fatal("the member's jsconfig.json declares paths, and does not reach its modules")
+	}
+}
+
+// A dependency's test file a held module can import through a config the key
+// does not read stays in the manifest: every file of the closure is held.
+func TestAConfigTheKeyDoesNotReadHoldsTheClosure(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		lib    string
+		files  map[string]string
+		narrow bool
+	}{
+		{
+			name:   "a dependency with its own config",
+			lib:    "pkgs/lib",
+			files:  map[string]string{"tsconfig.json": "{}", "pkgs/lib/tsconfig.json": "{}"},
+			narrow: true,
+		},
+		{
+			name:  "a dependency whose search passes a directory below the root",
+			lib:   "pkgs/lib",
+			files: map[string]string{"tsconfig.json": "{}"},
+		},
+		{
+			name:  "a dependency whose search goes above the root",
+			lib:   "lib",
+			files: map[string]string{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ws := t.TempDir()
+			for rel, content := range tc.files {
+				writeFile(t, filepath.Join(ws, filepath.FromSlash(rel)), content)
+			}
+			lib := filepath.Join(ws, filepath.FromSlash(tc.lib))
+			writeFile(t, filepath.Join(lib, "src", "index.ts"), "export const a = 1;\n")
+			writeFile(t, filepath.Join(lib, "package.json"), `{"name":"lib","main":"src/index.ts"}`)
+			writeFile(t, filepath.Join(ws, "app", "package.json"), `{"name":"app"}`)
+			writeFile(t, filepath.Join(ws, "app", "tsconfig.json"), "{}")
+			writeFile(t, filepath.Join(ws, "app", "test", "a.test.ts"), "import 'lib';\n")
+			members := []Member{{Path: "app", Root: filepath.Join(ws, "app")}, {Path: tc.lib, Root: lib}}
+			writeFile(t, filepath.Join(lib, "test", "helpers.ts"), "export const v = 1;\n")
+			m, err := Build(Options{WorkspaceRoot: ws, Members: members, Project: "app", Transpile: sameEmit, Runner: RunnerBun})
+			if err != nil {
+				t.Fatal(err)
+			}
+			held := false
+			for _, e := range m.Files {
+				held = held || (e.Project == tc.lib && e.Path == "test/helpers.ts")
+			}
+			if held == tc.narrow {
+				t.Fatalf("%s/test/helpers.ts held = %v, want %v", tc.lib, held, !tc.narrow)
+			}
+		})
 	}
 }
 

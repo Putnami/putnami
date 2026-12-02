@@ -31,9 +31,10 @@ import (
 	"strings"
 )
 
-// ManifestVersion is the version of the manifest's shape and of the rule that
-// fills it. Changing either changes it, so no consumer folds a digest written
-// under another rule.
+// ManifestVersion is the version of the manifest's shape. A change to the
+// rule that fills it needs no new version: the key of every task of the
+// extension folds the extension's implementation, so no consumer folds a
+// digest written under another rule.
 const ManifestVersion = 2
 
 // Modes of a manifest.
@@ -240,17 +241,44 @@ func Build(opts Options) (Manifest, error) {
 			refs.addFile(file.member.Path+"/"+file.rel, file.data)
 		}
 	}
-	// A file the closure names is held, and what it names in turn: repeat
-	// until no file joins.
+	byPath := make(map[string]*candidate, len(files))
+	for _, file := range files {
+		byPath[file.member.Path+"/"+file.rel] = file
+	}
+	hold := func(file *candidate) {
+		file.held = true
+		if file.data != nil {
+			refs.addFile(file.member.Path+"/"+file.rel, file.data)
+		}
+	}
+	// A file the closure names is held, and what it names in turn. So is the
+	// nearest package.json of a held module: Bun resolves the module's
+	// "#name" imports through its imports map, and its type field says how a
+	// .js module runs. A package.json Git lists but the disk lacks is held as
+	// absent, and the search goes on above it, as Bun's does. When the
+	// member holds none on the module's path, Bun reads one where the key
+	// does not, and every file is held. Repeat until no file joins.
+	packageOutsideKey := false
 	for changed := true; changed; {
 		changed = false
 		for _, file := range files {
 			if file.held || !refs.names(file.member.Path+"/"+file.rel) {
 				continue
 			}
-			file.held, changed = true, true
-			if file.data != nil {
-				refs.addFile(file.member.Path+"/"+file.rel, file.data)
+			hold(file)
+			changed = true
+		}
+		for _, file := range files {
+			if !file.held || !runsAsModule(file.rel) {
+				continue
+			}
+			scope, found := packageScope(byPath, file.member.Path, file.rel, func(c *candidate) bool { return c.absent })
+			packageOutsideKey = packageOutsideKey || !found
+			for _, pkg := range scope {
+				if !pkg.held {
+					hold(pkg)
+					changed = true
+				}
 			}
 		}
 	}
@@ -260,7 +288,14 @@ func Build(opts Options) (Manifest, error) {
 	// runs, so only a held module's config can name a file this way: when the
 	// config Bun reads for one declares either, or cannot be read within the
 	// key, every file of the closure is held (ADR 0016, decision 5).
-	holdAll := false
+	//
+	// A BUN_OPTIONS argument other than a kept flag can name a file or change
+	// how Bun resolves one: a preload, a --tsconfig-override whose paths the
+	// literals do not read, or --conditions, under which an export can resolve
+	// to a declaration file. Every file of the closure is then held,
+	// declaration files included.
+	bunOptionsHold := bunOptionsReason(opts.BunOptions) != ""
+	holdAll := bunOptionsHold || packageOutsideKey
 	for _, file := range files {
 		if holdAll {
 			break
@@ -289,7 +324,7 @@ func Build(opts Options) (Manifest, error) {
 			continue
 		}
 		entry := Entry{Project: member.Path, Path: rel, Kind: KindBytes, SHA256: digest(file.data)}
-		if Loader(rel) == "" && typeOnly(rel) {
+		if Loader(rel) == "" && typeOnly(rel) && !bunOptionsHold {
 			// A declaration file is never executed: Bun resolves a module
 			// to its source, and a .d.ts holds no statement to run.
 			continue
@@ -326,6 +361,25 @@ func Build(opts Options) (Manifest, error) {
 		}
 	}
 	return manifest, nil
+}
+
+// packageScope returns the closure files of the package.json files Bun reads
+// to find a member module's package scope: the nearest one in its directory
+// or above it within the member, and each listed one below it that the disk
+// lacks, which Bun passes. found is false when no package.json on that path
+// exists within the member: Bun then reads one the key does not.
+func packageScope[T any](byPath map[string]*T, member, rel string, absent func(*T) bool) (scope []*T, found bool) {
+	for dir := path.Dir(rel); ; dir = path.Dir(dir) {
+		if file, ok := byPath[member+"/"+path.Join(dir, "package.json")]; ok {
+			scope = append(scope, file)
+			if !absent(file) {
+				return scope, true
+			}
+		}
+		if dir == "." {
+			return scope, false
+		}
+	}
 }
 
 // workspaceConfigs lists the workspace root's bunfig.toml and tsconfigs.

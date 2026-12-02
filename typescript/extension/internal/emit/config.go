@@ -202,27 +202,22 @@ var aliasConfigNames = []string{"tsconfig.json", "jsconfig.json"}
 
 // aliasesReach reports whether a module of dir may name a file through an
 // alias the manifest does not read: Bun takes paths and baseUrl from the
-// nearest tsconfig.json, else jsconfig.json, above the module. It answers true
-// when that config declares either through its chain, cannot be read within
-// the key, or is spelled at the root otherwise than the key reads it. The
-// search reads the members and the workspace root, which the key holds; a
-// directory between a member and the root is not read (keyedDir).
+// nearest tsconfig.json, else jsconfig.json, above the module, up to the file
+// system's root. It answers true when that config declares either through its
+// chain, cannot be read within the key, or is spelled at the root otherwise
+// than the key reads it. It also answers true when the search has to look
+// where the key does not read: a directory between a member and the workspace
+// root (keyedDir), or above the workspace root when the root holds neither
+// config. A config created there would change what Bun resolves without
+// moving the key.
 func (r *configResolver) aliasesReach(dir string) bool {
 	dir = filepath.Clean(dir)
 	if reach, ok := r.aliases[dir]; ok {
 		return reach
 	}
 	if !r.keyedDir(dir) {
-		// The key does not read whether a directory between a member and the
-		// root holds a config, so the search passes it without reading it and
-		// goes on to the root; above the root it stops (ADR 0016, decision 5,
-		// names both limits).
-		reach := false
-		if parent := filepath.Dir(dir); parent != dir && within(r.workspaceRoot, parent) {
-			reach = r.aliasesReach(parent)
-		}
-		r.aliases[dir] = reach
-		return reach
+		r.aliases[dir] = true
+		return true
 	}
 	reach := false
 	found := false
@@ -234,10 +229,11 @@ func (r *configResolver) aliasesReach(dir string) bool {
 			break
 		}
 	}
-	if !found && dir != r.workspaceRoot {
-		if parent := filepath.Dir(dir); parent != dir {
-			reach = r.aliasesReach(parent)
-		}
+	if !found {
+		parent := filepath.Dir(dir)
+		// At the workspace root, the search would go on above it, which the
+		// key does not read.
+		reach = dir == r.workspaceRoot || parent == dir || r.aliasesReach(parent)
 	}
 	r.aliases[dir] = reach
 	return reach

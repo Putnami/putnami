@@ -44,7 +44,8 @@ JavaScript.
    - Any other file is keyed on its bytes: a tsconfig, a `package.json`, a
      `.sql` file, a JavaScript module.
    - A declaration file (`.d.ts`, `.d.mts`, `.d.cts`) gets no entry, because
-     Bun never runs one.
+     Bun never runs one, unless `BUN_OPTIONS` holds an argument other than the
+     kept flags of decision 2: `--conditions` can resolve an export to one.
    - The task's key reads the closure's files, its own files, the workspace's
      `bunfig.toml` and `tsconfig*.json`, the `runner` parameter, the
      `BUN_OPTIONS` environment variable, and its `generate`. It reads each
@@ -139,8 +140,15 @@ JavaScript.
      `decisions/`;
    - Markdown (`.md`).
 
-   The project's own files all stay, and so does every `.gen` file. A file
-   is named when a string literal of a held module, JSON file (a
+   The project's own files all stay, and so does every `.gen` file, and so
+   does the nearest `package.json` of each held module, in its directory or
+   above it within its member: Bun resolves the module's `#name` imports
+   through that file's `imports` map, and its `type` field says how a `.js`
+   module runs. Its literals are then read, so the targets of its `imports`
+   join too. One that Git lists but the disk lacks is held as absent, and
+   the search goes on above it, as Bun's does. When the member holds no
+   `package.json` on the module's path, Bun reads one the key does not, and
+   every file of the closure is held. A file is named when a string literal of a held module, JSON file (a
    `package.json`'s exports included) or `bunfig.toml`, a target of a held
    tsconfig's `compilerOptions.paths`, a literal of the workspace root's
    `bunfig.toml`, or a `paths` target of its tsconfigs, designates it. A tsconfig's `include` and
@@ -184,15 +192,24 @@ JavaScript.
    a held module declares either, or its chain cannot be read within the
    key, every file of the closure is held. The search reads the closure's
    members and the workspace root, whose `tsconfig.json` and `jsconfig.json`
-   the key of `build-emit` reads under any letter case. It passes a directory
-   between a member and the root without reading it, since the key does not
-   read whether one holds a config there, and stops at the root. An
-   `extends` whose file does not exist is read as empty, as Bun reads it,
-   when Git would list that file in the member. No config here declares
-   either alias, and none triggers the fallback. Not read, and followed up
-   on their own: a config between a member and the root or above the root,
-   aliases from `BUN_OPTIONS` (`--tsconfig-override`, `--conditions`), and a
-   `package.json` `imports` map.
+   the key of `build-emit` reads under any letter case. Bun goes on up to the
+   file system's root, but the key reads neither a directory between a member
+   and the workspace root nor one above the root, and a config created there
+   would change what Bun resolves without moving the key. So a search that
+   would look there holds every file too: one that leaves its member below
+   the root without finding a config, or reaches a root that holds neither
+   config. Listing those directories in the key instead cost about 285 ms per
+   collection, unmemoized. An `extends` whose file does not exist is read as
+   empty, as Bun reads it, when Git would list that file in the member. No
+   config here declares either alias, and every TypeScript project here holds
+   its own `tsconfig.json` under a root that holds one, so none triggers the
+   fallback.
+
+   A `BUN_OPTIONS` argument other than the kept flags of decision 2 holds
+   every file as well, declaration files included: a preload can run a file
+   no literal names, a `--tsconfig-override` brings aliases the search does
+   not read, and `--conditions` can resolve an export to a declaration file.
+   No run here sets one.
 
    Two costs are kept, since each reruns and never serves a stale verdict:
    outside Git, the walk of a member also lists its build outputs, such as

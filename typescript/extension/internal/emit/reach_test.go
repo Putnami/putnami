@@ -146,6 +146,7 @@ func TestAnUnreachableDependencyFileLeavesTheManifest(t *testing.T) {
 		"a decision":        "lib/decisions/area.json",
 		"the README":        "lib/README.md",
 		"a doc page":        "lib/doc/guide.md",
+		"a fixture package": "lib/test/fixtures/pkg/package.json",
 	}
 	for name, file := range edits {
 		t.Run(name, func(t *testing.T) {
@@ -272,6 +273,7 @@ func TestAReferencedOrOwnFileStaysInTheManifest(t *testing.T) {
 			setup: func(ws string) {
 				writeFile(t, filepath.Join(ws, "configs", "paths.json"), `{ "compilerOptions": { "paths": { "#hh": ["../lib/test/helpers.ts"] } } }`)
 				writeFile(t, filepath.Join(ws, "tsconfig.json"), `{ "extends": "./configs/paths.json" }`)
+				writeFile(t, filepath.Join(ws, "app", "tsconfig.json"), `{ "extends": "../tsconfig.json" }`)
 			},
 			edit: "lib/test/helpers.ts",
 		},
@@ -299,6 +301,14 @@ func TestAReferencedOrOwnFileStaysInTheManifest(t *testing.T) {
 				writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "import '#hh';\n")
 			},
 			edit: "lib/test/helpers.ts",
+		},
+		"an imports map of a package.json in a test directory": {
+			setup: func(ws string) {
+				writeFile(t, filepath.Join(ws, "lib", "src", "use.ts"), "import '../test/setup';\n")
+				writeFile(t, filepath.Join(ws, "lib", "test", "package.json"), `{ "imports": { "#h": "./support/h.ts" } }`)
+				writeFile(t, filepath.Join(ws, "lib", "test", "setup.ts"), "import '#h';\n")
+			},
+			edit: "lib/test/support/h.ts",
 		},
 		"a dependency subpath the project imports": {
 			setup: func(ws string) {
@@ -407,4 +417,64 @@ func TestAMissingExtendsKeepsTheNarrowing(t *testing.T) {
 	if m := build(t, ws, members, bun); m.Excluded == 0 {
 		t.Fatal("a missing extends turned the narrowing off")
 	}
+}
+
+// Bun finds a module's package scope in the nearest package.json that exists,
+// in its directory or above it. One that Git lists but the disk lacks, as
+// after an uncommitted deletion, is passed: the one above stays held, and so
+// does what its imports map names. A member with no package.json on the
+// module's path leaves Bun to read one the key does not, and every file of
+// the closure is held.
+func TestThePackageScopeOfAHeldModuleStaysInTheManifest(t *testing.T) {
+	bun := requireBun(t)
+	scoped := func(ws string) {
+		writeFile(t, filepath.Join(ws, "lib", "src", "use.ts"), "import '../test/sub/deep/setup';\n")
+		writeFile(t, filepath.Join(ws, "lib", "test", "package.json"), `{ "imports": { "#h": "./support/h.ts" } }`)
+		writeFile(t, filepath.Join(ws, "lib", "test", "sub", "deep", "setup.ts"), "import '#h';\n")
+	}
+	moves := func(t *testing.T, ws string, members []Member, list func(string) ([]string, error), edit string) bool {
+		t.Helper()
+		manifest := func() string {
+			m, err := Build(Options{WorkspaceRoot: ws, Members: members, Project: "app", Transpile: BunTranspiler(bun), Runner: RunnerBun, ListFiles: list})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return encoded(t, m)
+		}
+		target := filepath.Join(ws, filepath.FromSlash(edit))
+		writeFile(t, target, "export const v = 1;\n")
+		before := manifest()
+		writeFile(t, target, "export const v = 2;\n")
+		return manifest() != before
+	}
+	t.Run("a module two directories below its package.json", func(t *testing.T) {
+		ws, members := fixture(t)
+		scoped(ws)
+		if !moves(t, ws, members, nil, "lib/test/support/h.ts") {
+			t.Fatal("an edit to lib/test/support/h.ts left the manifest as it was")
+		}
+	})
+	t.Run("a listed package.json the disk lacks", func(t *testing.T) {
+		ws, members := fixture(t)
+		scoped(ws)
+		list := func(root string) ([]string, error) {
+			files, err := WalkFiles(root)
+			if filepath.Base(root) == "lib" {
+				files = append(files, "test/sub/package.json")
+			}
+			return files, err
+		}
+		if !moves(t, ws, members, list, "lib/test/support/h.ts") {
+			t.Fatal("an absent test/sub/package.json hid lib/test/package.json, and an edit to what its imports map names left the manifest as it was")
+		}
+	})
+	t.Run("a member with no package.json", func(t *testing.T) {
+		ws, members := fixture(t)
+		if err := os.Remove(filepath.Join(ws, "lib", "package.json")); err != nil {
+			t.Fatal(err)
+		}
+		if !moves(t, ws, members, nil, "lib/test/helpers.ts") {
+			t.Fatal("lib has no package.json, so Bun reads one the key does not, and an edit to lib/test/helpers.ts left the manifest as it was")
+		}
+	})
 }

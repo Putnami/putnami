@@ -48,6 +48,9 @@ export function area(s: Shape): number {
 	writeFile(t, filepath.Join(ws, "lib", "src", "shape.ts"), "export interface Shape { w: number; h: number }\n")
 	writeFile(t, filepath.Join(ws, "lib", "src", "query.sql"), "select 1;\n")
 	writeFile(t, filepath.Join(ws, "app", "package.json"), `{"name":"app"}`)
+	// Each member holds the config its modules resolve with, as every project
+	// here does: a search that leaves its member reads what the key does not.
+	writeFile(t, filepath.Join(ws, "app", "tsconfig.json"), `{ "extends": "../tsconfig.base.json" }`)
 	writeFile(t, filepath.Join(ws, "app", "test", "area.test.ts"), "import { area } from 'lib';\n")
 	return ws, []Member{{Path: "app", Root: filepath.Join(ws, "app")}, {Path: "lib", Root: filepath.Join(ws, "lib")}}
 }
@@ -304,6 +307,43 @@ func TestABunOptionsThatCanTransformKeysEveryModuleOnItsBytes(t *testing.T) {
 				t.Fatal("a type-only change kept the manifest of a closure BUN_OPTIONS can transform")
 			}
 		})
+	}
+}
+
+// A BUN_OPTIONS argument other than a kept flag can make a test run a
+// dependency file no literal names: a preload, an alias of a tsconfig
+// override, or a declaration file a condition resolves to. Every file of the
+// closure is then held, declaration files included. Kept flags keep the
+// narrowing.
+func TestABunOptionsThatCanResolveHoldsTheClosure(t *testing.T) {
+	bun := requireBun(t)
+	moves := func(t *testing.T, options, file string) bool {
+		t.Helper()
+		ws, members := fixture(t)
+		manifest := func() string {
+			m, err := Build(Options{WorkspaceRoot: ws, Members: members, Project: "app", Transpile: BunTranspiler(bun), Runner: RunnerBun, BunOptions: options})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return encoded(t, m)
+		}
+		target := filepath.Join(ws, filepath.FromSlash(file))
+		writeFile(t, target, "export const v = 1;\n")
+		before := manifest()
+		writeFile(t, target, "export const v = 2;\n")
+		return manifest() != before
+	}
+	for _, options := range []string{"--tsconfig-override=../lib/test/tsconfig.json", "--conditions=test", "--preload=../lib/test/setup.ts"} {
+		t.Run(options, func(t *testing.T) {
+			for _, file := range []string{"lib/test/setup.ts", "lib/src/area.d.ts"} {
+				if !moves(t, options, file) {
+					t.Errorf("an edit to %s left the manifest as it was", file)
+				}
+			}
+		})
+	}
+	if moves(t, "--smol --define=process.env.X=1", "lib/test/setup.ts") {
+		t.Error("under kept flags alone, an edit to a dependency's test file moved the manifest")
 	}
 }
 
