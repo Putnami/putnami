@@ -562,11 +562,12 @@ export class CapturedQuery implements SqlQuery {
    * Run this query on `conn` and settle with its result: rows camelCased for
    * a row query, a server error normalized. The driver query is built and
    * executed synchronously, so a statement the caller executed on `conn`
-   * just before runs first.
+   * just before runs first. A `member` goes back before the query settles,
+   * whatever its outcome; a release that throws settles it with what it threw.
    */
-  runOn(conn: DriverSql, debug = false): Promise<unknown> {
+  runOn(conn: DriverSql, debug = false, member?: Releasable): Promise<unknown> {
     if (this.#cancelled) {
-      return Promise.reject(queryCancelledError());
+      return releasedRejection(member, queryCancelledError());
     }
     if (debug) logStatement(this.template);
     let query: DriverQuery;
@@ -575,23 +576,44 @@ export class CapturedQuery implements SqlQuery {
       this.#driver = query;
       query.execute();
     } catch (error) {
-      return Promise.reject(normalizeError(error));
+      return releasedRejection(member, normalizeError(error));
     }
     const mode = this.#mode;
     // The driver query is a promise: continuing it directly skips the job a
-    // Promise.resolve of a thenable adds.
+    // Promise.resolve of a thenable adds. The member goes back in the same
+    // step that reads the result: no promise of its own.
     return (query as unknown as Promise<unknown>).then(
       (result) => {
+        member?.release();
         if (mode === 'raw') return result;
         if (mode !== 'driver') return clientResult(result, mode === 'rows');
         if (typeof result === 'object' && result !== null) driverResults.add(result);
         return result;
       },
       (error) => {
+        member?.release();
         throw normalizeError(error);
       },
     );
   }
+}
+
+/** What {@link CapturedQuery.runOn} gives back once its query settled: the pool member it ran on. */
+export interface Releasable {
+  release(): void;
+}
+
+/**
+ * Gives `member` back and rejects with `error`. A release that throws
+ * rejects with what it threw, as a release after the query does.
+ */
+function releasedRejection(member: Releasable | undefined, error: unknown): Promise<never> {
+  try {
+    member?.release();
+  } catch (releaseError) {
+    return Promise.reject(releaseError);
+  }
+  return Promise.reject(error);
 }
 
 /** What a client is made of: where its queries run, and the members that do not run a query. */
