@@ -223,6 +223,13 @@ var verticalCrossImportExceptions = []verticalCrossImportException{
 	{file: "internal/commands/lifecycle/workspace_init.go", imports: "agentctx", why: whyLifecycleAgentctx},
 	{file: "internal/commands/lifecycle/ensure.go", imports: "agentctx", why: whyLifecycleAgentctx},
 	{
+		file:    "internal/commands/lifecycle/init_brief.go",
+		imports: "agentctx",
+		why: "workspace-init ends with a brief whose index names what context pack resolves for the " +
+			"project it created (ProjectGuideOf, TaskPackCommand) — it reads agentctx's resolution, " +
+			"it does not reimplement it",
+	},
+	{
 		file:    "internal/commands/lifecycle/extensions_install.go",
 		imports: "agentctx",
 		why: whyLifecycleAgentctx + ". `extensions install <name>` opts the workspace into the content " +

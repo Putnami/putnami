@@ -322,6 +322,10 @@
         {
           "long": "--project",
           "type": "value"
+        },
+        {
+          "long": "--task",
+          "type": "value"
         }
       ],
       "positionals": []

@@ -285,3 +285,26 @@ func TestGuidanceNamesNoNodeModulesPathFromTheWorkspaceRoot(t *testing.T) {
 		t.Fatalf("the guidance names a path from the workspace root under node_modules:\n%s", body)
 	}
 }
+
+// A workspace that loads the TypeScript extension names the task pack as the
+// first of the recipe lines, with the tasks the framework packages ship as
+// examples; any other workspace renders no such line.
+func TestGuidanceNamesTheTaskPackFirst(t *testing.T) {
+	spectest.Proves(t, "cli/canonical-workspace-guidance", "generated-task-pack", "the-guidance-names-the-task-pack-first")
+	if line := taskPackLine(map[string]bool{"@putnami/go": true}); line != "" {
+		t.Fatalf("a workspace without TypeScript got a task pack line: %q", line)
+	}
+	loaded := map[string]bool{"@putnami/typescript": true}
+	line := taskPackLine(loaded)
+	for _, want := range []string{"`putnami context pack --task <name> --project <p>`", "`doc/build-a-<name>.md`", "`web-app`", "`postgres-api`"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("taskPackLine = %q, want it to name %s", line, want)
+		}
+	}
+	if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
+		t.Fatalf("taskPackLine = %q, want one guidance line", line)
+	}
+	if lines := recipeLines(loaded, true); !strings.HasPrefix(lines, line) {
+		t.Errorf("the task pack line is not the first recipe line:\n%s", lines)
+	}
+}

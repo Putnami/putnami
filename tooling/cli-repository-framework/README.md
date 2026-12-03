@@ -43,4 +43,5 @@ tests.
 <!-- marked-tests:start -->
 - `internal/cli/e2e/clientgencache.TestACachedTypeScriptClientGenerationRestoresTheTreeItsExecutionWrote`
 - `internal/cli/e2e/orchestration.TestTheFrameworkExtensionCounts`
+- `internal/commands/agentctx.TestTheWebAppTaskPackOfTheFrameworkFitsItsBound`
 <!-- marked-tests:end -->

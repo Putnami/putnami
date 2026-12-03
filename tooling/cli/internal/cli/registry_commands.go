@@ -952,7 +952,7 @@ func cmdHelp(env *CommandEnv) error {
 			return printDeclaredJobCommandHelp(command, extensions, scope)
 		}
 	} else {
-		printHelp(newHelpScope(env.WsRoot, env.Cfg))
+		printHelp(env.WsRoot, env.Cfg, env.Global.All)
 	}
 	return nil
 }

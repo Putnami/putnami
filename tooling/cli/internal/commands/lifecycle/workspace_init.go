@@ -832,16 +832,23 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	iox.Fprintf(os.Stdout, "  ✓ Workspace ready: %s\n", name)
 	iox.Fprintf(os.Stdout, "    Path: %s\n", cwd)
 	iox.Fprintf(os.Stdout, "    Extension: %s\n", strings.Join(installs, ", "))
-	iox.Fprintln(os.Stdout, "    Agent skills: not installed. To add them, run putnami extensions install @putnami/contributor")
+	iox.Fprintln(os.Stdout, "    "+initSkillsLine(cwd, flags.project != ""))
 	iox.Fprintln(os.Stdout)
 
-	iox.Fprintln(os.Stdout, "  Next:")
 	marker := ""
 	if len(plan.languages) > 0 && len(plan.languages[0].Markers) > 0 {
 		marker = plan.languages[0].Markers[0]
 	}
 	library := flags.project != "" && initProjectIsLibrary(filepath.Join(cwd, projectPath))
-	for _, line := range initNextSteps(cwd, flags.project, library, flags.from != "" || len(adopted) > 0, extConfig.template, marker) {
+	next := initNextSteps(cwd, flags.project, library, flags.from != "" || len(adopted) > 0, extConfig.template, marker)
+	if flags.project != "" {
+		for _, line := range initBrief(cwd, flags.project, projectPath, next) {
+			iox.Fprintln(os.Stdout, line)
+		}
+		return nil
+	}
+	iox.Fprintln(os.Stdout, "  Next:")
+	for _, line := range next {
 		iox.Fprintf(os.Stdout, "    %s\n", line)
 	}
 

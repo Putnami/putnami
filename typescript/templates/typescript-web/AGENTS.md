@@ -19,7 +19,7 @@ Bun runs code with a type error, and its test runner does not check types: type-
 
 ## Start here
 
-Read `node_modules/@putnami/web/doc/build-a-web-app.md` first: one page builds a server-rendered app with a table, a form, its validation, the configuration, a health check and the tests, with the code of each file.
+Run `putnami context pack --task web-app --project <p>` first (when your CLI or `@putnami/web` is older than `--task`, or outside a workspace, read `node_modules/@putnami/web/doc/build-a-web-app.md`): one call prints the page that builds a server-rendered app with a table, a form, its validation, the configuration, a health check and the tests, with the code of each file, then the paths of this project's references.
 
 A workspace where `putnami init` created this project holds a skill per common step under `.agents/skills/putnami-*` (and `.claude/skills/`): a page, a form, a table, a test with a database, a production build. Each shows the code and names its reference; read the one your step needs.
 

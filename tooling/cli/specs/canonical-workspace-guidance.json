@@ -41,6 +41,10 @@
       "text": "The generated guidance of a workspace that loads the Go or TypeScript extension names where that language's framework reference lives: for TypeScript the project's own AGENTS.md, then the context pack listing of each AI.md a project depends on by its workspace-relative path, never a path from the workspace root; the Markdown index of the site; then the rendered recipe index when the workspace opts into it. A workspace that loads neither renders no such line."
     },
     {
+      "id": "generated-task-pack",
+      "text": "The generated guidance of a workspace that loads the TypeScript extension names, before the service recipe and the framework reference, putnami context pack --task <name> as the first step of an app task, with the tasks the framework packages ship as examples; a workspace that does not load it renders no such line."
+    },
+    {
       "id": "recipes-carry-inline-code",
       "text": "The rendered recipe index shows each file a recipe lists as an inline code block and names the AI.md each recipe rests on by file path, so a recipe answers without the framework repository; it renders no release stamp."
     },

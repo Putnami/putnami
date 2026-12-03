@@ -167,6 +167,23 @@
         }
       },
       {
+        "id": "task-pack",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "task-pack-prints-the-page-then-its-references",
+            "task-pack-stays-under-its-bound-and-keeps-the-page",
+            "an-unknown-task-lists-the-tasks-the-project-ships",
+            "task-pack-selects-the-one-project-that-ships-the-task",
+            "task-pack-json-carries-the-task-the-sources-and-the-content"
+          ]
+        }
+      },
+      {
         "id": "project-graph-queries",
         "stage": "coded",
         "evidenceKinds": [

@@ -55,6 +55,8 @@
         "../../protocols/ci/fixtures/change-plan/**",
         "../../protocols/ci/fixtures/impact-plan/**",
         "../../go/framework/config/*.go",
+        "../../typescript/templates/typescript-web/**",
+        "../../typescript/extension/agent-src/skills/*/SKILL.md",
         "../../**/putnami.extension.json",
         "../../*/templates/*/putnami.template.json",
         "../local-collaboration/**",

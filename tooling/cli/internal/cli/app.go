@@ -335,7 +335,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		return exitCodeForError(parsed.Err)
 	}
 	if len(parsed.Commands) == 0 {
-		printHelp(newHelpScope(wsRoot, cfg))
+		printHelp(wsRoot, cfg, parsed.Global.All)
 		return ExitSuccess
 	}
 	printParseWarnings(os.Stderr, parsed.Global, aliasWarnings)
@@ -517,7 +517,7 @@ func printRequestedHelp(
 	case parsed.Global.HelpMD:
 		printHelpMarkdown(os.Stdout, newHelpScope(wsRoot, cfg))
 	case len(parsed.Commands) == 0 || parsed.Commands[0] == "help":
-		printHelp(newHelpScope(wsRoot, cfg))
+		printHelp(wsRoot, cfg, parsed.Global.All)
 	case extensionGroups[parsed.Commands[0]]:
 		printCommandGroupHelp(ctx, os.Stdout, wsRoot, cfg, extensions, parsed.Commands[0], parsed.Subcommand, parsed.Global.Output)
 	case isStructuredCommand(parsed.Commands[0]):

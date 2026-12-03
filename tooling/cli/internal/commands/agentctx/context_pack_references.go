@@ -118,9 +118,11 @@ func (r *frameworkReferenceResolver) references(p *workspace.Project) ([]Framewo
 	return refs, nil
 }
 
-// resolve returns the workspace-relative path and bytes of a package's AI.md,
-// or "" when neither the workspace nor an installed copy holds one.
-func (r *frameworkReferenceResolver) resolve(projDir, name string) (string, []byte, error) {
+// candidates returns the directories that may hold package name for the
+// project at projDir, in the order they win: the workspace project that
+// publishes it, then node_modules/<name> from projDir up to the workspace
+// root.
+func (r *frameworkReferenceResolver) candidates(projDir, name string) []string {
 	var candidates []string
 	if dir, ok := r.published[name]; ok {
 		candidates = append(candidates, filepath.Join(r.root, filepath.FromSlash(dir)))
@@ -131,7 +133,13 @@ func (r *frameworkReferenceResolver) resolve(projDir, name string) (string, []by
 			break
 		}
 	}
-	for _, dir := range candidates {
+	return candidates
+}
+
+// resolve returns the workspace-relative path and bytes of a package's AI.md,
+// or "" when neither the workspace nor an installed copy holds one.
+func (r *frameworkReferenceResolver) resolve(projDir, name string) (string, []byte, error) {
+	for _, dir := range r.candidates(projDir, name) {
 		abs := filepath.Join(dir, frameworkReferenceDoc)
 		data, err := os.ReadFile(abs)
 		if os.IsNotExist(err) {

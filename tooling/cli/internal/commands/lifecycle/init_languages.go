@@ -98,10 +98,42 @@ func initTemplateHelp() string {
 	sort.Strings(names)
 	parts := make([]string, len(names))
 	for i, name := range names {
-		starter := initStarters[name]
-		parts[i] = name + ": " + starter.template + " (default), " + strings.Join(starter.templates[1:], ", ")
+		parts[i] = initStarterLine(name)
 	}
 	return "The template of the project init creates, instead of the language's default; a short name such as web or library names the template of that kind, and a full name declares its language without --extension; " + strings.Join(parts, "; ")
+}
+
+// InitStarterTemplates returns the templates `putnami init` renders, by
+// language in name order, each as "<language>: <default> (default), <other>,
+// ...", the default language first. It needs no workspace, so the help
+// printed outside one names them.
+func InitStarterTemplates() []string {
+	names := make([]string, 0, len(initStarters))
+	for name := range initStarters {
+		if name != initDefaultLanguage {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	names = append([]string{initDefaultLanguage}, names...)
+	lines := make([]string, len(names))
+	for i, name := range names {
+		lines[i] = initStarterLine(name)
+	}
+	return lines
+}
+
+// initStarterLine lists the templates of the starter of language: "<language>:
+// <default> (default), <other>, ...".
+func initStarterLine(language string) string {
+	starter := initStarters[language]
+	return language + ": " + starter.template + " (default), " + strings.Join(starter.templates[1:], ", ")
+}
+
+// InitDefaultTemplate is the template `putnami init <project>` renders when
+// nothing names another.
+func InitDefaultTemplate() string {
+	return initStarters[initDefaultLanguage].template
 }
 
 // withInitTemplate is the starter with template in place of its default. A

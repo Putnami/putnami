@@ -8,9 +8,12 @@ import (
 	"strings"
 
 	"go.putnami.dev/cli/model/extension"
+	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commandmeta"
 	"go.putnami.dev/tooling/cli/internal/commands/completion"
+	"go.putnami.dev/tooling/cli/internal/commands/lifecycle"
 	"go.putnami.dev/tooling/cli/internal/iox"
+	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
 // FlagCategory groups flags by purpose for organized help output.
@@ -143,10 +146,53 @@ func catalogRelated(command string) []string {
 	return append([]string(nil), entry.Related...)
 }
 
-// printHelp prints the top-level help of scope to the process's standard
-// output.
-func printHelp(scope *helpScope) {
-	printHelpTo(os.Stdout, scope)
+// printHelp prints the top-level help to the process's standard output:
+// outside a workspace the start help (printStartHelpTo), unless all asks for
+// every command; otherwise the help of the workspace's scope.
+func printHelp(wsRoot string, cfg *wsproto.Config, all bool) {
+	printTopLevelHelpTo(os.Stdout, wsRoot, cfg, all)
+}
+
+// printTopLevelHelpTo writes to w the top-level help printHelp prints.
+func printTopLevelHelpTo(w io.Writer, wsRoot string, cfg *wsproto.Config, all bool) {
+	if wsRoot == "" && !all {
+		printStartHelpTo(w)
+		return
+	}
+	printHelpTo(w, newHelpScope(wsRoot, cfg))
+}
+
+// printStartHelpTo writes the help printed outside a workspace: what Putnami
+// is, the command that creates a workspace with a first project, the
+// templates it renders, and how to list every command. It stays under about
+// 1 KB; `putnami help --all` prints the full help. It ends with the line of
+// runcredential.Flag the full help prints, which a hosted launcher reads from
+// `<pinned CLI> --help` run outside any workspace to learn its custody level.
+func printStartHelpTo(w io.Writer) {
+	iox.Fprintf(w, `putnami %s — build, test, serve and ship polyglot workspaces
+
+Start a workspace with a first project in this directory:
+  putnami init <project>                     template %s
+  putnami init <project> --template <name>   another template
+
+Templates:
+`, Version, lifecycle.InitDefaultTemplate())
+	for _, line := range lifecycle.InitStarterTemplates() {
+		iox.Fprintf(w, "  %s\n", line)
+	}
+	iox.Fprint(w, `
+More:
+  putnami help init    every init option
+  putnami help --all   every command and flag
+`)
+	for _, category := range flagCategoriesFromCatalog() {
+		for _, flag := range category.Flags {
+			if flag.Long == runcredential.Flag {
+				iox.Fprintln(w, "\nHosted runs:")
+				printFlagLine(w, flag)
+			}
+		}
+	}
 }
 
 // printHelpTo writes the top-level help of scope to w: the job commands, the

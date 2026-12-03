@@ -95,6 +95,19 @@
         }
       },
       {
+        "id": "generated-task-pack",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-guidance-names-the-task-pack-first"
+          ]
+        }
+      },
+      {
         "id": "recipes-carry-inline-code",
         "stage": "coded",
         "evidenceKinds": [

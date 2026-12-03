@@ -12,6 +12,7 @@ The block is short on purpose. It states:
 - **CLI commands** — use `./putnamiw` when present, otherwise `putnami`; never npm, bun, go, pip, or cargo for build, test, lint, install, dependency, or generation work
 - **Selection** — iterate with `--projects <a>,<b>`, and run the gate once with `--impacted` before declaring work complete, plus `--enforce-coverage` when the workspace's extensions declare it
 - **Discovery** — discover code through the CLI first: `putnami projects list|describe|owner|deps|why` for the project graph, `putnami context map|pack` to orient, and `putnami <verb> --impacted --dry-run` for what a change affects; file search is for literal text
+- **Task pack** — in a workspace that loads the TypeScript extension, first: `putnami context pack --task <name> --project <p>` before writing code for an app task, which prints in one call the page `doc/build-a-<name>.md` of a `@putnami` package the project depends on (`web-app`, `postgres-api`) and the paths of its references
 - **Service recipe** — in a workspace that loads the Go or TypeScript extension, a link to [Build a Postgres API in Go](/docs/how-to/build-a-postgres-api-in-go) or [in TypeScript](/docs/how-to/build-a-postgres-api-in-typescript), from the template to a running image; for TypeScript, first the copy `@putnami/database` ships at `doc/build-a-postgres-api.md`, under the `node_modules` of a project that depends on it, and the `putnami deps add` command that installs it
 - **Framework reference** — in the same workspaces, where each framework package's `AI.md` lives: for TypeScript, a project's own `AGENTS.md` first, then `putnami context pack --project <p>`, which prints the path of each `AI.md` the project depends on, since a workspace installs a project's packages under that project; for Go, the root of each framework module in the Go module cache; and [`/llms.txt`](/llms.txt), which links each page as Markdown and names [`/llms-full.txt`](/llms-full.txt), the TypeScript docs in one file, with its size
 - **Recipes** — when the workspace installs the build skill, `.agents/skills/build/references/recipes.md`, whose recipes name their primitives and show their code
@@ -124,6 +125,14 @@ putnami context pack --output=json
 `context pack` aggregates one project's facts **by reference** and prints the document: identity and dependency graph, composition roots (application main, describe entrypoint), capability/contract/infra/migration references (path + digest), representative source **ranges** (never file content), a tests section (conformance packs or a machine-readable absence reason), adjacent docs, and a config-schema reference. After each document it lists the `AI.md` of every `@putnami` package the project depends on, with a token estimate, so an agent reads the framework reference it needs and no other. Omit `--project` to print every project's document. `--output=json` returns the documents as data, and those `AI.md` files as `references`.
 
 It writes no file. The document embeds content digests and the workspace revision, so a stored copy would churn on every commit and go stale behind the code. Every run builds it again from the working tree.
+
+### `putnami context pack --task`
+
+```bash
+putnami context pack --task web-app --project <p>
+```
+
+For a task, the pack prints content instead of references, in one call under 15 KB: the page `doc/build-a-<name>.md` of a `@putnami` package the project depends on, whole, then the `AI.md` and guides of each `@putnami` package it depends on and the skills installed under `.agents/skills`; a page that alone exceeds the bound prints whole, without them, with a warning. `web-app` is the page of `@putnami/web`, `postgres-api` the page of `@putnami/database`, so the task follows the installed version of the package. Without `--project`, it reads the one project whose packages ship the page. A task no package ships lists the tasks they ship. `--output=json` returns the task, the project, the page's path and bytes, and the printed content. `putnami init` names this command first in the brief it ends with, and the guidance it writes makes it the first step.
 
 ## Say what you want built, once
 

@@ -175,6 +175,34 @@
             "a-supervised-member-reports-only-its-readiness"
           ]
         }
+      },
+      {
+        "id": "start-help-outside-a-workspace",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "help-outside-a-workspace-is-the-start-help",
+            "help-all-prints-every-command-outside-a-workspace"
+          ]
+        }
+      },
+      {
+        "id": "init-ends-with-a-brief",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-init-brief-names-the-layout-the-commands-and-the-index",
+            "every-path-the-init-brief-names-exists"
+          ]
+        }
       }
     ]
   }

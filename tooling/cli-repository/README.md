@@ -203,6 +203,7 @@ tests.
 - `internal/commands/agentctx.TestTheTypeScriptRecipeIsThePageTheDatabasePackageShips`
 - `internal/commands/lifecycle.TestInitLanguagesFollowTheExtensionManifests`
 - `internal/commands/lifecycle.TestInitStartersNameTheirExtension`
+- `internal/commands/lifecycle.TestTheInitBriefOfTypescriptWebNamesOnlyPathsThatExist`
 - `internal/engine.TestNarrowToTaskScopes_KeepsWhatEveryFirstPartyCommandKept`
 - `internal/engine.TestUnpublishedProjects_CloudArchivePublishIsTheProjectsOwnJob`
 - `internal/extension.TestFirstPartyDeclaredTasksConform`

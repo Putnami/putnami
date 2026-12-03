@@ -23,7 +23,10 @@ When you run `putnami init`, the workspace gets one short Putnami block in
 `AGENTS.md` (which a new `CLAUDE.md` imports). That is the whole of what Putnami writes. Your own
 durable rules go in `.agents/constraints.md`, a file you create yourself. The
 block tells an assistant to read it when it exists, and Putnami never writes it.
-Agent skills come only when you run `putnami extensions install @putnami/contributor`
+A `typescript-web` or `typescript-server` project also gets one skill per
+common step of an app under `.agents/skills/`, and `init` ends with a brief
+that lists them with the pages to read first. The skills for developing
+Putnami itself come only when you run `putnami extensions install @putnami/contributor`
 (see [Develop with AI assistants](/docs/labs/agent-workflows#install-and-update-agent-workflows)).
 Adding an extension later? `putnami context generate` refreshes the block and the skills.
 
@@ -52,6 +55,7 @@ on every call.
 ```bash
 putnami context pack --project <project-id>
 putnami context pack --output=json    # every project's document, as data
+putnami context pack --task web-app   # the web-app page and its references, in one call
 ```
 
 It prints one deterministic **agent-context document** per project and writes
@@ -72,6 +76,14 @@ no file:
   operational surface;
 - **provenance** — the workspace revision, the generator, and the aggregation
   method.
+
+With `--task <name>` it prints content instead, for the first step of an app
+task: the page `doc/build-a-<name>.md` of a `@putnami` package the project
+depends on (`web-app` of `@putnami/web`, `postgres-api` of `@putnami/database`),
+whole, then the `AI.md` and guides of its `@putnami` packages and the installed
+skills, in one output under 15 KB; a page that alone exceeds it prints whole,
+without the references, with a warning. A task no package ships lists the tasks
+they ship.
 
 Three properties are worth stating plainly, because they are what make the
 document safe to hand to a tool you don't control.

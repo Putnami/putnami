@@ -999,14 +999,23 @@ func ContextPack(ws *workspace.Workspace, projects []*workspace.Project, languag
 	return report, nil
 }
 
-// ContextPackCommand is the `putnami context pack [--project <id|name>]`
-// entrypoint: it resolves the target projects and the workspace revision,
-// builds their documents, and prints them. It writes no file. cliVersion is
-// the running CLI version, stamped into every document's provenance.
+// ContextPackCommand is the `putnami context pack [--project <id|name>]
+// [--task <name>]` entrypoint: it resolves the target projects and the
+// workspace revision, builds their documents, and prints them. With --task it
+// prints the task's page and its references instead (ContextTaskPack). It
+// writes no file. cliVersion is the running CLI version, stamped into every
+// document's provenance.
 func ContextPackCommand(wsRoot string, args []string, outputFormat, cliVersion string) error {
 	ws, err := workspace.Load(wsRoot)
 	if err != nil {
 		return fmt.Errorf("load workspace: %w", err)
+	}
+	if task, ok := parseTaskFlag(args); ok {
+		report, err := ContextTaskPack(ws, args, task)
+		if err != nil {
+			return err
+		}
+		return renderTaskPack(outputFormat, report)
 	}
 	projects, err := selectContextProjects(ws, args)
 	if err != nil {

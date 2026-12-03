@@ -99,6 +99,22 @@
         "An init succeeds when it exits 0, a skip included. A serve succeeds when a serve step reports ready, and sends it then; a --dry-run or --plan preview is not a serve.",
         "An unsupervised serve fails when it ends before ready. A supervised member reports only its readiness: its supervisor reports the failure."
       ]
+    },
+    {
+      "id": "start-help-outside-a-workspace",
+      "text": [
+        "Outside a workspace, putnami, putnami help and putnami --help print the start help, under 1.2 KB: what Putnami is, putnami init <project> with the default template, --template with the templates of each starter, putnami help init and putnami help --all.",
+        "It ends with the --credential-fd line of the full help, which advertises the custody level a hosted launcher reads.",
+        "putnami help --all prints the full help, outside a workspace too; inside a workspace, help lists what its extensions declare."
+      ]
+    },
+    {
+      "id": "init-ends-with-a-brief",
+      "text": [
+        "putnami init with a project ends with a brief under 5 KB: the project layout, the next commands, and an index of what to read, each path from the workspace root.",
+        "The index names the context pack --task command of each task the project's @putnami packages ship, then each installed skill, then each @putnami AI.md as context pack resolves it.",
+        "Every path it names exists; with no AI.md installed it names putnami install."
+      ]
     }
   ],
   "decisions": [

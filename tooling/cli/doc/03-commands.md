@@ -40,8 +40,13 @@ group's subcommands runs the default with that word as its first argument, so
 a project named like a subcommand is addressed by its id. Shell completion
 offers the groups and their subcommands, the project ids after a group whose
 default takes a `project`, and not the flat commands a group carries, which
-fail when typed directly. Outside a workspace help lists
-none of these, and says how to add an extension. A command that no
+fail when typed directly. Outside a workspace, `putnami`, `putnami help` and
+`putnami --help` print a short start help instead, under 1.2 KB: what Putnami
+is, `putnami init <project>` with its default template, `--template` with the
+templates of each starter, `putnami help --all`, which prints the full help
+there, and the `--credential-fd` line, whose custody level a hosted launcher
+reads from a pinned CLI's help; that full help lists none of these, and says
+how to add an extension. A command that no
 loaded extension declares is a usage error (exit code 2) in every entry point,
 help included.
 
@@ -511,6 +516,17 @@ putnami init api --template server                    # A TypeScript HTTP API st
 putnami init api --template go-server                 # A Go server starter
 putnami init --extension typescript,rust --project api --template server  # A TypeScript API starter beside the Rust crates
 ```
+
+Once it created a project, `init` ends with a brief of a few KB, every path in
+it from the workspace root and found on disk: the layout, the project directory
+with its files and the entries of each of its folders, then the root guidance
+and workspace files; the commands to run next; and an index of what to read
+before you code. The index names first `putnami context pack --task <name>
+--project <p>` for each task the project's `@putnami` packages ship a
+`doc/build-a-<name>.md` page for, then each skill installed under
+`.agents/skills` with its description, then the `AI.md` of each `@putnami`
+package the project depends on, resolved as `context pack` resolves it. When
+none of them is installed, it names `putnami install` instead.
 
 `init --from <tool>` turns a repository that a monorepo tool already describes into a workspace. It runs at the repository root, which must hold one of the tool's marker files, declares and installs the tool's extension instead of a language starter, and runs `putnami projects sync`, whose extension sync task writes each package's `putnami.json`. It takes no `--project`, `--project-path`, `--template` or `--extension`: the tool's packages are the projects, and only those: a directory that holds a manifest the tool does not list, such as a test fixture's `package.json`, is no project. When two new members share a directory name, `projects sync` writes a name for each in its `putnami.json`: the name its provider reports, or its path when there is none or when that name is taken.
 
@@ -1210,6 +1226,7 @@ putnami context map                 # Print the workspace orientation map as Mar
 putnami context map --output=json   # Print the map document as data
 putnami context pack                # Print each project's agent-context document
 putnami context pack --output=json  # Return the documents as data
+putnami context pack --task web-app # Print the web-app page and its references
 ```
 
 `context generate` writes the guidance block and the agent content of the
@@ -1218,6 +1235,8 @@ writes no host configuration file. `install` and `upgrade` remove the `.mcp.json
 entry that an earlier Putnami wrote.
 
 The block holds the rules and the gate line. A workspace that loads
+`@putnami/typescript` gets first a line that names `putnami context pack --task
+<name>` as the first step of an app task. A workspace that loads
 `@putnami/go` or `@putnami/typescript` gets one line that links the putnami.dev
 recipe building an HTTP API with Postgres in that language. The block names the
 decision registries in one line and lists no decision. The line follows the
@@ -1240,6 +1259,23 @@ the project's `package.json` depends on, with a bytes/4 token estimate: the
 installed `node_modules/@putnami/<package>/AI.md`. The text output lists them
 after the project's document; `--output=json` returns them as `references`,
 one entry per project that has any. The document itself does not carry them.
+
+`context pack --task <name>` prints, instead of the documents, what an agent
+reads first for a task, in one output under 15 KB. The task `<name>` is the page
+`doc/build-a-<name>.md` of a `@putnami` package the project depends on, found
+where its `AI.md` is: `web-app` is the page of `@putnami/web`, `postgres-api`
+the page of `@putnami/database`. The page comes first and whole, then a footer
+that names the `AI.md` and `doc/` directory of each `@putnami` dependency and
+the skills installed under `.agents/skills`; the footer is cut first when the
+output would exceed its bound. A page that alone exceeds it is printed whole,
+without the footer, and a warning on stderr says so. Without `--project`, the
+pack reads the one project whose packages ship the page, and names the projects
+when several do. `--task` without a name is a usage error. A task no package
+ships is an error that lists the tasks they ship; when they ship none, it names
+`putnami install` for packages that are not installed, or the installed
+versions and `putnami upgrade` for packages whose version ships no page.
+`--output=json` returns `task`, `project`, `sources` (the page's path and bytes),
+`content`, the text the command prints, and `warnings`.
 
 A project's `identity.languages` are the `language` members of the workspace
 adapters of the loaded extensions (see [Extensions](07-extensions.md)), one for

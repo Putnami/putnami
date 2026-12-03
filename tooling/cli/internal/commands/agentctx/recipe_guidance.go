@@ -70,9 +70,21 @@ func recipeGuidance(wsRoot string, extensions []*extension.ExtensionDescription)
 	return recipeLines(loaded, optsIntoRecipeIndex(wsRoot, wsproto.Load(wsRoot)))
 }
 
-// recipeLines renders the recipe lines for the loaded extensions, by name.
+// recipeLines renders the recipe lines for the loaded extensions, by name:
+// the task pack first, then the service recipe, the framework reference and
+// the recipe index.
 func recipeLines(loaded map[string]bool, hasIndex bool) string {
-	return recipeLine(loaded) + referenceLine(loaded) + recipeIndexLine(loaded, hasIndex)
+	return taskPackLine(loaded) + recipeLine(loaded) + referenceLine(loaded) + recipeIndexLine(loaded, hasIndex)
+}
+
+// taskPackLine names `putnami context pack --task` as the first step of an
+// app task in a workspace that loads the TypeScript extension, whose
+// framework packages ship the task pages, or nothing otherwise.
+func taskPackLine(loaded map[string]bool) string {
+	if !loaded["@putnami/typescript"] {
+		return ""
+	}
+	return "- Before you write code for an app task, run `putnami context pack --task <name> --project <p>` first: one call prints the page `doc/build-a-<name>.md` of a `@putnami/*` package the project depends on, such as `web-app` of `@putnami/web` or `postgres-api` of `@putnami/database`, then the paths of its references; an unknown name lists the tasks the project's packages ship.\n"
 }
 
 // optsIntoRecipeIndex reports whether the workspace declares the agent content
