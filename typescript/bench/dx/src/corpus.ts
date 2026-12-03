@@ -4,7 +4,8 @@
  *
  * A task is a directory under fixtures/corpus/ that holds:
  *
- * - task.json: its id, title, template, the framework packages the project
+ * - task.json: its id, title, template (or `none`: the workspace starts
+ *   with no project, and the agent creates it), the framework packages the project
  *   declares before the agent starts, the project files the agent must leave
  *   unchanged, and its time limit;
  * - prompt.md: what the agent is asked;
@@ -39,7 +40,10 @@ export const CHECK_SUFFIX = '.check.ts';
 export interface Task {
   id: string;
   title: string;
-  /** The template under typescript/templates the project starts from. */
+  /**
+   * The template under typescript/templates the project starts from, or
+   * `none`: the workspace starts with no project, and the agent creates it.
+   */
   template: string;
   /** The framework packages the project's package.json declares before the agent starts. */
   dependencies: string[];
@@ -69,7 +73,10 @@ export interface Requirement {
   pattern: string;
 }
 
-const TEMPLATES = ['typescript-server', 'typescript-web'];
+/** The template of a task whose workspace starts with no project. */
+export const NO_TEMPLATE = 'none';
+
+const TEMPLATES = ['typescript-server', 'typescript-web', NO_TEMPLATE];
 
 /** Reads every task under `corpusDir`, in id order, and fails on a task that breaks the layout. */
 export function loadCorpus(corpusDir: string, options: { solutions?: boolean } = {}): Task[] {
@@ -113,6 +120,15 @@ export function loadTask(dir: string, options: { solutions?: boolean } = {}): Ta
   }
   if (!Array.isArray(raw.protected)) {
     fail('its protected files must be a list');
+  }
+  if (
+    raw.template === NO_TEMPLATE &&
+    ((raw.dependencies ?? []).length > 0 ||
+      projects.length > 0 ||
+      (raw.protected ?? []).length > 0 ||
+      existsSync(join(dir, 'setup')))
+  ) {
+    fail('with no template, it has no project to declare dependencies, projects, protected files or setup/ on');
   }
   const requires = raw.requires ?? [];
   if (
@@ -235,11 +251,19 @@ export function snapshotCorpus(corpusDir: string, dest: string, solutions: boole
 /** How the agent works: with the Putnami CLI, or with Bun alone. */
 export type Mode = 'cli' | 'bun';
 
-/** The prompt an agent gets: the mode's preamble, then the task's own text. */
-export function composePrompt(task: Pick<Task, 'prompt'>, mode: Mode): string {
+/**
+ * The prompt an agent gets: the mode's preamble, then the task's own text. A
+ * task with no template starts in a workspace that holds no project yet.
+ */
+export function composePrompt(task: Pick<Task, 'prompt'> & Partial<Pick<Task, 'template'>>, mode: Mode): string {
+  const empty = task.template === NO_TEMPLATE;
   const preamble =
     mode === 'cli'
-      ? 'You work in the Putnami workspace in the current directory. Its one project is `app/`, created from a template, with its dependencies installed. The `putnami` command is on PATH.'
-      : 'You work in the Bun workspace in the current directory. Its one project is `app/`, with its dependencies installed. There is no `putnami` command: use `bun` directly, for example `bun test` in `app/`.';
+      ? empty
+        ? 'You work in the Putnami workspace in the current directory. It holds no project yet: the project you make lives in `app/`. The `putnami` command is on PATH.'
+        : 'You work in the Putnami workspace in the current directory. Its one project is `app/`, created from a template, with its dependencies installed. The `putnami` command is on PATH.'
+      : empty
+        ? 'You work in the Bun workspace in the current directory. It holds no project yet: the project you make lives in `app/`. There is no `putnami` command: use `bun` directly.'
+        : 'You work in the Bun workspace in the current directory. Its one project is `app/`, with its dependencies installed. There is no `putnami` command: use `bun` directly, for example `bun test` in `app/`.';
   return `${preamble} Finish the task on your own, without asking questions.\n\n${task.prompt}\n`;
 }

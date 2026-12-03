@@ -359,7 +359,9 @@ structured mode. The `--output=jsonl` session stream of a run carries no result
 envelope, so there the warnings are on stderr only.
 
 `projects create <name> --template <template>` renders the template and lists
-the project in the workspace config. It then runs the `project-setup` job of
+the project in the workspace config, and declares the template's extension
+there unless the workspace already does, by its name or by a local path whose
+manifest names it. It then runs the `project-setup` job of
 the template's extension for the new project, when the extension declares one.
 The job receives the directory of the project as `path` and, when the create
 resolves on a channel, that channel as `putnami-channel`. For a Go

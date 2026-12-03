@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/commands/sharedtest"
 )
@@ -117,6 +118,32 @@ func TestEnsureWorkspaceExtension(t *testing.T) {
 	}
 	if got := readJSONArray(t, cfgPath, "extensions"); len(got) != 2 {
 		t.Errorf("extensions after dup = %v, want 2 entries", got)
+	}
+}
+
+// A workspace that loads the template's extension from its source, as a local
+// entry whose manifest names it, gains no registry entry of the same name.
+func TestEnsureWorkspaceExtension_KeepsALocalEntryOfTheSameName(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "create-declares-the-template-extension-once",
+		"create-keeps-a-local-entry-of-the-template-extension")
+	dir := t.TempDir()
+	extDir := filepath.Join(dir, "typescript", "extension")
+	if err := os.MkdirAll(extDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"name":"@putnami/typescript","version":"0.0.0","protocolVersion":1}`
+	if err := os.WriteFile(filepath.Join(extDir, "putnami.extension.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, wsproto.WorkspaceConfigFilename)
+	if err := os.WriteFile(cfgPath, []byte(`{"extensions":["/typescript/extension"]}`), 0o644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	if err := ensureWorkspaceExtension(dir, "@putnami/typescript"); err != nil {
+		t.Fatalf("ensureWorkspaceExtension: %v", err)
+	}
+	if got := readJSONArray(t, cfgPath, "extensions"); len(got) != 1 || got[0] != "/typescript/extension" {
+		t.Fatalf("extensions = %v, want only the local entry", got)
 	}
 }
 

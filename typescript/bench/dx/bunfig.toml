@@ -1,0 +1,4 @@
+# The reference solutions of the corpus hold the tests of a whole project (web-app-from-scratch):
+# only the benchmark's own tests run here.
+[test]
+root = "test"

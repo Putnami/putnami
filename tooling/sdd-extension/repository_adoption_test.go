@@ -178,6 +178,7 @@ var excludedProjects = map[string]string{
 	"/typescript/bench/dx/fixtures/corpus/client-add-field/setup":               reasonMeasurementTool,
 	"/typescript/bench/dx/fixtures/corpus/client-add-field/setup/clients/items": reasonMeasurementTool,
 	"/typescript/bench/dx/fixtures/corpus/client-add-field/solution":            reasonMeasurementTool,
+	"/typescript/bench/dx/fixtures/corpus/web-app-from-scratch/solution":        reasonMeasurementTool,
 	"/typescript/bench/dx/fixtures/corpus/web-style-a-page/setup":               reasonMeasurementTool,
 }
 

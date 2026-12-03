@@ -47,6 +47,14 @@ export const SOURCE_EXTENSIONS: readonly string[] = ['/typescript/extension', '/
  */
 export const PROJECT_EXTENSIONS: readonly string[] = ['/tooling/clientgen-extension'];
 
+/**
+ * The templates of the tree, which a workspace that starts with no project
+ * links where the CLI discovers a workspace's own templates
+ * (`<domain>/templates/*`), so `putnami projects create` renders the tree's
+ * templates, not a release's.
+ */
+export const TEMPLATE_TREE = 'typescript/templates';
+
 /** The project a workspace holds, at this path and with this name. */
 export const PROJECT = 'app';
 
@@ -181,8 +189,12 @@ export interface WorkspaceOptions {
   root: string;
   /** The new, empty directory of the workspace. */
   dir: string;
-  /** The template directory to render the project from. */
-  template: string;
+  /**
+   * The template directory to render the project from. Without one the
+   * workspace holds no project yet, declares the project's path, and links
+   * the tree's templates (TEMPLATE_TREE).
+   */
+  template?: string;
   /** The archive of each framework package, by name. */
   archives: ReadonlyMap<string, string>;
   /** The run's private copy of the source trees (copySources), which the workspace links to. */
@@ -203,7 +215,8 @@ export function createWorkspace(options: WorkspaceOptions): string {
   const projects = [PROJECT, ...(options.projects ?? []).map((path) => posix.join(PROJECT, path))];
   mkdirSync(dir, { recursive: true });
   // The workspace links only the trees of the extensions it loads: a task that loads no more sees what it saw before.
-  for (const tree of sourceTrees(sources, [...SOURCE_EXTENSIONS, ...(options.extensions ?? [])])) {
+  const trees = sourceTrees(sources, [...SOURCE_EXTENSIONS, ...(options.extensions ?? [])]);
+  for (const tree of template === undefined ? [...trees, TEMPLATE_TREE] : trees) {
     const link = join(dir, tree);
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(join(sources, tree), link, 'junction');
@@ -224,13 +237,15 @@ export function createWorkspace(options: WorkspaceOptions): string {
     catalog: files,
     overrides: files,
   });
-  renderTemplate(template, join(dir, PROJECT), {
-    projectName: PROJECT,
-    projectPath: PROJECT,
-    projectModule: PROJECT,
-    putnamiVersion: 'latest',
-    workspaceRelativePath: '..',
-  });
+  if (template !== undefined) {
+    renderTemplate(template, join(dir, PROJECT), {
+      projectName: PROJECT,
+      projectPath: PROJECT,
+      projectModule: PROJECT,
+      putnamiVersion: 'latest',
+      workspaceRelativePath: '..',
+    });
+  }
   const git = Bun.spawnSync(['git', 'init', '--quiet', dir]);
   if (git.exitCode !== 0) {
     throw new Error(`git init ${dir} failed: ${git.stderr.toString()}`);
@@ -249,10 +264,15 @@ export function createWorkspace(options: WorkspaceOptions): string {
  */
 export function copySources(root: string, dest: string): string {
   rmSync(dest, { recursive: true, force: true });
-  for (const tree of sourceTrees(root)) {
+  for (const tree of copiedTrees(root)) {
     copyTracked(root, tree, join(dest, tree));
   }
   return extensionDigest(dest);
+}
+
+/** The trees the run's copy holds: the source trees and the templates of the tree. */
+export function copiedTrees(base: string): string[] {
+  return [...sourceTrees(base), TEMPLATE_TREE];
 }
 
 /** Copies the files Git tracks under `path` of `root` to `dest`. */
@@ -336,7 +356,7 @@ export function extensionDigest(dir: string): string {
       }
     }
   };
-  for (const tree of sourceTrees(dir)) {
+  for (const tree of copiedTrees(dir)) {
     if (existsSync(join(dir, tree))) {
       walk(tree);
     }
@@ -353,8 +373,21 @@ export function extensionDigest(dir: string): string {
  * The lock is left out: `putnami install`, which an agent may run, rewrites
  * it, and the runner settles it before the checks. The project's own files
  * are not in it either.
+ *
+ * A workspace that starts with no project (`archived` given) has no package
+ * installed yet, and `putnami projects create` lists the project its agent
+ * makes: its integrity leaves out the projects the manifest lists, adds where
+ * the templates link points, and holds, instead of the installed packages'
+ * content, the name of each installed `@putnami/*` package whose content is
+ * not the one its archive of the tree holds (`archived`, from
+ * `packageDigest`), so a package the agent changed fails it.
  */
-export function workspaceIntegrity(dir: string, sources: string, project = join(dir, PROJECT)): string {
+export function workspaceIntegrity(
+  dir: string,
+  sources: string,
+  project = join(dir, PROJECT),
+  archived?: ReadonlyMap<string, string>,
+): string {
   const hash = createHash('sha256');
   hash.update(extensionDigest(sources));
   // The trees the workspace links: those of the extensions its manifest loads, as createWorkspace links them.
@@ -364,6 +397,11 @@ export function workspaceIntegrity(dir: string, sources: string, project = join(
     const target = isLink(path) ? readlinkSync(path) : existsSync(path) ? 'not a link' : 'missing';
     hash.update(`\0${tree}\0${target}`);
   }
+  if (archived) {
+    const templates = join(dir, TEMPLATE_TREE);
+    const target = isLink(templates) ? readlinkSync(templates) : existsSync(templates) ? 'not a link' : 'missing';
+    hash.update(`\0${TEMPLATE_TREE}\0${target}`);
+  }
   const read = (file: string) => {
     try {
       return JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, unknown>;
@@ -372,14 +410,35 @@ export function workspaceIntegrity(dir: string, sources: string, project = join(
     }
   };
   const pkg = read('package.json');
-  hash.update(JSON.stringify([read('putnami.workspace.json'), framework(pkg['catalog']), framework(pkg['overrides'])]));
+  const workspace = read('putnami.workspace.json');
+  if (archived) {
+    delete workspace['includes'];
+    delete workspace['projects'];
+  }
+  hash.update(JSON.stringify([workspace, framework(pkg['catalog']), framework(pkg['overrides'])]));
   const installed = join(project, 'node_modules', '@putnami');
   if (existsSync(installed)) {
     for (const name of readdirSync(installed).sort()) {
-      hash.update(`\0@putnami/${name}\0`);
-      digestTree(hash, realpathSync(join(installed, name)), '');
+      const real = realpathSync(join(installed, name));
+      if (!archived) {
+        hash.update(`\0@putnami/${name}\0`);
+        digestTree(hash, real, '');
+      } else if (archived.get(`@putnami/${name}`) !== packageDigest(real)) {
+        hash.update(`\0changed @putnami/${name}`);
+      }
     }
   }
+  return hash.digest('hex');
+}
+
+/**
+ * The SHA-256 of a package's files, but its nested node_modules and the
+ * `.bun-tag` Bun writes at the root of a package it installs, so an installed
+ * package and its unpacked archive digest alike.
+ */
+export function packageDigest(dir: string): string {
+  const hash = createHash('sha256');
+  digestTree(hash, dir, '', '/.bun-tag');
   return hash.digest('hex');
 }
 
@@ -406,7 +465,7 @@ function framework(value: unknown): [string, unknown][] {
 }
 
 /** Adds every file under `base/rel` but nested node_modules to `hash`, path and content, in name order. */
-function digestTree(hash: ReturnType<typeof createHash>, base: string, rel: string): void {
+function digestTree(hash: ReturnType<typeof createHash>, base: string, rel: string, skip?: string): void {
   const entries = readdirSync(join(base, rel), { withFileTypes: true }).sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
@@ -414,9 +473,9 @@ function digestTree(hash: ReturnType<typeof createHash>, base: string, rel: stri
     const child = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (entry.name !== 'node_modules') {
-        digestTree(hash, base, child);
+        digestTree(hash, base, child, skip);
       }
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && child !== skip) {
       hash.update(`${child}\0`);
       hash.update(readFileSync(join(base, child)));
       hash.update('\0');

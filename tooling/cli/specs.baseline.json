@@ -234,6 +234,7 @@
     "cli/job-planning-execution#completion-skips-carried-commands",
     "cli/job-planning-execution#concurrent-session-output-exclusion",
     "cli/job-planning-execution#concurrent-session-read-exclusion",
+    "cli/job-planning-execution#create-declares-the-template-extension-once",
     "cli/job-planning-execution#declared-output-cache-boundary",
     "cli/job-planning-execution#declared-verification-producers",
     "cli/job-planning-execution#dependency-plan",

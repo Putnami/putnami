@@ -30,7 +30,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Agent, type AgentOptions, runCorpus } from '../src/agent';
 import { AGENT_BENCHMARK_VERSION, findWorkspaceRoot, positiveInteger, timestamp } from '../src/args';
-import { loadCorpus, type Mode, snapshotCorpus, type Task } from '../src/corpus';
+import { loadCorpus, type Mode, NO_TEMPLATE, snapshotCorpus, type Task } from '../src/corpus';
 import { cleanUpOnInterrupt, killLiveGroups } from '../src/process';
 import { openRunner } from '../src/runner';
 import { activityLines, TRANSCRIPT_READERS, type TranscriptReader } from '../src/transcript';
@@ -72,6 +72,11 @@ const selected = ids
 const mode = values.mode as Mode;
 if (mode !== 'cli' && mode !== 'bun') {
   throw new Error(`--mode is cli or bun, not ${values.mode}`);
+}
+const empty = selected.filter((task) => task.template === NO_TEMPLATE).map((task) => task.id);
+if (mode === 'bun' && empty.length > 0) {
+  // Without the CLI and its guidance, nothing tells the agent how the checker's runner finds and provisions a project.
+  throw new Error(`${empty.join(', ')} start with no project and run only in cli mode: pass --tasks without them`);
 }
 const selfCheck = values['self-check'];
 let agent: Agent | undefined;

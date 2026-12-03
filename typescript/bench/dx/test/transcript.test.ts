@@ -15,6 +15,7 @@ import {
   fileArea,
   readActivity,
   shellReads,
+  shellWrites,
   testStatusKnown,
   summarizeActivities,
   summarizeTranscript,
@@ -57,6 +58,79 @@ function fixtureText(workspace: string): string {
 describe('the fixture transcript', () => {
   it('names no model', () => {
     expect(readFileSync(fixture, 'utf8')).not.toMatch(/model/i);
+  });
+});
+
+describe('the learning of a run', () => {
+  const line = (value: unknown) => JSON.stringify(value);
+  const call = (turn: number, id: string, name: string, input: Record<string, unknown>) =>
+    line({ type: 'assistant', message: { id: `m${turn}`, content: [{ type: 'tool_use', id, name, input }] } });
+  const result = (id: string, content: string, isError = false) =>
+    line({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
+    });
+
+  it('counts the calls and the output before the first source file, and the documents read', () => {
+    const dir = fixtureWorkspace();
+    const transcript = [
+      call(1, 'a', 'Read', { file_path: join(dir, 'node_modules', '@putnami', 'web', 'AI.md') }),
+      result('a', 'y'.repeat(1000)),
+      call(2, 'b', 'WebFetch', { url: 'https://example.invalid/docs.md' }),
+      result('b', 'd'.repeat(500)),
+      call(3, 'c', 'Bash', { command: 'putnami projects create app --template typescript-web' }),
+      result('c', 'Created'),
+      call(3, 'g', 'Bash', { command: 'curl -s https://example.invalid/llms.txt | head -50' }),
+      result('g', 'l'.repeat(40)),
+      call(4, 'd', 'Write', { file_path: join(dir, 'notes.md'), content: 'plan' }),
+      result('d', 'ok'),
+      call(5, 'e', 'Bash', { command: `cd ${PROJECT} && cat > src/books.ts <<'EOF'\nexport {};\nEOF` }),
+      result('e', ''),
+      call(6, 'f', 'Edit', { file_path: join(dir, PROJECT, 'src', 'main.ts') }),
+      result('f', 'ok'),
+    ].join('\n');
+    const activity = summarizeTranscript(transcript, dir) as Activity;
+    expect(activity.learning).toEqual({ firstSourceTurn: 5, toolCalls: 5, outputBytes: 1000 + 500 + 7 + 40 + 2 });
+    expect(activity.documents).toEqual({ files: 1, bytes: 1000, fetches: 2, fetchBytes: 540 });
+    const rows = Object.fromEntries(
+      activityLines(summarizeActivities([activity]) ?? undefined).map((l) => l.split(': ')),
+    );
+    expect(rows['first source file turn']).toBe('5');
+    expect(rows['tool calls before the first source file']).toBe('5');
+    expect(rows['documents read']).toBe('3');
+  });
+
+  it('counts every call of a run that wrote no source file, and a failed write as none', () => {
+    const dir = fixtureWorkspace();
+    const transcript = [
+      call(1, 'a', 'Write', { file_path: join(dir, PROJECT, 'src', 'a.ts') }),
+      result('a', 'denied', true),
+      call(2, 'b', 'Write', { file_path: join(dir, 'node_modules', 'x', 'b.ts') }),
+      result('b', 'ok'),
+    ].join('\n');
+    expect((summarizeTranscript(transcript, dir) as Activity).learning).toEqual({
+      firstSourceTurn: null,
+      toolCalls: 2,
+      outputBytes: 8,
+    });
+  });
+});
+
+describe('shellWrites', () => {
+  it('names the targets of output redirections and of tee, following cd, and no descriptor or device', () => {
+    expect(shellWrites("cd app && cat > src/a.ts <<'EOF'\nx > y.ts\nEOF", '/w')).toEqual(['/w/app/src/a.ts']);
+    expect(shellWrites('echo x >>b.css 2>&1; echo y | tee -a c.sql d.ts > /dev/null', '/w')).toEqual([
+      '/w/b.css',
+      '/w/c.sql',
+      '/w/d.ts',
+    ]);
+    expect(shellWrites('bun test 2> err.log', '/w')).toEqual(['/w/err.log']);
+    expect(shellWrites('ls src/*.ts > list.txt', '/w')).toEqual(['/w/list.txt']);
+    expect(shellWrites('echo x >| c.ts && echo y &>d.ts; echo z &> e.ts', '/w')).toEqual([
+      '/w/c.ts',
+      '/w/d.ts',
+      '/w/e.ts',
+    ]);
   });
 });
 

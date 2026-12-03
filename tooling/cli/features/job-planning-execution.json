@@ -1527,6 +1527,19 @@
         }
       },
       {
+        "id": "create-declares-the-template-extension-once",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "create-keeps-a-local-entry-of-the-template-extension"
+          ]
+        }
+      },
+      {
         "id": "deps-add-refuses-the-version-none",
         "stage": "coded",
         "evidenceKinds": [

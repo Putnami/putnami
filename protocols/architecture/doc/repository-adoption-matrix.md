@@ -570,6 +570,7 @@ example a gate that fails on them, gives it an authority and needs a domain.
 | `/typescript/bench/dx/fixtures/corpus/client-add-field/setup` | Starting manifest of a DX benchmark task | `tooling` |
 | `/typescript/bench/dx/fixtures/corpus/client-add-field/setup/clients/items` | Starting manifest of a DX benchmark task's generated client | `tooling` |
 | `/typescript/bench/dx/fixtures/corpus/client-add-field/solution` | Solved manifest of a DX benchmark task | `tooling` |
+| `/typescript/bench/dx/fixtures/corpus/web-app-from-scratch/solution` | Solved manifest of a DX benchmark task | `tooling` |
 | `/typescript/bench/dx/fixtures/corpus/web-style-a-page/setup` | Starting manifest of a DX benchmark task | `tooling` |
 | `/typescript/bench/request-cpu` | TypeScript CPU-per-request benchmark | `tooling` |
 

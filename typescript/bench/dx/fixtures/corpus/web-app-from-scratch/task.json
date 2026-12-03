@@ -1,0 +1,25 @@
+{
+  "id": "web-app-from-scratch",
+  "title": "A server-rendered app with a table, a page and a validated form, from a workspace with no project",
+  "template": "none",
+  "dependencies": [],
+  "protected": [],
+  "requires": [
+    {
+      "describe": "the books page has a loader",
+      "path": "src/app/books",
+      "pattern": "\\bloader\\("
+    },
+    {
+      "describe": "the books page has an action",
+      "path": "src/app/books",
+      "pattern": "\\baction\\("
+    },
+    {
+      "describe": "the project's own tests cover the books page",
+      "path": "test",
+      "pattern": "/books"
+    }
+  ],
+  "timeoutMinutes": 45
+}

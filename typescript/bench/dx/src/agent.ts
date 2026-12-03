@@ -28,7 +28,16 @@ import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { AGENT_BENCHMARK_VERSION } from './args';
-import { CHECK_DIR, CHECK_HARNESS, composePrompt, corpusDigest, type Mode, type Task, taskDigest } from './corpus';
+import {
+  CHECK_DIR,
+  CHECK_HARNESS,
+  composePrompt,
+  corpusDigest,
+  type Mode,
+  NO_TEMPLATE,
+  type Task,
+  taskDigest,
+} from './corpus';
 import { type Host, type Load, type Source, describeHost, describeSource, sampleLoad } from './host';
 import { run, stepEnv } from './process';
 import { roundPaths, type Runner, type Workspace } from './runner';
@@ -288,11 +297,12 @@ async function runTask(options: AgentOptions, task: Task, index: number): Promis
     harnessRan: false,
   };
   try {
-    const template = join(options.root, 'typescript', 'templates', task.template);
+    const template =
+      task.template === NO_TEMPLATE ? undefined : join(options.root, 'typescript', 'templates', task.template);
     const { workspace, start } = await prepareTask(options.runner, task, {
       dir,
       packageCache,
-      template,
+      ...(template ? { template } : {}),
       mode: options.mode,
     });
     record.facts = options.runner.facts(workspace);
@@ -353,16 +363,17 @@ async function runTask(options: AgentOptions, task: Task, index: number): Promis
 /**
  * Creates the task's workspace with the runner, lays the task's setup files
  * over the project, installs it and commits the starting state, so the
- * agent's changes are the diff against that commit.
+ * agent's changes are the diff against that commit. Without a template the
+ * workspace starts with no project.
  */
 export async function prepareTask(
   runner: Runner,
   task: Task,
-  paths: { dir: string; packageCache: string; template: string; mode: Mode },
+  paths: { dir: string; packageCache: string; template?: string; mode: Mode },
 ): Promise<{ workspace: Workspace; start: string }> {
   const workspace = runner.create({
     dir: paths.dir,
-    template: paths.template,
+    ...(paths.template ? { template: paths.template } : {}),
     packageCache: paths.packageCache,
     dependencies: task.dependencies,
     projects: task.projects,
@@ -410,6 +421,15 @@ async function invokeAgent(
     const started = performance.now();
     if (agent.kind === 'solution') {
       cpSync(join(task.dir, 'solution'), workspace.project, { recursive: true });
+      if (workspace.empty) {
+        // The solution is the whole project: install it, as an agent that made it would.
+        const install = await options.runner.install(workspace);
+        if (install.exitCode !== 0) {
+          throw new Error(
+            `the install of ${task.id}'s solution exited ${install.exitCode}:\n${install.output.slice(-4000)}`,
+          );
+        }
+      }
     }
     return { exitCode: 0, output: '', ms: performance.now() - started, timedOut: false, usage: NO_USAGE };
   }

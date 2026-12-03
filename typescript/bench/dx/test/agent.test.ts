@@ -12,6 +12,7 @@ import {
   corpusDigest,
   loadCorpus,
   loadTask,
+  NO_TEMPLATE,
   snapshotCorpus,
 } from '../src/corpus';
 import { lastJsonObject, readUsage } from '../src/usage';
@@ -44,6 +45,7 @@ describe('the corpus', () => {
       'server-endpoint-table',
       'server-repair-test',
       'server-secure-endpoint',
+      'web-app-from-scratch',
       'web-page-loader-action',
       'web-style-a-page',
     ]);
@@ -81,6 +83,44 @@ describe('the corpus', () => {
     }
   });
 
+  it('starts the from-scratch task with no project, and holds a whole project as its solution', () => {
+    const task = corpus.find((t) => t.id === 'web-app-from-scratch');
+    expect(task?.template).toBe(NO_TEMPLATE);
+    expect(existsSync(join(task?.dir ?? '', 'setup'))).toBe(false);
+    for (const file of ['package.json', 'putnami.json', 'infra/requirements.json', 'src/main.ts']) {
+      expect(existsSync(join(task?.dir ?? '', 'solution', file))).toBe(true);
+    }
+  });
+
+  it('refuses a task with no template that declares what only a project can hold', () => {
+    const corpus = scratch();
+    const dir = join(corpus, 'blank');
+    mkdirSync(join(corpus, CHECK_DIR), { recursive: true });
+    mkdirSync(join(dir, 'solution'), { recursive: true });
+    writeFileSync(join(corpus, CHECK_DIR, `blank${CHECK_SUFFIX}`), '');
+    writeFileSync(join(dir, 'prompt.md'), 'Make it.');
+    const write = (extra: Record<string, unknown>) =>
+      writeFileSync(
+        join(dir, 'task.json'),
+        JSON.stringify({
+          id: 'blank',
+          title: 't',
+          template: NO_TEMPLATE,
+          dependencies: [],
+          protected: [],
+          timeoutMinutes: 1,
+          ...extra,
+        }),
+      );
+    write({});
+    expect(loadTask(dir).template).toBe(NO_TEMPLATE);
+    write({ dependencies: ['@putnami/database'] });
+    expect(() => loadTask(dir)).toThrow('with no template, it has no project');
+    write({});
+    mkdirSync(join(dir, 'setup'));
+    expect(() => loadTask(dir)).toThrow('with no template, it has no project');
+  });
+
   it('requires the .secure() guard of the secure endpoint task in its source', () => {
     const task = corpus.find((t) => t.id === 'server-secure-endpoint');
     expect(task?.requires.map((r) => r.pattern)).toEqual(['\\.secure\\(']);
@@ -99,7 +139,7 @@ describe('the corpus', () => {
     const dest = join(scratch(), 'corpus');
     snapshotCorpus(corpusDir, dest, false);
     const tasks = loadCorpus(dest, { solutions: false });
-    expect(tasks).toHaveLength(6);
+    expect(tasks).toHaveLength(7);
     for (const task of tasks) {
       expect(existsSync(join(task.dir, 'solution'))).toBe(false);
       expect(existsSync(task.check)).toBe(true);
@@ -157,6 +197,16 @@ describe('composePrompt', () => {
     expect(composePrompt(task, 'bun')).toContain('There is no `putnami` command');
     for (const mode of ['cli', 'bun'] as const) {
       expect(composePrompt(task, mode).endsWith('Add an endpoint.\n')).toBe(true);
+    }
+  });
+
+  it('tells a run of a task with no template that the workspace holds no project yet', () => {
+    const empty = { prompt: 'Make an app.', template: NO_TEMPLATE };
+    for (const mode of ['cli', 'bun'] as const) {
+      expect(composePrompt(empty, mode)).toContain('It holds no project yet');
+      expect(composePrompt({ prompt: 'Add an endpoint.', template: 'typescript-web' }, mode)).not.toContain(
+        'no project yet',
+      );
     }
   });
 });

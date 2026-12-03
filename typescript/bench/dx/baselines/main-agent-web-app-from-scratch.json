@@ -1,0 +1,64 @@
+{
+  "kind": "dx-bench/agent",
+  "version": 3,
+  "corpus": "15d5579f8d9717b6e9ace0d1658f5dd0f168594bcf148bda6811b6c424af2d14",
+  "taskDigests": {
+    "web-app-from-scratch": "89e0da8336657e046003bc5e81c4b7ff4062f9bed940e1515896f24b906aae02"
+  },
+  "complete": true,
+  "successRate": 1,
+  "source": {
+    "commit": "5dc833e559825fa644c8112726b8a54f2f21ac19",
+    "dirty": false
+  },
+  "host": {
+    "os": "linux 6.18.44-fc-v1157",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "memoryMiB": 16087,
+    "bun": "1.4.5"
+  },
+  "runner": {
+    "runner": "cli"
+  },
+  "options": {
+    "mode": "cli",
+    "runs": 3,
+    "label": "reference",
+    "usage": "result-json",
+    "transcript": "jsonl",
+    "agent": "harness"
+  },
+  "tasks": {
+    "web-app-from-scratch": {
+      "summary": {
+        "runs": 3,
+        "unmeasured": 0,
+        "successes": 3,
+        "successRate": 1,
+        "wallMs": {
+          "samples": [92538, 90591, 78113],
+          "median": 90591,
+          "min": 78113,
+          "max": 92538,
+          "spread": 0.159
+        },
+        "tokens": {
+          "samples": [486424, 572616, 392821],
+          "median": 486424,
+          "min": 392821,
+          "max": 572616,
+          "spread": 0.37
+        },
+        "iterations": {
+          "samples": [17, 19, 15],
+          "median": 17,
+          "min": 15,
+          "max": 19,
+          "spread": 0.235
+        }
+      }
+    }
+  }
+}

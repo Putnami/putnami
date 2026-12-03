@@ -30,6 +30,10 @@
  * string and no path; a `search` or an `edit` is a call whose name says so;
  * the rest is `other`. A file a shell command prints (see `shellReads`)
  * also counts as read, and the command still counts as a command.
+ *
+ * What learning the framework costs is what the agent did before it wrote
+ * its first source file (see `learningOf`): the tool calls, the bytes of
+ * tool output they put in its context, and the documents it read.
  */
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -43,7 +47,7 @@ export type TranscriptReader = (typeof TRANSCRIPT_READERS)[number];
  * activity counts changes, apart from the agent benchmark's version: two
  * activities of different versions are not printed side by side.
  */
-export const ACTIVITY_VERSION = 2;
+export const ACTIVITY_VERSION = 3;
 
 /** Where a file read lies. */
 export const FILE_AREAS = ['workspace', 'putnamiAiMd', 'putnamiOther', 'other'] as const;
@@ -113,7 +117,28 @@ export interface Activity {
    * null when the transcript gives no usage for one of them.
    */
   regeneration: { turns: number; tokens: number | null };
+  /**
+   * What the agent did before it wrote its first source file: the turn of
+   * the call that wrote it, or null when no call did, and the tool calls
+   * before that one and the bytes of their results, or of every call of the
+   * run when none wrote a source file.
+   */
+  learning: { firstSourceTurn: number | null; toolCalls: number; outputBytes: number };
+  /**
+   * The documents the agent read: the distinct Markdown and text files, and
+   * the calls that fetched a URL, with the bytes of each.
+   */
+  documents: { files: number; bytes: number; fetches: number; fetchBytes: number };
 }
+
+/** The files a source write names: code, styles and SQL, not documents or manifests. */
+export const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|css|sql)$/;
+
+/** A shell command that fetches a URL: `curl` or `wget` with an http(s) address. */
+export const FETCH_COMMAND = /(^|[\s;&|(])(curl|wget)\s[^\n;|&]*https?:\/\//;
+
+/** The files a document read names. */
+export const DOCUMENT_FILE = /\.(md|mdx|txt)$/i;
 
 /** What a build prints when it refreshed a generated output and stopped on its drift (generated-output-drift). */
 export const DRIFT = /generated-output-drift|differs from the bytes present before the task ran/;
@@ -269,6 +294,22 @@ function aggregate(
   const files = new Map<string, FileRead>();
   const commands: CommandRun[] = [];
   const regenerationTurns = new Set<number>();
+  const firstSource = order.findIndex((call) => writesSource(call, resolve(given), workspace, locate));
+  const before = firstSource === -1 ? order : order.slice(0, firstSource);
+  const learning = {
+    firstSourceTurn: firstSource === -1 ? null : (order[firstSource] as Call).turn,
+    toolCalls: before.length,
+    outputBytes: before.reduce((sum, call) => sum + Buffer.byteLength(call.result?.text ?? ''), 0),
+  };
+  const fetches = order.filter(
+    (call) =>
+      typeof call.input['url'] === 'string' ||
+      (toolKind(call.name, call.input) === 'command' && FETCH_COMMAND.test(call.input['command'] as string)),
+  );
+  const documents = { files: 0, bytes: 0, fetches: fetches.length, fetchBytes: 0 };
+  for (const call of fetches) {
+    documents.fetchBytes += Buffer.byteLength(call.result?.text ?? '');
+  }
   for (const call of order) {
     const kind = toolKind(call.name, call.input);
     toolCalls[kind]++;
@@ -310,6 +351,10 @@ function aggregate(
       const area = fileArea(absolute, workspace);
       const shown = displayPath(absolute, workspace, area);
       files.set(absolute, { ...(shown === undefined ? {} : { path: shown }), area, bytes, reads: 1 });
+      if (DOCUMENT_FILE.test(absolute)) {
+        documents.files++;
+        documents.bytes += bytes;
+      }
     }
   }
   const filesByArea = Object.fromEntries(FILE_AREAS.map((area) => [area, { files: 0, bytes: 0 }])) as Record<
@@ -336,7 +381,99 @@ function aggregate(
     commandsByKind,
     firstPassingTestTurn: firstPass?.turn ?? null,
     regeneration: { turns: regenerationTurns.size, tokens: regenerationTokens(regenerationTurns, turnTokens) },
+    learning,
+    documents,
   };
+}
+
+/**
+ * Whether a call writes a source file of the workspace (SOURCE_FILE), outside
+ * `node_modules`, `.git` and `.putnami`: an edit call that names one, or a
+ * shell command that redirects its output to one or hands it to `tee`
+ * (`shellWrites`). A file a command such as `putnami projects create` renders
+ * from a template is the template's, not the agent's.
+ */
+function writesSource(
+  call: Call,
+  linked: string,
+  workspace: string,
+  locate: (path: string, cwd: string) => string,
+): boolean {
+  const kind = toolKind(call.name, call.input);
+  if (call.result?.isError === true) {
+    return false;
+  }
+  let paths: string[] = [];
+  if (kind === 'edit') {
+    const path = call.input['file_path'] ?? call.input['path'] ?? call.input['notebook_path'];
+    paths = typeof path === 'string' ? [path] : [];
+  } else if (kind === 'command') {
+    paths = shellWrites(call.input['command'] as string, linked);
+  }
+  return paths.some((path) => {
+    const absolute = locate(path, workspace);
+    const rel = relative(workspace, absolute);
+    return (
+      rel !== '' &&
+      !rel.startsWith('..') &&
+      !isAbsolute(rel) &&
+      !/(^|\/)(node_modules|\.git|\.putnami)\//.test(rel) &&
+      SOURCE_FILE.test(rel)
+    );
+  });
+}
+
+/**
+ * The files a shell command writes: the target of each output redirection
+ * (`> a.ts`, `>> a.ts`, `>a.ts`, `>| a.ts`, `&> a.ts`, `&>a.ts`) and each
+ * file `tee` names, following the command's `cd` steps from the workspace.
+ * `/dev/` paths, file descriptors (`2>&1`) and globs are no files. Words are
+ * split on blanks with their quotes dropped, so a quoted path with a blank in
+ * it is cut at the blank, and a `>` inside a quoted argument, such as a
+ * commit message, reads as a redirection.
+ */
+export function shellWrites(command: string, workspace: string): string[] {
+  let cwd = workspace;
+  const writes: string[] = [];
+  const add = (word: string) => {
+    if (word === '' || word.startsWith('/dev/') || word.startsWith('&') || /[*?[\]{}]/.test(word)) {
+      return;
+    }
+    writes.push(word.startsWith('~') || word.startsWith('$') ? word : resolve(cwd, word));
+  };
+  // `>|` overrides noclobber: a redirection, not a pipe.
+  for (const segment of withoutHeredocs(command)
+    .replaceAll('>|', '>')
+    .split(/&&|\|\||[;|\n]/)) {
+    const words = segment
+      .trim()
+      .split(/\s+/)
+      .map((raw) => raw.replaceAll(/["'()]/g, ''))
+      .filter((word) => word !== '');
+    const program = (words[0] ?? '').split('/').pop() ?? '';
+    if (program === 'cd' && words[1]) {
+      cwd = resolve(cwd, words[1]);
+      continue;
+    }
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i] as string;
+      const joined = /^(?:\d*|&)>>?(.+)$/.exec(word);
+      if (/^(?:\d*|&)>>?$/.test(word)) {
+        add(words[i + 1] ?? '');
+        i++;
+      } else if (joined && !joined[1]?.startsWith('&')) {
+        add(joined[1] as string);
+      }
+    }
+    if (program === 'tee') {
+      for (const word of words.slice(1)) {
+        if (!word.startsWith('-') && !/^\d*[<>&]/.test(word)) {
+          add(word);
+        }
+      }
+    }
+  }
+  return writes;
 }
 
 function regenerationTokens(turns: ReadonlySet<number>, turnTokens: ReadonlyMap<number, number>): number | null {
@@ -700,6 +837,13 @@ export interface ActivitySummary {
   /** The turns and the tokens each run spent on regenerating a generated client. */
   regenerationTurns: (number | null)[];
   regenerationTokens: (number | null)[];
+  /** Each run's learning: the turn of its first source file, and the tool calls and output bytes before it. */
+  firstSourceTurn: (number | null)[];
+  callsBeforeSource: (number | null)[];
+  outputBytesBeforeSource: (number | null)[];
+  /** The documents each run read, files and fetches, and their bytes. */
+  documents: (number | null)[];
+  documentBytes: (number | null)[];
 }
 
 /** The activity of a task's runs, side by side, or null when no run recorded one. */
@@ -726,6 +870,11 @@ export function summarizeActivities(activities: readonly (Activity | undefined |
     firstPassingTestTurn: each((a) => a.firstPassingTestTurn),
     regenerationTurns: each((a) => a.regeneration.turns),
     regenerationTokens: each((a) => a.regeneration.tokens),
+    firstSourceTurn: each((a) => a.learning.firstSourceTurn),
+    callsBeforeSource: each((a) => a.learning.toolCalls),
+    outputBytesBeforeSource: each((a) => a.learning.outputBytes),
+    documents: each((a) => a.documents.files + a.documents.fetches),
+    documentBytes: each((a) => a.documents.bytes + a.documents.fetchBytes),
   };
 }
 
@@ -757,6 +906,11 @@ export function activityRows(summary: ActivitySummary): [string, string][] {
     ['first passing test turn', list(summary.firstPassingTestTurn)],
     ['client regeneration turns', list(summary.regenerationTurns)],
     ['client regeneration tokens', list(summary.regenerationTokens)],
+    ['first source file turn', list(summary.firstSourceTurn)],
+    ['tool calls before the first source file', list(summary.callsBeforeSource)],
+    ['tool output bytes before the first source file', list(summary.outputBytesBeforeSource)],
+    ['documents read', list(summary.documents)],
+    ['document bytes read', list(summary.documentBytes)],
   ];
 }
 

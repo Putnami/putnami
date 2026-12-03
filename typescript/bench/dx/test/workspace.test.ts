@@ -9,6 +9,7 @@ import {
   createWorkspace,
   extensionDigest,
   localReplacements,
+  packageDigest,
   sourceTrees,
   workspaceIntegrity,
   lockedBunVersion,
@@ -19,6 +20,7 @@ import {
   type RenderVars,
   renderTemplate,
   SOURCE_EXTENSIONS,
+  TEMPLATE_TREE,
   substitute,
 } from '../src/workspace';
 
@@ -327,6 +329,17 @@ describe('workspaceIntegrity', () => {
     expect(JSON.parse(readFileSync(join(dir, 'putnami.lock.json'), 'utf8')).toolchains.go.version).toBeString();
   });
 
+  it('leaves out the projects the manifest lists only for a workspace that started with no project', () => {
+    const { dir, sources } = setUp();
+    const before = workspaceIntegrity(dir, sources);
+    const empty = workspaceIntegrity(dir, sources, join(dir, PROJECT), new Map());
+    const path = join(dir, 'putnami.workspace.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify({ ...manifest, includes: [PROJECT, 'other'] }));
+    expect(workspaceIntegrity(dir, sources)).not.toBe(before);
+    expect(workspaceIntegrity(dir, sources, join(dir, PROJECT), new Map())).toBe(empty);
+  });
+
   it('changes with an installed framework package', () => {
     const { dir, sources } = setUp();
     const installed = join(dir, PROJECT, 'node_modules', '@putnami', 'runtime');
@@ -335,5 +348,32 @@ describe('workspaceIntegrity', () => {
     const before = workspaceIntegrity(dir, sources);
     writeFileSync(join(installed, 'index.js'), 'export const planted = 1;');
     expect(workspaceIntegrity(dir, sources)).not.toBe(before);
+    // A workspace that started with no project holds each installed package that is not its archive's.
+    const archived = new Map([['@putnami/runtime', packageDigest(installed)]]);
+    const empty = workspaceIntegrity(dir, sources, join(dir, PROJECT), archived);
+    rmSync(join(dir, PROJECT, 'node_modules'), { recursive: true, force: true });
+    expect(workspaceIntegrity(dir, sources, join(dir, PROJECT), archived)).toBe(empty);
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(join(installed, 'index.js'), 'export const other = 2;');
+    expect(workspaceIntegrity(dir, sources, join(dir, PROJECT), archived)).not.toBe(empty);
+  });
+});
+
+describe('a workspace with no project', () => {
+  it('declares the project, renders none and links the templates of the tree where the CLI finds them', () => {
+    const base = scratch();
+    const dir = join(base, 'ws');
+    const sources = join(base, 'sources');
+    copySources(root, sources);
+    const project = createWorkspace({ root, dir, archives: new Map(), sources });
+    expect(existsSync(project)).toBe(false);
+    expect(readlinkSync(join(dir, TEMPLATE_TREE))).toBe(join(sources, TEMPLATE_TREE));
+    expect(existsSync(join(dir, TEMPLATE_TREE, 'typescript-web', 'putnami.template.json'))).toBe(true);
+    const workspace = JSON.parse(readFileSync(join(dir, 'putnami.workspace.json'), 'utf8'));
+    expect(workspace.includes).toEqual([PROJECT]);
+    const integrity = workspaceIntegrity(dir, sources, project, new Map());
+    rmSync(join(dir, TEMPLATE_TREE));
+    mkdirSync(join(dir, TEMPLATE_TREE));
+    expect(workspaceIntegrity(dir, sources, project, new Map())).not.toBe(integrity);
   });
 });

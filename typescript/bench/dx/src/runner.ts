@@ -8,12 +8,12 @@
  *
  * To add one: implement `Runner`, register its factory in `RUNNERS` under its
  * name, and select it with `--runner <name>` on bin/dev.ts or bin/agent.ts.
- * Its `create` renders the template into a workspace with `renderTemplate`
- * and installs the framework from the archives it is given; its `test` must
+ * Its `create` renders the template into a workspace with `renderTemplate`,
+ * or leaves the workspace with no project when it is given none, and installs the framework from the archives it is given; its `test` must
  * provision the databases the project's infra/requirements.json declares,
  * as `putnami test` does, or the database task's check cannot pass.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { listFrameworkPackages, packFramework } from './framework';
 import { type RunResult, run, type Service, startService, stepEnv } from './process';
@@ -25,6 +25,7 @@ import {
   extensionDigest,
   lockedBunVersion,
   PROJECT,
+  packageDigest,
   pinGoToolchain,
   resolveCli,
   workspaceIntegrity,
@@ -35,13 +36,15 @@ export interface Workspace {
   dir: string;
   project: string;
   env: Record<string, string>;
+  /** Whether the workspace started with no project, which the agent creates at `project`. */
+  empty?: boolean;
 }
 
 export interface CreateOptions {
   /** The new, empty directory of the workspace. */
   dir: string;
-  /** The template directory to render the project from. */
-  template: string;
+  /** The template directory to render the project from; none leaves the workspace with no project. */
+  template?: string;
   /** The package cache the workspace's installs use. */
   packageCache: string;
   /** Framework packages the project declares on top of its template's. */
@@ -114,6 +117,7 @@ export class CliRunner implements Runner {
   readonly agentCli: string;
   private readonly sources: string;
   private readonly sourcesDigest: string;
+  private archiveDigests?: ReadonlyMap<string, string>;
 
   constructor(
     private readonly context: RunnerContext,
@@ -139,15 +143,22 @@ export class CliRunner implements Runner {
     const project = createWorkspace({
       root: this.context.root,
       dir: options.dir,
-      template: options.template,
+      ...(options.template ? { template: options.template } : {}),
       archives: this.context.archives,
       sources: this.sources,
       ...(options.projects ? { projects: options.projects } : {}),
       ...(options.extensions ? { extensions: options.extensions } : {}),
     });
-    addDependencies(project, options.dependencies ?? []);
+    if (options.template) {
+      addDependencies(project, options.dependencies ?? []);
+    }
     mkdirSync(options.packageCache, { recursive: true });
-    return { dir: options.dir, project, env: cliEnv(this.cli, { BUN_INSTALL_CACHE_DIR: options.packageCache }) };
+    return {
+      dir: options.dir,
+      project,
+      env: cliEnv(this.cli, { BUN_INSTALL_CACHE_DIR: options.packageCache }),
+      ...(options.template ? {} : { empty: true }),
+    };
   }
 
   async install(workspace: Workspace): Promise<RunResult> {
@@ -186,7 +197,17 @@ export class CliRunner implements Runner {
   }
 
   integrity(workspace: Workspace): string {
-    return workspaceIntegrity(workspace.dir, this.sources);
+    return workspace.empty
+      ? workspaceIntegrity(workspace.dir, this.sources, workspace.project, this.archived())
+      : workspaceIntegrity(workspace.dir, this.sources);
+  }
+
+  /** The content of each framework archive of the tree, by package name, read once per run. */
+  private archived(): ReadonlyMap<string, string> {
+    if (!this.archiveDigests) {
+      this.archiveDigests = archiveDigests(this.context.archives, join(this.context.runnerDir, 'archives'));
+    }
+    return this.archiveDigests;
   }
 
   private step(workspace: Workspace, args: string[]): Promise<RunResult> {
@@ -260,4 +281,23 @@ export function roundPaths(workDir: string, name: string, coldCache: boolean): {
     dir: join(workDir, name),
     packageCache: coldCache ? join(workDir, 'caches', name) : join(workDir, 'caches', 'shared'),
   };
+}
+
+/**
+ * The content each framework archive installs, by package name: each archive
+ * unpacked under `dir`, its `package/` digested as an installed package is.
+ */
+export function archiveDigests(archives: ReadonlyMap<string, string>, dir: string): Map<string, string> {
+  const digests = new Map<string, string>();
+  for (const [name, archive] of archives) {
+    const dest = join(dir, name.replace(/^@/, '').replace('/', '-'));
+    rmSync(dest, { recursive: true, force: true });
+    mkdirSync(dest, { recursive: true });
+    const tar = Bun.spawnSync(['tar', '-xzf', archive, '-C', dest]);
+    if (tar.exitCode !== 0) {
+      throw new Error(`tar -xzf ${archive} failed: ${tar.stderr.toString()}`);
+    }
+    digests.set(name, packageDigest(join(dest, 'package')));
+  }
+  return digests;
 }

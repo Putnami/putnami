@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/cmderr"
 	"go.putnami.dev/tooling/cli/internal/commands/extensions"
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
+	"go.putnami.dev/tooling/cli/internal/extension"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jsonutil"
 	"go.putnami.dev/tooling/cli/internal/template"
@@ -303,8 +304,15 @@ func discoverProjectPaths(wsRoot string) []string {
 	return paths
 }
 
-// ensureWorkspaceExtension adds an extension to the workspace config's extensions array if not already present.
+// ensureWorkspaceExtension adds an extension to the workspace config's extensions array if not already present,
+// by its name or as a local entry whose manifest names it: a workspace that loads the extension from its source
+// must not gain the published one beside it.
 func ensureWorkspaceExtension(wsRoot, extName string) error {
+	for _, declared := range extension.DeclaredExtensionNames(wsRoot, wsproto.Load(wsRoot)) {
+		if declared == extName {
+			return nil
+		}
+	}
 	cfgPath := wsproto.ResolveFile(wsRoot, wsproto.WorkspaceConfigFilename)
 	raw, err := jsonutil.ReadFile(cfgPath)
 	if err != nil {
