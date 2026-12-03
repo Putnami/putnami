@@ -531,7 +531,7 @@ func TestVerificationReportFieldSetMatchesThePublishedSchema(t *testing.T) {
 	if got := jsonFieldNames(t, VerificationReport{}); !slices.Equal(got, wantReport) {
 		t.Fatalf("report field set drifted: %v", got)
 	}
-	wantObservation := []string{"feature", "requirement", "check", "status", "measurement", "window", "environment", "provenance"}
+	wantObservation := []string{"feature", "requirement", "check", "status", "measurement", "window", "environment", "hosts", "provenance"}
 	if got := jsonFieldNames(t, VerificationObservation{}); !slices.Equal(got, wantObservation) {
 		t.Fatalf("observation field set drifted: %v", got)
 	}

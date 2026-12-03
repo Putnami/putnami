@@ -233,3 +233,73 @@ func mustParseInstant(t *testing.T, value string) time.Time {
 	}
 	return parsed
 }
+
+// fakeReporter adds the failure channel ProvenOnlyOn reports through.
+type fakeReporter struct {
+	fakeOutcome
+	errors []string
+}
+
+func (f *fakeReporter) Errorf(format string, _ ...any) {
+	f.failed = true
+	f.errors = append(f.errors, format)
+}
+
+func TestProvenOnlyOnNamesTheHostsThatCanRunItsCheck(t *testing.T) {
+	Proves(t, "features/feature-contracts", "unsupported-host-checks", "a-go-binding-names-the-hosts-that-can-run-its-check")
+	binding := Fragment{
+		Feature: "cli/job-planning-execution", Requirement: "a-background-job-is-never-held-by-its-terminal",
+		Check: "a-job-that-reads-the-terminal-gets-eio", File: "/abs/jobcontrol_other_test.go", Symbol: "TestJobReadsEIO",
+	}
+	linux := []string{"linux/amd64", "linux/arm64"}
+	for name, tc := range map[string]struct {
+		host             string
+		hosts            []string
+		skipped          bool
+		want             string
+		wantHosts        []string
+		wantTestFailures bool
+	}{
+		"another host":             {host: "darwin/arm64", hosts: linux, want: "unsupported-host", wantHosts: linux},
+		"the system, another arch": {host: "linux/386", hosts: linux, want: "unsupported-host", wantHosts: linux},
+		"one of its hosts":         {host: "linux/amd64", hosts: linux, want: "failed", wantTestFailures: true},
+		"its system":               {host: "linux/arm64", hosts: []string{"linux"}, want: "failed", wantTestFailures: true},
+		"no host named":            {host: "darwin/arm64", want: "failed", wantTestFailures: true},
+		"a malformed host":         {host: "darwin/arm64", hosts: []string{"Linux"}, want: "failed", wantTestFailures: true},
+		"a host named twice":       {host: "darwin/arm64", hosts: []string{"linux", "linux"}, want: "failed", wantTestFailures: true},
+		"a skipped stand-in":       {host: "darwin/arm64", hosts: linux, skipped: true, want: "skipped"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			directory := t.TempDir()
+			fake := &fakeReporter{fakeOutcome: fakeOutcome{skipped: tc.skipped}}
+			provenOnlyOn(fake, directory, tc.host, tc.hosts, binding)
+			fake.finish()
+
+			if (len(fake.errors) > 0) != tc.wantTestFailures {
+				t.Fatalf("test failures = %v, want failures %v", fake.errors, tc.wantTestFailures)
+			}
+			fragments := readFragments(t, directory)
+			if len(fragments) != 1 {
+				t.Fatalf("fragments = %+v, want one", fragments)
+			}
+			got := fragments[0]
+			if got.Status != tc.want || len(got.Hosts) != len(tc.wantHosts) || got.Check != binding.Check || got.Symbol != binding.Symbol {
+				t.Fatalf("fragment = %+v, want status %s with hosts %v", got, tc.want, tc.wantHosts)
+			}
+			for i := range tc.wantHosts {
+				if got.Hosts[i] != tc.wantHosts[i] {
+					t.Fatalf("hosts = %v, want %v", got.Hosts, tc.wantHosts)
+				}
+			}
+		})
+	}
+
+	// Without the adapter's directory nothing is written, but a stand-in on
+	// one of its hosts still fails its test.
+	fake := &fakeReporter{}
+	provenOnlyOn(fake, "", "linux/amd64", linux, binding)
+	fake.finish()
+	if len(fake.errors) != 1 || len(fake.cleanups) != 0 {
+		t.Fatalf("without the adapter: errors %v, cleanups %d", fake.errors, len(fake.cleanups))
+	}
+}

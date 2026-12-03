@@ -73,6 +73,15 @@
       ]
     },
     {
+      "id": "unsupported-host-checks",
+      "text": [
+        "A Go test bound with spectest.ProvenOnlyOn reports the status unsupported-host with the GOOS or GOOS/GOARCH hosts that can run its check, and fails on one of them.",
+        "An observation names hosts with that status only, and that status always names them.",
+        "It leaves its check missing, and any other observation of the check beats it.",
+        "A requirement whose only unresolved checks carry it, on a host none names, counts as unsupported-host and never blocks; the record keeps that state."
+      ]
+    },
+    {
       "id": "findings-name-file-positions",
       "text": [
         "A finding names the file position of what it refuses, such as features[0].requirements[1].verification.checks[1], after the file path when a repository validator reports it.",

@@ -212,7 +212,8 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 	// The lazy trigger. Everything below runs only for a group the ordinary
 	// in-session join could not close, which is what keeps a fully green run
 	// free of any extra planning, keying or hashing.
-	if evidence != nil && unresolvedInSession(verdicts) {
+	exemption := currentHostPolicy()
+	if evidence != nil && unresolvedInSession(verdicts, exemption) {
 		recovered := evidence.forProject(projectID, owned)
 		group.Diagnostics = append(group.Diagnostics, recovered.diagnostics...)
 		group.Unconsulted = unconsultedCandidates(recovered.unconsulted)
@@ -238,6 +239,13 @@ func evaluateGroup(projectID string, criteria features.SpecCriteriaGroup, mode f
 			group.Diagnostics = append(group.Diagnostics, exhaustedScopeDiagnostic(
 				projectID, criteria.Feature, criteria.Spec, stalled, recovered.consulted()))
 		}
+	}
+
+	// Whatever recovery found, a requirement whose only unresolved checks this
+	// host cannot run is set apart, not sanctioned; see host.go.
+	if moved := reclassifyUnsupportedHost(verdicts, exemption); len(moved) > 0 {
+		group.Diagnostics = append(group.Diagnostics,
+			unsupportedHostDiagnostic(criteria.Feature, criteria.Spec, exemption.host, verdicts, moved))
 	}
 
 	group.Diagnostics = append(group.Diagnostics, duplicateDiagnostics(criteria, verdicts, reporters)...)
@@ -267,6 +275,7 @@ func evaluateVerdicts(criteria features.SpecCriteriaGroup, specRequirements []fe
 					State:       check.State,
 					Reason:      check.Reason,
 					Measurement: check.Measurement,
+					Hosts:       check.Hosts,
 				}
 				if check.Provenance != nil {
 					checkVerdict.Path, checkVerdict.Symbol = check.Provenance.Path, check.Provenance.Symbol

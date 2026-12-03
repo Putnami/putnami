@@ -153,6 +153,7 @@ func (a *Attribution) ProjectReport(fragments []spectest.Fragment, projectRoot s
 			Requirement: fragment.Requirement,
 			Check:       fragment.Check,
 			Status:      features.ObservationStatus(fragment.Status),
+			Hosts:       fragment.Hosts,
 			Provenance: features.ObservationProvenance{
 				Path:   filepath.ToSlash(relative),
 				Symbol: fragment.Symbol,
@@ -229,16 +230,29 @@ func (a *Attribution) ProjectReport(fragments []spectest.Fragment, projectRoot s
 }
 
 // statusPrecedence orders verdicts fail-closed for the per-check reduction: a
-// failure always reaches core, a real pass beats a skip.
+// failure always reaches core, a real pass beats a skip, and a skip beats an
+// unsupported host: a test that ran here and skipped says more about this
+// host than a stand-in that only names the hosts that can run the check.
 var statusPrecedence = map[features.ObservationStatus]int{
-	features.ObservationFailed:  0,
-	features.ObservationPassed:  1,
-	features.ObservationSkipped: 2,
+	features.ObservationFailed:          0,
+	features.ObservationPassed:          1,
+	features.ObservationSkipped:         2,
+	features.ObservationUnsupportedHost: 3,
 }
 
 func reduceCheckObservations(observations []features.VerificationObservation) (features.VerificationObservation, string) {
 	if len(observations) == 1 {
 		return observations[0], ""
+	}
+	// A stand-in only says this host cannot run the check. Any other
+	// observation of it says what did run here — a verdict or a measurement —
+	// so the stand-in drops out before anything else is reduced: it must never
+	// erase a measured miss through the verdict-wins rule below.
+	if ran := withoutStandIns(observations); len(ran) > 0 && len(ran) < len(observations) {
+		observations = ran
+		if len(observations) == 1 {
+			return observations[0], ""
+		}
 	}
 	// A check is authored as either an acceptance or a threshold criterion,
 	// never both, so a group mixing verdicts and measurements is a producer
@@ -292,6 +306,17 @@ func reduceCheckObservations(observations []features.VerificationObservation) (f
 			winner.Feature, winner.Requirement, winner.Check)
 	}
 	return winner, warning
+}
+
+// withoutStandIns returns the observations that are not unsupported-host.
+func withoutStandIns(observations []features.VerificationObservation) []features.VerificationObservation {
+	ran := make([]features.VerificationObservation, 0, len(observations))
+	for _, observation := range observations {
+		if observation.Status != features.ObservationUnsupportedHost {
+			ran = append(ran, observation)
+		}
+	}
+	return ran
 }
 
 // reduceMeasuredObservations keeps one measurement per check: the freshest

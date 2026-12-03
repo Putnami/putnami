@@ -73,12 +73,23 @@
         "feature": { "$ref": "#/$defs/featureID" },
         "requirement": { "$ref": "#/$defs/segmentID" },
         "check": { "$ref": "#/$defs/checkID" },
-        "status": { "type": "string", "enum": ["passed", "failed", "skipped"] },
+        "status": { "type": "string", "enum": ["passed", "failed", "skipped", "unsupported-host"] },
         "measurement": { "$ref": "#/$defs/measurement" },
         "window": { "$ref": "#/$defs/window" },
         "environment": { "$ref": "#/$defs/semanticCode" },
+        "hosts": {
+          "$comment": "The GOOS or GOOS/GOARCH hosts that can run the check, named exactly by an unsupported-host observation.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9]{1,32}(/[a-z0-9]{1,32})?$" }
+        },
         "provenance": { "$ref": "#/$defs/provenance" }
       },
+      "if": { "required": ["status"], "properties": { "status": { "const": "unsupported-host" } } },
+      "then": { "required": ["hosts"] },
+      "else": { "not": { "required": ["hosts"] } },
       "oneOf": [
         {
           "$comment": "An acceptance observation states a verdict and nothing measured.",

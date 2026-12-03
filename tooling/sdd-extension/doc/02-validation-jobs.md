@@ -527,6 +527,43 @@ scope was exhausted and that the fix is a `spectest.Proves` call rather than a
 wider selection, so a bare `check-not-observed` never reaches a reader on its
 own.
 
+## When only another host can run a check
+
+Some tests compile only on some hosts: a Linux job-control test, for example,
+has no meaning on macOS. Its checks would read `check-not-observed` on every
+other host and fail any local gate there that reaches the project.
+
+Give such a test a stand-in, in a file whose build constraint is the negation
+of the test's, so every host compiles exactly one of the two:
+
+```go
+//go:build !(linux && (amd64 || arm64))
+
+func TestJobControlChecksRunOnlyOnLinux(t *testing.T) {
+	spectest.ProvenOnlyOn(t, []string{"linux/amd64", "linux/arm64"},
+		"cli/job-planning-execution", "a-background-job-is-never-held-by-its-terminal",
+		"a-job-that-reads-the-terminal-gets-eio")
+}
+```
+
+The stand-in reports the check as `unsupported-host` with the hosts that can
+run it, as GOOS or GOOS/GOARCH tokens. The check stays `missing` with reason
+`check-unsupported-host`. Outside CI and a hosted run, when every unresolved check of a
+requirement is such a check and none names the CLI's own host, the requirement
+resolves to
+**`unsupported-host`**: it is counted apart, the run prints a
+`features.unsupported_host_requirement` warning naming each check, its hosts and
+the run's host, and `GroupBlocks` does not block on it.
+
+On a host a stand-in names, the stand-in fails its own test and the check stays
+missing, so a run on that host still proves the requirement. Any other
+observation of the same check beats the stand-in when the project's report is
+merged. In CI, when any variable a CI service sets is non-blank, or in a
+hosted run, nothing is set apart: the check stays missing and
+blocks, so a CI job on a host that cannot run it fails until it runs on one
+that can. A requirement that also misses a check this host can run stays
+missing and starts recovery as usual.
+
 ## When a proof is outside the scope
 
 The evidence scope of a spec-owning project is the project itself plus the

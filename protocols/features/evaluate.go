@@ -45,6 +45,14 @@ const (
 	// reader replaying a record accepts the state only where Unobservable holds
 	// for the evaluator's own verdict.
 	RequirementUnobserved RequirementVerificationState = "unobserved"
+	// RequirementUnsupportedHost says every unresolved check of the requirement
+	// was reported unsupported-host, naming only hosts other than the one the
+	// gate runs on. Like RequirementUnobserved it is never returned by the pure
+	// evaluator, which keeps such a check missing; only a collector that knows
+	// its own host may reclassify a requirement into it, where
+	// UnsupportedOnHost holds, and GroupBlocks does not block on it. On a host
+	// an observation names, the check stays missing and blocks.
+	RequirementUnsupportedHost RequirementVerificationState = "unsupported-host"
 	// RequirementVerified says every expected check passed, or the current
 	// objective was met, with no contradiction.
 	RequirementVerified RequirementVerificationState = "verified"
@@ -62,13 +70,14 @@ const (
 // every older reader refuse the whole record — a strictly worse failure for a
 // derived audit document.
 var ValidRequirementVerificationStates = map[RequirementVerificationState]bool{
-	RequirementUnmapped:     true,
-	RequirementUnexecutable: true,
-	RequirementMissing:      true,
-	RequirementStale:        true,
-	RequirementContradicted: true,
-	RequirementVerified:     true,
-	RequirementUnobserved:   true,
+	RequirementUnmapped:        true,
+	RequirementUnexecutable:    true,
+	RequirementMissing:         true,
+	RequirementStale:           true,
+	RequirementContradicted:    true,
+	RequirementVerified:        true,
+	RequirementUnobserved:      true,
+	RequirementUnsupportedHost: true,
 }
 
 // CheckState is the closed per-check classification of one declared check.
@@ -94,6 +103,7 @@ const (
 const (
 	ReasonCheckNotObserved         = "check-not-observed"
 	ReasonCheckSkipped             = "check-skipped"
+	ReasonCheckUnsupportedHost     = "check-unsupported-host"
 	ReasonCheckFailed              = "check-failed"
 	ReasonCheckPassed              = "check-passed"
 	ReasonObjectiveMet             = "objective-met"
@@ -126,6 +136,8 @@ type CheckEvaluation struct {
 	Measurement *ObservationMeasurement
 	// Provenance echoes the reported declaration location, when one was observed.
 	Provenance *ObservationProvenance
+	// Hosts echoes the hosts an unsupported-host observation names.
+	Hosts []string
 }
 
 // EvidenceOutcome maps one check classification onto the durable evidence
@@ -262,6 +274,14 @@ func evaluateCheck(check string, criterion VerificationCriterion, observation Ve
 	evaluation.Measurement = copyMeasurement(observation.Measurement)
 	if observation.Status == ObservationSkipped {
 		evaluation.State, evaluation.Reason = CheckMissing, ReasonCheckSkipped
+		return evaluation
+	}
+	if observation.Status == ObservationUnsupportedHost {
+		// The check did not run here. It stays missing whatever the host: only
+		// a collector that knows the host it runs on may set it apart.
+		evaluation.State, evaluation.Reason = CheckMissing, ReasonCheckUnsupportedHost
+		evaluation.Hosts = append([]string(nil), observation.Hosts...)
+		sort.Strings(evaluation.Hosts)
 		return evaluation
 	}
 	if criterion.Kind == VerificationKindAcceptance {

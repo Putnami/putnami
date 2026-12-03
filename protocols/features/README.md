@@ -298,8 +298,15 @@ the source tree.
 ```
 
 An observation carries either an acceptance `status`
-(`passed | failed | skipped`) or a `measurement` with the `window` it covers —
-never both. It cannot declare an issuer, project, source binding, threshold, or
+(`passed | failed | skipped | unsupported-host`) or a `measurement` with the
+`window` it covers — never both. An `unsupported-host` observation says the
+check did not run because only the `hosts` it names can run it, as GOOS or
+GOOS/GOARCH tokens (`linux`, `linux/amd64`); it always names them, and no other
+observation does. Go's `spectest.ProvenOnlyOn` writes it from a stand-in test
+whose build constraint negates the proving test's, and fails on a host it
+names. The status is added within protocol version 1, so an older strict
+reader refuses a report that carries it and resolves its checks missing, the
+fail-closed direction. It cannot declare an issuer, project, source binding, threshold, or
 verdict for a numeric objective: core derives those from the scheduled task, the
 owning project, the current source binding, and the authored criterion, so a
 producer never chooses both its target and its result. `provenance.path` is
@@ -320,6 +327,7 @@ requirement state:
 | `contradicted` | an active check failed or an objective was missed |
 | `verified` | every expected check passed or the current objective was met |
 | `unobserved` | every unresolved check had no observation source in scope at all |
+| `unsupported-host` | every unresolved check was reported runnable only on hosts other than the gate's own |
 
 An active contradiction always wins, and one passing check never hides a check
 that did not run. The pure evaluator never returns `unobserved`: with no
@@ -330,7 +338,12 @@ producers were in scope may reclassify a `missing` requirement into
 `check-not-observed` — a check reported skipped, contradicted, stale, or
 uninterpretable rests on an observation that did arrive and stays blocking.
 `Unobservable` is that rule; a verifier replaying a record accepts
-`unobserved` only where it holds for the evaluator's own verdict.
+`unobserved` only where it holds for the evaluator's own verdict. The same
+holds for `unsupported-host`: the evaluator keeps such a check `missing` with
+reason `check-unsupported-host` and echoes its hosts, and only a collector that
+knows the host it runs on may set the requirement apart, where
+`UnsupportedOnHost` holds — on a host one of the checks names, it stays
+`missing`. `GroupBlocks` blocks on neither state.
 `CheckEvaluation.EvidenceOutcome` maps a classification onto
 the durable `supports` / `contradicts` vocabulary so a caller can adapt
 observations into ordinary in-memory evidence records; the repository evidence

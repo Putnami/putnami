@@ -286,4 +286,5 @@ func addCounts(total *featureproto.SpecVerificationCounts, group featureproto.Sp
 	total.Stale += group.Stale
 	total.Contradicted += group.Contradicted
 	total.Unobserved += group.Unobserved
+	total.UnsupportedHost += group.UnsupportedHost
 }

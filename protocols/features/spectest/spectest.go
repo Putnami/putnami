@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -52,9 +53,13 @@ type Fragment struct {
 	Feature     string `json:"feature"`
 	Requirement string `json:"requirement"`
 	Check       string `json:"check"`
-	// Status is passed, failed, or skipped — the acceptance vocabulary. Empty
-	// on a measurement fragment.
+	// Status is passed, failed, or skipped — the acceptance vocabulary — or
+	// unsupported-host, written by ProvenOnlyOn. Empty on a measurement
+	// fragment.
 	Status string `json:"status,omitempty"`
+	// Hosts names the GOOS or GOOS/GOARCH hosts that can run the check; only
+	// an unsupported-host fragment carries it.
+	Hosts []string `json:"hosts,omitempty"`
 	// Measurement is the observed aggregate of a threshold check, with the
 	// Window it covers and, for rolling objectives, the Environment it was
 	// taken in. Core recomputes the verdict against the authored criterion;
@@ -98,6 +103,94 @@ func Proves(t *testing.T, feature, requirement, check string) {
 		File:        file,
 		Symbol:      rootTestName(t.Name()),
 	})
+}
+
+// ProvenOnlyOn declares that the calling test stands in, on this host, for
+// the protecting check of one feature requirement that only hosts can run:
+// GOOS tokens such as "linux", or GOOS/GOARCH tokens such as "linux/amd64".
+// It belongs in a file whose build constraint is the negation of the one the
+// proving test carries, so that every host compiles exactly one of the two.
+//
+// The fragment reports the status unsupported-host with hosts. It grants no
+// support: the check stays missing, and only a spec gate whose own host is not
+// one of hosts sets its requirement apart instead of blocking on it. On a host
+// hosts names, the call fails the test, because the proving test should have
+// run here; a failed or skipped stand-in reports itself as such.
+func ProvenOnlyOn(t *testing.T, hosts []string, feature, requirement, check string) {
+	t.Helper()
+	_, file, _, _ := runtime.Caller(1)
+	provenOnlyOn(t, fragmentDirectory(), runtime.GOOS+"/"+runtime.GOARCH, hosts, Fragment{
+		Feature:     feature,
+		Requirement: requirement,
+		Check:       check,
+		File:        file,
+		Symbol:      rootTestName(t.Name()),
+	})
+}
+
+// reporter is the slice of testing.T ProvenOnlyOn reads and fails through.
+type reporter interface {
+	outcome
+	Errorf(format string, args ...any)
+}
+
+func provenOnlyOn(t reporter, directory, host string, hosts []string, fragment Fragment) {
+	if len(hosts) == 0 {
+		t.Errorf("spectest.ProvenOnlyOn(%s, %s, %s) names no host that can run the check", fragment.Feature, fragment.Requirement, fragment.Check)
+	} else if invalid := invalidHosts(hosts); len(invalid) > 0 {
+		t.Errorf("spectest.ProvenOnlyOn(%s, %s, %s): %q are not GOOS or GOOS/GOARCH tokens, or are named twice",
+			fragment.Feature, fragment.Requirement, fragment.Check, invalid)
+	} else if runsOn(hosts, host) {
+		t.Errorf("spectest.ProvenOnlyOn(%s, %s, %s): this host, %s, is one of %v, so the test that proves the check must run here; "+
+			"give this file the negation of that test's build constraint",
+			fragment.Feature, fragment.Requirement, fragment.Check, host, hosts)
+	}
+	if directory == "" {
+		return
+	}
+	fragment.Hosts = append([]string(nil), hosts...)
+	t.Cleanup(func() {
+		switch {
+		case t.Failed():
+			fragment.Status, fragment.Hosts = "failed", nil
+		case t.Skipped():
+			fragment.Status, fragment.Hosts = "skipped", nil
+		default:
+			fragment.Status = "unsupported-host"
+		}
+		writeFragment(directory, fragment)
+	})
+}
+
+// hostToken is the token the verification wire accepts for a host; it mirrors
+// go.putnami.dev/protocol/features, which this package does not import.
+var hostToken = regexp.MustCompile(`^[a-z0-9]{1,32}(/[a-z0-9]{1,32})?$`)
+
+// invalidHosts returns the hosts the wire would refuse: a malformed token or a
+// repeated one. The adapter would drop the whole observation for them, so the
+// test fails instead of reading as a check nobody reported.
+func invalidHosts(hosts []string) []string {
+	var invalid []string
+	seen := make(map[string]bool, len(hosts))
+	for _, host := range hosts {
+		if !hostToken.MatchString(host) || seen[host] {
+			invalid = append(invalid, host)
+		}
+		seen[host] = true
+	}
+	return invalid
+}
+
+// runsOn reports whether host, a GOOS/GOARCH pair, is one of hosts; it is the
+// rule go.putnami.dev/protocol/features.HostRuns holds for the gate.
+func runsOn(hosts []string, host string) bool {
+	system, _, _ := strings.Cut(host, "/")
+	for _, candidate := range hosts {
+		if candidate == host || candidate == system {
+			return true
+		}
+	}
+	return false
 }
 
 // Measurement is the observed aggregate a measuring test publishes for a

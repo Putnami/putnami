@@ -15,6 +15,14 @@
       "check": "export-never-guesses-from-filename",
       "status": "skipped",
       "provenance": { "path": "export_test.go", "symbol": "TestExportNeverGuessesFromFilename" }
+    },
+    {
+      "feature": "billing/invoice-export",
+      "requirement": "export-format",
+      "check": "export-survives-a-terminal-hangup",
+      "status": "unsupported-host",
+      "hosts": ["linux"],
+      "provenance": { "path": "export_other_test.go", "symbol": "TestExportSurvivesATerminalHangup" }
     }
   ]
 }

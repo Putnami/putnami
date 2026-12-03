@@ -35,6 +35,7 @@
     "features/feature-contracts#speckit-findings",
     "features/feature-contracts#speckit-projection",
     "features/feature-contracts#speckit-requirement-identity",
-    "features/feature-contracts#strict-versioned-documents"
+    "features/feature-contracts#strict-versioned-documents",
+    "features/feature-contracts#unsupported-host-checks"
   ]
 }

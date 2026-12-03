@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 1,
+  "observations": [
+    {
+      "feature": "billing/invoice-export",
+      "requirement": "export-format",
+      "check": "export-survives-a-terminal-hangup",
+      "status": "unsupported-host",
+      "provenance": {
+        "path": "export_other_test.go"
+      }
+    }
+  ]
+}

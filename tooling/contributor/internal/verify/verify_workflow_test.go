@@ -541,6 +541,89 @@ func TestWorkflowReplaysUnobservedReclassification(t *testing.T) {
 	}
 }
 
+// A gate outside CI sets apart a requirement whose only gaps are checks only
+// other hosts run (specgate's host exemption). The record carries neither the
+// run's host nor its CI variable, so the replay accepts the state on exactly
+// the rows the evaluator finds all such gaps in, with the native warning.
+func TestWorkflowReplaysUnsupportedHostState(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, reason string
+		status       string
+		change       func(group fxObj)
+	}{
+		{name: "set apart with its warning", status: "unsupported-host", change: func(fxObj) {}},
+		{name: "left missing on a host it names", status: "unsupported-host", change: func(group fxObj) {
+			group["mode"] = "report"
+			fxObjAt(group, "requirements", 1)["state"] = "missing"
+		}},
+		{name: "no native warning", reason: "without the native warning", status: "unsupported-host", change: func(group fxObj) {
+			group["diagnostics"] = fxArr{}
+		}},
+		{name: "a skipped check set apart", reason: "does not match native producer observations", status: "skipped", change: func(group fxObj) {
+			check := fxObjAt(fxObjAt(group, "requirements", 1), "checks", 0)
+			check["reason"] = "check-skipped"
+			delete(check, "hosts")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f, w := newWorkflowFixture(t)
+			manifest := f.readJSON(".context/putnami.features.json")
+			spec := f.readJSON(".context/specs/workflow.json")
+			record := f.readJSON(".context/sessions/synthetic-gate/spec-verification.json")
+			group := fxObjAt(record, "groups", 0)
+			id := "terminal-data"
+			fxAppend(fxObjAt(manifest, "features", 0), "requirements", fxObj{
+				"id": id, "stage": "coded", "evidenceKinds": fxArr{"attestation"},
+				"verification": fxObj{"kind": "acceptance", "checks": fxArr{id + "-check"}}})
+			fxAppend(spec, "requirements", fxObj{"id": id, "text": "Only a Linux run proves it."})
+			fxAppend(group, "requirements", fxObj{"requirement": id, "state": "unsupported-host",
+				"checks": fxArr{fxObj{"check": id + "-check", "state": "missing", "reason": "check-unsupported-host",
+					"path": "app_other_test.go", "symbol": "TestTerminalData", "hosts": fxArr{"linux"}}}})
+			fxAppend(w, "requirements", fxObj{"feature": workflowFeature, "id": id, "disposition": "excluded",
+				"reason":    f.note(id+"-reason", "Only a Linux run proves it."),
+				"authority": f.note(id+"-authority", "Scope authority approved the exclusion.")})
+			observation := fxObj{"feature": workflowFeature, "requirement": id, "check": id + "-check", "status": tc.status,
+				"provenance": fxObj{"path": "app_other_test.go", "symbol": "TestTerminalData"}}
+			if tc.status == "unsupported-host" {
+				observation["hosts"] = fxArr{"linux"}
+			}
+			report := f.readJSON(".context/verification-report.json")
+			report["observations"] = append(fxArrAt(report, "observations"), observation)
+			f.write(".context/verification-report.json", report)
+			fxObjAt(group, "reports", 0)["digest"] = "sha256:" + f.reference(".context/verification-report.json")["sha256"].(string)
+			group["diagnostics"] = fxArr{fxObj{"severity": "warning", "code": "features.unsupported_host_requirement",
+				"message": "1 requirement(s) have checks that only other hosts run.", "field": ".context/specs/workflow.json"}}
+			tc.change(group)
+			counts := fxObj{"specRequirements": 2, "executable": 2, "verified": 0, "unmapped": 0,
+				"unexecutable": 0, "missing": 0, "stale": 0, "contradicted": 0}
+			blocked := false
+			for _, item := range fxArrAt(group, "requirements") {
+				state := item.(fxObj)["state"].(string)
+				key := state
+				if state == "unsupported-host" {
+					key = "unsupportedHost"
+				}
+				if counts[key] == nil {
+					counts[key] = 0
+				}
+				counts[key] = counts[key].(int) + 1
+				blocked = blocked || (group["mode"] == "enforce" && state != "verified" && state != "unsupported-host")
+			}
+			group["counts"], group["blocked"] = counts, blocked
+			f.write(".context/putnami.features.json", manifest)
+			f.write(".context/specs/workflow.json", spec)
+			f.write(".context/sessions/synthetic-gate/spec-verification.json", record)
+			source := fxObjAt(w, "sources", 0)
+			source["manifest"], source["spec"] = f.reference(".context/putnami.features.json"), f.reference(".context/specs/workflow.json")
+			fxObjAt(w, "proof")["specVerification"] = f.reference(".context/sessions/synthetic-gate/spec-verification.json")
+			f.workflow(w, true, tc.reason)
+		})
+	}
+}
+
 func TestWorkflowArtifactAndHandoffBindings(t *testing.T) {
 	spectest.Proves(t, "tooling/contributor-executable", "native-workflow-validation", "relevant-artifact-invalidation")
 	t.Parallel()

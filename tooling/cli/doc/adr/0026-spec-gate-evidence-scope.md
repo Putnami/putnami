@@ -18,6 +18,9 @@
   also a candidate.
 - **Amended**: 2026-11-14, §8: the scope also bounds the session's own
   observations, so a proof from outside it is rejected on any selection.
+- **Amended**: 2026-12-03, §9: outside CI and a hosted run, a requirement whose only
+  unresolved checks only other hosts run is set apart as `unsupported-host`
+  and warned.
 - **Scope**: `@putnami/cli` spec gate (`internal/specgate`, the observation
   recovery in `internal/engine`) and the verification record of
   `protocols/features`
@@ -180,6 +183,43 @@ unconsulted scope says so as before. Recovered observations need no check:
 they come from candidates only. The finding reuses an existing code, so the
 record's vocabulary is unchanged.
 
+### 9. A check only other hosts run is set apart on this host
+
+A proving test that compiles only on some hosts (the Linux job-control tests of
+`cli/job-planning-execution`) leaves its checks unobserved on every other host,
+and §5 does not apply: the reporting project was consulted. A stand-in test
+with the negated build constraint calls `spectest.ProvenOnlyOn`, which reports
+the check `unsupported-host` with the GOOS or GOOS/GOARCH hosts that run it.
+
+- The pure evaluator keeps such a check `missing`, reason
+  `check-unsupported-host`, and the record echoes its hosts.
+- Outside CI and a hosted run, the collector compares the hosts with
+  the CLI's own `GOOS/GOARCH`. A requirement whose only unresolved checks are
+  such checks, none naming this host, resolves to `unsupported-host`, carries a
+  `features.unsupported_host_requirement` warning, and does not block. Such a
+  requirement does not start the recovery of §1 either.
+- On a host a check names, the check stays missing and blocks. The stand-in also
+  fails its own test there, so the build constraints cannot drift apart
+  silently.
+- A CI run or a hosted run sets nothing apart: a check its host cannot run
+  blocks there as missing. A run is in CI when any variable a CI service sets
+  is non-blank (`CI`, `TF_BUILD`, `JENKINS_URL`, ..., the list the machine
+  process reads), `CI=false` included, and hosted when it holds a run
+  credential; a doubtful run fails closed. The required gate therefore has to run on a host that proves the
+  check, which keeps the exemption from turning into a permanent excuse when
+  no CI host can run the test.
+- Any other observation of the same check from the same project, a pass, a
+  failure, a skip or a measurement, beats the stand-in in the project's report.
+- A requirement that mixes an unsupported-host check with a check nobody
+  reported is neither `unobserved` nor `unsupported-host`: it stays missing
+  and blocks, since neither rule explains all its gaps.
+
+The host stated by the observation is a fact, not a verdict: the gate decides
+from its own host and from whether it runs in CI. The contributor workflow
+proof replays the state where the evaluator's own verdict has only
+unsupported-host gaps and the group carries the warning, as it does for
+`unobserved`; the CI rule is the run's to apply, not the replay's.
+
 ## Rejected alternatives
 
 - **Widen the plan by dependency.** A narrowed run would cost a full run.
@@ -192,6 +232,12 @@ record's vocabulary is unchanged.
   carries: its feature and its reporting project.
 - **Excusing an exhausted scope.** It turns "nobody wrote the test" into a
   warning on the run best placed to prove it.
+- **Reading build constraints at the gate.** It ties the gate to Go's build
+  tags and to a parser per language; the stand-in states the same fact on the
+  wire every language already writes.
+- **Declaring the hosts on the authored criterion.** It moves a fact of the
+  test's build into the feature declaration, a second copy that rots like
+  `attestedBy`.
 
 ## Consequences
 
@@ -199,8 +245,8 @@ record's vocabulary is unchanged.
   `protocols/architecture` case keys 31 candidates, about 4 s.
 - The DARC import `cli.verification-observations.v1` stays `fail-closed`: a
   consulted source that did not report sanctions, an absent source warns.
-- `putnami specs verify` renders the `unobserved` count and marks restored
-  references.
+- `putnami specs verify` renders the `unobserved` count, the
+  `unsupported-host` count when there is one, and marks restored references.
 - An attester two or more hops above its contract needs a new decision with its
   own bound.
 - A change that adds a proof outside its scope passes a run that selects only

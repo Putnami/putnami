@@ -206,7 +206,7 @@ func TestCountSpecVerdictsCoversEveryState(t *testing.T) {
 	// vanish from every roll-up the moment it is introduced.
 	total := CountSpecVerdicts(verdictOfEveryState())
 	if total.Verified+total.Unmapped+total.Unexecutable+total.Missing+
-		total.Stale+total.Contradicted+total.Unobserved != total.SpecRequirements {
+		total.Stale+total.Contradicted+total.Unobserved+total.UnsupportedHost != total.SpecRequirements {
 		t.Fatalf("some declared state has no bucket: %+v", total)
 	}
 }

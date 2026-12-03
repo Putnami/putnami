@@ -460,6 +460,11 @@ const (
 	ObservationFailed ObservationStatus = "failed"
 	// ObservationSkipped reports that a declared check did not execute.
 	ObservationSkipped ObservationStatus = "skipped"
+	// ObservationUnsupportedHost reports that a declared check did not execute
+	// because only the hosts the observation names can run it. It grants no
+	// support: the check stays missing, and only a gate whose own host is not
+	// one of those hosts may set its requirement apart (UnsupportedOnHost).
+	ObservationUnsupportedHost ObservationStatus = "unsupported-host"
 )
 
 // VerificationReport is one run-scoped result envelope carrying what a test,
@@ -494,6 +499,10 @@ type VerificationObservation struct {
 	Window *ObservedWindow `json:"window,omitempty"`
 	// Environment is the active environment a rolling measurement was taken in.
 	Environment string `json:"environment,omitempty"`
+	// Hosts names the hosts that can run the check, as GOOS or GOOS/GOARCH
+	// tokens. An observation carries it exactly when its status is
+	// ObservationUnsupportedHost.
+	Hosts []string `json:"hosts,omitempty"`
 	// Provenance points at the declaration that produced the observation,
 	// relative to the reporting task's own project root.
 	Provenance ObservationProvenance `json:"provenance"`

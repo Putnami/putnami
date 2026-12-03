@@ -339,9 +339,13 @@ func evidenceScope(ws *workspace.Workspace, projectID string, owned map[string]b
 // unresolvedInSession reports whether any verdict still needs evidence. It is
 // the LAZY trigger: a run whose in-session join resolved everything never
 // reaches the cache, never plans a second time and never hashes a second tree.
-func unresolvedInSession(verdicts []features.SpecRequirementVerdict) bool {
+//
+// A requirement the host exemption will set apart (host.go) needs no evidence
+// either: recovery cannot make this host run its checks, and starting it would
+// only cost the lookups and keep the run from being held.
+func unresolvedInSession(verdicts []features.SpecRequirementVerdict, exemption hostPolicy) bool {
 	for _, verdict := range verdicts {
-		if verdict.State != features.RequirementVerified {
+		if verdict.State != features.RequirementVerified && !exemption.setsApart(verdict) {
 			return true
 		}
 	}

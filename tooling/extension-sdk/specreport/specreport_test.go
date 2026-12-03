@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	features "go.putnami.dev/protocol/features"
 	"go.putnami.dev/protocol/features/spectest"
@@ -324,6 +325,61 @@ func TestProjectReportReducesAgreeingObservationsSilently(t *testing.T) {
 	}
 	if len(warnings) != 0 {
 		t.Fatalf("warnings = %v, want none for agreeing observations", warnings)
+	}
+}
+
+// TestProjectReportKeepsAnUnsupportedHostCheckMissing pins the producer side
+// of a check only other hosts run: the stand-in's hosts reach the report, any
+// other observation of the same check beats it, and the evaluator keeps the
+// check missing with its own reason.
+func TestProjectReportKeepsAnUnsupportedHostCheckMissing(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "unsupported-host-checks", "an-unsupported-host-check-is-missing-and-any-other-observation-beats-it")
+	root := specProject(t)
+	inside := filepath.Join(root, "logger_test.go")
+	elsewhere := spectest.Fragment{
+		Feature: "go/job-control", Requirement: "terminal", Check: "reads-get-eio", Status: "unsupported-host",
+		Hosts: []string{"linux/amd64", "linux/arm64"}, File: inside, Symbol: "TestReadsGetEIO",
+	}
+	report, _, warnings := ProjectReport([]spectest.Fragment{elsewhere}, root)
+	if report == nil || len(report.Observations) != 1 || len(warnings) != 0 {
+		t.Fatalf("report = %+v, warnings = %v", report, warnings)
+	}
+	observation := report.Observations[0]
+	if observation.Status != features.ObservationUnsupportedHost || len(observation.Hosts) != 2 {
+		t.Fatalf("observation = %+v, want unsupported-host with its two hosts", observation)
+	}
+	requirement := features.Requirement{
+		ID: "terminal", Stage: features.MaturityCoded, EvidenceKinds: []features.EvidenceKind{features.EvidenceKindAttestation},
+		Verification: &features.VerificationCriterion{Kind: features.VerificationKindAcceptance, Checks: []string{"reads-get-eio"}},
+	}
+	evaluation := features.EvaluateRequirement("go/job-control", requirement, report.Observations, time.Time{})
+	if evaluation.State != features.RequirementMissing || evaluation.Checks[0].Reason != features.ReasonCheckUnsupportedHost {
+		t.Fatalf("evaluation = %+v, want the check missing as unsupported-host", evaluation)
+	}
+
+	// A measured miss of the same check is never erased by the stand-in.
+	measured := elsewhere
+	measured.Status, measured.Hosts, measured.Symbol = "", nil, "BenchmarkReadsGetEIO"
+	measured.Measurement = &spectest.FragmentMeasurement{Name: "read.duration", Aggregation: "p95", Value: 500, Unit: "ms"}
+	measured.Window = &spectest.FragmentWindow{Start: "2026-12-03T10:00:00Z", End: "2026-12-03T10:00:01Z"}
+	report, _, warnings = ProjectReport([]spectest.Fragment{elsewhere, measured}, root)
+	if report == nil || len(report.Observations) != 1 || len(warnings) != 0 {
+		t.Fatalf("measured: report = %+v, warnings = %v", report, warnings)
+	}
+	if got := report.Observations[0]; got.Measurement == nil || got.Status != "" {
+		t.Fatalf("measured: observation = %+v, want the measurement to beat the unsupported host", got)
+	}
+
+	for _, status := range []string{"skipped", "passed", "failed"} {
+		other := elsewhere
+		other.Status, other.Hosts, other.Symbol = status, nil, "TestReadsGetEIOHere"
+		report, _, _ := ProjectReport([]spectest.Fragment{elsewhere, other}, root)
+		if report == nil || len(report.Observations) != 1 {
+			t.Fatalf("%s: report = %+v", status, report)
+		}
+		if got := report.Observations[0]; string(got.Status) != status || got.Hosts != nil {
+			t.Fatalf("%s: observation = %+v, want the %s to beat the unsupported host", status, got, status)
+		}
 	}
 }
 

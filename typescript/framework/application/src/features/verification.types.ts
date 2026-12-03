@@ -10,7 +10,7 @@ export interface FeatureVerificationReport {
   observations: FeatureVerificationObservation[];
 }
 
-export type ObservationStatus = 'passed' | 'failed' | 'skipped';
+export type ObservationStatus = 'passed' | 'failed' | 'skipped' | 'unsupported-host';
 
 export type VerificationAggregation =
   | 'value'
@@ -32,12 +32,15 @@ export type FeatureVerificationObservation = ObservationIdentity &
         measurement?: never;
         window?: never;
         environment?: never;
+        /** The GOOS or GOOS/GOARCH hosts that can run the check; only with status unsupported-host. */
+        hosts?: string[];
       }
     | {
         status?: never;
         measurement: ObservationMeasurement;
         window: ObservedWindow;
         environment?: string;
+        hosts?: never;
       }
   );
 

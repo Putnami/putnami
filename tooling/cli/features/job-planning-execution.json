@@ -615,6 +615,21 @@
         }
       },
       {
+        "id": "spec-gate-sets-apart-a-check-only-another-host-runs",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-check-only-other-hosts-run-warns-and-does-not-block",
+            "a-check-this-host-can-run-still-blocks",
+            "a-ci-or-hosted-run-sets-no-check-apart"
+          ]
+        }
+      },
+      {
         "id": "a-run-fails-on-its-selected-projects-findings",
         "stage": "coded",
         "evidenceKinds": [

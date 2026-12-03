@@ -103,7 +103,15 @@ var validWindowKinds = map[VerificationWindowKind]bool{
 
 var validObservationStatuses = map[ObservationStatus]bool{
 	ObservationPassed: true, ObservationFailed: true, ObservationSkipped: true,
+	ObservationUnsupportedHost: true,
 }
+
+// observationHostsMax bounds the hosts one unsupported-host observation names.
+const observationHostsMax = 16
+
+// hostPattern is one GOOS or GOOS/GOARCH token, the vocabulary a gate compares
+// with its own runtime host.
+var hostPattern = regexp.MustCompile(`^[a-z0-9]{1,32}(/[a-z0-9]{1,32})?$`)
 
 var validOutcomes = map[EvidenceOutcome]bool{
 	EvidenceOutcomeSupports: true, EvidenceOutcomeContradicts: true,
@@ -608,9 +616,53 @@ func validateObservation(field string, observation VerificationObservation) []di
 		if observation.Window != nil || observation.Environment != "" {
 			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidObservation, field, "an acceptance observation must omit window and environment"))
 		}
-		return diagnostics
+		return append(diagnostics, validateObservationHosts(field, observation)...)
+	}
+	if observation.Hosts != nil {
+		diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidObservation, field+".hosts", "only an unsupported-host observation names hosts"))
 	}
 	return append(diagnostics, validateMeasuredObservation(field, observation)...)
+}
+
+// validateObservationHosts holds the pairing of the unsupported-host status
+// with its hosts: the status always names them, and no other status does, so a
+// gate never sets a check apart on a host list it had to guess.
+func validateObservationHosts(field string, observation VerificationObservation) []diag.Diagnostic {
+	if observation.Status != ObservationUnsupportedHost {
+		if observation.Hosts != nil {
+			return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidObservation, field+".hosts", "only an unsupported-host observation names hosts")}
+		}
+		return nil
+	}
+	if len(observation.Hosts) == 0 || len(observation.Hosts) > observationHostsMax {
+		return []diag.Diagnostic{diag.Errorf(ErrorCodeInvalidObservation, field+".hosts",
+			"an unsupported-host observation names 1 to %d hosts that can run its check", observationHostsMax)}
+	}
+	var diagnostics []diag.Diagnostic
+	seen := make(map[string]bool, len(observation.Hosts))
+	for i, host := range observation.Hosts {
+		hostField := fmt.Sprintf("%s.hosts[%d]", field, i)
+		switch {
+		case !hostPattern.MatchString(host):
+			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidObservation, hostField, "host %q is not a GOOS or GOOS/GOARCH token", host))
+		case seen[host]:
+			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidObservation, hostField, "host %q is named more than once", host))
+		}
+		seen[host] = true
+	}
+	return diagnostics
+}
+
+// HostRuns reports whether host, a GOOS/GOARCH pair, is one of hosts: a GOOS
+// token names every architecture of that system, a GOOS/GOARCH token one.
+func HostRuns(hosts []string, host string) bool {
+	system, _, _ := strings.Cut(host, "/")
+	for _, candidate := range hosts {
+		if candidate == host || candidate == system {
+			return true
+		}
+	}
+	return false
 }
 
 func validateMeasuredObservation(field string, observation VerificationObservation) []diag.Diagnostic {

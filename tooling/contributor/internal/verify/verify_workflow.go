@@ -327,6 +327,18 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 		require(!reclassified || slices.ContainsFunc(group.Diagnostics, func(finding diag.Diagnostic) bool {
 			return finding.Severity == diag.Warning && finding.Code == features.WarningCodeUnobservedRequirement
 		}), "workflow proof reclassifies unobserved requirements without the native warning for "+featureID)
+		// The collector sets apart, outside CI, a requirement whose only gaps
+		// are checks only other hosts run (features.UnsupportedOnHost). The
+		// record does not carry the run's host or its CI variable, so the
+		// replay accepts the state on exactly the rows whose evaluated gaps are
+		// all such checks, and requires the warning the collector emits with
+		// them; a row it did not set apart must match the evaluator as usual.
+		setApart := slices.ContainsFunc(group.Requirements, func(verdict features.SpecRequirementVerdict) bool {
+			return verdict.State == features.RequirementUnsupportedHost
+		})
+		require(!setApart || slices.ContainsFunc(group.Diagnostics, func(finding diag.Diagnostic) bool {
+			return finding.Severity == diag.Warning && finding.Code == features.WarningCodeUnsupportedHostRequirement
+		}), "workflow proof sets requirements apart as unsupported-host without the native warning for "+featureID)
 		for _, verdict := range group.Requirements {
 			expected, known := requirements[verdict.Requirement]
 			require(known, "workflow proof has unknown requirement "+featureID+"#"+verdict.Requirement)
@@ -344,6 +356,9 @@ func (r *verifyRun) workflowVerdicts(record *features.SpecVerificationRecord, se
 			state := evaluation.State
 			if reclassified && features.Unobservable(workflowEvaluatedVerdict(evaluation)) {
 				state = features.RequirementUnobserved
+			}
+			if verdict.State == features.RequirementUnsupportedHost && features.UnsupportedOnHost(workflowEvaluatedVerdict(evaluation), "") {
+				state = features.RequirementUnsupportedHost
 			}
 			require(verdict.State == state, "workflow proof does not match native producer observations for "+key)
 			if evaluation.Evaluation != nil {
@@ -369,7 +384,7 @@ func workflowEvaluatedVerdict(evaluation features.SpecRequirementEvaluation) fea
 	verdict := features.SpecRequirementVerdict{Requirement: evaluation.Requirement, State: evaluation.State}
 	if evaluation.Evaluation != nil {
 		for _, check := range evaluation.Evaluation.Checks {
-			verdict.Checks = append(verdict.Checks, features.SpecCheckVerdict{Check: check.Check, State: check.State, Reason: check.Reason})
+			verdict.Checks = append(verdict.Checks, features.SpecCheckVerdict{Check: check.Check, State: check.State, Reason: check.Reason, Hosts: check.Hosts})
 		}
 	}
 	return verdict

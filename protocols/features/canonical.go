@@ -103,6 +103,11 @@ func CanonicalVerificationReport(input *VerificationReport) *VerificationReport 
 			copied := *window
 			out.Observations[i].Window = &copied
 		}
+		if hosts := out.Observations[i].Hosts; hosts != nil {
+			copied := append([]string(nil), hosts...)
+			sort.Strings(copied)
+			out.Observations[i].Hosts = copied
+		}
 	}
 	sort.Slice(out.Observations, func(i, j int) bool {
 		left, right := out.Observations[i], out.Observations[j]

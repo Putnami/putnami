@@ -157,6 +157,9 @@ type SpecCheckVerdict struct {
 	Symbol string `json:"symbol,omitempty"`
 	// Measurement echoes a threshold observation's aggregate.
 	Measurement *ObservationMeasurement `json:"measurement,omitempty"`
+	// Hosts echoes the hosts an unsupported-host observation names: the
+	// hosts whose run proves the check.
+	Hosts []string `json:"hosts,omitempty"`
 }
 
 // VerificationReportRef is bounded provenance for one observation report the
@@ -194,6 +197,11 @@ type SpecVerificationCounts struct {
 	// verified, but they are reported and warned rather than sanctioned — see
 	// RequirementUnobserved and GroupBlocks.
 	Unobserved int `json:"unobserved,omitempty"`
+	// UnsupportedHost counts the requirements whose unresolved checks only
+	// other hosts can run. They are executable and not verified, and they are
+	// reported and warned rather than sanctioned — see
+	// RequirementUnsupportedHost and GroupBlocks.
+	UnsupportedHost int `json:"unsupportedHost,omitempty"`
 }
 
 // CountSpecVerdicts folds requirement verdicts into the closed roll-up, so
@@ -221,6 +229,9 @@ func CountSpecVerdicts(verdicts []SpecRequirementVerdict) SpecVerificationCounts
 		case RequirementUnobserved:
 			counts.Unobserved++
 			counts.Executable++
+		case RequirementUnsupportedHost:
+			counts.UnsupportedHost++
+			counts.Executable++
 		}
 	}
 	return counts
@@ -228,15 +239,18 @@ func CountSpecVerdicts(verdicts []SpecRequirementVerdict) SpecVerificationCounts
 
 // GroupBlocks is the one blocking rule every surface shares: a group blocks
 // exactly when its committed mode is enforce and either a textual requirement
-// resolved to a state other than verified or unobserved, or the group's own
-// inputs produced an error finding. Report and off never block, whatever was
-// found.
+// resolved to a state other than verified, unobserved or unsupported-host, or
+// the group's own inputs produced an error finding. Report and off never
+// block, whatever was found.
 //
-// RequirementUnobserved is the ONE non-verified state that does not block, and
-// it is not a weakening of the rule: it means no producer that could have
+// RequirementUnsupportedHost does not block either: the run's host cannot
+// execute the check, and the hosts that can still prove it, since on one of
+// them the check stays missing.
+//
+// RequirementUnobserved does not block either, and it is not a weakening of the rule: it means no producer that could have
 // reported the check was in scope, so the run has no evidence either way and
 // sanctioning it would fail a build for work it was never asked to observe.
-// Every state that rests on an observation that DID arrive — contradicted, a
+// These two are the only non-verified states that do not block. Every state that rests on an observation that DID arrive — contradicted, a
 // skipped check, an uninterpretable one, a stale one — still blocks, so a
 // failing or skipped attestation can never reach this exemption.
 func GroupBlocks(mode VerificationMode, verdicts []SpecRequirementVerdict, diagnostics []diag.Diagnostic) bool {
@@ -247,7 +261,8 @@ func GroupBlocks(mode VerificationMode, verdicts []SpecRequirementVerdict, diagn
 		return true
 	}
 	for _, verdict := range verdicts {
-		if verdict.State != RequirementVerified && verdict.State != RequirementUnobserved {
+		if verdict.State != RequirementVerified && verdict.State != RequirementUnobserved &&
+			verdict.State != RequirementUnsupportedHost {
 			return true
 		}
 	}
@@ -280,6 +295,34 @@ func Unobservable(verdict SpecRequirementVerdict) bool {
 		}
 	}
 	return unobserved
+}
+
+// UnsupportedOnHost reports whether a verdict's only defect is checks that
+// only other hosts can run: the requirement is missing, each of its checks is
+// satisfied or missing with ReasonCheckUnsupportedHost, at least one of them
+// missing, and none of those names host among its hosts. host is the
+// GOOS/GOARCH pair the gate runs on.
+//
+// It is the one eligibility rule for RequirementUnsupportedHost. A check
+// reported skipped, failed, stale, duplicated or never observed keeps the
+// requirement out of it, and so does a check whose hosts include host: there
+// the check could run, and a missing proof is a missing proof.
+func UnsupportedOnHost(verdict SpecRequirementVerdict, host string) bool {
+	if verdict.State != RequirementMissing {
+		return false
+	}
+	elsewhere := false
+	for _, check := range verdict.Checks {
+		switch {
+		case check.State == CheckSatisfied:
+		case check.State == CheckMissing && check.Reason == ReasonCheckUnsupportedHost &&
+			len(check.Hosts) > 0 && !HostRuns(check.Hosts, host):
+			elsewhere = true
+		default:
+			return false
+		}
+	}
+	return elsewhere
 }
 
 // ParseSpecVerificationRecord strictly parses one persisted record.
@@ -378,6 +421,13 @@ func CanonicalSpecVerificationRecord(input *SpecVerificationRecord) *SpecVerific
 		group.Requirements = append([]SpecRequirementVerdict(nil), group.Requirements...)
 		for j := range group.Requirements {
 			group.Requirements[j].Checks = append([]SpecCheckVerdict(nil), group.Requirements[j].Checks...)
+			for k := range group.Requirements[j].Checks {
+				check := &group.Requirements[j].Checks[k]
+				if len(check.Hosts) > 0 {
+					check.Hosts = append([]string(nil), check.Hosts...)
+					sort.Strings(check.Hosts)
+				}
+			}
 			sort.Slice(group.Requirements[j].Checks, func(a, b int) bool {
 				return group.Requirements[j].Checks[a].Check < group.Requirements[j].Checks[b].Check
 			})

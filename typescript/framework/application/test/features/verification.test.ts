@@ -117,4 +117,33 @@ describe('feature verification report protocol', () => {
     expect(signature).toContain('features.duplicate_observation|observations[3]');
     expect(validateFeatureVerificationReport(report).map(({ code, field }) => `${code}|${field}`)).toEqual(signature);
   });
+
+  it('pairs the unsupported-host status with the hosts that can run its check, as Go does', () => {
+    const report = read();
+    const elsewhere = report.observations.find(({ status }) => status === 'unsupported-host');
+    if (!elsewhere || elsewhere.status === undefined)
+      throw new Error('the golden must carry an unsupported-host observation');
+
+    const signature = (mutate: (observation: Record<string, unknown>) => void): string[] => {
+      const copy = read();
+      const index = copy.observations.findIndex(({ status }) => status === 'unsupported-host');
+      mutate(copy.observations[index] as unknown as Record<string, unknown>);
+      return validateFeatureVerificationReport(copy).map(
+        ({ code, field }) => `${code}|${field.replace(`observations[${index}]`, 'o')}`,
+      );
+    };
+    expect(signature((o) => delete o['hosts'])).toContain('features.invalid_observation|o.hosts');
+    expect(signature((o) => Object.assign(o, { hosts: [] }))).toContain('features.invalid_observation|o.hosts');
+    expect(signature((o) => Object.assign(o, { hosts: ['Linux'] }))).toContain(
+      'features.invalid_observation|o.hosts[0]',
+    );
+    expect(signature((o) => Object.assign(o, { hosts: ['linux', 'linux'] }))).toContain(
+      'features.invalid_observation|o.hosts[1]',
+    );
+    expect(signature((o) => Object.assign(o, { status: 'skipped' }))).toContain('features.invalid_observation|o.hosts');
+
+    // The canonical bytes sort the hosts, whatever order the producer wrote.
+    elsewhere.hosts = [...(elsewhere.hosts ?? [])].reverse();
+    expect(serializeFeatureVerificationReport(report)).toBe(readFileSync(EQUIVALENCE_FIXTURE, 'utf8'));
+  });
 });

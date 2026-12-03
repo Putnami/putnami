@@ -1,6 +1,10 @@
 # ADR 0002 — Executable requirement criteria live in the feature manifest
 
 - **Status**: accepted
+- **Amended**: 2026-12-03, §5 and §6: an acceptance observation may report
+  `unsupported-host` with the hosts that can run its check; it grants no
+  support, and only a collector that knows its own host may set the
+  requirement apart.
 - **Scope**: `go.putnami.dev/protocol/features` (`protocols/features`)
 
 ## Context
@@ -58,6 +62,12 @@ project, the current source binding and the authored criterion. The report is
 a declared task artifact with the reserved ID `putnami-feature-verification`,
 retained with the session; no generated evidence enters the source tree.
 
+The acceptance status `unsupported-host` says the check did not run because
+only the `hosts` the observation names, as GOOS or GOOS/GOARCH tokens, can run
+it. It always names them and no other observation does. It is added within
+protocol version 1: an older strict reader refuses a report that carries it,
+which resolves every check of that report missing, the fail-closed direction.
+
 ### 6. Evaluation is a pure join, not a second reducer
 
 `EvaluateRequirement` and `EvaluateSpecRequirements` read no filesystem and no
@@ -67,7 +77,10 @@ clock; the instant is a parameter. They classify checks as `satisfied`,
 An active contradiction always wins, one passing check never hides one that
 did not run, and a duplicated observation resolves `missing`. Only a
 collector that knows no producer in scope could report a check may reclassify
-`missing` as `unobserved`. `CheckEvaluation.EvidenceOutcome` maps results onto
+`missing` as `unobserved`. An `unsupported-host` check stays `missing` with
+its hosts; only a collector that knows the host it runs on may reclassify a
+requirement whose only gaps are such checks, none naming that host, as
+`unsupported-host` (`UnsupportedOnHost`). `CheckEvaluation.EvidenceOutcome` maps results onto
 the evidence vocabulary; the repository evidence resolver stays the only
 reducer over committed evidence, and nothing here derives a maturity stage.
 

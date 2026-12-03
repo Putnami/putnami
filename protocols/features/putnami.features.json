@@ -105,6 +105,22 @@
           }
         },
         {
+          "id": "unsupported-host-checks",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-go-binding-names-the-hosts-that-can-run-its-check",
+              "an-unsupported-host-observation-names-its-hosts",
+              "an-unsupported-host-check-is-missing-and-any-other-observation-beats-it",
+              "a-requirement-only-other-hosts-run-is-counted-apart-and-never-blocks"
+            ]
+          }
+        },
+        {
           "id": "findings-name-file-positions",
           "stage": "coded",
           "evidenceKinds": [

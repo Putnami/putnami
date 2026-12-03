@@ -171,10 +171,14 @@ func printSpecVerifyHuman(w io.Writer, report sdd.SpecVerifyReport) {
 			fmt.Fprintf(w, "    report %s · %s%s\n", reference.Path, reference.Digest, origin)
 		}
 	}
-	fmt.Fprintf(w, "  Requirements: %d textual · %d executable · %d verified · %d unmapped · %d unexecutable · %d missing · %d stale · %d contradicted · %d unobserved\n",
+	unsupportedHost := ""
+	if report.Counts.UnsupportedHost > 0 {
+		unsupportedHost = fmt.Sprintf(" · %d unsupported-host", report.Counts.UnsupportedHost)
+	}
+	fmt.Fprintf(w, "  Requirements: %d textual · %d executable · %d verified · %d unmapped · %d unexecutable · %d missing · %d stale · %d contradicted · %d unobserved%s\n",
 		report.Counts.SpecRequirements, report.Counts.Executable, report.Counts.Verified, report.Counts.Unmapped,
 		report.Counts.Unexecutable, report.Counts.Missing, report.Counts.Stale, report.Counts.Contradicted,
-		report.Counts.Unobserved)
+		report.Counts.Unobserved, unsupportedHost)
 	if len(report.Blocked) > 0 {
 		fmt.Fprintf(w, "  Blocked: %s\n", strings.Join(report.Blocked, ", "))
 	}

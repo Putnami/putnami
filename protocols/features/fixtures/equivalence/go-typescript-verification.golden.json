@@ -60,6 +60,20 @@
         "path": "logger_test.go",
         "symbol": "TestLoggerFlushVisitsEverySinkAndReturnsFirstError"
       }
+    },
+    {
+      "feature": "logging/structured-logging",
+      "requirement": "terminal-ownership",
+      "check": "background-flush-never-stops-on-the-terminal",
+      "status": "unsupported-host",
+      "hosts": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "provenance": {
+        "path": "terminal_other_test.go",
+        "symbol": "TestBackgroundFlushNeverStopsOnTheTerminal"
+      }
     }
   ]
 }

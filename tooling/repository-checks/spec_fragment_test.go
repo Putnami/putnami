@@ -20,6 +20,11 @@ const spectestSourceRepoPath = "protocols/features/spectest/spectest.go"
 // acceptance proof, the only kind these checks write, omits them.
 var spectestMeasurementMembers = []string{"environment", "measurement", "window"}
 
+// spectestStandInMembers are the members only a stand-in for a test other
+// hosts run writes (spectest.ProvenOnlyOn). These checks run on every host, so
+// they omit them.
+var spectestStandInMembers = []string{"hosts"}
+
 // TestSpecFragmentFollowsTheSpectestObservation holds the fragment proves
 // writes to the observation the features protocol declares: the same
 // collection directory variable and the same members, in the same order, so
@@ -33,7 +38,7 @@ func TestSpecFragmentFollowsTheSpectestObservation(t *testing.T) {
 	declared := spectestFragmentMembers(t, source)
 	var want []string
 	for _, member := range declared {
-		if !slices.Contains(spectestMeasurementMembers, member) {
+		if !slices.Contains(spectestMeasurementMembers, member) && !slices.Contains(spectestStandInMembers, member) {
 			want = append(want, member)
 		}
 	}
@@ -43,8 +48,8 @@ func TestSpecFragmentFollowsTheSpectestObservation(t *testing.T) {
 		got = append(got, strings.Split(fields.Field(index).Tag.Get("json"), ",")[0])
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("the spec fragment writes members %v; %s declares %v (measurement members %v aside)",
-			got, spectestSourceRepoPath, want, spectestMeasurementMembers)
+		t.Fatalf("the spec fragment writes members %v; %s declares %v (measurement members %v and stand-in members %v aside)",
+			got, spectestSourceRepoPath, want, spectestMeasurementMembers, spectestStandInMembers)
 	}
 
 	encoded, err := json.Marshal(specFragment{Feature: "f", Requirement: "r", Check: "c", Status: "passed", File: "x_test.go", Symbol: "TestX"})

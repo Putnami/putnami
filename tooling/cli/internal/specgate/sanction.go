@@ -80,6 +80,7 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 		counts.Stale += group.Counts.Stale
 		counts.Contradicted += group.Counts.Contradicted
 		counts.Unobserved += group.Counts.Unobserved
+		counts.UnsupportedHost += group.Counts.UnsupportedHost
 		totals[group.Project] = counts
 	}
 	projects := make([]string, 0, len(totals))
@@ -104,12 +105,14 @@ func Sanctions(record *features.SpecVerificationRecord) map[string]Sanction {
 		// them), so they are not counted among the blockers. They are still
 		// stated, because the project is failing anyway and the reader needs the
 		// whole picture.
-		unresolved := counts.SpecRequirements - counts.Verified - counts.Unobserved
+		// Requirements set apart as unsupported-host are subtracted the same
+		// way: the run's host cannot execute their checks.
+		unresolved := counts.SpecRequirements - counts.Verified - counts.Unobserved - counts.UnsupportedHost
 		sanctions[project] = Sanction{Code: features.ErrorCodeUnresolvedRequirement, Message: fmt.Sprintf(
 			"spec verification: %d of %d textual requirement(s) unresolved under enforce (unmapped %d, unexecutable %d, missing %d%s, stale %d, contradicted %d)%s%s; run `putnami specs verify` for the audit report (docs: https://putnami.dev/docs/labs/spec-driven-development/validation-jobs)",
 			unresolved, counts.SpecRequirements, counts.Unmapped, counts.Unexecutable,
 			counts.Missing-duplicated[project], duplicatedCount(duplicated[project]), counts.Stale, counts.Contradicted,
-			findingsClause(findings[project]), unobservedClause(counts.Unobserved))}
+			findingsClause(findings[project]), unobservedClause(counts.Unobserved)+unsupportedHostClause(counts.UnsupportedHost))}
 	}
 	return sanctions
 }
@@ -216,7 +219,8 @@ func WarningMessages(record *features.SpecVerificationRecord) map[string][]strin
 			// A blocked group's repeated findings are in its sanction already.
 			repeated := (finding.Code == features.ErrorCodeDuplicateObservation || finding.Severity == diag.Error) &&
 				!group.Blocked
-			if finding.Code != features.WarningCodeUnobservedRequirement && !repeated {
+			if finding.Code != features.WarningCodeUnobservedRequirement &&
+				finding.Code != features.WarningCodeUnsupportedHostRequirement && !repeated {
 				continue
 			}
 			messages[group.Project] = append(messages[group.Project], finding.Message)

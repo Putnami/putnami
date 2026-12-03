@@ -24,7 +24,9 @@ const SEGMENT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEMANTIC_CODE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-const STATUSES = new Set(['passed', 'failed', 'skipped']);
+const STATUSES = new Set(['passed', 'failed', 'skipped', 'unsupported-host']);
+const HOST = /^[a-z0-9]{1,32}(?:\/[a-z0-9]{1,32})?$/;
+const OBSERVATION_HOSTS_MAX = 16;
 const AGGREGATIONS = new Set(['value', 'count', 'sum', 'avg', 'min', 'max', 'p50', 'p95', 'p99', 'ratio']);
 const CHECK_ID_MAX_LENGTH = 128;
 const SEMANTIC_CODE_MAX_LENGTH = 128;
@@ -42,6 +44,7 @@ const OBSERVATION_KEYS = new Set([
   'measurement',
   'window',
   'environment',
+  'hosts',
   'provenance',
 ]);
 const MEASUREMENT_KEYS = new Set(['name', 'aggregation', 'value', 'unit']);
@@ -235,9 +238,57 @@ function validateObservation(
         finding('features.invalid_observation', field, 'an acceptance observation must omit window and environment'),
       );
     }
+    validateHosts(field, observation, diagnostics);
     return;
   }
+  if ((observation as { hosts?: unknown }).hosts !== undefined) {
+    diagnostics.push(
+      finding('features.invalid_observation', `${field}.hosts`, 'only an unsupported-host observation names hosts'),
+    );
+  }
   validateMeasured(field, observation, diagnostics);
+}
+
+/**
+ * The unsupported-host status always names the hosts that can run its check,
+ * and no other status names hosts, as Go's validateObservationHosts holds.
+ */
+function validateHosts(
+  field: string,
+  observation: FeatureVerificationObservation,
+  diagnostics: FeatureDiagnostic[],
+): void {
+  const hosts: unknown = (observation as { hosts?: unknown }).hosts;
+  if (observation.status !== 'unsupported-host') {
+    if (hosts !== undefined) {
+      diagnostics.push(
+        finding('features.invalid_observation', `${field}.hosts`, 'only an unsupported-host observation names hosts'),
+      );
+    }
+    return;
+  }
+  if (!Array.isArray(hosts) || hosts.length === 0 || hosts.length > OBSERVATION_HOSTS_MAX) {
+    diagnostics.push(
+      finding(
+        'features.invalid_observation',
+        `${field}.hosts`,
+        `an unsupported-host observation names 1 to ${OBSERVATION_HOSTS_MAX} hosts that can run its check`,
+      ),
+    );
+    return;
+  }
+  const seen = new Set<string>();
+  hosts.forEach((host, index) => {
+    const hostField = `${field}.hosts[${index}]`;
+    if (typeof host !== 'string' || !HOST.test(host)) {
+      diagnostics.push(finding('features.invalid_observation', hostField, 'host is not a GOOS or GOOS/GOARCH token'));
+    } else if (seen.has(host)) {
+      diagnostics.push(finding('features.invalid_observation', hostField, 'host is named more than once'));
+    }
+    if (typeof host === 'string') {
+      seen.add(host);
+    }
+  });
 }
 
 /** Validate one run-scoped feature verification report. */
@@ -326,6 +377,7 @@ function observationOut(observation: FeatureVerificationObservation): Record<str
       : undefined,
     window: observation.window ? { start: observation.window.start, end: observation.window.end } : undefined,
     environment: observation.environment || undefined,
+    hosts: observation.hosts ? [...observation.hosts].sort(cmp) : undefined,
     provenance: {
       path: observation.provenance.path,
       symbol: observation.provenance.symbol || undefined,
