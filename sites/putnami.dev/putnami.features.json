@@ -379,6 +379,57 @@
           }
         }
       ]
+    },
+    {
+      "id": "putnami-dev/public-canary-staging",
+      "type": "feature",
+      "name": "Public canary staging",
+      "outcome": "The team opens the current canary home and default-locale documentation at staging.putnami.dev without changing the production site or the latest channel",
+      "owner": "putnami.dev",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "canary-is-isolated-from-production",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["staging-follows-canary-alone", "production-follows-latest-unchanged"]
+          }
+        },
+        {
+          "id": "staging-has-its-own-public-host",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "staging-domain-is-dedicated",
+              "staging-composes-production-site",
+              "staging-host-has-a-valid-certificate",
+              "staging-url-serves-the-selected-canary-revision"
+            ]
+          }
+        },
+        {
+          "id": "staging-does-not-collect-audience-data",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["staging-has-no-analytics-requirement"]
+          }
+        },
+        {
+          "id": "staging-is-not-indexed",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["robots-disallows-every-crawler", "staging-pages-send-x-robots-tag-noindex"]
+          }
+        }
+      ]
     }
   ]
 }
