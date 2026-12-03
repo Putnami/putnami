@@ -560,6 +560,7 @@ func ciExplanationLines(explanation *ciproto.Explanation) []string {
 		lines = append(lines, "  Impact baseline: "+describeCIPublishBaseline(explanation.Baseline))
 	}
 	lines = append(lines, describeCIDomains(explanation.Domains)...)
+	lines = append(lines, describeCIVariants(explanation.Publish, explanation.Variants)...)
 	return append(lines, "  Remote decisions unresolved: "+strings.Join(explanation.Unresolved, "; "))
 }
 
@@ -579,6 +580,20 @@ func describeCIDomains(domains map[string][]ciproto.WorkloadDomains) []string {
 				hosts = strings.Join(rule.Domains, ", ")
 			}
 			lines = append(lines, fmt.Sprintf("  Domains: %s workloads[%d] (%s) -> %s", name, rule.Rule, strings.Join(rule.Select, ", "), hosts))
+		}
+	}
+	return lines
+}
+
+// describeCIVariants states, per published channel in publish order, the
+// variant instances it makes. An instance claims none of the environment's
+// domains: the provider routes it beside the main channel.
+func describeCIVariants(channels []string, variants map[string][]ciproto.VariantInstance) []string {
+	var lines []string
+	for _, channel := range channels {
+		for _, instance := range variants[channel] {
+			lines = append(lines, fmt.Sprintf("  Variant instance: %s in %s via variants.%s (%s), access %s, no custom domain (routing unresolved)",
+				instance.Instance, instance.Environment, instance.Variant, instance.Channel, instance.Access))
 		}
 	}
 	return lines

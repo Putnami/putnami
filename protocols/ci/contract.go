@@ -8,6 +8,7 @@ import (
 	"io"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -371,12 +372,19 @@ type Environment struct {
 	// Channel is the channel this environment follows. Without one, the
 	// environment only reacts to the command a person or an agent types.
 	Channel string `json:"channel,omitempty"`
+	// Access says who reaches the environment's hosts: `public`, the default
+	// when empty, or `members`, the members of the workspace only. It covers
+	// the hosts of the environment's variant instances too. The provider
+	// enforces it.
+	Access string `json:"access,omitempty"`
 	// Constraints gates the synchronization; `approval: manual` is the one
 	// every implementation supports.
 	Constraints map[string]any `json:"constraints,omitempty"`
 	// Rollout is how the synchronization advances.
 	Rollout *Rollout `json:"rollout,omitempty"`
-	// Variants declares parallel channels routed beside the main one.
+	// Variants declares parallel channels routed beside the main one; a
+	// variant whose channel is a pattern makes one instance per matching
+	// channel.
 	Variants map[string]Variant `json:"variants,omitempty"`
 	// Workloads lists ordered selection rules, first match; a workload no
 	// rule selects is not part of the environment.
@@ -395,12 +403,58 @@ type Rollout struct {
 	AbortOn string `json:"abortOn,omitempty"`
 }
 
+// Environment access levels.
+const (
+	// AccessPublic lets anyone reach the environment's hosts. It is the
+	// default of an environment that declares no access.
+	AccessPublic = "public"
+	// AccessMembers lets only the members of the workspace reach them.
+	AccessMembers = "members"
+)
+
+// EffectiveAccess returns the environment's access, `public` when it declares
+// none.
+func (e Environment) EffectiveAccess() string {
+	if e.Access == "" {
+		return AccessPublic
+	}
+	return e.Access
+}
+
+// VariantChannelWildcard ends a variant channel pattern, as in `pr-*`.
+const VariantChannelWildcard = "*"
+
 // Variant is a channel routed beside the environment's main channel.
 type Variant struct {
-	// Channel is the channel the variant follows.
+	// Channel is the channel the variant follows: a portable channel name, or
+	// a non-empty prefix followed by one trailing `*`, as in `pr-*`. With a
+	// pattern, each channel that matches is one variant instance, named by its
+	// channel, and the instance goes away when its channel is deleted, as a
+	// `retain: while-open` channel is when its pull request closes. A variant
+	// instance claims no custom domain: neither those the environment's
+	// workload rules set nor those of the artifact. A variant never matches a
+	// channel its environment, a workload rule or another variant follows.
 	Channel string `json:"channel"`
-	// Routing is the implementation-owned routing description.
+	// Routing is the implementation-owned routing description. A provider may
+	// route a variant instance by host, as in `{"by": "host"}`.
 	Routing map[string]any `json:"routing"`
+}
+
+// IsPattern reports whether the variant's channel ends with the wildcard and
+// so names one instance per matching channel.
+func (v Variant) IsPattern() bool {
+	return strings.HasSuffix(v.Channel, VariantChannelWildcard)
+}
+
+// Matches reports whether a concrete channel is one of the variant's
+// instances: the channel itself, or, for a pattern, any channel that extends
+// its prefix by at least one character.
+func (v Variant) Matches(channel string) bool {
+	if !v.IsPattern() {
+		return v.Channel != "" && v.Channel == channel
+	}
+	prefix := strings.TrimSuffix(v.Channel, VariantChannelWildcard)
+	return len(channel) > len(prefix) && strings.HasPrefix(channel, prefix)
 }
 
 // WorkloadRule selects workloads and overrides what the environment declares.

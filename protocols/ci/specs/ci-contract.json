@@ -86,6 +86,22 @@
       ]
     },
     {
+      "id": "variants-route-pull-request-channels",
+      "text": [
+        "A variant channel is a portable name or a prefix with one trailing *, as pr-*; each matching channel is one instance named by it.",
+        "Another *, a bare *, a non-portable prefix, and a variant that can match another variant's, the main or a workload rule's channel of its environment are refused.",
+        "An instance claims no custom domain, set by a rule or the artifact; a provider may route it by host.",
+        "Explain lists the instances each advanced channel creates."
+      ]
+    },
+    {
+      "id": "environments-declare-who-reaches-them",
+      "text": [
+        "An environment's access is public, the default, or members; any other value is refused.",
+        "With members, only the members of the workspace reach the environment's hosts, its variant instances included, and the provider enforces it."
+      ]
+    },
+    {
       "id": "retain-declares-a-channel-lifetime",
       "text": [
         "retain is authored intent: it survives canonicalization and changes the digest.",

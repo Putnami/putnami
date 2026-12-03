@@ -427,6 +427,10 @@
           "$ref": "#/$defs/channel",
           "description": "Channel this environment follows. Without one, it only reacts to a typed command."
         },
+        "access": {
+          "enum": ["public", "members"],
+          "description": "Who reaches the environment's hosts, its variant instances included: public, the default, or members, the members of the workspace only. The provider enforces it."
+        },
         "constraints": {
           "$ref": "#/$defs/constraints"
         },
@@ -444,12 +448,15 @@
             ],
             "properties": {
               "channel": {
-                "$ref": "#/$defs/channel",
-                "description": "Channel the variant follows."
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$|^[a-z0-9][a-z0-9._-]{0,62}\\*$",
+                "description": "Channel the variant follows: a portable channel name, or a prefix followed by one trailing * (as pr-*) whose every matching channel is one variant instance named by its channel. An instance claims no custom domain, neither one a workload rule sets nor one inherited from the artifact."
               },
               "routing": {
                 "type": "object",
-                "description": "Implementation-owned routing description."
+                "description": "Implementation-owned routing description. A provider may route a variant instance by host."
               }
             }
           },

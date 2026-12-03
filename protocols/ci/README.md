@@ -107,6 +107,42 @@ A version 3 document declares CI intent and optional review guidance:
   }
 }
 ```
+
+  An environment's `access` says who reaches its hosts: `public`, the default,
+  or `members`, the members of the workspace only, its variant instances
+  included. The provider enforces it; any other value is refused with
+  `ci.invalid_access`. Its `variants` route other channels beside the main
+  one. A variant's `channel` is a portable channel name or a prefix followed by
+  one trailing `*`, as in `pr-*`: each channel that matches is one variant
+  instance, named by its channel, and the instance goes away when its channel
+  is deleted, as a `retain: while-open` channel is when its pull request
+  closes. A bare `*`, a `*` anywhere else, a prefix outside the portable
+  alphabet, and a variant that can match a channel another variant, the main
+  channel or a workload rule of its environment follows are refused
+  (`ci.invalid_channel`, `ci.variant_overlap`). `routing` stays
+  provider-owned; a provider may route a variant instance by host, as in
+  `{"by": "host"}`. A variant instance claims no custom domain, neither those
+  the environment's workload rules set nor those of the artifact: those hosts
+  stay with the main channel, and the one-owner rule counts no variant.
+  `public` is the default access, so an explicit `"access": "public"` has the
+  canonical form and digest of an absent one. The overlap rule is new: a
+  version 3 document that was valid before it, with a variant on its
+  environment's channel or a workload rule's channel, or with two variants on
+  one channel, is now refused with `ci.variant_overlap`; give the variant a
+  channel of its own. The main channel below
+  serves all of its traffic, and each pull request gets its own instance
+  beside it:
+
+```json
+"dev": {
+  "channel": "canary",
+  "access": "members",
+  "variants": {
+    "pull-requests": { "channel": "pr-*", "routing": { "by": "host" } }
+  },
+  "workloads": [{ "select": ["sites/putnami.dev"], "domains": [] }]
+}
+```
 - `review` is an optional closed profile with `enabled`, `fallbackEngine`
   (`codex` or `claude-code`), one to six distinct `focus` areas
   (`correctness`, `security`, `architecture`, `performance`,
@@ -143,7 +179,9 @@ workflow.
 The package owns the JSON Schema, strict parser, field-addressable diagnostics,
 normalization and SHA-256 digest, slash-aware glob matcher, command-reference
 validation, and safe local explanation. The explanation lists, for each
-environment a published channel reaches, the workload rules that set domains.
+environment a published channel reaches, the workload rules that set domains,
+and, for each published channel, the variant instances it makes, with their
+environment, variant and access.
 
 Parsing rejects documents over 256 KiB, duplicate object keys, unknown fields,
 unsupported versions, invalid globs, duplicate triggers, rules that select no
@@ -158,7 +196,10 @@ a `baseline` that is not a portable channel name, that carries `{number}`, that
 names a channel the same rule advances, or that sits on a rule publishing no
 channel, an invalid namespace, an
 unrecognized selector, a domain that is not a lowercase DNS host name or that
-one rule repeats, a host that two workload rules set, and out-of-bound collections
+one rule repeats, a host that two workload rules set, an `access` other than
+`public` or `members`, a variant channel with a `*` other than one trailing
+after a non-empty prefix, a variant that overlaps another channel of its
+environment, and out-of-bound collections
 (32 commands, 128 rules, 64 environments, 64 workloads per environment, 32
 domains per workload rule). Canonicalization preserves order
 where it is semantic — commands, flags, rules, members, workloads, rollout

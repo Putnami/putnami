@@ -363,4 +363,13 @@ func TestCIExplainDescriptions(t *testing.T) {
 	if !slices.Equal(domains, want) {
 		t.Fatalf("describeCIDomains = %q, want %q", domains, want)
 	}
+	variants := describeCIVariants([]string{"pr-7", "canary"}, map[string][]ciproto.VariantInstance{
+		"pr-7": {{Environment: "dev", Variant: "pull-requests", Channel: "pr-*", Instance: "pr-7", Access: "members"}},
+	})
+	want = []string{
+		"  Variant instance: pr-7 in dev via variants.pull-requests (pr-*), access members, no custom domain (routing unresolved)",
+	}
+	if !slices.Equal(variants, want) {
+		t.Fatalf("describeCIVariants = %q, want %q", variants, want)
+	}
 }

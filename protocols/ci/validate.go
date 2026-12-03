@@ -469,16 +469,10 @@ func describeSelection(selection string) string {
 
 func validateEnvironment(add func(diag.Diagnostic), field string, environment Environment) {
 	validateEnvChannel(add, field+".channel", environment.Channel)
+	validateAccess(add, field+".access", environment.Access)
 	validateConstraints(add, field+".constraints", environment.Constraints)
 	validateRollout(add, field+".rollout", environment.Rollout)
-	for _, name := range sortedMapKeys(environment.Variants) {
-		variant := environment.Variants[name]
-		if variant.Channel == "" {
-			add(diag.Errorf("ci.required", field+".variants."+name+".channel", "field is required"))
-		} else {
-			validateEnvChannel(add, field+".variants."+name+".channel", variant.Channel)
-		}
-	}
+	validateVariants(add, field+".variants", environment)
 	if len(environment.Workloads) > MaxWorkloads {
 		add(diag.Errorf("ci.too_many_entries", field+".workloads",
 			"has %d entries; maximum is %d", len(environment.Workloads), MaxWorkloads))
@@ -493,6 +487,93 @@ func validateEnvironment(add func(diag.Diagnostic), field string, environment En
 			validateDomains(add, workloadField+".domains", domains)
 		}
 	}
+}
+
+func validateAccess(add func(diag.Diagnostic), field, access string) {
+	if access == "" || access == AccessPublic || access == AccessMembers {
+		return
+	}
+	add(diag.Errorf("ci.invalid_access", field, "must be %q, the default, or %q", AccessPublic, AccessMembers))
+}
+
+// validateVariants checks each variant's channel, then refuses a variant that
+// can match a channel another variant, the main channel or a workload rule of
+// the same environment follows: that channel would be followed twice, once
+// with the environment's domains and once as an instance that claims none.
+func validateVariants(add func(diag.Diagnostic), field string, environment Environment) {
+	variants := environment.Variants
+	names := sortedMapKeys(variants)
+	valid := make([]string, 0, len(names))
+	for _, name := range names {
+		channelField := field + "." + name + ".channel"
+		channel := variants[name].Channel
+		switch {
+		case channel == "":
+			add(diag.Errorf("ci.required", channelField, "field is required"))
+		case !validVariantChannel(channel):
+			add(diag.Errorf("ci.invalid_channel", channelField,
+				"must match the portable channel alphabet %s, or be a non-empty prefix in that alphabet followed by one trailing %s, as in \"pr-%s\"",
+				channelPattern, VariantChannelWildcard, VariantChannelWildcard))
+		default:
+			valid = append(valid, name)
+		}
+	}
+	for _, name := range valid {
+		variant := variants[name]
+		if variant.Matches(environment.Channel) {
+			add(diag.Errorf("ci.variant_overlap", field+"."+name+".channel",
+				"channel %q matches the environment's main channel %q; a variant routes another channel beside it",
+				variant.Channel, environment.Channel))
+		}
+		for index, workload := range environment.Workloads {
+			if variant.Matches(workload.Channel) {
+				add(diag.Errorf("ci.variant_overlap", field+"."+name+".channel",
+					"channel %q matches channel %q of workloads[%d]; a variant routes another channel beside it",
+					variant.Channel, workload.Channel, index))
+			}
+		}
+	}
+	for left := 0; left < len(valid); left++ {
+		for right := left + 1; right < len(valid); right++ {
+			first, second := variants[valid[left]], variants[valid[right]]
+			if variantsOverlap(first, second) {
+				add(diag.Errorf("ci.variant_overlap", field+"."+valid[right]+".channel",
+					"channel %q can match the same channel as variant %q (%q); one channel is one variant instance",
+					second.Channel, valid[left], first.Channel))
+			}
+		}
+	}
+}
+
+// validVariantChannel accepts a portable channel name, or a non-empty prefix
+// followed by one trailing wildcard whose instances are portable channels.
+func validVariantChannel(channel string) bool {
+	prefix, pattern := strings.CutSuffix(channel, VariantChannelWildcard)
+	if !pattern {
+		return channelPattern.MatchString(channel)
+	}
+	if prefix == "" || strings.Contains(prefix, VariantChannelWildcard) {
+		return false
+	}
+	// The shortest instance adds one character to the prefix.
+	return channelPattern.MatchString(prefix + "0")
+}
+
+// variantsOverlap reports whether some channel is an instance of both
+// variants: two equal names, a name the other's pattern matches, or two
+// patterns one of whose prefixes extends the other.
+func variantsOverlap(first, second Variant) bool {
+	switch {
+	case !first.IsPattern() && !second.IsPattern():
+		return first.Channel == second.Channel
+	case !first.IsPattern():
+		return second.Matches(first.Channel)
+	case !second.IsPattern():
+		return first.Matches(second.Channel)
+	}
+	left := strings.TrimSuffix(first.Channel, VariantChannelWildcard)
+	right := strings.TrimSuffix(second.Channel, VariantChannelWildcard)
+	return strings.HasPrefix(left, right) || strings.HasPrefix(right, left)
 }
 
 func validateEnvChannel(add func(diag.Diagnostic), field, channel string) {

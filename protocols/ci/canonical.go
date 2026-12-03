@@ -131,6 +131,11 @@ func normalizeEnvironment(environment Environment) Environment {
 		Constraints: environment.Constraints,
 		Rollout:     copyRollout(environment.Rollout),
 	}
+	// `public` is the default access: dropping it gives the explicit and the
+	// absent spelling one canonical form and one digest.
+	if environment.Access != AccessPublic {
+		out.Access = environment.Access
+	}
 	if len(environment.Variants) > 0 {
 		out.Variants = make(map[string]Variant, len(environment.Variants))
 		for name, variant := range environment.Variants {

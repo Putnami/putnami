@@ -60,6 +60,13 @@ type Explanation struct {
 	// environment whose rules set none is absent: its workloads keep the
 	// domains of their artifacts.
 	Domains map[string][]WorkloadDomains `json:"domains,omitempty"`
+	// Variants maps every published channel to the variant instances it
+	// makes: one per environment whose variant follows that channel, by name
+	// or through a pattern such as `pr-*`, sorted by environment then
+	// variant. A variant instance claims no custom domain, neither one in
+	// Domains nor one inherited from the artifact: the provider routes it
+	// beside the environment's main channel, possibly by host.
+	Variants map[string][]VariantInstance `json:"variants,omitempty"`
 	// Unresolved names decisions that only trusted Cloud planes can make.
 	Unresolved []string `json:"unresolved"`
 }
@@ -73,6 +80,21 @@ type WorkloadDomains struct {
 	Select Selectors `json:"select"`
 	// Domains replaces the artifact's domains; empty means no custom domain.
 	Domains []string `json:"domains"`
+}
+
+// VariantInstance is one variant instance a published channel makes, as
+// Explain reports it.
+type VariantInstance struct {
+	// Environment names the environment that declares the variant.
+	Environment string `json:"environment"`
+	// Variant names the variant in that environment.
+	Variant string `json:"variant"`
+	// Channel is the variant's authored channel, a name or a pattern.
+	Channel string `json:"channel"`
+	// Instance names the instance: the published channel itself.
+	Instance string `json:"instance"`
+	// Access is the environment's access, `public` when it declares none.
+	Access string `json:"access"`
 }
 
 // Explain evaluates the ordered rules against local Source facts. The commands
@@ -119,6 +141,7 @@ func Explain(document Document, input ExplainInput) (Explanation, error) {
 	}
 	report.Environments = environmentsFollowing(document, report.Publish)
 	report.Domains = environmentDomains(document, report.Environments)
+	report.Variants = variantInstances(document, report.Publish)
 	return report, nil
 }
 
@@ -259,6 +282,80 @@ func environmentDomains(document Document, followers map[string][]string) map[st
 		return nil
 	}
 	return domains
+}
+
+// variantInstances maps every published channel to the variant instances it
+// makes in the document's environments.
+func variantInstances(document Document, channels []string) map[string][]VariantInstance {
+	if len(channels) == 0 || len(document.Envs) == 0 {
+		return nil
+	}
+	instances := map[string][]VariantInstance{}
+	for _, channel := range channels {
+		for _, name := range sortedMapKeys(document.Envs) {
+			environment := document.Envs[name]
+			for _, variantName := range sortedMapKeys(environment.Variants) {
+				variant := environment.Variants[variantName]
+				if !variantReaches(variant, channel) {
+					continue
+				}
+				instances[channel] = append(instances[channel], VariantInstance{
+					Environment: name, Variant: variantName, Channel: variant.Channel,
+					Instance: channel, Access: environment.EffectiveAccess(),
+				})
+			}
+		}
+	}
+	if len(instances) == 0 {
+		return nil
+	}
+	return instances
+}
+
+// variantReaches reports whether a published channel is one of the variant's
+// instances. A channel that still carries the pull-request placeholder, when
+// Explain runs without a number, stands for every pull request's channel: a
+// named variant never matches it, and a pattern matches it when some pull
+// request number makes a channel the pattern matches.
+func variantReaches(variant Variant, channel string) bool {
+	before, after, templated := strings.Cut(channel, PullRequestNumberPlaceholder)
+	if !templated {
+		return variant.Matches(channel)
+	}
+	if !variant.IsPattern() {
+		return false
+	}
+	prefix := strings.TrimSuffix(variant.Channel, VariantChannelWildcard)
+	if len(prefix) <= len(before) {
+		return strings.HasPrefix(before, prefix)
+	}
+	rest, ok := strings.CutPrefix(prefix, before)
+	if !ok {
+		return false
+	}
+	digits := 0
+	for digits < len(rest) && rest[digits] >= '0' && rest[digits] <= '9' {
+		digits++
+	}
+	// The number has at least one digit and no leading zero, and it is some
+	// non-empty start of the prefix's leading digits: the rest of the prefix
+	// must then start what follows the placeholder.
+	if digits == 0 || rest[0] == '0' {
+		return false
+	}
+	tail := rest[digits:]
+	for length := 1; length <= digits; length++ {
+		remainder := rest[length:]
+		if length == digits && tail == "" {
+			// The number may carry more digits, so the channel extends the
+			// prefix whatever follows it.
+			return true
+		}
+		if len(after) > len(remainder) && strings.HasPrefix(after, remainder) {
+			return true
+		}
+	}
+	return false
 }
 
 func environmentFollows(environment Environment, channel string) bool {

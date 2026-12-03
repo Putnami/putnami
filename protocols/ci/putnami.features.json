@@ -140,6 +140,34 @@
           }
         },
         {
+          "id": "variants-route-pull-request-channels",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "variant-channel-patterns-are-validated",
+              "variant-instances-claim-no-domains",
+              "explain-lists-variant-instances"
+            ]
+          }
+        },
+        {
+          "id": "environments-declare-who-reaches-them",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "environment-access-is-validated"
+            ]
+          }
+        },
+        {
           "id": "retain-declares-a-channel-lifetime",
           "stage": "coded",
           "evidenceKinds": [
