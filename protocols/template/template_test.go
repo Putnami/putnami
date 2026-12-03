@@ -44,7 +44,8 @@ func TestLoadManifest_Valid(t *testing.T) {
 		"name": "@putnami/go-library",
 		"version": "1.0.0",
 		"description": "Go library template",
-		"extension": "@putnami/go"
+		"extension": "@putnami/go",
+		"task": "web-app"
 	}`
 	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
@@ -62,6 +63,9 @@ func TestLoadManifest_Valid(t *testing.T) {
 	}
 	if m.Extension != "@putnami/go" {
 		t.Errorf("Extension = %q", m.Extension)
+	}
+	if m.Task != "web-app" {
+		t.Errorf("Task = %q", m.Task)
 	}
 }
 

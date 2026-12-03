@@ -5,7 +5,7 @@ description: Add a server-rendered page to a Putnami web app, with the loader th
 
 # Add a page with its loader
 
-The code is in `node_modules/@putnami/web/doc/build-a-web-app.md`, the
+The code is in `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md`, the
 sections named below; read them, then:
 
 1. Create the route folder under `src/app/`: `items/` answers `/items`,
@@ -23,8 +23,8 @@ sections named below; read them, then:
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md#load-the-rows`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#render-the-table-and-the-form`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#show-one-row`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#answer-an-unknown-path`
-- `node_modules/@putnami/web/doc/file-based-routing.md`, `doc/data-loading.md`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#load-the-rows`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#render-the-table-and-the-form`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#show-one-row`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#answer-an-unknown-path`
+- `<project-dir>/node_modules/@putnami/web/doc/file-based-routing.md`, `doc/data-loading.md`

@@ -5,7 +5,7 @@ description: Write a test of a Putnami TypeScript app that runs it against an is
 
 # Write a test with a database
 
-The code is in `node_modules/@putnami/web/doc/build-a-web-app.md`, the
+The code is in `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md`, the
 section named below; read it, then:
 
 1. In `beforeAll`, call `provision()` of `@putnami/database`, then
@@ -19,10 +19,12 @@ section named below; read it, then:
    and type-checks, which `bun test` does not. It needs
    `infra/requirements.json`, which `putnami build` writes. To use a server you
    already run, set `PUTNAMI_TEST_PG_URL` to its URL: `putnami test` never
-   reads `DATABASE_URL`.
+   reads `DATABASE_URL`. Each suite runs on its own migrated database or
+   schema: a cached result stays valid after a change to the rows or tables
+   of the app's database.
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md#test`
-- `node_modules/@putnami/database/doc/test-database.md`
-- `node_modules/@putnami/application/doc/testing.md`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#test`
+- `<project-dir>/node_modules/@putnami/database/doc/test-database.md`
+- `<project-dir>/node_modules/@putnami/application/doc/testing.md`

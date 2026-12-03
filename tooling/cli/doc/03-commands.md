@@ -522,8 +522,10 @@ it from the workspace root and found on disk: the layout, the project directory
 with its files and the entries of each of its folders, then the root guidance
 and workspace files; the commands to run next; and an index of what to read
 before you code. The index names first `putnami context pack --task <name>
---project <p>` for each task the project's `@putnami` packages ship a
-`doc/build-a-<name>.md` page for, then each skill installed under
+--project <p>` for the task the project's template declares in its `task`,
+such as `web-app` for `typescript-web` and `typescript-web-database`, or, when
+it declares none its packages ship, for each task the project's `@putnami`
+packages ship a `doc/build-a-<name>.md` page for, then each skill installed under
 `.agents/skills` with its description, then the `AI.md` of each `@putnami`
 package the project depends on, resolved as `context pack` resolves it. When
 none of them is installed, it names `putnami install` instead.

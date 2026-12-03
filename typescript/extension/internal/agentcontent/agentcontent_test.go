@@ -80,5 +80,10 @@ func TestAppSkillsNameTheirTaskAndFitTheirBound(t *testing.T) {
 		if !strings.Contains(body, "## Reference") || !strings.Contains(body, "node_modules/@putnami/") {
 			t.Errorf("skill %s body names no reference under node_modules/@putnami/", name)
 		}
+		// The skills sit at the workspace root, and node_modules under the
+		// project: each package page is named from the project.
+		if strings.Contains(strings.ReplaceAll(body, "<project-dir>/node_modules/", ""), "node_modules/") {
+			t.Errorf("skill %s names a package page not from the project, <project-dir>/node_modules/", name)
+		}
 	}
 }

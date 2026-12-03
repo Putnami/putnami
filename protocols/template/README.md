@@ -25,6 +25,7 @@ metadata:
 | `description` | **yes** | Human-readable purpose |
 | `version` | no | Template version (semver); stamped at package time when absent |
 | `extension` | no | The extension activated for projects created from this template |
+| `task` | no | The task its project starts from, which the brief of `putnami init` names alone |
 | `testVariables` | no | Render-variable overrides used when testing the template |
 
 The strict pipeline mirrors the other protocol packages, minus the normalize

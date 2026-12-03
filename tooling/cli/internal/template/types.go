@@ -16,6 +16,7 @@ type TemplateDescription struct {
 	Version     string
 	Description string
 	Extension   string
+	Task        string // the task its project starts from, or ""
 	Path        string // absolute filesystem path
 	RelPath     string // workspace-relative path
 }

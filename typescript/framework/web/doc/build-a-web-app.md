@@ -1,25 +1,25 @@
 # Build a web app with a table and forms
 
 You will build a server-rendered reading list on a Postgres table: a list with
-its form, a page per row with two actions, a health check and the tests, each
-step a file to write whole.
+its form, a page per row with two actions, a health check and the tests.
 
 ## Create the app
 
 ```bash
-putnami init webapp
-putnami deps add @putnami/database --projects webapp
+putnami init webapp --template typescript-web-database
 putnami serve webapp
 ```
 
-The `typescript-web` template creates `webapp/`; its README says how to remove
-the example pages of `src/app/(examples)/`. Paths below are under `webapp/`.
+It creates `webapp/` with an `items` table, its page, loader, action and
+test; the steps below replace each file whole, and `src/db/books.ts` replaces
+`src/db/items.ts`. Paths are under `webapp/`. From `typescript-web`, remove
+the examples as its README says, then `putnami deps add @putnami/database`.
 
 ## Compose the application
 
 Replace `src/main.ts`. `sql({ autoApply: true })` applies the migrations
 before the app listens; `provideRepository()` lets a loader or an action
-inject the table's repository; `api()` serves `src/api/`, `react()` `src/app/`.
+inject the repository; `api()` serves `src/api/`, `react()` `src/app/`.
 
 ```ts
 // src/main.ts
@@ -43,9 +43,8 @@ export const app = () =>
 
 Create `src/db/books.ts`. `Uuid`, `Int`, `Email` and `DateIso` (a
 `TIMESTAMPTZ` read as an ISO string) come from `@putnami/database`; `String`,
-`Number` and `Boolean` are the JavaScript globals. The migration owns the
-table and its defaults: leave `read` and `createdAt` out of `save()` and the
-database fills them.
+`Number` and `Boolean` are globals. The migration owns the defaults: leave
+`read` and `createdAt` out of `save()`.
 
 ```ts
 // src/db/books.ts
@@ -86,12 +85,14 @@ export const booksMigrations = {
 };
 ```
 
-A migration runs once, in name order: add one to change the
-table, never edit an applied one.
+A migration runs once, in name order: add one to change the table, never
+edit an applied one. The `migration` schema records each one applied: a table
+dropped alone is not created again. To start over, drop the tables and that
+schema, `DROP SCHEMA migration CASCADE`.
 
 ## Configure the port and the pool
 
-Create `conf/.env.yaml`, the defaults; `PORT` wins over `putnami.port`.
+Replace `conf/.env.yaml`, the defaults; `PORT` wins over `putnami.port`.
 
 ```yaml
 # conf/.env.yaml
@@ -102,16 +103,15 @@ database:
     poolSize: 10
 ```
 
-The connection is `DATABASE_URL`, or `database.default.url` in
-`conf/.env.local.yaml`, which Git ignores; add `?sslmode=disable` for a remote
-server without TLS. Once the build wrote `infra/requirements.json` (see
-[Test](#test)), `putnami serve webapp` gives the app a database.
+Once `putnami build` wrote `infra/requirements.json`, `putnami serve` gives
+the app a database; outside it, the connection
+is `DATABASE_URL`, or `database.default.url` in `conf/.env.local.yaml`, which
+Git ignores.
 
 ## Set the title and the language
 
 Replace `src/app/layout.tsx`, which wraps every page. `<Title>` and `<Lang>`
-set `<title>` and `<html lang>` (default `en`) from a layout or a page; the
-framework renders `<html>`, `<head>` and `<body>`.
+set `<title>` and `<html lang>` (default `en`) from a layout or a page.
 
 ```tsx
 // src/app/layout.tsx
@@ -135,8 +135,8 @@ export default layout().render(function RootLayout() {
 
 ## Answer an unknown path
 
-`src/app/not-found.tsx` renders, with status 404, a path no route matches or
-a loader that throws `NotFoundException`. The template has one:
+`src/app/not-found.tsx`, which the template has, renders with status 404 a
+path no route matches or a loader that throws `NotFoundException`:
 
 ```tsx
 // src/app/not-found.tsx
@@ -149,7 +149,7 @@ export default notFound().render(function NotFoundPage() {
 
 ## Load the rows
 
-Create `src/app/loader.ts`: it runs on the server before the page, which
+Replace `src/app/loader.ts`: it runs on the server before the page, which
 reads its result with `useLoaderData()`. A handler takes its injected deps,
 then the context.
 
@@ -170,7 +170,7 @@ Besides `@putnami/web`'s client API, a page imports types and pure helpers only 
 
 ## Handle the form
 
-Create `src/app/action.ts` for the POST of the page's form. `.body()`
+Replace `src/app/action.ts`, the POST of the page's form. `.body()`
 validates the fields, `await ctx.body()` returns them typed. `invalid(data)`
 answers 422 and renders the page with `data` as `useActionData()`;
 `redirect('/', 303)` goes back to the list. Actions are CSRF-checked: keep
@@ -205,8 +205,9 @@ export default action()
 ## Render the table and the form
 
 Replace `src/app/page.tsx`. `useActionData()` is `undefined` before a post;
-`result.ok` narrows it. `<Link to>` of `@putnami/web` navigates without a
-reload.
+`result.ok` narrows it. `<Link to>` navigates without a reload. Server
+rendering puts `<!-- -->` between adjacent text nodes, `Done: {n}` gives
+`Done: <!-- -->3`: render text a test reads as one string, ``{`Done: ${n}`}``.
 
 ```tsx
 // src/app/page.tsx
@@ -257,8 +258,7 @@ export default page().render(function BooksPage() {
 ## Show one row
 
 A folder `[id]` is a route parameter: `src/app/books/[id]/` answers
-`/books/<id>`. `.params({ id: Uuid })` types `ctx.params.id` and answers 400 for an id that is not a UUID; without it, `ctx.params['id']` is a string, always defined.
-`NotFoundException` of `@putnami/application` answers 404 with the not-found page.
+`/books/<id>`. `.params({ id: Uuid })` types `ctx.params.id` and answers 400 for an id that is not a UUID.
 
 ```ts
 // src/app/books/[id]/loader.ts
@@ -335,7 +335,7 @@ export default page().render(function BookPage() {
 ## Add a health check
 
 Create `src/api/health/get.ts`, which answers `GET /health` with a 200
-`text/plain`. `platform()` of `@putnami/application` adds `/livez` and `/readyz`.
+`text/plain`.
 
 ```ts
 // src/api/health/get.ts
@@ -419,19 +419,21 @@ putnami test --projects webapp
 ```
 
 The build writes `infra/requirements.json` (commit it), which says the app
-needs Postgres, and the migrations `provision()` applies. `putnami test`
-starts a throwaway Postgres, in Docker or from a local install.
-`PUTNAMI_TEST_PG_URL` names a server to use instead: `putnami test` never reads `DATABASE_URL`, which `bun test` without the CLI uses.
+needs Postgres. `putnami test` starts a throwaway Postgres, or uses the server
+`PUTNAMI_TEST_PG_URL` names; it never reads `DATABASE_URL`, which `bun test`
+alone uses. Each suite runs on its own
+migrated database or schema: a cached result stays valid after a change to
+the rows or tables of the app's database.
 
 ## Build and start
 
-`putnami build --projects webapp` type-checks the app: Bun runs code with a
-type error. `--compile` writes the production executable, `putnami package`
-its image (`@putnami/database` `doc/build-a-postgres-api.md`, steps 8 and 9).
-Start it with `DATABASE_URL` and `PORT`.
+`putnami build --projects webapp` type-checks, `--compile` writes the
+executable, `putnami package` its image (`@putnami/database`
+`doc/build-a-postgres-api.md`, steps 8 and 9). Start it with `DATABASE_URL`
+and `PORT`.
 
 ## Where the rest is
 
-- `@putnami/web`: `AI.md`, `doc/file-based-routing.md`, `doc/data-loading.md`, `doc/forms-and-actions.md`, `doc/document-management.md`
-- `@putnami/database`: `AI.md`, `doc/entities.md`, `doc/migrations.md`, `doc/connections.md`, `doc/test-database.md`
+- `@putnami/web`: `AI.md`, `doc/` `file-based-routing.md`, `data-loading.md`, `forms-and-actions.md`, `document-management.md`
+- `@putnami/database`: `AI.md`, `doc/` `entities.md`, `migrations.md`, `connections.md`, `test-database.md`
 - `@putnami/application`: `AI.md`, `doc/health.md`

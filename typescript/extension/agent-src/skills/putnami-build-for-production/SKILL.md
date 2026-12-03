@@ -31,7 +31,7 @@ description: Build a Putnami TypeScript app for production, start the executable
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md#build-and-start`
-- `node_modules/@putnami/application/doc/build.md`
-- `node_modules/@putnami/database/doc/build-a-postgres-api.md`, steps 6, 8
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#build-and-start`
+- `<project-dir>/node_modules/@putnami/application/doc/build.md`
+- `<project-dir>/node_modules/@putnami/database/doc/build-a-postgres-api.md`, steps 6, 8
   and 9

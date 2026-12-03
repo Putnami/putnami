@@ -30,13 +30,13 @@
     {
       "id": "every-fixture-gets-its-verdict",
       "text": [
-        "Every valid fixture parses and validates to a manifest: the minimal one, and the full one with $schema, name, version, description, extension and testVariables.",
+        "Every valid fixture parses and validates to a manifest: the minimal one, and the full one with $schema, name, version, description, extension, task and testVariables.",
         "Every invalid fixture is refused: a missing name, a missing description and a workspaceDevDependencies member."
       ]
     },
     {
       "id": "the-lenient-read-answers-identity",
-      "text": "The lenient read loads a manifest file's name, description and extension, also from a manifest with a member the strict parser refuses, such as workspaceDevDependencies, and fails on a missing file and on input that is not JSON."
+      "text": "The lenient read loads a manifest file's name, description, extension and task, also from a manifest with a member the strict parser refuses, such as workspaceDevDependencies, and fails on a missing file and on input that is not JSON."
     },
     {
       "id": "root-declarations-stay-out",

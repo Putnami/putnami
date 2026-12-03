@@ -19,6 +19,7 @@ func Resolve(manifest *Manifest, absPath string) *TemplateDescription {
 		Version:     manifest.Version,
 		Description: manifest.Description,
 		Extension:   manifest.Extension,
+		Task:        manifest.Task,
 		Path:        absPath,
 	}
 }

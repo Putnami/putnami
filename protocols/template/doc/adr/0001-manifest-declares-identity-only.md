@@ -4,6 +4,8 @@
 - **Scope**: `go.putnami.dev/protocol/template` (`protocols/template`)
 - **Amended**: 2026-10-22: the manifest no longer declares
   `workspaceDevDependencies`, which no command read.
+- **Amended**: 2026-12-03: the manifest may declare `task`, the learning
+  page its project starts from.
 
 ## Context
 
@@ -21,6 +23,12 @@ The manifest declares identity and requirements only:
 - identity: `name`, `description`, `version`;
 - what the produced project needs: `extension`;
 - how CI exercises the template: `testVariables`;
+- where its project starts: `task`, the `doc/build-a-<task>.md` page of a
+  package the project depends on, which `putnami init` names alone in its
+  brief, so an agent reads the page of this starter, not every page its
+  packages ship. It names a page, not engine behaviour: an older lenient
+  reader (discovery, install, packaging) ignores it, an older strict parser
+  (`templates validate`) refuses it;
 - the `$schema` editor pointer.
 
 1. **Rendering is not declared.** The `<%= name %>` syntax, the `.template`

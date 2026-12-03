@@ -23,6 +23,7 @@ The smallest valid template manifest:
 | `description` | **yes** | Human-readable description |
 | `version` | no | Template version (semver) |
 | `extension` | no | Extension to activate for projects created from this template |
+| `task` | no | The task its project starts from, the `doc/build-a-<task>.md` page of a package the project depends on: `putnami init` names `putnami context pack --task <task>` alone in its brief |
 | `testVariables` | no | Render-variable overrides for `putnami templates test` (`projectName`, `projectModule`) |
 
 Unknown fields are rejected by both the strict parser and the schema.

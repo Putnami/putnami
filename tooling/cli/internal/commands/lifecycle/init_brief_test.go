@@ -223,3 +223,42 @@ func TestTheInitBriefOfTypescriptWebNamesOnlyPathsThatExist(t *testing.T) {
 		"@putnami/web reference: webapp/node_modules/@putnami/web/AI.md",
 	)
 }
+
+// initBriefDatabaseFixture is a project shaped like typescript-web-database:
+// its packages ship two task pages, web-app and postgres-api.
+func initBriefDatabaseFixture(manifest string) []initBriefFile {
+	files := append([]initBriefFile{}, initBriefFixture...)
+	files[0] = initBriefFile{"webapp/package.json", `{"name":"webapp","dependencies":{"@putnami/application":"*","@putnami/database":"*","@putnami/web":"*"}}`}
+	files = append(files,
+		initBriefFile{"webapp/node_modules/@putnami/database/AI.md", "database"},
+		initBriefFile{"webapp/node_modules/@putnami/database/doc/build-a-postgres-api.md", "# Build a Postgres API\n"},
+	)
+	if manifest != "" {
+		files = append(files, initBriefFile{"typescript/templates/typescript-web/putnami.template.json", manifest})
+	}
+	return files
+}
+
+// A starter that declares its task gets that task alone in the brief, not
+// every page its packages ship.
+func TestTheInitBriefNamesTheTaskItsTemplateDeclares(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "init-ends-with-a-brief", "the-init-brief-names-the-layout-the-commands-and-the-index")
+	dir, _, brief := runInitWithProject(t, initBriefDatabaseFixture(`{"name":"typescript-web","description":"web","task":"web-app"}`))
+	assertInitBrief(t, dir, brief, "Task web-app, first: putnami context pack --task web-app --project webapp")
+	if strings.Contains(brief, "postgres-api") {
+		t.Errorf("the brief names a task the template does not declare:\n%s", brief)
+	}
+}
+
+// A template that declares no task, or one its packages do not ship, gets
+// every task they ship.
+func TestTheInitBriefNamesEveryTaskWithoutADeclaredOne(t *testing.T) {
+	spectest.Proves(t, "cli/first-use-path", "init-ends-with-a-brief", "the-init-brief-names-the-layout-the-commands-and-the-index")
+	for _, manifest := range []string{"", `{"name":"typescript-web","description":"web","task":"no-such-task"}`} {
+		dir, _, brief := runInitWithProject(t, initBriefDatabaseFixture(manifest))
+		assertInitBrief(t, dir, brief,
+			"Task web-app, first: putnami context pack --task web-app --project webapp",
+			"Task postgres-api, first: putnami context pack --task postgres-api --project webapp",
+		)
+	}
+}

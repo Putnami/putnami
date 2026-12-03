@@ -33,7 +33,7 @@ func TestConformance_ValidFixtures(t *testing.T) {
 			Description: "A minimal project template"},
 		"full.json": {Schema: "https://putnami.dev/schemas/putnami-template.json", Name: "typescript-web-app",
 			Version: "1.0.0", Description: "TypeScript web application with React SSR", Extension: "@putnami/typescript",
-			TestVariables: map[string]string{"projectName": "my-web-app"}},
+			Task: "web-app", TestVariables: map[string]string{"projectName": "my-web-app"}},
 	}
 	if got := fixtureNames(t, "valid"); !slices.Equal(got, []string{"full.json", "minimal.json"}) {
 		t.Fatalf("fixtures/valid holds %v, want full.json and minimal.json", got)

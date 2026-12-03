@@ -112,7 +112,7 @@
       "id": "init-ends-with-a-brief",
       "text": [
         "putnami init with a project ends with a brief under 5 KB: the project layout, the next commands, and an index of what to read, each path from the workspace root.",
-        "The index names the context pack --task command of each task the project's @putnami packages ship, then each installed skill, then each @putnami AI.md as context pack resolves it.",
+        "The index names the context pack --task command of the task the project's template declares, when the project's @putnami packages ship it, otherwise of each task they ship; then each installed skill, then each @putnami AI.md as context pack resolves it.",
         "Every path it names exists; with no AI.md installed it names putnami install."
       ]
     }

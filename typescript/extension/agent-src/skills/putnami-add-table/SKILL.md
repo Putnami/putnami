@@ -5,13 +5,15 @@ description: Add a Postgres table to a Putnami TypeScript app, with its reposito
 
 # Add a table with its repository and migration
 
-The code is in `node_modules/@putnami/web/doc/build-a-web-app.md`, the
+The code is in `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md`, the
 sections named below; read them, then:
 
 1. `putnami deps add @putnami/database --projects <project>`.
 2. In `src/db/<table>.ts`, declare the table with `Table()`, its type with
    `InferTable`, and its inline SQL migration. The migration owns the table: a
-   later change is a new definition with a later name, never an edit.
+   later change is a new definition with a later name, never an edit. The
+   `migration` schema records each one applied: to start a database over,
+   drop its tables and that schema, or a dropped table is not created again.
 3. In `src/main.ts`, add `sql({ autoApply: true })`, the migrations and
    `provideRepository(<Table>)` before the plugin that serves the routes,
    `react()` or `api()`, which stays last. Inject the repository with
@@ -21,7 +23,7 @@ sections named below; read them, then:
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md#compose-the-application`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#declare-the-table-and-its-migration`
-- `node_modules/@putnami/database/AI.md`: column types, repository methods
-- `node_modules/@putnami/database/doc/build-a-postgres-api.md`, for an API
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#compose-the-application`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#declare-the-table-and-its-migration`
+- `<project-dir>/node_modules/@putnami/database/AI.md`: column types, repository methods
+- `<project-dir>/node_modules/@putnami/database/doc/build-a-postgres-api.md`, for an API

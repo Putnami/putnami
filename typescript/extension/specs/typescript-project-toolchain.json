@@ -401,7 +401,7 @@
     },
     {
       "id": "app-skills",
-      "text": "The extension ships the app skills as its agent content, one skill per common step of an app: add a page with its loader, add a form with its action, add a table with its repository and migration, write a test with a database, build and start for production. Each skill's description names its task, and its body, at most 4 KB, lists the step and names the section of the learning page `@putnami/web` `doc/build-a-web-app.md` that holds its code, which it does not repeat."
+      "text": "The extension ships the app skills as its agent content, one per common step of an app: add a page with its loader, a form with its action, a table with its repository and migration, write a test with a database, build and start for production. Each description names its task; each body, at most 4 KB, lists the step and names the section of `@putnami/web` `doc/build-a-web-app.md` that holds its code, from the project (`<project-dir>/node_modules/...`): the skills sit at the workspace root."
     }
   ],
   "decisions": [

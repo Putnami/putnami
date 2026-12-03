@@ -36,11 +36,14 @@ func IsTemplateRootPackagingExclusion(name string) bool {
 
 // Manifest is the root of putnami.template.json.
 type Manifest struct {
-	Schema        string            `json:"$schema,omitempty"`
-	Name          string            `json:"name"`
-	Version       string            `json:"version,omitempty"`
-	Description   string            `json:"description"`
-	Extension     string            `json:"extension,omitempty"`
+	Schema      string `json:"$schema,omitempty"`
+	Name        string `json:"name"`
+	Version     string `json:"version,omitempty"`
+	Description string `json:"description"`
+	Extension   string `json:"extension,omitempty"`
+	// Task names the learning page a project created from this template
+	// starts from: the doc/build-a-<task>.md page of a package it depends on.
+	Task          string            `json:"task,omitempty"`
 	TestVariables map[string]string `json:"testVariables,omitempty"`
 }
 

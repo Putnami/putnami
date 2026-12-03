@@ -28,6 +28,11 @@
       "type": "string",
       "description": "Extension to activate for projects created from this template."
     },
+    "task": {
+      "type": "string",
+      "description": "The task a project created from this template starts from: the doc/build-a-<task>.md page of a package it depends on, which putnami init names alone in its brief (e.g., web-app).",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
     "testVariables": {
       "type": "object",
       "description": "Variable overrides for template testing. Keys are variable names (e.g., projectName), values are the test values to use instead of defaults.",

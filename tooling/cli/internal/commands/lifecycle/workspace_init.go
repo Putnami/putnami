@@ -842,7 +842,7 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 	library := flags.project != "" && initProjectIsLibrary(filepath.Join(cwd, projectPath))
 	next := initNextSteps(cwd, flags.project, library, flags.from != "" || len(adopted) > 0, extConfig.template, marker)
 	if flags.project != "" {
-		for _, line := range initBrief(cwd, flags.project, projectPath, next) {
+		for _, line := range initBrief(cwd, flags.project, projectPath, extConfig.template, next) {
 			iox.Fprintln(os.Stdout, line)
 		}
 		return nil

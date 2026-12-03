@@ -5,7 +5,7 @@ description: Add a form to a Putnami web page, with the action that validates it
 
 # Add a form with its action
 
-The code is in `node_modules/@putnami/web/doc/build-a-web-app.md`, the
+The code is in `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md`, the
 sections named below; read them, then:
 
 1. Write `action.ts` beside the `page.tsx`: `.body({ title: String })` validates the
@@ -21,8 +21,8 @@ sections named below; read them, then:
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md#handle-the-form`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#render-the-table-and-the-form`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#run-several-actions-on-one-page`
-- `node_modules/@putnami/web/doc/build-a-web-app.md#test`
-- `node_modules/@putnami/web/doc/forms-and-actions.md`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#handle-the-form`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#render-the-table-and-the-form`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#run-several-actions-on-one-page`
+- `<project-dir>/node_modules/@putnami/web/doc/build-a-web-app.md#test`
+- `<project-dir>/node_modules/@putnami/web/doc/forms-and-actions.md`

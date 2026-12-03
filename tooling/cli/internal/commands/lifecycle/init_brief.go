@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.putnami.dev/tooling/cli/internal/commands/agentctx"
+	"go.putnami.dev/tooling/cli/internal/template"
 )
 
 // The brief `putnami init` ends with once it created a project: the layout it
@@ -27,16 +28,17 @@ const (
 var initBriefRootFiles = []string{"AGENTS.md", "CLAUDE.md", "putnami.workspace.json"}
 
 // initBrief returns the lines of the brief for the project named project at
-// the workspace-relative projectPath of the workspace at cwd, with next as its
-// commands. Each line is indented for the init summary.
-func initBrief(cwd, project, projectPath string, next []string) []string {
+// the workspace-relative projectPath of the workspace at cwd, created from
+// the template named templateName, with next as its commands. Each line is
+// indented for the init summary.
+func initBrief(cwd, project, projectPath, templateName string, next []string) []string {
 	lines := []string{"  Layout (paths from the workspace root):"}
 	lines = append(lines, initLayout(cwd, projectPath)...)
 	lines = append(lines, "", "  Next:")
 	for _, command := range next {
 		lines = append(lines, "    "+command)
 	}
-	if index := initReadingIndex(cwd, project, projectPath); len(index) > 0 {
+	if index := initReadingIndex(cwd, project, projectPath, initTemplateTask(cwd, templateName)); len(index) > 0 {
 		lines = append(lines, "", "  Before you code, read:")
 		lines = append(lines, index...)
 	}
@@ -116,18 +118,48 @@ func initBounded(names []string) []string {
 	return append(kept, "…")
 }
 
+// initTemplateTask returns the task the template named name declares, the
+// learning page its project starts from, or "" when the workspace at cwd
+// finds no such template or it declares none.
+func initTemplateTask(cwd, name string) string {
+	if name == "" {
+		return ""
+	}
+	templates, err := template.DiscoverTemplates(cwd, nil)
+	if err != nil {
+		return ""
+	}
+	if found := template.FindByName(templates, name); found != nil {
+		return found.Task
+	}
+	return ""
+}
+
+// initTasks keeps, of the tasks a project's packages ship, the one its
+// template declares, when they ship it: a starter has one page to start
+// from. Otherwise it keeps them all.
+func initTasks(tasks []agentctx.TaskPage, declared string) []agentctx.TaskPage {
+	for _, task := range tasks {
+		if declared != "" && task.Task == declared {
+			return []agentctx.TaskPage{task}
+		}
+	}
+	return tasks
+}
+
 // initReadingIndex is the "to do this, read that" part of the brief: the
-// task pack command of each task the project's @putnami packages ship, the
+// task pack command of the task the project's template declares, or of each
+// task the project's @putnami packages ship when it declares none, the
 // skills installed in the workspace, then the AI.md of each @putnami package
 // the project depends on. With @putnami dependencies whose AI.md is not
 // installed, it names the install command instead.
-func initReadingIndex(cwd, project, projectPath string) []string {
+func initReadingIndex(cwd, project, projectPath, declaredTask string) []string {
 	guide, err := agentctx.ProjectGuideOf(cwd, projectPath)
 	if err != nil {
 		return nil
 	}
 	var lines []string
-	for _, task := range guide.Tasks {
+	for _, task := range initTasks(guide.Tasks, declaredTask) {
 		lines = append(lines, "    Task "+task.Task+", first: "+agentctx.TaskPackCommand(task.Task, project))
 	}
 	for _, skill := range guide.Skills {
