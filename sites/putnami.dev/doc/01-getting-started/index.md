@@ -74,11 +74,11 @@ restart:
   …
   serve(webapp) ● [putnami] 🤖 ready
 
-  [watch] server restarted — reload any open page to see the change
+  [watch] server restarted — open pages reload
 ```
 
-Refresh the page in your browser, as the last line says: it shows your words.
-The page does not reload by itself.
+The open page reloads by itself once the server serves again: it shows your
+words.
 
 ## What you need
 

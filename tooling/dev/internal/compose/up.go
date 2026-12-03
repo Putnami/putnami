@@ -277,6 +277,11 @@ func up(ctx context.Context, opts Options, deps upDeps) (composition *Compositio
 				return fail(err)
 			}
 			memberID := member.Project.ID
+			if member.Watch {
+				// A watched member restarts on each change: a page open on its
+				// address reloads once it serves again.
+				addrs.members[memberID].ReloadPages()
+			}
 			rt := newMemberRuntime(member, addrs.members[memberID], memberEnv(!member.Watch, document), sections, member.Watch)
 			rt.stateChanged = func(state string) { addrs.setState(memberID, state) }
 			rt.executable, rt.root, rt.logs, rt.failures = opts.Executable, root, opts.Logs, opts.Failures

@@ -211,21 +211,27 @@ func TestUp_AWatchedTargetFollowsItsServeStepAcrossARestart(t *testing.T) {
 	defer comp.Close(context.Background())
 
 	endpoint, _ := comp.Endpoint("/app")
-	var lease Lease
-	var groups []int
+	waitForRestart(ctx, t, fixture, comp, "/app")
+	if code, body := get(t, endpoint+"/whoami"); code != http.StatusOK || !strings.HasPrefix(body, "/app host=") {
+		t.Errorf("after the restart the proxy answered %d %q, want the new serve step", code, body)
+	}
+}
+
+// waitForRestart waits until the composition follows the one restart of
+// member's serve step: it released the first step's group, leases the
+// second's, and forwards to the second step.
+func waitForRestart(ctx context.Context, t *testing.T, fixture *compositionFixture, comp *Composition, member string) {
+	t.Helper()
 	for {
-		lease, groups = fixture.lease(t, comp.ID()), fixture.serveGroups(t, "/app")
+		lease, groups := fixture.lease(t, comp.ID()), fixture.serveGroups(t, member)
 		if len(groups) == 2 && len(lease.PGIDs) == 2 && slices.Contains(lease.PGIDs, groups[1]) &&
 			!slices.Contains(lease.PGIDs, groups[0]) && comp.Status().Members[0].BackendPort != 0 {
-			break
+			return
 		}
 		if ctx.Err() != nil {
 			t.Fatalf("the composition did not follow the restart: serve groups %v, lease %v, status %+v", groups, lease.PGIDs, comp.Status())
 		}
 		time.Sleep(50 * time.Millisecond)
-	}
-	if code, body := get(t, endpoint+"/whoami"); code != http.StatusOK || !strings.HasPrefix(body, "/app host=") {
-		t.Errorf("after the restart the proxy answered %d %q, want the new serve step", code, body)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/sdk/extension/chromium"
 )
 
 const (
@@ -32,74 +34,12 @@ const (
 	agentReq       = "agent-reviews-its-screens"
 )
 
-// TestTheClientFramesCallsAndDispatchesAnswersAndEvents runs the client
-// against a peer that answers each call out of order and sends an event in
-// between.
-func TestTheClientFramesCallsAndDispatchesAnswersAndEvents(t *testing.T) {
-	t.Parallel()
-	toPeerR, toPeerW := io.Pipe()
-	fromPeerR, fromPeerW := io.Pipe()
-	c := newClient(fromPeerR, toPeerW)
-	events := make(chan event, 4)
-	remove := c.listen(func(ev event) bool { events <- ev; return false })
-	defer remove()
-
-	go func() {
-		reader := newFrameReader(toPeerR)
-		var calls []message
-		for len(calls) < 2 {
-			data, err := reader()
-			if err != nil {
-				return
-			}
-			var msg message
-			_ = json.Unmarshal(data, &msg)
-			calls = append(calls, msg)
-		}
-		write := func(v any) {
-			data, _ := json.Marshal(v)
-			_, _ = fromPeerW.Write(append(data, 0))
-		}
-		write(map[string]any{"method": "Page.lifecycleEvent", "sessionId": "s", "params": map[string]string{"name": "load"}})
-		for i := len(calls) - 1; i >= 0; i-- {
-			if calls[i].Method == "Broken.call" {
-				write(map[string]any{"id": calls[i].ID, "error": map[string]any{"code": -32601, "message": "not found"}})
-				continue
-			}
-			write(map[string]any{"id": calls[i].ID, "sessionId": calls[i].SessionID, "result": map[string]string{"echo": calls[i].Method}})
-		}
-	}()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	var wg sync.WaitGroup
-	wg.Add(2)
-	var got struct {
-		Echo string `json:"echo"`
-	}
-	var okErr, brokenErr error
-	go func() { defer wg.Done(); okErr = c.call(ctx, "s", "Page.enable", nil, &got) }()
-	go func() { defer wg.Done(); brokenErr = c.call(ctx, "", "Broken.call", map[string]int{"a": 1}, nil) }()
-	wg.Wait()
-	if okErr != nil || got.Echo != "Page.enable" {
-		t.Fatalf("Page.enable = %q, %v", got.Echo, okErr)
-	}
-	if brokenErr == nil || !strings.Contains(brokenErr.Error(), "not found (-32601)") {
-		t.Fatalf("Broken.call error = %v, want the browser's error", brokenErr)
-	}
-	select {
-	case ev := <-events:
-		if ev.Method != "Page.lifecycleEvent" || ev.SessionID != "s" {
-			t.Fatalf("event = %+v", ev)
-		}
-	case <-ctx.Done():
-		t.Fatal("no event dispatched")
-	}
-	_ = fromPeerW.Close()
-	<-c.done
-	if err := c.call(ctx, "", "Browser.close", nil, nil); err == nil || !strings.Contains(err.Error(), "closed its DevTools pipe") {
-		t.Fatalf("call after the pipe closed = %v", err)
-	}
+// peerCall is one DevTools call a scripted peer reads.
+type peerCall struct {
+	ID        int64           `json:"id"`
+	SessionID string          `json:"sessionId,omitempty"`
+	Method    string          `json:"method"`
+	Params    json.RawMessage `json:"params,omitempty"`
 }
 
 // newFrameReader reads NUL-terminated frames from r.
@@ -122,41 +62,21 @@ func newFrameReader(r io.Reader) func() ([]byte, error) {
 	}
 }
 
-// TestFindBrowserPrefersTheFlagThenTheEnvironmentThenPath walks the browser
-// lookup order.
-func TestFindBrowserPrefersTheFlagThenTheEnvironmentThenPath(t *testing.T) {
+// TestFindBrowserTakesTheFlagAsItsExplicitPath checks the --browser value
+// wins, and that a machine without a Chromium is told about the flag.
+func TestFindBrowserTakesTheFlagAsItsExplicitPath(t *testing.T) {
 	t.Parallel()
-	env := func(value string) func(string) string {
-		return func(name string) string {
-			if name == "PUTNAMI_BROWSER" {
-				return value
-			}
-			return ""
-		}
-	}
 	none := func(string) (string, error) { return "", exec.ErrNotFound }
-	if got, _ := FindBrowser("/x/chrome", env("/y/chrome"), none); got != "/x/chrome" {
+	noEnv := func(string) string { return "" }
+	if got, _ := FindBrowser("/x/chrome", noEnv, none); got != "/x/chrome" {
 		t.Fatalf("flag: %q", got)
 	}
-	if got, _ := FindBrowser("", env("/y/chrome"), none); got != "/y/chrome" {
-		t.Fatalf("environment: %q", got)
+	if path, err := chromium.Find("", noEnv, none); err == nil {
+		t.Logf("not checked: %s is installed", path)
+		return
 	}
-	// A Chromium installed at a well-known place wins over PATH: walk PATH only without one.
-	if installed := installedBrowser(); installed != "" {
-		t.Logf("PATH lookup not walked: %s is installed", installed)
-	} else {
-		onPath := func(name string) (string, error) {
-			if name == "google-chrome" {
-				return "/usr/bin/google-chrome", nil
-			}
-			return "", exec.ErrNotFound
-		}
-		if got, _ := FindBrowser("", env(""), onPath); got != "/usr/bin/google-chrome" {
-			t.Fatalf("path: %q", got)
-		}
-		if _, err := FindBrowser("", env(""), none); err == nil || !strings.Contains(err.Error(), "--browser") {
-			t.Fatalf("none: %v", err)
-		}
+	if _, err := FindBrowser("", noEnv, none); !errors.Is(err, chromium.ErrNotFound) || !strings.Contains(err.Error(), "--browser") {
+		t.Fatalf("none: %v", err)
 	}
 }
 
@@ -389,32 +309,24 @@ func readBodyData(t *testing.T, b *Browser, url string) map[string]string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	var target struct {
-		TargetID string `json:"targetId"`
-	}
-	if err := b.client.call(ctx, "", "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
+	tab, err := b.chromium.NewTab(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	var attached struct {
-		SessionID string `json:"sessionId"`
-	}
-	if err := b.client.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}, &attached); err != nil {
-		t.Fatal(err)
-	}
-	s := attached.SessionID
-	_ = b.client.call(ctx, s, "Page.enable", nil, nil)
-	_ = b.client.call(ctx, s, "Page.setLifecycleEventsEnabled", map[string]any{"enabled": true}, nil)
-	_ = b.client.call(ctx, s, "Network.enable", nil, nil)
+	defer func() { _ = tab.Close() }()
+	_ = tab.Call(ctx, "Page.enable", nil, nil)
+	_ = tab.Call(ctx, "Page.setLifecycleEventsEnabled", map[string]any{"enabled": true}, nil)
+	_ = tab.Call(ctx, "Network.enable", nil, nil)
 	if script := b.state.storageScript(url); script != "" {
-		_ = b.client.call(ctx, s, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": script}, nil)
+		_ = tab.Call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": script}, nil)
 	}
-	nav := newNavigation(s)
-	remove := b.client.listen(nav.observe)
+	nav := newNavigation(tab.SessionID)
+	remove := b.chromium.Listen(nav.observe)
 	defer remove()
 	var navigated struct {
 		LoaderID string `json:"loaderId"`
 	}
-	if err := b.client.call(ctx, s, "Page.navigate", map[string]any{"url": url}, &navigated); err != nil {
+	if err := tab.Call(ctx, "Page.navigate", map[string]any{"url": url}, &navigated); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := nav.wait(ctx, navigated.LoaderID, time.Second); err != nil {
@@ -425,7 +337,7 @@ func readBodyData(t *testing.T, b *Browser, url string) map[string]string {
 			Value map[string]string `json:"value"`
 		} `json:"result"`
 	}
-	if err := b.client.call(ctx, s, "Runtime.evaluate", map[string]any{"expression": "({...document.body.dataset})", "returnByValue": true}, &result); err != nil {
+	if err := tab.Call(ctx, "Runtime.evaluate", map[string]any{"expression": "({...document.body.dataset})", "returnByValue": true}, &result); err != nil {
 		t.Fatal(err)
 	}
 	return result.Result.Value
@@ -437,7 +349,7 @@ func readBodyData(t *testing.T, b *Browser, url string) map[string]string {
 // a one-pixel PNG. It records each call.
 type scriptedBrowser struct {
 	mu    sync.Mutex
-	calls []message
+	calls []peerCall
 }
 
 func (s *scriptedBrowser) serve(t *testing.T, in io.Reader, out io.Writer) {
@@ -454,7 +366,7 @@ func (s *scriptedBrowser) serve(t *testing.T, in io.Reader, out io.Writer) {
 		if err != nil {
 			return
 		}
-		var msg message
+		var msg peerCall
 		_ = json.Unmarshal(data, &msg)
 		s.mu.Lock()
 		s.calls = append(s.calls, msg)
@@ -512,7 +424,7 @@ func TestTheStorageStateReachesTheBrowserWithoutChromium(t *testing.T) {
 		Cookies: []StateCookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Expires: -1, SameSite: "Lax", HTTPOnly: true}},
 		Origins: []StateOrigin{{Origin: "http://127.0.0.1:3000", LocalStorage: []StateItem{{Name: "token", Value: "xyz"}}}},
 	}
-	b := &Browser{client: newClient(fromPeerR, toPeerW), state: state, Timeout: 10 * time.Second}
+	b := &Browser{chromium: chromium.Connect(fromPeerR, toPeerW), state: state, Timeout: 10 * time.Second}
 	ctx := context.Background()
 	if err := b.setCookies(ctx); err != nil {
 		t.Fatal(err)
@@ -569,7 +481,7 @@ func TestEachCaptureFreezesMotionFirstWithoutChromium(t *testing.T) {
 	peer := &scriptedBrowser{}
 	go peer.serve(t, toPeerR, fromPeerW)
 	defer func() { _ = toPeerW.Close(); _ = fromPeerW.Close() }()
-	b := &Browser{client: newClient(fromPeerR, toPeerW), Timeout: 10 * time.Second}
+	b := &Browser{chromium: chromium.Connect(fromPeerR, toPeerW), Timeout: 10 * time.Second}
 	for _, shot := range []Shot{
 		{URL: "http://127.0.0.1:4000/whoami", Viewport: Viewports[0], Scheme: "light"},
 		{URL: "http://127.0.0.1:4000/whoami", Viewport: Viewports[1], Scheme: "dark"},
@@ -579,7 +491,7 @@ func TestEachCaptureFreezesMotionFirstWithoutChromium(t *testing.T) {
 		}
 	}
 	peer.mu.Lock()
-	calls := append([]message(nil), peer.calls...)
+	calls := append([]peerCall(nil), peer.calls...)
 	peer.mu.Unlock()
 	captures, frozen := 0, false
 	for _, call := range calls {

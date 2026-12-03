@@ -35,6 +35,8 @@ The `open` lines at the end are the addresses to open: one per project you selec
 
 A member that fails leaves the others running: its address answers `503` and the error names it. A member that watches restarts on your next edit; the others stay down until the next `putnami serve`.
 
+A page you open on a member that watches reloads by itself once the member serves again after an edit, in every language. The member's address adds a small script to each HTML page a browser navigates to, and the script listens to `/_putnami/serve/events` on the same address. While the member restarts, a navigation gets a short page that reloads once the member serves. A page in a background tab reloads when you show it again. A member that does not watch, and every member of a `--no-watch` run, adds nothing. A page with a `Content-Security-Policy` that allows neither `'self'` nor its nonce for scripts, or refuses `'self'` in `connect-src`, needs a manual reload.
+
 ### 2) Name a system with a tag
 
 A system is a tag carried by its entry points. Tag each service a person or a test reaches first, in its own `putnami.json`:

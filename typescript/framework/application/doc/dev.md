@@ -4,8 +4,8 @@
 generate step (`putnami-generate`, see [generate](generate.md)), serves the
 project under Bun's watch, and generates again after each change under `src/`,
 so a new route file answers without a manual restart. An edit to an existing
-file reloads as it does under `putnami serve`, through Bun's watch. It needs
-neither the Putnami CLI nor a `putnami.workspace.json`.
+file reloads the server through Bun's watch. It needs neither the Putnami CLI
+nor a `putnami.workspace.json`.
 
 It ships with `@putnami/application`, and the `typescript-server` and
 `typescript-web` templates declare it as their `dev` script:
@@ -43,8 +43,8 @@ It runs at dev time only. A production request never reaches it.
    writes made shortly before the watch opened this way. Editor scratch files
    (Vim swap and backup files, `4913`, Emacs `.#` locks, JetBrains safe writes,
    `.tmp`) are ignored.
-4. Bun's watch reloads the server in place when a module it loaded changes,
-   as under `putnami serve`: an edited source, or a generated route loader
+4. Bun's watch reloads the server in place when a module it loaded changes:
+   an edited source, or a generated route loader
    (`.api-application.gen.ts`, `.react-application.gen.tsx`,
    `.static.gen.ts`). A reload starts the whole application again, so it
    rereads every generated file it reads at start too.

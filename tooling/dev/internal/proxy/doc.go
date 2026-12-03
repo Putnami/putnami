@@ -12,7 +12,9 @@
 // ports in one step under the allocation lock, and Worktree.Collect removes the
 // records of worktrees that no longer exist. ListenMember opens a member's
 // stable address, ListenFront the worktree's front proxy, and DeriveNames the
-// names the front proxy routes by.
+// names the front proxy routes by. Member.ReloadPages makes a member's address
+// reload the pages a browser opens on it each time Member.Serving says the
+// member serves again.
 //
 // The package depends on no serve supervisor, so any host can run it.
 package proxy

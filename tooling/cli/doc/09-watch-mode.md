@@ -93,13 +93,15 @@ A restart reads in order:
   (the stopped server's lines)
   (the new server's lines)
 
-  [watch] server restarted — reload any open page to see the change
+  [watch] server restarted — open pages reload
 ```
 
 The iteration the restart stopped reports no `done`, `failed` or `interrupted`
-line. The last line comes once the new server claims readiness: a page a
-browser holds open still shows what the stopped server rendered, and nothing
-reloads it.
+line. The last line comes once the new server claims readiness: under
+`putnami serve`, the member's address reloads each page a browser holds open
+on it at that moment. A serve run that `putnami serve` does not supervise,
+such as `putnami build,serve`, has no such address: its last line is
+`[watch] server restarted — reload any open page to see the change`.
 
 ### Readiness gating
 

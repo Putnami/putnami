@@ -59,7 +59,11 @@ func (e *Engine) runWatch(
 		iox.Fprintf(os.Stderr, "putnami: %v\n", ErrHostedWatch)
 		return SessionResult{ExitCode: ExitUsage}
 	}
-	code := watch.RunWatch(ctx, watch.SessionConfig{
+	loop := req.watchLoop
+	if loop == nil {
+		loop = watch.RunWatch
+	}
+	code := loop(ctx, watch.SessionConfig{
 		Workspace:        ws,
 		SelectedProjects: selectedProjects,
 		CommandParams:    req.CommandParams,
@@ -69,6 +73,7 @@ func (e *Engine) runWatch(
 		WorkspaceInputPatterns: workspaceScopedInputPatterns(planExtensions),
 		Renderer:               sink,
 		ServeMode:              serveMode,
+		PagesReload:            SupervisedServe(&req.Global),
 		RunIteration: func(ctx context.Context, projects []*workspace.Project, iterationSink EventSink) watch.IterationResult {
 			result, _ := e.Run(ctx, watchIterationRequest(req, planExtensions, projects, serveMode), iterationSink)
 			return watchIterationResult(result)

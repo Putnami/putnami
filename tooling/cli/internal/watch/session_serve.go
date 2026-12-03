@@ -157,7 +157,7 @@ func (s *Session) runServeLoop(ctx context.Context) int {
 			var ready bool
 			iterCancel, iterDone, watch, ready = startIteration(changedFiles)
 			if ready {
-				s.watchRend.ServeRestarted()
+				s.watchRend.ServeRestarted(s.cfg.PagesReload)
 			}
 		}
 	}

@@ -203,6 +203,10 @@ func runFixtureWorkload(mode string) int {
 	mux.HandleFunc("/whoami", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, member+" host="+r.Host)
 	})
+	mux.HandleFunc("/page", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, fixturePage(member))
+	})
 	if mode == fixtureListenThenExit {
 		mux.HandleFunc("/exit", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, "exiting")
@@ -244,6 +248,11 @@ func runFixtureWorkload(mode string) int {
 			}
 		}
 	}
+}
+
+// fixturePage is the HTML page the fixture workload of member serves at /page.
+func fixturePage(member string) string {
+	return "<!doctype html><title>" + member + "</title><p>" + member + "</p>"
 }
 
 func fetch(url string) string {

@@ -63,6 +63,33 @@ func TestAHostedRunNeverEntersTheWatchLoop(t *testing.T) {
 	}
 }
 
+// Only a run serve-up supervises, which names a serve environment and writes
+// JSON lines, has a member address that reloads the open pages, so only its
+// restart line says that they reload.
+func TestWatchSession_OnlyAServeUpRunSaysThatOpenPagesReload(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-that-open-pages-reload")
+	for _, run := range []struct {
+		name, serveEnv, output string
+		pagesReload            bool
+	}{
+		{name: "serve-up", serveEnv: "/run/serve-env.json", output: "jsonl", pagesReload: true},
+		{name: "no serve environment", output: "jsonl"},
+		{name: "a terminal", serveEnv: "/run/serve-env.json", output: "text"},
+	} {
+		req := outerWatchRequest()
+		req.Global.ServeEnv, req.Global.Output = run.serveEnv, run.output
+		var session watch.SessionConfig
+		req.watchLoop = func(_ context.Context, cfg watch.SessionConfig) int {
+			session = cfg
+			return ExitSuccess
+		}
+		New().runWatch(context.Background(), req, nil, watchTestProjects(), nil, nil, true)
+		if session.PagesReload != run.pagesReload {
+			t.Errorf("%s: PagesReload = %v, want %v", run.name, session.PagesReload, run.pagesReload)
+		}
+	}
+}
+
 // The successful-run marker is the sharpest thing an iteration could inherit: it
 // is keyed (branch, commands, params) → HEAD with no provenance, so a marker
 // written after rebuilding ONE project would let the next --impacted run treat

@@ -66,6 +66,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/sessionreporter"
 	"go.putnami.dev/tooling/cli/internal/specgate"
 	"go.putnami.dev/tooling/cli/internal/store"
+	"go.putnami.dev/tooling/cli/internal/watch"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -290,6 +291,9 @@ type Request struct {
 	// the six-adapter-field cap A6 placed on this struct — a seventh
 	// adapter-shaped field still requires typed policy/request decomposition.
 	watchIteration bool
+	// watchLoop runs the watch loop that runWatch enters. Nil runs
+	// watch.RunWatch; only tests replace it, to read the loop's configuration.
+	watchLoop func(context.Context, watch.SessionConfig) int
 	// preparation accumulates the dependency-preparation stage's phase
 	// attribution between the two places the stage runs —
 	// phase 1c's command-scoped synchronization and phase 1d's per-provider probe

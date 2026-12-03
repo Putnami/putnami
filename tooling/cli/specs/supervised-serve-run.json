@@ -87,7 +87,7 @@
       "id": "the-watch-loop-owns-the-serve-restarts",
       "text": [
         "In a serve run's watch loop, each serve step's process, and no finite step's, receives PUTNAMI_SERVE_RESTARTS=watch, execution-only: the loop restarts it after every change, and a step that reads it runs no watcher of its own.",
-        "A restart prints its change before the stopped server's lines and no verdict for the iteration it stopped; once the new server is ready, a line says to reload any open page."
+        "A restart prints its change before the stopped server's lines and no verdict for the iteration it stopped; once the new server is ready, a line says that open pages reload when serve-up supervises the run, and to reload them otherwise."
       ]
     },
     {

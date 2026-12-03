@@ -28,9 +28,10 @@ needs `"$PUTNAMI_CLI" build --projects <id>` first, otherwise the verdict is
 Screenshots are the proof of a web change. On the committed tree of the
 final gate, for each web project with a touched page:
 
-1. Serve the head with `"$PUTNAMI_CLI" serve <project> --port <head port>`,
-   and the base from a worktree of `git merge-base origin/<base> HEAD` on
-   another port. A change that only adds pages needs no base server.
+1. Serve the head with `"$PUTNAMI_CLI" serve <project> --port <head port>
+   --no-watch`, and the base the same way from a worktree of
+   `git merge-base origin/<base> HEAD` on another port: a watched page holds
+   a reload channel open, and a capture waits for the network to be idle. A change that only adds pages needs no base server.
 2. Run `"$PUTNAMI_CLI" change screenshots --project <dir> --base <base>
    --base-url <base URL> --head-url <head URL> --out
    .putnami/<issue>/screenshots/<project>`. Pass `--storage-state` with a

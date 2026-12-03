@@ -69,6 +69,10 @@ type SessionConfig struct {
 	// re-derived from the commands: the engine already decided this fact when it
 	// force-enabled watch for serve, and deriving it twice let the two disagree.
 	ServeMode bool
+	// PagesReload says that serve-up supervises the run: the member's address
+	// reloads the pages a browser holds open on it after a restart, and the
+	// restart line says so.
+	PagesReload bool
 }
 
 // Session manages the watch loop: initial run, file watching,

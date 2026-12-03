@@ -6,7 +6,8 @@
     "Every member of a served system keeps the same address on a developer machine from one run to the next, without any project declaring a port",
     "A person reaches each member of a worktree's system by name through one front port, and reads an index of the members at its root",
     "Adding a project never changes another project's files, ports or names, and never fails anyone's start",
-    "A deleted worktree leaves nothing reserved on the machine once another worktree serves"
+    "A deleted worktree leaves nothing reserved on the machine once another worktree serves",
+    "A page a person opens on a reloading member's address reloads by itself once the member serves again"
   ],
   "nonGoals": [
     "Supervising members, provisioning databases or writing CONFIG_DATA: the serve supervisor does it with this package",
@@ -57,7 +58,7 @@
     },
     {
       "id": "a-member-listener-answers-unavailable-until-bound",
-      "text": "Each member is reached at http://127.0.0.1:<member port>, a listener that forwards to the port the member's serve step bound and answers 503 with the readiness envelope while none is bound or the bound one does not answer."
+      "text": "Each member is reached at http://127.0.0.1:<member port>, a listener that forwards to the port the member's serve step bound and answers 503 with the readiness envelope while none is bound or the bound one does not answer; a reloading address answers a navigation with a page."
     },
     {
       "id": "one-front-proxy-routes-by-host",
@@ -88,9 +89,17 @@
     {
       "id": "a-record-is-written-whole",
       "text": "A record is replaced atomically, and the temporary file of a write a crash interrupted is removed by the next allocation, never read as a record."
+    },
+    {
+      "id": "a-reloading-address-reloads-its-open-pages",
+      "text": [
+        "A reloading member address adds a same-origin script, with the nonce of the response's policy, after each HTML document a browser navigates to (a GET with Sec-Fetch-Dest: document), served uncompressed, uncached and streamed.",
+        "The script's channel, /_putnami/serve/events, sends reload each time the member serves again, and at once to a page another run served; the page reloads. A hidden page holds no channel. A navigation it cannot forward gets a 503 page with the script. Other traffic passes unchanged."
+      ]
     }
   ],
   "decisions": [
-    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md"
+    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md",
+    "tooling/dev/doc/adr/0006-a-page-open-on-a-watched-member-reloads-after-a-restart.md"
   ]
 }

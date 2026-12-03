@@ -792,6 +792,21 @@
               "every-code-is-a-serve-code"
             ]
           }
+        },
+        {
+          "id": "an-open-page-reloads-after-a-restart",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-watched-member-restart-reloads-its-open-pages",
+              "an-unwatched-member-adds-no-reload-script",
+              "a-page-reloads-once-its-application-finished-its-startup"
+            ]
+          }
         }
       ]
     },
@@ -967,6 +982,22 @@
             "kind": "acceptance",
             "checks": [
               "an-interrupted-write-leaves-no-record"
+            ]
+          }
+        },
+        {
+          "id": "a-reloading-address-reloads-its-open-pages",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-navigation-gets-the-reload-script",
+              "the-events-channel-sends-reload-when-a-serve-step-returns",
+              "a-navigation-to-an-unbound-address-reloads-once-bound",
+              "other-traffic-passes-unchanged"
             ]
           }
         }

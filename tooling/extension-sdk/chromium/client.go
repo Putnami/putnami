@@ -1,8 +1,4 @@
-// Package screens serves putnami change screenshots: it selects the pages a
-// change touches in a web project, captures them through a headless Chromium
-// driven over the DevTools pipe, and reads and checks the manifest of the
-// captures, which change finalize asks for.
-package screens
+package chromium
 
 import (
 	"bufio"
@@ -18,13 +14,14 @@ import (
 // a long page is the largest message the command receives.
 const maxMessageBytes = 256 << 20
 
-// cdpError is an error the browser answered to a call.
-type cdpError struct {
+// CallError is an error the browser answered to a call. A call's error wraps
+// it: errors.As finds its code.
+type CallError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 }
 
-func (e *cdpError) Error() string { return fmt.Sprintf("%s (%d)", e.Message, e.Code) }
+func (e *CallError) Error() string { return fmt.Sprintf("%s (%d)", e.Message, e.Code) }
 
 // message is one DevTools message in either direction: a call, its answer, or
 // an event.
@@ -34,12 +31,12 @@ type message struct {
 	Method    string          `json:"method,omitempty"`
 	Params    json.RawMessage `json:"params,omitempty"`
 	Result    json.RawMessage `json:"result,omitempty"`
-	Error     *cdpError       `json:"error,omitempty"`
+	Error     *CallError      `json:"error,omitempty"`
 }
 
-// event is one DevTools event: its method, the session it belongs to, and its
-// parameters.
-type event struct {
+// Event is one DevTools event: its method, the session it belongs to ("" for
+// the browser target), and its parameters.
+type Event struct {
 	SessionID string
 	Method    string
 	Params    json.RawMessage
@@ -56,7 +53,7 @@ type client struct {
 	next    int64
 	pending map[int64]chan message
 	// listeners receive every event; a listener that returns true is removed.
-	listeners map[int64]func(event) bool
+	listeners map[int64]func(Event) bool
 	nextL     int64
 	err       error
 	done      chan struct{}
@@ -66,7 +63,7 @@ type client struct {
 // reader stops at the end of r or at its first malformed message; every
 // pending and later call then fails with that cause.
 func newClient(r io.Reader, w io.Writer) *client {
-	c := &client{w: w, pending: map[int64]chan message{}, listeners: map[int64]func(event) bool{}, done: make(chan struct{})}
+	c := &client{w: w, pending: map[int64]chan message{}, listeners: map[int64]func(Event) bool{}, done: make(chan struct{})}
 	go c.read(r)
 	return c
 }
@@ -135,7 +132,7 @@ func (c *client) dispatch(msg message) {
 	if msg.Method == "" {
 		return
 	}
-	ev := event{SessionID: msg.SessionID, Method: msg.Method, Params: msg.Params}
+	ev := Event{SessionID: msg.SessionID, Method: msg.Method, Params: msg.Params}
 	c.mu.Lock()
 	listeners := make([]int64, 0, len(c.listeners))
 	for id := range c.listeners {
@@ -157,7 +154,7 @@ func (c *client) dispatch(msg message) {
 // listen registers fn for every later event until it returns true or the
 // returned function removes it. fn runs on the reader goroutine and must not
 // call the browser.
-func (c *client) listen(fn func(event) bool) (remove func()) {
+func (c *client) listen(fn func(Event) bool) (remove func()) {
 	c.mu.Lock()
 	c.nextL++
 	id := c.nextL

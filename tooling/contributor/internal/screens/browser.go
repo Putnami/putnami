@@ -1,7 +1,11 @@
+// Package screens serves putnami change screenshots: it selects the pages a
+// change touches in a web project, captures them through a headless Chromium
+// the extension SDK's chromium package drives over the DevTools pipe, and
+// reads and checks the manifest of the captures, which change finalize asks
+// for.
 package screens
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -10,14 +14,12 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"sync"
 	"time"
 
 	"go.putnami.dev/protocol/screenshots"
+	"go.putnami.dev/sdk/extension/chromium"
 )
 
 // Viewport is one window size a page is captured at.
@@ -168,51 +170,20 @@ func (s *StorageState) storageScript(target string) string {
 	return fmt.Sprintf("(() => { if (location.hostname !== %s) return; try { for (const [k, v] of Object.entries(%s)) localStorage.setItem(k, v); } catch (e) {} })();", host, data)
 }
 
-// FindBrowser returns the Chromium executable: the --browser value, then
-// PUTNAMI_BROWSER, then the Chromium a Playwright installation ships at
-// /opt/pw-browsers/chromium, then a Chromium or Chrome on PATH.
+// FindBrowser returns the Chromium executable as chromium.Find does, with the
+// --browser value as its explicit path.
 func FindBrowser(flag string, getenv func(string) string, lookPath func(string) (string, error)) (string, error) {
-	if flag != "" {
-		return flag, nil
+	path, err := chromium.Find(flag, getenv, lookPath)
+	if err != nil {
+		return "", fmt.Errorf("%w: pass --browser <path> or set %s", chromium.ErrNotFound, chromium.EnvBrowser)
 	}
-	if env := getenv("PUTNAMI_BROWSER"); env != "" {
-		return env, nil
-	}
-	if installed := installedBrowser(); installed != "" {
-		return installed, nil
-	}
-	for _, name := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "chrome"} {
-		if path, err := lookPath(name); err == nil {
-			return path, nil
-		}
-	}
-	return "", errors.New("no Chromium found: pass --browser <path> or set PUTNAMI_BROWSER")
-}
-
-// installedBrowser is the first Chromium installed at a well-known place of
-// this system, or "" when there is none.
-func installedBrowser() string {
-	candidates := []string{"/opt/pw-browsers/chromium"}
-	if runtime.GOOS == "darwin" {
-		candidates = append(candidates, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Chromium.app/Contents/MacOS/Chromium")
-	}
-	for _, candidate := range candidates {
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-			return candidate
-		}
-	}
-	return ""
+	return path, nil
 }
 
 // Browser is one headless Chromium driven over the DevTools pipe.
 type Browser struct {
-	cmd     *exec.Cmd
-	client  *client
-	dataDir string
-	state   *StorageState
-	stderr  *boundedBuffer
-	exited  chan struct{}
+	chromium *chromium.Browser
+	state    *StorageState
 	// Timeout bounds one capture, from navigation to the PNG.
 	Timeout time.Duration
 }
@@ -220,62 +191,13 @@ type Browser struct {
 // Launch starts the Chromium at path, headless, with a fresh profile, and
 // sets the cookies of state when state is not nil.
 func Launch(ctx context.Context, path string, state *StorageState) (*Browser, error) {
-	dataDir, err := os.MkdirTemp("", "putnami-screens-")
+	driven, err := chromium.Launch(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	toBrowserR, toBrowserW, err := os.Pipe()
-	if err != nil {
-		_ = os.RemoveAll(dataDir)
-		return nil, err
-	}
-	fromBrowserR, fromBrowserW, err := os.Pipe()
-	if err != nil {
-		_ = toBrowserR.Close()
-		_ = toBrowserW.Close()
-		_ = os.RemoveAll(dataDir)
-		return nil, err
-	}
-	args := []string{"--headless=new", "--remote-debugging-pipe", "--user-data-dir=" + dataDir,
-		"--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
-		"--disable-extensions", "--disable-background-networking", "--disable-sync", "--disable-dev-shm-usage",
-		"--force-color-profile=srgb", "--font-render-hinting=none"}
-	if os.Geteuid() == 0 {
-		// Chromium refuses to start its sandbox as root, as in a container.
-		args = append(args, "--no-sandbox")
-	}
-	cmd := exec.Command(path, args...)
-	// The browser reads its DevTools input on descriptor 3 and writes its
-	// output on descriptor 4.
-	cmd.ExtraFiles = []*os.File{toBrowserR, fromBrowserW}
-	stderr := &boundedBuffer{limit: 8 << 10}
-	cmd.Stderr = stderr
-	// Wait returns at most this long after the browser exits, even when a
-	// helper process it started still holds its standard error.
-	cmd.WaitDelay = 5 * time.Second
-	if err := cmd.Start(); err != nil {
-		for _, f := range []*os.File{toBrowserR, toBrowserW, fromBrowserR, fromBrowserW} {
-			_ = f.Close()
-		}
-		_ = os.RemoveAll(dataDir)
-		return nil, fmt.Errorf("start the browser %s: %w", path, err)
-	}
-	_ = toBrowserR.Close()
-	_ = fromBrowserW.Close()
-	b := &Browser{cmd: cmd, client: newClient(fromBrowserR, toBrowserW), dataDir: dataDir, state: state,
-		stderr: stderr, exited: make(chan struct{}), Timeout: 60 * time.Second}
-	go func() {
-		_ = cmd.Wait()
-		_ = toBrowserW.Close()
-		_ = fromBrowserR.Close()
-		close(b.exited)
-	}()
+	b := &Browser{chromium: driven, state: state, Timeout: 60 * time.Second}
 	start, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := b.client.call(start, "", "Browser.getVersion", nil, nil); err != nil {
-		_ = b.Close()
-		return nil, fmt.Errorf("the browser %s did not answer on its DevTools pipe: %w%s", path, err, b.stderrTail())
-	}
 	if err := b.setCookies(start); err != nil {
 		_ = b.Close()
 		return nil, err
@@ -288,33 +210,14 @@ func (b *Browser) setCookies(ctx context.Context) error {
 	if b.state == nil || len(b.state.Cookies) == 0 {
 		return nil
 	}
-	if err := b.client.call(ctx, "", "Storage.setCookies", map[string]any{"cookies": b.state.cookieParams()}, nil); err != nil {
+	if err := b.chromium.Call(ctx, "", "Storage.setCookies", map[string]any{"cookies": b.state.cookieParams()}, nil); err != nil {
 		return fmt.Errorf("set the storage state's cookies: %w", err)
 	}
 	return nil
 }
 
-func (b *Browser) stderrTail() string {
-	text := strings.TrimSpace(b.stderr.String())
-	if text == "" {
-		return ""
-	}
-	return "; the browser wrote: " + text
-}
-
 // Close stops the browser and removes its profile.
-func (b *Browser) Close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	_ = b.client.call(ctx, "", "Browser.close", nil, nil)
-	cancel()
-	select {
-	case <-b.exited:
-	case <-time.After(5 * time.Second):
-		_ = b.cmd.Process.Kill()
-		<-b.exited
-	}
-	return os.RemoveAll(b.dataDir)
-}
+func (b *Browser) Close() error { return b.chromium.Close() }
 
 // freezeMotion stops the motion of the page, so a capture shows the same
 // frame whenever it is taken: a style pauses the animations and turns
@@ -344,26 +247,13 @@ const freezeMotion = `(() => {
 func (b *Browser) Capture(ctx context.Context, shot Shot) (Captured, error) {
 	ctx, cancel := context.WithTimeout(ctx, b.Timeout)
 	defer cancel()
-	var target struct {
-		TargetID string `json:"targetId"`
-	}
-	if err := b.client.call(ctx, "", "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
+	tab, err := b.chromium.NewTab(ctx)
+	if err != nil {
 		return Captured{}, err
 	}
-	defer func() {
-		closeCtx, closeCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = b.client.call(closeCtx, "", "Target.closeTarget", map[string]any{"targetId": target.TargetID}, nil)
-		closeCancel()
-	}()
-	var attached struct {
-		SessionID string `json:"sessionId"`
-	}
-	if err := b.client.call(ctx, "", "Target.attachToTarget", map[string]any{"targetId": target.TargetID, "flatten": true}, &attached); err != nil {
-		return Captured{}, err
-	}
-	session := attached.SessionID
+	defer func() { _ = tab.Close() }()
 	call := func(method string, params, result any) error {
-		return b.client.call(ctx, session, method, params, result)
+		return tab.Call(ctx, method, params, result)
 	}
 	setup := []struct {
 		method string
@@ -387,8 +277,8 @@ func (b *Browser) Capture(ctx context.Context, shot Shot) (Captured, error) {
 			return Captured{}, err
 		}
 	}
-	nav := newNavigation(session)
-	remove := b.client.listen(nav.observe)
+	nav := newNavigation(tab.SessionID)
+	remove := b.chromium.Listen(nav.observe)
 	defer remove()
 	var navigated struct {
 		FrameID   string `json:"frameId"`
@@ -471,7 +361,7 @@ func newNavigation(session string) *navigation {
 		signal: make(chan struct{}, 1)}
 }
 
-func (n *navigation) observe(ev event) bool {
+func (n *navigation) observe(ev chromium.Event) bool {
 	if ev.SessionID != n.session {
 		return false
 	}
@@ -558,32 +448,6 @@ func (n *navigation) wait(ctx context.Context, loader string, idle time.Duration
 		case <-n.signal:
 		}
 	}
-}
-
-// boundedBuffer keeps the first limit bytes written to it.
-type boundedBuffer struct {
-	mu    sync.Mutex
-	limit int
-	buf   bytes.Buffer
-}
-
-func (b *boundedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if room := b.limit - b.buf.Len(); room > 0 {
-		if len(p) > room {
-			b.buf.Write(p[:room])
-		} else {
-			b.buf.Write(p)
-		}
-	}
-	return len(p), nil
-}
-
-func (b *boundedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
 
 // readBounded reads a file of at most limit bytes.

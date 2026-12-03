@@ -59,7 +59,7 @@ func TestSessionStreamSubscribersKeepRecordedBytesIdenticalToBase(t *testing.T) 
 		session, events := readRecordedArtifacts(t, dir)
 		assertRecordedLayout(t, session, events)
 		if got := normalizeRecordedSession(t, session, events); got != sessionStreamBaseGolden {
-			t.Fatalf("subscribed=%v: recorded session differs from the base CLI\n--- got\n%s\n--- base\n%s", subscribed, got, sessionStreamBaseGolden)
+			t.Fatalf("subscribed=%v: recorded session differs from the base CLI: %s", subscribed, firstRecordedDifference(got, sessionStreamBaseGolden))
 		}
 		want := []string{"events.jsonl", "plan.json", "session.json", "spec-verification.json"}
 		if subscribed {
@@ -478,4 +478,30 @@ func normalizeRecordedSession(t *testing.T, session, events []byte) string {
 		out.WriteByte('\n')
 	}
 	return out.String()
+}
+
+// firstRecordedDifference names the first line where got and want differ, and
+// quotes both around its first differing byte. A CI log keeps about 4 KiB of a
+// failure, less than the two normalized sessions.
+func firstRecordedDifference(got, want string) string {
+	gotLines, wantLines := strings.Split(got, "\n"), strings.Split(want, "\n")
+	for i := range max(len(gotLines), len(wantLines)) {
+		var g, w string
+		if i < len(gotLines) {
+			g = gotLines[i]
+		}
+		if i < len(wantLines) {
+			w = wantLines[i]
+		}
+		if g == w {
+			continue
+		}
+		at := 0
+		for at < len(g) && at < len(w) && g[at] == w[at] {
+			at++
+		}
+		around := func(line string) string { return line[max(at-240, 0):min(at+480, len(line))] }
+		return fmt.Sprintf("line %d differs at byte %d\n--- got\n%s\n--- base\n%s", i+1, at, around(g), around(w))
+	}
+	return "no line differs"
 }

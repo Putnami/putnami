@@ -191,9 +191,9 @@ change restarts the server once. Outside that loop, the `watch` flag decides
 as before: with it on, Bun's `--watch` restarts the server when a module it
 loaded changes, and on node the rebuild watcher above restarts it.
 
-Nothing reloads a page a browser holds open: once the new server is ready,
-the loop prints `[watch] server restarted — reload any open page to see the
-change`.
+Once the new server is ready, the loop under `putnami serve` prints
+`[watch] server restarted — open pages reload`, and the member's address
+reloads each page a browser holds open on it.
 
 ## API Reference
 

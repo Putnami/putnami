@@ -91,8 +91,9 @@ func emit(event fixtureEvent) {
 }
 
 // runFixtureWorkload is one member's serve step: it binds the port it is
-// given, announces it with a typed ready event, and answers /whoami, /pid and
-// /socket, an upgraded stream that echoes each line.
+// given, announces it with a typed ready event, and answers /, an HTML page
+// that shows its pid, /whoami, /pid and /socket, an upgraded stream that
+// echoes each line.
 func runFixtureWorkload() int {
 	var config struct {
 		Member string `json:"member"`
@@ -116,6 +117,10 @@ func runFixtureWorkload() int {
 		return 1
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, "<!doctype html><title>"+config.Member+"</title><p id=\"pid\">"+strconv.Itoa(os.Getpid())+"</p>")
+	})
 	mux.HandleFunc("/whoami", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, config.Member) })
 	mux.HandleFunc("/pid", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, strconv.Itoa(os.Getpid())) })
 	mux.HandleFunc("/socket", func(w http.ResponseWriter, r *http.Request) {

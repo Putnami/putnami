@@ -6,6 +6,7 @@
     "A developer starts the whole system, or the projects they select and everything they call, with one command: putnami serve",
     "A project joins a system through its own files: its tags, its runsWith and the generated clients it depends on, never a central list",
     "A member that fails leaves the rest of the system running, and a watched member comes back on the next change to its files",
+    "A page open on a watched member reloads by itself once the member serves again after a change to its files",
     "A member's databases survive a restart of the system in the same worktree, until the developer asks for fresh ones",
     "Every member keeps the same address from one run of a worktree to the next, and a second run of the same worktree runs beside the first"
   ],
@@ -102,10 +103,19 @@
         "Human output ends with the address to open of each selected member that is ready: its shortest front URL, or its address on a secondary run.",
         "Every error code serve-up and its composition report starts with serve."
       ]
+    },
+    {
+      "id": "an-open-page-reloads-after-a-restart",
+      "text": [
+        "serve-up has each watched member's address reload its open pages (tooling/serve-addresses), so a page open on a watched member reloads once the member serves again after a change to its files.",
+        "An unwatched member's address, and every address of a --no-watch run, adds no reload script.",
+        "A member whose serve step reports its completed startup (a workload claim) reloads its open pages at that claim, not when its port listens."
+      ]
     }
   ],
   "decisions": [
     "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md",
-    "protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md"
+    "protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md",
+    "tooling/dev/doc/adr/0006-a-page-open-on-a-watched-member-reloads-after-a-restart.md"
   ]
 }

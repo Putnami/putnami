@@ -9,6 +9,9 @@
   extension protocol (`protocols/extension`): a verb member at the next free
   CLI contract; the job protocol (`protocols/job`): the selection the
   supervisor receives; the documentation under `sites/putnami.dev/doc/`
+- **Amended by**: [ADR 0006](0006-a-page-open-on-a-watched-member-reloads-after-a-restart.md):
+  §7, a watched member's address also adds a reload script to a browser's
+  navigations
 - **Amends**: [ADR 0003](0003-the-dev-executable-serves-compose-and-qualify.md)
   §1, whose `compose` command group is removed;
   [ADR 0080](../../../cli/doc/adr/0080-compose-requests-each-member-as-a-serve-run.md)

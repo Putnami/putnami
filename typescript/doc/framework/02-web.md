@@ -778,7 +778,7 @@ Under `bun dev` (`putnami-dev`), an edit reaches the open page without a reload:
 | A stylesheet | The page swaps that stylesheet's link alone. |
 | A module that does not build, or a server that fails to start | The page shows the error with its file and line and, for a [framework mistake](/docs/frameworks/typescript/errors-and-responses#framework-mistakes), its fix. |
 
-Keeping a page's or a layout's state needs `react-refresh` in the project's dev dependencies, which the `typescript-web` template declares. The production build carries none of it. `putnami serve` reloads the server through Bun's watch without these updates. The full table and the Content Security Policy in development are in the [hot updates guide](https://github.com/putnami/putnami/blob/main/typescript/framework/web/doc/hot-updates.md), the dev server and its events channel in the [`putnami-dev` guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md#a-development-client-with-hot-updates).
+Keeping a page's or a layout's state needs `react-refresh` in the project's dev dependencies, which the `typescript-web` template declares. The production build carries none of it. `putnami serve` restarts the server after each edit, without these updates, and reloads the open page once the server serves again. The full table and the Content Security Policy in development are in the [hot updates guide](https://github.com/putnami/putnami/blob/main/typescript/framework/web/doc/hot-updates.md), the dev server and its events channel in the [`putnami-dev` guide](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md#a-development-client-with-hot-updates).
 
 ## Security defaults
 

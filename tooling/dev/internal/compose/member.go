@@ -164,6 +164,13 @@ type memberRuntime struct {
 	startupOnce          sync.Once
 	stoppedBeforeStartup chan struct{}
 	stoppedStartupOnce   sync.Once
+	// announcesStartup records that a serve step of the member sent a
+	// workload claim: the pages open on its address then reload at each
+	// step's workload claim, once its application finished its startup.
+	announcesStartup atomic.Bool
+	// pagesServed records which claims of the current serve step reloaded the
+	// pages open on its address; the step's end clears it.
+	pagesServed pagesServed
 
 	mu sync.Mutex
 	// serveKey is the identity key of the serve step, learned from its process
@@ -459,6 +466,7 @@ func (rt *memberRuntime) observeClaim(claim *runtimeproto.ReadyData) {
 	if port := claimedPort(claim); port > 0 {
 		rt.address.SetBackend(port)
 	}
+	rt.reloadPages(claim.Target)
 	rt.serving.Store(true)
 	rt.publishState()
 	// A member that failed its start, as on a ready timeout, and is up now
@@ -473,6 +481,47 @@ func (rt *memberRuntime) observeClaim(claim *runtimeproto.ReadyData) {
 	if claim.Target == runtimeproto.ReadyTargetWorkload {
 		rt.startupOnce.Do(func() { close(rt.startupCompleted) })
 	}
+}
+
+// pagesServed records which claims of a serve step reloaded the pages open on
+// the member's address.
+type pagesServed struct {
+	mu sync.Mutex
+	// listening is set once a server claim reloaded them, startup once a
+	// workload claim did.
+	listening, startup bool
+}
+
+// reloadPages reloads the pages open on the member's address once its serve
+// step serves: at the step's workload claim, which says that its application
+// finished its startup, and at its first server claim while the member never
+// sent a workload claim. A page reloaded at a listening port alone could show
+// an application that has not finished its startup.
+func (rt *memberRuntime) reloadPages(target string) {
+	workload := target == runtimeproto.ReadyTargetWorkload
+	if workload {
+		rt.announcesStartup.Store(true)
+	}
+	served := &rt.pagesServed
+	served.mu.Lock()
+	reload := false
+	switch {
+	case workload && !served.startup:
+		served.startup, reload = true, true
+	case !workload && !served.listening && !rt.announcesStartup.Load():
+		served.listening, reload = true, true
+	}
+	served.mu.Unlock()
+	if reload {
+		rt.address.Serving()
+	}
+}
+
+// stepEnded clears what the serve step's claims reloaded, for the next step.
+func (s *pagesServed) stepEnded() {
+	s.mu.Lock()
+	s.listening, s.startup = false, false
+	s.mu.Unlock()
 }
 
 // claimedPort is the port a claim announces: its first http(s) endpoint's,
@@ -525,6 +574,7 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 	if serve {
 		rt.serving.Store(false)
 		rt.address.SetBackend(0)
+		rt.pagesServed.stepEnded()
 		rt.publishState()
 		for _, group := range groups {
 			rt.releaseProcess(group)
@@ -548,6 +598,7 @@ func (rt *memberRuntime) observeTaskEnd(key string, task *protocolcli.TaskRecord
 func (rt *memberRuntime) serveRunEnded(err error) {
 	rt.serving.Store(false)
 	rt.address.SetBackend(0)
+	rt.pagesServed.stepEnded()
 	rt.publishState()
 	code := 0
 	var exitErr *exec.ExitError

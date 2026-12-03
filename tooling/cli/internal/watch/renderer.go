@@ -103,13 +103,18 @@ func (r *WatchRenderer) ServeRestarting(changedFiles []string) {
 	}
 }
 
-// ServeRestarted is called once a restarted server reported readiness. A page
-// a browser holds open still shows what the previous server rendered: nothing
-// reloads it, so the line says to.
-func (r *WatchRenderer) ServeRestarted() {
+// ServeRestarted is called once a restarted server reported readiness. Under
+// serve-up (pagesReload), the member's address reloads each page a browser
+// holds open on it, so the line says that open pages reload; otherwise
+// nothing reloads them, so the line says to.
+func (r *WatchRenderer) ServeRestarted(pagesReload bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if pagesReload {
+		iox.Fprintf(r.out, "\n  [watch] server restarted — open pages reload\n")
+		return
+	}
 	iox.Fprintf(r.out, "\n  [watch] server restarted — reload any open page to see the change\n")
 }
 

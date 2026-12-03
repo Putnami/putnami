@@ -41,20 +41,40 @@ type Member struct {
 	projectID string
 	server    *server
 	backend   atomic.Int64
+	pages     *pages
 }
 
 // ListenMember opens the stable address of projectID on 127.0.0.1:port (0
 // picks an ephemeral port). It answers 503 with the readiness envelope until
-// SetBackend names a port.
+// SetBackend names a port; once ReloadPages turned reloading on, it answers a
+// browser's navigation with a page that reloads once Serving is called.
 func ListenMember(projectID string, port int) (*Member, error) {
-	m := &Member{projectID: projectID}
+	m := &Member{projectID: projectID, pages: newPages()}
 	reverse := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			target, _ := r.In.Context().Value(backendKey{}).(*url.URL)
 			r.SetURL(target)
 			r.Out.Host = r.In.Host
+			if _, ok := r.In.Context().Value(navigationKey{}).(uint64); ok {
+				prepareNavigation(r.Out)
+			}
 		},
-		ErrorHandler: unreachable,
+		ModifyResponse: func(resp *http.Response) error {
+			if served, ok := resp.Request.Context().Value(navigationKey{}).(uint64); ok {
+				addScript(resp, m.pages.scriptSource(served))
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			if served, ok := r.Context().Value(navigationKey{}).(uint64); ok {
+				writeWaiting(w, projectID, m.pages.scriptSource(served))
+				return
+			}
+			writeUnavailable(w, BackendUnreachableBody)
+		},
 	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !loopbackHost(requestHost(r.Host)) {
@@ -64,13 +84,39 @@ func ListenMember(projectID string, port int) (*Member, error) {
 			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
 			return
 		}
+		reload := m.pages.on.Load()
+		if reload {
+			switch r.URL.Path {
+			case ReloadScriptPath:
+				serveScript(w, r)
+				return
+			case ReloadEventsPath:
+				m.pages.serveEvents(w, r)
+				return
+			}
+		}
+		// A navigation reads the count before the backend: a serve step that
+		// serves between the two then reloads a page it already served, and
+		// never leaves a page of the previous step without a reload.
+		navigation := reload && isNavigation(r)
+		var served uint64
+		if navigation {
+			served, _ = m.pages.state()
+		}
 		backend := int(m.backend.Load())
 		if backend == 0 {
+			if navigation {
+				writeWaiting(w, projectID, m.pages.scriptSource(served))
+				return
+			}
 			writeUnavailable(w, BackendNotReadyBody)
 			return
 		}
-		target := &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend))}
-		reverse.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), backendKey{}, target)))
+		ctx := context.WithValue(r.Context(), backendKey{}, &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend))})
+		if navigation {
+			ctx = context.WithValue(ctx, navigationKey{}, served)
+		}
+		reverse.ServeHTTP(w, r.WithContext(ctx))
 	})
 	srv, err := listen(projectID, port, handler)
 	if err != nil {
@@ -93,12 +139,24 @@ func (m *Member) Address() string { return addressOf(m.server.port) }
 // has none.
 func (m *Member) SetBackend(port int) { m.backend.Store(int64(port)) }
 
+// Serving reloads the pages open on a reloading address: the member serves
+// again. serve-up calls it once a serve step is up, after SetBackend.
+func (m *Member) Serving() { m.pages.found() }
+
+// ReloadPages makes the address reload the pages a browser opens on it: it
+// adds the reload script to each navigation and answers the script and its
+// events channel under /_putnami/serve/.
+func (m *Member) ReloadPages() { m.pages.on.Store(true) }
+
 // Backend is the port the listener forwards to, 0 while none is bound.
 func (m *Member) Backend() int { return int(m.backend.Load()) }
 
-// Close stops accepting, lets in-flight requests finish briefly, then cuts
-// the rest.
-func (m *Member) Close(ctx context.Context) error { return m.server.close(ctx) }
+// Close ends every events channel, stops accepting, lets in-flight requests
+// finish briefly, then cuts the rest.
+func (m *Member) Close(ctx context.Context) error {
+	m.pages.close()
+	return m.server.close(ctx)
+}
 
 // dockerHostName is the name a Docker Desktop container reaches the host by.
 // Public DNS cannot serve it, since .internal is reserved, so a page whose

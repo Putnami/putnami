@@ -37,7 +37,7 @@ func TestTheProveStageCapturesAndReviewsTheScreens(t *testing.T) {
 	t.Parallel()
 	requireText(t, "skills/build/references/prove.md",
 		"Screenshots are the proof of a web change.",
-		"Serve the head with `\"$PUTNAMI_CLI\" serve <project> --port <head port>`",
+		"Serve the head with `\"$PUTNAMI_CLI\" serve <project> --port <head port> --no-watch`",
 		"Run `\"$PUTNAMI_CLI\" change screenshots --project <dir> --base <base> --base-url <base URL> --head-url <head URL>",
 		"Read every capture it lists, before and after, desktop and mobile, light and dark, against the design rules the workspace states",
 		"Fix what you find, commit, and capture again.",

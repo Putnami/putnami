@@ -1,6 +1,7 @@
 package watch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net"
@@ -438,12 +439,12 @@ func (r *stoppedRunner) run(ctx context.Context, projects []*workspace.Project, 
 	return IterationResult{}
 }
 
-// TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady pins what a reader
+// TestServeLoop_ARestartSaysWhyFirstAndThatOpenPagesReload pins what a reader
 // sees of one restart: the change first, no verdict for the iteration the
 // restart stopped ("done", "failed" or "interrupted"), then, once the new
-// server reports ready, the line that says to reload any open page.
-func TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady(t *testing.T) {
-	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-to-reload-once-ready")
+// server reports ready, the line that says open pages reload.
+func TestServeLoop_ARestartSaysWhyFirstAndThatOpenPagesReload(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-that-open-pages-reload")
 	tmp := t.TempDir()
 	appSrc := filepath.Join(tmp, "packages", "app", "src")
 	if err := os.MkdirAll(appSrc, 0o755); err != nil {
@@ -459,6 +460,7 @@ func TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady(t *testing.T) {
 			RunIteration:  runner.run,
 			CommandParams: map[string]any{"port": freePort(t)},
 			ServeMode:     true,
+			PagesReload:   true,
 		},
 		watcher: NewWatcher(WatcherConfig{
 			Roots:        []string{tmp},
@@ -480,12 +482,12 @@ func TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady(t *testing.T) {
 		}
 	}()
 
-	const reload = "server restarted — reload any open page to see the change"
+	const reload = "server restarted — open pages reload"
 	// A hang detector, not a latency budget.
 	deadline := time.Now().Add(60 * time.Second)
 	for attempt := 0; !strings.Contains(out.String(), reload); attempt++ {
 		if time.Now().After(deadline) {
-			t.Fatalf("the restarted server never said to reload the page\noutput:\n%s", out.String())
+			t.Fatalf("the restarted server never said that open pages reload\noutput:\n%s", out.String())
 		}
 		if !strings.Contains(out.String(), "restarting server") {
 			name := filepath.Join(appSrc, "change-"+strconv.Itoa(attempt)+".ts")
@@ -503,6 +505,26 @@ func TestServeLoop_ARestartSaysWhyFirstAndToReloadOnceReady(t *testing.T) {
 	for _, verdict := range []string{"done in", "failed in", "interrupted after"} {
 		if strings.Contains(got, verdict) {
 			t.Errorf("the iteration the restart stopped reported %q\noutput:\n%s", verdict, got)
+		}
+	}
+}
+
+// TestWatchRenderer_OnlyAServeUpRunSaysThatOpenPagesReload pins the restart
+// line of each kind of serve run: under serve-up the member's address
+// reloads the open pages, and without it nothing does, so the line says to.
+func TestWatchRenderer_OnlyAServeUpRunSaysThatOpenPagesReload(t *testing.T) {
+	spectest.Proves(t, "cli/supervised-serve-run", "the-watch-loop-owns-the-serve-restarts", "a-restart-says-why-first-and-that-open-pages-reload")
+	for _, run := range []struct {
+		pagesReload bool
+		want        string
+	}{
+		{pagesReload: true, want: "\n  [watch] server restarted — open pages reload\n"},
+		{pagesReload: false, want: "\n  [watch] server restarted — reload any open page to see the change\n"},
+	} {
+		var out bytes.Buffer
+		NewWatchRenderer(&fakeRenderer{}, &out, true).ServeRestarted(run.pagesReload)
+		if out.String() != run.want {
+			t.Errorf("pages reload %t: %q, want %q", run.pagesReload, out.String(), run.want)
 		}
 	}
 }
