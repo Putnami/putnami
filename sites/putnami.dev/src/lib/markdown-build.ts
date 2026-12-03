@@ -1,5 +1,5 @@
 import { type Highlighter as ShikiHighlighter, createHighlighter } from 'shiki';
-import { extractHeadings, type Highlighter, renderMarkdown } from './markdown';
+import { extractHeadings, type Highlighter, type RenderMarkdownOptions, renderMarkdown } from './markdown';
 
 let highlighterPromise: Promise<ShikiHighlighter> | null = null;
 
@@ -44,9 +44,12 @@ export async function shikiHighlighter(): Promise<Highlighter> {
  * Used by the docs prerender plugin; runtime code uses the shiki-free
  * `renderMarkdown` export from `./markdown`.
  */
-export async function renderMarkdownWithHighlighting(markdown: string): Promise<string> {
+export async function renderMarkdownWithHighlighting(
+  markdown: string,
+  options: RenderMarkdownOptions = {},
+): Promise<string> {
   const highlight = await shikiHighlighter();
-  return renderMarkdown(markdown, highlight);
+  return renderMarkdown(markdown, highlight, options);
 }
 
 export { extractHeadings };

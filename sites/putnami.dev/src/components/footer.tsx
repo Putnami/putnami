@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, LocaleSwitcher, useT } from '@putnami/web';
+import { FIRST_APP_PATH } from '../lib/first-run';
 import { TOOLS } from '../lib/tools';
 import { SITE_COLORS as C, PAGE_MAX_WIDTH } from '../theme';
 import footer from './footer.messages';
@@ -53,7 +54,7 @@ export const Footer = ({ release }: { release?: ReactNode }) => {
     {
       title: t.docs(),
       links: [
-        { label: t.getStarted(), to: '/docs/getting-started' },
+        { label: t.getStarted(), to: FIRST_APP_PATH },
         { label: 'Labs', to: '/docs/labs' },
         { label: t.why(), to: '/docs/why' },
       ],

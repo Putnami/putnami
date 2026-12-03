@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 import { specTest } from '@putnami/spectest';
 import { fileExists, joinPath } from '@putnami/utils';
 import { getDocsPaths, getDocsRoot } from '../src/lib/docs/navigation.server';
+import {
+  docsRouteOf,
+  publishedRoutes,
+  REPOSITORY_BLOB_URL,
+  repositoryLinkResolver,
+} from '../src/lib/docs/repository-links';
 
 /**
  * Internal-link guard over every published documentation section.
@@ -161,6 +167,33 @@ describe('documentation internal links', () => {
     },
   );
 
+  it('renders no link that a browser would resolve against the page URL', async () => {
+    // A page copied from a project's doc/ folder links its neighbours by their
+    // repository path. The prerender resolves each one in the repository and
+    // writes the route that publishes it, or the file on GitHub: a relative
+    // href left in the HTML lands on a 404.
+    const splats = new Set(await getDocsPaths());
+    const rendered = [...new Glob('**/*.md.rendered.json').scanSync({ cwd: docsRoot })];
+    expect(rendered.length).toBeGreaterThan(0);
+    const offenders: string[] = [];
+    for (const file of rendered) {
+      const { html } = JSON.parse(readFileSync(joinPath(docsRoot, file), 'utf8')) as { html: string };
+      for (const match of html.matchAll(/<a\s[^>]*href="([^"]*)"/g)) {
+        const href = (match[1] as string).replaceAll('&amp;', '&');
+        if (href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) continue;
+        const path = withoutFragment(href).split('?')[0] as string;
+        if (path.startsWith('/docs/')) {
+          const splat = decodeURIComponent(path.slice('/docs/'.length)).replace(/\/+$/, '');
+          if (splat === '' || splats.has(splat)) continue;
+        } else if (path === '/docs' || NON_DOCS_ROUTES.has(path) || /^\/(dl|schemas|assets)\//.test(path)) {
+          continue;
+        }
+        offenders.push(`${file} -> ${href}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('publishes the generated support page as a resolvable route', async () => {
     const splats = new Set(await getDocsPaths());
     expect(splats.has('support')).toBe(true);
@@ -208,4 +241,51 @@ describe('documentation internal links', () => {
       expect(readFileSync(joinPath(docsRoot, '06-agents', 'index.md'), 'utf8')).toContain('It can **operate** it');
     },
   );
+});
+
+describe('repository links', () => {
+  const routes = publishedRoutes([
+    { source: '/tooling/sdd-extension/doc/index.md', dist: 'public/docs/13-labs/01-spec-driven-development/index.md' },
+    {
+      source: '/tooling/sdd-extension/doc/03-commands.md',
+      dist: 'public/docs/13-labs/01-spec-driven-development/03-commands.md',
+    },
+    { source: '/go/doc/framework/22-api-endpoints.md', dist: 'public/docs/09-frameworks/02-go/22-api-endpoints.md' },
+  ]);
+
+  it('names a published page by the route the navigation gives it', () => {
+    expect(docsRouteOf('public/docs/08-tooling-&-workspace/01-cli.md')).toBe('/docs/tooling-&-workspace/cli');
+    expect(docsRouteOf('public/docs/01-getting-started/index.md')).toBe('/docs/getting-started');
+    expect(docsRouteOf('public/docs/index.md')).toBe('/docs');
+  });
+
+  it('sends a link to a published page to its route, with its anchor', () => {
+    const resolve = repositoryLinkResolver('/tooling/sdd-extension/doc/index.md', routes);
+    expect(resolve('./03-commands.md')).toBe('/docs/labs/spec-driven-development/commands');
+    expect(resolve('03-commands.md#flags')).toBe('/docs/labs/spec-driven-development/commands#flags');
+    // GitHub keeps a hyphen per space; the site folds them into one.
+    expect(resolve('03-commands.md#init-and-sync--the-authoring-half')).toBe(
+      '/docs/labs/spec-driven-development/commands#init-and-sync-the-authoring-half',
+    );
+    // A directory whose index the site publishes is its route.
+    expect(resolve('.')).toBe('/docs/labs/spec-driven-development');
+    expect(resolve('../../../go/doc/framework/22-api-endpoints.md')).toBe('/docs/frameworks/go/api-endpoints');
+  });
+
+  it('sends a link to a file the site does not publish to GitHub', () => {
+    const resolve = repositoryLinkResolver('/tooling/sdd-extension/doc/03-commands.md', routes);
+    expect(resolve('../../cli/doc/adr/0007-read-mostly-spec-surface.md')).toBe(
+      `${REPOSITORY_BLOB_URL}/tooling/cli/doc/adr/0007-read-mostly-spec-surface.md`,
+    );
+    expect(resolve('../../../protocols/features/README.md#scope')).toBe(
+      `${REPOSITORY_BLOB_URL}/protocols/features/README.md#scope`,
+    );
+  });
+
+  it('leaves URLs, site paths, anchors and links out of the repository unchanged', () => {
+    const resolve = repositoryLinkResolver('/tooling/sdd-extension/doc/index.md', routes);
+    for (const href of ['https://bun.sh', '/docs/why', '#usage', 'mailto:a@b.c', '../../../../outside.md']) {
+      expect(resolve(href)).toBe(href);
+    }
+  });
 });

@@ -1,38 +1,58 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
-  "apiRoute": {
-    "text": "route d’API",
-    "source": "API route",
+  "metaTitle": {
+    "text": "Putnami — Du React rendu côté serveur avec {median}× moins de CPU",
+    "source": "Putnami — Server-rendered React with {median}× less CPU",
     "state": "draft"
   },
-  "baselineCondition": {
-    "text": "Next.js 16.4.6 App Router force-dynamic · Node.js 24",
-    "source": "Next.js 16.4.6 App Router force-dynamic · Node.js 24",
+  "description": {
+    "text": "Putnami rend du React dynamique avec environ {median}× moins de CPU serveur par requête que Next.js, puis grandit en un système typé de services TypeScript et Go.",
+    "source": "Putnami renders dynamic React with about {median}× less server CPU per request than Next.js, then grows into a typed system of TypeScript and Go services.",
     "state": "draft"
   },
-  "benchmarkKicker": {
-    "text": "01 / CPU mesuré",
-    "source": "01 / measured CPU",
+  "heroKicker": {
+    "text": "SSR React · mesuré face à Next.js",
+    "source": "React SSR · measured against Next.js",
     "state": "draft"
   },
-  "benchmarkLede": {
-    "text": "Next.js a consommé de 6,7 à 11,8 fois plus de CPU par requête. Le rapport médian sur les cinq pages était de 10,1.",
-    "source": "Next.js used 6.7× to 11.8× the CPU per request. The median ratio across the five pages was 10.1×.",
+  "heroTitle": {
+    "text": "Du React rendu côté serveur.",
+    "source": "Server-rendered React.",
     "state": "draft"
   },
-  "benchmarkTitle": {
-    "text": "Cinq pages. Le même contenu React visible.",
-    "source": "Five pages. The same visible React content.",
+  "heroTitleAccent": {
+    "text": "{median}× moins de CPU.",
+    "source": "{median}× less CPU.",
     "state": "draft"
   },
-  "claimScope": {
-    "text": "Temps CPU par requête serveur.",
-    "source": "CPU time per server request.",
+  "heroLede": {
+    "text": "Putnami rend les mêmes pages React dynamiques que Next.js avec {min} à {max}× moins de CPU par requête. Moins de CPU par requête, c’est plus de trafic par serveur et une facture plus légère.",
+    "source": "Putnami renders the same dynamic React pages as Next.js with {min} to {max}× less CPU per request. Less CPU per request means more traffic per server and a smaller bill.",
     "state": "draft"
   },
-  "comparisonCaption": {
-    "text": "CPU serveur par requête en microsecondes : plus bas est préférable.",
-    "source": "Server CPU per request in microseconds, lower is better.",
+  "heroConditions": {
+    "text": "{subject} sur {subjectRuntime} · {baseline} {baselineRouter} sur {baselineRuntime} · rendu dynamique, sans cache, un CPU chacun",
+    "source": "{subject} on {subjectRuntime} · {baseline} {baselineRouter} on {baselineRuntime} · dynamic, uncached, one CPU each",
+    "state": "draft"
+  },
+  "methodologyLink": {
+    "text": "Notre méthode ↓",
+    "source": "How we measured ↓",
+    "state": "draft"
+  },
+  "installLabel": {
+    "text": "Installer la CLI Putnami",
+    "source": "Install the Putnami CLI",
+    "state": "draft"
+  },
+  "installNote": {
+    "text": "macOS et Linux · sans sudo · apporte son propre Bun",
+    "source": "macOS and Linux · no sudo · brings its own Bun",
+    "state": "draft"
+  },
+  "copyInstall": {
+    "text": "Copier la commande d’installation",
+    "source": "Copy the install command",
     "state": "draft"
   },
   "copied": {
@@ -45,59 +65,194 @@
     "source": "Copy failed: select the command and copy it",
     "state": "draft"
   },
-  "copyStart": {
-    "text": "Copier la commande de démarrage",
-    "source": "Copy the start command",
+  "getStarted": {
+    "text": "Créer votre première web app →",
+    "source": "Build your first web app →",
     "state": "draft"
   },
-  "ctaButton": {
-    "text": "Lire Commencer →",
-    "source": "Read Get started →",
+  "benchmarkKicker": {
+    "text": "01 / mesuré",
+    "source": "01 / measured",
     "state": "draft"
   },
-  "ctaLede": {
-    "text": "Ajoutez des services et des langages quand le système en a besoin. Gardez un chemin typé entre eux.",
-    "source": "Add services and languages when the system needs them. Keep one typed path between them.",
+  "benchmarkTitle": {
+    "text": "De {min} à {max}× moins de CPU sur chaque page mesurée.",
+    "source": "{min} to {max}× less CPU on every page we measured.",
     "state": "draft"
   },
-  "ctaTitle": {
-    "text": "Commencez par un projet Bun.",
-    "source": "Start with one Bun project.",
+  "benchmarkLede": {
+    "text": "Cinq pages dynamiques affichent le même contenu React visible avec les deux frameworks. Chaque barre est le temps CPU serveur d’une requête : plus court, c’est mieux.",
+    "source": "Five dynamic pages render the same visible React content on both frameworks. Each bar is the server CPU time of one request: shorter is better.",
     "state": "draft"
   },
-  "deployKicker": {
-    "text": "voie de déploiement",
-    "source": "deployment path",
+  "medianLabel": {
+    "text": "médiane",
+    "source": "median",
     "state": "draft"
   },
-  "deployLede": {
-    "text": "Déclarez une fois les bases de données, buckets et secrets. Un hébergeur compatible peut les provisionner et exécuter les mêmes services Go et TypeScript.",
-    "source": "Declare databases, buckets and secrets once. A compatible host can provision them and run the same Go and TypeScript services.",
+  "rangeLabel": {
+    "text": "écart",
+    "source": "range",
     "state": "draft"
   },
-  "deployTitle": {
-    "text": "Emballez chaque service dans un conteneur standard.",
-    "source": "Package each service as a standard container.",
+  "pagesLabel": {
+    "text": "pages dynamiques",
+    "source": "dynamic pages",
     "state": "draft"
   },
-  "description": {
-    "text": "Putnami rend du React dynamique sur Bun avec moins de CPU serveur, puis évolue d’un projet typé vers un système Go et TypeScript.",
-    "source": "Putnami renders dynamic React on Bun with less server CPU, then grows from one typed project into a Go and TypeScript system.",
+  "statsLabel": {
+    "text": "Combien de CPU en moins Putnami a utilisé par requête",
+    "source": "How much less CPU Putnami used per request",
     "state": "draft"
   },
-  "doorCli": {
-    "text": "Une seule CLI construit et teste les projets touchés par votre changement.",
-    "source": "One CLI builds and tests the projects that your change affects.",
+  "timesLess": {
+    "text": "{ratio}× moins",
+    "source": "{ratio}× less",
     "state": "draft"
   },
-  "doorGo": {
-    "text": "Des services HTTP sur net/http. TypeScript les appelle par des clients générés.",
-    "source": "HTTP services on net/http. TypeScript calls them through generated clients.",
+  "microseconds": {
+    "text": "{value} µs",
+    "source": "{value} µs",
     "state": "draft"
   },
-  "doorTypescript": {
-    "text": "Pages web et routes d’API dans un seul projet Bun, typées de bout en bout.",
-    "source": "Web pages and API routes in one Bun project, typed end to end.",
+  "comparisonCaption": {
+    "text": "Temps CPU serveur par requête, en microsecondes. Plus bas, c’est mieux.",
+    "source": "Server CPU time per request, in microseconds. Lower is better.",
+    "state": "draft"
+  },
+  "pageColumn": {
+    "text": "Page dynamique",
+    "source": "Dynamic page",
+    "state": "draft"
+  },
+  "ratioColumn": {
+    "text": "Rapport",
+    "source": "Ratio",
+    "state": "draft"
+  },
+  "pageMinimal": {
+    "text": "Page minimale",
+    "source": "Minimal page",
+    "state": "draft"
+  },
+  "pageTable100": {
+    "text": "Tableau de 100 lignes",
+    "source": "Table of 100 rows",
+    "state": "draft"
+  },
+  "pageTable1000": {
+    "text": "Tableau de 1 000 lignes",
+    "source": "Table of 1,000 rows",
+    "state": "draft"
+  },
+  "pageNested": {
+    "text": "Layouts imbriqués",
+    "source": "Nested layouts",
+    "state": "draft"
+  },
+  "pageStream": {
+    "text": "Page en streaming",
+    "source": "Streamed page",
+    "state": "draft"
+  },
+  "methodologyTitle": {
+    "text": "Notre méthode",
+    "source": "How we measured",
+    "state": "draft"
+  },
+  "methodologyBody": {
+    "text": "Les deux services ont rendu les cinq pages dynamiquement, sans aucun cache, chacun limité à un CPU. Le temps CPU est compté par requête réussie, et chaque valeur est la médiane de trois passages alternés.",
+    "source": "Both services rendered the five pages dynamically, without any cache, each pinned to one CPU. CPU time is counted per successful request, and each figure is the median of three rotated rounds.",
+    "state": "draft"
+  },
+  "methodologyCoverage": {
+    "text": "L’étude a mesuré {configurations} configurations ; cette page en compare une paire.",
+    "source": "The study measured {configurations} configurations; this page compares one pair of them.",
+    "state": "draft"
+  },
+  "methodologyVersions": {
+    "text": "{subject} {subjectVersion} sur {subjectRuntime}, face à {baseline} {baselineVersion} {baselineRouter} en force-dynamic sur {baselineRuntime}.",
+    "source": "{subject} {subjectVersion} on {subjectRuntime}, against {baseline} {baselineVersion} {baselineRouter} with force-dynamic on {baselineRuntime}.",
+    "state": "draft"
+  },
+  "systemKicker": {
+    "text": "02 / bien plus que des pages",
+    "source": "02 / more than pages",
+    "state": "draft"
+  },
+  "systemTitle": {
+    "text": "Des pages rapides, ce n’est que le début.",
+    "source": "Fast pages are where it starts.",
+    "state": "draft"
+  },
+  "systemLede": {
+    "text": "Putnami fait aussi tourner le système derrière les pages : les API, les services en TypeScript et en Go, et les contrats entre eux.",
+    "source": "Putnami also runs the system behind the pages: APIs, services in TypeScript and Go, and the contracts between them.",
+    "state": "draft"
+  },
+  "pointApiTitle": {
+    "text": "Des API proches d’{baseline}",
+    "source": "APIs close to {baseline}",
+    "state": "draft"
+  },
+  "pointApiBody": {
+    "text": "Sur {routes} des {totalRoutes} routes d’une API de tâches, journaux de requêtes et télémétrie coupés des deux côtés, une mesure indicative a relevé de {min} à {max}× le CPU par requête d’{baseline}.",
+    "source": "On {routes} of the {totalRoutes} routes of a tasks API, with request logs and telemetry off on both sides, an indicative run measured {min} to {max}× {baseline}’s CPU per request.",
+    "state": "draft"
+  },
+  "pointContractTitle": {
+    "text": "Des services qui restent synchronisés",
+    "source": "Services that stay in step",
+    "state": "draft"
+  },
+  "pointContractBody": {
+    "text": "Un service Go et une app TypeScript se parlent par des clients générés : un changement de contrat casse le build, pas la production.",
+    "source": "A Go service and a TypeScript app talk through generated clients: a contract change breaks the build, not production.",
+    "state": "draft"
+  },
+  "pointShipTitle": {
+    "text": "Une architecture pour tous les services",
+    "source": "One architecture, every service",
+    "state": "draft"
+  },
+  "pointShipBody": {
+    "text": "Chaque service se construit, se teste et se livre comme un conteneur standard, et déclare les bases de données, buckets et secrets dont il a besoin.",
+    "source": "Each service builds, tests and ships as a standard container, and declares the databases, buckets and secrets it needs.",
+    "state": "draft"
+  },
+  "fullstackTitle": {
+    "text": "Une page et une API partagent un même service typé.",
+    "source": "A page and an API share one typed service.",
+    "state": "draft"
+  },
+  "pageLoader": {
+    "text": "loader de page",
+    "source": "page loader",
+    "state": "draft"
+  },
+  "apiRoute": {
+    "text": "route d’API",
+    "source": "API route",
+    "state": "draft"
+  },
+  "sharedService": {
+    "text": "Les deux injectent ProjectService.",
+    "source": "Both inject ProjectService.",
+    "state": "draft"
+  },
+  "contractTitle": {
+    "text": "Renommez un champ Go. Le build TypeScript échoue.",
+    "source": "Rename a Go field. The TypeScript build fails.",
+    "state": "draft"
+  },
+  "goService": {
+    "text": "service Go",
+    "source": "Go service",
+    "state": "draft"
+  },
+  "typescriptCaller": {
+    "text": "appelant TypeScript",
+    "source": "TypeScript caller",
     "state": "draft"
   },
   "doorsKicker": {
@@ -110,14 +265,19 @@
     "source": "One system, the surfaces you need.",
     "state": "draft"
   },
-  "exploreCli": {
-    "text": "Découvrir la CLI →",
-    "source": "Explore the CLI →",
+  "doorTypescript": {
+    "text": "Pages web et routes d’API dans un seul projet Bun, typées de bout en bout.",
+    "source": "Web pages and API routes in one Bun project, typed end to end.",
     "state": "draft"
   },
-  "exploreGo": {
-    "text": "Découvrir Go →",
-    "source": "Explore Go →",
+  "doorGo": {
+    "text": "Des services HTTP sur net/http. TypeScript les appelle par des clients générés.",
+    "source": "HTTP services on net/http. TypeScript calls them through generated clients.",
+    "state": "draft"
+  },
+  "doorCli": {
+    "text": "Une seule CLI construit et teste les projets touchés par votre changement.",
+    "source": "One CLI builds and tests the projects that your change affects.",
     "state": "draft"
   },
   "exploreTypescript": {
@@ -125,169 +285,24 @@
     "source": "Explore TypeScript →",
     "state": "draft"
   },
-  "fullstackKicker": {
-    "text": "02 / un projet Bun",
-    "source": "02 / one Bun project",
+  "exploreGo": {
+    "text": "Découvrir Go →",
+    "source": "Explore Go →",
     "state": "draft"
   },
-  "fullstackLede": {
-    "text": "Un loader de page et une route d’API peuvent injecter ProjectService depuis le même projet.",
-    "source": "A page loader and an API route can inject ProjectService from the same project.",
+  "exploreCli": {
+    "text": "Découvrir la CLI →",
+    "source": "Explore the CLI →",
     "state": "draft"
   },
-  "fullstackTitle": {
-    "text": "Pages et API partagent le même service typé.",
-    "source": "Pages and APIs share the same typed service.",
+  "ctaTitle": {
+    "text": "Essayez en deux minutes.",
+    "source": "Try it in two minutes.",
     "state": "draft"
   },
-  "getStarted": {
-    "text": "Commencer →",
-    "source": "Get started →",
-    "state": "draft"
-  },
-  "goService": {
-    "text": "service Go",
-    "source": "Go service",
-    "state": "draft"
-  },
-  "heroKicker": {
-    "text": "SSR React dynamique mesuré · canary 0.6",
-    "source": "measured dynamic React SSR · canary 0.6",
-    "state": "draft"
-  },
-  "heroLede": {
-    "text": "Sur cinq pages React dynamiques rendues sans cache, Putnami sur Bun a consommé environ 90 % de CPU en moins par requête que Next.js 16 App Router sur Node.js.",
-    "source": "Putnami on Bun used about 90% less CPU per request than Next.js 16 App Router on Node.js across five dynamic React pages rendered without caching.",
-    "state": "draft"
-  },
-  "heroTitle": {
-    "text": "Le même React.",
-    "source": "Same React.",
-    "state": "draft"
-  },
-  "heroTitleAccent": {
-    "text": "Dix fois moins de CPU.",
-    "source": "A tenth of the CPU.",
-    "state": "draft"
-  },
-  "metaTitle": {
-    "text": "Putnami — Le même React. Dix fois moins de CPU.",
-    "source": "Putnami — Same React. A tenth of the CPU.",
-    "state": "draft"
-  },
-  "methodCondition": {
-    "text": "rendu dynamique sans cache · un CPU par service · médianes de trois passages",
-    "source": "uncached dynamic rendering · one CPU per service · medians of three rounds",
-    "state": "draft"
-  },
-  "methodologyBody": {
-    "text": "Les deux services ont rendu dynamiquement cinq pages au même contenu visible, sans cache, sur un CPU.",
-    "source": "Both services rendered five pages with the same visible content dynamically, without caching, on one CPU.",
-    "state": "draft"
-  },
-  "methodologyCoverage": {
-    "text": "L’étude couvrait neuf configurations ; cette home compare uniquement Putnami Web canary 0.6 à Next.js App Router.",
-    "source": "The study covered nine configurations; this home compares only Putnami Web canary 0.6 with Next.js App Router.",
-    "state": "draft"
-  },
-  "methodologyKicker": {
-    "text": "méthodologie",
-    "source": "methodology",
-    "state": "draft"
-  },
-  "methodologyLink": {
-    "text": "Voir la méthodologie ↓",
-    "source": "See the methodology ↓",
-    "state": "draft"
-  },
-  "methodologyRounds": {
-    "text": "Le tableau présente les médianes de trois passages alternés. Le temps CPU a été mesuré par requête réussie.",
-    "source": "The table reports medians from three rotated rounds. CPU time was measured per successful request.",
-    "state": "draft"
-  },
-  "methodologyTitle": {
-    "text": "Comment nous avons mesuré le CPU par requête.",
-    "source": "How we measured CPU per request.",
-    "state": "draft"
-  },
-  "nextColumn": {
-    "text": "Next.js",
-    "source": "Next.js",
-    "state": "draft"
-  },
-  "pageColumn": {
-    "text": "Page dynamique",
-    "source": "Dynamic page",
-    "state": "draft"
-  },
-  "pageLoader": {
-    "text": "loader de page",
-    "source": "page loader",
-    "state": "draft"
-  },
-  "pageMinimal": {
-    "text": "Minimale",
-    "source": "Minimal",
-    "state": "draft"
-  },
-  "pageNested": {
-    "text": "Imbriquée",
-    "source": "Nested",
-    "state": "draft"
-  },
-  "pageStream": {
-    "text": "Flux",
-    "source": "Stream",
-    "state": "draft"
-  },
-  "pageTable100": {
-    "text": "Tableau 100",
-    "source": "Table 100",
-    "state": "draft"
-  },
-  "pageTable1000": {
-    "text": "Tableau 1 000",
-    "source": "Table 1,000",
-    "state": "draft"
-  },
-  "putnamiColumn": {
-    "text": "Putnami",
-    "source": "Putnami",
-    "state": "draft"
-  },
-  "ratioColumn": {
-    "text": "Rapport",
-    "source": "Ratio",
-    "state": "draft"
-  },
-  "runtimeCondition": {
-    "text": "Putnami Web canary 0.6 · Bun 1.4.5",
-    "source": "Putnami Web canary 0.6 · Bun 1.4.5",
-    "state": "draft"
-  },
-  "sharedService": {
-    "text": "Les deux utilisent ProjectService.",
-    "source": "Both use ProjectService.",
-    "state": "draft"
-  },
-  "systemKicker": {
-    "text": "03 / un système polyglotte",
-    "source": "03 / a polyglot system",
-    "state": "draft"
-  },
-  "systemLede": {
-    "text": "Quand un service Go renomme un champ, son client généré fait échouer le build de l’appelant TypeScript.",
-    "source": "When a Go service renames a field, its generated client makes the TypeScript caller fail at build time.",
-    "state": "draft"
-  },
-  "systemTitle": {
-    "text": "Ajoutez Go. Gardez le contrat typé.",
-    "source": "Add Go. Keep the contract typed.",
-    "state": "draft"
-  },
-  "typescriptCaller": {
-    "text": "appelant TypeScript",
-    "source": "TypeScript caller",
+  "ctaLede": {
+    "text": "Installez la CLI, créez une web app et ouvrez-la dans votre navigateur.",
+    "source": "Install the CLI, create a web app, and open it in your browser.",
     "state": "draft"
   }
 }

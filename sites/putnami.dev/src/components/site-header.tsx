@@ -1,4 +1,5 @@
 import { Link, useT } from '@putnami/web';
+import { FIRST_APP_PATH } from '../lib/first-run';
 import { TOOLS } from '../lib/tools';
 import { SITE_COLORS as C, PAGE_MAX_WIDTH } from '../theme';
 import header from './site-header.messages';
@@ -88,7 +89,7 @@ export function SiteHeader({ path }: { path: string }) {
             <GitHubMark />
           </a>
           <Link
-            to='/docs/getting-started'
+            to={FIRST_APP_PATH}
             style={{
               background: C.accent,
               color: C.bg,

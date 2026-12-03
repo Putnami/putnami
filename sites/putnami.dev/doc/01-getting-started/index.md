@@ -14,6 +14,10 @@ makes `putnami` reachable in the shell you are in. `putnami init webapp`
 creates a workspace with a web app named `webapp`, and `putnami serve webapp`
 runs it.
 
+Already on Bun and would rather skip the CLI for now? From the 0.6 release,
+`bun create @putnami my-app` creates a web app with Bun alone; until then,
+[try the canary](/docs/frameworks/typescript/getting-started#try-the-canary).
+
 ## See it
 
 This is the same block, run in an empty directory named `hello`, from a new

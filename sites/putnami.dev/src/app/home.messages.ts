@@ -1,59 +1,88 @@
 import { messages } from '@putnami/web';
 
-/** Copy for the benchmark-led public home. Product names, commands and code stay untranslated. */
+/** Copy for the public home. Product names, commands, code and versions stay untranslated. */
 export default messages('home', {
-  metaTitle: 'Putnami — Same React. A tenth of the CPU.',
-  description:
-    'Putnami renders dynamic React on Bun with less server CPU, then grows from one typed project into a Go and TypeScript system.',
+  metaTitle: {
+    text: 'Putnami — Server-rendered React with {median}× less CPU',
+    context: 'median is a whole number, such as 10',
+  },
+  description: {
+    text: 'Putnami renders dynamic React with about {median}× less server CPU per request than Next.js, then grows into a typed system of TypeScript and Go services.',
+    context: 'median is a whole number, such as 10',
+  },
 
-  heroKicker: 'measured dynamic React SSR · canary 0.6',
-  heroTitle: 'Same React.',
-  heroTitleAccent: 'A tenth of the CPU.',
-  heroLede:
-    'Putnami on Bun used about 90% less CPU per request than Next.js 16 App Router on Node.js across five dynamic React pages rendered without caching.',
-  runtimeCondition: 'Putnami Web canary 0.6 · Bun 1.4.5',
-  baselineCondition: 'Next.js 16.4.6 App Router force-dynamic · Node.js 24',
-  methodCondition: 'uncached dynamic rendering · one CPU per service · medians of three rounds',
-  claimScope: 'CPU time per server request.',
-  copyStart: 'Copy the start command',
+  heroKicker: 'React SSR · measured against Next.js',
+  heroTitle: 'Server-rendered React.',
+  heroTitleAccent: { text: '{median}× less CPU.', context: 'median is a whole number, such as 10' },
+  heroLede: {
+    text: 'Putnami renders the same dynamic React pages as Next.js with {min} to {max}× less CPU per request. Less CPU per request means more traffic per server and a smaller bill.',
+    context: 'min and max are ratios formatted for the locale, such as 6.7 and 11.8',
+  },
+  heroConditions: {
+    text: '{subject} on {subjectRuntime} · {baseline} {baselineRouter} on {baselineRuntime} · dynamic, uncached, one CPU each',
+    context: 'Product names, versions and runtimes are passed untranslated',
+  },
+  methodologyLink: 'How we measured ↓',
+  installLabel: 'Install the Putnami CLI',
+  installNote: 'macOS and Linux · no sudo · brings its own Bun',
+  copyInstall: 'Copy the install command',
   copied: 'Copied',
   copyFailed: 'Copy failed: select the command and copy it',
-  getStarted: 'Get started →',
-  methodologyLink: 'See the methodology ↓',
+  getStarted: 'Build your first web app →',
 
-  benchmarkKicker: '01 / measured CPU',
-  benchmarkTitle: 'Five pages. The same visible React content.',
-  benchmarkLede: 'Next.js used 6.7× to 11.8× the CPU per request. The median ratio across the five pages was 10.1×.',
-  comparisonCaption: 'Server CPU per request in microseconds, lower is better.',
+  benchmarkKicker: '01 / measured',
+  benchmarkTitle: { text: '{min} to {max}× less CPU on every page we measured.', context: 'min and max are ratios' },
+  benchmarkLede:
+    'Five dynamic pages render the same visible React content on both frameworks. Each bar is the server CPU time of one request: shorter is better.',
+  medianLabel: 'median',
+  rangeLabel: 'range',
+  pagesLabel: 'dynamic pages',
+  statsLabel: 'How much less CPU Putnami used per request',
+  timesLess: { text: '{ratio}× less', context: 'ratio is formatted for the locale, such as 11.8' },
+  microseconds: { text: '{value} µs', context: 'A CPU time; value is formatted for the locale' },
+  comparisonCaption: 'Server CPU time per request, in microseconds. Lower is better.',
   pageColumn: 'Dynamic page',
-  putnamiColumn: 'Putnami',
-  nextColumn: 'Next.js',
   ratioColumn: 'Ratio',
-  pageMinimal: 'Minimal',
-  pageTable100: 'Table 100',
-  pageTable1000: 'Table 1,000',
-  pageNested: 'Nested',
-  pageStream: 'Stream',
+  pageMinimal: 'Minimal page',
+  pageTable100: 'Table of 100 rows',
+  pageTable1000: 'Table of 1,000 rows',
+  pageNested: 'Nested layouts',
+  pageStream: 'Streamed page',
 
-  methodologyKicker: 'methodology',
-  methodologyTitle: 'How we measured CPU per request.',
+  methodologyTitle: 'How we measured',
   methodologyBody:
-    'Both services rendered five pages with the same visible content dynamically, without caching, on one CPU.',
-  methodologyRounds:
-    'The table reports medians from three rotated rounds. CPU time was measured per successful request.',
-  methodologyCoverage:
-    'The study covered nine configurations; this home compares only Putnami Web canary 0.6 with Next.js App Router.',
+    'Both services rendered the five pages dynamically, without any cache, each pinned to one CPU. CPU time is counted per successful request, and each figure is the median of three rotated rounds.',
+  methodologyCoverage: {
+    text: 'The study measured {configurations} configurations; this page compares one pair of them.',
+    context: 'configurations is a count, such as 9',
+  },
+  methodologyVersions: {
+    text: '{subject} {subjectVersion} on {subjectRuntime}, against {baseline} {baselineVersion} {baselineRouter} with force-dynamic on {baselineRuntime}.',
+    context: 'Product names, versions and runtimes are passed untranslated',
+  },
 
-  fullstackKicker: '02 / one Bun project',
-  fullstackTitle: 'Pages and APIs share the same typed service.',
-  fullstackLede: 'A page loader and an API route can inject ProjectService from the same project.',
+  systemKicker: '02 / more than pages',
+  systemTitle: 'Fast pages are where it starts.',
+  systemLede:
+    'Putnami also runs the system behind the pages: APIs, services in TypeScript and Go, and the contracts between them.',
+  pointApiTitle: { text: 'APIs close to {baseline}', context: 'baseline is a product name' },
+  pointApiBody: {
+    text: 'On {routes} of the {totalRoutes} routes of a tasks API, with request logs and telemetry off on both sides, an indicative run measured {min} to {max}× {baseline}’s CPU per request.',
+    context: 'min and max are ratios formatted for the locale; baseline is a product name',
+  },
+  pointContractTitle: 'Services that stay in step',
+  pointContractBody:
+    'A Go service and a TypeScript app talk through generated clients: a contract change breaks the build, not production.',
+  pointShipTitle: 'One architecture, every service',
+  pointShipBody:
+    'Each service builds, tests and ships as a standard container, and declares the databases, buckets and secrets it needs.',
+
+  fullstackTitle: 'A page and an API share one typed service.',
   pageLoader: 'page loader',
   apiRoute: 'API route',
-  sharedService: 'Both use ProjectService.',
+  sharedService: 'Both inject ProjectService.',
 
-  systemKicker: '03 / a polyglot system',
-  systemTitle: 'Add Go. Keep the contract typed.',
-  systemLede: 'When a Go service renames a field, its generated client makes the TypeScript caller fail at build time.',
+  contractTitle: 'Rename a Go field. The TypeScript build fails.',
   goService: 'Go service',
   typescriptCaller: 'TypeScript caller',
 
@@ -66,12 +95,6 @@ export default messages('home', {
   exploreGo: 'Explore Go →',
   exploreCli: 'Explore the CLI →',
 
-  deployKicker: 'deployment path',
-  deployTitle: 'Package each service as a standard container.',
-  deployLede:
-    'Declare databases, buckets and secrets once. A compatible host can provision them and run the same Go and TypeScript services.',
-
-  ctaTitle: 'Start with one Bun project.',
-  ctaLede: 'Add services and languages when the system needs them. Keep one typed path between them.',
-  ctaButton: 'Read Get started →',
+  ctaTitle: 'Try it in two minutes.',
+  ctaLede: 'Install the CLI, create a web app, and open it in your browser.',
 });

@@ -13,6 +13,9 @@ import { readSupportCatalog } from '../src/lib/support/catalog.server';
 import { getDocsPaths } from '../src/lib/docs/navigation.server';
 import { labsSubjectFor } from '../src/lib/support/labs';
 import { toolList } from '../src/lib/tools';
+import { FIRST_APP_PATH, FIRST_RUN, INSTALL } from '../src/lib/first-run';
+import { API_COMPARISON, ratioOf, SSR_BENCHMARK, summarize } from '../src/app/home.benchmark';
+import home from '../src/app/home.messages';
 
 /** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
 function plainText(html: string): string {
@@ -522,7 +525,8 @@ describe('putnami.dev', () => {
     it('should include the hero section content', async () => {
       const res = await fetch(`${baseUrl}/`);
       const html = await res.text();
-      expect(html).toMatch(/Same React\.<br\/>.*?A tenth of the CPU\.<\/span><\/h1>/);
+      const h1 = html.slice(html.indexOf('<h1'), html.indexOf('</h1>'));
+      expect(h1).toContain(home.definitions.heroTitle);
     });
 
     it('should include navigation links', async () => {
@@ -858,8 +862,22 @@ describe('putnami.dev', () => {
   describe('SSR - First surfaces', () => {
     const feature = 'putnami-dev/public-documentation';
 
+    // The home's copy lives in home.messages.ts and its figures in
+    // home.benchmark.ts: these checks read both, so rewording a sentence or
+    // publishing a new run changes those files and no test.
+    const copy = (key: keyof typeof home.definitions): string => {
+      const definition = home.definitions[key] as string | { text: string };
+      return typeof definition === 'string' ? definition : definition.text;
+    };
+    const fill = (template: string, values: Record<string, string>): string =>
+      template.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? `{${name}}`);
+    const { subject, baseline, rows } = SSR_BENCHMARK;
+    const summary = summarize(rows);
+    const oneDecimal = (locale: string, value: number) =>
+      new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
     specTest(
-      'states the measured CPU claim and every condition beside the hero',
+      'states the measured CPU range and its conditions in the hero',
       {
         feature,
         requirement: 'home-leads-with-first-run',
@@ -868,19 +886,30 @@ describe('putnami.dev', () => {
       async () => {
         const res = await fetch(`${baseUrl}/`);
         expect(res.status).toBe(200);
-        const text = plainText(await res.text());
-        expect(text).toContain('Same React.A tenth of the CPU.');
-        expect(text).toContain('about 90% less CPU per request');
-        expect(text).toContain('Putnami Web canary 0.6 · Bun 1.4.5');
-        expect(text).toContain('Next.js 16.4.6 App Router force-dynamic · Node.js 24');
-        expect(text).toContain('uncached dynamic rendering · one CPU per service · medians of three rounds');
-        expect(text).toContain('CPU time per server request.');
-        expect(text).not.toContain('browser-speed or billing claim');
+        const html = await res.text();
+        const hero = plainText(html.slice(html.indexOf('<h1'), html.indexOf('id="comparison-title"')));
+        // The headline rounds the median down: it never claims more than the run measured.
+        const headline = String(Math.floor(summary.median));
+        expect(hero).toContain(fill(copy('heroTitleAccent'), { median: headline }));
+        expect(hero).toContain(
+          fill(copy('heroLede'), { min: oneDecimal('en', summary.min), max: oneDecimal('en', summary.max) }),
+        );
+        expect(hero).toContain(
+          fill(copy('heroConditions'), {
+            subject: `${subject.name} ${subject.version}`,
+            subjectRuntime: subject.runtime,
+            baseline: `${baseline.name} ${baseline.version}`,
+            baselineRouter: baseline.router,
+            baselineRuntime: baseline.runtime,
+          }),
+        );
+        expect(html).toContain('href="#methodology"');
+        expect(html).toContain('id="methodology"');
       },
     );
 
     specTest(
-      'renders an accessible two-series comparison and links its methodology',
+      'draws every measured page and gives a screen reader the same figures as a table',
       {
         feature,
         requirement: 'home-leads-with-first-run',
@@ -888,15 +917,31 @@ describe('putnami.dev', () => {
       },
       async () => {
         const html = await (await fetch(`${baseUrl}/`)).text();
-        expect(html).toContain('href="#methodology"');
-        expect(html).toContain('id="methodology"');
-        expect(html).toContain('<figure');
-        expect(html).toContain('<caption class="t-sr">');
-        expect(html).toContain('<th scope="col" class="t-hi">Putnami</th>');
-        expect(html).toContain('<th scope="col">Next.js</th>');
-        expect(plainText(html)).toContain('Minimal2232,63611.8×');
-        expect(plainText(html)).toContain('median ratio across the five pages was 10.1×');
-        expect(plainText(html)).toContain('How we measured CPU per request.');
+        expect(html).toContain('aria-labelledby="comparison-title"');
+        expect(html).toContain('<caption>');
+        const integer = new Intl.NumberFormat('en');
+        const table = plainText(html.slice(html.indexOf('<caption>'), html.indexOf('</table>')));
+        for (const row of rows) {
+          expect(table).toContain(
+            `${copy(row.page)}${integer.format(row.putnami)}${integer.format(row.baseline)}${oneDecimal('en', ratioOf(row))}×`,
+          );
+          expect(plainText(html)).toContain(fill(copy('timesLess'), { ratio: oneDecimal('en', ratioOf(row)) }));
+        }
+        expect(plainText(html)).toContain(`${oneDecimal('en', summary.median)}×`);
+        expect(plainText(html)).toContain(copy('methodologyTitle'));
+        expect(plainText(html)).toContain(
+          fill(copy('methodologyCoverage'), { configurations: String(SSR_BENCHMARK.configurations) }),
+        );
+        const twoDecimals = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        expect(plainText(html)).toContain(
+          fill(copy('pointApiBody'), {
+            routes: String(API_COMPARISON.routes),
+            totalRoutes: String(API_COMPARISON.totalRoutes),
+            min: twoDecimals.format(API_COMPARISON.minRatio),
+            max: twoDecimals.format(API_COMPARISON.maxRatio),
+            baseline: API_COMPARISON.baseline,
+          }),
+        );
       },
     );
 
@@ -909,33 +954,58 @@ describe('putnami.dev', () => {
       },
       async () => {
         const text = plainText(await (await fetch(`${baseUrl}/`)).text());
-        const fullstack = text.indexOf('Pages and APIs share the same typed service.');
-        const page = text.indexOf('page loader', fullstack);
-        const api = text.indexOf('API route', page);
+        const fullstack = text.indexOf(copy('fullstackTitle'));
+        const page = text.indexOf(copy('pageLoader'), fullstack);
+        const api = text.indexOf(copy('apiRoute'), page);
         const goRename = text.indexOf('+ Amount int64', api);
         const error = text.indexOf("Property 'price' does not exist on type 'Item'.", goRename);
         expect(fullstack).toBeGreaterThan(-1);
         expect(page).toBeGreaterThan(fullstack);
         expect(api).toBeGreaterThan(page);
-        expect((text.match(/ProjectService/g) ?? []).length).toBeGreaterThanOrEqual(4);
-        expect(text).not.toContain('second API project');
+        // Both snippets inject it, and the line under them names it.
+        expect((text.match(/ProjectService/g) ?? []).length).toBeGreaterThanOrEqual(3);
         expect(goRename).toBeGreaterThan(api);
         expect(error).toBeGreaterThan(goRename);
       },
     );
 
     specTest(
-      'copies the exact start command and links the real getting-started path',
+      'offers the CLI install command and opens the first web app page from every start link',
       {
         feature,
         requirement: 'home-leads-with-first-run',
-        check: 'home-primary-cta-copies-command-and-links-start',
+        check: 'home-primary-cta-installs-the-cli-and-opens-the-first-app',
       },
       async () => {
         const html = await (await fetch(`${baseUrl}/`)).text();
-        expect(html).toContain('bun create @putnami my-app');
-        expect(html).toContain('aria-label="Copy the start command"');
-        expect(html).toContain('href="/docs/frameworks/typescript/getting-started"');
+        const hero = html.slice(html.indexOf('<h1'), html.indexOf('id="comparison-title"'));
+        expect(hero).toContain(INSTALL);
+        expect(hero).toContain(`aria-label="${copy('copyInstall')}"`);
+        expect(hero).toContain(`href="${FIRST_APP_PATH}"`);
+        expect(html.slice(html.indexOf('data-final-cta'))).toContain(`href="${FIRST_APP_PATH}"`);
+        // The command the home offers is the first line the first app page runs.
+        expect(FIRST_RUN[0]).toBe(INSTALL);
+        expect((await fetch(`${baseUrl}${FIRST_APP_PATH}`)).status).toBe(200);
+      },
+    );
+
+    specTest(
+      'answers every link of the home',
+      { feature, requirement: 'home-leads-with-first-run', check: 'home-links-all-answer' },
+      async () => {
+        const html = await (await fetch(`${baseUrl}/`)).text();
+        const paths = new Set(
+          [...html.matchAll(/<a\s[^>]*href="(\/[^"#]*)/g)].map((match) =>
+            (match[1] as string).replaceAll('&amp;', '&'),
+          ),
+        );
+        expect(paths.size).toBeGreaterThan(5);
+        const broken: string[] = [];
+        for (const path of paths) {
+          const res = await fetch(`${baseUrl}${path}`, { redirect: 'follow' });
+          if (res.status !== 200) broken.push(`${path} -> ${res.status}`);
+        }
+        expect(broken).toEqual([]);
       },
     );
 
@@ -948,7 +1018,7 @@ describe('putnami.dev', () => {
       },
       async () => {
         const html = await (await fetch(`${baseUrl}/`)).text();
-        const body = html.slice(html.indexOf('One system, the surfaces you need.'));
+        const body = html.slice(html.indexOf(copy('doorsTitle')));
         for (const [name, href] of [
           ['TypeScript', '/typescript'],
           ['Go', '/go'],
@@ -963,7 +1033,7 @@ describe('putnami.dev', () => {
     );
 
     specTest(
-      'carries the same benchmark claim, conditions and start path in French',
+      'carries the same claim, figures and start path in French',
       {
         feature,
         requirement: 'home-leads-with-first-run',
@@ -972,17 +1042,22 @@ describe('putnami.dev', () => {
       async () => {
         const res = await fetch(`${baseUrl}/fr`);
         expect(res.status).toBe(200);
-        const text = plainText(await res.text());
-        expect(text).toContain('Le même React.Dix fois moins de CPU.');
-        expect(text).toContain('environ 90 % de CPU en moins par requête');
-        expect(text).toContain('Putnami Web canary 0.6 · Bun 1.4.5');
-        expect(text).toContain('Next.js 16.4.6 App Router force-dynamic · Node.js 24');
-        expect(text).toContain('Temps CPU par requête serveur.');
-        expect(text).toContain('Comment nous avons mesuré le CPU par requête.');
-        expect(text).toContain('bun create @putnami my-app');
-        expect(text).toContain('Minimale2232 63611,8×');
-        expect(text).toContain('Tableau 1 0003 19736 18311,3×');
-        expect(text).not.toContain('second projet API');
+        const html = await res.text();
+        const text = plainText(html);
+        const french = JSON.parse(readFileSync(joinPath(import.meta.dir, '..', 'locales', 'fr', 'home.json'), 'utf8'));
+        const fr = (key: keyof typeof home.definitions): string => french[key].text;
+        expect(text).toContain(fill(fr('heroTitleAccent'), { median: String(Math.floor(summary.median)) }));
+        expect(text).toContain(
+          fill(fr('heroLede'), { min: oneDecimal('fr', summary.min), max: oneDecimal('fr', summary.max) }),
+        );
+        expect(text).toContain(fr('methodologyTitle'));
+        expect(html).toContain(INSTALL);
+        const integer = new Intl.NumberFormat('fr');
+        for (const row of rows) {
+          expect(text).toContain(
+            `${fr(row.page)}${integer.format(row.putnami)}${integer.format(row.baseline)}${oneDecimal('fr', ratioOf(row))}×`,
+          );
+        }
       },
     );
 

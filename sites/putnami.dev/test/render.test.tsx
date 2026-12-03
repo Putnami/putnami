@@ -7,12 +7,14 @@ import DocTocIsland from '../src/app/docs/[...page]/doc-toc.island';
 import { LabsIndex } from '../src/app/docs/[...page]/labs-index';
 import { CliView } from '../src/app/cli/cli-view';
 import GoPage from '../src/app/go/page';
+import home from '../src/app/home.messages';
 import HomePage from '../src/app/page';
 import TypeScriptPage from '../src/app/typescript/page';
 import { SiteHeader } from '../src/components/site-header';
 import { Sidebar } from '../src/components/sidebar';
 import { StatusDot } from '../src/components/tool-glyph';
 import type { NavItem } from '../src/lib/docs/navigation';
+import { FIRST_APP_PATH, INSTALL } from '../src/lib/first-run';
 import { UNCLASSIFIED_LABEL } from '../src/lib/support/languages';
 import { LABS_SURFACES } from '../src/lib/support/labs';
 import { MONOREPO_TOOLS } from '../src/lib/tools';
@@ -169,13 +171,13 @@ describe('router-free shell components', () => {
 describe('designed pages', () => {
   const placeholder = /\[(?:µs|N|M|x\.x|req\/s|±%|MiB|path)\]/;
 
-  it('renders the benchmark-led home, its start path and its doors without a placeholder', () => {
+  it('renders the benchmark-led home, its install command, its start path and its doors without a placeholder', () => {
     const html = ssr(<HomePage.component />);
-    expect(html).toContain('Same React.');
-    expect(html).toContain('A tenth of the CPU.');
-    expect(html).toContain('bun create @putnami my-app');
+    expect(html).toContain(home.definitions.heroTitle);
+    expect(html).toContain(INSTALL);
     expect(html).toContain('href="#methodology"');
-    expect(html).toContain('href="/docs/frameworks/typescript/getting-started"');
+    expect(html).toContain(`href="${FIRST_APP_PATH}"`);
+    expect(html).toContain('data-bars');
     expect(html).toContain('<table');
     expect(html).toContain('ProjectService');
     expect(html).toContain('Property &#x27;price&#x27; does not exist on type &#x27;Item&#x27;.');

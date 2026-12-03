@@ -34,6 +34,7 @@ import { dirname } from 'node:path';
 import type { GenerateResult, Plugin } from '@putnami/application';
 import { fileExists, getProjectRoot, getWorkspaceRoot, joinPath } from '@putnami/utils';
 import { type PublicDocumentationAccess, publicDocumentationAccess } from '../lib/darc/public-docs';
+import { type PublishedRoutes, publishedRoutes, repositoryLinkResolver } from '../lib/docs/repository-links';
 
 // Loaded lazily so the build-time module (and its shiki dep) is never bundled
 // into the production server. The specifier is read from a variable so the
@@ -111,6 +112,14 @@ export function prerenderSourcesFor(
   }));
 }
 
+/** The repository path and the published path of one prerendered file. */
+export function publishedPageOf(entry: AssetEntry, relative: string): { source: string; dist: string } {
+  return {
+    source: relative ? `${entry.from}/${relative}` : entry.from,
+    dist: relative ? `${entry.to}/${relative}` : entry.to,
+  };
+}
+
 function destinationFor(
   projectRoot: string,
   entry: AssetEntry,
@@ -123,10 +132,15 @@ function destinationFor(
   };
 }
 
-async function prerenderOne(mb: MarkdownBuild, source: string): Promise<string> {
+async function prerenderOne(
+  mb: MarkdownBuild,
+  source: string,
+  repositoryPath: string,
+  routes: PublishedRoutes,
+): Promise<string> {
   const content = await Bun.file(source).text();
   const [html, toc] = await Promise.all([
-    mb.renderMarkdownWithHighlighting(content),
+    mb.renderMarkdownWithHighlighting(content, { resolveLink: repositoryLinkResolver(repositoryPath, routes) }),
     Promise.resolve(mb.extractHeadings(content)),
   ]);
   return JSON.stringify({ html, toc });
@@ -150,13 +164,19 @@ class DocsPrerenderPlugin implements Plugin {
       files: prerenderSourcesFor(this.access, workspaceRoot, entry),
     }));
 
+    // A relative link resolves in the repository, then reaches the page that
+    // publishes its target, or the file on GitHub.
+    const routes = publishedRoutes(
+      expanded.flatMap(({ entry, files }) => files.map(({ relative }) => publishedPageOf(entry, relative))),
+    );
+
     const assets: Record<string, string> = {};
     const mb = await loadMarkdownBuild();
 
     await Promise.all(
       expanded.flatMap(({ entry, files }) =>
         files.map(async ({ source, relative }) => {
-          const json = await prerenderOne(mb, source);
+          const json = await prerenderOne(mb, source, publishedPageOf(entry, relative).source, routes);
           const { genPath, assetKey } = destinationFor(projectRoot, entry, relative);
           mkdirSync(dirname(genPath), { recursive: true });
           writeFileSync(genPath, json);

@@ -81,7 +81,16 @@ async function renderCodeGroup(blocks: CodeGroupBlock[], highlight: Highlighter)
  * pre-renders docs with a shiki-backed highlighter (see `markdown-build.ts`),
  * leaving this runtime path shiki-free.
  */
-export async function renderMarkdown(markdown: string, highlight: Highlighter = plainHighlighter): Promise<string> {
+export interface RenderMarkdownOptions {
+  /** Rewrites the destination of every Markdown link, as `repositoryLinkResolver` does for a page copied from the repository. */
+  resolveLink?: (href: string) => string;
+}
+
+export async function renderMarkdown(
+  markdown: string,
+  highlight: Highlighter = plainHighlighter,
+  options: RenderMarkdownOptions = {},
+): Promise<string> {
   const slugger = createSlugger();
   const renderer = new marked.Renderer();
 
@@ -146,7 +155,17 @@ export async function renderMarkdown(markdown: string, highlight: Highlighter = 
     return id;
   };
 
-  let html = marked.parse(cleanedMarkdown, { ...MARKED_OPTIONS, renderer }) as string;
+  const { resolveLink } = options;
+  const walkTokens = resolveLink
+    ? (token: Tokens.Generic) => {
+        if (token.type === 'link') {
+          const link = token as Tokens.Link;
+          link.href = resolveLink(link.href);
+        }
+      }
+    : undefined;
+
+  let html = marked.parse(cleanedMarkdown, { ...MARKED_OPTIONS, renderer, walkTokens }) as string;
 
   const renderedGroups = await Promise.all(
     [...codeGroups].map(async ([id, blocks]) => [id, await renderCodeGroup(blocks, highlight)] as const),

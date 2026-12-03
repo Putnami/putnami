@@ -7,7 +7,7 @@
     "Every published documentation section is traceable to exactly one source of truth in the repository, and a source that disappears fails the build instead of the section",
     "An agent reads the same structure a human reads, through stable URL prefixes, a machine-readable index, and raw markdown",
     "A visitor who wants to know what Putnami is, what it costs, which contracts it publishes, and what an agent is allowed to do with it, reads that as documentation rather than as marketing copy",
-    "A first-time visitor recognizes Putnami's measured dynamic React rendering advantage, then follows one path from a Bun full-stack project to a typed polyglot system"
+    "A first-time visitor recognizes Putnami's measured dynamic React rendering advantage, installs the CLI to build a first web app, and sees how the same framework grows into a typed polyglot system"
   ],
   "nonGoals": [
     "Hosting documentation that a package or protocol owns; the site publishes it, the owning project writes it",
@@ -80,7 +80,7 @@
     },
     {
       "id": "home-leads-with-first-run",
-      "text": "Hero: Putnami Web canary 0.6/Bun 1.4.5 used about 90% less CPU/request than Next.js 16.4.6 App Router force-dynamic/Node.js 24 across five same-content React pages. Beside it: uncached dynamic rendering, one CPU/service, median of three rotated rounds, and CPU time per server request. A Bun project's page and API share a typed service; a Go rename breaks its generated TypeScript caller. CTA copies `bun create @putnami my-app`, links Get started; TypeScript, Go, CLI appear in nav and home; French matches."
+      "text": "The home leads with dynamic React CPU per request measured against a named baseline: the measured range, its versions, runtimes and conditions, and a link to its method, all from one data source. Its call to action copies the CLI install command and opens the first web app page. A Bun page and API share a typed service; a Go rename breaks its generated TypeScript caller. Every home link answers; TypeScript, Go and the CLI show in navigation and body; each locale keeps the figures and start path."
     },
     {
       "id": "door-pages-lead-to-their-docs",
