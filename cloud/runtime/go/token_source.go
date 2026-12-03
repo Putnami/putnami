@@ -120,7 +120,7 @@ func (s *GcpMetadataTokenSource) Token(ctx context.Context) (string, error) {
 	}
 	defer func() {
 		if cerr := resp.Body.Close(); cerr != nil {
-			slog.Warn("failed to close metadata response body", slog.String("error", cerr.Error()))
+			runtimeLog().Warn("failed to close metadata response body", slog.String("error", cerr.Error()))
 		}
 	}()
 	if resp.StatusCode != http.StatusOK {
@@ -189,7 +189,7 @@ func MetadataServerReachable(timeout time.Duration) bool {
 		return false
 	}
 	if cerr := conn.Close(); cerr != nil {
-		slog.Warn("failed to close metadata probe conn", slog.String("error", cerr.Error()))
+		runtimeLog().Warn("failed to close metadata probe conn", slog.String("error", cerr.Error()))
 	}
 	return true
 }

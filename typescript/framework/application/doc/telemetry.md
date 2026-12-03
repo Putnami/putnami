@@ -22,7 +22,7 @@ Every pushed resource also names its process: a random `service.instance.id`, dr
 
 An application that registers `telemetry()` itself owns its metrics and traces: the environment adds no second plugin, so a request is counted once.
 
-The same variables export logs: `application()` attaches an `OtlpLogSink` to the root logger when it starts, unless that logger already holds one the application configured, and flushes it once a `run()` runner returns. Applications started in the same process share that sink; the last one to stop detaches and closes it. An explicit `telemetry()` plugin exports no logs, so it does not stop this sink; `OTEL_SDK_DISABLED=true` does.
+The same variables export logs: `application()` routes the root logger to an `OtlpLogSink` when it starts, unless that logger already holds one the application configured. The sink replaces the root logger's stdout sinks, for every logger derived from it, and a `run()` runner flushes it when it returns. Applications started in the same process share that sink; the last one to stop closes it and gives the root logger its sinks back. Once the sink holds, stdout keeps only the records that carry the `putnami.ready` readiness marker, which `putnami serve` reads there; a record written before the sink attaches or after the last application releases it reaches stdout. A failed start releases the sink before it logs its error, so the error reaches stdout, and a forced exit after a failed or timed-out shutdown flushes the sink first. The exporter's own warnings go as JSON lines to stderr, never through the root logger. A batch the collector refuses or never answers is dropped: nothing falls back to stdout and nothing is retried. An explicit `telemetry()` plugin exports no logs, so it does not stop this sink; `OTEL_SDK_DISABLED=true` does.
 
 ## Explicit plugin
 
@@ -285,7 +285,7 @@ This is the canonical envelope defined by the [telemetry protocol](../../../../p
 
 ## Logs
 
-Logs are pushed with the same wire format by an `OtlpLogSink`. When the environment names a collector, `application()` attaches one to the root logger (see [From the environment](#from-the-environment)). To push logs to another collector, add your own sink to the root logger before `start()`; `application()` then attaches none:
+Logs are pushed with the same wire format by an `OtlpLogSink`. When the environment names a collector, `application()` routes the root logger to one in place of its stdout sinks (see [From the environment](#from-the-environment)). To push logs to another collector, add your own sink to the root logger before `start()`; `application()` then attaches none:
 
 ```typescript
 import { useLogger } from '@putnami/runtime';
@@ -302,7 +302,7 @@ A sink on a logger you build yourself (`new Logger([...])`) receives only that l
 
 The sink batches records and POSTs them to `<endpoint>/v1/logs` on a background ticker (10s default) and on `close()`, so the logging path never blocks on the network. A bounded queue drops the oldest records if the collector wedges.
 
-Its resource carries the same service identity as metrics and traces: `OTEL_SERVICE_NAME`, then the `service.name` pair of `OTEL_RESOURCE_ATTRIBUTES`, then its `serviceName` option, then `unknown`, with every other pair of `OTEL_RESOURCE_ATTRIBUTES`. Before each push it asks the registered telemetry token source for its bearer; a static `bearer` option wins. A credential failure drops the batch, and the first credential failure and the first refusal each log one warning, as for metrics.
+Its resource carries the same service identity as metrics and traces: `OTEL_SERVICE_NAME`, then the `service.name` pair of `OTEL_RESOURCE_ATTRIBUTES`, then its `serviceName` option, then `unknown`, with every other pair of `OTEL_RESOURCE_ATTRIBUTES`. Before each push it asks the registered telemetry token source for its bearer; a static `bearer` option wins. A credential failure drops the batch, and the first credential failure and the first refusal each write one warning to stderr, as for metrics.
 
 ## Lifecycle
 

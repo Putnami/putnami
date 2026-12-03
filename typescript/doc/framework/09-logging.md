@@ -205,6 +205,13 @@ Structured JSON compatible with Google Cloud Logging. Each entry is a single JSO
 {"severity":"INFO","message":"Order created","timestamp":"2025-01-15T10:30:00.000Z","logger":"orders","traceId":"abc-123","orderId":"123"}
 ```
 
+`new JsonSink({ stream: 'stderr' })` writes the same lines to stderr. When the
+environment names a collector (`OTEL_EXPORTER_OTLP_ENDPOINT`), `application()`
+replaces the root logger's stdout sinks by an OTLP log sink while it runs, so records
+leave stdout for the collector; see [Telemetry](./22-telemetry.md).
+`logger.replaceSinks(sinks)` does this for any logger and returns the function
+that puts its sinks back.
+
 ### Console
 
 Human-readable text for local development:

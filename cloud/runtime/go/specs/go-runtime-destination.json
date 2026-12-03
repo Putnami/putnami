@@ -26,7 +26,7 @@
       "id": "default-telemetry",
       "text": [
         "Importing the activate package registers a default plugin, so every application starts with the telemetry plugin from the environment when OTEL_EXPORTER_OTLP_ENDPOINT is set.",
-        "Its pushes carry a GCP ID token whose audience is the collector URL.",
+        "Its pushes carry a GCP ID token whose audience is the collector URL, and its default logger exports its records to the collector instead of stdout once the application starts.",
         "Without the endpoint, or with OTEL_SDK_DISABLED=true, an application starts without it."
       ]
     },
@@ -35,6 +35,12 @@
       "text": [
         "A prepared boot binding makes the prepared boot source the only remote source.",
         "The source posts the reference with the bearer token to one fixed path on the server origin, pins the workload identity audience, never follows a redirect, rejects an oversized response without echoing it, keeps 64-bit integers exact, retries an outage and fails when its configuration is incomplete."
+      ]
+    },
+    {
+      "id": "boot-answer-tolerance",
+      "text": [
+        "The prepared boot answer must carry its config object; a member the source does not know beside it is ignored, so the service can add one without failing the boot of a running workload."
       ]
     },
     {
@@ -116,6 +122,12 @@
       "text": [
         "A non-HTTPS server URL to a host other than loopback logs a warning that leaves the URL out, and an HTTPS or loopback URL logs nothing.",
         "A schema mismatch reported by the service is logged as a warning with the service's messages."
+      ]
+    },
+    {
+      "id": "runtime-logs",
+      "text": [
+        "The runtime's own records, a retried boot or fetch, a token failure or a stale-config boot, go through the default framework logger: to stdout before the application exports its logs, to the collector while it does."
       ]
     },
     {

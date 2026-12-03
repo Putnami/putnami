@@ -14,8 +14,13 @@ app.RegisterDefaultPlugin(func() app.Plugin {
 })
 ```
 
+It also routes the default logger, and every logger derived from it, to an
+OTLP log sink instead of stdout (`logger.RouteDefault`): records carrying the
+`putnami.ready` marker still reach stdout, the exporter's own diagnostics go to
+stderr, and the last application to stop flushes the sink and restores stdout.
 `OTEL_SDK_DISABLED=true` turns it off. An explicit `NewPlugin` owns the
-providers; the default plugin then only instruments the servers.
+providers; the default plugin then only instruments the servers and keeps
+exporting the logs.
 
 To configure telemetry yourself:
 

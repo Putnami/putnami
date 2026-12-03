@@ -3,8 +3,20 @@
  * answers raise, shared by the telemetry plugin and the OTLP log sink.
  */
 
-import { getTelemetryTokenSource, useLogger } from '@putnami/runtime';
+import { getTelemetryTokenSource, JsonSink, Logger } from '@putnami/runtime';
 import type { OtlpSendResult } from './telemetry.sender';
+
+const diagnostics = new Logger([new JsonSink({ stream: 'stderr' })], 'telemetry');
+
+/**
+ * The logger the exporter writes its own diagnostics to, a refused push, a
+ * failed credential or records dropped at shutdown: JSON lines on stderr,
+ * never the root logger, which the OTLP log sink may export, so a failing
+ * export cannot feed itself.
+ */
+export function telemetryDiagnostics(): Logger {
+  return diagnostics;
+}
 
 /** The bearer of one push, or `ok: false` when the batch must be dropped. */
 export type PushCredential = { ok: true; bearer?: string } | { ok: false };
@@ -41,7 +53,7 @@ export class CollectorAccess {
     } catch {
       if (!this.credentialWarned) {
         this.credentialWarned = true;
-        useLogger('telemetry').warn(
+        telemetryDiagnostics().warn(
           'telemetry could not obtain a credential for its collector; the batch was dropped. Later failures are not logged.',
           { endpoint: this.endpoint },
         );
@@ -54,7 +66,7 @@ export class CollectorAccess {
   observe(result: OtlpSendResult): void {
     if ((result.status === 401 || result.status === 403) && !this.refusalWarned) {
       this.refusalWarned = true;
-      useLogger('telemetry').warn(
+      telemetryDiagnostics().warn(
         `the telemetry collector refused a push (HTTP ${result.status}); check the credential its token source supplies. Later refusals are not logged.`,
         { endpoint: this.endpoint },
       );

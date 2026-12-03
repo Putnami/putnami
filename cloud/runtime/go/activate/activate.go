@@ -10,7 +10,8 @@
 //
 // With it, every go.putnami.dev/app application starts with the telemetry
 // plugin from telemetry.FromEnvironment when OTEL_EXPORTER_OTLP_ENDPOINT is
-// set: each HTTP request is counted, timed and traced, and pushes to the
+// set: each HTTP request is counted, timed and traced, the default logger
+// exports its records to the collector instead of stdout, and pushes to the
 // collector carry a GCP ID token whose audience is the collector URL.
 // OTEL_SDK_DISABLED=true turns it off.
 //

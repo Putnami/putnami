@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -7,14 +7,12 @@ import {
   type LogLevel,
   type LogRecordOutcome,
   observeLogRecords,
-  resetDefaultLogger,
   resetLoggerConfig,
   setLogLevel,
   setLogLevelLimit,
-  setRootLogger,
 } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { MemoryLogger, MemorySink } from '@putnami/runtime/testing';
+import { MemorySink } from '@putnami/runtime/testing';
 import {
   DirectiveReceiver,
   EXPORT_DIRECTIVE_HEADER,
@@ -389,8 +387,7 @@ describe('export directives', () => {
 
   it('drops the queued records and warns when it closes during the delay', async () => {
     const count = collectorStub(() => ({ status: 429, headers: { 'Retry-After': '120' } }));
-    const warnings = new MemoryLogger();
-    setRootLogger(warnings);
+    const stderr = spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const otlp = new OtlpLogSink({ endpoint: ENDPOINT, flushIntervalMs: 3_600_000 });
       otlp.write({ level: 'info', message: 'first', timestamp: new Date().toISOString() } as LogEntry);
@@ -398,9 +395,10 @@ describe('export directives', () => {
       otlp.write({ level: 'info', message: 'left', timestamp: new Date().toISOString() } as LogEntry);
       await otlp.close();
       expect(count(PATH_LOGS)).toBe(1);
-      expect(warnings.entries.some((e) => e.level === 'warn' && e.message.includes('asked to wait'))).toBe(true);
+      // The sink's own diagnostics go to stderr, never through a logger it exports.
+      expect(stderr.mock.calls.some((call) => String(call[0]).includes('asked to wait'))).toBe(true);
     } finally {
-      resetDefaultLogger();
+      stderr.mockRestore();
     }
   });
 

@@ -3,7 +3,6 @@ package runtime
 import (
 	"bytes"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -521,9 +520,7 @@ func TestRemoteConfigSourceCaching(t *testing.T) {
 func TestRemoteConfigSourceLogsServerWarnings(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "warnings", "schema-mismatch-is-logged")
 	var logs bytes.Buffer
-	oldLogger := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})))
-	defer slog.SetDefault(oldLogger)
+	captureRuntimeLogs(t, &logs)
 
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -586,9 +583,7 @@ func TestServerURLIsSecure(t *testing.T) {
 func TestWarnIfInsecureServerURL(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "warnings", "insecure-url-warning-hides-the-url")
 	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	defer slog.SetDefault(prev)
+	captureRuntimeLogs(t, &buf)
 
 	warnIfInsecureServerURL("https://config.example.com", "config-server")
 	warnIfInsecureServerURL("http://localhost:8080", "config-server")

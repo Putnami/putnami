@@ -175,6 +175,48 @@ describe('Logger', () => {
     });
   });
 
+  describe('replaceSinks()', () => {
+    it('replaces the sinks of the loggers derived before and after, and puts them back', () => {
+      const derived = logger.named('child');
+      const replacement = new MemorySink();
+      const kept = new MemorySink();
+      logger.addSink(kept);
+      const restore = logger.replaceSinks([sink], [replacement]);
+
+      derived.info('derived before');
+      logger.with('k', 'v').info('derived after');
+      const added = new MemorySink();
+      logger.addSink(added);
+
+      expect(replacement.entries.map((e) => e.message)).toEqual(['derived before', 'derived after']);
+      expect(kept.entries.map((e) => e.message)).toEqual(['derived before', 'derived after']);
+      expect(sink.entries).toHaveLength(0);
+
+      restore();
+      restore();
+      derived.info('restored');
+      expect(logger.sinks).toEqual([sink, kept, added]);
+      expect(sink.entries.map((e) => e.message)).toEqual(['restored']);
+      expect(replacement.entries).toHaveLength(2);
+    });
+  });
+
+  describe('JsonSink stream', () => {
+    it('writes to stderr when asked, and to stdout by default', () => {
+      const out = spyOn(console, 'log').mockImplementation(() => undefined);
+      const err = spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        new Logger([new JsonSink({ stream: 'stderr' })]).warn('to stderr');
+        new Logger([new JsonSink()]).warn('to stdout');
+        expect(err.mock.calls.map((call) => JSON.parse(String(call[0])).message)).toEqual(['to stderr']);
+        expect(out.mock.calls.map((call) => JSON.parse(String(call[0])).message)).toEqual(['to stdout']);
+      } finally {
+        out.mockRestore();
+        err.mockRestore();
+      }
+    });
+  });
+
   describe('named()', () => {
     it('should create a child logger with a different name', () => {
       const child = logger.named('child');

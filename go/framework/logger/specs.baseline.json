@@ -2,6 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "go/structured-logging#default-route",
     "go/structured-logging#errors-always-emitted",
     "go/structured-logging#failure-isolation",
     "go/structured-logging#field-precedence",

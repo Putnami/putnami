@@ -109,7 +109,7 @@ func (s *RemoteSecretsSource) resolveToken(ctx context.Context) (string, bool) {
 	if s.config.TokenSource != nil {
 		tok, err := s.config.TokenSource.Token(ctx)
 		if err != nil {
-			slog.Warn("secrets-server token source failed",
+			runtimeLog().Warn("secrets-server token source failed",
 				slog.String("source", s.Name()),
 				slog.String("error", err.Error()),
 			)
@@ -196,7 +196,7 @@ func (s *RemoteSecretsSource) fetchRemote(ctx context.Context) (map[string]any, 
 		if !deadline.IsZero() && time.Until(deadline) <= delay {
 			return nil, failure
 		}
-		slog.Warn("secrets-server fetch failed; retrying",
+		runtimeLog().Warn("secrets-server fetch failed; retrying",
 			slog.String("source", s.Name()),
 			slog.Int("attempt", failedAttempts),
 			slog.Duration("delay", delay),
@@ -227,7 +227,7 @@ func (s *RemoteSecretsSource) fetchOnce(ctx context.Context, body []byte, timeou
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			slog.Warn("failed to close response body", slog.String("error", err.Error()))
+			runtimeLog().Warn("failed to close response body", slog.String("error", err.Error()))
 		}
 	}()
 
@@ -254,14 +254,14 @@ func (s *RemoteSecretsSource) fetchOnce(ctx context.Context, body []byte, timeou
 	}
 
 	if !result.SchemaMatch {
-		slog.Warn("secrets-server schema mismatch",
+		runtimeLog().Warn("secrets-server schema mismatch",
 			slog.String("source", s.Name()),
 			slog.String("appName", s.config.AppName),
 			slog.String("environment", s.config.Environment),
 		)
 	}
 	for _, warning := range result.Warnings {
-		slog.Warn("secrets-server warning",
+		runtimeLog().Warn("secrets-server warning",
 			slog.String("source", s.Name()),
 			slog.String("appName", s.config.AppName),
 			slog.String("environment", s.config.Environment),
@@ -279,11 +279,11 @@ func (s *RemoteSecretsSource) fail(message string, err error) error {
 		}
 		return fmt.Errorf("%s", message)
 	}
-	attrs := []any{slog.String("source", s.Name())}
+	attrs := []slog.Attr{slog.String("source", s.Name())}
 	if err != nil {
 		attrs = append(attrs, slog.String("error", err.Error()))
 	}
-	slog.Warn(message+", using local secrets", attrs...)
+	runtimeLog().Warn(message+", using local secrets", attrs...)
 	return nil
 }
 

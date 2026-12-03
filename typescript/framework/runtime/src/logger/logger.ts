@@ -47,6 +47,33 @@ export class Logger {
     };
   }
 
+  /**
+   * Replace `replaced`, the sinks of this logger it names, by `replacements`,
+   * for this logger and every logger derived from it, including those derived
+   * before the call; every other sink stays. The replacements take the place
+   * of the first replaced sink, or go last when none is held. Returns a
+   * function that removes the replacements and puts the replaced sinks back in
+   * their place; calling it again does nothing.
+   */
+  replaceSinks(replaced: readonly LogSink[], replacements: readonly LogSink[]): () => void {
+    const targets = replaced.filter((sink) => this.sinkList.includes(sink));
+    const at = targets.length > 0 ? this.sinkList.indexOf(targets[0]) : this.sinkList.length;
+    for (const sink of targets) this.sinkList.splice(this.sinkList.indexOf(sink), 1);
+    this.sinkList.splice(Math.min(at, this.sinkList.length), 0, ...replacements);
+    let restored = false;
+    return () => {
+      if (restored) return;
+      restored = true;
+      const present = replacements.map((sink) => this.sinkList.indexOf(sink)).filter((index) => index >= 0);
+      const back = present.length > 0 ? Math.min(...present) : this.sinkList.length;
+      for (const sink of replacements) {
+        const index = this.sinkList.indexOf(sink);
+        if (index >= 0) this.sinkList.splice(index, 1);
+      }
+      this.sinkList.splice(Math.min(back, this.sinkList.length), 0, ...targets);
+    };
+  }
+
   /** The logger's name, or an empty string when unnamed. */
   get name(): string {
     return this.loggerName || '';

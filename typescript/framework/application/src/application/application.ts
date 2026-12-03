@@ -478,8 +478,9 @@ export class Application extends Module {
 
   /**
    * Start the application lifecycle:
-   * 0. Hold the OTLP log sink the environment names on the root logger
-   *    (ADR 0007); stop() and a failed start release it
+   * 0. Hold the OTLP log sink the environment routes the root logger to
+   *    (ADR 0007); stop() and a failed start release it, a failed start
+   *    before it logs its error
    * 1. Prepare (warmup + collect migration sources + build DI context)
    * 2. Migrate phase: invoke plugin.migrate hooks, then registry.applyAll
    *    (source-only metadata is tolerated; runners no-op unless their
@@ -579,6 +580,10 @@ export class Application extends Module {
       }
     } catch (error) {
       this.stopWatchingLogLevel();
+      // Give the log sink up first: the root logger gets its stdout sinks back,
+      // so the error below reaches stdout, the one record a failed workload
+      // must leave there.
+      await this.releaseLogSink();
       const detail = error instanceof Error ? error.message : String(error);
       logger.error(`‼️ startup failed: ${detail}`, error);
       // Tag the error so a downstream bootstrap guard (bootstrapServe) does not

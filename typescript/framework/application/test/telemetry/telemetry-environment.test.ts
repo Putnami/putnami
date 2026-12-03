@@ -1,14 +1,16 @@
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test';
 import { registerTelemetryTokenSource, resetDefaultLogger, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { MemoryLogger, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
+import { MemoryLogger, MemorySink, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
 import type { Application } from '../../src/application';
 import { application, module } from '../../src/application';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
 import { platform } from '../../src/platform/platform.plugin';
+import { installSignalHandlers } from '../../src/application/app-signals';
 import { OtlpLogSink } from '../../src/telemetry/otlp-log.sink';
 import { parseResourceAttributes } from '../../src/telemetry/telemetry.environment';
+import { attachLogSinkFromEnvironment } from '../../src/telemetry/telemetry.logs';
 import { TelemetryPlugin, telemetry, telemetryFromEnvironment } from '../../src/telemetry/telemetry.plugin';
 import { getCollector } from '../../src/telemetry/telemetry.utils';
 import { requestCount, requestCounts } from './http-server-series';
@@ -75,8 +77,10 @@ describe('telemetry from the environment', () => {
   let collector: Collector | undefined;
   let saved: Record<string, string | undefined>;
   let logger: MemoryLogger;
+  let stderr: Mock<typeof console.error>;
 
   beforeEach(() => {
+    stderr = spyOn(console, 'error').mockImplementation(() => undefined);
     saved = Object.fromEntries(OTEL_KEYS.map((key) => [key, process.env[key]]));
     for (const key of OTEL_KEYS) delete process.env[key];
     logger = new MemoryLogger();
@@ -94,6 +98,7 @@ describe('telemetry from the environment', () => {
     }
     resetTelemetryTokenSourceForTest();
     resetDefaultLogger();
+    stderr.mockRestore();
   });
 
   /** Start an app with one GET /ping route, call it once, stop the app. */
@@ -107,7 +112,17 @@ describe('telemetry from the environment', () => {
     app = undefined;
   }
 
-  const warnings = () => logger.entries.filter((entry) => entry.level === 'warn').map((entry) => entry.message);
+  /** Messages of the JSON warnings written to stderr, where the exporter's diagnostics go. */
+  const warnings = () =>
+    stderr.mock.calls
+      .map((call) => JSON.parse(String(call[0])) as { severity?: string; message?: string })
+      .filter((record) => record.severity === 'WARNING')
+      .map((record) => record.message ?? '');
+  /** Messages the root logger's stdout sink received. */
+  const stdoutMessages = () => logger.entries.map((entry) => entry.message);
+  /** Messages of every log record the collector received. */
+  const collectedMessages = () =>
+    (collector?.pushes ?? []).filter((push) => push.path === '/v1/logs').flatMap((push) => logMessages(push.body));
 
   specTest(
     'an application pushes to the collector OTEL_EXPORTER_OTLP_ENDPOINT names, with no telemetry() plugin',
@@ -500,6 +515,21 @@ describe('telemetry from the environment', () => {
   );
 
   specTest(
+    "the exporter's warnings go to stderr, never to stdout or the collector",
+    { feature: FEATURE, requirement: 'exporter-diagnostics', check: 'collector-warnings-go-to-stderr' },
+    async () => {
+      collector = fakeCollector(401);
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+
+      await serveOneRequest();
+
+      expect(warnings().some((message) => message.includes('refused a push'))).toBe(true);
+      expect(stdoutMessages().some((message) => message.includes('refused a push'))).toBe(false);
+      expect(collectedMessages().some((message) => message.includes('refused a push'))).toBe(false);
+    },
+  );
+
+  specTest(
     'the environment endpoint attaches a log sink, and a disabled SDK attaches none',
     { feature: FEATURE, requirement: 'logs-from-environment', check: 'the-environment-endpoint-exports-logs' },
     async () => {
@@ -553,7 +583,7 @@ describe('telemetry from the environment', () => {
       process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
 
       await serveOneRequest();
-      expect(logger.sinks).toHaveLength(1);
+      expect(logger.sinks).toEqual([logger.sink]);
       const stopped = collector.pushes.find((push) => push.path === '/v1/logs');
       expect(stopped && logMessages(stopped.body)).toContain('👋 Application stopped');
 
@@ -565,9 +595,130 @@ describe('telemetry from the environment', () => {
       await expect(app.start()).rejects.toThrow('cannot start');
       app = undefined;
 
-      expect(logger.sinks).toHaveLength(1);
-      const failed = collector.pushes.filter((push) => push.path === '/v1/logs')[1];
-      expect(failed && logMessages(failed.body)).toContain('‼️ startup failed: cannot start');
+      expect(logger.sinks).toEqual([logger.sink]);
+      expect(collectedMessages()).not.toContain('‼️ startup failed: cannot start');
+    },
+  );
+
+  specTest(
+    'a failed start gives the root logger its stdout sinks back before it logs its error',
+    { feature: FEATURE, requirement: 'logs-flushed-on-stop', check: 'a-failed-start-restores-stdout-before-its-error' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      app = application().use({
+        start: async () => {
+          throw new Error('cannot start');
+        },
+      });
+      await expect(app.start()).rejects.toThrow('cannot start');
+      app = undefined;
+
+      expect(stdoutMessages()).toContain('‼️ startup failed: cannot start');
+      expect(collectedMessages()).not.toContain('‼️ startup failed: cannot start');
+    },
+  );
+
+  specTest(
+    'the log sink replaces the stdout sinks while the application runs',
+    { feature: FEATURE, requirement: 'logs-from-environment', check: 'the-log-sink-replaces-the-stdout-sinks' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      const derived = logger.named('orders');
+      app = application().run(async () => {
+        derived.info('while running');
+      });
+
+      await app.start();
+
+      expect(collectedMessages()).toContain('while running');
+      expect(stdoutMessages()).not.toContain('while running');
+    },
+  );
+
+  specTest(
+    'a sink that does not write to stdout keeps every record',
+    { feature: FEATURE, requirement: 'logs-from-environment', check: 'the-log-sink-replaces-the-stdout-sinks' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      const custom = new MemorySink();
+      const remove = logger.addSink(custom);
+      try {
+        app = application().run(async () => {
+          logger.info('while running');
+        });
+        await app.start();
+
+        expect(custom.entries.map((entry) => entry.message)).toContain('while running');
+        expect(stdoutMessages()).not.toContain('while running');
+      } finally {
+        remove();
+      }
+    },
+  );
+
+  specTest(
+    'a ready record reaches stdout and the collector',
+    { feature: FEATURE, requirement: 'readiness-on-stdout', check: 'a-ready-record-reaches-stdout-and-the-collector' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+
+      await serveOneRequest();
+
+      expect(stdoutMessages()).toContain('🤖 ready');
+      expect(collectedMessages()).toContain('🤖 ready');
+      expect(stdoutMessages()).not.toContain('👋 Application stopped');
+    },
+  );
+
+  specTest(
+    'a forced exit flushes the log sink and writes its error to stdout',
+    { feature: FEATURE, requirement: 'logs-flushed-on-forced-exit', check: 'a-forced-exit-flushes-the-log-sink' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      const hold = attachLogSinkFromEnvironment(logger);
+      expect(hold).toBeDefined();
+      logger.info('buffered before the exit');
+      const exited = new Promise<number | undefined>((resolve) => {
+        spyOn(process, 'exit').mockImplementation(((code?: number) => resolve(code)) as never);
+      });
+      const before = new Set(process.listeners('SIGINT'));
+      const remove = installSignalHandlers(() => Promise.reject(new Error('drain failed')), logger.named('putnami'));
+      try {
+        for (const listener of process.listeners('SIGINT').filter((l) => !before.has(l))) {
+          (listener as (signal: string) => void)('SIGINT');
+        }
+        expect(await exited).toBe(1);
+      } finally {
+        remove();
+        (process.exit as unknown as Mock<typeof process.exit>).mockRestore();
+        await hold?.release();
+      }
+
+      expect(collectedMessages()).toContain('buffered before the exit');
+      expect(stdoutMessages()).toContain('Error during graceful shutdown:');
+      expect(logger.sinks).toEqual([logger.sink]);
+    },
+  );
+
+  specTest(
+    'the last stop gives the root logger its stdout sinks back',
+    { feature: FEATURE, requirement: 'logs-flushed-on-stop', check: 'the-last-stop-restores-the-stdout-sinks' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+
+      await serveOneRequest();
+      logger.info('after the stop');
+
+      expect(logger.sinks).toEqual([logger.sink]);
+      expect(stdoutMessages()).toContain('after the stop');
+      expect(collectedMessages()).toContain('👋 Application stopped');
+      expect(collectedMessages()).not.toContain('after the stop');
     },
   );
 
@@ -582,14 +733,16 @@ describe('telemetry from the environment', () => {
       try {
         await first.start();
         await second.start();
-        expect(logger.sinks.filter((sink) => sink instanceof OtlpLogSink)).toHaveLength(1);
+        expect(logger.sinks).toHaveLength(1);
+        expect(logger.sinks).not.toContain(logger.sink);
 
         await first.stop();
-        expect(logger.sinks).toHaveLength(2);
+        expect(logger.sinks).not.toContain(logger.sink);
         logger.info('after the first stop');
 
         await second.stop();
-        expect(logger.sinks).toHaveLength(1);
+        expect(logger.sinks).toEqual([logger.sink]);
+        expect(stdoutMessages()).not.toContain('after the first stop');
         const messages = collector.pushes
           .filter((push) => push.path === '/v1/logs')
           .flatMap((push) => logMessages(push.body));

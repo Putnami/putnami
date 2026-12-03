@@ -64,6 +64,18 @@
           }
         },
         {
+          "id": "boot-answer-tolerance",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-unknown-boot-answer-member-is-ignored",
+              "a-boot-answer-without-config-fails"
+            ]
+          }
+        },
+        {
           "id": "refresh",
           "stage": "coded",
           "evidenceKinds": [
@@ -241,6 +253,17 @@
               "insecure-url-warning-hides-the-url",
               "schema-mismatch-is-logged",
               "url-security-classification"
+            ]
+          }
+        },
+        {
+          "id": "runtime-logs",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "runtime-records-go-through-the-default-logger"
             ]
           }
         },

@@ -178,3 +178,35 @@ func TestPreparedBootSourceSendsNothingWithoutToken(t *testing.T) {
 		t.Fatalf("the server received %d requests without a token", calls.Load())
 	}
 }
+
+// bootAnswer serves body as the prepared boot answer and loads it.
+func bootAnswer(t *testing.T, body string) (map[string]any, error) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	defer server.Close()
+	return NewPreparedBootSource(PreparedBootSourceConfig{
+		ServerURL: server.URL, Audience: "https://config.example.test", Reference: testPreparedBootReference,
+		Token: "signed-workload-token", Timeout: time.Second, RetryBudget: -1,
+	}).Load()
+}
+
+func TestPreparedBootSourceIgnoresAnUnknownAnswerMember(t *testing.T) {
+	spectest.Proves(t, "cloud/go-runtime-destination", "boot-answer-tolerance", "an-unknown-boot-answer-member-is-ignored")
+	tree, err := bootAnswer(t, `{"config":{"port":8080},"workloadToken":{"token":"t","expiresAt":"2027-01-01T00:00:00Z"}}`)
+	if err != nil {
+		t.Fatalf("a boot answer with an unknown member failed: %v", err)
+	}
+	if tree["port"] != int64(8080) {
+		t.Fatalf("config = %#v, want port 8080", tree)
+	}
+}
+
+func TestPreparedBootSourceRequiresTheConfigMember(t *testing.T) {
+	spectest.Proves(t, "cloud/go-runtime-destination", "boot-answer-tolerance", "a-boot-answer-without-config-fails")
+	if _, err := bootAnswer(t, `{"workloadToken":{"token":"t"}}`); err == nil {
+		t.Fatal("a boot answer without config must fail")
+	}
+}

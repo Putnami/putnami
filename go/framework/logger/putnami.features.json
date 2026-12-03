@@ -122,6 +122,19 @@
               "an-error-passes-the-limit"
             ]
           }
+        },
+        {
+          "id": "default-route",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-route-reaches-loggers-derived-before-it",
+              "a-kept-record-also-reaches-stdout",
+              "the-last-release-restores-stdout-and-closes-the-sink"
+            ]
+          }
         }
       ]
     }

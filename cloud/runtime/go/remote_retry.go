@@ -202,7 +202,7 @@ func (l *remoteLoad) runRefresh(done chan struct{}) {
 		return
 	}
 	l.refreshErr = detail
-	slog.Warn("remote source refresh failed; keeping the configuration it holds",
+	runtimeLog().Warn("remote source refresh failed; keeping the configuration it holds",
 		slog.String("source", l.source),
 		slog.Duration("period", l.period),
 		slog.String("error", detail),
@@ -234,7 +234,7 @@ func configServerRetryBudgetFromEnv() time.Duration {
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d < 0 {
-		slog.Warn("invalid config-server duration env var, using default",
+		runtimeLog().Warn("invalid config-server duration env var, using default",
 			slog.String("env", "CONFIG_SERVER_RETRY_BUDGET"),
 			slog.Duration("default", defaultRemoteSourceRetryBudget),
 		)
@@ -253,7 +253,7 @@ func configServerDurationFromEnv(name string, fallback time.Duration) time.Durat
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d < 0 {
-		slog.Warn("invalid config-server duration env var, using default",
+		runtimeLog().Warn("invalid config-server duration env var, using default",
 			slog.String("env", name),
 			slog.Duration("default", fallback),
 		)

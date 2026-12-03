@@ -28,6 +28,11 @@ export class BufferSink implements LogSink {
   private buffers = new Map<string, LogEntry[]>();
   private timer: ReturnType<typeof setInterval> | undefined;
 
+  /** The stream of the sink it buffers for. */
+  get writesTo(): 'stdout' | 'stderr' | undefined {
+    return this.sink.writesTo;
+  }
+
   constructor(options: BufferSinkOptions) {
     this.sink = options.sink;
     this.maxSize = options.maxSize ?? DEFAULT_MAX_SIZE;

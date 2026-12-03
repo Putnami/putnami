@@ -57,6 +57,13 @@
         "SetLevelLimit installs a process-wide limit that every logger consults on each record, without changing the live level: a record passes when it passes both its logger's level and the level the limit returns; nil removes the limit.",
         "A record at error or above passes whatever the limit, and a record the limit filters counts as dropped."
       ]
+    },
+    {
+      "id": "default-route",
+      "text": [
+        "RouteDefault sends the records of the default logger, and of every logger derived from it before or after the call, to one sink instead of its stdout output; a record the route's predicate keeps also reaches stdout.",
+        "The first hold opens the sink and later holds share it; the last release brings stdout back, then flushes and closes the sink. A logger New builds keeps its own sinks."
+      ]
     }
   ],
   "decisions": [

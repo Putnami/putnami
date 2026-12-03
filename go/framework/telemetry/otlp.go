@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/resource"
 
+	"go.putnami.dev/logger"
 	otlp "go.putnami.dev/protocol/telemetry"
 )
 
@@ -214,17 +216,23 @@ func otlpResourceFromSDK(res *resource.Resource) otlp.Resource {
 	return otlp.Resource{Attributes: ensureFramework(attrs)}
 }
 
-// otlpResourceFromFields builds an OTLP resource from explicit service fields
-// plus the framework marker. Used by the log sink, which has no SDK resource.
-func otlpResourceFromFields(serviceName, serviceVersion string) otlp.Resource {
-	m := map[string]string{otlp.AttrPutnamiFramework: otlp.FrameworkGo}
-	if serviceName != "" {
-		m[otlp.AttrServiceName] = serviceName
-	}
-	if serviceVersion != "" {
-		m[otlp.AttrServiceVersion] = serviceVersion
-	}
-	return otlp.ResourceFromStrings(m)
+// logResource builds the resource of the log sink: the one the providers
+// FromEnvironment builds carry, read from the environment with the configured
+// service name and version and the process service.instance.id, plus the
+// framework marker.
+func logResource(cfg OTLPConfig) otlp.Resource {
+	return otlpResourceFromSDK(Config{
+		ServiceName:     cfg.ServiceName,
+		ServiceVersion:  cfg.ServiceVersion,
+		fromEnvironment: true,
+	}.resource())
+}
+
+// exporterLog is the logger an exporter writes its own diagnostics to: JSON
+// lines on stderr, never the default logger, which an OTLP log sink may
+// export, so a failing export cannot feed itself.
+func exporterLog(name string) *logger.Logger {
+	return logger.New(name, logger.LevelInfo, logger.NewJSONSinkWriter(os.Stderr))
 }
 
 // ensureFramework appends putnami.framework=go when absent and re-sorts.

@@ -1607,8 +1607,36 @@
             "checks": [
               "the-environment-endpoint-exports-logs",
               "a-configured-log-sink-is-kept",
-              "stopping-closes-the-log-sink"
+              "stopping-closes-the-log-sink",
+              "the-log-sink-replaces-the-stdout-sinks"
             ]
+          }
+        },
+        {
+          "id": "readiness-on-stdout",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-ready-record-reaches-stdout-and-the-collector"]
+          }
+        },
+        {
+          "id": "logs-flushed-on-stop",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-failed-start-restores-stdout-before-its-error", "the-last-stop-restores-the-stdout-sinks"]
+          }
+        },
+        {
+          "id": "logs-flushed-on-forced-exit",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-forced-exit-flushes-the-log-sink"]
           }
         },
         {
@@ -1679,6 +1707,15 @@
               "a-log-sink-credential-failure-drops-the-batch",
               "a-log-sink-refusal-warns-once"
             ]
+          }
+        },
+        {
+          "id": "exporter-diagnostics",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["collector-warnings-go-to-stderr"]
           }
         },
         {

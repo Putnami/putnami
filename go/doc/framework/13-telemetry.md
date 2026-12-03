@@ -18,6 +18,14 @@ a.Module.Use(telemetry.NewPlugin(telemetry.Config{
 }))
 ```
 
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, the plugin `telemetry.FromEnvironment`
+returns, which `go.putnami.dev/cloud/runtime/activate` registers for every
+application, instruments the HTTP servers, builds the providers, and routes the
+default logger to an OTLP log sink instead of stdout. Stdout keeps the
+`putnami.ready` records and what is written before the exporter starts or after
+it stops, such as a final fatal error; the exporter's own diagnostics go to
+stderr; stopping the application flushes the sink.
+
 The plugin:
 - Initializes the OpenTelemetry SDK
 - Registers `trace.TracerProvider` and `metric.MeterProvider` in DI

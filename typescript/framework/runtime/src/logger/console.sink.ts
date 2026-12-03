@@ -7,6 +7,9 @@ import type { LogEntry, LogSink } from './logger.type';
  * Error entries include the full stack trace.
  */
 export class ConsoleSink implements LogSink {
+  /** Its records reach stdout, warnings and errors stderr; it counts as the process output. */
+  readonly writesTo = 'stdout' as const;
+
   write(entry: LogEntry): void {
     const parts: string[] = [];
 

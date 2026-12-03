@@ -56,16 +56,28 @@ The Go framework settled the same gap in
    registers a source that returns a Google ID token for the collector URL on
    Google Cloud and nothing elsewhere.
 8. **Logs follow the same environment.** When the environment names a
-   collector, `application()` attaches an `OtlpLogSink` to the root logger
-   when it starts, unless that logger already holds one the application
-   configured. Applications started in one process share that sink; the last
-   to stop, or to fail its start, detaches and closes it, which flushes its
-   buffer, and a `run()` runner flushes it when it returns.
+   collector, `application()` routes the root logger to an `OtlpLogSink` when
+   it starts, unless that logger already holds one the application
+   configured: the sink replaces the root logger's stdout sinks instead of
+   joining them, so a workload's records leave stdout for the collector. A
+   record that carries the `putnami.ready` readiness marker also reaches the
+   stdout sinks, because `putnami serve` reads it there. Applications started
+   in one process share that sink; the last to stop, or to fail its start,
+   gives the root logger its sinks back, then closes the sink, which flushes
+   its buffer. A failed start does so before it logs its error, so a record
+   written before the exporter starts or after it stops, such as a final
+   fatal error, reaches stdout. A `run()` runner flushes the sink when it
+   returns, and a forced exit after a failed or timed-out shutdown flushes it
+   before the process exits.
    Every `OtlpLogSink` takes the service identity of point 3 and asks the
    token source of point 5 before each push, with the warnings of point 6.
+   Those warnings, and every other diagnostic the exporter writes about its
+   own pushes, go as JSON lines to stderr, never through a logger the sink
+   exports. A batch the collector refuses or never answers is dropped:
+   nothing falls back to stdout and nothing is retried.
    An explicit `telemetry()` plugin exports no logs, so it does not stop this
    sink: `OTEL_SDK_DISABLED=true` turns logs off with the other signals. The
-   root logger gains `addSink()` and a read-only `sinks` in
+   root logger gains `addSink()`, `replaceSinks()` and a read-only `sinks` in
    `@putnami/runtime` for this.
 
 ## Rejected alternatives
@@ -84,6 +96,11 @@ The Go framework settled the same gap in
 - **Let the environment telemetry plugin own the log sink.** That plugin is
   absent whenever the composition holds `telemetry()`, which exports no logs,
   so an application with an explicit plugin would lose its logs.
+- **Write logs to both stdout and the collector.** The platform would collect
+  every record twice, once outside the collector.
+- **Fall back to stdout when a log batch fails.** The collector's contract
+  drops a failed batch; a fallback would reopen the path the collector
+  replaces.
 - **Replace the root logger with one that adds the sink.** Its sinks are not
   readable, a logger derived before the swap would keep writing to the old
   sinks only, and stop would have to restore a logger someone else may have

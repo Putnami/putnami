@@ -136,7 +136,7 @@ func (s *RemoteConfigSource) resolveToken(ctx context.Context) (string, bool) {
 	if s.config.TokenSource != nil {
 		tok, err := s.config.TokenSource.Token(ctx)
 		if err != nil {
-			slog.Warn("config-server token source failed",
+			runtimeLog().Warn("config-server token source failed",
 				slog.String("source", s.Name()),
 				slog.String("error", err.Error()),
 			)
@@ -213,7 +213,7 @@ func (s *RemoteConfigSource) fetchRemote(ctx context.Context) (map[string]any, *
 		if !deadline.IsZero() && time.Until(deadline) <= delay {
 			return nil, failure
 		}
-		slog.Warn("config-server fetch failed; retrying",
+		runtimeLog().Warn("config-server fetch failed; retrying",
 			slog.String("source", s.Name()),
 			slog.Int("attempt", failedAttempts),
 			slog.Duration("delay", delay),
@@ -281,14 +281,14 @@ func (s *RemoteConfigSource) loadSnapshotFallback(ctx context.Context, remoteFai
 			// A canceled boot is not a snapshot outage; keep the alert line quiet.
 			return nil, false
 		}
-		slog.Warn("config snapshot fallback failed; no durable config available",
+		runtimeLog().Warn("config snapshot fallback failed; no durable config available",
 			slog.String("source", s.Name()),
 			slog.String("remoteError", remoteFailureDetail(remoteFailure)),
 			slog.String("snapshotError", err.Error()),
 		)
 		return nil, false
 	}
-	slog.Warn("config server unreachable; booting on durable config snapshot (stale-config mode)",
+	runtimeLog().Warn("config server unreachable; booting on durable config snapshot (stale-config mode)",
 		slog.String("source", s.Name()),
 		slog.String("appName", s.config.AppName),
 		slog.String("environment", s.config.Environment),
@@ -318,7 +318,7 @@ func (s *RemoteConfigSource) fetchOnce(ctx context.Context, body []byte, timeout
 	if resp.StatusCode == http.StatusNotFound {
 		if fallback, ok := s.audienceFallbackRequest(ctx, req, body); ok {
 			if err := resp.Body.Close(); err != nil {
-				slog.Warn("failed to close config-server response before audience fallback")
+				runtimeLog().Warn("failed to close config-server response before audience fallback")
 			}
 			resp, err = client.Do(fallback) //nolint:gosec // fallback origin is operator-configured CONFIG_SERVER_AUDIENCE
 			if err != nil {
@@ -328,7 +328,7 @@ func (s *RemoteConfigSource) fetchOnce(ctx context.Context, body []byte, timeout
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			slog.Warn("failed to close response body", slog.String("error", err.Error()))
+			runtimeLog().Warn("failed to close response body", slog.String("error", err.Error()))
 		}
 	}()
 
@@ -358,14 +358,14 @@ func (s *RemoteConfigSource) fetchOnce(ctx context.Context, body []byte, timeout
 	}
 
 	if !result.SchemaMatch {
-		slog.Warn("config-server schema mismatch",
+		runtimeLog().Warn("config-server schema mismatch",
 			slog.String("source", s.Name()),
 			slog.String("appName", s.config.AppName),
 			slog.String("environment", s.config.Environment),
 		)
 	}
 	for _, warning := range result.Warnings {
-		slog.Warn("config-server warning",
+		runtimeLog().Warn("config-server warning",
 			slog.String("source", s.Name()),
 			slog.String("appName", s.config.AppName),
 			slog.String("environment", s.config.Environment),
@@ -471,11 +471,11 @@ func (s *RemoteConfigSource) fail(message string, err error) error {
 		}
 		return fmt.Errorf("%s", message)
 	}
-	attrs := []any{slog.String("source", s.Name())}
+	attrs := []slog.Attr{slog.String("source", s.Name())}
 	if err != nil {
 		attrs = append(attrs, slog.String("error", err.Error()))
 	}
-	slog.Warn(message+", using local config", attrs...)
+	runtimeLog().Warn(message+", using local config", attrs...)
 	return nil
 }
 
@@ -515,7 +515,7 @@ func warnIfInsecureServerURL(serverURL, sourceName string) {
 	if serverURLIsSecure(serverURL) {
 		return
 	}
-	slog.Warn("CONFIG_SERVER_URL is not HTTPS: the bearer token and resolved config/secret values will be sent in cleartext; use https:// (plain http:// is allowed only for loopback/local development)",
+	runtimeLog().Warn("CONFIG_SERVER_URL is not HTTPS: the bearer token and resolved config/secret values will be sent in cleartext; use https:// (plain http:// is allowed only for loopback/local development)",
 		slog.String("source", sourceName),
 	)
 }
@@ -649,7 +649,7 @@ func discoverTokenSource(serverURL string) TokenSource {
 	if onGCP() {
 		return NewGcpMetadataTokenSource(configServerAudience(serverURL))
 	}
-	slog.Warn("CONFIG_SERVER_URL is set but no credentials are configured (PUTNAMI_CLOUD_TOKEN / CONFIG_SERVER_TOKEN / PUTNAMI_TOKEN unset and no GCP workload identity detected); resolve calls will be unauthenticated and may be rejected")
+	runtimeLog().Warn("CONFIG_SERVER_URL is set but no credentials are configured (PUTNAMI_CLOUD_TOKEN / CONFIG_SERVER_TOKEN / PUTNAMI_TOKEN unset and no GCP workload identity detected); resolve calls will be unauthenticated and may be rejected")
 	return NewEnvVarTokenSource("CONFIG_SERVER_TOKEN")
 }
 

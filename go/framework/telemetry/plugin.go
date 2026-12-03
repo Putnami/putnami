@@ -57,7 +57,9 @@ type Config struct {
 	// periodic metric reader pushing to <Endpoint>/v1/metrics and a span
 	// exporter pushing to <Endpoint>/v1/traces. It fills MetricReader and
 	// TraceExporter only when they are nil, so an explicitly supplied reader or
-	// exporter still wins. Logs are opt-in via NewOTLPLogSink on the logger.
+	// exporter still wins. It exports no logs: the plugin FromEnvironment returns
+	// routes the default logger to the collector, and NewOTLPLogSink builds a
+	// sink for any other logger.
 	OTLP *OTLPConfig
 
 	// TraceSampling sets the trace budget: the first Budget root traces are

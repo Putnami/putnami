@@ -30,9 +30,22 @@ const RESERVED_KEYS = new Set<string>([
  * @see https://cloud.google.com/logging/docs/structured-logging
  */
 export class JsonSink implements LogSink {
+  readonly writesTo: 'stdout' | 'stderr';
+
+  /** @param options.stream Where the lines go: stdout, the default, or stderr. */
+  constructor(options: { stream?: 'stdout' | 'stderr' } = {}) {
+    this.writesTo = options.stream ?? 'stdout';
+  }
+
   write(entry: LogEntry): void {
+    const line = stringifyRecord(buildJsonRecord(entry));
+    if (this.writesTo === 'stderr') {
+      // biome-ignore lint: This is the JSON sink — console.error is intentional
+      console.error(line);
+      return;
+    }
     // biome-ignore lint: This is the JSON sink — console.log is intentional
-    console.log(stringifyRecord(buildJsonRecord(entry)));
+    console.log(line);
   }
 }
 

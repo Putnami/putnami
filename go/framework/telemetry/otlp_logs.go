@@ -12,24 +12,30 @@ import (
 )
 
 // NewOTLPLogSink returns a logger.Sink that batches log entries and POSTs them
-// to the collector as OTLP/JSON at /v1/logs. It is opt-in: attach it when
-// constructing the application logger, exactly like the console and JSON sinks.
+// to the collector as OTLP/JSON at /v1/logs. The plugin FromEnvironment returns
+// routes the default logger to one already (see logger.RouteDefault); build one
+// yourself for a logger New builds, exactly like the console and JSON sinks.
 //
 //	sink := telemetry.NewOTLPLogSink(cfg)
-//	log := logger.New("checkout", logger.LevelInfo, logger.NewJSONSink(), sink)
+//	log := logger.New("checkout", logger.LevelInfo, sink)
 //	defer sink.Close() // final flush on shutdown
 //
 // Entries are buffered and flushed on a background ticker (the protocol's 10s
 // default) and on Close, so the logging path never blocks on the network. A
-// bounded queue drops the oldest entries if the collector wedges.
+// bounded queue drops the oldest entries if the collector wedges; a batch the
+// collector refuses or never answers is dropped, never retried, and reported
+// on stderr. Its resource carries the identity the providers FromEnvironment
+// builds carry: OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, the configured
+// service name and version, and the process service.instance.id.
 func NewOTLPLogSink(cfg OTLPConfig) *OTLPLogSink {
 	s := &OTLPLogSink{
 		client:   newOTLPClient(cfg),
-		resource: otlpResourceFromFields(cfg.ServiceName, cfg.ServiceVersion),
+		resource: logResource(cfg),
 		scope:    otlp.Scope{Name: "putnami"},
-		log:      logger.Default().Named("telemetry.otlp.logs"),
+		log:      exporterLog("telemetry.otlp.logs"),
 		maxQueue: otlp.DefaultContract().Export.MaxQueueRecords,
 		done:     make(chan struct{}),
+		full:     make(chan struct{}, 1),
 	}
 	s.wg.Add(1)
 	go s.flushLoop(cfg.flushInterval())
@@ -46,6 +52,12 @@ type OTLPLogSink struct {
 
 	mu  sync.Mutex
 	buf []otlp.LogRecord
+	// dropped counts the records the bounded queue dropped since the last
+	// flush reported them.
+	dropped int
+
+	// full wakes the flush loop once a batch is waiting, ahead of its ticker.
+	full chan struct{}
 
 	done      chan struct{}
 	wg        sync.WaitGroup
@@ -61,16 +73,30 @@ func (s *OTLPLogSink) Write(entry logger.LogEntry) {
 	// Bounded queue: drop the oldest records so a wedged collector cannot grow
 	// memory without limit.
 	if len(s.buf) > s.maxQueue {
+		s.dropped += len(s.buf) - s.maxQueue
 		s.buf = s.buf[len(s.buf)-s.maxQueue:]
 	}
+	waiting := len(s.buf)
 	s.mu.Unlock()
+	if waiting >= logBatchSize {
+		select {
+		case s.full <- struct{}{}:
+		default:
+		}
+	}
 }
+
+// logBatchSize is the number of waiting records that makes the flush loop push
+// at once instead of waiting for its ticker, so a busy workload fills the
+// queue only when the collector cannot keep up.
+const logBatchSize = 512
 
 // Flush drains the buffer and POSTs it. Errors are logged and swallowed
 // (best-effort): telemetry must never affect the workload. While the
 // collector's Retry-After holds, the records stay in the bounded queue for a
 // later flush.
 func (s *OTLPLogSink) Flush() error {
+	s.reportDropped()
 	if s.client.delayed(otlp.PathLogs) {
 		return nil
 	}
@@ -103,6 +129,18 @@ func (s *OTLPLogSink) Flush() error {
 	return nil
 }
 
+// reportDropped writes, on stderr, how many records the bounded queue dropped
+// since the last report.
+func (s *OTLPLogSink) reportDropped() {
+	s.mu.Lock()
+	dropped := s.dropped
+	s.dropped = 0
+	s.mu.Unlock()
+	if dropped > 0 {
+		s.log.Warn("dropped log records: the queue was full", slog.Int("records", dropped))
+	}
+}
+
 // Close stops the background flusher and performs a final flush. While the
 // collector's Retry-After for logs holds, the final flush sends nothing: the
 // records left behind are counted in a warning.
@@ -111,6 +149,7 @@ func (s *OTLPLogSink) Close() error {
 		close(s.done)
 		s.wg.Wait()
 	})
+	s.reportDropped()
 	if s.client.delayed(otlp.PathLogs) {
 		s.mu.Lock()
 		left := len(s.buf)
@@ -132,6 +171,8 @@ func (s *OTLPLogSink) flushLoop(interval time.Duration) {
 		select {
 		case <-t.C:
 			s.Flush() //nolint:errcheck // best-effort periodic flush
+		case <-s.full:
+			s.Flush() //nolint:errcheck // best-effort early flush of a full batch
 		case <-s.done:
 			return
 		}

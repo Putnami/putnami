@@ -17,10 +17,10 @@
  *   // on shutdown: await sink.close();
  */
 
-import { type LogEntry, type LogSink, useLogger } from '@putnami/runtime';
+import type { LogEntry, LogSink } from '@putnami/runtime';
 import { getSignalDelays } from './export-directive';
 import { logsRequestFromEntries, marshalCanonical, PATH_LOGS } from './otlp';
-import { CollectorAccess } from './telemetry.credential';
+import { CollectorAccess, telemetryDiagnostics } from './telemetry.credential';
 import { type ServiceIdentity, serviceIdentity } from './telemetry.environment';
 import { postOtlp } from './telemetry.sender';
 
@@ -48,8 +48,15 @@ export interface OtlpLogSinkOptions {
   maxQueue?: number;
 }
 
+/** The number of waiting records that makes the sink push ahead of its timer. */
+export const LOG_BATCH_SIZE = 512;
+
 export class OtlpLogSink implements LogSink {
   private buf: LogEntry[] = [];
+  private dropped = 0;
+  private flushScheduled = false;
+  /** The flushes in flight, one after the other; close() waits for them. */
+  private pushes: Promise<void> = Promise.resolve();
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly maxQueue: number;
   private readonly identity: ServiceIdentity;
@@ -70,21 +77,60 @@ export class OtlpLogSink implements LogSink {
     }
   }
 
-  /** Buffer one log entry. Never touches the network. */
+  /**
+   * Buffer one log entry. Never touches the network itself: once a batch of
+   * {@link LOG_BATCH_SIZE} records waits, it schedules a flush ahead of the
+   * timer, and the records the bounded queue drops are reported on stderr at
+   * the next flush.
+   */
   write(entry: LogEntry): void {
     this.buf.push(entry);
     if (this.buf.length > this.maxQueue) {
+      this.dropped += this.buf.length - this.maxQueue;
       this.buf = this.buf.slice(this.buf.length - this.maxQueue);
+    }
+    if (this.buf.length >= LOG_BATCH_SIZE && !this.flushScheduled) {
+      // One early flush waits at a time: it stays scheduled until its push
+      // starts, so a slow collector queues no more than one behind the batch
+      // in flight.
+      this.flushScheduled = true;
+      void this.serially(() => {
+        this.flushScheduled = false;
+        return this.push();
+      });
     }
   }
 
+  /** Report on stderr the records the bounded queue dropped since the last report. */
+  private reportDropped(): void {
+    if (this.dropped === 0) return;
+    const records = this.dropped;
+    this.dropped = 0;
+    telemetryDiagnostics().warn('dropped log records: the queue was full', {
+      endpoint: this.options.endpoint,
+      records,
+    });
+  }
+
   /**
-   * Drain the buffer and POST it as OTLP/JSON. Best-effort: a batch without a
+   * Drain the buffer and POST it as OTLP/JSON, after the flushes already in
+   * flight, so one batch is sent at a time. Best-effort: a batch without a
    * credential is dropped, and no collector answer rejects. While the
    * collector's Retry-After for logs holds, the records stay in the bounded
    * queue for a later flush.
    */
-  async flush(): Promise<void> {
+  flush(): Promise<void> {
+    return this.serially(() => this.push());
+  }
+
+  /** Run `step` after every flush already in flight; never rejects. */
+  private serially(step: () => Promise<void>): Promise<void> {
+    this.pushes = this.pushes.then(step).catch(() => undefined);
+    return this.pushes;
+  }
+
+  private async push(): Promise<void> {
+    this.reportDropped();
     if (this.buf.length === 0) return;
     if (getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) return;
     const entries = this.buf;
@@ -106,24 +152,30 @@ export class OtlpLogSink implements LogSink {
   }
 
   /**
-   * Stop the background flusher and perform a final flush. While the
-   * collector's Retry-After for logs holds, the final flush sends nothing: the
-   * records left behind are counted in a warning.
+   * Stop the background flusher, wait for the flushes in flight, and perform
+   * a final flush. While the collector's Retry-After for logs holds, the
+   * final flush sends nothing: the records left behind are counted in a
+   * warning.
    */
   async close(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
     }
+    await this.serially(() => this.finalPush());
+  }
+
+  private async finalPush(): Promise<void> {
+    this.reportDropped();
     if (this.buf.length > 0 && getSignalDelays().delayed(this.options.endpoint, PATH_LOGS)) {
       const records = this.buf.length;
       this.buf = [];
-      useLogger('telemetry').warn('dropped log records at shutdown: the collector asked to wait', {
+      telemetryDiagnostics().warn('dropped log records at shutdown: the collector asked to wait', {
         endpoint: this.options.endpoint,
         records,
       });
       return;
     }
-    await this.flush();
+    await this.push();
   }
 }

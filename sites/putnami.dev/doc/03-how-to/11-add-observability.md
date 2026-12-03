@@ -100,7 +100,11 @@ Setting `OTLP` auto-wires the metric reader (`/v1/metrics`) and the trace span e
 
 ### 5) Ship logs too
 
-On the Go runtime, attach an OTLP log sink to your application logger and records are batched and POSTed to `<endpoint>/v1/logs`.
+When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, both runtimes export logs over OTLP instead of writing them to stdout: records are batched and POSTed to `<endpoint>/v1/logs` with the same resource and credentials as metrics and traces. On the Go runtime, the default plugin from `go.putnami.dev/cloud/runtime/activate` (`telemetry.FromEnvironment`) routes the default logger to the sink; on the TypeScript runtime, `application()` routes the root logger to an `OtlpLogSink` from `@putnami/application`. Stopping the application flushes the sink.
+
+Stdout keeps the `putnami.ready` readiness record, what is written before the exporter starts or after it stops, and a final fatal error. The exporter's own diagnostics, such as a dropped batch, go to stderr. A batch the collector refuses is dropped, not retried.
+
+For a Go logger you build yourself, attach a sink:
 
 ```go
 // Go
@@ -109,10 +113,10 @@ sink := telemetry.NewOTLPLogSink(telemetry.OTLPConfig{
     ServiceName: "checkout",
 })
 defer sink.Close() // final flush on shutdown
-log := logger.New("checkout", logger.LevelInfo, logger.NewJSONSink(), sink)
+log := logger.New("checkout", logger.LevelInfo, sink)
 ```
 
-On the TypeScript runtime, `application()` attaches the equivalent sink, `OtlpLogSink` from `@putnami/application`, to the root logger by itself when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, with the same resource and token source as metrics and traces. To push logs elsewhere, add your own `OtlpLogSink` to the root logger with `useLogger().addSink(sink)` before the application starts; `application()` then adds none.
+To push TypeScript logs elsewhere, add your own `OtlpLogSink` to the root logger with `useLogger().addSink(sink)` before the application starts; `application()` then routes it to none.
 
 ## HTTP server metrics
 
@@ -136,6 +140,6 @@ The [telemetry protocol](https://github.com/putnami/putnami/tree/main/protocols/
 
 - **Metrics** — framework metrics out of the box, plus your own counters, gauges, and histograms.
 - **Traces** — request spans from both runtimes, and one consumer span per event delivery, `process <topic>`, that continues the trace of the span that published the event. A request and the work its events start share one trace, even when a Go service publishes and a TypeScript service consumes.
-- **Logs** — structured logs forwarded to the collector through the OTLP log sink, attached from the environment on the TypeScript runtime.
+- **Logs** — structured logs forwarded to the collector through the OTLP log sink, which replaces stdout when the environment names a collector.
 
 Any standard OTLP/HTTP collector accepts this data. Collector errors are dropped by design — telemetry never affects the workload's request path.

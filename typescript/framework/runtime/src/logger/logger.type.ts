@@ -30,6 +30,12 @@ export interface LogEntry {
 }
 
 export interface LogSink {
+  /**
+   * The process stream the sink writes to, when it writes to one: the
+   * telemetry the environment turns on replaces the root logger's `stdout`
+   * sinks by its OTLP log sink, and keeps every other sink.
+   */
+  readonly writesTo?: 'stdout' | 'stderr';
   write(entry: LogEntry): void;
   flush?(): Promise<void>;
   close?(): Promise<void>;

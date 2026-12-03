@@ -162,8 +162,10 @@ func TestFromEnvironmentLeavesTheProvidersToAnExplicitPluginAndCountsOnce(t *tes
 	if count != 1 {
 		t.Fatalf("http.server.request_count = %d for one request, want 1", count)
 	}
-	if n := col.count(); n != 0 {
-		t.Fatalf("the environment plugin pushed %d times while an explicit plugin owns the providers, want 0", n)
+	// The environment plugin still exports the default logger's records
+	// (logs-from-environment); it pushes no metrics and no spans.
+	if n := col.count() - col.countPath(otlp.PathLogs); n != 0 {
+		t.Fatalf("the environment plugin pushed metrics or spans %d times while an explicit plugin owns the providers, want 0", n)
 	}
 }
 

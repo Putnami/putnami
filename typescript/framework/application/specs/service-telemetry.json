@@ -35,9 +35,27 @@
     {
       "id": "logs-from-environment",
       "text": [
-        "An application whose environment sets OTEL_EXPORTER_OTLP_ENDPOINT, without OTEL_SDK_DISABLED=true, attaches an OTLP log sink to its root logger when it starts, so its records reach <endpoint>/v1/logs with no sink in its code.",
-        "A root logger that already holds an OTLP log sink keeps it, and the environment attaches no second one.",
-        "Applications in one process share that sink: the last to stop, or to fail its start, detaches and closes it, flushing its records; a run() runner flushes it when it returns."
+        "An application whose environment sets OTEL_EXPORTER_OTLP_ENDPOINT, without OTEL_SDK_DISABLED=true, routes its root logger, and every logger derived from it, to an OTLP log sink when it starts, instead of its stdout sinks, so its records reach <endpoint>/v1/logs with no sink in its code.",
+        "A root logger that already holds an OTLP log sink keeps its sinks, and the environment attaches no second one."
+      ]
+    },
+    {
+      "id": "readiness-on-stdout",
+      "text": [
+        "While the root logger exports its records, a record that carries the putnami.ready readiness marker also reaches its stdout sinks, so a process that reads the workload's stdout still learns it is ready."
+      ]
+    },
+    {
+      "id": "logs-flushed-on-stop",
+      "text": [
+        "Applications in one process share the log sink: the last to stop, or to fail its start, flushes and closes it and gives the root logger its sinks back; a failed start does so before it logs its error, so the error reaches stdout.",
+        "A run() runner flushes the sink when it returns."
+      ]
+    },
+    {
+      "id": "logs-flushed-on-forced-exit",
+      "text": [
+        "A forced exit after a shutdown that timed out or failed flushes the log sink before the process exits, and writes its error to stdout."
       ]
     },
     {
@@ -74,6 +92,13 @@
         "Each push of metrics, spans or log records asks the token source registered for the collector endpoint for its bearer, and a static bearer wins over the source.",
         "When the source fails, the batch is dropped and nothing is sent without a credential.",
         "The first collector refusal (401 or 403) and the first credential failure each log one warning per plugin or log sink; later ones stay silent and no failure reaches the application."
+      ]
+    },
+    {
+      "id": "exporter-diagnostics",
+      "text": [
+        "The warnings the plugin and the log sink write about their own pushes, a refused push, a failed credential or records dropped at shutdown, go as JSON lines to stderr, never through a logger the OTLP log sink exports, so a failing export cannot feed itself.",
+        "A batch the collector refuses or never answers is dropped: it is not written to stdout and not retried."
       ]
     },
     {

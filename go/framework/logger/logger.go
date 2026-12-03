@@ -470,12 +470,16 @@ var (
 
 // Default returns the shared default logger. It and every logger derived
 // from it follow the live level: LOG_LEVEL seeds it, and SetLevel changes it.
+// They write JSON to stdout, or to the sink RouteDefault holds.
 //
 // The default output format is JSON (matching the TypeScript runtime).
 // Console (text) output is used only when explicitly requested.
 func Default() *Logger {
 	defaultLoggerOnce.Do(func() {
-		defaultLoggerInst = newLogger("", liveLevel)
+		defaultRoute.mu.Lock()
+		defaultRoute.base = []Sink{NewJSONSink()}
+		defaultRoute.mu.Unlock()
+		defaultLoggerInst = newLogger("", liveLevel, defaultRoute)
 	})
 	return defaultLoggerInst
 }

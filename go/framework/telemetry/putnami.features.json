@@ -42,6 +42,63 @@
           }
         },
         {
+          "id": "logs-from-environment",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-environment-plugin-routes-the-default-logger-to-the-collector",
+              "a-logger-derived-before-configure-follows-the-route",
+              "an-explicit-plugin-keeps-the-environment-log-sink"
+            ]
+          }
+        },
+        {
+          "id": "readiness-on-stdout",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-ready-record-reaches-stdout-and-the-collector"
+            ]
+          }
+        },
+        {
+          "id": "logs-flushed-on-stop",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-last-stop-flushes-the-log-sink-and-restores-stdout"
+            ]
+          }
+        },
+        {
+          "id": "log-resource",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-log-resource-takes-the-environment-identity"
+            ]
+          }
+        },
+        {
+          "id": "exporter-diagnostics",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-dropped-log-batch-is-reported-on-stderr-only"
+            ]
+          }
+        },
+        {
           "id": "duration-precision",
           "stage": "coded",
           "evidenceKinds": [

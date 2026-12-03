@@ -1,4 +1,5 @@
 import { useLogger } from '@putnami/runtime';
+import { releaseLogSinksForExit } from '../telemetry/telemetry.logs';
 import type { Application } from './application';
 
 /**
@@ -78,6 +79,10 @@ export async function bootstrapServe(factory: AppFactory): Promise<void> {
     const app = await factory();
     await app.start();
   } catch (error) {
+    // A failed start already gave its log sink up; a failure while building
+    // the graph never held one. Release any that remains so the error below
+    // reaches stdout.
+    await releaseLogSinksForExit();
     if (!startupFailureAlreadyLogged(error)) {
       const detail = error instanceof Error ? error.message : String(error);
       useLogger('putnami').error(`‼️ startup failed: ${detail}`, error);

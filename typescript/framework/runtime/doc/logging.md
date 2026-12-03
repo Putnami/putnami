@@ -392,8 +392,14 @@ const remove = root.addSink(new MyCustomSink());
 remove();
 ```
 
-`application()` from `@putnami/application` uses it to attach an
-`OtlpLogSink` to the root logger when the environment names a collector.
+`replaceSinks(replaced, replacements)` swaps some of those sinks for others,
+for every logger derived from the root, and returns the function that puts
+them back. A sink's `writesTo` (`'stdout'` or `'stderr'`) names the process
+stream it writes to: `JsonSink`, `ConsoleSink` and a `BufferSink` around them
+declare it, and `new JsonSink({ stream: 'stderr' })` writes to stderr.
+`application()` from `@putnami/application` uses `replaceSinks` to route the
+root logger's `stdout` sinks to an `OtlpLogSink` when the environment names a
+collector; every other sink keeps its records.
 
 ## Testing
 

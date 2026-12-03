@@ -1,4 +1,5 @@
 import type { useLogger } from '@putnami/runtime';
+import { logSinksHeld, releaseLogSinksForExit } from '../telemetry/telemetry.logs';
 
 type Logger = ReturnType<typeof useLogger>;
 
@@ -10,10 +11,26 @@ type Logger = ReturnType<typeof useLogger>;
 export const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 /**
+ * Give up the environment's log sinks, waiting a bounded time for them to
+ * push what they buffered, then run `exit`: the root logger has its stdout
+ * sinks back, so the fatal error `exit` logs reaches stdout. Without a held
+ * sink, `exit` runs at once.
+ */
+function exitAfterLogSinks(exit: () => void): void {
+  if (!logSinksHeld()) {
+    exit();
+    return;
+  }
+  void releaseLogSinksForExit().then(exit);
+}
+
+/**
  * Install SIGTERM/SIGINT handlers that drive a graceful shutdown via `stop`.
  *
  * - Exits `0` on a clean stop, non-zero when `stop()` rejects, so an
  *   orchestrator sees a failed shutdown instead of a false success.
+ * - On both non-zero exits, first gives up the environment's log sinks so
+ *   their records are pushed and the fatal error reaches stdout.
  * - Force-exits non-zero if `stop()` hangs past {@link SHUTDOWN_TIMEOUT_MS},
  *   rather than blocking until SIGKILL. The timer is unref'd so it never by
  *   itself keeps the process alive.
@@ -28,8 +45,10 @@ export function installSignalHandlers(stop: () => Promise<void>, logger: Logger)
     logger.debug(`Received ${signal}`);
 
     const forceExit = setTimeout(() => {
-      logger.error(`Graceful shutdown timed out after ${SHUTDOWN_TIMEOUT_MS}ms; forcing exit`);
-      process.exit(1);
+      exitAfterLogSinks(() => {
+        logger.error(`Graceful shutdown timed out after ${SHUTDOWN_TIMEOUT_MS}ms; forcing exit`);
+        process.exit(1);
+      });
     }, SHUTDOWN_TIMEOUT_MS);
     if (typeof forceExit === 'object' && 'unref' in forceExit) {
       forceExit.unref();
@@ -42,8 +61,10 @@ export function installSignalHandlers(stop: () => Promise<void>, logger: Logger)
       },
       (error) => {
         clearTimeout(forceExit);
-        logger.error('Error during graceful shutdown:', error);
-        process.exit(1);
+        exitAfterLogSinks(() => {
+          logger.error('Error during graceful shutdown:', error);
+          process.exit(1);
+        });
       },
     );
   };

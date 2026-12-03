@@ -4,8 +4,10 @@ import (
 	"context"
 	"os"
 	"strings"
+	"sync"
 
 	"go.putnami.dev/app"
+	"go.putnami.dev/errors"
 	putnami_http "go.putnami.dev/http"
 	"go.putnami.dev/logger"
 )
@@ -33,7 +35,8 @@ type EnvironmentOptions struct {
 // OTEL_SDK_DISABLED=true turns it off, and the service identity comes from
 // OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES.
 //
-// The plugin it returns does two things while the application configures:
+// The plugin it returns does three things while the application configures and
+// starts:
 //
 //   - It adds HTTPMiddleware outermost on every http.ServerPlugin of the
 //     application, so each request is counted, timed and traced, including
@@ -42,6 +45,14 @@ type EnvironmentOptions struct {
 //     unless the application installs its own Plugin from NewPlugin. That
 //     plugin then owns the providers and this one only instruments the
 //     servers.
+//   - When the application starts, it routes the default logger, and every
+//     logger derived from it, to an OTLP log sink instead of stdout
+//     (logger.RouteDefault), whether or not
+//     the application installs its own Plugin, which exports no logs. A
+//     record that carries the putnami.ready readiness marker also reaches
+//     stdout, where putnami serve reads it. Applications in one process share
+//     the sink; the last to stop flushes and closes it, and the default
+//     logger writes to stdout again.
 //
 // It registers nothing in the DI container. Register it as a default plugin
 // so every application starts with it:
@@ -77,6 +88,11 @@ type environmentPlugin struct {
 	// providers is the Plugin this one configured, nil when the application
 	// brings its own.
 	providers *Plugin
+	// mu guards releaseLogs: Start runs concurrently with the other Starters.
+	mu sync.Mutex
+	// releaseLogs gives up the hold on the default logger's route to the
+	// collector, nil while the plugin holds none.
+	releaseLogs func() error
 }
 
 func (p *environmentPlugin) Name() string { return "telemetry-environment" }
@@ -111,18 +127,74 @@ func (p *environmentPlugin) Configure(ctx context.Context, owner *app.Module) er
 	return nil
 }
 
-// Stop flushes and shuts down the providers this plugin built.
-func (p *environmentPlugin) Stop(ctx context.Context, owner *app.Module) error {
-	if p.providers == nil {
-		return nil
+// Start routes the default logger to the collector. It runs in the start
+// phase, which the application always follows with Stop, even when a start
+// fails, so the route is always given up; an application that never starts,
+// one that validates, describes or migrates, or one that fails to configure,
+// keeps writing to stdout, its fatal error included.
+func (p *environmentPlugin) Start(context.Context, *app.Module) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.releaseLogs == nil {
+		cfg := p.otlp
+		p.releaseLogs = logger.RouteDefault(func() logger.Sink { return NewOTLPLogSink(cfg) }, carriesReadyMarker)
 	}
-	providers := p.providers
-	p.providers = nil
-	return providers.Stop(ctx, owner)
+	return nil
+}
+
+// Stop flushes and shuts down the providers this plugin built, then gives up
+// its hold on the log route: the last application to stop flushes and closes
+// the log sink, and the default logger writes to stdout again.
+func (p *environmentPlugin) Stop(ctx context.Context, owner *app.Module) error {
+	var errs []error
+	if p.providers != nil {
+		providers := p.providers
+		p.providers = nil
+		if err := providers.Stop(ctx, owner); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	p.mu.Lock()
+	release := p.releaseLogs
+	p.releaseLogs = nil
+	p.mu.Unlock()
+	if release != nil {
+		if err := release(); err != nil {
+			errs = append(errs, errors.Wrapf(err, CodeShutdown, "log sink shutdown failed",
+				errors.String("component", "logs"),
+			))
+		}
+	}
+	switch len(errs) {
+	case 0:
+		return nil
+	case 1:
+		return errs[0]
+	default:
+		return errors.NewAggregate("telemetry shutdown", errs)
+	}
+}
+
+// readyLogKey is the reserved member of a log record that carries a readiness
+// marker, runtime.ReadyLogKey of go.putnami.dev/protocol/runtime, which the
+// application and HTTP server records carry.
+const readyLogKey = "putnami.ready"
+
+// carriesReadyMarker reports whether a record carries the putnami.ready
+// readiness marker, which stays on stdout where putnami serve reads it.
+func carriesReadyMarker(entry logger.LogEntry) bool {
+	for _, attr := range entry.Attrs {
+		if attr.Key == readyLogKey {
+			return true
+		}
+	}
+	_, ok := entry.Context[readyLogKey]
+	return ok
 }
 
 var (
 	_ app.Plugin     = (*environmentPlugin)(nil)
 	_ app.Configurer = (*environmentPlugin)(nil)
+	_ app.Starter    = (*environmentPlugin)(nil)
 	_ app.Stopper    = (*environmentPlugin)(nil)
 )

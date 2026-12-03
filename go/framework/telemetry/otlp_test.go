@@ -83,6 +83,19 @@ func (c *testCollector) only(t *testing.T) capturedReq {
 	return c.reqs[0]
 }
 
+// countPath counts the requests the collector received on path.
+func (c *testCollector) countPath(path string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, req := range c.reqs {
+		if req.path == path {
+			n++
+		}
+	}
+	return n
+}
+
 func (c *testCollector) count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()

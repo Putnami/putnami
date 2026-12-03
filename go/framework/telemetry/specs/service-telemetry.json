@@ -13,10 +13,10 @@
   "nonGoals": [
     "Running a collector, or defining collector-side retention, sampling, or routing",
     "Exporting via gRPC OTLP or via an OpenTelemetry exporter SDK; the wire is rendered directly as OTLP/JSON over HTTP",
-    "Exporting logs implicitly: the log sink is attached to the application logger deliberately",
     "Sampling a child span by its own budget: a child follows its parent's decision",
     "Promising strict compatibility between every pre-1.0 minor release",
-    "Naming the process in service.instance.id for a telemetry Plugin the application builds itself: only the providers FromEnvironment builds name it"
+    "Naming the process in service.instance.id for a telemetry Plugin the application builds itself: only the providers FromEnvironment builds name it",
+    "Falling back to stdout or retrying a log batch the collector refused or never answered: the batch is dropped"
   ],
   "requirements": [
     {
@@ -108,6 +108,39 @@
       ]
     },
     {
+      "id": "logs-from-environment",
+      "text": [
+        "When the application the plugin FromEnvironment returns serves starts, the default logger, and every logger derived from it before or after, writes its records to an OTLP log sink that pushes them to <endpoint>/v1/logs, instead of writing them to stdout.",
+        "An explicit telemetry plugin does not stop it, and OTEL_SDK_DISABLED=true turns it off with the other signals."
+      ]
+    },
+    {
+      "id": "readiness-on-stdout",
+      "text": [
+        "While the default logger exports its records, a record that carries the putnami.ready readiness marker also reaches stdout, so a process that reads the workload's stdout still learns it is ready."
+      ]
+    },
+    {
+      "id": "logs-flushed-on-stop",
+      "text": [
+        "Applications in one process share the log sink: the last to stop, even after a failed start, flushes and closes it, and the default logger writes to stdout again.",
+        "A record written before the exporter starts or after it stops, such as a final fatal error, reaches stdout."
+      ]
+    },
+    {
+      "id": "log-resource",
+      "text": [
+        "The resource of every logs request names the service as the providers FromEnvironment build theirs: service.name and the other pairs from OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES, the configured service name or version, and the service.instance.id of the process, unless OTEL_RESOURCE_ATTRIBUTES sets one."
+      ]
+    },
+    {
+      "id": "exporter-diagnostics",
+      "text": [
+        "Every OTLP exporter, the log sink included, writes its own diagnostics, such as a dropped batch, as JSON lines to stderr, never through a logger that an OTLP sink exports, so a failing export cannot feed itself.",
+        "A batch the collector refuses or never answers is dropped: it is not written to stdout and not retried."
+      ]
+    },
+    {
       "id": "export-directives",
       "text": [
         "Every OTLP exporter, the log sink included, reads the Putnami-Export-Directive header of each collector response and applies it by the telemetry/otlp-push-contract rule until its ttl ends: its trace settings replace those of the sampler of each running plugin, higher or lower, and its log level tightens the level of every logger.",
@@ -118,6 +151,7 @@
   ],
   "decisions": [
     "go/framework/telemetry/doc/adr/0001-push-otlp-json-without-an-exporter-sdk.md",
-    "go/framework/telemetry/doc/adr/0002-the-middleware-owns-the-span.md"
+    "go/framework/telemetry/doc/adr/0002-the-middleware-owns-the-span.md",
+    "go/framework/telemetry/doc/adr/0004-logs-go-to-the-collector-from-the-environment.md"
   ]
 }

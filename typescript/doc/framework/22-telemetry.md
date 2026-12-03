@@ -18,11 +18,13 @@ When the environment sets `OTEL_EXPORTER_OTLP_ENDPOINT`, every `application()` a
 | `OTEL_BSP_SCHEDULE_DELAY` | Longest wait, in milliseconds, of a completed span before its batch is pushed, when the plugin sets no delay. Default 30000. |
 | `OTEL_BSP_MAX_EXPORT_BATCH_SIZE` | Spans that make a full batch, pushed at once. Default 512. |
 
-The same variables export logs. `application()` attaches an `OtlpLogSink` to the root logger when it starts, so every record reaches `<endpoint>/v1/logs` with the resource and the credentials of metrics and traces. Applications started in one process share that sink, a `run()` runner flushes it when it returns, and the last application to stop closes it. A root logger that already holds an `OtlpLogSink` the application configured keeps it alone.
+The same variables export logs. `application()` routes the root logger to an `OtlpLogSink` when it starts, in place of its stdout sinks, so every record reaches `<endpoint>/v1/logs` with the resource and the credentials of metrics and traces. Applications started in one process share that sink, a `run()` runner flushes it when it returns, and the last application to stop closes it and gives the root logger its sinks back. A root logger that already holds an `OtlpLogSink` the application configured keeps its sinks.
+
+Once the sink holds, stdout keeps only the records that carry the `putnami.ready` readiness marker, which `putnami serve` reads there; a record written before the sink attaches or after the last application releases it reaches stdout. A failed start releases the sink before it logs its error, so the error reaches stdout, and a forced exit after a failed or timed-out shutdown flushes the sink first. The exporter's own warnings go as JSON lines to stderr, never through the root logger. A batch the collector refuses or never answers is dropped: nothing falls back to stdout and nothing is retried.
 
 ### Explicitly
 
-Register the `telemetry()` plugin to configure telemetry yourself. An explicit plugin owns metrics and traces: the environment then adds no second plugin, and the plugin's own configuration decides. It exports no logs, so the log sink the environment attaches stays; `OTEL_SDK_DISABLED=true` turns it off.
+Register the `telemetry()` plugin to configure telemetry yourself. An explicit plugin owns metrics and traces: the environment then adds no second plugin, and the plugin's own configuration decides. It exports no logs, so the log sink the environment routes to stays; `OTEL_SDK_DISABLED=true` turns it off.
 
 ```ts
 import { application, http, telemetry } from '@putnami/application';

@@ -135,7 +135,7 @@ func (s *PreparedBootSource) fetch(ctx context.Context) (map[string]any, error) 
 		if !deadline.IsZero() && time.Until(deadline) <= delay {
 			return nil, preparedBootError(failure)
 		}
-		slog.Warn("prepared configuration boot failed; retrying",
+		runtimeLog().Warn("prepared configuration boot failed; retrying",
 			slog.Int("attempt", failedAttempts), slog.Duration("delay", delay))
 		if !waitRemoteRetry(ctx, delay) {
 			return nil, remoteLoadCanceled(s.Name(), ctx.Err())
@@ -203,7 +203,9 @@ func (s *PreparedBootSource) fetchOnce(ctx context.Context, body []byte, timeout
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
-	decoder.DisallowUnknownFields()
+	// A member the source does not know is ignored, so the service can add one
+	// (such as a workload token) without failing the boot of a running
+	// workload; the config member stays required.
 	var response struct {
 		Config map[string]any `json:"config"`
 	}

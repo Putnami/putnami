@@ -19,7 +19,7 @@ import (
 func newOTLPSpanExporter(cfg OTLPConfig) sdktrace.SpanExporter {
 	return &otlpSpanExporter{
 		client: newOTLPClient(cfg),
-		log:    logger.Default().Named("telemetry.otlp.traces"),
+		log:    exporterLog("telemetry.otlp.traces"),
 	}
 }
 

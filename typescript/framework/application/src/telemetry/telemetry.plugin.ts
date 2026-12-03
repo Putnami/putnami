@@ -39,7 +39,7 @@ import {
 } from './telemetry.cadence';
 import { TelemetryCollector } from './telemetry.collector';
 import { TelemetryConfig, type TelemetryOptions } from './telemetry.config';
-import { CollectorAccess } from './telemetry.credential';
+import { CollectorAccess, telemetryDiagnostics } from './telemetry.credential';
 import { environmentEndpoint, serviceIdentity } from './telemetry.environment';
 import { TelemetryMiddleware } from './telemetry.middleware';
 import { sendMetrics, sendTraces } from './telemetry.sender';
@@ -208,7 +208,7 @@ export class TelemetryPlugin implements Plugin {
     if (this.collector) {
       const collector = this.collector;
       await this.push(collector.drainAll(), collector.drainSpans(), collector.metricDescriptions()).catch((error) => {
-        useLogger('telemetry').warn('Shutdown flush failed', { endpoint: this.target?.access.endpoint, error });
+        telemetryDiagnostics().warn('Shutdown flush failed', { endpoint: this.target?.access.endpoint, error });
       });
     }
 
@@ -314,7 +314,7 @@ export class TelemetryPlugin implements Plugin {
   /** Let a push run on its own: a failure is logged, never thrown. */
   private background(push: Promise<void>): void {
     push.catch((error) => {
-      useLogger('telemetry').warn('Flush failed', { endpoint: this.target?.access.endpoint, error });
+      telemetryDiagnostics().warn('Flush failed', { endpoint: this.target?.access.endpoint, error });
     });
   }
 

@@ -151,7 +151,11 @@ timeout; `OTLPConfig.Timeout` only configures the built-in client.
 
 ### Logs
 
-Logs are opt-in via an OTLP log sink you attach to the application logger (exactly like the console/JSON sinks):
+When the environment names a collector, the plugin `FromEnvironment` returns routes, once the application starts, the default logger, and every logger derived from it before or after, to an OTLP log sink instead of stdout, with `logger.RouteDefault` ([ADR 0004](doc/adr/0004-logs-go-to-the-collector-from-the-environment.md)). An explicit `NewPlugin` exports no logs, so it does not stop that route; `OTEL_SDK_DISABLED=true` does. Applications in one process share the sink, and the last one to stop, even after a failed start, flushes and closes it. The sink pushes every 10 seconds, or at once when 512 records wait; records its bounded queue drops are counted in a warning on stderr.
+
+Once the exporter runs, stdout keeps only the records that carry the `putnami.ready` readiness marker, which `putnami serve` reads there; a record written before the exporter starts or after the last application stops, such as a final fatal error, reaches stdout too. The exporter's own diagnostics, such as a dropped batch, go as JSON lines to stderr, never to the logger it exports. A batch the collector refuses or never answers is dropped: nothing falls back to stdout and nothing is retried.
+
+For a logger you build yourself, attach a sink like the console and JSON sinks:
 
 ```go
 sink := telemetry.NewOTLPLogSink(telemetry.OTLPConfig{
@@ -161,10 +165,10 @@ sink := telemetry.NewOTLPLogSink(telemetry.OTLPConfig{
 })
 defer sink.Close() // final flush on shutdown
 
-log := logger.New("my-service", logger.LevelInfo, logger.NewJSONSink(), sink)
+log := logger.New("my-service", logger.LevelInfo, sink)
 ```
 
-The sink batches records and POSTs them to `/v1/logs` on a background ticker and on `Close`, so the logging path never blocks on the network.
+The sink batches records and POSTs them to `/v1/logs` on a background ticker and on `Close`, so the logging path never blocks on the network. Its resource carries the identity of metrics and traces: `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`, the configured service name and version, and the process `service.instance.id`.
 
 ## Tracing
 

@@ -35,7 +35,7 @@ type otlpMetricExporter struct {
 func newOTLPMetricExporter(cfg OTLPConfig) *otlpMetricExporter {
 	return &otlpMetricExporter{
 		client: newOTLPClient(cfg),
-		log:    logger.Default().Named("telemetry.otlp.metrics"),
+		log:    exporterLog("telemetry.otlp.metrics"),
 	}
 }
 

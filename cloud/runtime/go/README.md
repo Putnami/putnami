@@ -5,7 +5,10 @@ to the platform's configuration service. It adds remote config and secrets
 sources to the [`go.putnami.dev/config`](../../../go/framework/config/README.md)
 loader, and signs their requests with the workload identity that the GCP
 metadata server issues. It also turns on request metrics and traces for every
-application when the platform names a collector.
+application when the platform names a collector, and exports the default
+logger's records to that collector instead of stdout. The runtime's own records
+go through the default logger too. The prepared boot answer must carry its
+`config` object; a member the runtime does not know beside it is ignored.
 
 | Package | Import path |
 |---|---|

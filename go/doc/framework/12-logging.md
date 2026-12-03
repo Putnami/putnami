@@ -28,6 +28,15 @@ changing a level: the telemetry plugin sets one from an OTLP export
 directive's `log-level` for its `ttl`. A record at error is always emitted. Every record counts once in the telemetry counter
 `log.records{level, outcome}`.
 
+The default logger writes JSON to stdout until a route holds.
+`logger.RouteDefault` sends the records of the default logger, and of every
+logger derived from it before or after, to one sink instead; a record its
+predicate keeps also reaches stdout, and the last release restores stdout,
+then flushes and closes the sink. The telemetry the environment turns on
+(`telemetry.FromEnvironment`) holds that route to an OTLP log sink while the
+application runs, keeping `putnami.ready` readiness records on stdout. A logger
+`logger.New` builds keeps its own sinks.
+
 ## Creating loggers
 
 ```go

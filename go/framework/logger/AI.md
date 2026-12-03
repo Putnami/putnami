@@ -80,6 +80,17 @@ A record at error or above is emitted whatever the level.
 `logger.RecordCounts()` returns the cumulative records by level and outcome
 (`emitted`, `dropped`); the telemetry plugin exports them as `log.records`.
 
+`logger.RouteDefault(open, keep)` sends the default logger's records, and
+those of every logger derived from it before or after, to the sink `open`
+returns instead of stdout; a record `keep` accepts also reaches stdout. Holds
+share one route, and the last release restores stdout, then flushes and closes
+the sink. `telemetry.FromEnvironment` holds it to export logs over OTLP.
+
+```go
+release := logger.RouteDefault(func() logger.Sink { return logger.NewMemorySink() }, nil)
+defer release() //nolint:errcheck // example
+```
+
 See `doc/getting-started.md` for full reference.
 
 ## Maintained contract

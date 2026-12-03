@@ -7,6 +7,9 @@ import type { LogEntry, LogSink } from './logger.type';
 export class MemorySink implements LogSink {
   entries: LogEntry[] = [];
 
+  /** @param writesTo The process stream the sink stands for in a test, if any. */
+  constructor(readonly writesTo?: 'stdout' | 'stderr') {}
+
   write(entry: LogEntry): void {
     this.entries.push(entry);
   }
@@ -30,8 +33,9 @@ export class MemorySink implements LogSink {
 export class MemoryLogger extends Logger {
   readonly sink: MemorySink;
 
+  /** Its sink stands for the default logger's stdout output. */
   constructor(name?: string) {
-    const sink = new MemorySink();
+    const sink = new MemorySink('stdout');
     super([sink], name, {}, true);
     this.sink = sink;
   }

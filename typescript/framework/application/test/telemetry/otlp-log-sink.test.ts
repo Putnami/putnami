@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, type Mock, mock, spyOn } from 'bun:test';
 import { type LogEntry, registerTelemetryTokenSource, resetDefaultLogger, setRootLogger } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
-import { OtlpLogSink } from '../../src/telemetry/otlp-log.sink';
+import { LOG_BATCH_SIZE, OtlpLogSink } from '../../src/telemetry/otlp-log.sink';
 
 interface OtlpAny {
   stringValue?: string;
@@ -46,8 +46,10 @@ describe('OtlpLogSink', () => {
   const originalFetch = globalThis.fetch;
   let saved: Record<string, string | undefined>;
   let logger: MemoryLogger;
+  let stderr: Mock<typeof console.error>;
 
   beforeEach(() => {
+    stderr = spyOn(console, 'error').mockImplementation(() => undefined);
     saved = Object.fromEntries(OTEL_KEYS.map((key) => [key, process.env[key]]));
     for (const key of OTEL_KEYS) delete process.env[key];
     logger = new MemoryLogger();
@@ -62,9 +64,15 @@ describe('OtlpLogSink', () => {
     }
     resetTelemetryTokenSourceForTest();
     resetDefaultLogger();
+    stderr.mockRestore();
   });
 
-  const warnings = () => logger.entries.filter((e) => e.level === 'warn').map((e) => e.message);
+  /** Messages of the JSON warnings written to stderr, where the sink's diagnostics go. */
+  const warnings = () =>
+    stderr.mock.calls
+      .map((call) => JSON.parse(String(call[0])) as { severity?: string; message?: string })
+      .filter((record) => record.severity === 'WARNING')
+      .map((record) => record.message ?? '');
 
   /** A fetch double that answers `status` and records each call's authorization and body. */
   function recordingFetch(status = 200) {
@@ -424,4 +432,72 @@ describe('OtlpLogSink', () => {
       await expect(sink.close()).resolves.toBeUndefined();
     },
   );
+
+  it('reports on stderr the records its full queue dropped', async () => {
+    recordingFetch();
+    const sink = new OtlpLogSink({ endpoint: 'https://collector:4318', maxQueue: 2, flushIntervalMs: 1_000_000 });
+    for (let i = 0; i < 5; i++) sink.write(entry({ message: `r${i}` }));
+    await sink.close();
+    expect(warnings().filter((message) => message.includes('queue was full'))).toHaveLength(1);
+  });
+
+  it('pushes a full batch ahead of its timer', async () => {
+    const calls = recordingFetch();
+    const sink = new OtlpLogSink({ endpoint: 'https://collector:4318', flushIntervalMs: 1_000_000 });
+    for (let i = 0; i < LOG_BATCH_SIZE; i++) sink.write(entry({ message: `r${i}` }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(calls).toHaveLength(1);
+    await sink.close();
+  });
+
+  it('close waits for an early flush still sending', async () => {
+    const bodies: string[] = [];
+    let release: (() => void) | undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    globalThis.fetch = mock(async (_u: string, init: RequestInit) => {
+      calls += 1;
+      if (calls === 1) await slow;
+      bodies.push(init.body as string);
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch;
+    const sink = new OtlpLogSink({ endpoint: 'https://collector:4318', flushIntervalMs: 1_000_000 });
+    for (let i = 0; i < LOG_BATCH_SIZE; i++) sink.write(entry({ message: `r${i}` }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    sink.write(entry({ message: 'last' }));
+    let closed = false;
+    const closing = sink.close().then(() => {
+      closed = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(closed).toBe(false);
+    release?.();
+    await closing;
+    expect(bodies).toHaveLength(2);
+  });
+
+  it('queues at most one early flush behind a batch still sending', async () => {
+    let calls = 0;
+    let release: (() => void) | undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    globalThis.fetch = mock(async () => {
+      calls += 1;
+      if (calls === 1) await slow;
+      return new Response(null, { status: 200 });
+    }) as unknown as typeof fetch;
+    const sink = new OtlpLogSink({ endpoint: 'https://collector:4318', flushIntervalMs: 1_000_000 });
+    for (let i = 0; i < LOG_BATCH_SIZE; i++) sink.write(entry({ message: `r${i}` }));
+    for (let tick = 0; tick < 10; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      for (let i = 0; i < LOG_BATCH_SIZE; i++) sink.write(entry({ message: `t${tick}-${i}` }));
+    }
+    release?.();
+    await sink.close();
+    // The held batch, one early flush that took every record written meanwhile, and nothing left for close.
+    expect(calls).toBe(2);
+  });
 });

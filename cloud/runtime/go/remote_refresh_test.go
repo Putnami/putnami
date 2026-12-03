@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -190,9 +189,7 @@ func TestRemoteRefresh_ConcurrentStaleLoadsShareOneFetch(t *testing.T) {
 func TestRemoteRefresh_FailedRefreshKeepsTheHeldTree(t *testing.T) {
 	spectest.Proves(t, "cloud/go-runtime-destination", "refresh", "failed-refresh-keeps-the-held-tree")
 	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
+	captureRuntimeLogs(t, &logs)
 
 	server := newVersionedServer(t, "config")
 	source := NewRemoteConfigSource(RemoteSourceConfig{
