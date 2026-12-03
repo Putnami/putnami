@@ -183,6 +183,83 @@ func TestANestedWorkspaceKeepsTheGitListing(t *testing.T) {
 	}
 }
 
+// A .git at the workspace root that is no repository, here an empty
+// directory, leaves the repository above the root to Git: the workspace is
+// nested, and keeps the Git listing, so an edit above it moves the run's
+// digest as it moves Git's.
+func TestAnEmptyGitDirectoryKeepsTheGitListing(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	repo := t.TempDir()
+	treeKeyedGit(t, repo, "init", "-q")
+	writeFileAt(t, filepath.Join(repo, "top.txt"), "top\n")
+	root := filepath.Join(repo, "ws")
+	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main\n")
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, answered := NewTreeFacts(root).CandidateSource()(root); answered {
+		t.Fatal("the cut answered for a workspace whose .git is no repository")
+	}
+	viaGit, viaRun, gitErr, runErr := cutDigests(t, root)
+	if gitErr != nil || runErr != nil || viaGit != viaRun {
+		t.Fatalf("Git %q (%v), run %q (%v): want one digest", viaGit, gitErr, viaRun, runErr)
+	}
+	writeFileAt(t, filepath.Join(repo, "top.txt"), "edited\n")
+	if _, viaRunAfter, _, _ := cutDigests(t, root); viaRunAfter == viaRun {
+		t.Fatal("an edit above the workspace kept the run's digest")
+	}
+	// A workspace whose .git is its repository, or a link to it, is answered
+	// from the cut.
+	own := treeFactsRepo(t)
+	if _, answered := NewTreeFacts(own).CandidateSource()(own); !answered {
+		t.Fatal("the cut did not answer for a workspace at the top of its repository")
+	}
+	moved := filepath.Join(t.TempDir(), "repository")
+	if err := os.Rename(filepath.Join(own, ".git"), moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(moved, filepath.Join(own, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	if _, answered := NewTreeFacts(own).CandidateSource()(own); !answered {
+		t.Fatal("the cut did not answer for a workspace whose .git links to its repository")
+	}
+	if viaGit, viaRun, gitErr, runErr := cutDigests(t, own); gitErr != nil || runErr != nil || viaGit != viaRun {
+		t.Fatalf("through a .git link: Git %q (%v), run %q (%v): want one digest", viaGit, gitErr, viaRun, runErr)
+	}
+}
+
+// GIT_INDEX_FILE, which Git sets for a pre-commit hook, reaches neither the
+// cut's read nor a key's Git listing (gitread.RepositoryEnvironment): both list
+// the work tree's own index, so the cut answers the key, and the digest is the
+// one Git gives without the variable. The work tree's index tracks a file Git
+// ignores, which the empty index the variable names does not: a reader that
+// honored it would leave that file out, and the digest would move.
+func TestAnIndexFileOfTheEnvironmentKeepsTheCut(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-candidate-cut-is-keyed-and-carried")
+	root := treeFactsRepo(t)
+	treeKeyedGit(t, root, "add", "-f", "app/dist/out.js")
+	treeKeyedGit(t, root, "commit", "-q", "-m", "chore: track an ignored file")
+	other := filepath.Join(t.TempDir(), "index")
+	command := gittest.Command(root, "read-tree", "--empty")
+	command.Env = append(command.Env, "GIT_INDEX_FILE="+other)
+	if out, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("git read-tree: %v\n%s", err, out)
+	}
+	without, _, err, _ := cutDigests(t, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_INDEX_FILE", other)
+	if _, answered := NewTreeFacts(root).CandidateSource()(root); !answered {
+		t.Fatal("the cut did not answer while GIT_INDEX_FILE names another index")
+	}
+	viaGit, viaRun, gitErr, runErr := cutDigests(t, root)
+	if gitErr != nil || runErr != nil || viaGit != without || viaRun != without {
+		t.Fatalf("Git %q (%v), run %q (%v): want the digest without the variable, %q", viaGit, gitErr, viaRun, runErr, without)
+	}
+}
+
 // An untracked file whose name reads as a stage entry stays untracked in the
 // cut, and its bytes stay in the digest.
 func TestAnUntrackedNameThatReadsAsAStageEntryStaysUntracked(t *testing.T) {

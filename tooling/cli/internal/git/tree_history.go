@@ -237,8 +237,9 @@ const workspaceConfigMaxBytes = 8 << 20
 // repository that holds root, the workspace root: whether the clone is
 // shallow, and otherwise the merge base of baseline and HEAD, the commits of
 // baseline..HEAD newest first, and the workspace config, file name config, as
-// the merge base holds it at root. A baseline that names no commit is read as
-// origin/<baseline>, as the impacted selection reads it. A config at the merge
+// the merge base holds it at root. The baseline resolves to the ref the
+// impacted selection reads (impactedBaseline): itself when it shares a commit
+// with HEAD, otherwise origin/<branch> when that ref exists. A config at the merge
 // base that is no regular file, or that is larger than 8 MiB, is an error: the
 // job that reads it then reads Git and reports it.
 func ReadChangeHistory(root, baseline, config string) (*protocoljob.ChangeHistory, error) {
@@ -251,24 +252,19 @@ func ReadChangeHistory(root, baseline, config string) (*protocoljob.ChangeHistor
 		history.Shallow = true
 		return history, nil
 	}
-	resolved, err := gitread.ResolveCommit(root, baseline)
-	if err != nil && !strings.HasPrefix(baseline, "origin/") {
-		if remote, remoteErr := gitread.ResolveCommit(root, "origin/"+baseline); remoteErr == nil {
-			resolved, err = remote, nil
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	output, stderr, err := gitread.RunCapture(root, "merge-base", resolved, "HEAD")
+	ref, mergeBase, stderr, err := impactedBaseline(root, baseline)
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 1 && strings.TrimSpace(stderr) == "" {
-			return nil, fmt.Errorf("find the merge base of %s and HEAD: they share no commit", baseline)
+			return nil, fmt.Errorf("find the merge base of %s and HEAD: they share no commit", ref)
 		}
-		return nil, fmt.Errorf("find the merge base of %s and HEAD: %w: %s", baseline, err, strings.TrimSpace(stderr))
+		return nil, fmt.Errorf("find the merge base of %s and HEAD: %w: %s", ref, err, strings.TrimSpace(stderr))
 	}
-	history.MergeBase = strings.ToLower(strings.TrimSpace(output))
+	resolved, err := gitread.ResolveCommit(root, ref)
+	if err != nil {
+		return nil, err
+	}
+	history.MergeBase = strings.ToLower(mergeBase)
 	if !gitread.ValidObjectID(history.MergeBase) {
 		return nil, fmt.Errorf("find the merge base of %s and HEAD: git returned an invalid object ID", baseline)
 	}

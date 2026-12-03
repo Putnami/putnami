@@ -646,22 +646,39 @@ func UncommittedPaths(repoRoot string) ([]string, error) {
 }
 
 func diffBase(repoRoot, baseline string) (string, error) {
-	mergeBase, mergeErr := gitread.Run(repoRoot, "merge-base", baseline, "HEAD")
+	ref, mergeBase, stderr, mergeErr := impactedBaseline(repoRoot, baseline)
 	if mergeErr == nil {
-		return strings.TrimSpace(mergeBase), nil
+		return mergeBase, nil
 	}
-
-	tried := []string{baseline}
-	if remoteRef, ok := remoteFallbackRef(repoRoot, baseline); ok {
-		if mergeBase, err := gitread.Run(repoRoot, "merge-base", remoteRef, "HEAD"); err == nil {
-			return strings.TrimSpace(mergeBase), nil
-		}
-		return remoteRef, nil
+	if ref != baseline {
+		return ref, nil
 	}
 	if gitread.RefExists(repoRoot, baseline) {
 		return baseline, nil
 	}
-	return "", fmt.Errorf("git baseline %q could not be resolved (tried %s): %w", baseline, strings.Join(tried, ", "), mergeErr)
+	return "", fmt.Errorf("git baseline %q could not be resolved (tried %s): git merge-base (in %s): %w: %s",
+		baseline, baseline, repoRoot, mergeErr, strings.TrimSpace(stderr))
+}
+
+// impactedBaseline is the ref the impacted selection reads for baseline, and
+// the merge base of that ref and HEAD: baseline itself when it shares a commit
+// with HEAD, otherwise origin/<branch> when that remote-tracking ref exists
+// (remoteFallbackRef), otherwise baseline. When git finds no merge base for
+// the ref it returns, err and stderr are its failure. The change history reads
+// the same ref (ReadChangeHistory, protocols/job ADR 0003 point 4).
+func impactedBaseline(repoRoot, baseline string) (ref, mergeBase, stderr string, err error) {
+	out, stderr, err := gitread.RunCapture(repoRoot, "merge-base", baseline, "HEAD")
+	if err == nil {
+		return baseline, strings.TrimSpace(out), "", nil
+	}
+	if remoteRef, ok := remoteFallbackRef(repoRoot, baseline); ok {
+		out, remoteStderr, remoteErr := gitread.RunCapture(repoRoot, "merge-base", remoteRef, "HEAD")
+		if remoteErr == nil {
+			return remoteRef, strings.TrimSpace(out), "", nil
+		}
+		return remoteRef, "", remoteStderr, remoteErr
+	}
+	return baseline, "", stderr, err
 }
 
 func remoteFallbackRef(repoRoot, baseline string) (string, bool) {

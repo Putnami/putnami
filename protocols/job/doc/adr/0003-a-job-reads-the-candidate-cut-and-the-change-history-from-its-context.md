@@ -56,7 +56,19 @@ baseline is the run's impacted baseline (`selection.baseline`).
    before the first task starts, with one `ls-files --stage --others
    --exclude-standard`, which lists a tracked path with its mode and an
    untracked one bare. Outside every repository the cut does not exist: the
-   key holds that, and the context omits the fact.
+   key holds that, and the context omits the fact. The engine learns it once
+   per run: until a write of the run reaches the workspace root as a whole,
+   naming the root, its `.gitignore`, its `.git` or a path under it, which may
+   start a repository there, every later key and context takes that answer
+   without asking Git again. A `.git` written below the root starts no
+   repository that holds the root, and keeps the answer. A path the cut
+   lists that holds `\`, which only a file system
+   other than Windows lets Git track, is carried as Git lists it: the strict
+   validation of a context refuses it, since `\` separates the parts of a
+   path on Windows, while the SDK reads a context leniently, so a job's
+   `candidateFiles` holds the path its key holds, while the listing file of
+   point 3, whose reader refuses it, leaves the job to read Git itself. Such
+   a path is an accepted cost for names this repository does not use.
 2. **A write of the run reads the cut again.** Unlike the facts of ADR 0002
    point 4, the cut follows the run: when a task executes or a restore
    materializes outputs, or a task may have rewritten the sources, the read is
@@ -75,9 +87,14 @@ baseline is the run's impacted baseline (`selection.baseline`).
    later task reads, as it was when each job listed the cut itself. When the
    workspace root is the top of its work tree, a key's `git:**` digest of the
    whole workspace lists the cut from the same read, so it starts no Git and
-   holds what the facts of the run hold. A workspace below the top keeps the
-   Git listing, which covers the whole repository (`tooling/cli` ADR 0041), and
-   so does a digest bounded by a prefix.
+   holds what the facts of the run hold. The root is the top when its `.git`
+   is a repository Git opens there: a `.git` that is none, such as an empty
+   directory, leaves Git the repository above, and the key keeps the Git
+   listing. `GIT_INDEX_FILE`, which Git sets for a pre-commit hook, changes
+   nothing here: the engine reads the cut and lists a key's candidates
+   without it, so both list the same index. A workspace below the top keeps
+   the Git listing, which covers the whole repository (`tooling/cli` ADR
+   0041), and so does a digest bounded by a prefix.
 3. **`workspaceCandidateFiles`, the same fact for the workspace.** A project
    task that reads the whole workspace, such as `features-validate`, declares
    `workspaceCandidateFiles` and receives the workspace's cut. A manifest
@@ -92,8 +109,11 @@ baseline is the run's impacted baseline (`selection.baseline`).
    with `HEAD`, each commit of `baseline..HEAD` newest first with its subject
    and body, and `putnami.workspace.json` as the merge base holds it at the
    workspace's directory. The baseline resolves as the impacted selection
-   reads it: a name that is no commit is read as `origin/<baseline>`, for the
-   merge base and the commits alike. A manifest whose task declares it while its cache is
+   reads it, with the same code: the name itself when it shares a commit with
+   `HEAD`, otherwise `origin/<branch>` when that remote-tracking ref exists,
+   with a leading `refs/heads/` dropped and never for `HEAD`, an `origin/` or
+   a `refs/remotes/` name, for the merge base and the commits alike. A
+   manifest whose task declares it while its cache is
    enabled is refused, and the engine writes it to no cached job: a commit is
    state a key never names (ADR 0059, ADR 0060). It adds nothing to a key. A
    run without an impacted baseline writes no `changeHistory`, and the job

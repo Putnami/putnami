@@ -130,6 +130,10 @@ type pendingWrite struct {
 	// rules says whether the write names a .gitignore, a path under .git or
 	// a directory above an output (aboveAnOutput).
 	rules bool
+	// root says whether the write reaches the workspace root as a whole: it
+	// names the root, the root's .gitignore, the root's .git or a path under
+	// it (reachedPath), so it may have started a repository there.
+	root bool
 }
 
 type onceHistory struct {
@@ -300,8 +304,22 @@ func (t *TreeFacts) currentCutFor(directories []string) *cutRead {
 // one of them. A write under an output directory Git excludes as a whole,
 // below which the current read lists nothing, changes nothing (excludedWrite);
 // Git is asked only when such writes alone reach the directories (tooling/cli
-// ADR 0109). The caller holds cutMu.
+// ADR 0109). Outside every repository, the read stays the answer until a
+// write reaches the workspace root as a whole: the root, its .gitignore, its
+// .git or a path under it (protocols/job ADR 0003 point 1). The caller holds
+// cutMu.
 func (t *TreeFacts) stale(directories []string) bool {
+	if t.cut != nil && putnamigit.OutsideRepository(t.cut.err) {
+		// Outside every repository the read is the run's answer: only a
+		// write that may have started a repository at the root asks again.
+		for _, write := range t.pending {
+			if write.root {
+				return true
+			}
+		}
+		t.pending = nil
+		return false
+	}
 	excludable := false
 	for _, write := range t.pending {
 		if !write.reaches(directories) {
@@ -413,6 +431,7 @@ func (t *TreeFacts) InvalidateCut(paths []string) {
 			}
 			reached := reachedPath(filepath.ToSlash(rel))
 			write.rules = write.rules || reached != strings.ToLower(filepath.ToSlash(rel))
+			write.root = write.root || reached == "."
 			write.paths = append(write.paths, reached)
 		}
 		if len(write.paths) > 0 {
@@ -524,14 +543,18 @@ func parentOf(segments []string) string {
 }
 
 // atTopLevel reports whether the workspace root is the top of its work tree,
-// where its own .git lies. A `git:**` digest covers the repository (tooling/cli
-// ADR 0041) and the cut covers the workspace: the two agree only there.
+// where its own repository lies. A `git:**` digest covers the repository
+// (tooling/cli ADR 0041) and the cut covers the workspace: the two agree only
+// there. A .git that is no repository, such as an empty directory, leaves Git
+// the repository above the root, and the key keeps the Git listing.
+// GIT_INDEX_FILE, which Git sets for a pre-commit hook, needs no check: every
+// Git read of the store and of the cut runs without it
+// (gitread.RepositoryEnvironment), so both list the same index.
 func (t *TreeFacts) atTopLevel() bool {
 	if t.root == "" || os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" {
 		return false
 	}
-	_, err := os.Lstat(filepath.Join(t.root, ".git"))
-	return err == nil
+	return putnamigit.HoldsRepository(t.root)
 }
 
 // excludable reports whether excludedWrite may answer for a write without

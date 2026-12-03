@@ -224,6 +224,38 @@ func readGitfile(path string) (string, error) {
 	return filepath.Clean(target), nil
 }
 
+// HoldsRepository reports whether the .git entry at root is a repository Git
+// opens there: a git directory, or a .git file whose gitdir line names one.
+// Git passes over a .git directory that is no repository, an empty one
+// included, and finds the repository above root; it refuses a .git file that
+// names none. Either way root is not the top of a work tree of its own. A .git
+// that is a symbolic link is read where it leads, as Git reads it.
+func HoldsRepository(root string) bool {
+	entry := filepath.Join(root, ".git")
+	info, err := os.Stat(entry)
+	if err != nil {
+		return false
+	}
+	gitDir := entry
+	switch {
+	case info.IsDir():
+	case info.Mode().IsRegular():
+		if gitDir, err = readGitfile(entry); err != nil {
+			return false
+		}
+	default:
+		return false
+	}
+	commonDir := gitDir
+	if common, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
+		commonDir = strings.TrimRight(string(common), "\r\n")
+		if !filepath.IsAbs(commonDir) {
+			commonDir = filepath.Join(gitDir, commonDir)
+		}
+	}
+	return isGitDirectory(gitDir, filepath.Clean(commonDir))
+}
+
 // isGitDirectory answers Git's is_git_directory: a valid HEAD in gitDir, and
 // objects and refs in commonDir.
 func isGitDirectory(gitDir, commonDir string) bool {

@@ -11,9 +11,11 @@ import (
 
 // MergeBase returns the best common ancestor of base and HEAD: the commit a
 // branch started from, or the last base commit it merged. A base that names no
-// commit is read as its origin counterpart, origin/<base>, as the impacted
-// selection reads it. A base that names nothing, or that shares no commit with
-// HEAD, is an error.
+// commit is read as its origin counterpart, origin/<base>. It is the reading of
+// a job whose context carries no change history; the CLI resolves the history
+// it carries as the impacted selection does, which also reads origin/<branch>
+// for a base that shares no commit with HEAD (protocols/job ADR 0003 point 4).
+// A base that names nothing, or that shares no commit with HEAD, is an error.
 func MergeBase(repoRoot, base string) (string, error) {
 	resolved, err := sdkgit.ResolveCommit(repoRoot, base)
 	if err != nil && !strings.HasPrefix(base, "origin/") {

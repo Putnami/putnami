@@ -91,21 +91,43 @@ func TestAWriteOfTheRunMovesTheWorkspaceCutKey(t *testing.T) {
 }
 
 // A key another worker computes between the two steps of an invalidation
-// leaves no digest of the cut before the write for a later key.
+// leaves no digest of the cut before the write for a later key, after the
+// outputs of a task (invalidateWritten) and after a source rewriter
+// (invalidateEverything) alike: either order reversed fails it.
 func TestAKeyBetweenTheInvalidationsKeepsNoStaleCut(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
-	producer, check := layersProducer(), workspaceCutCheck()
-	f := newCaptureFixture(t, producer, check)
-	cutRepository(t, f)
-	stale := keyOf(t, f, check, f.cache)
-	writeFileAt(t, layerPath(f), "layer\n")
-	saved := betweenInvalidations
-	betweenInvalidations = func() { keyOf(t, f, check, f.cache) }
-	t.Cleanup(func() { betweenInvalidations = saved })
-	var mu sync.Mutex
-	f.sched.finalizeExecutedJob(t.Context(), producer, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
-	if got, want := keyOf(t, f, check, f.cache), gitListedKey(t, f, check); got != want || got == stale {
-		t.Fatalf("after a key between the invalidations, the key is %q, want Git's %q", got, want)
+	sources := extension.ResourceRef{ID: extension.ResourceIDSources, Scope: extension.ResourceScopeProject}
+	for _, tc := range []struct {
+		name  string
+		job   func() *ScheduledJob
+		write func(t *testing.T, f *captureFixture)
+	}{
+		{"the outputs of a task", layersProducer, func(t *testing.T, f *captureFixture) { writeFileAt(t, layerPath(f), "layer\n") }},
+		{"a source rewriter", func() *ScheduledJob {
+			return declaredJob("lint~fix", "fix", &extension.TaskDeclaration{MutatesSources: true}, sources)
+		}, func(t *testing.T, f *captureFixture) {
+			writeFileAt(t, filepath.Join(f.ws.Root, captureTestProject, "src", "added.ts"), "export {}\n")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job, check := tc.job(), workspaceCutCheck()
+			f := newCaptureFixture(t, job, check)
+			cutRepository(t, f)
+			stale := keyOf(t, f, check, f.cache)
+			tc.write(t, f)
+			between := 0
+			saved := betweenInvalidations
+			betweenInvalidations = func() { between++; keyOf(t, f, check, f.cache) }
+			t.Cleanup(func() { betweenInvalidations = saved })
+			var mu sync.Mutex
+			f.sched.finalizeExecutedJob(t.Context(), job, &JobResult{Status: "success"}, false, "", "", nil, &mu, map[string]string{})
+			if between == 0 {
+				t.Fatal("no key was computed between the invalidations")
+			}
+			if got, want := keyOf(t, f, check, f.cache), gitListedKey(t, f, check); got != want || got == stale {
+				t.Fatalf("after a key between the invalidations, the key is %q, want Git's %q", got, want)
+			}
+		})
 	}
 }
 
@@ -502,5 +524,23 @@ func TestRestoreThatWroteNothingKeepsTheSourceBinding(t *testing.T) {
 	s.invalidateCapabilitySourceBindingsForWritten(job, covered, map[string]bool{"openapi": true})
 	if binding(); calls[projectRoot] != 2 {
 		t.Fatalf("after a restore that wrote the covered output: computed %d times, want 2", calls[projectRoot])
+	}
+}
+
+// The stamp refresh of a source-bound task records its write with both
+// invalidation steps, so a key that reads the stamp reads it again: a refresh
+// that dropped the invalidation would run neither.
+func TestTheSourceBindingRefreshInvalidatesTheStamp(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	job := layersProducer()
+	f := newCaptureFixture(t, job)
+	cutRepository(t, f)
+	calls := 0
+	saved := betweenInvalidations
+	betweenInvalidations = func() { calls++ }
+	t.Cleanup(func() { betweenInvalidations = saved })
+	f.sched.restampSourceBinding(job)
+	if calls != 1 {
+		t.Fatalf("the stamp refresh ran %d invalidations, want one", calls)
 	}
 }

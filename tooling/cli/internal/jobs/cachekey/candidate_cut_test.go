@@ -13,6 +13,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 	protocoljob "go.putnami.dev/protocol/job"
 	"go.putnami.dev/tooling/cli/internal/extension"
+	putnamigit "go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
@@ -378,5 +379,96 @@ func TestAWriteUnderAnIgnoredOutputLeavesTheCutAsItIs(t *testing.T) {
 	// repository's own exclude rules, which no .gitignore shows.
 	if !again.aboveAnOutput(root) {
 		t.Fatal("a write of the workspace root did not count as a write of Git's rules")
+	}
+}
+
+// Outside every repository the cut is read once per run: a write under
+// .putnami or a project keeps that answer, and only a write that may start a
+// repository at the root, under its .git or of the root as a whole, reads it
+// again (protocols/job ADR 0003 point 1).
+func TestOutsideARepositoryTheCutIsReadOnce(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	root := t.TempDir()
+	writeFileAt(t, filepath.Join(root, "app", "main.go"), "package main\n")
+	var reads atomic.Int32
+	saved := candidateFiles
+	candidateFiles = func(dir string) ([]protocoljob.CandidateFile, []string, error) { reads.Add(1); return saved(dir) }
+	t.Cleanup(func() { candidateFiles = saved })
+	facts := NewTreeFacts(root)
+	if read := facts.currentCut(); !putnamigit.OutsideRepository(read.err) {
+		t.Fatalf("cut error = %v, want outside every repository", read.err)
+	}
+	for _, written := range []string{filepath.Join(root, ".putnami", "out"), filepath.Join(root, "app", "gen"), filepath.Join(root, "app", ".git")} {
+		facts.InvalidateCut([]string{written})
+		if _, found, err := facts.currentCut().under([]string{"app"}); found || err != nil || reads.Load() != 1 {
+			t.Fatalf("after a write of %s: found %v, error %v, %d reads, want the one read", written, found, err, reads.Load())
+		}
+	}
+	for i, written := range []string{filepath.Join(root, ".git"), root} {
+		facts.InvalidateCut([]string{written})
+		if facts.currentCut(); reads.Load() != int32(i)+2 {
+			t.Fatalf("a write of %s kept the answer (%d reads)", written, reads.Load())
+		}
+	}
+}
+
+// A write counts as a write of Git's rules about the outputs only where it may
+// have changed them: at or above the repository's .git, or above an output
+// whose .gitignore between them differs from what Git was asked with. A write
+// above an output whose rules are unchanged, beside an output or below one
+// does not. Removing the .gitignore that excludes an output moves the rules,
+// and the cut read after a write under that output is the one a fresh read
+// gives. A plan whose outputs change rebuilds the ancestors it checks.
+func TestAWriteMovesTheRulesOnlyWhereTheyMayHaveChanged(t *testing.T) {
+	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
+	root := treeFactsRepo(t)
+	writeFileAt(t, filepath.Join(root, ".gitignore"), "dist/\n.putnami\n")
+	appRules := filepath.Join(root, "app", ".gitignore")
+	writeFileAt(t, appRules, "gen\n")
+	facts := NewTreeFacts(root)
+	facts.outputs = []string{filepath.Join(root, ".putnami"), filepath.Join(root, "app", "gen")}
+	if facts.aboveAnOutput(filepath.Join(root, "app")) {
+		t.Fatal("a write counted as a write of the rules before Git was asked")
+	}
+	facts.currentCut()
+	if excluded := facts.excludedOutputs(); !excluded["app/gen"] {
+		t.Fatalf("excluded outputs = %v, want app/gen", excluded)
+	}
+	for _, written := range []string{filepath.Join(root, "app"), filepath.Join(root, "lib"), filepath.Join(root, "app", "gen", "deep")} {
+		if facts.aboveAnOutput(written) {
+			t.Fatalf("a write of %s, which changed no rule about an output, counted as a write of the rules", written)
+		}
+	}
+	if !facts.aboveAnOutput(root) {
+		t.Fatal("a write of the workspace root, above the repository's .git, did not count as a write of the rules")
+	}
+
+	// The removal of the rules that exclude app/gen, then a file under it.
+	if err := os.Remove(appRules); err != nil {
+		t.Fatal(err)
+	}
+	if !facts.aboveAnOutput(filepath.Join(root, "app")) {
+		t.Fatal("a write above an output whose .gitignore was removed did not count as a write of the rules")
+	}
+	// The task names the directory it rewrote, not the .gitignore: the write
+	// moves the rules because it lies above app/gen (aboveAnOutput).
+	facts.InvalidateCut([]string{filepath.Join(root, "app")})
+	facts.currentCut()
+	writeFileAt(t, filepath.Join(root, "app", "gen", "new.txt"), "new\n")
+	facts.InvalidateCut([]string{filepath.Join(root, "app", "gen")})
+	kept, fresh := facts.currentCut(), NewTreeFacts(root).currentCut()
+	if !slices.Equal(kept.files, fresh.files) || !slices.ContainsFunc(kept.files, func(file protocoljob.CandidateFile) bool {
+		return file.Path == "app/gen/new.txt"
+	}) {
+		t.Fatalf("after the removal, the kept read lists %v, a fresh read %v", kept.files, fresh.files)
+	}
+
+	// Other outputs: the ancestors of the earlier ones no longer count.
+	facts.outputs = []string{filepath.Join(root, ".putnami"), filepath.Join(root, "lib", "build")}
+	if facts.aboveAnOutput(filepath.Join(root, "app")) {
+		t.Fatal("a write above an output the plan no longer declares counted as a write of the rules")
+	}
+	if !facts.aboveAnOutput(filepath.Join(root, "lib")) {
+		t.Fatal("a write above a newly declared output, whose rules Git was not asked with, did not count")
 	}
 }

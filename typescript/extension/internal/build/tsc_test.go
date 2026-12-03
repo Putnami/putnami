@@ -455,6 +455,24 @@ func TestFoldsCaseComparesTheSwappedName(t *testing.T) {
 			t.Errorf("foldsCase(%s) = true beside a distinct eNTRY", dir)
 		}
 	}
+	// The entry decides alone: an entry whose swapped name is a hard link to
+	// it reads as a folding volume, while the directory's own swapped name,
+	// which names nothing, would read as a case-sensitive one.
+	if !want {
+		linked := filepath.Join(filepath.Dir(dir), "Linked")
+		if err := os.Mkdir(linked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(linked, "Entry"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Link(filepath.Join(linked, "Entry"), filepath.Join(linked, "eNTRY")); err != nil {
+			t.Fatal(err)
+		}
+		if !foldsCase(linked) {
+			t.Errorf("foldsCase(%s) = false where the swapped entry is the same file", linked)
+		}
+	}
 	// A path of no letter up to its root folds nothing. The test uses the
 	// relative path 123, so its root is "." and the test controls every name.
 	// The root "/" cannot stand here: its entries hold letters, for example
