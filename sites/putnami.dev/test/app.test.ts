@@ -522,7 +522,7 @@ describe('putnami.dev', () => {
     it('should include the hero section content', async () => {
       const res = await fetch(`${baseUrl}/`);
       const html = await res.text();
-      expect(html).toMatch(/Build systems,<br\/>.*?not apps\.<\/span><\/h1>/);
+      expect(html).toMatch(/Same React\.<br\/>.*?A tenth of the CPU\.<\/span><\/h1>/);
     });
 
     it('should include navigation links', async () => {
@@ -859,44 +859,130 @@ describe('putnami.dev', () => {
     const feature = 'putnami-dev/public-documentation';
 
     specTest(
-      'opens the home page with the promise, the serve command, and a Go rename next to the TypeScript error it causes',
+      'states the measured CPU claim and every condition beside the hero',
       {
         feature,
         requirement: 'home-leads-with-first-run',
-        check: 'home-hero-shows-serve-and-a-go-rename-breaking-typescript',
+        check: 'home-hero-states-cpu-claim-and-conditions',
       },
       async () => {
         const res = await fetch(`${baseUrl}/`);
         expect(res.status).toBe(200);
         const text = plainText(await res.text());
-
-        const promise = text.indexOf('Build systems,not apps.');
-        const serve = text.indexOf('putnami serve webapp', promise);
-        const rename = text.indexOf('+ Amount int64', serve);
-        const error = text.indexOf("Property 'price' does not exist on type 'Item'.", rename);
-        expect(promise).toBeGreaterThan(-1);
-        expect(serve).toBeGreaterThan(promise);
-        expect(rename).toBeGreaterThan(serve);
-        expect(error).toBeGreaterThan(rename);
+        expect(text).toContain('Same React.A tenth of the CPU.');
+        expect(text).toContain('about 90% less CPU per request');
+        expect(text).toContain('Putnami Web canary 0.6 · Bun 1.4.5');
+        expect(text).toContain('Next.js 16.4.6 App Router force-dynamic · Node.js 24');
+        expect(text).toContain('uncached dynamic rendering · one CPU per service · medians of three rounds');
+        expect(text).toContain('CPU time per server request.');
+        expect(text).not.toContain('browser-speed or billing claim');
       },
     );
 
     specTest(
-      'links each home door to its own page',
-      { feature, requirement: 'home-leads-with-first-run', check: 'home-doors-link-their-own-pages' },
+      'renders an accessible two-series comparison and links its methodology',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-comparison-is-accessible-and-methodology-linked',
+      },
       async () => {
         const html = await (await fetch(`${baseUrl}/`)).text();
-        const doors = html.slice(html.indexOf('Start from what you write.'));
+        expect(html).toContain('href="#methodology"');
+        expect(html).toContain('id="methodology"');
+        expect(html).toContain('<figure');
+        expect(html).toContain('<caption class="t-sr">');
+        expect(html).toContain('<th scope="col" class="t-hi">Putnami</th>');
+        expect(html).toContain('<th scope="col">Next.js</th>');
+        expect(plainText(html)).toContain('Minimal2232,63611.8×');
+        expect(plainText(html)).toContain('median ratio across the five pages was 10.1×');
+        expect(plainText(html)).toContain('How we measured CPU per request.');
+      },
+    );
+
+    specTest(
+      'walks from one Bun project to a generated-client build break',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-shows-one-bun-project-and-generated-client-breakage',
+      },
+      async () => {
+        const text = plainText(await (await fetch(`${baseUrl}/`)).text());
+        const fullstack = text.indexOf('Pages and APIs share the same typed service.');
+        const page = text.indexOf('page loader', fullstack);
+        const api = text.indexOf('API route', page);
+        const goRename = text.indexOf('+ Amount int64', api);
+        const error = text.indexOf("Property 'price' does not exist on type 'Item'.", goRename);
+        expect(fullstack).toBeGreaterThan(-1);
+        expect(page).toBeGreaterThan(fullstack);
+        expect(api).toBeGreaterThan(page);
+        expect((text.match(/ProjectService/g) ?? []).length).toBeGreaterThanOrEqual(4);
+        expect(text).not.toContain('second API project');
+        expect(goRename).toBeGreaterThan(api);
+        expect(error).toBeGreaterThan(goRename);
+      },
+    );
+
+    specTest(
+      'copies the exact start command and links the real getting-started path',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-primary-cta-copies-command-and-links-start',
+      },
+      async () => {
+        const html = await (await fetch(`${baseUrl}/`)).text();
+        expect(html).toContain('bun create @putnami my-app');
+        expect(html).toContain('aria-label="Copy the start command"');
+        expect(html).toContain('href="/docs/frameworks/typescript/getting-started"');
+      },
+    );
+
+    specTest(
+      'keeps TypeScript, Go and the CLI visible in navigation and in the home body',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-navigation-and-body-keep-core-surfaces-visible',
+      },
+      async () => {
+        const html = await (await fetch(`${baseUrl}/`)).text();
+        const body = html.slice(html.indexOf('One system, the surfaces you need.'));
         for (const [name, href] of [
           ['TypeScript', '/typescript'],
           ['Go', '/go'],
           ['CLI', '/cli'],
         ]) {
-          expect(doors).toContain(`>${name}<`);
-          expect(doors).toContain(`href="${href}"`);
-          const res = await fetch(`${baseUrl}${href}`);
-          expect(res.status).toBe(200);
+          expect(html).toContain(`href="${href}"`);
+          expect(body).toContain(`data-door="${name}"`);
+          expect(body).toContain(`href="${href}"`);
+          expect((await fetch(`${baseUrl}${href}`)).status).toBe(200);
         }
+      },
+    );
+
+    specTest(
+      'carries the same benchmark claim, conditions and start path in French',
+      {
+        feature,
+        requirement: 'home-leads-with-first-run',
+        check: 'home-locales-carry-the-same-meaning',
+      },
+      async () => {
+        const res = await fetch(`${baseUrl}/fr`);
+        expect(res.status).toBe(200);
+        const text = plainText(await res.text());
+        expect(text).toContain('Le même React.Dix fois moins de CPU.');
+        expect(text).toContain('environ 90 % de CPU en moins par requête');
+        expect(text).toContain('Putnami Web canary 0.6 · Bun 1.4.5');
+        expect(text).toContain('Next.js 16.4.6 App Router force-dynamic · Node.js 24');
+        expect(text).toContain('Temps CPU par requête serveur.');
+        expect(text).toContain('Comment nous avons mesuré le CPU par requête.');
+        expect(text).toContain('bun create @putnami my-app');
+        expect(text).toContain('Minimale2232 63611,8×');
+        expect(text).toContain('Tableau 1 0003 19736 18311,3×');
+        expect(text).not.toContain('second projet API');
       },
     );
 

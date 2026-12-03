@@ -1,62 +1,77 @@
 import { messages } from '@putnami/web';
 
-/**
- * The home page copy. Every sentence stays under 20 words, and a command or a
- * snippet comes before the paragraph that explains it.
- */
+/** Copy for the benchmark-led public home. Product names, commands and code stay untranslated. */
 export default messages('home', {
-  metaTitle: 'Putnami — Build systems, not apps',
+  metaTitle: 'Putnami — Same React. A tenth of the CPU.',
   description:
-    'Keep every service in one repository, in Go, TypeScript, Python, Java, Rust and more. One CLI builds, tests and runs them all.',
+    'Putnami renders dynamic React on Bun with less server CPU, then grows from one typed project into a Go and TypeScript system.',
 
-  heroKicker: 'source available · go · typescript',
-  heroTitle: 'Build systems,',
-  heroTitleAccent: 'not apps.',
+  heroKicker: 'measured dynamic React SSR · canary 0.6',
+  heroTitle: 'Same React.',
+  heroTitleAccent: 'A tenth of the CPU.',
   heroLede:
-    'Keep every service in one repository, in Go, TypeScript, Python, Java, Rust and more. One CLI builds, tests and runs them all. Putnami generates the typed clients between Go and TypeScript.',
-  getStarted: 'Get started →',
-  copyInstall: 'Copy the install command',
+    'Putnami on Bun used about 90% less CPU per request than Next.js 16 App Router on Node.js across five dynamic React pages rendered without caching.',
+  runtimeCondition: 'Putnami Web canary 0.6 · Bun 1.4.5',
+  baselineCondition: 'Next.js 16.4.6 App Router force-dynamic · Node.js 24',
+  methodCondition: 'uncached dynamic rendering · one CPU per service · medians of three rounds',
+  claimScope: 'CPU time per server request.',
+  copyStart: 'Copy the start command',
   copied: 'Copied',
   copyFailed: 'Copy failed: select the command and copy it',
-  serveNote: 'On a new machine, install, init and serve take about 40 seconds.',
+  getStarted: 'Get started →',
+  methodologyLink: 'See the methodology ↓',
 
-  proofsKicker: 'two proofs',
-  proofsTitle: 'Run it, change it.',
-  proofServeKicker: '01 / one command',
-  proofServeTitle: 'One command serves it.',
-  proofServeText: 'generates what the project needs, then serves it at a local URL.',
-  proofTypesKicker: '02 / typed across languages',
-  proofTypesTitle: 'Change Go, and TypeScript knows.',
-  proofTypesText: 'Rename a field in a Go service. The TypeScript caller stops compiling.',
+  benchmarkKicker: '01 / measured CPU',
+  benchmarkTitle: 'Five pages. The same visible React content.',
+  benchmarkLede: 'Next.js used 6.7× to 11.8× the CPU per request. The median ratio across the five pages was 10.1×.',
+  comparisonCaption: 'Server CPU per request in microseconds, lower is better.',
+  pageColumn: 'Dynamic page',
+  putnamiColumn: 'Putnami',
+  nextColumn: 'Next.js',
+  ratioColumn: 'Ratio',
+  pageMinimal: 'Minimal',
+  pageTable100: 'Table 100',
+  pageTable1000: 'Table 1,000',
+  pageNested: 'Nested',
+  pageStream: 'Stream',
 
-  doorsKicker: 'pick your door',
-  doorsTitle: 'Start from what you write.',
+  methodologyKicker: 'methodology',
+  methodologyTitle: 'How we measured CPU per request.',
+  methodologyBody:
+    'Both services rendered five pages with the same visible content dynamically, without caching, on one CPU.',
+  methodologyRounds:
+    'The table reports medians from three rotated rounds. CPU time was measured per successful request.',
+  methodologyCoverage:
+    'The study covered nine configurations; this home compares only Putnami Web canary 0.6 with Next.js App Router.',
+
+  fullstackKicker: '02 / one Bun project',
+  fullstackTitle: 'Pages and APIs share the same typed service.',
+  fullstackLede: 'A page loader and an API route can inject ProjectService from the same project.',
+  pageLoader: 'page loader',
+  apiRoute: 'API route',
+  sharedService: 'Both use ProjectService.',
+
+  systemKicker: '03 / a polyglot system',
+  systemTitle: 'Add Go. Keep the contract typed.',
+  systemLede: 'When a Go service renames a field, its generated client makes the TypeScript caller fail at build time.',
+  goService: 'Go service',
+  typescriptCaller: 'TypeScript caller',
+
+  doorsKicker: 'keep going',
+  doorsTitle: 'One system, the surfaces you need.',
   doorTypescript: 'Web pages and API routes in one Bun project, typed end to end.',
-  doorGo: 'HTTP services on net/http. Your TypeScript code calls them through typed clients.',
-  doorCli: 'One CLI for every language in your repository. It builds and tests only what your change affects.',
+  doorGo: 'HTTP services on net/http. TypeScript calls them through generated clients.',
+  doorCli: 'One CLI builds and tests the projects that your change affects.',
   exploreTypescript: 'Explore TypeScript →',
   exploreGo: 'Explore Go →',
   exploreCli: 'Explore the CLI →',
 
-  anywhereKicker: 'runs anywhere',
-  anywhereTitle: 'One image, one file of needs.',
-  anywhereLede:
-    'Each service leaves your machine as a standard container image. One file lists what it needs. A host that implements the Putnami infra protocol reads both and runs your system.',
-  buildKicker: '01 / build',
-  buildTitle: 'A standard image per service.',
-  buildText: 'An OCI image: the open container format that every container host runs.',
-  declareKicker: '02 / declare',
-  declareTitle: 'What it needs, in one file.',
-  declareText:
-    'Databases, buckets and secrets. A host that implements the protocol grants them from the file, not by hand.',
-  runKicker: '03 / run',
-  runTitle: 'The host injects. The service answers.',
-  runText: 'Go and TypeScript read the same variables. With the platform plugin, both answer the same probes.',
-  varDatabases: 'databases',
-  varTelemetry: 'telemetry',
-  varProbes: 'probes',
+  deployKicker: 'deployment path',
+  deployTitle: 'Package each service as a standard container.',
+  deployLede:
+    'Declare databases, buckets and secrets once. A compatible host can provision them and run the same Go and TypeScript services.',
 
-  ctaTitle: 'Running in five minutes.',
-  ctaLede: 'macOS or Linux. No Bun to install first: Putnami brings what it needs.',
+  ctaTitle: 'Start with one Bun project.',
+  ctaLede: 'Add services and languages when the system needs them. Keep one typed path between them.',
   ctaButton: 'Read Get started →',
 });

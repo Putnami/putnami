@@ -1,40 +1,35 @@
-import type { CSSProperties, ReactNode } from 'react';
-import { Link, page, useT } from '@putnami/web';
+import type { ReactNode } from 'react';
+import { Link, page, useLocale, useT } from '@putnami/web';
 import { PageMeta } from '../components/page-meta';
-import {
-  Cell,
-  CellGrid,
-  CodeBox,
-  Heading,
-  HeroBand,
-  Kicker,
-  PrimaryLink,
-  Prompt,
-  Section,
-  TermWindow,
-  Text,
-} from '../design/blocks';
-import { FIRST_RUN, INSTALL } from '../lib/first-run';
+import { CodeBox, Heading, HeroBand, Kicker, PrimaryLink, Prompt, Section, Text } from '../design/blocks';
 import { SITE_COLORS as C } from '../theme';
 import CopyCommandIsland from './copy-command.island';
 import home from './home.messages';
 
 type HomeKey = keyof (typeof home)['definitions'];
 
-/**
- * The output of `putnami serve webapp`, captured in the workspace that
- * `putnami init webapp` creates. Each line is the CLI's, without its colors.
- */
-const SERVE_OUTPUT = [
-  'webapp serve~generate done  279ms',
-  'serve(webapp) ● [putnami] ⚡️ listening http://localhost:3000',
-  'serve(webapp) ● [putnami] 🤖 ready',
+const START_COMMAND = 'bun create @putnami my-app';
+
+const BENCHMARK_ROWS: readonly [HomeKey, number, number, number][] = [
+  ['pageMinimal', 223, 2636, 11.8],
+  ['pageTable100', 739, 6288, 8.5],
+  ['pageTable1000', 3197, 36_183, 11.3],
+  ['pageNested', 321, 3231, 10.1],
+  ['pageStream', 477, 3182, 6.7],
 ];
 
-/**
- * The three doors. A door name is a product name, so it is not translated;
- * its line is code.
- */
+const PAGE_LOADER = `export default loader()
+  .params({ id: String })
+  .inject({ projectService: ProjectService })
+  .handle(async ({ projectService }, ctx) =>
+    projectService.getProject(ctx.params.id));`;
+
+const API_ROUTE = `export const GET = endpoint()
+  .params({ id: String })
+  .inject({ projectService: ProjectService })
+  .handle(async (ctx) =>
+    ctx.deps.projectService.getProject(ctx.params.id));`;
+
 const DOORS: { name: string; to: string; color: string; line: string; desc: HomeKey; cta: HomeKey }[] = [
   {
     name: 'TypeScript',
@@ -64,14 +59,15 @@ const DOORS: { name: string; to: string; color: string; line: string; desc: Home
 
 const sectionHeading = 'clamp(30px, 4vw, 44px)';
 
-// Pre-rendered at build (SSG) and revalidated on the cloud runtime by TTL and
-// when the `docs` tag is revalidated. The page ships zero base JS; only the
-// copy button of the install command hydrates.
+// Pre-rendered at build. The page ships zero base JS; only the start-command copy button hydrates.
 export default page()
   .static({ revalidate: { seconds: 3600, tags: ['docs'] } })
   .render(() => {
     const t = useT(home);
+    const { locale } = useLocale();
     const text = (key: HomeKey) => (t[key] as () => string)();
+    const integer = new Intl.NumberFormat(locale);
+    const ratio = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return (
       <main className='t-root'>
         <PageMeta
@@ -88,59 +84,68 @@ export default page()
               '@type': 'Organization',
               name: 'Putnami',
               url: 'https://putnami.dev',
-              logo: {
-                '@type': 'ImageObject',
-                url: 'https://putnami.dev/assets/putnami-logo.png',
-              },
+              logo: { '@type': 'ImageObject', url: 'https://putnami.dev/assets/putnami-logo.png' },
             },
           }}
         />
 
-        {/* Hero: the promise, the install command, then a real serve session */}
         <HeroBand
           inner={{
-            padding: '88px 24px 72px',
+            padding: '80px 24px 64px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             textAlign: 'center',
-            gap: 24,
+            gap: 22,
           }}
         >
           <Kicker dot>{t.heroKicker()}</Kicker>
           <Heading
             as='h1'
             size='clamp(44px, 7vw, 84px)'
-            style={{ lineHeight: 1.02, letterSpacing: '-0.03em', maxWidth: 900 }}
+            style={{ lineHeight: 1.02, letterSpacing: '-0.03em', maxWidth: 940 }}
           >
             {t.heroTitle()}
             <br />
             <span style={{ color: C.accent }}>{t.heroTitleAccent()}</span>
           </Heading>
-          <Text style={{ fontSize: 20, lineHeight: 1.55, maxWidth: 620 }}>{t.heroLede()}</Text>
-          <div
+          <Text style={{ fontSize: 20, lineHeight: 1.55, maxWidth: 790 }}>{t.heroLede()}</Text>
+
+          <ul
+            className='t-mono'
             style={{
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'center',
-              gap: 12,
-              marginTop: 8,
-              maxWidth: '100%',
+              gap: 8,
+              margin: '4px 0 0',
+              padding: 0,
+              listStyle: 'none',
+              maxWidth: 940,
+              fontSize: 12.5,
+              color: C.textSoft,
             }}
           >
-            <PrimaryLink to='/docs/getting-started' style={{ fontSize: 16, padding: '14px 22px' }}>
-              {t.getStarted()}
-            </PrimaryLink>
+            {[t.runtimeCondition(), t.baselineCondition(), t.methodCondition()].map((condition) => (
+              <li
+                key={condition}
+                style={{ border: `1px solid ${C.border}`, background: C.surface, padding: '9px 12px' }}
+              >
+                {condition}
+              </li>
+            ))}
+          </ul>
+          <Text style={{ fontSize: 14, color: C.muted }}>{t.claimScope()}</Text>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 6 }}>
             <div
               className='t-mono'
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
-                minWidth: 0,
                 maxWidth: '100%',
-                boxSizing: 'border-box',
-                border: `1px solid ${C.border}`,
+                border: `1px solid ${C.accent}`,
                 background: C.surface,
                 padding: '13px 16px',
                 fontSize: 14,
@@ -148,75 +153,116 @@ export default page()
               }}
             >
               <Prompt />
-              <span style={{ minWidth: 0 }}>{INSTALL}</span>
+              <code style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{START_COMMAND}</code>
               <CopyCommandIsland
-                command={INSTALL}
-                label={t.copyInstall()}
+                command={START_COMMAND}
+                label={t.copyStart()}
                 copiedLabel={t.copied()}
                 failedLabel={t.copyFailed()}
               />
             </div>
-          </div>
-
-          <TermWindow
-            title='~/acme — zsh'
-            centered
-            style={{
-              width: '100%',
-              maxWidth: 880,
-              boxSizing: 'border-box',
-              marginTop: 40,
-              textAlign: 'left',
-              boxShadow: '0 30px 80px rgba(0,0,0,.45)',
-            }}
-          >
-            <div
-              className='t-mono'
-              style={{
-                padding: '22px 24px 26px',
-                fontSize: 14,
-                lineHeight: 2,
-                whiteSpace: 'pre-wrap',
-                overflowWrap: 'anywhere',
-              }}
+            <PrimaryLink
+              to='/docs/frameworks/typescript/getting-started'
+              style={{ fontSize: 16, padding: '14px 22px' }}
             >
-              <div>
-                <span style={{ color: C.muted }}>~/acme $</span>{' '}
-                <code style={{ color: C.white, fontSize: 'inherit' }}>putnami serve webapp</code>
-              </div>
-              {SERVE_OUTPUT.map((line) => (
-                <ServeLine key={line} line={line} />
-              ))}
-              <div style={{ marginTop: 6, color: C.muted }}>{t.serveNote()}</div>
-            </div>
-          </TermWindow>
+              {t.getStarted()}
+            </PrimaryLink>
+          </div>
+          <a href='#methodology' style={{ color: C.blue, fontWeight: 600 }}>
+            {t.methodologyLink()}
+          </a>
         </HeroBand>
 
-        {/* Two proofs: one command serves it, and a Go change breaks its TypeScript caller */}
-        <Section padding='96px 24px 40px'>
-          <Kicker style={{ marginBottom: 14 }}>{t.proofsKicker()}</Kicker>
-          <Heading size={sectionHeading} style={{ margin: '0 0 40px', maxWidth: 720 }}>
-            {t.proofsTitle()}
+        <Section padding='88px 24px 48px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.benchmarkKicker()}</Kicker>
+          <div id='comparison-title'>
+            <Heading size={sectionHeading} style={{ margin: '0 0 16px', maxWidth: 760 }}>
+              {t.benchmarkTitle()}
+            </Heading>
+          </div>
+          <Text style={{ margin: '0 0 32px', fontSize: 17, maxWidth: 760 }}>{t.benchmarkLede()}</Text>
+          <figure aria-labelledby='comparison-title' style={{ margin: 0 }}>
+            <div style={{ border: `1px solid ${C.border}`, padding: '8px 12px 4px' }}>
+              <table className='t-btable t-mono' style={{ tableLayout: 'fixed' }}>
+                <caption className='t-sr'>{t.comparisonCaption()}</caption>
+                <colgroup>
+                  <col style={{ width: '34%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: '22%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope='col'>{t.pageColumn()}</th>
+                    <th scope='col' className='t-hi'>
+                      {t.putnamiColumn()}
+                    </th>
+                    <th scope='col'>{t.nextColumn()}</th>
+                    <th scope='col'>{t.ratioColumn()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {BENCHMARK_ROWS.map(([label, putnamiCpu, nextCpu, ratioValue]) => (
+                    <tr key={label}>
+                      <th scope='row'>{text(label)}</th>
+                      <td className='t-hi'>{integer.format(putnamiCpu)}</td>
+                      <td className='t-lo'>{integer.format(nextCpu)}</td>
+                      <td>{ratio.format(ratioValue)}×</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <figcaption style={{ color: C.muted, fontSize: 13, marginTop: 12 }}>{t.comparisonCaption()}</figcaption>
+          </figure>
+        </Section>
+
+        <div id='methodology'>
+          <Section padding='48px 24px 64px'>
+            <div style={{ borderLeft: `3px solid ${C.blue}`, background: C.surface, padding: '28px 30px' }}>
+              <Kicker style={{ marginBottom: 12 }}>{t.methodologyKicker()}</Kicker>
+              <Heading size='clamp(26px, 3.2vw, 36px)' style={{ marginBottom: 16 }}>
+                {t.methodologyTitle()}
+              </Heading>
+              <Text style={{ maxWidth: 840 }}>{t.methodologyBody()}</Text>
+              <Text style={{ maxWidth: 840, marginTop: 8 }}>{t.methodologyRounds()}</Text>
+              <Text style={{ maxWidth: 840, marginTop: 8 }}>{t.methodologyCoverage()}</Text>
+            </div>
+          </Section>
+        </div>
+
+        <Section padding='72px 24px 48px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.fullstackKicker()}</Kicker>
+          <Heading size={sectionHeading} style={{ margin: '0 0 16px', maxWidth: 760 }}>
+            {t.fullstackTitle()}
           </Heading>
+          <Text style={{ margin: '0 0 36px', fontSize: 17, maxWidth: 760 }}>{t.fullstackLede()}</Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-            <ProofCard kicker={t.proofServeKicker()} title={t.proofServeTitle()}>
-              <Text>
-                <code>putnami serve webapp</code> {t.proofServeText()}
-              </Text>
-              <CodeBox style={{ marginTop: 'auto', fontSize: 13, color: C.text }}>$ putnami serve webapp</CodeBox>
-            </ProofCard>
-            <ProofCard kicker={t.proofTypesKicker()} title={t.proofTypesTitle()}>
-              <Text>{t.proofTypesText()}</Text>
-              <CodeBox
-                style={{ marginTop: 'auto', fontSize: 12.5, lineHeight: 1.8, overflowX: 'auto', whiteSpace: 'pre' }}
-              >
-                <div style={{ color: C.muted }}>service/service.go</div>
+            <CodeCard label={t.pageLoader()} code={PAGE_LOADER} />
+            <CodeCard label={t.apiRoute()} code={API_ROUTE} />
+          </div>
+          <div className='t-mono' style={{ marginTop: 16, color: C.accent, fontSize: 13 }}>
+            {t.sharedService()}
+          </div>
+        </Section>
+
+        <Section padding='72px 24px 48px'>
+          <Kicker style={{ marginBottom: 14 }}>{t.systemKicker()}</Kicker>
+          <Heading size={sectionHeading} style={{ margin: '0 0 16px', maxWidth: 760 }}>
+            {t.systemTitle()}
+          </Heading>
+          <Text style={{ margin: '0 0 36px', fontSize: 17, maxWidth: 760 }}>{t.systemLede()}</Text>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+            <ProofCard kicker={t.goService()} title='service/service.go'>
+              <CodeBox style={{ fontSize: 13, lineHeight: 1.9, overflowX: 'auto', whiteSpace: 'pre' }}>
                 <div style={{ color: C.red }}>{'- Price int64  `json:"price"`'}</div>
-                <div style={{ color: C.green }}>{'+ Amount int64  `json:"amount"`'}</div>
-                <div style={{ color: C.muted, marginTop: 6 }}>consumer-ts/src/api/consumed-items/get.ts:22</div>
+                <div style={{ color: C.green }}>{'+ Amount int64 `json:"amount"`'}</div>
+              </CodeBox>
+            </ProofCard>
+            <ProofCard kicker={t.typescriptCaller()} title='consumer-ts · putnami build'>
+              <CodeBox style={{ fontSize: 13, lineHeight: 1.9, overflowX: 'auto', whiteSpace: 'pre-wrap' }}>
                 <div>
-                  price: item.<span style={{ textDecoration: `underline wavy ${C.red}` }}>price</span> === undefined ?
-                  undefined : item.price.toString(),
+                  price: item.<span style={{ textDecoration: `underline wavy ${C.red}` }}>price</span>
                 </div>
                 <div style={{ color: C.red }}>error: Property 'price' does not exist on type 'Item'.</div>
               </CodeBox>
@@ -224,8 +270,7 @@ export default page()
           </div>
         </Section>
 
-        {/* Three doors */}
-        <Section padding='56px 24px 40px'>
+        <Section padding='72px 24px 48px'>
           <Kicker style={{ marginBottom: 14 }}>{t.doorsKicker()}</Kicker>
           <Heading size={sectionHeading} style={{ margin: '0 0 40px' }}>
             {t.doorsTitle()}
@@ -264,50 +309,17 @@ export default page()
           </div>
         </Section>
 
-        {/* Runs anywhere: an image, a file of needs, the variables the host injects */}
         <Section padding='56px 24px 40px'>
-          <Kicker style={{ marginBottom: 14 }}>{t.anywhereKicker()}</Kicker>
-          <Heading size={sectionHeading} style={{ margin: '0 0 16px' }}>
-            {t.anywhereTitle()}
-          </Heading>
-          <Text style={{ margin: '0 0 40px', fontSize: 17, maxWidth: 660 }}>{t.anywhereLede()}</Text>
-          <CellGrid>
-            <Cell basis='320px' padding={28} gap={14}>
-              <AnywhereHead kicker={t.buildKicker()} title={t.buildTitle()} />
-              <CodeBox background={C.surface} style={{ fontSize: 13, overflowX: 'auto', whiteSpace: 'nowrap' }}>
-                <Prompt /> putnami package --projects api --docker
-              </CodeBox>
-              <Text style={{ fontSize: 15 }}>{t.buildText()}</Text>
-            </Cell>
-            <Cell basis='320px' padding={28} gap={14}>
-              <AnywhereHead kicker={t.declareKicker()} title={t.declareTitle()} />
-              <CodeBox
-                background={C.surface}
-                style={{ fontSize: 12.5, lineHeight: 1.8, whiteSpace: 'pre', overflowX: 'auto' }}
-              >
-                <span style={{ color: C.muted }}>infra/requirements.json</span>
-                {'\n"databases": ['}
-                <span className='t-s'>{'{ "name": "app", "engine": "postgres" }'}</span>
-                {'],\n"secrets": ['}
-                <span className='t-s'>"auth.signing.key"</span>
-                {']\n…'}
-              </CodeBox>
-              <Text style={{ fontSize: 15 }}>{t.declareText()}</Text>
-            </Cell>
-            <Cell basis='320px' padding={28} gap={14}>
-              <AnywhereHead kicker={t.runKicker()} title={t.runTitle()} />
-              <CodeBox background={C.surface} style={{ fontSize: 12.5, lineHeight: 1.8, overflowX: 'auto' }}>
-                <VariableRow name='DATABASE_BINDINGS' role={t.varDatabases()} />
-                <VariableRow name='OTEL_EXPORTER_OTLP_ENDPOINT' role={t.varTelemetry()} />
-                <VariableRow name='GET /livez · /readyz' role={t.varProbes()} />
-              </CodeBox>
-              <Text style={{ fontSize: 15 }}>{t.runText()}</Text>
-            </Cell>
-          </CellGrid>
+          <div style={{ border: `1px solid ${C.border}`, background: C.surface, padding: 32 }}>
+            <Kicker style={{ marginBottom: 12 }}>{t.deployKicker()}</Kicker>
+            <Heading size='clamp(26px, 3.2vw, 36px)' style={{ marginBottom: 14 }}>
+              {t.deployTitle()}
+            </Heading>
+            <Text style={{ maxWidth: 800 }}>{t.deployLede()}</Text>
+          </div>
         </Section>
 
-        {/* Final call: the getting-started block, step by step */}
-        <Section padding='72px 24px 96px'>
+        <Section padding='56px 24px 96px'>
           <div
             style={{
               border: `1px solid ${C.border}`,
@@ -315,64 +327,36 @@ export default page()
               padding: 48,
               display: 'flex',
               flexWrap: 'wrap',
-              gap: 40,
+              gap: 28,
               alignItems: 'center',
+              justifyContent: 'space-between',
             }}
           >
-            <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ flex: '1 1 420px', minWidth: 0 }}>
               <Heading size='clamp(28px, 3.4vw, 38px)'>{t.ctaTitle()}</Heading>
-              <Text>{t.ctaLede()}</Text>
-              <PrimaryLink to='/docs/getting-started' style={{ alignSelf: 'flex-start', padding: '13px 20px' }}>
-                {t.ctaButton()}
-              </PrimaryLink>
+              <Text style={{ marginTop: 12 }}>{t.ctaLede()}</Text>
             </div>
-            <ol
-              className='t-mono'
-              style={{
-                flex: '1 1 460px',
-                minWidth: 0,
-                margin: 0,
-                padding: 0,
-                listStyle: 'none',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-                fontSize: 13.5,
-              }}
-            >
-              {FIRST_RUN.map((command, index) => (
-                <li
-                  key={command}
-                  style={{
-                    display: 'flex',
-                    gap: 14,
-                    background: C.bg,
-                    border: `1px solid ${C.border}`,
-                    padding: '12px 16px',
-                    overflowX: 'auto',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <span style={{ color: C.accent }}>{index + 1}</span>
-                  <span>{command}</span>
-                </li>
-              ))}
-            </ol>
+            <PrimaryLink to='/docs/frameworks/typescript/getting-started' style={{ padding: '13px 20px' }}>
+              {t.ctaButton()}
+            </PrimaryLink>
           </div>
         </Section>
       </main>
     );
   });
 
-/** A line of the serve output: the URL in blue, the rest as the CLI prints it. */
-function ServeLine({ line }: { line: string }) {
-  const url = /http:\/\/\S+/.exec(line);
-  if (!url) return <div>{line}</div>;
+function CodeCard({ label, code }: { label: string; code: string }) {
   return (
-    <div>
-      {line.slice(0, url.index)}
-      <span style={{ color: C.blue }}>{url[0]}</span>
-    </div>
+    <article style={{ flex: '1 1 420px', minWidth: 0 }}>
+      <div className='t-mono' style={{ color: C.accent, fontSize: 13, marginBottom: 10 }}>
+        {label}
+      </div>
+      <CodeBox style={{ height: '100%', boxSizing: 'border-box' }}>
+        <pre style={{ margin: 0, fontSize: 12.5, lineHeight: 1.8, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <code>{code}</code>
+        </pre>
+      </CodeBox>
+    </article>
   );
 }
 
@@ -380,7 +364,7 @@ function ProofCard({ kicker, title, children }: { kicker: string; title: string;
   return (
     <article
       style={{
-        flex: '1 1 320px',
+        flex: '1 1 420px',
         minWidth: 0,
         border: `1px solid ${C.border}`,
         background: C.surface,
@@ -393,34 +377,10 @@ function ProofCard({ kicker, title, children }: { kicker: string; title: string;
       <div className='t-mono' style={{ fontSize: 13, color: C.accent }}>
         {kicker}
       </div>
-      <Heading as='h3' size='22px' style={{ letterSpacing: '-0.01em' }}>
+      <Heading as='h3' size='20px' style={{ letterSpacing: '-0.01em' }}>
         {title}
       </Heading>
       {children}
     </article>
-  );
-}
-
-function AnywhereHead({ kicker, title }: { kicker: string; title: string }) {
-  return (
-    <>
-      <div className='t-mono' style={{ fontSize: 13, color: C.accent }}>
-        {kicker}
-      </div>
-      <Heading as='h3' size='20px' style={{ letterSpacing: '-0.01em' }}>
-        {title}
-      </Heading>
-    </>
-  );
-}
-
-const variableRow: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12 };
-
-function VariableRow({ name, role }: { name: string; role: string }) {
-  return (
-    <div style={variableRow}>
-      <span>{name}</span>
-      <span style={{ color: C.muted }}>{role}</span>
-    </div>
   );
 }

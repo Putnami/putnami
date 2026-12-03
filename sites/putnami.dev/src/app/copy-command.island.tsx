@@ -36,7 +36,14 @@ function CopyCommand({ command, label, copiedLabel, failedLabel }: CopyCommandPr
       );
   return (
     <>
-      <button type='button' className='t-copy' aria-label={label} data-state={state} onClick={copy}>
+      <button
+        type='button'
+        className='t-copy'
+        aria-label={label}
+        data-state={state}
+        onClick={copy}
+        style={{ alignItems: 'center', gap: 8, color: 'inherit', font: 'inherit', fontWeight: 600 }}
+      >
         <svg
           width='16'
           height='16'
@@ -49,6 +56,7 @@ function CopyCommand({ command, label, copiedLabel, failedLabel }: CopyCommandPr
           <rect x='9' y='9' width='12' height='12' />
           <path d='M5 15H3V3h12v2' />
         </svg>
+        <span>{state === 'copied' ? copiedLabel : label}</span>
       </button>
       <span role='status' className='t-sr'>
         {state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : ''}

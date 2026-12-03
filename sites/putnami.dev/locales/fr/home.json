@@ -1,33 +1,38 @@
 {
   "$schema": "https://putnami.dev/schemas/i18n/catalog.json",
-  "anywhereKicker": {
-    "text": "tourne partout",
-    "source": "runs anywhere",
+  "apiRoute": {
+    "text": "route d’API",
+    "source": "API route",
     "state": "draft"
   },
-  "anywhereLede": {
-    "text": "Chaque service quitte votre machine sous forme d’image de conteneur standard. Un fichier liste ses besoins. Un hébergeur qui implémente le protocole d’infra Putnami lit les deux et exécute votre système.",
-    "source": "Each service leaves your machine as a standard container image. One file lists what it needs. A host that implements the Putnami infra protocol reads both and runs your system.",
+  "baselineCondition": {
+    "text": "Next.js 16.4.6 App Router force-dynamic · Node.js 24",
+    "source": "Next.js 16.4.6 App Router force-dynamic · Node.js 24",
     "state": "draft"
   },
-  "anywhereTitle": {
-    "text": "Une image, un fichier de besoins.",
-    "source": "One image, one file of needs.",
+  "benchmarkKicker": {
+    "text": "01 / CPU mesuré",
+    "source": "01 / measured CPU",
     "state": "draft"
   },
-  "buildKicker": {
-    "text": "01 / construire",
-    "source": "01 / build",
+  "benchmarkLede": {
+    "text": "Next.js a consommé de 6,7 à 11,8 fois plus de CPU par requête. Le rapport médian sur les cinq pages était de 10,1.",
+    "source": "Next.js used 6.7× to 11.8× the CPU per request. The median ratio across the five pages was 10.1×.",
     "state": "draft"
   },
-  "buildText": {
-    "text": "Une image OCI : le format de conteneur ouvert que tout hébergeur de conteneurs exécute.",
-    "source": "An OCI image: the open container format that every container host runs.",
+  "benchmarkTitle": {
+    "text": "Cinq pages. Le même contenu React visible.",
+    "source": "Five pages. The same visible React content.",
     "state": "draft"
   },
-  "buildTitle": {
-    "text": "Une image standard par service.",
-    "source": "A standard image per service.",
+  "claimScope": {
+    "text": "Temps CPU par requête serveur.",
+    "source": "CPU time per server request.",
+    "state": "draft"
+  },
+  "comparisonCaption": {
+    "text": "CPU serveur par requête en microsecondes : plus bas est préférable.",
+    "source": "Server CPU per request in microseconds, lower is better.",
     "state": "draft"
   },
   "copied": {
@@ -40,9 +45,9 @@
     "source": "Copy failed: select the command and copy it",
     "state": "draft"
   },
-  "copyInstall": {
-    "text": "Copier la commande d’installation",
-    "source": "Copy the install command",
+  "copyStart": {
+    "text": "Copier la commande de démarrage",
+    "source": "Copy the start command",
     "state": "draft"
   },
   "ctaButton": {
@@ -51,43 +56,43 @@
     "state": "draft"
   },
   "ctaLede": {
-    "text": "macOS ou Linux. Pas de Bun à installer d’abord : Putnami apporte ce dont il a besoin.",
-    "source": "macOS or Linux. No Bun to install first: Putnami brings what it needs.",
+    "text": "Ajoutez des services et des langages quand le système en a besoin. Gardez un chemin typé entre eux.",
+    "source": "Add services and languages when the system needs them. Keep one typed path between them.",
     "state": "draft"
   },
   "ctaTitle": {
-    "text": "Prêt en cinq minutes.",
-    "source": "Running in five minutes.",
+    "text": "Commencez par un projet Bun.",
+    "source": "Start with one Bun project.",
     "state": "draft"
   },
-  "declareKicker": {
-    "text": "02 / déclarer",
-    "source": "02 / declare",
+  "deployKicker": {
+    "text": "voie de déploiement",
+    "source": "deployment path",
     "state": "draft"
   },
-  "declareText": {
-    "text": "Bases de données, buckets et secrets. Un hébergeur qui implémente le protocole les accorde depuis le fichier, pas à la main.",
-    "source": "Databases, buckets and secrets. A host that implements the protocol grants them from the file, not by hand.",
+  "deployLede": {
+    "text": "Déclarez une fois les bases de données, buckets et secrets. Un hébergeur compatible peut les provisionner et exécuter les mêmes services Go et TypeScript.",
+    "source": "Declare databases, buckets and secrets once. A compatible host can provision them and run the same Go and TypeScript services.",
     "state": "draft"
   },
-  "declareTitle": {
-    "text": "Ses besoins, dans un seul fichier.",
-    "source": "What it needs, in one file.",
+  "deployTitle": {
+    "text": "Emballez chaque service dans un conteneur standard.",
+    "source": "Package each service as a standard container.",
     "state": "draft"
   },
   "description": {
-    "text": "Gardez chaque service dans un seul dépôt, en Go, TypeScript, Python, Java, Rust et plus. Une seule CLI les construit, les teste et les lance tous.",
-    "source": "Keep every service in one repository, in Go, TypeScript, Python, Java, Rust and more. One CLI builds, tests and runs them all.",
+    "text": "Putnami rend du React dynamique sur Bun avec moins de CPU serveur, puis évolue d’un projet typé vers un système Go et TypeScript.",
+    "source": "Putnami renders dynamic React on Bun with less server CPU, then grows from one typed project into a Go and TypeScript system.",
     "state": "draft"
   },
   "doorCli": {
-    "text": "Une seule CLI pour tous les langages de votre dépôt. Elle construit et teste seulement ce que votre changement touche.",
-    "source": "One CLI for every language in your repository. It builds and tests only what your change affects.",
+    "text": "Une seule CLI construit et teste les projets touchés par votre changement.",
+    "source": "One CLI builds and tests the projects that your change affects.",
     "state": "draft"
   },
   "doorGo": {
-    "text": "Des services HTTP sur net/http. Votre code TypeScript les appelle par des clients typés.",
-    "source": "HTTP services on net/http. Your TypeScript code calls them through typed clients.",
+    "text": "Des services HTTP sur net/http. TypeScript les appelle par des clients générés.",
+    "source": "HTTP services on net/http. TypeScript calls them through generated clients.",
     "state": "draft"
   },
   "doorTypescript": {
@@ -96,13 +101,13 @@
     "state": "draft"
   },
   "doorsKicker": {
-    "text": "choisissez votre porte",
-    "source": "pick your door",
+    "text": "continuez",
+    "source": "keep going",
     "state": "draft"
   },
   "doorsTitle": {
-    "text": "Partez de ce que vous écrivez.",
-    "source": "Start from what you write.",
+    "text": "Un système, les surfaces dont vous avez besoin.",
+    "source": "One system, the surfaces you need.",
     "state": "draft"
   },
   "exploreCli": {
@@ -120,109 +125,169 @@
     "source": "Explore TypeScript →",
     "state": "draft"
   },
+  "fullstackKicker": {
+    "text": "02 / un projet Bun",
+    "source": "02 / one Bun project",
+    "state": "draft"
+  },
+  "fullstackLede": {
+    "text": "Un loader de page et une route d’API peuvent injecter ProjectService depuis le même projet.",
+    "source": "A page loader and an API route can inject ProjectService from the same project.",
+    "state": "draft"
+  },
+  "fullstackTitle": {
+    "text": "Pages et API partagent le même service typé.",
+    "source": "Pages and APIs share the same typed service.",
+    "state": "draft"
+  },
   "getStarted": {
     "text": "Commencer →",
     "source": "Get started →",
     "state": "draft"
   },
+  "goService": {
+    "text": "service Go",
+    "source": "Go service",
+    "state": "draft"
+  },
   "heroKicker": {
-    "text": "source disponible · go · typescript",
-    "source": "source available · go · typescript",
+    "text": "SSR React dynamique mesuré · canary 0.6",
+    "source": "measured dynamic React SSR · canary 0.6",
     "state": "draft"
   },
   "heroLede": {
-    "text": "Gardez chaque service dans un seul dépôt, en Go, TypeScript, Python, Java, Rust et plus. Une seule CLI les construit, les teste et les lance tous. Putnami génère les clients typés entre Go et TypeScript.",
-    "source": "Keep every service in one repository, in Go, TypeScript, Python, Java, Rust and more. One CLI builds, tests and runs them all. Putnami generates the typed clients between Go and TypeScript.",
+    "text": "Sur cinq pages React dynamiques rendues sans cache, Putnami sur Bun a consommé environ 90 % de CPU en moins par requête que Next.js 16 App Router sur Node.js.",
+    "source": "Putnami on Bun used about 90% less CPU per request than Next.js 16 App Router on Node.js across five dynamic React pages rendered without caching.",
     "state": "draft"
   },
   "heroTitle": {
-    "text": "Construisez des systèmes,",
-    "source": "Build systems,",
+    "text": "Le même React.",
+    "source": "Same React.",
     "state": "draft"
   },
   "heroTitleAccent": {
-    "text": "pas des applications.",
-    "source": "not apps.",
+    "text": "Dix fois moins de CPU.",
+    "source": "A tenth of the CPU.",
     "state": "draft"
   },
   "metaTitle": {
-    "text": "Putnami — Construisez des systèmes, pas des applications",
-    "source": "Putnami — Build systems, not apps",
+    "text": "Putnami — Le même React. Dix fois moins de CPU.",
+    "source": "Putnami — Same React. A tenth of the CPU.",
     "state": "draft"
   },
-  "proofServeKicker": {
-    "text": "01 / une commande",
-    "source": "01 / one command",
+  "methodCondition": {
+    "text": "rendu dynamique sans cache · un CPU par service · médianes de trois passages",
+    "source": "uncached dynamic rendering · one CPU per service · medians of three rounds",
     "state": "draft"
   },
-  "proofServeText": {
-    "text": "génère ce dont le projet a besoin, puis le sert à une URL locale.",
-    "source": "generates what the project needs, then serves it at a local URL.",
+  "methodologyBody": {
+    "text": "Les deux services ont rendu dynamiquement cinq pages au même contenu visible, sans cache, sur un CPU.",
+    "source": "Both services rendered five pages with the same visible content dynamically, without caching, on one CPU.",
     "state": "draft"
   },
-  "proofServeTitle": {
-    "text": "Une commande le sert.",
-    "source": "One command serves it.",
+  "methodologyCoverage": {
+    "text": "L’étude couvrait neuf configurations ; cette home compare uniquement Putnami Web canary 0.6 à Next.js App Router.",
+    "source": "The study covered nine configurations; this home compares only Putnami Web canary 0.6 with Next.js App Router.",
     "state": "draft"
   },
-  "proofTypesKicker": {
-    "text": "02 / typé entre les langages",
-    "source": "02 / typed across languages",
+  "methodologyKicker": {
+    "text": "méthodologie",
+    "source": "methodology",
     "state": "draft"
   },
-  "proofTypesText": {
-    "text": "Renommez un champ dans un service Go. L’appelant TypeScript ne compile plus.",
-    "source": "Rename a field in a Go service. The TypeScript caller stops compiling.",
+  "methodologyLink": {
+    "text": "Voir la méthodologie ↓",
+    "source": "See the methodology ↓",
     "state": "draft"
   },
-  "proofTypesTitle": {
-    "text": "Changez Go, TypeScript le sait.",
-    "source": "Change Go, and TypeScript knows.",
+  "methodologyRounds": {
+    "text": "Le tableau présente les médianes de trois passages alternés. Le temps CPU a été mesuré par requête réussie.",
+    "source": "The table reports medians from three rotated rounds. CPU time was measured per successful request.",
     "state": "draft"
   },
-  "proofsKicker": {
-    "text": "deux preuves",
-    "source": "two proofs",
+  "methodologyTitle": {
+    "text": "Comment nous avons mesuré le CPU par requête.",
+    "source": "How we measured CPU per request.",
     "state": "draft"
   },
-  "proofsTitle": {
-    "text": "Lancez-le, changez-le.",
-    "source": "Run it, change it.",
+  "nextColumn": {
+    "text": "Next.js",
+    "source": "Next.js",
     "state": "draft"
   },
-  "runKicker": {
-    "text": "03 / exécuter",
-    "source": "03 / run",
+  "pageColumn": {
+    "text": "Page dynamique",
+    "source": "Dynamic page",
     "state": "draft"
   },
-  "runText": {
-    "text": "Go et TypeScript lisent les mêmes variables. Avec le plugin platform, les deux répondent aux mêmes sondes.",
-    "source": "Go and TypeScript read the same variables. With the platform plugin, both answer the same probes.",
+  "pageLoader": {
+    "text": "loader de page",
+    "source": "page loader",
     "state": "draft"
   },
-  "runTitle": {
-    "text": "L’hébergeur injecte. Le service répond.",
-    "source": "The host injects. The service answers.",
+  "pageMinimal": {
+    "text": "Minimale",
+    "source": "Minimal",
     "state": "draft"
   },
-  "serveNote": {
-    "text": "Sur une machine neuve, install, init et serve prennent environ 40 secondes.",
-    "source": "On a new machine, install, init and serve take about 40 seconds.",
+  "pageNested": {
+    "text": "Imbriquée",
+    "source": "Nested",
     "state": "draft"
   },
-  "varDatabases": {
-    "text": "bases de données",
-    "source": "databases",
+  "pageStream": {
+    "text": "Flux",
+    "source": "Stream",
     "state": "draft"
   },
-  "varProbes": {
-    "text": "sondes",
-    "source": "probes",
+  "pageTable100": {
+    "text": "Tableau 100",
+    "source": "Table 100",
     "state": "draft"
   },
-  "varTelemetry": {
-    "text": "télémétrie",
-    "source": "telemetry",
+  "pageTable1000": {
+    "text": "Tableau 1 000",
+    "source": "Table 1,000",
+    "state": "draft"
+  },
+  "putnamiColumn": {
+    "text": "Putnami",
+    "source": "Putnami",
+    "state": "draft"
+  },
+  "ratioColumn": {
+    "text": "Rapport",
+    "source": "Ratio",
+    "state": "draft"
+  },
+  "runtimeCondition": {
+    "text": "Putnami Web canary 0.6 · Bun 1.4.5",
+    "source": "Putnami Web canary 0.6 · Bun 1.4.5",
+    "state": "draft"
+  },
+  "sharedService": {
+    "text": "Les deux utilisent ProjectService.",
+    "source": "Both use ProjectService.",
+    "state": "draft"
+  },
+  "systemKicker": {
+    "text": "03 / un système polyglotte",
+    "source": "03 / a polyglot system",
+    "state": "draft"
+  },
+  "systemLede": {
+    "text": "Quand un service Go renomme un champ, son client généré fait échouer le build de l’appelant TypeScript.",
+    "source": "When a Go service renames a field, its generated client makes the TypeScript caller fail at build time.",
+    "state": "draft"
+  },
+  "systemTitle": {
+    "text": "Ajoutez Go. Gardez le contrat typé.",
+    "source": "Add Go. Keep the contract typed.",
+    "state": "draft"
+  },
+  "typescriptCaller": {
+    "text": "appelant TypeScript",
+    "source": "TypeScript caller",
     "state": "draft"
   }
 }

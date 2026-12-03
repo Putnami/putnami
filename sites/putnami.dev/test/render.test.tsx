@@ -10,7 +10,6 @@ import GoPage from '../src/app/go/page';
 import HomePage from '../src/app/page';
 import TypeScriptPage from '../src/app/typescript/page';
 import { SiteHeader } from '../src/components/site-header';
-import { FIRST_RUN } from '../src/lib/first-run';
 import { Sidebar } from '../src/components/sidebar';
 import { StatusDot } from '../src/components/tool-glyph';
 import type { NavItem } from '../src/lib/docs/navigation';
@@ -170,9 +169,16 @@ describe('router-free shell components', () => {
 describe('designed pages', () => {
   const placeholder = /\[(?:µs|N|M|x\.x|req\/s|±%|MiB|path)\]/;
 
-  it('renders the home with its first run, its doors and no placeholder', () => {
+  it('renders the benchmark-led home, its start path and its doors without a placeholder', () => {
     const html = ssr(<HomePage.component />);
-    for (const command of FIRST_RUN) expect(html).toContain(command.replaceAll('"', '&quot;'));
+    expect(html).toContain('Same React.');
+    expect(html).toContain('A tenth of the CPU.');
+    expect(html).toContain('bun create @putnami my-app');
+    expect(html).toContain('href="#methodology"');
+    expect(html).toContain('href="/docs/frameworks/typescript/getting-started"');
+    expect(html).toContain('<table');
+    expect(html).toContain('ProjectService');
+    expect(html).toContain('Property &#x27;price&#x27; does not exist on type &#x27;Item&#x27;.');
     for (const door of ['/typescript', '/go', '/cli']) expect(html).toContain(`href="${door}"`);
     expect(html).not.toMatch(placeholder);
   });
