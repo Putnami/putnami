@@ -1,0 +1,34 @@
+{
+  "name": "staging.putnami.dev",
+  "version": "0.0.0",
+  "description": "Public canary staging for putnami.dev",
+  "private": true,
+  "main": "src/main.tsx",
+  "dependencies": {
+    "@putnami/analytics": "workspace:*",
+    "@putnami/application": "workspace:*",
+    "@putnami/runtime": "workspace:*",
+    "@putnami/ui": "workspace:*",
+    "@putnami/utils": "workspace:*",
+    "@putnami/web": "workspace:*",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "marked": "catalog:",
+    "putnami.dev": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "shiki": "catalog:"
+  },
+  "devDependencies": {
+    "@putnami/spectest": "workspace:*"
+  },
+  "exports": {
+    ".": "./src/main.tsx",
+    "./static-loader": {
+      "default": ".gen/src/static/.static.gen.ts"
+    },
+    "./serve": {
+      "default": ".gen/src/serve.ts"
+    }
+  }
+}

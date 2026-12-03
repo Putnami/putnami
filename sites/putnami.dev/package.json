@@ -27,12 +27,9 @@
     "content:bump": "bun run scripts/content-bump.ts"
   },
   "exports": {
-    ".": {
-      "default": "src/main.ts"
-    },
-    "./api-loader": {
-      "default": ".gen/src/app/.api-application.gen.ts"
-    },
+    ".": "./src/main.ts",
+    "./api/*": "./src/api/*.ts",
+    "./api-loader": "./.gen/src/api/.api-application.gen.ts",
     "./static-loader": {
       "default": ".gen/src/static/.static.gen.ts"
     },

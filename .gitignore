@@ -41,6 +41,7 @@ sites/telemetry.putnami.dev/telemetry.putnami.dev
 # Dev-serve copy of lock-pinned site-content bundles (content-bundle plugin);
 # the build output lives under .gen/public/docs/.
 /sites/putnami.dev/public/docs/
+/sites/staging.putnami.dev/public/docs/
 
 # Local data
 .data

@@ -307,6 +307,7 @@ func authoredPublicDocsDomain() *arch.Builder {
 	return arch.NewDomain("public-docs", "public-docs").
 		Projects(
 			"/sites/putnami.dev",
+			"/sites/staging.putnami.dev",
 		).
 		Owns(
 			arch.Concept("public-docs.published-documentation-site", archproto.OwnershipModel,
@@ -324,6 +325,12 @@ func authoredPublicDocsDomain() *arch.Builder {
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/ui"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/utils"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/web"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/analytics"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/application"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/runtime"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/ui"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/utils"),
+				arch.Bind("/sites/staging.putnami.dev", "/typescript/framework/web"),
 			),
 			arch.Snapshot("public-docs.go-framework-documentation.v1", 1, arch.From("go-framework", "go-framework.api-documentation.v1"), arch.Carried(archproto.TransportFile, "putnami.documentation-tree.v1", archproto.StatusActive),
 				arch.As("public-docs.go-framework-documentation"),

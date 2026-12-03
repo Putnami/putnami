@@ -17,7 +17,7 @@ describe('docs static paths', () => {
         projectRoot: '/project',
         workspaceRoot: '/workspace',
         materialize: async (options) => {
-          calls.push(`materialize:${options.projectRoot}:${options.workspaceRoot}`);
+          calls.push(`materialize:${options.projectRoot}:${options.workspaceRoot}:${options.lockPath}`);
           return { assets: {}, mounted: [], skipped: [] };
         },
         publishSupport: (options) => {
@@ -36,7 +36,7 @@ describe('docs static paths', () => {
       // build enumerates fewer pages than a warm one and emits a different
       // putnami.http-routes.v1 digest.
       expect(calls).toEqual([
-        'materialize:/project:/workspace',
+        'materialize:/project:/workspace:/workspace/sites/putnami.dev/content.lock.json',
         'publishSupport:/project:/workspace',
         'invalidate',
         'enumerate',

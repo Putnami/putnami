@@ -1,0 +1,11 @@
+{
+  "appName": "staging.putnami.dev",
+  "version": "",
+  "schemaHash": "sha256:9a8c6fa6bd7b6158",
+  "configs": [
+    {
+      "path": "app",
+      "fields": []
+    }
+  ]
+}

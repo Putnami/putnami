@@ -39,6 +39,7 @@
     "go/samples/service-to-service/clients/ts",
     "go/samples/service-to-service/consumer-ts",
     "sites/putnami.dev",
+    "sites/staging.putnami.dev",
     "typescript/bench/dx",
     "typescript/bench/request-cpu",
     "typescript/create",
@@ -77,9 +78,13 @@
     "typescript/templates/proof"
   ],
   "catalog": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@valibot/to-json-schema": "1.8.0",
+    "marked": "^15.0.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "shiki": "^3.21.0",
     "valibot": "1.5.0",
     "zod": "4.6.7"
   }
