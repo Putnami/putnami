@@ -1,9 +1,11 @@
 import { AnalyticsPlugin } from '@putnami/analytics';
 import { application, type Application } from '@putnami/application';
 import { createPutnamiSiteApp } from 'putnami.dev';
-import { getWorkspaceRoot, joinPath } from '@putnami/utils';
+import { getProjectRoot, joinPath } from '@putnami/utils';
 
-const productionSiteRoot = joinPath(getWorkspaceRoot(), 'sites', 'putnami.dev');
+export function resolveProductionContentLockPath(projectRoot: string = getProjectRoot()): string {
+  return joinPath(projectRoot, '..', 'putnami.dev', 'content.lock.json');
+}
 
 export function createStagingApp(port?: number): Application {
   const site = createPutnamiSiteApp({
@@ -22,7 +24,11 @@ export function createStagingApp(port?: number): Application {
       scanPath: 'src/app',
     },
     http: port === undefined ? undefined : { port },
-    contentLockPath: joinPath(productionSiteRoot, 'content.lock.json'),
+    // Generate runs with the staging project as its root, so the adjacent
+    // production lock remains the one canonical content pin. At runtime the
+    // container root is /app and the overlay is disabled; resolving from the
+    // project root is still safe and never requires a packaged workspace.
+    contentLockPath: resolveProductionContentLockPath(),
     responseHeaders: {
       'X-Robots-Tag': 'noindex, nofollow',
     },

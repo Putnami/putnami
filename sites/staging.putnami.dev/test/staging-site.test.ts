@@ -4,7 +4,7 @@ import { type Application, HttpPlugin } from '@putnami/application';
 import { specTest } from '@putnami/spectest';
 import { fileExists, joinPath } from '@putnami/utils';
 import { ReactPlugin } from '@putnami/web';
-import { createStagingApp } from '../src/main';
+import { createStagingApp, resolveProductionContentLockPath } from '../src/main';
 
 const PROJECT_ROOT = joinPath(import.meta.dir, '..');
 const WORKSPACE_ROOT = joinPath(PROJECT_ROOT, '..', '..');
@@ -84,6 +84,21 @@ describe('public canary staging declaration', () => {
         $schema: 'https://putnami.dev/schemas/putnami-infra-overrides.json',
         ignore: { secrets: ['analytics.secret'] },
       });
+    },
+  );
+
+  specTest(
+    'resolves the shared content pin without requiring a deployed workspace',
+    {
+      feature: 'putnami-dev/public-canary-staging',
+      requirement: 'canary-is-isolated-from-production',
+      check: 'staging-content-pin-resolves-from-its-own-project-root',
+    },
+    () => {
+      expect(resolveProductionContentLockPath('/workspace/sites/staging.putnami.dev')).toBe(
+        '/workspace/sites/putnami.dev/content.lock.json',
+      );
+      expect(resolveProductionContentLockPath('/app')).toBe('/putnami.dev/content.lock.json');
     },
   );
 });
