@@ -318,7 +318,7 @@ func authoredPublicDocsDomain() *arch.Builder {
 				arch.As("public-docs.application-runtime"),
 				arch.Status(archproto.StatusActive),
 				arch.Facts("typescript_application_runtime_api"),
-				arch.Justification("putnami.dev is an ordinary Putnami TypeScript application: it boots on the application container, renders its pages through the web runtime, draws them with the shared UI components, and counts its own audience with the analytics plugin in the metrics it already exports, with no database. The site consumes the public framework API the same way a tenant application does, and reaches into no framework internal."),
+				arch.Justification("The production and staging sites are ordinary Putnami TypeScript applications: they boot on the application container, render through the web runtime, and draw pages with the shared UI components. Production counts its own audience with the analytics plugin, with no database; staging imports the shared site components but disables that plugin and collects no audience data. Both workloads consume only the public framework API and reach into no framework internal."),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/analytics"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/application"),
 				arch.Bind("/sites/putnami.dev", "/typescript/framework/runtime"),
