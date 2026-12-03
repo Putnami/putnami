@@ -219,11 +219,13 @@ type ReleaseSetRun struct {
 	// barrier, and not the planner, completes a deploy contract with them.
 	releasedRef     distribution.ReleaseSetRef
 	releasedMembers []distribution.ReleaseSetMember
-	// publishJobKeys maps each selected member's kept publish job key to the
-	// member it must publish. AttachPlan records it so the commit can tell a
+	// publishJobKeys maps each kept publish job key to the selected members it
+	// must publish, sorted. A job publishes one member, except a Config publish
+	// step, which publishes the member of each environment of its project
+	// (sharesPublishRoute). AttachPlan records it so the commit can tell a
 	// publish job the scheduler skipped apart from one that never ran at all,
 	// and name it instead of reporting a bare missing record.
-	publishJobKeys map[string]string
+	publishJobKeys map[string][]string
 	// verification is set by ScopePlanning when the session named a gate
 	// command beside the publish and handed over the selection that command
 	// computed. It records that the plan the coordinator narrows is the
@@ -2678,6 +2680,20 @@ type releaseTaskRoute struct {
 	step      string
 }
 
+// sharesPublishRoute reports a member whose publish step may publish other
+// members of its project too: a Config member. A project publishes one Config
+// member per environment that selects it, all from its one Config publish
+// step, and that step publishes only the members the plan selects. Every other
+// member keeps its own publish route, because a step that publishes what it
+// packaged would publish a member the plan reuses.
+func sharesPublishRoute(key string, route releaseMemberRoute) bool {
+	// KindFor reads the step name before the ecosystem, so an image declared
+	// on the Config step would classify as config; only a put member is one.
+	ecosystem, _, _ := strings.Cut(key, "\x00")
+	return ecosystem == "put" &&
+		releaseset.KindFor(distribution.Ecosystem(ecosystem), route.packageStep, route.publishStep) == distribution.KindConfig
+}
+
 func packageTaskRoute(route releaseMemberRoute) releaseTaskRoute {
 	return releaseTaskRoute{
 		projectID: route.projectID, publisher: route.packagePublisher,
@@ -2756,11 +2772,14 @@ func (run *ReleaseSetRun) AttachPlan(planned []*jobmodel.ScheduledJob) ([]*jobmo
 		}
 		packageRoute := packageTaskRoute(route)
 		publishRoute := publishTaskRoute(route)
-		if previous, duplicate := publishRouteMembers[publishRoute]; duplicate && previous != key {
+		if previous, duplicate := publishRouteMembers[publishRoute]; duplicate && previous != key &&
+			(!sharesPublishRoute(key, route) || !sharesPublishRoute(previous, run.routes[previous])) {
 			return nil, fmt.Errorf("attach release-set plan: members %s and %s share publish route %q/%s~%s and cannot be selected independently",
 				printableReleaseKey(previous), printableReleaseKey(key), route.publisher, route.publishCommand, route.publishStep)
 		}
-		publishRouteMembers[publishRoute] = key
+		if _, duplicate := publishRouteMembers[publishRoute]; !duplicate {
+			publishRouteMembers[publishRoute] = key
+		}
 		allPackageRoutes[packageRoute] = struct{}{}
 		allPublishRoutes[publishRoute] = struct{}{}
 		publishCommands[route.publishCommand] = struct{}{}
@@ -2802,9 +2821,13 @@ func (run *ReleaseSetRun) AttachPlan(planned []*jobmodel.ScheduledJob) ([]*jobmo
 				printableReleaseKey(key), len(jobs), route.publisher, route.publishCommand, route.publishStep, route.projectID)
 		}
 	}
-	run.publishJobKeys = make(map[string]string, len(selectedMembers))
+	run.publishJobKeys = make(map[string][]string, len(selectedMembers))
 	for key := range selectedMembers {
-		run.publishJobKeys[publishJobs[publishTaskRoute(run.routes[key])][0].Key()] = key
+		jobKey := publishJobs[publishTaskRoute(run.routes[key])][0].Key()
+		run.publishJobKeys[jobKey] = append(run.publishJobKeys[jobKey], key)
+	}
+	for jobKey := range run.publishJobKeys {
+		slices.Sort(run.publishJobKeys[jobKey])
 	}
 
 	// dropped is removed unconditionally; candidates is local work the plan did
@@ -3164,7 +3187,7 @@ func (run *ReleaseSetRun) channelConflictError(response *distribution.ReleaseRes
 // and their recorded causes so the session shows why nothing was published.
 func (run *ReleaseSetRun) ensureNoSkippedPublication(results map[string]*jobmodel.JobResult) error {
 	var skipped []string
-	for jobKey, memberKey := range run.publishJobKeys {
+	for jobKey, memberKeys := range run.publishJobKeys {
 		result := results[jobKey]
 		if result == nil || result.Status != "skipped" {
 			continue
@@ -3173,7 +3196,7 @@ func (run *ReleaseSetRun) ensureNoSkippedPublication(results map[string]*jobmode
 		if result.Error != nil && result.Error.Message != "" {
 			cause = result.Error.Message
 		}
-		skipped = append(skipped, fmt.Sprintf("%s for %s (%s)", jobKey, printableReleaseKey(memberKey), cause))
+		skipped = append(skipped, fmt.Sprintf("%s for %s (%s)", jobKey, printableReleaseKeys(memberKeys), cause))
 	}
 	if len(skipped) == 0 {
 		return nil
@@ -3194,12 +3217,12 @@ func (run *ReleaseSetRun) ensureNoReusedPublication(results map[string]*jobmodel
 		return nil
 	}
 	var reused []string
-	for jobKey, memberKey := range run.publishJobKeys {
+	for jobKey, memberKeys := range run.publishJobKeys {
 		result := results[jobKey]
 		if result == nil || !result.ReuseKind().Reused() {
 			continue
 		}
-		reused = append(reused, fmt.Sprintf("%s for %s (%s)", jobKey, printableReleaseKey(memberKey), result.ReuseKind()))
+		reused = append(reused, fmt.Sprintf("%s for %s (%s)", jobKey, printableReleaseKeys(memberKeys), result.ReuseKind()))
 	}
 	if len(reused) == 0 {
 		return nil
@@ -3330,6 +3353,15 @@ func firstPublishedMemberDiagnostic(diagnostics []diag.Diagnostic) string {
 }
 
 func printableReleaseKey(key string) string { return strings.ReplaceAll(key, "\x00", "/") }
+
+// printableReleaseKeys renders the members one publish job publishes.
+func printableReleaseKeys(keys []string) string {
+	printable := make([]string, 0, len(keys))
+	for _, key := range keys {
+		printable = append(printable, printableReleaseKey(key))
+	}
+	return strings.Join(printable, ", ")
+}
 
 func firstReleaseSetDiagnostic(diagnostics []diag.Diagnostic) string {
 	for _, diagnostic := range diagnostics {

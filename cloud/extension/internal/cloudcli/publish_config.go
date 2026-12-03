@@ -21,20 +21,26 @@ func validateConfig(params map[string]any, args []string, workspaceRoot string, 
 	// must never turn a missing schema or namespace into a successful skip.
 	delete(params, "if-present")
 	delete(params, "ifPresent")
-	if stringParam(params, "env", "environment") == "" {
-		params["env"] = configcli.AuthoredConfigEnvironment
-	}
-	prepared, err := configcli.PrepareAuthoredConfig(params, args, workspaceRoot, ioctx)
+	prepared, err := configcli.PrepareAuthoredConfigs(params, args, workspaceRoot, ioctx)
 	if err != nil {
 		return err
 	}
-	if prepared == nil {
+	if len(prepared) == 0 {
 		return newError("native Config validation produced no authored member", ExitUsage)
 	}
+	members := make([]map[string]any, 0, len(prepared))
+	described := make([]string, 0, len(prepared))
+	for _, member := range prepared {
+		members = append(members, map[string]any{
+			"environment": member.Environment, "coordinate": member.Coordinate, "values": member.ValuesPaths,
+		})
+		described = append(described, fmt.Sprintf("%s@%s for %s", member.Coordinate, member.Version, member.Environment))
+	}
+	first := prepared[0]
 	configcli.WritePublishResult(map[string]any{
-		"status": "validated", "coordinate": prepared.Coordinate, "version": prepared.Version,
-		"schema": prepared.SchemaPath, "values": prepared.ValuesPaths,
-	}, params, ioctx, fmt.Sprintf("Validated authored Config %s@%s for prod.", prepared.Coordinate, prepared.Version), nil)
+		"status": "validated", "coordinate": first.Coordinate, "version": first.Version,
+		"schema": first.SchemaPath, "values": first.ValuesPaths, "members": members,
+	}, params, ioctx, "Validated authored Config "+strings.Join(described, ", ")+".", nil)
 	return nil
 }
 
@@ -55,8 +61,12 @@ func validateConfigProject(params map[string]any, args []string, workspaceRoot s
 		configcli.WritePublishResult(map[string]any{"status": "skipped", "reason": "no declared Config namespace"}, params, ioctx, "No declared Config namespace — skipping authored Config validation.", nil)
 		return nil
 	}
-	// Ordinary validation checks the same production member as native packaging.
-	// A declared member must have a schema; missing artifacts are never a skip.
+	// The cached check validates the prod member, which reads no
+	// putnami.ci.json: its key names that member's exact files and leaves out
+	// the local overrides, which a glob over every environment's files would
+	// select. The package step builds, and so checks, every environment's
+	// member; `putnami cloud config validate --env <env>` checks one. A
+	// declared member must have a schema; missing artifacts are never a skip.
 	params["env"] = configcli.AuthoredConfigEnvironment
 	params["namespace"] = namespace
 	return validateConfig(params, nil, workspaceRoot, ioctx)
@@ -86,18 +96,31 @@ func refuseConfigCheckOverrides(params map[string]any, project string) error {
 }
 
 func packageConfigMember(params map[string]any, args []string, workspaceRoot string, ioctx IO) error {
+	// The step packages the member of each environment that selects the
+	// project; the command's --env, which defaults to prod, does not narrow it.
+	withoutEnvironment(params)
 	prepared, err := configcli.PackageAuthoredConfig(params, args, workspaceRoot, ioctx)
 	if err != nil {
 		return err
 	}
-	if prepared == nil {
+	if len(prepared) == 0 {
 		configcli.WritePublishResult(map[string]any{"status": "skipped", "reason": "no config schema or declared namespace"}, params, ioctx, "No config schema or declared Config namespace — skipping Config member package.", nil)
 		return nil
 	}
+	members := make([]map[string]any, 0, len(prepared))
+	described := make([]string, 0, len(prepared))
+	for _, member := range prepared {
+		members = append(members, map[string]any{
+			"environment": member.Environment, "coordinate": member.Coordinate,
+			"artifact_digest": member.Member.Descriptor.ContentDigest,
+		})
+		described = append(described, member.Coordinate+"@"+member.Version)
+	}
+	first := prepared[0]
 	configcli.WritePublishResult(map[string]any{
-		"status": "packaged", "coordinate": prepared.Coordinate, "version": prepared.Version,
-		"artifact_digest": prepared.Member.Descriptor.ContentDigest,
-	}, params, ioctx, fmt.Sprintf("Packaged Config member %s@%s.", prepared.Coordinate, prepared.Version), nil)
+		"status": "packaged", "coordinate": first.Coordinate, "version": first.Version,
+		"artifact_digest": first.Member.Descriptor.ContentDigest, "members": members,
+	}, params, ioctx, "Packaged Config member "+strings.Join(described, ", ")+".", nil)
 	return nil
 }
 
@@ -109,55 +132,115 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 		}
 		return configcli.PublishConfig(params, args, workspaceRoot, env, ioctx)
 	}
-	prepared, err := configcli.PrepareAuthoredConfig(params, args, workspaceRoot, ioctx)
+	// Like the package step, the managed publish step publishes the member of
+	// each environment; the command's --env defaults to prod.
+	withoutEnvironment(params)
+	prepared, err := configcli.PrepareAuthoredConfigs(params, args, workspaceRoot, ioctx)
 	if err != nil {
 		return err
 	}
-	if prepared == nil {
+	if len(prepared) == 0 {
 		configcli.WritePublishResult(map[string]any{"status": "skipped", "reason": "no config schema or declared namespace"}, params, ioctx, "No config schema or declared Config namespace — skipping Config member publish.", nil)
 		return nil
 	}
-	selected, err := configMemberSelection(params, prepared)
+	// The project's one Config step publishes the member of each environment
+	// that selects it, when the plan selects that member; a member the plan
+	// keeps unchanged or reuses is not published again.
+	plan, err := parseConfigMemberPlan(params)
 	if err != nil {
 		return newError(err.Error(), ExitUsage)
 	}
-	if err := configcli.VerifyPackagedAuthoredConfig(ioctx.Context, prepared); err != nil {
-		return err
+	var members []*configcli.PreparedAuthoredConfig
+	var selections []releaseset.PlannedMember
+	for _, member := range prepared {
+		selected, publishes, err := selectedConfigMember(plan, member)
+		if err != nil {
+			return newError(err.Error(), ExitUsage)
+		}
+		if !publishes {
+			continue
+		}
+		if err := configcli.VerifyPackagedAuthoredConfig(ioctx.Context, member); err != nil {
+			return err
+		}
+		members = append(members, member)
+		selections = append(selections, selected)
 	}
-	if truthy(param(params, "dry-run", "dryRun")) {
-		configcli.WritePublishResult(map[string]any{
-			"status": "dry-run", "coordinate": prepared.Coordinate, "version": prepared.Version,
-			"artifact_digest": prepared.Member.Descriptor.ContentDigest,
-			"source_revision": selected.SourceRevision, "selection_fingerprint": selected.SelectionFingerprint,
-		}, params, ioctx, fmt.Sprintf("Dry run: Config member %s@%s is ready for publication.", prepared.Coordinate, prepared.Version), nil)
+	if len(members) == 0 {
+		configcli.WritePublishResult(map[string]any{"status": "skipped", "reason": "the release-set plan selects no Config member"}, params, ioctx, "The release-set plan selects no Config member of this project — nothing to publish.", nil)
 		return nil
 	}
-	publication := distributioncli.ConfigMemberPublication{
-		Namespace: prepared.Namespace, Package: prepared.Package, Version: prepared.Version, Payload: prepared.Member.Bytes,
+	if truthy(param(params, "dry-run", "dryRun")) {
+		report := make([]map[string]any, 0, len(members))
+		for index, member := range members {
+			report = append(report, map[string]any{
+				"environment": member.Environment, "coordinate": member.Coordinate, "version": member.Version,
+				"artifact_digest": member.Member.Descriptor.ContentDigest,
+				"source_revision": selections[index].SourceRevision, "selection_fingerprint": selections[index].SelectionFingerprint,
+			})
+		}
+		first := report[0]
+		message := fmt.Sprintf("Dry run: Config member %s@%s is ready for publication.", members[0].Coordinate, members[0].Version)
+		if len(members) > 1 {
+			described := make([]string, 0, len(members))
+			for _, member := range members {
+				described = append(described, member.Coordinate+"@"+member.Version)
+			}
+			message = "Dry run: Config members " + strings.Join(described, ", ") + " are ready for publication."
+		}
+		configcli.WritePublishResult(map[string]any{
+			"status": "dry-run", "coordinate": first["coordinate"], "version": first["version"],
+			"artifact_digest": first["artifact_digest"], "source_revision": first["source_revision"],
+			"selection_fingerprint": first["selection_fingerprint"], "members": report,
+		}, params, ioctx, message, nil)
+		return nil
+	}
+	publications := make([]distributioncli.ConfigMemberPublication, 0, len(members))
+	for _, member := range members {
+		publications = append(publications, distributioncli.ConfigMemberPublication{
+			Namespace: member.Namespace, Package: member.Package, Version: member.Version, Payload: member.Member.Bytes,
+		})
 	}
 	if outbox != "" {
-		// publication-v1: pack the member and emit no published member; the
-		// credential provider uploads it, and the engine reports the member.
-		packed, err := distributioncli.PackConfigMember(outbox, selected.ProjectID, publication)
+		// publication-v1: pack every member and emit no published member; the
+		// credential provider uploads them, and the engine reports them.
+		packed, err := distributioncli.PackConfigMembers(outbox, selections[0].ProjectID, publications)
 		if err != nil {
 			return err
 		}
-		if !sameConfigMember(packed, prepared) {
-			return newError("Distribution packed a different Config member identity", ExitAPI)
+		described := make([]string, 0, len(packed))
+		for index, result := range packed {
+			if !sameConfigMember(result, members[index]) {
+				return newError("Distribution packed a different Config member identity", ExitAPI)
+			}
+			described = append(described, result.Coordinate+"@"+result.Version)
 		}
 		configcli.WritePublishResult(map[string]any{
-			"status": "packed", "coordinate": packed.Coordinate, "version": packed.Version, "artifact_digest": packed.ArtifactDigest,
-		}, params, ioctx, fmt.Sprintf("Packed Config member %s@%s into the publication outbox.", packed.Coordinate, packed.Version), nil)
+			"status": "packed", "coordinate": packed[0].Coordinate, "version": packed[0].Version, "artifact_digest": packed[0].ArtifactDigest,
+			"count": len(packed),
+		}, params, ioctx, "Packed Config member "+strings.Join(described, ", ")+" into the publication outbox.", nil)
 		return nil
 	}
-	published, err := distributioncli.PublishConfigMember(params, workspaceRoot, env, ioctx, publication)
-	if err != nil {
-		return err
+	for index, publication := range publications {
+		published, err := distributioncli.PublishConfigMember(params, workspaceRoot, env, ioctx, publication)
+		if err != nil {
+			return err
+		}
+		if !sameConfigMember(published, members[index]) {
+			return newError("Distribution confirmed a different Config member identity", ExitAPI)
+		}
+		if err := emitConfigPublishedMember(ioctx, published); err != nil {
+			return err
+		}
 	}
-	if !sameConfigMember(published, prepared) {
-		return newError("Distribution confirmed a different Config member identity", ExitAPI)
-	}
-	return emitConfigPublishedMember(ioctx, published)
+	return nil
+}
+
+// withoutEnvironment drops an --env parameter, so the Config steps prepare
+// the member of each environment that selects the project.
+func withoutEnvironment(params map[string]any) {
+	delete(params, "env")
+	delete(params, "environment")
 }
 
 // sameConfigMember reports that Distribution published, or packed, exactly
@@ -168,18 +251,35 @@ func sameConfigMember(result *distributioncli.ConfigMemberPublicationResult, pre
 }
 
 func configMemberSelection(params map[string]any, prepared *configcli.PreparedAuthoredConfig) (releaseset.PlannedMember, error) {
+	plan, err := parseConfigMemberPlan(params)
+	if err != nil {
+		return releaseset.PlannedMember{}, err
+	}
+	selected, publishes, err := selectedConfigMember(plan, prepared)
+	if err != nil {
+		return releaseset.PlannedMember{}, err
+	}
+	if !publishes {
+		return releaseset.PlannedMember{}, fmt.Errorf("release-set plan does not select Config member %s for project %s", prepared.Coordinate, prepared.ProjectID)
+	}
+	return selected, nil
+}
+
+// parseConfigMemberPlan reads the strict release-set plan of the job, and refuses a
+// --channel the plan does not advance.
+func parseConfigMemberPlan(params map[string]any) (*releaseset.Plan, error) {
 	raw, err := json.Marshal(params[releaseset.ContextParamName])
 	if err != nil {
-		return releaseset.PlannedMember{}, fmt.Errorf("encode %s: %w", releaseset.ContextParamName, err)
+		return nil, fmt.Errorf("encode %s: %w", releaseset.ContextParamName, err)
 	}
 	plan, err := releaseset.ParseParams(jobproto.Params{releaseset.ContextParamName: raw})
 	if err != nil {
-		return releaseset.PlannedMember{}, err
+		return nil, err
 	}
 	if channel, present := params["channel"]; present {
 		requested, ok := channel.(string)
 		if !ok {
-			return releaseset.PlannedMember{}, fmt.Errorf("config --channel must match the strict release-set plan")
+			return nil, fmt.Errorf("config --channel must match the strict release-set plan")
 		}
 		matched := false
 		for _, part := range strings.Split(requested, ",") {
@@ -188,35 +288,46 @@ func configMemberSelection(params map[string]any, prepared *configcli.PreparedAu
 				continue
 			}
 			if !slices.Contains(plan.Channels, name) {
-				return releaseset.PlannedMember{}, fmt.Errorf("config --channel must match the strict release-set plan")
+				return nil, fmt.Errorf("config --channel must match the strict release-set plan")
 			}
 			matched = true
 		}
 		if !matched {
-			return releaseset.PlannedMember{}, fmt.Errorf("config --channel must match the strict release-set plan")
+			return nil, fmt.Errorf("config --channel must match the strict release-set plan")
 		}
 	}
+	return plan, nil
+}
+
+// selectedConfigMember finds the prepared member in the plan. It reports false
+// for a member the plan carries without selecting it, unchanged or reused from
+// a channel head, which is not published again, and refuses a member the plan
+// does not carry.
+func selectedConfigMember(plan *releaseset.Plan, prepared *configcli.PreparedAuthoredConfig) (releaseset.PlannedMember, bool, error) {
 	var selected *releaseset.PlannedMember
 	for _, member := range plan.SelectedMembers() {
 		if member.Ecosystem != distributionproto.Ecosystem("put") || member.Coordinate != prepared.Coordinate {
 			continue
 		}
 		if member.ProjectID != prepared.ProjectID {
-			return releaseset.PlannedMember{}, fmt.Errorf("selected Config member belongs to a different project")
+			return releaseset.PlannedMember{}, false, fmt.Errorf("selected Config member belongs to a different project")
 		}
 		if selected != nil {
-			return releaseset.PlannedMember{}, fmt.Errorf("release-set plan selects the Config member more than once")
+			return releaseset.PlannedMember{}, false, fmt.Errorf("release-set plan selects the Config member more than once")
 		}
 		copy := member
 		selected = &copy
 	}
 	if selected == nil {
-		return releaseset.PlannedMember{}, fmt.Errorf("release-set plan does not select Config member %s for project %s", prepared.Coordinate, prepared.ProjectID)
+		if member, known := plan.Member(distributionproto.Ecosystem("put"), prepared.Coordinate); known && member.ProjectID == prepared.ProjectID {
+			return releaseset.PlannedMember{}, false, nil
+		}
+		return releaseset.PlannedMember{}, false, fmt.Errorf("release-set plan does not select Config member %s for project %s", prepared.Coordinate, prepared.ProjectID)
 	}
 	if err := selectedSourceMismatch(*selected, prepared); err != nil {
-		return releaseset.PlannedMember{}, err
+		return releaseset.PlannedMember{}, false, err
 	}
-	return *selected, nil
+	return *selected, true, nil
 }
 
 // selectedSourceMismatch refuses a prepared member whose version or source

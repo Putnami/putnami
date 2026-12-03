@@ -1589,6 +1589,43 @@
           }
         }
       ]
+    },
+    {
+      "id": "cloud/config-member-per-environment",
+      "type": "feature",
+      "name": "A native Config member per environment",
+      "outcome": "One artifact runs in several environments, and each environment that selects the project reads its own native Config member, built from conf/env.<env>.yaml and conf/.env.<env>.yaml over the shared conf/env.yaml",
+      "owner": "cloud",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "each-selecting-environment-has-a-member",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-probe-declares-a-member-per-selecting-environment"
+            ]
+          }
+        },
+        {
+          "id": "each-member-reads-its-environment-values",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-package-step-writes-a-member-per-environment",
+              "the-publish-step-publishes-each-selected-member"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

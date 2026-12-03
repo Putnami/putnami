@@ -410,7 +410,10 @@ func configMemberPackageFixture(t *testing.T) (string, *configcli.PreparedAuthor
 	if err != nil {
 		t.Fatal(err)
 	}
-	return root, prepared
+	if len(prepared) != 1 {
+		t.Fatalf("packaged %d members for an explicit --env prod, want one", len(prepared))
+	}
+	return root, prepared[0]
 }
 
 func configMemberSourceFixture(t *testing.T) string {

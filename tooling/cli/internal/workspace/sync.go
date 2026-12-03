@@ -451,7 +451,7 @@ func synchronize(req SyncRequest) (*SyncOutcome, error) {
 			Extension:      binding.Scope.Extension,
 			Digest:         wsproto.ProbeResultDigest(result),
 			Result:         result,
-			Inputs:         providerInputs(root, candidates, binding.Scope.Inputs),
+			Inputs:         withWatchedInputs(root, providerInputs(root, candidates, binding.Scope.Inputs), result.WatchedFiles),
 			Implementation: binding.Implementation,
 			InstallInputs:  slices.Clone(binding.Scope.InstallInputs),
 			Language:       binding.Scope.Language,
@@ -596,13 +596,30 @@ func planProbe(root string, existing *Snapshot, bindings []ProviderBinding, full
 	}
 	plan.changed = validity.Changed
 	plan.reason = validity.Reason
+	if len(validity.Changed) == 0 {
+		// Invalid with no changed input is an index this CLI does not read:
+		// another format version. Its answers are not this version's, so
+		// every provider is asked once.
+		return markAll(validity.Reason)
+	}
 
+	coreInputs := coreRecordedInputs(existing)
 	for _, changed := range validity.Changed {
 		claimed := false
 		for _, binding := range bindings {
 			if binding.Scope.MatchesInput(changed) {
 				plan.stale[binding.Scope.Extension] = true
 				claimed = true
+			}
+			// A file a provider's answer watches asks that provider again.
+			// It claims the change only when core does not record the file
+			// itself: putnami.workspace.json or a scope putnami.json decides
+			// membership, so its change must still ask every provider.
+			if recordsWatchedInput(existing, binding.Scope.Extension, changed) {
+				plan.stale[binding.Scope.Extension] = true
+				if !coreInputs[changed] {
+					claimed = true
+				}
 			}
 		}
 		if !claimed {
@@ -665,6 +682,61 @@ func orphanedProviders(existing *Snapshot, bindings []ProviderBinding) []Snapsho
 // providers happened to resolve this run rather than on what they answered.
 func sortResultsByExtension(results []wsproto.ProbeResult) {
 	sort.SliceStable(results, func(i, j int) bool { return results[i].Extension < results[j].Extension })
+}
+
+// withWatchedInputs adds the files a provider's answer names in its
+// result-level WatchedFiles to the inputs the snapshot validates for it. Such a
+// file changes the provider's own answer independently of any project (a
+// workspace document that decides what the provider declares), so a change to
+// it must ask that provider again, even when no adapter input pattern names
+// it. The inputs stay sorted and name each path once.
+func withWatchedInputs(root string, inputs []SnapshotInput, watched []string) []SnapshotInput {
+	if len(watched) == 0 {
+		return inputs
+	}
+	recorded := make(map[string]bool, len(inputs)+len(watched))
+	for _, input := range inputs {
+		recorded[input.Path] = true
+	}
+	for _, rel := range watched {
+		input := digestInput(root, rel)
+		if recorded[input.Path] {
+			continue
+		}
+		recorded[input.Path] = true
+		inputs = append(inputs, input)
+	}
+	sort.SliceStable(inputs, func(i, j int) bool { return inputs[i].Path < inputs[j].Path })
+	return inputs
+}
+
+// coreRecordedInputs is the set of paths core itself records in the snapshot:
+// the workspace's inputs and every project's.
+func coreRecordedInputs(snapshot *Snapshot) map[string]bool {
+	paths := map[string]bool{}
+	if snapshot == nil {
+		return paths
+	}
+	for _, input := range snapshot.Inputs {
+		paths[input.Path] = true
+	}
+	for _, project := range snapshot.Projects {
+		for _, input := range project.Inputs {
+			paths[input.Path] = true
+		}
+	}
+	return paths
+}
+
+// recordsWatchedInput reports whether the snapshot recorded rel among the
+// inputs of the provider's last answer that its result-level WatchedFiles
+// named. A change to such a file is that provider's alone.
+func recordsWatchedInput(snapshot *Snapshot, extension, rel string) bool {
+	recorded, ok := recordedProvider(snapshot, extension)
+	if !ok {
+		return false
+	}
+	return slices.Contains(recorded.Result.WatchedFiles, rel)
 }
 
 // recordedProvider returns the snapshot's record for one extension.

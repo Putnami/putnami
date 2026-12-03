@@ -15,6 +15,8 @@ import (
 	configcli "go.putnami.dev/cloud/extension/internal/configcli"
 	datacli "go.putnami.dev/cloud/extension/internal/datacli"
 	distributioncli "go.putnami.dev/cloud/extension/internal/distributioncli"
+	ciproto "go.putnami.dev/protocol/ci"
+	diag "go.putnami.dev/protocol/diagnostic"
 	distributionproto "go.putnami.dev/protocol/distribution"
 	bundlepkg "go.putnami.dev/protocol/migration/bundle"
 	workspaceproto "go.putnami.dev/protocol/workspace"
@@ -87,6 +89,13 @@ func probeCloudWorkspace(root string, request workspaceproto.ProbeRequest) (work
 		Version:   workspaceproto.ProbeProtocolVersion,
 		Extension: cloudRuntimeIdentity,
 	}
+	// The environments of putnami.ci.json decide which Config members a
+	// project declares, so the document changes this answer, whether it is
+	// edited, created or deleted; a member's own bytes read only its
+	// project's files.
+	result.WatchedFiles = []string{ciproto.Filename}
+	// One read of the workspace's aliases and groups serves every project.
+	targets := configcli.NewWorkspaceTargets(root)
 	paths := append([]string(nil), request.Paths...)
 	sort.Strings(paths)
 	for _, rawPath := range paths {
@@ -200,6 +209,32 @@ func probeCloudWorkspace(root string, request workspaceproto.ProbeRequest) (work
 					PackagePublisher: cloudConfigPackageOwner, PackageStep: cloudConfigPackageStep, PublishStep: cloudConfigPublishStep,
 				})
 				watchedFiles = append(watchedFiles, configFiles...)
+				// Each other environment of putnami.ci.json that selects the
+				// project reads its own member, from the same Config steps.
+				configPath := projectPath
+				if configPath == workspaceproto.ProbeRootPath {
+					configPath = ""
+				}
+				environments, notes := configcli.ConfigEnvironmentsWith(root, configcli.ConfigProject{
+					Path: configPath, Name: project.Name, Tags: project.Tags,
+				}, targets)
+				for _, note := range notes {
+					result.Diagnostics = append(result.Diagnostics, diag.Warningf("cloud.config_environment", projectFile, "%s", note))
+				}
+				// putnami.ci.json decides this project's members, so a change
+				// to it is a change of this project for --impacted.
+				watchedFiles = append(watchedFiles, ciproto.Filename)
+				for _, environment := range environments[1:] {
+					coordinate, err := configcli.AuthoredConfigEnvironmentCoordinate(namespace, project.Name, environment)
+					if err != nil {
+						return workspaceproto.ProbeResult{}, fmt.Errorf("read %s Config coordinate for %s: %w", projectFile, environment, err)
+					}
+					declarations = append(declarations, releaseset.MemberDeclaration{
+						Ecosystem: cloudConfigEcosystem, Coordinate: coordinate,
+						PackagePublisher: cloudConfigPackageOwner, PackageStep: cloudConfigPackageStep, PublishStep: cloudConfigPublishStep,
+					})
+					watchedFiles = append(watchedFiles, existingEnvironmentConfigFiles(root, projectPath, environment)...)
+				}
 				// The deployment member shares the Config namespace and reads
 				// only putnami.json, which every announced project watches.
 				deployment, deploys, err := project.deploymentDeclaration(namespace)
@@ -255,6 +290,7 @@ func probeCloudWorkspace(root string, request workspaceproto.ProbeRequest) (work
 
 type cloudProjectProbe struct {
 	Name       string                    `json:"name"`
+	Tags       []string                  `json:"tags"`
 	Type       string                    `json:"type"`
 	Publish    []string                  `json:"publish"`
 	Extensions []string                  `json:"extensions"`
@@ -311,6 +347,22 @@ func existingConfigMemberFiles(root, projectPath string) []string {
 		"schema/config-authored-fields.json",
 		"conf/env.yaml", "conf/.env.yaml", "conf/env.prod.yaml", "conf/.env.prod.yaml",
 		".gen/conf/env.prod.yaml", ".gen/conf/.env.prod.yaml", ".gen/version.json",
+	} {
+		candidate := workspaceFile(projectPath, relative)
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(candidate))); err == nil {
+			files = append(files, candidate)
+		}
+	}
+	return files
+}
+
+// existingEnvironmentConfigFiles lists the values files of one environment
+// other than prod that the project holds.
+func existingEnvironmentConfigFiles(root, projectPath, environment string) []string {
+	var files []string
+	for _, relative := range []string{
+		"conf/env." + environment + ".yaml", "conf/.env." + environment + ".yaml",
+		".gen/conf/env." + environment + ".yaml", ".gen/conf/.env." + environment + ".yaml",
 	} {
 		candidate := workspaceFile(projectPath, relative)
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(candidate))); err == nil {

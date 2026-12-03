@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,8 +21,10 @@ import (
 )
 
 const (
-	// AuthoredConfigEnvironment is the first qualified native Config member
-	// environment. Other environments remain on the compatibility publisher.
+	// AuthoredConfigEnvironment is the environment every project with a Config
+	// namespace publishes a native Config member for. Each other environment
+	// of putnami.ci.json that selects the project publishes its own
+	// (ConfigEnvironments).
 	AuthoredConfigEnvironment = "prod"
 	configMemberDirectory     = "config-member"
 	configMemberFilename      = "member.json"
@@ -108,6 +111,8 @@ type PreparedAuthoredConfig struct {
 	ValuesPaths        []string
 	Member             authoredmember.AuthoredMember
 	PackagedMemberPath string
+	// Environment is the environment the member configures.
+	Environment string
 }
 
 // AuthoredConfigCoordinate derives the one native Put coordinate owned by a
@@ -153,8 +158,18 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 		clicore.StringValue(link["environment"]),
 		PublishDefaultEnvironment,
 	)
+	// The prod member never reads putnami.ci.json: every project with a
+	// Config namespace has one. Another environment's member exists only when
+	// that environment selects the project (ConfigEnvironments).
 	if environment != AuthoredConfigEnvironment {
-		return nil, clicore.NewError("native Config member publication currently supports env=prod only", clicore.ExitUsage)
+		configProject, err := configProjectAt(workspaceRoot, project)
+		if err != nil {
+			return nil, err
+		}
+		environments, _ := ConfigEnvironments(workspaceRoot, configProject)
+		if !slices.Contains(environments, environment) {
+			return nil, clicore.NewError(fmt.Sprintf("native Config member publication supports the environments that select %s: %s, not %s", project, strings.Join(environments, ", "), environment), clicore.ExitUsage)
+		}
 	}
 	workspaceID := clicore.StringValue(link["workspace_id"])
 	// An explicit --namespace wins; otherwise the project's own manifest
@@ -175,7 +190,7 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 		}
 		namespace = declared
 	}
-	coordinate, err := AuthoredConfigCoordinate(namespace, project)
+	coordinate, err := AuthoredConfigEnvironmentCoordinate(namespace, project, environment)
 	if err != nil {
 		return nil, clicore.NewError(err.Error(), clicore.ExitUsage)
 	}
@@ -210,7 +225,7 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 	if len(placeholders) != 0 || len(missing) != 0 {
 		problems := append([]string(nil), placeholders...)
 		problems = append(problems, missing...)
-		return nil, clicore.NewError("native Config member is missing committed production values: "+strings.Join(problems, ", "), clicore.ExitUsage)
+		return nil, clicore.NewError(fmt.Sprintf("native Config member for %s is missing committed values: %s", environment, strings.Join(problems, ", ")), clicore.ExitUsage)
 	}
 
 	schema, references, err := normalizeAuthoredSchema(blocks, writes)
@@ -259,19 +274,74 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 		ProjectPath: projectPath, ProjectID: projectPath,
 		Namespace: namespace, Package: packageName, Coordinate: coordinate,
 		Version: version, SchemaPath: schemaPath, ValuesPaths: append([]string(nil), valuesPaths...),
-		Member: member, PackagedMemberPath: AuthoredConfigMemberPath(workspaceRoot, project),
+		Member: member, PackagedMemberPath: AuthoredConfigEnvironmentMemberPath(workspaceRoot, project, environment),
+		Environment: environment,
 	}, nil
 }
 
-// PackageAuthoredConfig writes the exact canonical bytes consumed later by the
-// managed publish step. The atomic rename prevents a partial package artifact.
-func PackageAuthoredConfig(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) (*PreparedAuthoredConfig, error) {
-	prepared, err := PrepareAuthoredConfig(params, args, workspaceRoot, ioctx)
+// PrepareAuthoredConfigs prepares the member of each environment the project
+// publishes one for (ConfigEnvironments), prod first. An explicit --env
+// prepares that environment's member alone. It returns nil only when the
+// project has no member and --if-present is set.
+func PrepareAuthoredConfigs(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) ([]*PreparedAuthoredConfig, error) {
+	if clicore.StringParam(params, "env", "environment") != "" {
+		prepared, err := PrepareAuthoredConfig(params, args, workspaceRoot, ioctx)
+		if err != nil || prepared == nil {
+			return nil, err
+		}
+		return []*PreparedAuthoredConfig{prepared}, nil
+	}
+	first := clonedParams(params)
+	first["env"] = AuthoredConfigEnvironment
+	prod, err := PrepareAuthoredConfig(first, args, workspaceRoot, ioctx)
+	if err != nil || prod == nil {
+		return nil, err
+	}
+	project, err := clicore.ResolveApp(first, workspaceRoot)
+	if err != nil {
+		return nil, err
+	}
+	configProject, err := configProjectAt(workspaceRoot, project)
+	if err != nil {
+		// Without a readable putnami.json the workspace probe announces no
+		// project, so it declares no other environment's member either.
+		return []*PreparedAuthoredConfig{prod}, nil
+	}
+	// The same set the workspace probe declares, with the same leniency.
+	environments, _ := ConfigEnvironments(workspaceRoot, configProject)
+	prepared := []*PreparedAuthoredConfig{prod}
+	for _, environment := range environments[1:] {
+		each := clonedParams(params)
+		each["env"] = environment
+		member, err := PrepareAuthoredConfig(each, args, workspaceRoot, ioctx)
+		if err != nil {
+			return nil, err
+		}
+		prepared = append(prepared, member)
+	}
+	return prepared, nil
+}
+
+func clonedParams(params map[string]any) map[string]any {
+	cloned := make(map[string]any, len(params)+1)
+	for key, value := range params {
+		cloned[key] = value
+	}
+	return cloned
+}
+
+// PackageAuthoredConfig writes the exact canonical bytes of each
+// environment's member, consumed later by the managed publish step. The
+// atomic rename prevents a partial package artifact.
+func PackageAuthoredConfig(params map[string]any, args []string, workspaceRoot string, ioctx clicore.IO) ([]*PreparedAuthoredConfig, error) {
+	prepared, err := PrepareAuthoredConfigs(params, args, workspaceRoot, ioctx)
 	if err != nil || prepared == nil {
 		return prepared, err
 	}
-	if err := clicore.WriteFileAtomic(prepared.PackagedMemberPath, prepared.Member.Bytes, 0o644); err != nil {
-		return nil, clicore.NewError("write native Config member: "+err.Error(), clicore.ExitAPI)
+	for _, member := range prepared {
+		if err := clicore.WriteFileAtomic(member.PackagedMemberPath, member.Member.Bytes, 0o644); err != nil {
+			return nil, clicore.NewError("write native Config member: "+err.Error(), clicore.ExitAPI)
+		}
 	}
 	return prepared, nil
 }
@@ -303,9 +373,20 @@ func VerifyPackagedAuthoredConfig(ctx context.Context, prepared *PreparedAuthore
 	return nil
 }
 
-// AuthoredConfigMemberPath is the deterministic package artifact location.
+// AuthoredConfigMemberPath is the deterministic package artifact location of
+// the prod member.
 func AuthoredConfigMemberPath(workspaceRoot, project string) string {
 	return filepath.Join(workspaceRoot, ".putnami", "out", filepath.FromSlash(strings.TrimPrefix(project, "/")), configMemberDirectory, configMemberFilename)
+}
+
+// AuthoredConfigEnvironmentMemberPath is the package artifact location of one
+// environment's member: the prod member keeps AuthoredConfigMemberPath, and
+// another environment's lives under config-member/<env>/.
+func AuthoredConfigEnvironmentMemberPath(workspaceRoot, project, environment string) string {
+	if environment == AuthoredConfigEnvironment {
+		return AuthoredConfigMemberPath(workspaceRoot, project)
+	}
+	return filepath.Join(workspaceRoot, ".putnami", "out", filepath.FromSlash(strings.TrimPrefix(project, "/")), configMemberDirectory, environment, configMemberFilename)
 }
 
 func normalizeAuthoredSchema(blocks []schemaBlock, writes []blockWrite) (authoredmember.NormalizedSchema, []authoredmember.SecretReference, error) {

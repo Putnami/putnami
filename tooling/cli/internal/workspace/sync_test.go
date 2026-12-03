@@ -227,6 +227,98 @@ func TestSynchronize_ChangedInputProbesOnlyItsOwner(t *testing.T) {
 	}
 }
 
+// A file a provider's answer names in its result-level WatchedFiles changes
+// that answer: the snapshot records it as one of that provider's inputs, so
+// creating, editing or deleting it asks that provider again, and only it.
+func TestSynchronize_ResultWatchedFileReprobesItsProvider(t *testing.T) {
+	ws := syncFixture(t)
+	cloud := &countingProvider{name: "@putnami/cloud", answer: func(wsproto.ProbeRequest) wsproto.ProbeResult {
+		return wsproto.ProbeResult{Version: wsproto.ProbeProtocolVersion, Extension: "@putnami/cloud", WatchedFiles: []string{"putnami.ci.json"}}
+	}}
+	golang := &countingProvider{name: "go.putnami.dev/go"}
+	bindings := []ProviderBinding{
+		{Scope: scopeFor(t, cloud.name, []string{"package.json"}, []string{"package.json"}), Provider: cloud},
+		{Scope: scopeFor(t, golang.name, []string{"go.mod"}, []string{"go.mod"}), Provider: golang},
+	}
+	syncOnce(t, ws, bindings)
+	if outcome := syncOnce(t, ws, bindings); len(outcome.Probed) != 0 {
+		t.Fatalf("an unchanged workspace probed %v", outcome.Probed)
+	}
+	for _, change := range []func(){
+		func() { writeFileAt(t, filepath.Join(ws.Root, "putnami.ci.json"), `{"version":3}`) },
+		func() { writeFileAt(t, filepath.Join(ws.Root, "putnami.ci.json"), `{"version":3,"envs":{}}`) },
+		func() {
+			if err := os.Remove(filepath.Join(ws.Root, "putnami.ci.json")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		change()
+		outcome := syncOnce(t, ws, bindings)
+		if !slices.Equal(outcome.Probed, []string{cloud.name}) {
+			t.Fatalf("after a putnami.ci.json change, probed = %v, want only %s", outcome.Probed, cloud.name)
+		}
+	}
+	if cloud.calls != 4 || golang.calls != 1 {
+		t.Fatalf("probe counts = cloud:%d go:%d, want 4 and 1", cloud.calls, golang.calls)
+	}
+}
+
+// A v4 index never recorded a provider's watched files, so it is re-probed
+// once; from then on, editing the watched file asks that provider again.
+func TestSynchronize_AV4IndexIsReprobedForItsWatchedFiles(t *testing.T) {
+	ws := syncFixture(t)
+	writeFileAt(t, filepath.Join(ws.Root, "putnami.ci.json"), `{"version":3}`)
+	cloud := &countingProvider{name: "@putnami/cloud", answer: func(wsproto.ProbeRequest) wsproto.ProbeResult {
+		return wsproto.ProbeResult{Version: wsproto.ProbeProtocolVersion, Extension: "@putnami/cloud", WatchedFiles: []string{"putnami.ci.json"}}
+	}}
+	bindings := []ProviderBinding{{Scope: scopeFor(t, cloud.name, []string{"package.json"}, []string{"package.json"}), Provider: cloud}}
+	syncOnce(t, ws, bindings)
+
+	// What a v4 CLI wrote: the same answer, without the watched input.
+	snapshot, err := LoadSnapshot(ws.Root)
+	if err != nil || snapshot == nil {
+		t.Fatalf("load snapshot: %v", err)
+	}
+	snapshot.Version = 4
+	for index := range snapshot.Providers {
+		snapshot.Providers[index].Inputs = slices.DeleteFunc(snapshot.Providers[index].Inputs, func(input SnapshotInput) bool {
+			return input.Path == "putnami.ci.json"
+		})
+	}
+	if err := WriteSnapshot(ws.Root, snapshot, SnapshotWritePolicy{}); err != nil {
+		t.Fatal(err)
+	}
+	if outcome := syncOnce(t, ws, bindings); !slices.Contains(outcome.Probed, cloud.name) {
+		t.Fatalf("a v4 index was trusted: probed %v", outcome.Probed)
+	}
+	writeFileAt(t, filepath.Join(ws.Root, "putnami.ci.json"), `{"version":3,"envs":{}}`)
+	if outcome := syncOnce(t, ws, bindings); !slices.Equal(outcome.Probed, []string{cloud.name}) {
+		t.Fatalf("after the upgrade, an edit probed %v", outcome.Probed)
+	}
+}
+
+// A provider that watches a file core records itself does not take that file
+// over: putnami.workspace.json decides membership, so its change still asks
+// every provider.
+func TestSynchronize_AWatchedCoreFileStillReprobesEveryProvider(t *testing.T) {
+	ws := syncFixture(t)
+	cloud := &countingProvider{name: "@putnami/cloud", answer: func(wsproto.ProbeRequest) wsproto.ProbeResult {
+		return wsproto.ProbeResult{Version: wsproto.ProbeProtocolVersion, Extension: "@putnami/cloud", WatchedFiles: []string{wsproto.WorkspaceConfigFilename}}
+	}}
+	golang := &countingProvider{name: "go.putnami.dev/go"}
+	bindings := []ProviderBinding{
+		{Scope: scopeFor(t, cloud.name, []string{"package.json"}, []string{"package.json"}), Provider: cloud},
+		{Scope: scopeFor(t, golang.name, []string{"go.mod"}, []string{"go.mod"}), Provider: golang},
+	}
+	syncOnce(t, ws, bindings)
+	writeFileAt(t, filepath.Join(ws.Root, wsproto.WorkspaceConfigFilename), `{"includes":["web","svc"],"name":"acme"}`)
+	outcome := syncOnce(t, ws, bindings)
+	if len(outcome.Probed) != 2 || cloud.calls != 2 || golang.calls != 2 {
+		t.Fatalf("after a putnami.workspace.json change, probed %v (cloud:%d go:%d); want every provider", outcome.Probed, cloud.calls, golang.calls)
+	}
+}
+
 // A changed input NO provider claims — core's own putnami.json — invalidates
 // every provider: it decides membership and explicit identity, so an unasked
 // provider would be answering about a workspace that no longer exists.

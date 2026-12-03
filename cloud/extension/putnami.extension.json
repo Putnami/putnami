@@ -1764,7 +1764,7 @@
         "env": {
           "type": "string",
           "default": "prod",
-          "description": "Environment to package; native Config members currently support prod only."
+          "description": "Not read by the Config member package step, which packages the member of prod and of each other environment of putnami.ci.json that selects the project."
         },
         "namespace": {
           "type": "string",
@@ -3163,7 +3163,7 @@
       ],
       "cwd": "{projectRoot}",
       "cache": false,
-      "description": "Build the canonical secret-free production Config member consumed by native publication. Uncached: the member embeds the full HEAD commit, the origin repository and the linked workspace id, and is written outside the project under .putnami/out.",
+      "description": "Build the canonical secret-free Config member of prod and of each other environment of putnami.ci.json that selects the project, consumed by native publication. Uncached: the member embeds the full HEAD commit, the origin repository and the linked workspace id, and is written outside the project under .putnami/out.",
       "timeoutMs": 120000
     },
     "cloud-publish-config-project": {

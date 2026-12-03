@@ -248,19 +248,19 @@ func (run *ReleaseSetRun) openRunner(open *jobmodel.ScheduledJob) scheduler.Inte
 	}
 }
 
-// uploadRunner uploads what publish packed for memberKey, once publish and
+// uploadRunner uploads what publish packed for memberKeys, once publish and
 // open succeeded.
-func (run *ReleaseSetRun) uploadRunner(upload, publish *jobmodel.ScheduledJob, memberKey string) scheduler.InternalJobRunner {
+func (run *ReleaseSetRun) uploadRunner(upload, publish *jobmodel.ScheduledJob, memberKeys []string) scheduler.InternalJobRunner {
 	return func(ctx context.Context, results map[string]*jobmodel.JobResult) *jobmodel.JobResult {
 		if waiting := unsatisfiedDependency(upload, results); waiting != "" {
-			return &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: fmt.Sprintf("nothing is uploaded for %s: %s did not succeed", printableReleaseKey(memberKey), waiting)}}
+			return &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: fmt.Sprintf("nothing is uploaded for %s: %s did not succeed", printableReleaseKeys(memberKeys), waiting)}}
 		}
 		if run.dryRun {
 			return &jobmodel.JobResult{Status: "success"}
 		}
-		published, err := run.uploadOutbox(ctx, publish, memberKey)
+		published, err := run.uploadOutbox(ctx, publish, memberKeys)
 		if err != nil {
-			return releaseSetFailure(fmt.Errorf("upload %s: %w", printableReleaseKey(memberKey), err))
+			return releaseSetFailure(fmt.Errorf("upload %s: %w", printableReleaseKeys(memberKeys), err))
 		}
 		result := &jobmodel.JobResult{Status: "success"}
 		for _, member := range published {
@@ -285,8 +285,9 @@ func unsatisfiedDependency(job *jobmodel.ScheduledJob, results map[string]*jobmo
 // against the plan before any upload, and sends each to the provider's
 // upload, which uploads it with a credential the provider holds. A job that
 // packed nothing wrote no descriptor: it published, or skipped, on its own
-// route.
-func (run *ReleaseSetRun) uploadOutbox(ctx context.Context, publish *jobmodel.ScheduledJob, memberKey string) ([]*extproto.PublishedMember, error) {
+// route. A Config job publishes the member of each environment of its
+// project; every other job publishes one member.
+func (run *ReleaseSetRun) uploadOutbox(ctx context.Context, publish *jobmodel.ScheduledJob, memberKeys []string) ([]*extproto.PublishedMember, error) {
 	root := run.outboxes[publish.Key()]
 	if root == "" {
 		return nil, errors.New("the publication job had no outbox")
@@ -298,18 +299,33 @@ func (run *ReleaseSetRun) uploadOutbox(ctx context.Context, publish *jobmodel.Sc
 	if err != nil {
 		return nil, err
 	}
-	planned, ok := run.selectedMember(memberKey)
-	if !ok {
-		return nil, fmt.Errorf("the plan does not select %s", printableReleaseKey(memberKey))
+	plannedByKey := make(map[string]releaseset.PlannedMember, len(memberKeys))
+	for _, memberKey := range memberKeys {
+		planned, ok := run.selectedMember(memberKey)
+		if !ok {
+			return nil, fmt.Errorf("the plan does not select %s", printableReleaseKey(memberKey))
+		}
+		plannedByKey[memberKey] = planned
 	}
+	// The descriptor names each member once (publicationoutbox.Read), so a
+	// job uploads each of its members at most once.
+	packedMembers := make([]releaseset.PlannedMember, 0, len(outbox.Descriptor.Members))
 	for _, packed := range outbox.Descriptor.Members {
+		key := releaseset.MemberKey(distribution.Ecosystem(packed.Ecosystem), packed.Coordinate)
+		planned, mine := plannedByKey[key]
+		if !mine {
+			// Checked against a member of this job, the packed member names the
+			// reason: not selected, or published by another job.
+			planned = plannedByKey[memberKeys[0]]
+		}
 		if err := run.checkPacked(packed, planned); err != nil {
 			return nil, err
 		}
+		packedMembers = append(packedMembers, planned)
 	}
 	published := make([]*extproto.PublishedMember, 0, len(outbox.Descriptor.Members))
-	for _, packed := range outbox.Descriptor.Members {
-		digest, platforms, err := run.uploadPacked(ctx, publish, outbox, packed, run.publicationKind(planned))
+	for index, packed := range outbox.Descriptor.Members {
+		digest, platforms, err := run.uploadPacked(ctx, publish, outbox, packed, run.publicationKind(packedMembers[index]))
 		if err != nil {
 			return nil, err
 		}
@@ -738,7 +754,7 @@ func (run *ReleaseSetRun) ensureEngineUploadedPutMembers(results map[string]*job
 			}
 			coordinate, _ := event.Data["coordinate"].(string)
 			key := releaseset.MemberKey(distribution.Ecosystem(ecosystem), coordinate)
-			if publishJob, upload := run.uploads[resultKey]; upload && run.publishJobKeys[publishJob] == key {
+			if publishJob, upload := run.uploads[resultKey]; upload && slices.Contains(run.publishJobKeys[publishJob], key) {
 				uploaded[key] = true
 				continue
 			}

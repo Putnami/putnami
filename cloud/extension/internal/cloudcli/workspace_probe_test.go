@@ -495,6 +495,9 @@ func TestCloudWorkspaceProbeDeclaresAuthoredConfigWithExplicitNamespace(t *testi
 	wantFiles := []string{
 		projectPath + "/.gen/version.json", projectPath + "/conf/env.prod.yaml",
 		projectPath + "/putnami.json", projectPath + "/schema/config-authored-fields.json", projectPath + "/schema/config.json",
+		// putnami.ci.json decides which environments' members the project
+		// declares, so --impacted maps a change to it onto the project.
+		"putnami.ci.json",
 	}
 	if !reflect.DeepEqual(result.Projects[0].WatchedFiles, wantFiles) {
 		t.Fatalf("watched files = %v, want %v", result.Projects[0].WatchedFiles, wantFiles)
@@ -512,6 +515,78 @@ func TestCloudWorkspaceProbeDeclaresAuthoredConfigWithExplicitNamespace(t *testi
 	}
 	if step, ok := metadata.PublishStepFor(cloudConfigEcosystem, coordinate); !ok || step != cloudConfigPublishStep {
 		t.Fatalf("publish step = %q/%v", step, ok)
+	}
+}
+
+// Beside the prod member, the probe declares the Config member of each other
+// environment of putnami.ci.json that selects the project, on the same Config
+// steps, and watches that environment's values files. The document itself is
+// watched by the whole answer.
+func TestCloudWorkspaceProbeDeclaresAConfigMemberPerSelectingEnvironment(t *testing.T) {
+	spectest.Proves(t, "cloud/config-member-per-environment", "each-selecting-environment-has-a-member", "the-probe-declares-a-member-per-selecting-environment")
+	root := t.TempDir()
+	projectPath := "apps/example-api"
+	projectRoot := filepath.Join(root, filepath.FromSlash(projectPath))
+	for _, directory := range []string{"schema", "conf"} {
+		if err := os.MkdirAll(filepath.Join(projectRoot, directory), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, content := range map[string]string{
+		cloudProjectMarker:      `{"name":"apps/example-api","options":{"@putnami/cloud:publish-config":{"namespace":"workspace-native"}}}`,
+		"schema/config.json":    `{"appName":"apps/example-api","configs":[]}`,
+		"conf/env.prod.yaml":    "server:\n  port: 8080\n",
+		"conf/env.staging.yaml": "server:\n  port: 9090\n",
+		"conf/env.dev.yaml":     "server:\n  port: 7070\n",
+	} {
+		if err := os.WriteFile(filepath.Join(projectRoot, filepath.FromSlash(name)), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeJSONFile(t, filepath.Join(root, "putnami.ci.json"), map[string]any{
+		"version": 3, "commands": []string{"build"},
+		"envs": map[string]any{
+			"prod":    map[string]any{"channel": "latest", "workloads": []any{map[string]any{"select": projectPath}}},
+			"staging": map[string]any{"channel": "canary", "workloads": []any{map[string]any{"select": "/" + projectPath}}},
+			"dev":     map[string]any{"channel": "canary", "workloads": []any{map[string]any{"select": "apps/other"}}},
+			"preview": map[string]any{"channel": "canary", "workloads": []any{map[string]any{"select": "group:apis"}}},
+		},
+	})
+	result, err := probeCloudWorkspace(root, workspaceproto.ProbeRequest{Paths: []string{projectPath}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(result.WatchedFiles, []string{"putnami.ci.json"}) {
+		t.Fatalf("answer watched files = %v, want putnami.ci.json", result.WatchedFiles)
+	}
+	if len(result.Projects) != 1 || !slices.Contains(result.Projects[0].WatchedFiles, projectPath+"/conf/env.staging.yaml") ||
+		slices.Contains(result.Projects[0].WatchedFiles, projectPath+"/conf/env.dev.yaml") {
+		t.Fatalf("project watched files = %+v, want staging's values and not dev's", result.Projects)
+	}
+	metadata, found, err := releaseset.ProjectReleaseMetadata(map[string]json.RawMessage{cloudRuntimeIdentity: result.Projects[0].Metadata})
+	if err != nil || !found {
+		t.Fatalf("metadata = %+v, %v, %v", metadata, found, err)
+	}
+	var coordinates []string
+	for _, declaration := range metadata.Ecosystems {
+		if declaration.Ecosystem != cloudConfigEcosystem {
+			continue
+		}
+		coordinates = append(coordinates, declaration.Coordinate)
+		if declaration.PackageStep != cloudConfigPackageStep || declaration.PublishStep != cloudConfigPublishStep {
+			t.Fatalf("%s steps = %s/%s, want the Config steps", declaration.Coordinate, declaration.PackageStep, declaration.PublishStep)
+		}
+	}
+	slices.Sort(coordinates)
+	want := []string{"workspace-native/apps-example-api-config", "workspace-native/apps-example-api-config-preview", "workspace-native/apps-example-api-config-staging"}
+	if !slices.Equal(coordinates, want) {
+		t.Fatalf("Config members = %v, want %v", coordinates, want)
+	}
+	// group: needs the workspace graph: the member is declared, and the probe
+	// says why, naming the selector to use instead.
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "cloud.config_environment" ||
+		!strings.Contains(result.Diagnostics[0].Message, `"group:apis"`) || !strings.Contains(result.Diagnostics[0].Message, `"/apps/example-api"`) {
+		t.Fatalf("diagnostics = %+v, want one warning for the group: selector", result.Diagnostics)
 	}
 }
 

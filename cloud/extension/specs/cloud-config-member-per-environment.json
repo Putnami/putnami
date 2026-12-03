@@ -1,0 +1,29 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "cloud/config-member-per-environment",
+  "outcomes": [
+    "One artifact runs in several environments, and each environment that selects the project reads its own native Config member, built from conf/env.<env>.yaml and conf/.env.<env>.yaml over the shared conf/env.yaml"
+  ],
+  "nonGoals": [
+    "Deploying a member to an environment, which the release-set provider's control plane does",
+    "Resolving group:, scope:, alias and provider-tag selectors exactly, which need the workspace graph the Cloud extension does not read",
+    "Changing the Config member format: each member configures one environment"
+  ],
+  "requirements": [
+    {
+      "id": "each-selecting-environment-has-a-member",
+      "text": [
+        "The workspace probe declares the prod member of a project with a Config namespace, and a member for each other environment of putnami.ci.json that selects it as the CLI resolves selectors, or may select it through a selector only the workspace graph resolves, with a warning.",
+        "The prod member keeps <namespace>/<project>-config, another environment's is <namespace>/<project>-config-<env>, and local or a name with a config segment gets none."
+      ]
+    },
+    {
+      "id": "each-member-reads-its-environment-values",
+      "text": [
+        "The package step writes one member per environment the probe declared, each from conf/env.yaml, conf/.env.yaml and that environment's values files, naming its environment; the prod member reads no putnami.ci.json.",
+        "The publish step packs or publishes each of those members the release-set plan selects, and skips one the plan keeps."
+      ]
+    }
+  ]
+}

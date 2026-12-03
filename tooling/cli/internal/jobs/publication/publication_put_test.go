@@ -234,6 +234,103 @@ func TestEngineUploadsPutRegistryMembers(t *testing.T) {
 	}
 }
 
+// A project publishes one Config member per environment that selects it, from
+// its one Config publication job: prod at <namespace>/<project>-config, each
+// other environment at <namespace>/<project>-config-<env>. The job packs both
+// into its outbox, the engine's one upload node for that job uploads both, and
+// the release carries both.
+func TestOneConfigJobPublishesTheMemberOfEachEnvironment(t *testing.T) {
+	spectest.Proves(t, "cli/provider-publication", "uploads-go-to-the-credential-provider", "put-registry-members-go-to-the-session")
+	reg := newPutRegistry(t)
+	h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{serverHost(t, reg.server)}})
+	prod := putMemberFixtures()[1]
+	prod.coordinate, prod.path = "putnami/web-config", "web"
+	staging := prod
+	staging.coordinate, staging.payload = "putnami/web-config-staging", []byte(`{"keys":{"region":"us"}}`)
+	outbox := stageOutbox(t, func(w *publicationoutbox.Writer) []extensionproto.OutboxMember {
+		first := prod.pack(t, w)
+		manifest, err := w.WriteFile("put/manifest-1.json", staging.payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second := extensionproto.OutboxMember{Ecosystem: staging.ecosystem, Coordinate: staging.coordinate, Version: staging.version,
+			Project: "/" + staging.path, Put: &extensionproto.OutboxPut{MediaType: staging.mediaType, Manifest: manifest}}
+		return []extensionproto.OutboxMember{first, second}
+	})
+	job := addPutMember(h, prod, reg.server.URL+"/", fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
+	// The staging member is the same project's, on the same steps.
+	member := h.members[len(h.members)-1]
+	member.Coordinate = staging.coordinate
+	h.members = append(h.members, member)
+	h.routes[staging.key()] = h.routes[prod.key()]
+
+	planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+	if want := []string{prod.key(), staging.key()}; !slices.Equal(h.run.publishJobKeys[job.Key()], want) {
+		t.Fatalf("the Config job publishes %v, want %v", h.run.publishJobKeys[job.Key()], want)
+	}
+	results := h.execute(context.Background(), planned, internal, nil)
+	if outcome := results[releaseSetResultKey]; outcome == nil || outcome.Status != "success" {
+		t.Fatalf("release: %s; upload %s", resultMessage(outcome), resultMessage(results[h.uploadKey(job)]))
+	}
+	events := uploadEvents(t, results[h.uploadKey(job)])
+	if len(events) != 2 || events[0].Coordinate != prod.coordinate || events[1].Coordinate != staging.coordinate ||
+		events[0].ArtifactDigest != put.Digest(prod.payload) || events[1].ArtifactDigest != put.Digest(staging.payload) {
+		t.Fatalf("the Config upload reported %+v; want the prod then the staging member", events)
+	}
+	head, moved := h.provider.Head("putnami", "canary")
+	set, stored := h.provider.ReleaseSet(head)
+	if !moved || !stored || len(set.Members) != 2 {
+		t.Fatalf("released head %v (%t), set %+v", head, moved, set)
+	}
+	for _, member := range set.Members {
+		if member.Kind != distribution.KindConfig {
+			t.Fatalf("released %s as kind %q", member.Coordinate, member.Kind)
+		}
+	}
+	if _, publishes := reg.recorded(); len(publishes) != 2 {
+		t.Fatalf("the registry received %d publishes, want one per environment", len(publishes))
+	}
+}
+
+// A Config job packs only members the plan selects for it: a member outside
+// the plan fails the upload before any byte reaches the registry.
+func TestAConfigJobPacksOnlyItsPlannedMembers(t *testing.T) {
+	spectest.Proves(t, "cli/provider-publication", "uploads-go-to-the-credential-provider", "put-registry-members-go-to-the-session")
+	for name, tc := range map[string]struct {
+		second  string
+		refusal string
+	}{
+		"not planned": {second: "putnami/web-config-preview", refusal: "which the plan does not select"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reg := newPutRegistry(t)
+			h := newPublicationHarness(t, providertest.Config{Bearer: publicationBearer, Hosts: []string{serverHost(t, reg.server)}})
+			prod := putMemberFixtures()[1]
+			prod.coordinate, prod.path = "putnami/web-config", "web"
+			outbox := stageOutbox(t, func(w *publicationoutbox.Writer) []extensionproto.OutboxMember {
+				first := prod.pack(t, w)
+				manifest, err := w.WriteFile("put/manifest-1.json", []byte(`{"keys":{"region":"us"}}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				second := extensionproto.OutboxMember{Ecosystem: prod.ecosystem, Coordinate: tc.second, Version: prod.version,
+					Project: "/" + prod.path, Put: &extensionproto.OutboxPut{MediaType: prod.mediaType, Manifest: manifest}}
+				return []extensionproto.OutboxMember{first, second}
+			})
+			job := addPutMember(h, prod, reg.server.URL+"/", fixtureScript{{"copy-tree", outbox, "$PUTNAMI_PUBLICATION_OUTBOX"}})
+			planned, internal := h.plan(nil, fixedAncestry{testRevision}, nil)
+			results := h.execute(context.Background(), planned, internal, nil)
+			upload := results[h.uploadKey(job)]
+			if upload == nil || upload.Status != "failed" || !strings.Contains(resultMessage(upload), tc.refusal) {
+				t.Fatalf("upload: %s; want %q", resultMessage(upload), tc.refusal)
+			}
+			if _, publishes := reg.recorded(); len(publishes) != 0 {
+				t.Fatalf("the registry received %d publishes", len(publishes))
+			}
+		})
+	}
+}
+
 // A put or archive member is admitted only at a kind put-write/v1 publishes,
 // and a release archive only in the archive ecosystem: every other selected
 // member is refused before the plan opens. The kind is the one the member's

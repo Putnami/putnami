@@ -17,16 +17,19 @@ import (
 // The publication outbox (go.putnami.dev/protocol/extension): under the
 // engine's publication-v1 capability a publish job receives a private
 // directory in PUTNAMI_PUBLICATION_OUTBOX and no registry credential. The job
-// packs its one planned member there and uploads nothing; the credential
+// packs its planned member there, or a Config job the member of each
+// environment, and uploads nothing; the credential
 // provider uploads the packed bytes and its release moves the channels.
 // The packed manifest is the exact payload the direct path publishes, so the
 // member's artifact digest is the same on both paths.
 
 // Paths inside the outbox. A job packs one member, so fixed names cannot
-// collide.
+// collide; a Config job that packs the member of each environment names each
+// later manifest by its index.
 const (
-	outboxManifestPath   = "put/manifest.json"
-	outboxBlobPathFormat = "put/blob-%d"
+	outboxManifestPath       = "put/manifest.json"
+	outboxManifestPathFormat = "put/manifest-%d.json"
+	outboxBlobPathFormat     = "put/blob-%d"
 )
 
 // PublicationOutbox is the outbox directory the engine gave this publish job,
@@ -114,6 +117,20 @@ func (p *putOutboxPacker) recordBlob(file extensionproto.OutboxFile, mediaType s
 // runs (putpublish.Check), so a member the upload would refuse, such as an
 // archive with an invalid platform key, fails here.
 func (p *putOutboxPacker) commit(kind distributionproto.MemberKind, ecosystem, coordinate, version, project, mediaType string, manifest []byte) (extensionproto.OutboxMember, error) {
+	member, err := p.add(kind, ecosystem, coordinate, version, project, mediaType, outboxManifestPath, manifest)
+	if err != nil {
+		return extensionproto.OutboxMember{}, err
+	}
+	if err := p.writer.Commit(); err != nil {
+		return extensionproto.OutboxMember{}, clicore.NewError("commit the publication outbox: "+err.Error(), clicore.ExitAPI)
+	}
+	return member, nil
+}
+
+// add writes the manifest payload at manifestPath and adds the member that
+// names it, without writing the descriptor: a job that packs several members
+// adds each one, then commits once.
+func (p *putOutboxPacker) add(kind distributionproto.MemberKind, ecosystem, coordinate, version, project, mediaType, manifestPath string, manifest []byte) (extensionproto.OutboxMember, error) {
 	references, err := put.BlobReferences(manifest)
 	if err != nil {
 		return extensionproto.OutboxMember{}, clicore.NewError("pack manifest: "+err.Error(), clicore.ExitAPI)
@@ -130,7 +147,7 @@ func (p *putOutboxPacker) commit(kind distributionproto.MemberKind, ecosystem, c
 	if err := p.check(kind, coordinate, version, mediaType, manifest, blobs); err != nil {
 		return extensionproto.OutboxMember{}, err
 	}
-	file, err := p.writer.WriteFile(outboxManifestPath, manifest)
+	file, err := p.writer.WriteFile(manifestPath, manifest)
 	if err != nil {
 		return extensionproto.OutboxMember{}, clicore.NewError("pack manifest: "+err.Error(), clicore.ExitAPI)
 	}
@@ -140,9 +157,6 @@ func (p *putOutboxPacker) commit(kind distributionproto.MemberKind, ecosystem, c
 	}
 	if err := p.writer.Add(member); err != nil {
 		return extensionproto.OutboxMember{}, clicore.NewError("pack "+coordinate+"@"+version+": "+err.Error(), clicore.ExitUsage)
-	}
-	if err := p.writer.Commit(); err != nil {
-		return extensionproto.OutboxMember{}, clicore.NewError("commit the publication outbox: "+err.Error(), clicore.ExitAPI)
 	}
 	return member, nil
 }
@@ -169,20 +183,49 @@ func (p *putOutboxPacker) check(kind distributionproto.MemberKind, coordinate, v
 // the same media type and no blob. It uploads nothing and moves no channel.
 // projectID is the plan's project id of the member.
 func PackConfigMember(outbox, projectID string, publication ConfigMemberPublication) (*ConfigMemberPublicationResult, error) {
-	if err := checkConfigMemberPublication(publication); err != nil {
+	packed, err := PackConfigMembers(outbox, projectID, []ConfigMemberPublication{publication})
+	if err != nil {
 		return nil, err
+	}
+	return packed[0], nil
+}
+
+// PackConfigMembers packs the Config members of one project, one per
+// environment that selects it, into one outbox: the first manifest at the
+// path a single member uses, each later one at its own indexed path, then one
+// descriptor that lists them all, in the order given. It uploads nothing and
+// moves no channel.
+func PackConfigMembers(outbox, projectID string, publications []ConfigMemberPublication) ([]*ConfigMemberPublicationResult, error) {
+	if len(publications) == 0 || len(publications) > extensionproto.MaxPublicationOutboxMembers {
+		return nil, clicore.NewError(fmt.Sprintf("a Config publication packs 1 to %d members; this one has %d", extensionproto.MaxPublicationOutboxMembers, len(publications)), clicore.ExitUsage)
+	}
+	for _, publication := range publications {
+		if err := checkConfigMemberPublication(publication); err != nil {
+			return nil, err
+		}
 	}
 	packer, err := newPutOutboxPacker(outbox)
 	if err != nil {
 		return nil, err
 	}
-	coordinate := publication.Namespace + "/" + publication.Package
-	member, err := packer.commit(distributionproto.KindConfig, extensionproto.OutboxEcosystemPut, coordinate, publication.Version, projectID,
-		configAuthoredMemberMediaType, publication.Payload)
-	if err != nil {
-		return nil, err
+	results := make([]*ConfigMemberPublicationResult, 0, len(publications))
+	for index, publication := range publications {
+		coordinate := publication.Namespace + "/" + publication.Package
+		manifestPath := outboxManifestPath
+		if index > 0 {
+			manifestPath = fmt.Sprintf(outboxManifestPathFormat, index)
+		}
+		member, err := packer.add(distributionproto.KindConfig, extensionproto.OutboxEcosystemPut, coordinate, publication.Version, projectID,
+			configAuthoredMemberMediaType, manifestPath, publication.Payload)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, &ConfigMemberPublicationResult{
+			Coordinate: coordinate, Version: publication.Version, ArtifactDigest: member.Put.Manifest.Digest,
+		})
 	}
-	return &ConfigMemberPublicationResult{
-		Coordinate: coordinate, Version: publication.Version, ArtifactDigest: member.Put.Manifest.Digest,
-	}, nil
+	if err := packer.writer.Commit(); err != nil {
+		return nil, clicore.NewError("commit the publication outbox: "+err.Error(), clicore.ExitAPI)
+	}
+	return results, nil
 }

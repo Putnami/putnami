@@ -47,10 +47,14 @@ func TestPackageAndVerifyAuthoredConfigRequireByteExactArtifact(t *testing.T) {
 	root := authoredConfigWorkspace(t)
 	stubAuthoredGit(t)
 	params := map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "prod"}
-	prepared, err := PackageAuthoredConfig(params, nil, root, clicore.IO{})
+	packaged, err := PackageAuthoredConfig(params, nil, root, clicore.IO{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(packaged) != 1 {
+		t.Fatalf("packaged %d members for an explicit --env prod, want one", len(packaged))
+	}
+	prepared := packaged[0]
 	if err := VerifyPackagedAuthoredConfig(t.Context(), prepared); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +69,7 @@ func TestPackageAndVerifyAuthoredConfigRequireByteExactArtifact(t *testing.T) {
 func TestPrepareAuthoredConfigFailsClosedOutsideQualifiedEnvironmentAndOnMixedSensitiveArray(t *testing.T) {
 	root := authoredConfigWorkspace(t)
 	stubAuthoredGit(t)
-	if _, err := PrepareAuthoredConfig(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "staging"}, nil, root, clicore.IO{}); err == nil || !strings.Contains(err.Error(), "env=prod") {
+	if _, err := PrepareAuthoredConfig(map[string]any{"app": "my-app", "namespace": "workspace-native", "env": "staging"}, nil, root, clicore.IO{}); err == nil || !strings.Contains(err.Error(), "select my-app: prod, not staging") {
 		t.Fatalf("staging error = %v", err)
 	}
 	writeJSONFile(t, filepath.Join(root, "schema", "config.json"), map[string]any{

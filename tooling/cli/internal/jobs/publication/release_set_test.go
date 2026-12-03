@@ -1729,8 +1729,8 @@ func TestReleaseSetAttachPlanRoutesOneProjectToExactSelectedArtifactSteps(t *tes
 			t.Fatalf("%s has no release-set context", planned.Key())
 		}
 	}
-	wantPublishJobKeys := map[string]string{publishNPM.Key(): releaseset.MemberKey("npm", "@putnami/service")}
-	if !maps.Equal(run.publishJobKeys, wantPublishJobKeys) {
+	wantPublishJobKeys := map[string][]string{publishNPM.Key(): {releaseset.MemberKey("npm", "@putnami/service")}}
+	if !maps.EqualFunc(run.publishJobKeys, wantPublishJobKeys, slices.Equal[[]string]) {
 		t.Fatalf("recorded publish job keys = %v, want %v", run.publishJobKeys, wantPublishJobKeys)
 	}
 
@@ -1748,6 +1748,75 @@ func TestReleaseSetAttachPlanRoutesOneProjectToExactSelectedArtifactSteps(t *tes
 	_, err = run.AttachPlan([]*jobmodel.ScheduledJob{publishNPM})
 	if err == nil || !strings.Contains(err.Error(), `package steps "npm"`) {
 		t.Fatalf("missing exact package route error = %v", err)
+	}
+}
+
+// A project publishes one Config member per environment that selects it, all
+// through its one Config publish step: the route is shared, the job publishes
+// each selected member, and a member the plan reuses stays out of the job.
+func TestReleaseSetAttachPlanSharesTheConfigPublishRouteAcrossEnvironments(t *testing.T) {
+	project := &workspace.Project{ID: "/sites/web", Name: "web"}
+	publisher := &modelextension.ExtensionDescription{Name: "@putnami/cloud"}
+	prod := releaseset.MemberKey("put", "acme/sites-web-config")
+	staging := releaseset.MemberKey("put", "acme/sites-web-config-staging")
+	dev := releaseset.MemberKey("put", "acme/sites-web-config-dev")
+	route := releaseMemberRoute{
+		projectID: project.ID, publisher: publisher.Name, packagePublisher: publisher.Name,
+		packageCommand: "package", packageStep: "cloud-config-member", publishCommand: "publish", publishStep: "cloud-publish-config",
+	}
+	run := &ReleaseSetRun{
+		plan: &releaseset.Plan{Members: []releaseset.PlannedMember{
+			{Ecosystem: "put", Coordinate: "acme/sites-web-config", ProjectID: project.ID, Selected: true},
+			{Ecosystem: "put", Coordinate: "acme/sites-web-config-staging", ProjectID: project.ID, Selected: true},
+			{Ecosystem: "put", Coordinate: "acme/sites-web-config-dev", ProjectID: project.ID, Selected: false},
+		}},
+		routes: map[string]releaseMemberRoute{prod: route, staging: route, dev: route},
+	}
+	job := func(command, step string) *jobmodel.ScheduledJob {
+		return &jobmodel.ScheduledJob{
+			Project: project, Extension: publisher,
+			JobDef: &modelextension.JobDefinition{Name: command + "~" + step, CommandName: command, StepID: step},
+		}
+	}
+	packageConfig := job("package", "cloud-config-member")
+	publishConfig := job("publish", "cloud-publish-config")
+	scoped, err := run.AttachPlan([]*jobmodel.ScheduledJob{packageConfig, publishConfig})
+	if err != nil {
+		t.Fatalf("Config members of one project sharing their publish route: %v", err)
+	}
+	if len(scoped) != 2 {
+		t.Fatalf("scoped = %d jobs, want the package and publish steps", len(scoped))
+	}
+	want := map[string][]string{publishConfig.Key(): {prod, staging}}
+	if !maps.EqualFunc(run.publishJobKeys, want, slices.Equal[[]string]) {
+		t.Fatalf("recorded publish job keys = %v, want the prod and staging members, not the reused dev member", run.publishJobKeys)
+	}
+
+	// Any other kind keeps one member per publish route: a Config member and
+	// an image that share a publish step are refused.
+	shared := route
+	shared.publishStep = "publish-all"
+	for _, key := range []string{prod, staging, dev} {
+		run.routes[key] = shared
+	}
+	image := releaseset.MemberKey("oci", "acme/sites-web")
+	run.plan.Members = append(run.plan.Members, releaseset.PlannedMember{Ecosystem: "oci", Coordinate: "acme/sites-web", ProjectID: project.ID, Selected: true})
+	imageRoute := shared
+	imageRoute.packageStep = "docker"
+	run.routes[image] = imageRoute
+	_, err = run.AttachPlan([]*jobmodel.ScheduledJob{packageConfig, job("package", "docker"), job("publish", "publish-all")})
+	if err == nil || !strings.Contains(err.Error(), "cannot be selected independently") {
+		t.Fatalf("an image sharing a Config publish route: error = %v", err)
+	}
+
+	// An image declared on the Config steps themselves classifies as config by
+	// its step names; it is still not a put member, so it is refused too.
+	for _, key := range []string{prod, staging, dev} {
+		run.routes[key] = route
+	}
+	run.routes[image] = route
+	if _, err := run.AttachPlan([]*jobmodel.ScheduledJob{packageConfig, publishConfig}); err == nil || !strings.Contains(err.Error(), "cannot be selected independently") {
+		t.Fatalf("an image on the cloud-publish-config route: error = %v", err)
 	}
 }
 
@@ -1951,11 +2020,11 @@ func TestReleaseSetFinalizerOutcomesPartialDuplicateAndDryRun(t *testing.T) {
 	t.Run("skipped publish job fails loudly with its cause", func(t *testing.T) {
 		provider := &fakeReleaseSetProvider{}
 		results := cloneResults(validResults)
-		publishJobKeys := make(map[string]string)
+		publishJobKeys := make(map[string][]string)
 		var skippedKey string
 		for _, member := range plan.SelectedMembers() {
 			skippedKey = member.ProjectID + ":publish"
-			publishJobKeys[skippedKey] = releaseset.MemberKey(member.Ecosystem, member.Coordinate)
+			publishJobKeys[skippedKey] = []string{releaseset.MemberKey(member.Ecosystem, member.Coordinate)}
 		}
 		results[skippedKey] = &jobmodel.JobResult{Status: "skipped", Error: &jobmodel.JobError{Message: "dependency failed"}}
 		run := &ReleaseSetRun{plan: plan, provider: provider, publishJobKeys: publishJobKeys}

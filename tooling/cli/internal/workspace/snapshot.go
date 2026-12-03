@@ -47,10 +47,13 @@ const WorkspaceIndexFilename = "workspace-index.json"
 // Version 4 records `observedAt`, the projection's declared observation time:
 // a copy that cannot say how old it is cannot be held to a freshness
 // bound, and a reader would have to guess.
+// Version 5 records the files a provider's answer names in its result-level
+// watchedFiles among that provider's inputs, so editing such a file, such as
+// putnami.ci.json, asks the provider again; a v4 record would never notice.
 // Rejecting an older snapshot forces one re-probe after upgrade; without that
 // migration a recorded v2 Go answer would omit go.work.sum forever because
 // checksum churn is deliberately not a probe-metadata input.
-const snapshotFormatVersion = 4
+const snapshotFormatVersion = 5
 
 // absentInputDigest marks a metadata input that did not exist when the snapshot
 // was taken. Recording absence is load-bearing: creating a project's go.mod

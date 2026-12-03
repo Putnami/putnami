@@ -745,6 +745,9 @@ artifact, creates no release-set plan, and makes no network request. Generate
 the schema and version artifacts first; this command does not run a build, so
 a stale generated schema validates as stale input.
 
+Pass `--env <env>` to check the member of another environment that selects
+the project; the package step checks every one of them.
+
 Missing schema and namespace declarations are errors for this explicit command.
 The ordinary `putnami validate --projects <project>` command also runs this
 check as `validate~cloud-config-member`. It checks the production Config member
@@ -1142,9 +1145,35 @@ must author `namespace` in its existing Cloud publish options. The package step
 then creates the secret-free member at
 `<namespace>/<project-path-with-dashes>-config`; the publish step accepts only
 the exact selected project, version and source revision and emits membership
-after Put accepts the immutable bytes. This first native path supports `prod`
-only and rejects other environments. A direct `putnami cloud config publish`
-outside a release-set plan retains the compatibility API flow described below.
+after Put accepts the immutable bytes. That member configures `prod`. Each
+other environment of `putnami.ci.json` that selects the project gets its own
+member, `<namespace>/<project-path-with-dashes>-config-<env>`, built from
+`conf/env.yaml`, `conf/.env.yaml`, `conf/env.<env>.yaml` and
+`conf/.env.<env>.yaml`. The prod member never reads `putnami.ci.json`.
+
+An environment selects the project when it declares no workload rule, or when
+a rule names it the way the CLI resolves a selector: a project id or an id
+pattern such as `/apps/...`, or a bare word matching the project's
+`putnami.json` name, its path or the last segment of its path. The extension
+does not read the workspace graph, so it declares the member, and the
+workspace probe warns with `cloud.config_environment`, when a selector
+depends on it: a `group:` or `scope:` selector, an alias or a group of
+`putnami.workspace.json` or of a scope's `putnami.json`, a tag when the
+project's `putnami.json` has no `tags` key (with the key, its tags answer
+exactly), or a name when that file declares none. Select workloads by project
+id to keep the set exact. A declared member needs its values: an environment with no
+workload rule selects every project, so each Config project then needs
+committed values for it. `local`, which names the machine-local overrides of
+`conf/.env.local.yaml`, and any name with a `config` segment, which could give
+two projects one coordinate, get no member, with the same warning.
+`putnami.ci.json` is a probe input, so editing it declares the new members
+before the next publication plans.
+
+The package step writes every member, and the one publish step publishes each
+member the release-set plan selects, skipping one the plan keeps unchanged;
+under publication-v1 it packs them all into one outbox. The command's `--env`
+does not narrow either step. A direct `putnami cloud config publish` outside a
+release-set plan retains the compatibility API flow described below.
 
 The compatibility publisher writes non-secret values for the target env from
 committed `conf/env.yaml` and `conf/env.<env>.yaml` files, legacy hidden

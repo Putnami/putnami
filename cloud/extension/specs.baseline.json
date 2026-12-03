@@ -57,6 +57,8 @@
     "cloud/compressed-session-reporting#gzip-only-after-an-advertising-answer",
     "cloud/compressed-session-reporting#the-chunk-bytes-are-what-the-receiver-stores",
     "cloud/compressed-session-reporting#unadvertised-gzip-acceptance-fails-closed",
+    "cloud/config-member-per-environment#each-member-reads-its-environment-values",
+    "cloud/config-member-per-environment#each-selecting-environment-has-a-member",
     "cloud/env-definition-drift#doctor-reads-a-degraded-definition",
     "cloud/env-definition-drift#enable-accepts-a-degraded-definition",
     "cloud/env-definition-drift#enable-fails-on-a-definition-that-stays-degraded",
