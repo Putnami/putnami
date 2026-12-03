@@ -1,0 +1,46 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "typescript/web-database-template",
+  "outcomes": [
+    "A new server-rendered React application with a Postgres table starts from one page that lists and adds the rows of that table, its repository, its migration and a test on an isolated database, and putnami lint and putnami test report nothing to fix before the user edits a line",
+    "A user who builds an application with a table renames the table rather than removing examples and adding the database",
+    "A change to the template or to the framework it uses that breaks this promise fails the template proof, before a user creates a project from it"
+  ],
+  "nonGoals": [
+    "Packaging the template, its archive contents and the render rules, which tooling/project-scaffolding owns",
+    "Resolving packages from a registry: the proof links this repository's framework sources, so a rendered project is proven against the framework it is released with (ADR 0006)",
+    "Starting a PostgreSQL server: the proof runs the template's tests on the server putnami test provisions for it, or the one PUTNAMI_TEST_PG_URL names",
+    "Running putnami serve, which the proof does not run"
+  ],
+  "requirements": [
+    {
+      "id": "a-rendered-project-passes-lint",
+      "text": "A project rendered from typescript-web-database passes the Biome check putnami lint runs, with the TypeScript extension's config/biome.json and the .gitignore putnami init writes, and Biome reports no warning."
+    },
+    {
+      "id": "a-rendered-project-type-checks",
+      "text": "A project rendered from typescript-web-database type-checks the way build~types does, against the packages its package.json declares and no other, after the preBuild hooks of those packages have run and each certified a complete route evaluation."
+    },
+    {
+      "id": "a-rendered-project-passes-its-tests",
+      "text": "A project rendered from typescript-web-database ships a test that serves the application with createTestApp on an isolated, migrated database that provision() creates, adds a row through the page's form and reads it back on the page; bun test passes in it against the packages it declares and a PostgreSQL server."
+    },
+    {
+      "id": "a-server-rendered-form-keeps-static-ids",
+      "text": "A server-rendered page of a project rendered from typescript-web-database that gives its form fields static ids, for a label's htmlFor or an input's aria-describedby, passes the Biome check putnami lint runs with no warning."
+    },
+    {
+      "id": "it-ships-no-examples-and-no-ui-kit",
+      "text": "A project rendered from typescript-web-database holds no (examples) route group, and neither its package.json nor any file under src/ or test/ names @putnami/ui."
+    },
+    {
+      "id": "its-agent-guidance-starts-here",
+      "text": "The AGENTS.md of a project rendered from typescript-web-database gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, points to the learning page of a server-rendered app with a table and names the files to rename; every path it names exists once its packages are installed. It stays under 3 KB."
+    }
+  ],
+  "decisions": [
+    "tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md",
+    "tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md"
+  ]
+}

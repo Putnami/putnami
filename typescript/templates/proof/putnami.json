@@ -8,7 +8,8 @@
   "dependencies": [
     "/typescript/templates/typescript-library",
     "/typescript/templates/typescript-server",
-    "/typescript/templates/typescript-web"
+    "/typescript/templates/typescript-web",
+    "/typescript/templates/typescript-web-database"
   ],
   "options": {
     "test": {
@@ -19,6 +20,7 @@
         "../typescript-library/**",
         "../typescript-server/**",
         "../typescript-web/**",
+        "../typescript-web-database/**",
         "../../extension/config/biome.json",
         "../../extension/config/tsconfig.json",
         "../../extension/putnami.extension.json",

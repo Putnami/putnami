@@ -50,7 +50,7 @@ const templates = discoverTemplates(templatesDir, TYPESCRIPT_EXTENSION);
 const STEP_TIMEOUT_MS = 300_000;
 
 /** The templates a project runs with Bun alone, which declare typescript and a typecheck script. */
-const BUN_ONLY_TEMPLATES = new Set(['typescript-server', 'typescript-web']);
+const BUN_ONLY_TEMPLATES = new Set(['typescript-server', 'typescript-web', 'typescript-web-database']);
 
 /** A check of a template's feature, which one step observes. */
 interface StepCheck {
@@ -93,14 +93,25 @@ export default page().render(function StaticIdsPage() {
 `;
 
 /**
- * The guidance checks agents-guidance.test.ts and production-executable.test.ts
- * observe, by the template that declares them.
+ * The checks a template declares beyond the steps: those agents-guidance.test.ts
+ * and production-executable.test.ts observe, and the dependency check below, by
+ * the template that declares them.
  */
 const GUIDANCE_CHECKS: Record<string, string[]> = {
   'typescript-web': [
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
     'its-production-executable-starts-where-its-agent-guidance-says#the-documented-executable-serves-its-home-page',
   ],
+  'typescript-web-database': [
+    'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
+    'it-ships-no-examples-and-no-ui-kit#the-rendered-project-holds-no-examples-and-no-ui-kit',
+  ],
+};
+
+/** The check of a template that ships no example pages and no component kit. */
+const NO_EXAMPLES: StepCheck = {
+  requirement: 'it-ships-no-examples-and-no-ui-kit',
+  check: 'the-rendered-project-holds-no-examples-and-no-ui-kit',
 };
 
 const proofConfig = JSON.parse(readFileSync(join(proofDir, 'putnami.json'), 'utf8')) as {
@@ -348,6 +359,14 @@ for (const template of templates) {
     step(template, 'passes the tests it ships', STEPS.tests, async () => {
       expectSuccess('bun test', await runTests(current()));
     });
+
+    if (declaredChecks(template).includes(`${NO_EXAMPLES.requirement}#${NO_EXAMPLES.check}`)) {
+      step(template, 'holds no example pages and declares no @putnami/ui', NO_EXAMPLES, async () => {
+        expect(existsSync(join(current().project, 'src', 'app', '(examples)'))).toBe(false);
+        expect(Object.keys(declaredDependencies(readPackageJson(current().project)))).not.toContain('@putnami/ui');
+        expect(filesImporting(current(), '@putnami/ui')).toEqual([]);
+      });
+    }
 
     // Last: it adds a page to the rendered project, lints it and takes it out again.
     if (applies(template, 'staticIds')) {

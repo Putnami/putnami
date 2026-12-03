@@ -2,6 +2,7 @@
 
 - **Status**: accepted
 - **Scope**: `@putnami/scaffold` (`tooling/scaffold`)
+- **Amended**: 2026-12-02, by decision a-web-app-starter-may-ship-its-database
 
 ## Context
 
@@ -33,6 +34,19 @@ would show the same thing, the template shows less.
 
 Each template declares its own feature, with `tooling/project-scaffolding` as
 parent: a Go library and a React web application make different promises.
+
+### A starter with its database
+
+A template may start an application with the storage it serves:
+`typescript-web-database` is a server-rendered application whose working
+example is one table read and written by one page. It ships that table, its
+migration, its repository, the page with its loader and action, and a test
+that serves the application on an isolated, migrated database, so its test
+needs a PostgreSQL server: the one `putnami test` provisions, or the one
+`PUTNAMI_TEST_PG_URL` names. It ships no example pages and no component kit.
+The table is a placeholder the user renames, not a demonstration: the four
+promises above hold for it unchanged. `typescript-web` stays the default
+template (decision `a-web-app-starter-may-ship-its-database`).
 
 ## Invariants
 

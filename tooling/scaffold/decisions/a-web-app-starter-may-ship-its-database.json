@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "a-web-app-starter-may-ship-its-database",
+  "statement": "putnami init offers typescript-web-database: a server-rendered app with one table, its migration, repository, page and a test on an isolated database, and no examples nor @putnami/ui; its table is its working example under ADR 0003",
+  "settled": "2026-12-02",
+  "settledBy": "fdumay",
+  "adr": "doc/adr/0003-what-a-default-template-promises.md",
+  "reviewOnly": true
+}

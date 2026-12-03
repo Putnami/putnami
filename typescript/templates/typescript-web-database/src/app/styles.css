@@ -1,0 +1,30 @@
+/*
+ * Global styles, imported by the root layout: the build compiles them into a hashed stylesheet.
+ * The page is light or dark as the system prefers, like the example pages' theme.
+ */
+:root {
+	color-scheme: light dark;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+.site-header {
+	padding: 0.75rem 1.5rem;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.site-name {
+	font-weight: 700;
+	color: inherit;
+	text-decoration: none;
+}
+
+.site-main {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 2rem 1.5rem;
+}

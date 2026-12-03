@@ -22,7 +22,8 @@
   from the same verified manifest as the content.
 - **Amended**: 2026-12-02, by decision
   `app-starters-opt-into-their-app-skills`: the TypeScript starter, when
-  `init` renders a `typescript-web` or `typescript-server` project, opts into
+  `init` renders a `typescript-web`, `typescript-web-database` or
+  `typescript-server` project, opts into
   the app skills of `@putnami/typescript`, after its extension phase and only
   when the pinned release ships content. No starter names
   `@putnami/contributor`.

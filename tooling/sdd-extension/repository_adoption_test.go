@@ -172,6 +172,7 @@ var excludedProjects = map[string]string{
 	"/typescript/templates/typescript-library":             reasonTemplate,
 	"/typescript/templates/typescript-server":              reasonTemplate,
 	"/typescript/templates/typescript-web":                 reasonTemplate,
+	"/typescript/templates/typescript-web-database":        reasonTemplate,
 
 	// The starting and solved manifests of DX benchmark tasks, copied into a throwaway workspace.
 	"/typescript/bench/dx/fixtures/corpus/client-add-field/setup":               reasonMeasurementTool,

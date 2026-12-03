@@ -26,10 +26,16 @@ const root = findWorkspaceRoot(proofDir);
 const templates = discoverTemplates(dirname(proofDir), TYPESCRIPT_EXTENSION);
 
 /** The templates whose AGENTS.md this proof reads. */
-const GUIDED_TEMPLATES = new Set(['typescript-server', 'typescript-web']);
+const GUIDED_TEMPLATES = new Set(['typescript-server', 'typescript-web', 'typescript-web-database']);
 
-/** The size bound of the web template's guidance, so its start here stays short. */
-const WEB_GUIDANCE_MAX_BYTES = 5 * 1024;
+/**
+ * The size bound of each web template's guidance, so its start here stays
+ * short, and the feature whose check this proof observes for it.
+ */
+const STARTS_HERE: Record<string, { feature: string; maxBytes: number }> = {
+  'typescript-web': { feature: 'typescript/web-template', maxBytes: 5 * 1024 },
+  'typescript-web-database': { feature: 'typescript/web-database-template', maxBytes: 3 * 1024 },
+};
 
 const FRAMEWORK_PATH = /^node_modules\/(@putnami\/[^/]+)\/(.+)$/;
 
@@ -117,6 +123,7 @@ describe('the AGENTS.md of a rendered project', () => {
     expect(templates.filter((t) => GUIDED_TEMPLATES.has(t.name)).map((t) => t.name)).toEqual([
       'typescript-server',
       'typescript-web',
+      'typescript-web-database',
     ]);
   });
 
@@ -127,17 +134,19 @@ describe('the AGENTS.md of a rendered project', () => {
       const markdown = readFileSync(join(project.project, 'AGENTS.md'), 'utf8');
       expect(resolvedPaths(markdown).length).toBeGreaterThan(0);
       expect(missingPaths(project)).toEqual([]);
-      if (template.name === 'typescript-web') {
+      const startsHere = STARTS_HERE[template.name];
+      if (startsHere) {
         expect(markdown).toContain('## Start here');
-        expect(Buffer.byteLength(markdown)).toBeLessThanOrEqual(WEB_GUIDANCE_MAX_BYTES);
+        expect(Buffer.byteLength(markdown)).toBeLessThanOrEqual(startsHere.maxBytes);
       }
     };
     const name = `${template.name}: every path it names exists once its packages are installed`;
-    if (template.name === 'typescript-web') {
+    const startsHere = STARTS_HERE[template.name];
+    if (startsHere) {
       specTest(
         name,
         {
-          feature: 'typescript/web-template',
+          feature: startsHere.feature,
           requirement: 'its-agent-guidance-starts-here',
           check: 'every-path-its-agents-md-names-exists',
         },

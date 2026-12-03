@@ -25,7 +25,7 @@ Putnami does not copy the framework guides into your repository: the app skills 
 
 ## App skills
 
-When it creates a `typescript-web` or `typescript-server` project, `putnami init` also writes the app skills of `@putnami/typescript` under `.agents/skills/` and `.claude/skills/`: one skill per common step of an app, a page with its loader, a form with its action, a table with its repository and migration, a test with a database, and the production build. An assistant reads each skill's name and description up front and its body, the code and the reference it comes from, only at the step that needs it. Putnami manages them like any agent content: `putnami upgrade` follows the extension's release; a skill you edited is never overwritten: the upgrade names it and stops writing agent content until you restore or move it.
+When it creates a `typescript-web`, `typescript-web-database` or `typescript-server` project, `putnami init` also writes the app skills of `@putnami/typescript` under `.agents/skills/` and `.claude/skills/`: one skill per common step of an app, a page with its loader, a form with its action, a table with its repository and migration, a test with a database, and the production build. An assistant reads each skill's name and description up front and its body, the code and the reference it comes from, only at the step that needs it. Putnami manages them like any agent content: `putnami upgrade` follows the extension's release; a skill you edited is never overwritten: the upgrade names it and stops writing agent content until you restore or move it.
 
 ## Context, tools, and workflows are separate layers
 

@@ -12,7 +12,7 @@ Start in an empty directory after [installing Putnami](/docs/getting-started):
 putnami init webapp
 ```
 
-This scaffolds a full React SSR application from the `typescript-web` template, with file-based routing, a plain-HTML layout and home page, and example pages built with `@putnami/ui`.
+This scaffolds a full React SSR application from the `typescript-web` template, with file-based routing, a plain-HTML layout and home page, and example pages built with `@putnami/ui`. For an app with a table, `putnami init webapp --template web-database` starts from `typescript-web-database` instead: one Postgres table, the page that lists and adds its rows, and its test, without the examples.
 
 ### 2) Run it
 

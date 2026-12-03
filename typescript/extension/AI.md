@@ -116,6 +116,7 @@ group and reports 130, escalating to SIGKILL after the grace period.
 | `typescript-library` | Library with a public entry point and a test that imports through it |
 | `typescript-server` | HTTP server with file-based API routing and declared query/body input |
 | `typescript-web` | React SSR app: file-routed pages, layout, error and not-found boundaries, a loader/action pair, one island |
+| `typescript-web-database` | React SSR app with one Postgres table and no examples: a page, its loader and action, the table's repository and migration, a test on an isolated database |
 
 They live in `typescript/templates/` and are packaged by `@putnami/scaffold`,
 not by this extension. Each declares its own feature and spec; the contract they

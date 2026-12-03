@@ -57,7 +57,7 @@ directory with a `putnami.template.json` next to a `putnami.json` declaring
 | Template | Path |
 |----------|------|
 | `go-library`, `go-server` | [`go/templates/`](../../go/templates) |
-| `typescript-library`, `typescript-server`, `typescript-web` | [`typescript/templates/`](../../typescript/templates) |
+| `typescript-library`, `typescript-server`, `typescript-web`, `typescript-web-database` | [`typescript/templates/`](../../typescript/templates) |
 | `python-library`, `python-server` | [`python/templates/`](../../python/templates) |
 
 **Consumers** — all in `@putnami/cli`:

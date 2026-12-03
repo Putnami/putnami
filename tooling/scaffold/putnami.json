@@ -16,7 +16,8 @@
     "/python/templates/python-server",
     "/typescript/templates/typescript-library",
     "/typescript/templates/typescript-server",
-    "/typescript/templates/typescript-web"
+    "/typescript/templates/typescript-web",
+    "/typescript/templates/typescript-web-database"
   ],
   "publish": [
     "archives"
@@ -46,7 +47,8 @@
         "../../python/templates/python-server/**",
         "../../typescript/templates/typescript-library/**",
         "../../typescript/templates/typescript-server/**",
-        "../../typescript/templates/typescript-web/**"
+        "../../typescript/templates/typescript-web/**",
+        "../../typescript/templates/typescript-web-database/**"
       ]
     }
   }

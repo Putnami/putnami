@@ -233,7 +233,8 @@ reads and hashes them.
 ### `putnami init`
 
 The TypeScript starter opts into the app skills of `@putnami/typescript` when
-`init` renders a `typescript-web` or `typescript-server` project: after its
+`init` renders a `typescript-web`, `typescript-web-database` or
+`typescript-server` project: after its
 extension phase, `init` adds `extension:@putnami/typescript` to `agentArtifacts`
 and writes the skills, only when the pinned release ships agent content. A
 workspace with no project, a library, or another language's project gets none.
@@ -292,7 +293,7 @@ moments that reconcile them. No session start does.
 | Situation | What happens |
 |---|---|
 | `init` with a starter that opts into content | both declarations are written, the extension is installed and pinned, and its content is materialized |
-| `init` rendering a `typescript-web` or `typescript-server` project | after the extension phase, the opt-in is added when the pinned `@putnami/typescript` ships content, and the app skills are materialized |
+| `init` rendering a `typescript-web`, `typescript-web-database` or `typescript-server` project | after the extension phase, the opt-in is added when the pinned `@putnami/typescript` ships content, and the app skills are materialized |
 | `init` with a starter that opts into nothing | nothing is added: no declaration, no files, no install |
 | An existing workspace with no `agentArtifacts` | the agent phase is skipped before any lock read; `install` still drops any pin under `agentArtifacts` |
 | `install` with the extension pinned | exactly the content manifest's files are materialized at that release; nothing moves in the lock |

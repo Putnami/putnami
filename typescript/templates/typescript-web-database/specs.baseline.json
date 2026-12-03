@@ -1,0 +1,12 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
+  "protocolVersion": 2,
+  "executableRequirements": [
+    "typescript/web-database-template#a-rendered-project-passes-its-tests",
+    "typescript/web-database-template#a-rendered-project-passes-lint",
+    "typescript/web-database-template#a-rendered-project-type-checks",
+    "typescript/web-database-template#a-server-rendered-form-keeps-static-ids",
+    "typescript/web-database-template#it-ships-no-examples-and-no-ui-kit",
+    "typescript/web-database-template#its-agent-guidance-starts-here"
+  ]
+}

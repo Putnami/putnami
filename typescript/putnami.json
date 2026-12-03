@@ -42,6 +42,7 @@
     "templates/proof",
     "templates/typescript-library",
     "templates/typescript-server",
-    "templates/typescript-web"
+    "templates/typescript-web",
+    "templates/typescript-web-database"
   ]
 }

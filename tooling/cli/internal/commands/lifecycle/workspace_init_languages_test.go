@@ -274,7 +274,7 @@ func TestInitRefusesAnUnknownTemplate(t *testing.T) {
 		{"another language's template", []string{"--extension", "ts", "--project", "api", "--template", "go-server"},
 			`--template "go-server" is a go template, and the first --extension language is typescript: give --extension go`},
 		{"no template", []string{"--project", "api", "--template", "typescript-cli"},
-			`--template "typescript-cli" is no typescript template (choose: typescript-web, typescript-server, typescript-library)`},
+			`--template "typescript-cli" is no typescript template (choose: typescript-web, typescript-web-database, typescript-server, typescript-library)`},
 		{"no project", []string{"--extension", "go", "--template", "go-library"}, "--template names the template of the project init creates: give its name, as in putnami init my-app --template go-library"},
 		{"from a monorepo tool", []string{"--from", "nx", "--template", "typescript-web"}, "does not combine with --project, --project-path, --template or --extension"},
 	} {
@@ -801,6 +801,7 @@ func TestInitTemplateNameDeclaresItsLanguage(t *testing.T) {
 	}{
 		{"a full Go name", []string{"api", "--template", "go-server"}, "go-server", "@putnami/go"},
 		{"a short TypeScript name", []string{"api", "--template", "server"}, "typescript-server", "@putnami/typescript"},
+		{"a short TypeScript name with a hyphen", []string{"api", "--template", "web-database"}, "typescript-web-database", "@putnami/typescript"},
 		{"a short name of the first language", []string{"--extension", "go", "api", "--template", "library"}, "go-library", "@putnami/go"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

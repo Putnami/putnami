@@ -20,6 +20,7 @@ Each language extension ships its own templates:
 | Template | Extension | Description |
 |----------|-----------|-------------|
 | `typescript-web` | `@putnami/typescript` | React SSR web app: file-routed pages, a shared layout, error and not-found boundaries, a loader/action pair, and one client-side island |
+| `typescript-web-database` | `@putnami/typescript` | React SSR web app with one Postgres table and no examples: a page that lists and adds its rows, its repository, its migration, and a test on an isolated database |
 | `typescript-server` | `@putnami/typescript` | HTTP server with `@putnami/application`, file-based API routing with declared query/body input, and tests |
 | `typescript-library` | `@putnami/typescript` | TypeScript library with a public entry point and a test that imports through it |
 | `go-server` | `@putnami/go` | HTTP server on the Putnami Go framework (`app`, `http`, `config`, `logger`, `platform`): typed port configuration, recovery/request-id/logging middleware, a JSON route, the operational endpoints (`/livez`, `/healthz`, `/readyz`, `/version`, `/_/health`), and a handler test |
@@ -55,7 +56,7 @@ Every template produces a project you can build, test and lint immediately. The
 can be started as well:
 
 ```bash
-putnami serve my-app     # applications: typescript-web, typescript-server, go-server, python-server
+putnami serve my-app     # applications: typescript-web, typescript-web-database, typescript-server, go-server, python-server
 putnami test my-lib      # every template
 ```
 

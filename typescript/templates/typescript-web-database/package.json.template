@@ -1,0 +1,29 @@
+{
+  "name": "<%= projectName %>",
+  "version": "0.0.1",
+  "private": true,
+  "main": "src/main.ts",
+  "exports": {
+    "./serve": "./src/serve.ts"
+  },
+  "scripts": {
+    "dev": "putnami-dev",
+    "build": "putnami-build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@putnami/application": "catalog:",
+    "@putnami/database": "catalog:",
+    "@putnami/runtime": "catalog:",
+    "@putnami/web": "catalog:",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "@types/react": "^19.2.3",
+    "@types/react-dom": "^19.2.3",
+    "react-refresh": "^0.18.0",
+    "typescript": "^6.0.2"
+  }
+}

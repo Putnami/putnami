@@ -293,7 +293,8 @@
       "artifacts": [
         "*-library",
         "*-server",
-        "typescript-web"
+        "typescript-web",
+        "typescript-web-database"
       ],
       "rollbackPoint": "the previous template archive channel pointer",
       "reversal": "Repoint the template archive channel at the previous version. Templates publish last because they pin the package versions published above them, so reversing them affects only new scaffolds."

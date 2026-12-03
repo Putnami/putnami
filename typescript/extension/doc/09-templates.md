@@ -124,9 +124,23 @@ the project still lints, type-checks and passes its tests.
 
 **Use case:** Full-stack web applications with React SSR, file-based routing, loaders, and actions.
 
+### `typescript-web-database`
+
+The shell of `typescript-web` with one Postgres table and no example pages:
+`putnami init my-app --template web-database` creates it. Its home page lists
+the rows of an `items` table through a loader and adds one through a validated
+action; `src/db/items.ts` declares the table and its inline migration, and
+`test/app.test.ts` serves the app on an isolated database from `provision()`.
+It depends on `@putnami/database` and not on `@putnami/ui`. Its README names
+the files to rename for your own table.
+
+It is `preview` in the workspace support catalog: its files, the shape of its
+table and the wiring of its test may still change before it becomes stable,
+and a change to them is named in the release notes.
+
 ## Skills for coding agents
 
-When `putnami init` creates a `typescript-web` or `typescript-server` project, it opts the workspace
+When `putnami init` creates a `typescript-web`, `typescript-web-database` or `typescript-server` project, it opts the workspace
 into the agent content of this extension (`extension:@putnami/typescript` in
 `agentArtifacts`) and writes its app skills under `.agents/skills/` and
 `.claude/skills/`, one per common step of an app:

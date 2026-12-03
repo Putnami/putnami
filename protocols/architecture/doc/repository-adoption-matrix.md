@@ -511,6 +511,7 @@ enforces on generated projects — has acquired an authority and needs a domain.
 | `/typescript/templates/typescript-library` | TypeScript template | `extension-providers` |
 | `/typescript/templates/typescript-server` | TypeScript template | `extension-providers` |
 | `/typescript/templates/typescript-web` | TypeScript template | `extension-providers` |
+| `/typescript/templates/typescript-web-database` | TypeScript template | `extension-providers` |
 
 ### Template proofs
 

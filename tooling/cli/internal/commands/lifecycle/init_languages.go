@@ -74,15 +74,17 @@ var starterNPMRegistries = map[string]json.RawMessage{
 // template greets a new user is init's choice, not language knowledge, so it
 // lives here. TypeScript greets with its web application, which a new user
 // sees answer in a browser; Go and Python with their server (decision
-// init-defaults-to-the-typescript-web-template). The TypeScript starter of an
-// app opts into the app skills its extension ships (decision
+// init-defaults-to-the-typescript-web-template). typescript-web-database is the
+// web application with one table and no examples (decision
+// a-web-app-starter-may-ship-its-database). The TypeScript starter of an app
+// opts into the app skills its extension ships (decision
 // app-starters-opt-into-their-app-skills).
 // TestInitStartersNameTheirExtension holds each one to its language's extension
 // and templates.
 var initStarters = map[string]initExtensionConfig{
 	"typescript": {packageName: "@putnami/typescript", template: "typescript-web",
-		templates: []string{"typescript-web", "typescript-server", "typescript-library"}, registries: starterNPMRegistries,
-		agentContent: "@putnami/typescript", agentContentTemplates: []string{"typescript-web", "typescript-server"}},
+		templates: []string{"typescript-web", "typescript-web-database", "typescript-server", "typescript-library"}, registries: starterNPMRegistries,
+		agentContent: "@putnami/typescript", agentContentTemplates: []string{"typescript-web", "typescript-web-database", "typescript-server"}},
 	"go":     {packageName: "@putnami/go", template: "go-server", templates: []string{"go-server", "go-library"}},
 	"python": {packageName: "@putnami/python", template: "python-server", templates: []string{"python-server", "python-library"}},
 }

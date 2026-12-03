@@ -26,7 +26,7 @@ function shippedBins(dependencies: Record<string, string>): Set<string> {
 
 describe('template scripts', () => {
   test('the server and web templates declare bun dev', () => {
-    for (const name of ['typescript-server', 'typescript-web']) {
+    for (const name of ['typescript-server', 'typescript-web', 'typescript-web-database']) {
       const template = templates.find((t) => t.name === name);
       expect(template).toBeDefined();
       const pkg = JSON.parse(readFileSync(join(template?.dir as string, 'package.json.template'), 'utf8'));

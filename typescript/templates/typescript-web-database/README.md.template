@@ -1,0 +1,47 @@
+# <%= projectName %>
+
+A React web application with server-side rendering and a Postgres table,
+created from Putnami's `typescript-web-database` template.
+
+## Commands
+
+Inside a Putnami workspace:
+
+```bash
+putnami serve <%= projectName %>            # run it with its database, reloading on change
+putnami test --projects <%= projectName %>  # run its tests on an isolated database
+putnami lint,test,build <%= projectName %>  # check it the way CI does
+```
+
+`putnami serve` and `putnami test` start a throwaway PostgreSQL, in Docker or
+from a local install, for the database `infra/requirements.json` declares. To
+run the tests on a PostgreSQL server you already run, name it:
+
+```bash
+PUTNAMI_TEST_PG_URL=postgres://postgres:postgres@localhost:5432/postgres putnami test --projects <%= projectName %>
+```
+
+Outside a Putnami workspace, `DATABASE_URL` names the server:
+
+```bash
+bun install                 # install it
+DATABASE_URL=<url> bun dev  # serve it, restarting on a change under src/
+DATABASE_URL=<url> bun test # run its tests, each suite on its own database
+bun run typecheck           # type-check it: Bun runs a type error, tsc reports it
+bun run build               # type-check it, then build it
+```
+
+## The table to rename
+
+The home page lists the rows of one table, `items`, and its form adds one.
+Rename the table to your own: `src/db/items.ts` declares it, its migration and
+its type; `src/app/loader.ts` and `src/app/action.ts` read and write it through
+its repository; `src/app/page.tsx` renders it; `test/app.test.ts` tests it.
+Rename its migration too, before it reaches a database you keep: a database
+records each migration it applied by name.
+
+## Documentation
+
+This README is the project's entry point. Put longer pages under `doc/` and
+link them from here: `putnami lint` fails on a relative link or an anchor that
+does not resolve. Putnami itself is documented at <https://putnami.dev/docs>.

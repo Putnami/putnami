@@ -212,6 +212,7 @@ The workspace records the release in `package.json#packageManager` and
 | You need... | Template | What you get |
 |-------------|----------|--------------|
 | A React SSR application | `typescript-web` | File-based pages, layouts, loaders, actions, islands, static assets |
+| A React SSR application with a Postgres table | `typescript-web-database` | One table, its migration and repository, a page with its loader and action, a test on an isolated database |
 | An HTTP API service | `typescript-server` | API routing, handlers, tests, application runtime |
 | A shared TypeScript package | `typescript-library` | Package exports, tests, workspace dependency wiring |
 
