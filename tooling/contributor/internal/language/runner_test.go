@@ -93,6 +93,32 @@ func TestLanguageFilesDistinguishesToolFailure(t *testing.T) {
 	}
 }
 
+func TestLanguageFilesSkipsTrackedSymlinkedDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fixture needs a directory symlink")
+	}
+	root := emptyRepo(t)
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "shared.txt"), []byte("Nous corrigeons le code\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "shared")); err != nil {
+		t.Skipf("directory symlink unavailable: %v", err)
+	}
+	if output, err := gittest.Command(root, "add", "shared").CombinedOutput(); err != nil {
+		t.Fatalf("git add: %v: %s", err, output)
+	}
+
+	var out, errors bytes.Buffer
+	runner := LanguageRunner{Root: root, Out: &out, Err: &errors}
+	if status := runner.RunLanguage(context.Background(), "files", nil); status != 0 {
+		t.Fatalf("status=%d output=%q error=%q", status, out.String(), errors.String())
+	}
+	if got := errors.String(); got != "change language: 0 scanned unit(s), no offender\n" {
+		t.Fatalf("diagnostic %q", got)
+	}
+}
+
 // emptyRepo is a repository with no commit.
 func emptyRepo(t *testing.T) string {
 	t.Helper()
