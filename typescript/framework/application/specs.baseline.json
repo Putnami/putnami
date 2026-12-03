@@ -48,6 +48,7 @@
     "typescript/application-lifecycle#signal-shutdown",
     "typescript/application-lifecycle#test-app-generation",
     "typescript/application-lifecycle#test-app-runs-the-project-application",
+    "typescript/application-lifecycle#test-app-submits-a-form-as-a-browser",
     "typescript/application-lifecycle#test-generation-optional-outputs",
     "typescript/authentication-authorization#authorization-decision",
     "typescript/authentication-authorization#bounded-introspection",

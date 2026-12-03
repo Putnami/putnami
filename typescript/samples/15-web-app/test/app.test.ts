@@ -17,20 +17,8 @@ afterAll(async () => {
   await db?.cleanup();
 });
 
-/** Posts the form as a browser without JavaScript does: the CSRF cookie and its hidden field. */
-async function postForm(fields: Record<string, string>) {
-  const page = await testApp.fetch('/');
-  const token = /name="_csrf" value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
-  return testApp.fetch('/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `_csrf=${token}` },
-    body: new URLSearchParams({ ...fields, _csrf: token }),
-    redirect: 'manual',
-  });
-}
-
 it('adds a book and lists it', async () => {
-  const added = await postForm({ title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin' });
+  const added = await testApp.submitForm('/', { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin' });
   expect(added.status).toBe(303);
 
   const html = await (await testApp.fetch('/')).text();
@@ -41,7 +29,7 @@ it('adds a book and lists it', async () => {
 });
 
 it('answers an empty title with the form and its message', async () => {
-  const refused = await postForm({ title: ' ', author: 'Anonymous' });
+  const refused = await testApp.submitForm('/', { title: ' ', author: 'Anonymous' });
   expect(refused.status).toBe(422);
   expect(await refused.text()).toContain('A title is required.');
 });

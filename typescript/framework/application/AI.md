@@ -75,8 +75,6 @@ export default endpoint()
   });
 ```
 
-A handler with nothing to declare is `endpoint((ctx) => ({ status: 'ok' }))`.
-
 ## Handler context
 
 An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
@@ -215,7 +213,8 @@ off); see `doc/telemetry.md`.
 `await createTestApp({ app })`, from `@putnami/application/testing`, starts the
 `app` of `src/main.ts` on a free port, migrations applied; call its
 `fetch('/users')`, then `stop()`. `provision()` of `@putnami/database`, awaited
-first, gives it an isolated, migrated database.
+first, gives it an isolated, migrated database. `submitForm(path, fields)`
+posts a form as a browser does (`doc/testing.md`).
 
 ## Where the rest is
 

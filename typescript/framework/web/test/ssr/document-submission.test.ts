@@ -5,8 +5,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { application, HttpPlugin, json, redirect } from '@putnami/application';
+import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import React from 'react';
 import { CsrfInput } from '../../src/client/form/csrf-input';
 import { useActionData } from '../../src/client/hooks/use-action-data.hook';
@@ -30,7 +33,7 @@ type Created = { title: string; created: string };
 type TitleError = { title: string; error: string };
 
 let actionRuns = 0;
-let server: { stop: () => Promise<void> } | undefined;
+let testApp: TestApp | undefined;
 let base = '';
 
 function TaskPage() {
@@ -78,14 +81,22 @@ beforeAll(async () => {
     },
   });
   root.merge(react.getHttpPlugin());
-  const app = application().use(root);
-  await app.start();
-  base = `http://localhost:${root.getServer()?.port}`;
-  server = { stop: () => app.stop() };
+  // createTestApp builds the application, and the build writes a `./serve`
+  // export into the package.json of the project root: this package's own.
+  // Build against an empty project root, as the analytics tests do.
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'putnami-web-submission-'));
+  process.env['PUTNAMI_PROJECT_ROOT'] = emptyRoot;
+  try {
+    testApp = await createTestApp({ app: application().use(root), generate: false });
+  } finally {
+    process.env['PUTNAMI_PROJECT_ROOT'] = packageRoot;
+    rmSync(emptyRoot, { recursive: true, force: true });
+  }
+  base = testApp.baseUrl;
 });
 
 afterAll(async () => {
-  await server?.stop();
+  await testApp?.stop();
 });
 
 /** A page GET, for the CSRF cookie and the hidden field it renders. */
@@ -169,6 +180,47 @@ describe('a form posted without JavaScript', () => {
       expect(actionRuns).toBe(1);
     },
   );
+});
+
+describe('a form submitted with the test app helper', () => {
+  it("answers the page with the action's validation message and status, as a browser does", async () => {
+    actionRuns = 0;
+    const response = await testApp?.submitForm('/tasks/new', { title: '   ' });
+    const html = (await response?.text()) ?? '';
+
+    expect(response?.status).toBe(422);
+    expect(response?.headers.get('Content-Type')).toContain('text/html');
+    expect(html).toContain('<p id="error">Title is required.</p>');
+    expect(actionRuns).toBe(1);
+  });
+
+  it('does not follow a redirect', async () => {
+    const response = await testApp?.submitForm('/tasks/new', { title: 'go' });
+
+    expect(response?.status).toBe(303);
+    expect(response?.headers.get('Location')).toBe('/tasks');
+  });
+
+  it('answers JSON to a helper call that asks for it', async () => {
+    const response = await testApp?.submitForm(
+      '/tasks/new',
+      { title: 'ok' },
+      { headers: { Accept: 'application/json' } },
+    );
+
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('Content-Type')).toContain('application/json');
+    expect(await response?.json()).toEqual({ title: 'ok', created: 'Created.' });
+  });
+
+  it('posts a FormData as multipart', async () => {
+    const form = new FormData();
+    form.set('title', '   ');
+    const response = await testApp?.submitForm('/tasks/new', form);
+
+    expect(response?.status).toBe(422);
+    expect(await response?.text()).toContain('<p id="error">Title is required.</p>');
+  });
 });
 
 describe('a submission that asks for data', () => {

@@ -102,6 +102,19 @@
           }
         },
         {
+          "id": "test-app-submits-a-form-as-a-browser",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-submitted-form-asks-for-html-and-carries-the-csrf-of-its-page",
+              "a-submitted-formdata-is-posted-as-a-copy-with-its-own-boundary",
+              "a-submitted-form-keeps-the-session-cookie-of-the-caller"
+            ]
+          }
+        },
+        {
           "id": "bun-only-generate-declares-infra",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

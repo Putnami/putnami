@@ -289,7 +289,9 @@ which answer JSON.
 Replace `test/app.test.ts`, which tests the home page the template had.
 `provision()` creates an isolated database for the suite and applies the
 migrations; `createTestApp({ app })` starts the app of `src/main.ts` on a free
-port.
+port. `testApp.submitForm(path, fields)` posts a form as a browser does, with
+the page's CSRF cookie and field, asking for HTML; a bare `fetch` POST gets the
+action's JSON.
 
 ```ts
 // test/app.test.ts
@@ -311,20 +313,8 @@ afterAll(async () => {
   await db?.cleanup();
 });
 
-/** Posts the form as a browser without JavaScript does: the CSRF cookie and its hidden field. */
-async function postForm(fields: Record<string, string>) {
-  const page = await testApp.fetch('/');
-  const token = /name="_csrf" value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
-  return testApp.fetch('/', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `_csrf=${token}` },
-    body: new URLSearchParams({ ...fields, _csrf: token }),
-    redirect: 'manual',
-  });
-}
-
 it('adds a book and lists it', async () => {
-  const added = await postForm({ title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin' });
+  const added = await testApp.submitForm('/', { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin' });
   expect(added.status).toBe(303);
 
   const html = await (await testApp.fetch('/')).text();
@@ -335,7 +325,7 @@ it('adds a book and lists it', async () => {
 });
 
 it('answers an empty title with the form and its message', async () => {
-  const refused = await postForm({ title: ' ', author: 'Anonymous' });
+  const refused = await testApp.submitForm('/', { title: ' ', author: 'Anonymous' });
   expect(refused.status).toBe(422);
   expect(await refused.text()).toContain('A title is required.');
 });
@@ -361,8 +351,9 @@ putnami test --projects webapp
 The build writes `infra/requirements.json`, which says the app needs Postgres,
 and the migration bundle `provision()` applies; commit
 `infra/requirements.json`. `putnami test` starts a throwaway Postgres, in
-Docker or from a local install. Without the CLI, `DATABASE_URL=... bun test`
-uses the server that URL names.
+Docker or from a local install, unless `PUTNAMI_TEST_PG_URL` names a server;
+it never reads `DATABASE_URL`. Without the CLI, `DATABASE_URL=... bun test`
+uses that server.
 
 ## Build and start
 

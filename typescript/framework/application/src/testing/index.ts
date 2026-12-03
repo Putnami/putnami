@@ -1,5 +1,5 @@
 export { createTestApp } from './test-app';
-export type { TestApp, TestAppOptions } from './test-app';
+export type { SubmitFormOptions, TestApp, TestAppOptions } from './test-app';
 export type { HookLogEvent } from '../generate/runner';
 export type {
   GeneratedOutputs,

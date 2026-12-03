@@ -144,6 +144,10 @@
       "text": "createTestApp({ app }) builds and starts the application the project composes, the app() of src/main.ts, on an ephemeral port in place of the port its http() plugin reads, so a test proves what the application does at start, such as applying its migrations; plugins given beside it are added to it."
     },
     {
+      "id": "test-app-submits-a-form-as-a-browser",
+      "text": "The app createTestApp returns has submitForm(path, fields, options?), which submits a form as a browser without JavaScript does: it loads the form's page first with the caller's headers, then posts the fields urlencoded, or a copy of a FormData as multipart, asking for HTML, with the page's cookies and hidden _csrf field; the caller's Cookie wins on a shared name and no redirect is followed."
+    },
+    {
       "id": "bun-only-generate-declares-infra",
       "text": "putnami-generate merges the infra fragments the hooks wrote under .gen/infra into the committed infra/requirements.json in the bytes putnami build writes, and removes the file when no fragment declares a resource, so a project generated with Bun alone declares its database."
     }

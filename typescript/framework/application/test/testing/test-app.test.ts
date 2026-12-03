@@ -8,7 +8,8 @@ import { platform } from '../../src/platform/platform.plugin';
 import type { Plugin } from '../../src/application/module.types';
 import { specTest } from '@putnami/runtime/spectest';
 import { application } from '../../src/application/application';
-import { http } from '../../src/http/http.plugin';
+import { HttpPlugin, http } from '../../src/http/http.plugin';
+import { HttpResponse } from '../../src/http/http-response';
 import { type BundleOperation, type BundlePayload, computePayloadHash, type MigrationSource } from '@putnami/migration';
 
 let testApp: TestApp | undefined;
@@ -88,6 +89,123 @@ describe('createTestApp', () => {
     });
     const res = await testApp.fetch('/healthz');
     expect(res.status).toBe(200);
+  });
+
+  describe('submitForm', () => {
+    const SUBMIT = {
+      feature: 'typescript/application-lifecycle',
+      requirement: 'test-app-submits-a-form-as-a-browser',
+    } as const;
+
+    type Seen = { method: string; type: string | null; accept: string | null; cookie: string | null; body: string };
+
+    /** A form page that issues a CSRF cookie and field, and a POST route recording what it receives. */
+    async function startForm(
+      page: (cookie: string | null) => HttpResponse | undefined = () => undefined,
+    ): Promise<Seen[]> {
+      const seen: Seen[] = [];
+      testApp = await createTestApp({
+        configure: (app) => {
+          const server = app.getPlugin(HttpPlugin);
+          server.get('/form', (ctx) => {
+            const cookie = ctx.req.headers.get('Cookie');
+            seen.push({ method: 'GET', type: null, accept: ctx.req.headers.get('Accept'), cookie, body: '' });
+            return (
+              page(cookie) ??
+              new HttpResponse('<input type="hidden" name="_csrf" value="tok-1">', {
+                headers: [
+                  ['Content-Type', 'text/html'],
+                  ['Set-Cookie', '_csrf=tok-1; Path=/; HttpOnly'],
+                  ['Set-Cookie', 'theme=dark; Path=/'],
+                ],
+              })
+            );
+          });
+          server.post('/form', async (ctx) => {
+            seen.push({
+              method: 'POST',
+              type: ctx.req.headers.get('Content-Type'),
+              accept: ctx.req.headers.get('Accept'),
+              cookie: ctx.req.headers.get('Cookie'),
+              body: await ctx.req.text(),
+            });
+            return { ok: true };
+          });
+        },
+      });
+      return seen;
+    }
+
+    specTest(
+      'posts urlencoded, asking for HTML, with the CSRF cookie and field of the form page',
+      { ...SUBMIT, check: 'a-submitted-form-asks-for-html-and-carries-the-csrf-of-its-page' },
+      async () => {
+        const seen = await startForm();
+
+        const res = await testApp?.submitForm('/form', { title: 'a b', tag: ['x', 'y'] });
+        expect(res?.status).toBe(200);
+        const posted = seen.filter((request) => request.method === 'POST');
+        expect(posted).toHaveLength(1);
+        expect(posted[0]?.type).toBe('application/x-www-form-urlencoded');
+        expect(posted[0]?.accept).toStartWith('text/html,application/xhtml+xml');
+        expect(posted[0]?.cookie).toBe('_csrf=tok-1; theme=dark');
+        const body = new URLSearchParams(posted[0]?.body);
+        expect(body.get('_csrf')).toBe('tok-1');
+        expect(body.get('title')).toBe('a b');
+        expect(body.getAll('tag')).toEqual(['x', 'y']);
+
+        await testApp?.submitForm('/form', { title: 'x' }, { page: false, headers: { Accept: 'application/json' } });
+        const last = seen[seen.length - 1];
+        expect(last?.accept).toBe('application/json');
+        expect(last?.cookie).toBeNull();
+        expect(new URLSearchParams(last?.body).has('_csrf')).toBe(false);
+
+        await testApp?.submitForm('/form', { title: 'x' }, { page: false, headers: { 'Content-Type': 'text/plain' } });
+        expect(seen[seen.length - 1]?.type).toBe('text/plain');
+      },
+    );
+
+    specTest(
+      'posts a FormData as a copy, whatever Content-Type the caller names',
+      { ...SUBMIT, check: 'a-submitted-formdata-is-posted-as-a-copy-with-its-own-boundary' },
+      async () => {
+        const seen = await startForm();
+        const form = new FormData();
+        form.set('title', 'a b');
+
+        await testApp?.submitForm('/form', form, { headers: { 'Content-Type': 'text/plain' } });
+
+        expect(form.has('_csrf')).toBe(false);
+        const posted = seen.filter((request) => request.method === 'POST');
+        expect(posted[0]?.type).toStartWith('multipart/form-data; boundary=');
+        expect(posted[0]?.body).toContain('name="_csrf"');
+        expect(posted[0]?.body).toContain('tok-1');
+      },
+    );
+
+    specTest(
+      'keeps the cookie of the caller on the page and on the post, over the cookies of the page',
+      { ...SUBMIT, check: 'a-submitted-form-keeps-the-session-cookie-of-the-caller' },
+      async () => {
+        const seen = await startForm((cookie) =>
+          cookie?.includes('session=abc') ? undefined : new HttpResponse('login', { status: 401 }),
+        );
+
+        await testApp?.submitForm(
+          '/form',
+          { title: 'a' },
+          { headers: { Cookie: 'session=abc; theme=light', 'X-Tenant': 't1' } },
+        );
+
+        const [loaded, posted] = seen;
+        expect(loaded?.method).toBe('GET');
+        expect(loaded?.cookie).toBe('session=abc; theme=light');
+        expect(loaded?.accept).toStartWith('text/html');
+        expect(posted?.method).toBe('POST');
+        expect(posted?.cookie).toBe('_csrf=tok-1; theme=light; session=abc');
+        expect(new URLSearchParams(posted?.body).get('_csrf')).toBe('tok-1');
+      },
+    );
   });
 
   it('calls configure callback', async () => {

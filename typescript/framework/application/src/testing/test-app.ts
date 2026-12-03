@@ -54,6 +54,19 @@ export interface TestAppOptions {
 }
 
 /**
+ * Options of {@link TestApp.submitForm}: the `RequestInit` of the POST, plus
+ * the page that carries the form.
+ */
+export interface SubmitFormOptions extends Omit<RequestInit, 'body' | 'method'> {
+  /**
+   * The page that renders the form, which the submission reads its CSRF cookie
+   * and hidden `_csrf` field from, as a browser does. Default: the path the
+   * form is posted to. `false` posts without loading a page first.
+   */
+  page?: string | false;
+}
+
+/**
  * The return value of {@link createTestApp}.
  */
 export interface TestApp {
@@ -63,9 +76,33 @@ export interface TestApp {
   baseUrl: string;
   /** `fetch` pre-bound to `baseUrl` — call with a path like `fetch('/users')` */
   fetch: (path: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * Submit a form as a browser without JavaScript does, and return the
+   * response: a `POST` of `application/x-www-form-urlencoded` (a `FormData`
+   * posts as `multipart/form-data`) that asks for HTML, so a page that renders
+   * the action's result answers with the page and the action's status, not
+   * with the action's JSON. It first loads the form's page (`options.page`,
+   * default `path`) with the headers of `options` and `Accept: text/html`, to
+   * send back the CSRF cookie and the `_csrf` field the page carries, when it
+   * has them. The `Cookie` of `options.headers`, such as a session, goes on
+   * both requests and wins over the page's cookies of the same name. A
+   * redirect is not followed (`redirect: 'manual'`), so the test reads its
+   * status and `Location`. `options.headers` win over the browser's on the
+   * POST: `Accept: 'application/json'` asks for the action's data. A `FormData`
+   * keeps the `Content-Type` that carries its boundary. A field of several
+   * values is an array.
+   */
+  submitForm: (
+    path: string,
+    fields: Record<string, string | string[]> | FormData,
+    options?: SubmitFormOptions,
+  ) => Promise<Response>;
   /** Stop the application and release resources */
   stop: () => Promise<void>;
 }
+
+/** What a browser's document request sends in `Accept`. */
+const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
 /**
  * Create, build, and start a test application with an ephemeral HTTP port.
@@ -112,12 +149,70 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const port = app.getPlugin(HttpPlugin).getServer()?.port ?? 3000;
   const baseUrl = `http://localhost:${port}`;
 
+  const request = (path: string, init?: RequestInit) => globalThis.fetch(`${baseUrl}${path}`, init);
+
   return {
     app,
     baseUrl,
-    fetch: (path: string, init?: RequestInit) => globalThis.fetch(`${baseUrl}${path}`, init),
+    fetch: request,
+    submitForm: (path, fields, options = {}) => submitForm(request, path, fields, options),
     stop: () => app.stop(),
   };
+}
+
+/** The `name=value` pairs of a `Cookie` header, or of one `Set-Cookie` value up to its attributes. */
+function cookiePairs(header: string | null): Map<string, string> {
+  const pairs = new Map<string, string>();
+  for (const pair of (header ?? '').split(';')) {
+    const at = pair.indexOf('=');
+    if (at > 0) pairs.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim());
+  }
+  return pairs;
+}
+
+async function submitForm(
+  request: (path: string, init?: RequestInit) => Promise<Response>,
+  path: string,
+  fields: Record<string, string | string[]> | FormData,
+  { page = path, ...init }: SubmitFormOptions,
+): Promise<Response> {
+  const given = new Headers(init.headers);
+  const cookies = new Map<string, string>();
+  let token: string | undefined;
+  if (page !== false) {
+    // The page load carries the caller's headers, a session cookie among them.
+    const load = new Headers(given);
+    load.set('Accept', BROWSER_ACCEPT);
+    load.delete('Content-Type');
+    const loaded = await request(page, { headers: load });
+    for (const value of loaded.headers.getSetCookie()) {
+      for (const [name, cookie] of cookiePairs(value.split(';', 1)[0] ?? null)) cookies.set(name, cookie);
+    }
+    token = /name="_csrf" value="([^"]+)"/.exec(await loaded.text())?.[1];
+  }
+  // The caller's cookies win over the page's on the same name.
+  for (const [name, cookie] of cookiePairs(given.get('Cookie'))) cookies.set(name, cookie);
+
+  const headers = new Headers({ Accept: BROWSER_ACCEPT });
+  let body: FormData | URLSearchParams;
+  if (fields instanceof FormData) {
+    // A copy: the caller may submit the same form again, with another token.
+    body = new FormData();
+    for (const [name, value] of fields) body.append(name, value);
+    if (token && !body.has('_csrf')) body.set('_csrf', token);
+    // fetch sets the multipart boundary: a Content-Type of the caller would break it.
+    given.delete('Content-Type');
+  } else {
+    body = new URLSearchParams();
+    if (token && !('_csrf' in fields)) body.set('_csrf', token);
+    for (const [name, value] of Object.entries(fields)) {
+      for (const one of Array.isArray(value) ? value : [value]) body.append(name, one);
+    }
+    headers.set('Content-Type', 'application/x-www-form-urlencoded');
+  }
+  for (const [name, value] of given) headers.set(name, value);
+  if (cookies.size > 0) headers.set('Cookie', [...cookies].map(([name, value]) => `${name}=${value}`).join('; '));
+  return request(path, { redirect: 'manual', ...init, method: 'POST', headers, body });
 }
 
 /**

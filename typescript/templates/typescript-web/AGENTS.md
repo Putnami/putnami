@@ -11,7 +11,7 @@ One rule picks the command: inside a Putnami workspace (a `putnami.workspace.jso
 | Install | `putnami install` | `bun install` |
 | Add a package | `putnami deps add <package> --projects <p>` | `bun add <package>` |
 | Serve, restart on a change under `src/` | `putnami serve <p>` | `bun dev` |
-| Test | `putnami test --projects <p>` | `bun test` |
+| Test | `putnami test --projects <p>`; it starts a throwaway Postgres, or uses the server `PUTNAMI_TEST_PG_URL=<url>` names, never `DATABASE_URL` | `bun test` |
 | Type-check | `putnami build --projects <p>` | `bun run typecheck` |
 | Production executable | `putnami build --projects <p> --types --compile` | `bun run build` |
 
@@ -31,7 +31,7 @@ Each `@putnami/*` package this project depends on ships an `AI.md` and guides un
 - **Table and components**: the shell under `src/app/` is plain HTML; `@putnami/ui` (`Table`, `Card`, `Button`, `Input`, layout) serves only the example pages under `src/app/(examples)/`, inside their `ThemeProvider`. The README says how to remove the examples with the kit, or keep the kit for your pages. `node_modules/@putnami/ui/AI.md`
 - **Repository and migration**: add `@putnami/database` (see Commands); `Table('name', { ... })` declares a table, a `Repository` reads and writes it, and an inline SQL migration creates it. `node_modules/@putnami/database/AI.md`, then its `doc/entities.md`, `doc/repository.md` and `doc/migrations.md`.
 - **Test database**: `provision()` of `@putnami/database` gives the tests an isolated, migrated database. `node_modules/@putnami/database/doc/test-database.md`
-- **Tests**: `createTestApp()` of `@putnami/application/testing` serves the app in a test; `test/` has an example. `node_modules/@putnami/application/doc/testing.md`
+- **Tests**: `createTestApp()` of `@putnami/application/testing` serves the app in a test, and `testApp.submitForm(path, fields)` posts a form as a browser does (a bare `fetch` POST gets JSON, not the page); `test/` has an example. `node_modules/@putnami/application/doc/testing.md`
 - **Build and start**: `putnami serve <p>` starts it in development. The production executable command (see Commands) compiles for this machine into `.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>` under the workspace root, `<path>` being this project's directory from the root (`dist/serve.bundled-<os>-<arch>` outside a workspace). Start it from this directory, which holds the client files it serves: `NODE_ENV=production PORT=8080 <root>/.putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch>`, such as `serve.bundled-linux-x64`. `node_modules/@putnami/application/doc/build.md`
 
 The whole path for a service with Postgres, from the template to a running image: `node_modules/@putnami/database/doc/build-a-postgres-api.md`. <https://putnami.dev/llms.txt> indexes the published documentation, each page as Markdown.

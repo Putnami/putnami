@@ -42,6 +42,7 @@ await stop();
 | `app` | `Application` | The running application instance |
 | `baseUrl` | `string` | Resolved base URL (e.g. `http://localhost:54321`) |
 | `fetch` | `(path, init?) => Promise<Response>` | `fetch` pre-bound to `baseUrl` |
+| `submitForm` | `(path, fields, options?) => Promise<Response>` | Submits a form as a browser without JavaScript does ([below](#submit-a-form)) |
 | `stop` | `() => Promise<void>` | Stop the application and release resources |
 
 ### Test the application the project composes
@@ -57,6 +58,44 @@ import { app } from '../src/main';
 const testApp = await createTestApp({ app });
 const res = await testApp.fetch('/');
 await testApp.stop();
+```
+
+### Submit a form
+
+A form posted without JavaScript is answered with its page only when the
+request asks for HTML, as a browser's document request does. A `fetch` POST
+with no `Accept` gets the action's data as JSON. `submitForm(path, fields)`
+posts the way the browser does:
+
+- `Content-Type: application/x-www-form-urlencoded` (`multipart/form-data` for
+  a `FormData`, which it copies) and `Accept: text/html,application/xhtml+xml,...`;
+  a field of several values is an array, `{ tag: ['a', 'b'] }`;
+- the CSRF cookie and the hidden `_csrf` field of the form's page, which it
+  loads first (`options.page`, default `path`; `false` loads none), with the
+  headers of `options` and `Accept: text/html`. The `Cookie` of
+  `options.headers`, such as a session, goes on both requests, and wins over
+  the page's cookies of the same name;
+- no redirect followed (`redirect: 'manual'`), so the test reads the status and
+  the `Location`.
+
+The response is the page, with the action's status: a rejected value is a 422
+page carrying its message. On the POST, `options.headers` win over those
+above, except the `Content-Type` of a `FormData`, which carries its boundary:
+`{ headers: { Accept: 'application/json' } }` is a client that asks for the
+action's data, which it receives as before.
+
+```typescript nocheck
+import { createTestApp } from '@putnami/application/testing';
+import { app } from '../src/main';
+
+const testApp = await createTestApp({ app });
+
+const refused = await testApp.submitForm('/books', { title: ' ' });
+expect(refused.status).toBe(422);
+expect(await refused.text()).toContain('A title is required.');
+
+const data = await testApp.submitForm('/books', { title: ' ' }, { headers: { Accept: 'application/json' } });
+expect(await data.json()).toMatchObject({ error: 'A title is required.' });
 ```
 
 ### Example with DI and routes
