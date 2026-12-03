@@ -79,6 +79,10 @@
         "UseForDescribe is refused.",
         "A configured surface with no registrations emits an empty inventory."
       ]
+    },
+    {
+      "id": "listening-line",
+      "text": "The start line names the port the listener bound, so a configured port 0 names the ephemeral port the server answers on."
     }
   ],
   "decisions": [

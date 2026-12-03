@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -104,6 +105,25 @@ func TestServerPlugin_ListeningLogStaysHumanReadable(t *testing.T) {
 	}
 	if _, ok := record["durationMs"]; !ok {
 		t.Error("the existing durationMs field must survive")
+	}
+}
+
+// TestServerPlugin_ListeningLineNamesTheBoundPort: under putnami serve the
+// server starts with PORT=0, so the configured address is ":0". The line a
+// developer reads names the port the listener bound, the one the marker
+// carries, never ":0".
+func TestServerPlugin_ListeningLineNamesTheBoundPort(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "readiness-marker", "the-listening-line-names-the-bound-port")
+	record := startAndCaptureListeningRecord(t)
+
+	data, ok := runtimeproto.ReadyMarkerFromLogRecord(record)
+	if !ok || len(data.Endpoints) != 1 {
+		t.Fatalf("listening record carries no single bound endpoint: %v", record)
+	}
+	message, _ := record["message"].(string)
+	want := "listening http://localhost:" + strconv.Itoa(data.Endpoints[0].Port)
+	if !strings.HasSuffix(message, want) {
+		t.Errorf("listening message = %q, want it to end with %q", message, want)
 	}
 }
 

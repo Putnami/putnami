@@ -267,7 +267,12 @@ func (p *Plugin) Start(_ context.Context, _ *app.Module) error {
 		return errors.Wrapf(err, CodeGrpcListen, "grpc listen failed", errors.String("addr", addr))
 	}
 
-	p.log.Info(fmt.Sprintf("gRPC server listening on %s", addr))
+	// The line names the bound port: a configured port 0 binds an ephemeral one.
+	shown := addr
+	if tcpAddr, ok := ln.Addr().(*net.TCPAddr); ok {
+		shown = fmt.Sprintf(":%d", tcpAddr.Port)
+	}
+	p.log.Info(fmt.Sprintf("gRPC server listening on %s", shown))
 
 	go func() {
 		if err := p.server.Serve(ln); err != nil {

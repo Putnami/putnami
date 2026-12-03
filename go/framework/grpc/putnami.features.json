@@ -145,6 +145,15 @@
               "an-empty-surface-writes-an-empty-inventory"
             ]
           }
+        },
+        {
+          "id": "listening-line",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-listening-line-names-the-bound-port"]
+          }
         }
       ]
     }

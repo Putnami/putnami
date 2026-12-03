@@ -427,7 +427,13 @@ func (p *ServerPlugin) Start(_ context.Context, owner *app.Module) error {
 	p.mu.Lock()
 	p.readyEndpoints = endpoints
 	p.mu.Unlock()
-	p.log.Info(fmt.Sprintf("⚡️ listening http://localhost%s", addr), attrs...)
+	// The line names the bound port: with PORT=0, as under putnami serve, the
+	// configured address is ":0", which nothing answers on.
+	shown := addr
+	if len(endpoints) == 1 {
+		shown = fmt.Sprintf(":%d", endpoints[0].Port)
+	}
+	p.log.Info(fmt.Sprintf("⚡️ listening http://localhost%s", shown), attrs...)
 
 	go func() {
 		if err := server.Serve(ln); err != nil && err != http.ErrServerClosed {

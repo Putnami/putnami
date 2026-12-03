@@ -300,6 +300,37 @@ func TestPluginStartAndStop(t *testing.T) {
 	}
 }
 
+// TestPluginListeningLineNamesTheBoundPort: a configured port 0 binds an
+// ephemeral port, and the line a developer reads names that port, not ":0".
+func TestPluginListeningLineNamesTheBoundPort(t *testing.T) {
+	spectest.Proves(t, "go/grpc-services", "listening-line", "the-listening-line-names-the-bound-port")
+	var out strings.Builder
+	p := NewPlugin(Config{Port: 0})
+	p.log = logger.New("grpc", logger.LevelDebug, logger.NewJSONSinkWriter(&out))
+	if err := p.Start(context.Background(), nil); err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	t.Cleanup(func() { _ = p.Stop(context.Background(), nil) })
+
+	const prefix = "gRPC server listening on :"
+	_, rest, found := strings.Cut(out.String(), prefix)
+	if !found {
+		t.Fatalf("no listening line in the plugin's output:\n%s", out.String())
+	}
+	port := rest
+	if end := strings.IndexFunc(rest, func(r rune) bool { return r < '0' || r > '9' }); end >= 0 {
+		port = rest[:end]
+	}
+	if port == "" || port == "0" {
+		t.Fatalf("the listening line names port %q, want the bound port:\n%s", port, out.String())
+	}
+	conn, err := net.DialTimeout("tcp", "localhost:"+port, time.Second)
+	if err != nil {
+		t.Fatalf("nothing listens on the port the line names, %s: %v", port, err)
+	}
+	_ = conn.Close()
+}
+
 func TestPluginStartWithInterceptors(t *testing.T) {
 	ln, err := net.Listen("tcp", ":0")
 	if err != nil {
