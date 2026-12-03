@@ -20,6 +20,7 @@ var (
 	ecosystemPattern    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	namespacePattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	projectIDPattern    = regexp.MustCompile(`^/?[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+	domainLabelPattern  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 )
 
 // visibilityLevels is the ordered closed vocabulary of the inheritance chain.
@@ -289,6 +290,181 @@ func validateEnvs(add func(diag.Diagnostic), document Document) {
 	for _, name := range sortedMapKeys(document.Envs) {
 		validateEnvironment(add, "envs."+name, document.Envs[name])
 	}
+	validateDomainOwners(add, document.Envs)
+}
+
+// domainOwner is the environment and the workload rule that claim a host.
+type domainOwner struct {
+	environment string
+	rule        int
+}
+
+func (o domainOwner) field() string {
+	return fmt.Sprintf("envs.%s.workloads[%d]", o.environment, o.rule)
+}
+
+// validateDomainOwners refuses a host that two owners claim. One environment
+// owns a host: two environments that serve one host would route it to two
+// instances. Two rules of one environment that claim one host would route it
+// to two workloads, so they are refused with the same code. Environments are
+// visited in name order and rules in declaration order, so the first claim is
+// the one the finding names first.
+func validateDomainOwners(add func(diag.Diagnostic), envs map[string]Environment) {
+	owners := map[string]domainOwner{}
+	for _, name := range sortedMapKeys(envs) {
+		for index, workload := range envs[name].Workloads {
+			domains, _ := workload.DomainOverride()
+			claimant := domainOwner{environment: name, rule: index}
+			for domainIndex, domain := range domains {
+				if !validDomain(domain) {
+					continue
+				}
+				owner, claimed := owners[domain]
+				if !claimed {
+					owners[domain] = claimant
+					continue
+				}
+				if owner == claimant {
+					continue
+				}
+				field := fmt.Sprintf("%s.domains[%d]", claimant.field(), domainIndex)
+				if owner.environment != name {
+					add(diag.Errorf("ci.domain_owner", field,
+						"host %q is claimed by the environments %q and %q; one environment owns a host, so set this rule's domains to other hosts, or to [] for no custom domain",
+						domain, owner.environment, name))
+					continue
+				}
+				add(diag.Errorf("ci.domain_owner", field,
+					"host %q is claimed by %s and %s of the environment %q; one rule owns a host in an environment",
+					domain, owner.field(), claimant.field(), name))
+			}
+		}
+	}
+}
+
+// validateDomains checks the domains one workload rule sets: lowercase DNS
+// host names, each once, at most MaxDomains. An empty list is valid: it means
+// no custom domain.
+func validateDomains(add func(diag.Diagnostic), field string, domains []string) {
+	if len(domains) > MaxDomains {
+		add(diag.Errorf("ci.too_many_entries", field, "has %d entries; maximum is %d", len(domains), MaxDomains))
+	}
+	seen := map[string]int{}
+	for index, domain := range domains {
+		domainField := fmt.Sprintf("%s[%d]", field, index)
+		if !validDomain(domain) {
+			add(diag.Errorf("ci.invalid_domain", domainField,
+				"must be a lowercase DNS host name of at most %d bytes, such as \"www.example.com\", with no scheme, port, path or wildcard",
+				MaxDomainBytes))
+			continue
+		}
+		if previous, duplicate := seen[domain]; duplicate {
+			add(diag.Errorf("ci.duplicate_domain", domainField, "duplicates %s[%d]", field, previous))
+			continue
+		}
+		seen[domain] = index
+	}
+}
+
+// validDomain reports a lowercase DNS host name of two labels or more, each
+// label of 1 to 63 letters, digits or inner hyphens, the last one starting
+// with a letter.
+func validDomain(domain string) bool {
+	if domain == "" || len(domain) > MaxDomainBytes {
+		return false
+	}
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if !domainLabelPattern.MatchString(label) {
+			return false
+		}
+	}
+	// The top-level label starts with a letter, as every top-level domain
+	// does, which refuses an IP address literal such as 10.0.0.1: a domain
+	// names a host, not an address.
+	last := labels[len(labels)-1]
+	return last[0] >= 'a' && last[0] <= 'z'
+}
+
+// everyWorkload stands for the selection of an environment that declares no
+// workload rule: it selects every workload.
+const everyWorkload = "*"
+
+// InheritedDomainWarnings warns when two environments may serve the same host
+// without saying so: each selects the same workloads, by the same selector or
+// by declaring no rule, and neither sets domains, so both keep the artifact's
+// runtime.ingress.domains. Validate cannot refuse it, because the artifact's
+// domains are not in this document; a validating command that reads the
+// workspace reports it. Selectors are compared as written, a project id with
+// or without its leading slash, so a tag and a path naming one project are
+// not matched.
+func InheritedDomainWarnings(document Document) []diag.Diagnostic {
+	inheriting := map[string]map[string]int{}
+	for _, name := range sortedMapKeys(document.Envs) {
+		environment := document.Envs[name]
+		selections := map[string]int{}
+		if len(environment.Workloads) == 0 {
+			selections[everyWorkload] = -1
+		}
+		for index, workload := range environment.Workloads {
+			if _, set := workload.DomainOverride(); set {
+				continue
+			}
+			for _, selector := range workload.Select {
+				key := strings.TrimPrefix(selector, "/")
+				if _, seen := selections[key]; !seen {
+					selections[key] = index
+				}
+			}
+		}
+		inheriting[name] = selections
+	}
+	var findings []diag.Diagnostic
+	names := sortedMapKeys(inheriting)
+	for first, name := range names {
+		for _, other := range names[first+1:] {
+			shared := sharedSelections(inheriting[name], inheriting[other])
+			for _, selection := range shared {
+				field := "envs." + other
+				if index, named := inheriting[other][selection]; named && index >= 0 {
+					field = fmt.Sprintf("envs.%s.workloads[%d]", other, index)
+				}
+				findings = append(findings, diag.Warningf("ci.inherited_domains_shared", field,
+					"the environments %q and %q both select %s and set no domains, so both serve the artifact's runtime.ingress.domains; set domains on one of them, [] for no custom domain",
+					name, other, describeSelection(selection)))
+			}
+		}
+	}
+	return findings
+}
+
+// sharedSelections lists, in order, the selections two environments share. An
+// environment that selects every workload shares each selection of the other.
+func sharedSelections(left, right map[string]int) []string {
+	_, leftAll := left[everyWorkload]
+	_, rightAll := right[everyWorkload]
+	shared := map[string]struct{}{}
+	for selection := range left {
+		if _, both := right[selection]; both || rightAll {
+			shared[selection] = struct{}{}
+		}
+	}
+	for selection := range right {
+		if leftAll {
+			shared[selection] = struct{}{}
+		}
+	}
+	return sortedMapKeys(shared)
+}
+
+func describeSelection(selection string) string {
+	if selection == everyWorkload {
+		return "every workload"
+	}
+	return fmt.Sprintf("%q", selection)
 }
 
 func validateEnvironment(add func(diag.Diagnostic), field string, environment Environment) {
@@ -313,6 +489,9 @@ func validateEnvironment(add func(diag.Diagnostic), field string, environment En
 		validateEnvChannel(add, workloadField+".channel", workload.Channel)
 		validateConstraints(add, workloadField+".constraints", workload.Constraints)
 		validateRollout(add, workloadField+".rollout", workload.Rollout)
+		if domains, set := workload.DomainOverride(); set {
+			validateDomains(add, workloadField+".domains", domains)
+		}
 	}
 }
 

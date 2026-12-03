@@ -116,12 +116,22 @@
           "channel": "canary"
         },
         {
-          "select": "tag:web"
+          "select": "tag:web",
+          "domains": [
+            "example.com",
+            "www.example.com"
+          ]
         }
       ]
     },
     "staging": {
-      "channel": "canary"
+      "channel": "canary",
+      "workloads": [
+        {
+          "select": "tag:web",
+          "domains": []
+        }
+      ]
     }
   }
 }

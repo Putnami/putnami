@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -144,6 +145,27 @@ func TestCIValidateResolvesJobsAndProviderSections(t *testing.T) {
 	stdout, err = runCIContract(t, root, map[string]any{}, "validate")
 	if err != nil || !strings.Contains(strings.Join(stdout, "\n"), "is valid") {
 		t.Fatalf("validate with a provider: %v, stdout = %q", err, stdout)
+	}
+
+	// Two environments that select one workload and set no domains both serve
+	// the artifact's domains: the document stays valid, with a warning.
+	writeContractJSON(t, path, map[string]any{
+		"version": 3, "commands": []string{"lint", "test"},
+		"envs": map[string]any{
+			"prod":    map[string]any{"channel": "latest", "workloads": []any{map[string]any{"select": "sites/web"}}},
+			"staging": map[string]any{"channel": "canary", "workloads": []any{map[string]any{"select": "sites/web"}}},
+		},
+	})
+	envelope.Data = CIContractReport{}
+	stdout, err = runCIContract(t, root, map[string]any{"output": "json"}, "validate")
+	if err != nil {
+		t.Fatalf("shared inherited domains: %v, stdout = %q", err, stdout)
+	}
+	if err := json.Unmarshal([]byte(strings.Join(stdout, "\n")), &envelope); err != nil {
+		t.Fatalf("report %q: %v", stdout, err)
+	}
+	if report := envelope.Data; !report.Valid || len(report.Diagnostics) != 1 || report.Diagnostics[0].Code != "ci.inherited_domains_shared" {
+		t.Fatalf("report = %+v, want one inherited_domains_shared warning", report)
 	}
 }
 
@@ -329,5 +351,16 @@ func TestCIExplainDescriptions(t *testing.T) {
 	}
 	if ciExplanationLines(nil) != nil {
 		t.Fatal("no explanation must render no line")
+	}
+	domains := describeCIDomains(map[string][]ciproto.WorkloadDomains{
+		"staging": {{Rule: 0, Select: ciproto.Selectors{"sites/putnami.dev"}, Domains: []string{}}},
+		"prod":    {{Rule: 1, Select: ciproto.Selectors{"tag:web"}, Domains: []string{"putnami.dev", "www.putnami.dev"}}},
+	})
+	want := []string{
+		"  Domains: prod workloads[1] (tag:web) -> putnami.dev, www.putnami.dev",
+		"  Domains: staging workloads[0] (sites/putnami.dev) -> none (no custom domain)",
+	}
+	if !slices.Equal(domains, want) {
+		t.Fatalf("describeCIDomains = %q, want %q", domains, want)
 	}
 }

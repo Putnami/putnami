@@ -233,6 +233,7 @@ func loadAndValidateCIContract(workspaceRoot, action string) ([]byte, CIContract
 		}
 		findings = append(findings, ciproto.ValidateTaskReferences(document, graph.known)...)
 		findings = append(findings, validateCIProviderSections(document, graph)...)
+		findings = append(findings, ciproto.InheritedDomainWarnings(document)...)
 	}
 	report.Diagnostics = findings
 	report.Valid = !diag.HasErrors(findings)
@@ -558,7 +559,29 @@ func ciExplanationLines(explanation *ciproto.Explanation) []string {
 		lines = append(lines, "  Channel lifetime: "+describeCIChannelLifetime(explanation.Retain))
 		lines = append(lines, "  Impact baseline: "+describeCIPublishBaseline(explanation.Baseline))
 	}
+	lines = append(lines, describeCIDomains(explanation.Domains)...)
 	return append(lines, "  Remote decisions unresolved: "+strings.Join(explanation.Unresolved, "; "))
+}
+
+// describeCIDomains states, per environment in name order, the workload rules
+// that replace the domains of their artifacts there.
+func describeCIDomains(domains map[string][]ciproto.WorkloadDomains) []string {
+	names := make([]string, 0, len(domains))
+	for name := range domains {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var lines []string
+	for _, name := range names {
+		for _, rule := range domains[name] {
+			hosts := "none (no custom domain)"
+			if len(rule.Domains) > 0 {
+				hosts = strings.Join(rule.Domains, ", ")
+			}
+			lines = append(lines, fmt.Sprintf("  Domains: %s workloads[%d] (%s) -> %s", name, rule.Rule, strings.Join(rule.Select, ", "), hosts))
+		}
+	}
+	return lines
 }
 
 // describeCITagRequest states what the tag convention requests: a publish of

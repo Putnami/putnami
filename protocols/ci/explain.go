@@ -55,8 +55,24 @@ type Explanation struct {
 	// Environments maps every published channel to the environments that
 	// follow it, directly or through one of their workload rules.
 	Environments map[string][]string `json:"environments,omitempty"`
+	// Domains maps every environment Environments names to the workload rules
+	// that replace the artifact's domains there, in declaration order. An
+	// environment whose rules set none is absent: its workloads keep the
+	// domains of their artifacts.
+	Domains map[string][]WorkloadDomains `json:"domains,omitempty"`
 	// Unresolved names decisions that only trusted Cloud planes can make.
 	Unresolved []string `json:"unresolved"`
+}
+
+// WorkloadDomains is one workload rule that sets domains, as Explain reports
+// it.
+type WorkloadDomains struct {
+	// Rule is the declaration-order index of the rule in its environment.
+	Rule int `json:"rule"`
+	// Select is the rule's selection, verbatim.
+	Select Selectors `json:"select"`
+	// Domains replaces the artifact's domains; empty means no custom domain.
+	Domains []string `json:"domains"`
 }
 
 // Explain evaluates the ordered rules against local Source facts. The commands
@@ -102,6 +118,7 @@ func Explain(document Document, input ExplainInput) (Explanation, error) {
 		report.ImplicitTag = true
 	}
 	report.Environments = environmentsFollowing(document, report.Publish)
+	report.Domains = environmentDomains(document, report.Environments)
 	return report, nil
 }
 
@@ -211,6 +228,37 @@ func environmentsFollowing(document Document, channels []string) map[string][]st
 		return nil
 	}
 	return followers
+}
+
+// environmentDomains maps each environment that follows a published channel
+// to the workload rules that set its domains.
+func environmentDomains(document Document, followers map[string][]string) map[string][]WorkloadDomains {
+	domains := map[string][]WorkloadDomains{}
+	for _, names := range followers {
+		for _, name := range names {
+			if _, done := domains[name]; done {
+				continue
+			}
+			var rules []WorkloadDomains
+			for index, workload := range document.Envs[name].Workloads {
+				if set, ok := workload.DomainOverride(); ok {
+					rules = append(rules, WorkloadDomains{
+						Rule: index, Select: append(Selectors(nil), workload.Select...), Domains: set,
+					})
+				}
+			}
+			domains[name] = rules
+		}
+	}
+	for name, rules := range domains {
+		if len(rules) == 0 {
+			delete(domains, name)
+		}
+	}
+	if len(domains) == 0 {
+		return nil
+	}
+	return domains
 }
 
 func environmentFollows(environment Environment, channel string) bool {

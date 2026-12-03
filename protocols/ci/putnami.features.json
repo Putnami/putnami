@@ -125,6 +125,21 @@
           }
         },
         {
+          "id": "workload-rules-own-their-domains",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "workload-domains-are-validated",
+              "one-environment-owns-a-host",
+              "explain-lists-workload-domains"
+            ]
+          }
+        },
+        {
           "id": "retain-declares-a-channel-lifetime",
           "stage": "coded",
           "evidenceKinds": [

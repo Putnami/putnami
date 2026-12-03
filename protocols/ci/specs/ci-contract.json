@@ -77,6 +77,15 @@
       ]
     },
     {
+      "id": "workload-rules-own-their-domains",
+      "text": [
+        "A workload rule's domains replace the artifact's domains in its environment; [] means none, absent keeps them.",
+        "A domain that is not a lowercase DNS host whose last label starts with a letter, a repeated domain and more than 32 domains in one rule are refused.",
+        "A host that rules of two environments, or two rules of one environment, set is refused with ci.domain_owner, naming the host and both owners.",
+        "Explain lists, per environment a published channel reaches, the rules that set domains."
+      ]
+    },
+    {
       "id": "retain-declares-a-channel-lifetime",
       "text": [
         "retain is authored intent: it survives canonicalization and changes the digest.",

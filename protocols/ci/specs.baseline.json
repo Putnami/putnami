@@ -31,6 +31,7 @@
     "ci/ci-contract#validating-commands-resolve-the-graph",
     "ci/ci-contract#verdict-identities-are-canonical",
     "ci/ci-contract#verdict-policies-parse-strictly-against-one-schema",
-    "ci/ci-contract#verdicts-parse-strictly-against-one-schema"
+    "ci/ci-contract#verdicts-parse-strictly-against-one-schema",
+    "ci/ci-contract#workload-rules-own-their-domains"
   ]
 }

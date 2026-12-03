@@ -2,6 +2,7 @@ package publication
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -38,9 +39,9 @@ const deployEnvironmentDocument = `{
       "channel": "canary",
       "constraints": {"approval": "manual"},
       "workloads": [
-        {"select": "tag:api", "rollout": {"strategy": "progressive", "steps": [10, 100]}},
-        {"select": "tag:api", "rollout": {"strategy": "all-at-once"}},
-        {"select": "tag:worker", "channel": "canary", "constraints": {}}
+        {"select": "tag:api", "rollout": {"strategy": "progressive", "steps": [10, 100]}, "domains": ["api.example.com"]},
+        {"select": "tag:api", "rollout": {"strategy": "all-at-once"}, "domains": ["other.example.com"]},
+        {"select": "tag:worker", "channel": "canary", "constraints": {}, "domains": []}
       ]
     }
   }
@@ -370,6 +371,12 @@ func TestWorkloadRulesSelectFirstMatch(t *testing.T) {
 	if !selected || worker.rollout != nil || len(worker.constraints) != 0 {
 		t.Fatalf("worker workload = %+v, want its rule's empty constraints and no rollout", worker)
 	}
+	if api.domains == nil || strings.Join(*api.domains, ",") != "api.example.com" {
+		t.Fatalf("api domains = %v, want the FIRST matching rule's domains", api.domains)
+	}
+	if worker.domains == nil || len(*worker.domains) != 0 {
+		t.Fatalf("worker domains = %v, want its rule's empty override", worker.domains)
+	}
 }
 
 // TestDeployJobsReceiveTheMembers pins the workload contract itself: every
@@ -398,6 +405,16 @@ func TestDeployJobsReceiveTheMembers(t *testing.T) {
 	worker := deployWorkloadOf(t, planned[1], "/worker")
 	if got := memberCoordinates(worker.Members); strings.Join(got, ",") != "oci putnami/worker" {
 		t.Fatalf("worker members = %v, want only its own image", got)
+	}
+	if api.Domains == nil || strings.Join(*api.Domains, ",") != "api.example.com" {
+		t.Fatalf("api target domains = %v, want its rule's domains", api.Domains)
+	}
+	encoded, err := json.Marshal(worker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"domains":[]`) {
+		t.Fatalf("worker target = %s, want the empty domains override on the wire", encoded)
 	}
 }
 

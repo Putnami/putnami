@@ -28,6 +28,10 @@ const (
 	MaxEnvironments = 64
 	// MaxWorkloads bounds the workload rules one environment may declare.
 	MaxWorkloads = 64
+	// MaxDomains bounds the domains one workload rule may set.
+	MaxDomains = 32
+	// MaxDomainBytes bounds one domain, the DNS limit of a host name.
+	MaxDomainBytes = 253
 	// PullRequestNumberPlaceholder is the only template a publish channel may
 	// carry, and only on a rule that opts pull requests in.
 	PullRequestNumberPlaceholder = "{number}"
@@ -410,6 +414,23 @@ type WorkloadRule struct {
 	// Constraints overrides the environment's constraints for these
 	// workloads; an empty object clears them.
 	Constraints map[string]any `json:"constraints,omitempty"`
+	// Domains replaces the custom hosts of the artifact, both
+	// runtime.ingress.domains and the singular runtime.ingress.domain, for
+	// these workloads in this environment. Nil keeps the artifact's hosts, and
+	// an empty list drops both: no custom domain. The release-set provider
+	// applies it at deploy. One environment owns a host that workload rules
+	// set: a host two environments set is refused.
+	Domains *[]string `json:"domains,omitempty"`
+}
+
+// DomainOverride returns the domains the rule sets and whether it sets any:
+// false keeps the artifact's domains, and true with an empty list means no
+// custom domain.
+func (r WorkloadRule) DomainOverride() ([]string, bool) {
+	if r.Domains == nil {
+		return nil, false
+	}
+	return append([]string{}, (*r.Domains)...), true
 }
 
 // HasProviderSections reports whether the document declares anything that only

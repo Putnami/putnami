@@ -478,6 +478,17 @@
               },
               "constraints": {
                 "$ref": "#/$defs/constraints"
+              },
+              "domains": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "maxLength": 253,
+                  "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                },
+                "description": "Replaces the artifact's custom hosts, runtime.ingress.domains and runtime.ingress.domain, for these workloads in this environment; [] drops both, for no custom domain, and an absent member keeps them. The release-set provider applies it at deploy. A host that workload rules of two environments set is refused; the last label starts with a letter, so an IP address is refused."
               }
             }
           },

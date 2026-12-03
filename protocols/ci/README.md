@@ -79,6 +79,34 @@ A version 3 document declares CI intent and optional review guidance:
   `constraints` (`approval: manual` is the one every implementation supports),
   its `rollout`, and its ordered `workloads` selection rules. An environment
   without a `channel` only reacts to the command a person or an agent types.
+  A workload rule may set `domains`: in that environment, they replace the
+  custom hosts of the artifact, both `runtime.ingress.domains` and the
+  singular `runtime.ingress.domain`; `[]` drops both, for no custom domain,
+  and an absent member keeps them. The release-set provider applies the
+  override at deploy: the CLI hands it in the deploy target of each workload,
+  and the provider serves it. A domain is a lowercase DNS host name whose last
+  label starts with a letter, so an IP address is refused.
+  One environment owns a host that workload rules set: a document where two
+  environments, or two rules of one environment, set the same host is refused
+  with `ci.domain_owner`, and the message names the host and both owners. The
+  artifact's own domains are not in this document, so two environments that
+  select the same workloads and set no `domains` are not refused:
+  `putnami cloud ci validate` warns with `ci.inherited_domains_shared`,
+  comparing selectors as written. One artifact thus runs in several
+  environments, each with its own hosts:
+
+```json
+"envs": {
+  "prod": {
+    "channel": "latest",
+    "workloads": [{ "select": ["sites/putnami.dev"] }]
+  },
+  "staging": {
+    "channel": "canary",
+    "workloads": [{ "select": ["sites/putnami.dev"], "domains": [] }]
+  }
+}
+```
 - `review` is an optional closed profile with `enabled`, `fallbackEngine`
   (`codex` or `claude-code`), one to six distinct `focus` areas
   (`correctness`, `security`, `architecture`, `performance`,
@@ -114,7 +142,8 @@ workflow.
 
 The package owns the JSON Schema, strict parser, field-addressable diagnostics,
 normalization and SHA-256 digest, slash-aware glob matcher, command-reference
-validation, and safe local explanation.
+validation, and safe local explanation. The explanation lists, for each
+environment a published channel reaches, the workload rules that set domains.
 
 Parsing rejects documents over 256 KiB, duplicate object keys, unknown fields,
 unsupported versions, invalid globs, duplicate triggers, rules that select no
@@ -128,8 +157,10 @@ requests would therefore share, a `retain` on a rule that publishes no channel,
 a `baseline` that is not a portable channel name, that carries `{number}`, that
 names a channel the same rule advances, or that sits on a rule publishing no
 channel, an invalid namespace, an
-unrecognized selector, and out-of-bound collections (32 commands, 128 rules, 64
-environments, 64 workloads per environment). Canonicalization preserves order
+unrecognized selector, a domain that is not a lowercase DNS host name or that
+one rule repeats, a host that two workload rules set, and out-of-bound collections
+(32 commands, 128 rules, 64 environments, 64 workloads per environment, 32
+domains per workload rule). Canonicalization preserves order
 where it is semantic — commands, flags, rules, members, workloads, rollout
 steps — and sorts every map.
 

@@ -146,6 +146,9 @@ func normalizeEnvironment(environment Environment) Environment {
 				Rollout:     copyRollout(workload.Rollout),
 				Constraints: workload.Constraints,
 			}
+			if domains, set := workload.DomainOverride(); set {
+				out.Workloads[index].Domains = &domains
+			}
 		}
 	}
 	return out

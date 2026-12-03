@@ -81,6 +81,12 @@ type DeployWorkloadTarget struct {
 	// Constraints gates the synchronization; `approval: manual` waits for a
 	// human.
 	Constraints map[string]any `json:"constraints,omitempty"`
+	// Domains replaces the artifact's custom hosts in this environment, both
+	// runtime.ingress.domains and runtime.ingress.domain, when the workload
+	// rule that selected the workload sets domains: an empty list means no
+	// custom domain. Absent, the workload keeps its artifact's hosts. The
+	// provider applies it.
+	Domains *[]string `json:"domains,omitempty"`
 }
 
 // DeployOptions is the typed run input the engine extracts from the command
@@ -176,6 +182,7 @@ type deployWorkload struct {
 	channel     string
 	rollout     *ciproto.Rollout
 	constraints map[string]any
+	domains     *[]string
 }
 
 // selectWorkloads intersects the environment's workload rules with the run's
@@ -226,7 +233,8 @@ func selectWorkloads(
 
 // applyWorkloadRule overrides the environment's defaults with what the first
 // matching rule declares. An empty constraints object is an override, not an
-// omission: it clears the environment's constraints for these workloads.
+// omission: it clears the environment's constraints for these workloads. An
+// empty domains list is an override too: no custom domain.
 func applyWorkloadRule(workload *deployWorkload, rule ciproto.WorkloadRule) {
 	if strings.TrimSpace(rule.Channel) != "" {
 		workload.channel = rule.Channel
@@ -236,6 +244,9 @@ func applyWorkloadRule(workload *deployWorkload, rule ciproto.WorkloadRule) {
 	}
 	if rule.Constraints != nil {
 		workload.constraints = rule.Constraints
+	}
+	if domains, set := rule.DomainOverride(); set {
+		workload.domains = &domains
 	}
 }
 
@@ -307,6 +318,7 @@ func PrepareDeployTargets(
 	for _, workload := range workloads {
 		targets[workload.project.ID] = &DeployWorkloadTarget{
 			Project: workload.project.ID, Rollout: workload.rollout, Constraints: workload.constraints,
+			Domains: workload.domains,
 		}
 	}
 	if !releasing {

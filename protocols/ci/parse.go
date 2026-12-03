@@ -54,6 +54,11 @@ func ParseWithDiagnostics(data []byte) (Document, []diag.Diagnostic) {
 		return Document{}, []diag.Diagnostic{diag.Errorf("ci.invalid_review", "review", "must be an object when present")}
 	}
 
+	if field := nullWorkloadDomains(data); field != "" {
+		return Document{}, []diag.Diagnostic{diag.Errorf("ci.invalid_domain", field,
+			"must be an array of host names when present; [] means no custom domain, and an absent member keeps the artifact's domains")}
+	}
+
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var document Document
@@ -68,6 +73,29 @@ func ParseWithDiagnostics(data []byte) (Document, []diag.Diagnostic) {
 		return Document{}, diagnostics
 	}
 	return Normalize(document), diagnostics
+}
+
+// nullWorkloadDomains returns the field of the first workload rule that sets
+// domains to null, or "". Null is not an array, and a Go pointer would read it
+// as an absent member that keeps the artifact's domains.
+func nullWorkloadDomains(data []byte) string {
+	var document struct {
+		Envs map[string]struct {
+			Workloads []map[string]json.RawMessage `json:"workloads"`
+		} `json:"envs"`
+	}
+	if json.Unmarshal(data, &document) != nil {
+		return ""
+	}
+	for _, name := range sortedMapKeys(document.Envs) {
+		for index, workload := range document.Envs[name].Workloads {
+			raw, present := workload["domains"]
+			if present && bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+				return fmt.Sprintf("envs.%s.workloads[%d].domains", name, index)
+			}
+		}
+	}
+	return ""
 }
 
 // rejectDuplicateKeys walks the token stream because encoding/json otherwise
