@@ -1,5 +1,5 @@
 /**
- * The build-and-start line of the typescript-web AGENTS.md leads to a
+ * The production-executable line of the typescript-web AGENTS.md leads to a
  * production executable that starts: the executable compiled for this machine
  * lands at the path the guidance names, and started from the project's
  * directory, as the guidance says, it answers GET / with its home page and
@@ -116,7 +116,7 @@ describe('the production executable of the typescript-web template', () => {
     async () => {
       const { project, workspace, vars } = rendered as RenderedProject;
       const guidance = readFileSync(join(project, 'AGENTS.md'), 'utf8');
-      const buildLine = guidance.split('\n').find((line) => line.startsWith('- **Build and start**')) ?? '';
+      const buildLine = guidance.split('\n').find((line) => line.startsWith('The production executable')) ?? '';
       const commands = guidance.split('\n').find((line) => line.startsWith('| Production executable')) ?? '';
       expect(commands).toContain(`\`${WORKSPACE_COMMAND}\``);
       expect(commands).toContain('`bun run build`');

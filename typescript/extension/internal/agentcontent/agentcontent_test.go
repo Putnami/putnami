@@ -1,7 +1,8 @@
 // Package agentcontent_test holds the app skills the extension ships as its
 // agent content to what an agent needs from them: a description that names
 // the task, so the agent loads only the skill its step needs, and a body small
-// enough to read whole, which shows the code and names its reference.
+// enough to read whole: the step's checklist and the section of the learning
+// page that holds its code, which the skill does not repeat.
 package agentcontent_test
 
 import (
@@ -73,8 +74,8 @@ func TestAppSkillsNameTheirTaskAndFitTheirBound(t *testing.T) {
 		if len(body) > bodyBound {
 			t.Errorf("skill %s body is %d bytes, over the %d-byte bound", name, len(body), bodyBound)
 		}
-		if !strings.Contains(body, "```") {
-			t.Errorf("skill %s body shows no code", name)
+		if !strings.Contains(body, "node_modules/@putnami/web/doc/build-a-web-app.md#") {
+			t.Errorf("skill %s body names no section of the learning page", name)
 		}
 		if !strings.Contains(body, "## Reference") || !strings.Contains(body, "node_modules/@putnami/") {
 			t.Errorf("skill %s body names no reference under node_modules/@putnami/", name)

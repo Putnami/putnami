@@ -10,7 +10,7 @@ import { join } from 'node:path';
 // a quick read.
 const PAGE = join(import.meta.dir, '..', '..', '..', 'framework', 'web', 'doc', 'build-a-web-app.md');
 const PROJECT = join(import.meta.dir, '..');
-const MAX_BYTES = 12 * 1024;
+const MAX_BYTES = 14 * 1024;
 
 /** The fenced blocks of `text` whose first line names a file, by that path. */
 export function fileBlocks(text: string): Map<string, string> {
@@ -27,7 +27,7 @@ describe('the build-a-web-app page', () => {
   const page = readFileSync(PAGE, 'utf8');
   const files = fileBlocks(page);
 
-  test('is at most 12 KB', () => {
+  test('is at most 14 KB', () => {
     expect(Buffer.byteLength(page)).toBeLessThanOrEqual(MAX_BYTES);
   });
 
@@ -36,6 +36,9 @@ describe('the build-a-web-app page', () => {
       'conf/.env.yaml',
       'src/api/health/get.ts',
       'src/app/action.ts',
+      'src/app/books/[id]/action.ts',
+      'src/app/books/[id]/loader.ts',
+      'src/app/books/[id]/page.tsx',
       'src/app/layout.tsx',
       'src/app/loader.ts',
       'src/app/not-found.tsx',

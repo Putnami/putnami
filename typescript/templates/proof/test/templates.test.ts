@@ -100,6 +100,7 @@ export default page().render(function StaticIdsPage() {
 const GUIDANCE_CHECKS: Record<string, string[]> = {
   'typescript-web': [
     'its-agent-guidance-starts-here#every-path-its-agents-md-names-exists',
+    'its-agent-guidance-starts-here#its-guidance-links-the-learning-page-by-section',
     'its-production-executable-starts-where-its-agent-guidance-says#the-documented-executable-serves-its-home-page',
   ],
   'typescript-web-database': [

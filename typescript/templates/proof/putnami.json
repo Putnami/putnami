@@ -23,6 +23,7 @@
         "../typescript-web-database/**",
         "../../extension/config/biome.json",
         "../../extension/config/tsconfig.json",
+        "../../extension/agent-src/skills/*/SKILL.md",
         "../../extension/putnami.extension.json",
         "../../framework/application/AI.md",
         "../../framework/application/bin/**",

@@ -32,6 +32,35 @@
       }
     },
     {
+      "match": "template",
+      "path": "/books/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "@example/15-web-app",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/books/[id]/page.tsx"
+      }
+    },
+    {
+      "match": "template",
+      "path": "/books/{id}",
+      "methods": [
+        "POST"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "@example/15-web-app",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/books/[id]/action.ts"
+      }
+    },
+    {
       "match": "exact",
       "path": "/health",
       "methods": [

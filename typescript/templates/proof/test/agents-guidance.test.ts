@@ -7,7 +7,7 @@
  * add it, and its pages exist in the package this repository publishes.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { specTest } from '@putnami/runtime/spectest';
 import {
@@ -29,13 +29,50 @@ const templates = discoverTemplates(dirname(proofDir), TYPESCRIPT_EXTENSION);
 const GUIDED_TEMPLATES = new Set(['typescript-server', 'typescript-web', 'typescript-web-database']);
 
 /**
- * The size bound of each web template's guidance, so its start here stays
- * short, and the feature whose check this proof observes for it.
+ * The size bound of each web template's AGENTS.md, a start here that points to
+ * the learning page, and the feature whose check this proof observes for it.
  */
 const STARTS_HERE: Record<string, { feature: string; maxBytes: number }> = {
-  'typescript-web': { feature: 'typescript/web-template', maxBytes: 5 * 1024 },
+  'typescript-web': { feature: 'typescript/web-template', maxBytes: 2 * 1024 },
   'typescript-web-database': { feature: 'typescript/web-database-template', maxBytes: 3 * 1024 },
 };
+
+/**
+ * The bound of the guidance a rendered web app holds besides the learning
+ * page: its AGENTS.md, its README and the app skills a workspace installs. The
+ * learning page is the one source of the common path; the others point to its
+ * sections instead of repeating them. 10 937 bytes when it was set, 20 360
+ * before the guidance pointed to the page.
+ */
+const WEB_APP_GUIDANCE_MAX_BYTES = 12_000;
+
+/** The learning page of a server-rendered app, and the app skills of the TypeScript extension. */
+const LEARNING_PAGE = join(root, 'typescript', 'framework', 'web', 'doc', 'build-a-web-app.md');
+const APP_SKILLS = join(root, 'typescript', 'extension', 'agent-src', 'skills');
+
+/** The anchors of the headings of `markdown`, as a Markdown renderer slugs them, outside code fences. */
+export function headingAnchors(markdown: string): Set<string> {
+  const anchors = new Set<string>();
+  let fenced = false;
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('```')) fenced = !fenced;
+    const heading = fenced ? undefined : /^#{1,6} (.+)$/.exec(line)?.[1];
+    if (heading) {
+      anchors.add(
+        heading
+          .toLowerCase()
+          .replace(/[^a-z0-9 -]/g, '')
+          .replace(/ /g, '-'),
+      );
+    }
+  }
+  return anchors;
+}
+
+/** The sections of the learning page that `markdown` links to, by anchor. */
+export function learningPageAnchors(markdown: string): string[] {
+  return [...markdown.matchAll(/build-a-web-app\.md#([a-z0-9-]+)/g)].map((match) => match[1] as string);
+}
 
 const FRAMEWORK_PATH = /^node_modules\/(@putnami\/[^/]+)\/(.+)$/;
 
@@ -156,6 +193,48 @@ describe('the AGENTS.md of a rendered project', () => {
       test(name, body);
     }
   }
+
+  test('reads the anchors of the headings outside code fences', () => {
+    expect([...headingAnchors('# A page\n\n```yaml\n# conf/x.yaml\n```\n\n## Show one row, `[id]`\n')]).toEqual([
+      'a-page',
+      'show-one-row-id',
+    ]);
+    expect(learningPageAnchors('`doc/build-a-web-app.md#test` and `doc/build-a-web-app.md`')).toEqual(['test']);
+  });
+
+  specTest(
+    'typescript-web: its guidance fits its bound and links the learning page by section',
+    {
+      feature: 'typescript/web-template',
+      requirement: 'its-agent-guidance-starts-here',
+      check: 'its-guidance-links-the-learning-page-by-section',
+    },
+    () => {
+      const template = templates.find((t) => t.name === 'typescript-web');
+      if (!template) throw new Error('the typescript-web template is not beside the proof');
+      const project = prepareProject(root, proofDir, template);
+      rendered.push(project);
+      const guidance = [
+        { name: 'AGENTS.md', text: readFileSync(join(project.project, 'AGENTS.md'), 'utf8') },
+        { name: 'README.md', text: readFileSync(join(project.project, 'README.md'), 'utf8') },
+        ...readdirSync(APP_SKILLS)
+          .sort()
+          .map((name) => ({ name, text: readFileSync(join(APP_SKILLS, name, 'SKILL.md'), 'utf8') })),
+      ];
+      expect(guidance.length).toBe(7);
+      const bytes = guidance.reduce((total, { text }) => total + Buffer.byteLength(text), 0);
+      expect(bytes).toBeLessThanOrEqual(WEB_APP_GUIDANCE_MAX_BYTES);
+
+      const anchors = headingAnchors(readFileSync(LEARNING_PAGE, 'utf8'));
+      for (const { name, text } of guidance) {
+        if (name.startsWith('putnami-'))
+          expect({ name, links: learningPageAnchors(text).length > 0 }).toEqual({ name, links: true });
+        for (const anchor of learningPageAnchors(text)) {
+          expect({ name, anchor, resolves: anchors.has(anchor) }).toEqual({ name, anchor, resolves: true });
+        }
+      }
+    },
+  );
 
   test('reads only pages the proof declares as inputs', () => {
     const patterns = new Set(

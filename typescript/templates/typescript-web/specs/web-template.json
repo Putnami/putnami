@@ -34,11 +34,11 @@
     },
     {
       "id": "its-agent-guidance-starts-here",
-      "text": "The AGENTS.md of a project rendered from typescript-web gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, and has a short start here: the primitives of a server-rendered page with data, one line each, each naming its local page by a path relative to the project. A path in a package the project declares exists once it is installed; a package it does not declare is named with the command that adds it. It stays under 5 KB."
+      "text": "The AGENTS.md of a project rendered from typescript-web gives one rule for the commands and a start here under 2 KB that points to @putnami/web doc/build-a-web-app.md, the one source of the common path; every path it names exists once its packages are installed. Its README and the app skills link to the page's sections instead of repeating them: each link resolves to a heading of the page, and the guidance stays under 12 000 bytes."
     },
     {
       "id": "its-production-executable-starts-where-its-agent-guidance-says",
-      "text": "The AGENTS.md of a project rendered from typescript-web names in its Commands table the command that makes the production executable for the host, and in its build-and-start line the path .putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch> and the start command, run from the project directory. The host executable putnami-build compiles into that path, started that way, serves its home page and the client files the page loads."
+      "text": "The AGENTS.md of a project rendered from typescript-web names in its Commands table the command that makes the production executable for the host, and in the line under its Commands the path .putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch> and the start command, run from the project directory. The host executable putnami-build compiles into that path, started that way, serves its home page and the client files the page loads."
     }
   ],
   "decisions": [

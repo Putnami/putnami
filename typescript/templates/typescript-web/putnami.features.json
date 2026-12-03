@@ -92,7 +92,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "every-path-its-agents-md-names-exists"
+              "every-path-its-agents-md-names-exists",
+              "its-guidance-links-the-learning-page-by-section"
             ]
           }
         },

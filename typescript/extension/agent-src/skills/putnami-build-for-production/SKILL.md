@@ -5,60 +5,33 @@ description: Build a Putnami TypeScript app for production, start the executable
 
 # Build and start for production
 
-## Build
+1. Build: `putnami build --projects <project> --types --compile` type-checks
+   `src/` and writes the executable for this machine under
+   `.putnami/out/<project-path>/~build/compile/` of the workspace root, such
+   as `serve.bundled-linux-x64` (`bun run build` writes `dist/` outside a
+   workspace).
+2. Start it from the project directory, where a web app's client files are;
+   the rest of its configuration comes from the environment. An app with
+   `sql({ autoApply: true })` applies its migrations before it listens.
 
-```bash
-putnami build --projects <project> --types --compile
-```
+   ```bash
+   cd <project-path>
+   NODE_ENV=production PORT=8080 DATABASE_URL=postgres://user:pass@db.internal:5432/app \
+     <workspace-root>/.putnami/out/<project-path>/~build/compile/serve.bundled-linux-x64
+   ```
 
-`--types` type-checks `src/` (a type error fails the build) and `--compile`
-writes the production executable for this machine under
-`.putnami/out/<project-path>/~build/compile/` of the workspace root, such as
-`serve.bundled-linux-x64`; `<project-path>` is the project's directory from
-the root. Outside a workspace, `bun run build` (the `putnami-build` script)
-writes `dist/serve.bundled-<os>-<arch>`.
+3. Package the image, which runs it elsewhere: turn the channel on in the
+   project's `putnami.json`, then run `putnami package --projects <project>`.
 
-## Start
+   ```json
+   { "options": { "package": { "docker": true, "port": 8080 } } }
+   ```
 
-The executable embeds the app and `conf/.env.yaml`. A web app serves its
-client files from `.gen/public` under its working directory, which the build
-fills in the project: start it from the project directory. The rest of its
-configuration comes from the environment:
-
-```bash
-cd <project-path>
-NODE_ENV=production PORT=8080 DATABASE_URL=postgres://user:pass@db.internal:5432/app?sslmode=disable \
-  <workspace-root>/.putnami/out/<project-path>/~build/compile/serve.bundled-linux-x64
-```
-
-- `PORT` sets the port. `conf/.env.<env>.yaml` holds per-environment values;
-  never commit secrets there.
-- Keep `?sslmode=disable` only for a Postgres server without TLS.
-- An app on `@putnami/database` with `sql({ autoApply: true })` applies its
-  migrations at startup, before it listens.
-- `putnami serve <project>` is the development server: it reloads on save,
-  and is not the production build.
-
-## Package the image
-
-The image ships the executable with its client assets, so it is the way to
-run it elsewhere. Turn the image channel on in the project's `putnami.json`:
-
-```json
-{ "options": { "package": { "docker": true, "port": 8080 } } }
-```
-
-```bash
-putnami package --projects <project>
-```
-
-The image runs the executable on a distroless base, with
-`NODE_ENV=production`. Outside a workspace, `bun run build -- --image` stages
-the same build context in `dist/`, for `docker build dist`.
+`putnami serve <project>` is the development server, not the production build.
 
 ## Reference
 
-- `node_modules/@putnami/web/doc/build-a-web-app.md`, section "Build and start"
+- `node_modules/@putnami/web/doc/build-a-web-app.md#build-and-start`
 - `node_modules/@putnami/application/doc/build.md`
 - `node_modules/@putnami/database/doc/build-a-postgres-api.md`, steps 6, 8
   and 9

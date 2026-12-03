@@ -1,5 +1,5 @@
 // src/app/page.tsx
-import { CsrfInput, Form, page, useActionData, useLoaderData } from '@putnami/web';
+import { CsrfInput, Form, Link, page, useActionData, useLoaderData } from '@putnami/web';
 import type { Book } from '../db/books';
 import type { AddBookFailure } from './action';
 
@@ -22,7 +22,9 @@ export default page().render(function BooksPage() {
         <tbody>
           {books.map((book) => (
             <tr key={book.id}>
-              <td>{book.title}</td>
+              <td>
+                <Link to={`/books/${book.id}`}>{book.title}</Link>
+              </td>
               <td>{book.author}</td>
               <td>{book.read ? 'yes' : 'no'}</td>
             </tr>

@@ -45,6 +45,9 @@ component renders only inside one.
 
 ## Documentation
 
+To build on the shell, with a table, forms and their tests, follow
+`node_modules/@putnami/web/doc/build-a-web-app.md`.
+
 This README is the project's entry point. Put longer pages under `doc/` and
 link them from here: `putnami lint` fails on a relative link or an anchor that
 does not resolve. Putnami itself is documented at <https://putnami.dev/docs>.
