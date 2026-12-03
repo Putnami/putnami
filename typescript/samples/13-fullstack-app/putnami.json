@@ -11,23 +11,6 @@
     },
     "serve": {
       "port": 3913
-    },
-    "@putnami/web:generate": {
-      "react": {
-        "scanRoots": [
-          {
-            "path": "src/app"
-          },
-          {
-            "path": "src/projects/web",
-            "routePrefix": "/projects"
-          },
-          {
-            "path": "src/tasks/web",
-            "routePrefix": "/tasks"
-          }
-        ]
-      }
     }
   }
 }

@@ -31,7 +31,6 @@ export const app = () =>
 
 ```ts
 react({
-  autoScan: true,           // Auto-discover routes (default: true)
   ssrTimeout: 3000,         // SSR render timeout in ms (default: 3000)
   crawlerUserAgents: '…',   // User agents that wait for every Suspense boundary (default: crawlers and link previews)
   isDevelopment: false,     // Development mode (default: NODE_ENV check)
@@ -39,16 +38,17 @@ react({
 ```
 
 The generate step, which writes the routes and builds the client, does not run
-`react()`. It scans `src/app`, or the `scanPath` set under
-`options["@putnami/web:generate"].react` in `putnami.json`; give `react()` a
-`scanPath` that names the same folder. The build writes to, and the server
+`react()`. It and the server look for the pages in `src/app`, or in the
+folder `scanPath` (or `scanRoots`) names under `putnami.react:` in a
+configuration file, so both read one setting. The build writes to, and the server
 serves, the `publicFolder` set under `putnami:` in a configuration file. The
 production client build is always minified and split, with no source maps.
 
-`react()` does not apply `publicFolder`, `port`, `skipLoading`, `minify`,
-`sourcemap`, `splitting`, `buildEnable` or `scriptsFolder`, and logs a warning
-for each one it is given. `putnami.json` does not set `publicFolder` either:
-the generate step reads it from the configuration files, as the server does.
+`react()` does not apply `publicFolder`, `port`, `skipLoading`, `scanPath`,
+`scanRoots`, `scanFolder`, `autoScan`, `minify`, `sourcemap`, `splitting`,
+`buildEnable` or `scriptsFolder`, and logs a warning for each one it is given.
+`putnami.json` does not set `publicFolder` nor the pages folder either: the
+generate step reads them from the configuration files, as the server does.
 
 React routes enable security headers and action CSRF validation by default.
 Opting out is explicit; see [Security defaults](#security-defaults).

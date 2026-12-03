@@ -214,6 +214,19 @@
           }
         },
         {
+          "id": "pages-folder-from-configuration-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-pages-folder-in-the-generation-configuration-warns",
+              "a-pages-folder-in-react-warns",
+              "the-generate-step-and-the-server-read-one-pages-folder"
+            ]
+          }
+        },
+        {
           "id": "prerendered-page-csp",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

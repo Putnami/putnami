@@ -18,7 +18,6 @@ import { useConfig } from '@putnami/runtime';
 import {
   fileExists,
   getDirectoryName,
-  isAbsolutePath,
   joinPath,
   joinPosixPath,
   readPackageJson,
@@ -74,7 +73,7 @@ import { readPageProves } from '../src/ssr/page-proves';
 import { PutnamiReactConfig } from '../src/ssr/react-ssr.config';
 import { applyRoutePrefix, asRoute } from '../src/ssr/react-ssr.utils';
 import { assertPageExport, misnamedReactRouteFiles } from '../src/ssr/page-mistakes';
-import { resolveScanRoots } from '../src/ssr/scan-roots.utils';
+import { resolvePagesFolder, resolveScanRoots } from '../src/ssr/scan-roots.utils';
 import { toStaticMeta } from '../src/ssr/static';
 import { proveStaticRouteSafety } from '../src/ssr/static-di';
 import { resolveGenerationConfig } from './generate-config';
@@ -123,12 +122,7 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
     return { exports: {}, assets: {}, data: { httpRoutes: completeHttpRoutesEvaluation() } };
   }
 
-  const defaultScanPath = joinPath(projectRoot, 'src', 'app');
-  const outputScanPath = config.scanPath
-    ? isAbsolutePath(config.scanPath)
-      ? config.scanPath
-      : joinPath(projectRoot, config.scanPath)
-    : defaultScanPath;
+  const outputScanPath = resolvePagesFolder(projectRoot, config.scanPath);
   const outputRelatifScanDir = relativePath(projectRoot, outputScanPath);
 
   const genScanDirAbsolute = joinPath(projectRoot, '.gen', outputRelatifScanDir);

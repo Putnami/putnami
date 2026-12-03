@@ -59,7 +59,7 @@ describe('docs hub served without a workspace', () => {
 
     app = application()
       .use(http({ port: 0 }))
-      .use(react({ scanPath: joinPath(PROJECT_ROOT, 'src', 'app') }))
+      .use(react())
       .use(staticFiles({ publicFolder: 'public' }));
     await start(app);
     baseUrl = `http://localhost:${app.getPlugin(HttpPlugin).getServer()?.port}`;

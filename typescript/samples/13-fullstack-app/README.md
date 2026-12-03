@@ -83,29 +83,22 @@ src/
     └── not-found.tsx
 ```
 
-React route generation is configured with multi-root scanning in `putnami.json`,
-under `options."@putnami/web:generate".react.scanRoots`:
+The pages live in several folders. `conf/.env.yaml` names them under
+`putnami.react.scanRoots`, which the generate step and the server both read:
 
-```json
-{
-  "options": {
-    "@putnami/web:generate": {
-      "react": {
-        "scanRoots": [
-          { "path": "src/app" },
-          { "path": "src/projects/web", "routePrefix": "/projects" },
-          { "path": "src/tasks/web", "routePrefix": "/tasks" }
-        ]
-      }
-    }
-  }
-}
+```yaml
+putnami:
+  react:
+    scanRoots:
+      - path: src/app
+      - path: src/projects/web
+        routePrefix: /projects
+      - path: src/tasks/web
+        routePrefix: /tasks
 ```
 
-The generation hook rejects a React-only key one level higher instead of
-silently ignoring it. For example,
-`options["@putnami/web:generate"].scanRoots` reports the corrected path
-`options["@putnami/web:generate"].react.scanRoots`.
+The same key in `putnami.json`, `package.json#putnami` or `react()` has no
+effect and logs a warning.
 
 ## Event-Driven Feature Shipped
 

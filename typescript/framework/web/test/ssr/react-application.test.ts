@@ -29,7 +29,6 @@ import { createMockReactConfig } from '../fixtures/route.fixtures';
 // Mock useConfig to avoid config loading side effects
 const _mockGetConfig = mock(() =>
   createMockReactConfig({
-    scanFolder: 'app',
     publicFolder: 'public',
     ssrTimeout: 3000,
     page: undefined,

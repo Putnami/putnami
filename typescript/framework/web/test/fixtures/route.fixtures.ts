@@ -9,8 +9,6 @@ export const createMockReactConfig = (
     port: 3000,
     publicFolder: 'public',
     skipLoading: false,
-    scanFolder: 'app',
-    autoScan: true,
     ssrTimeout: 3000,
     isDevelopment: true,
     ...overrides,

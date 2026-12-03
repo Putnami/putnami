@@ -33,7 +33,7 @@ putnami:
     compress: 1024
     cacheMaxAge: 86400
   react:
-    scanFolder: app
+    scanPath: src/app
     ssrTimeout: 5000
 
 database:
@@ -315,8 +315,7 @@ putnami:
     cacheMaxAge: 86400
     prefix: '/assets'
   react:                 # React SSR plugin
-    scanFolder: app
-    autoScan: true
+    scanPath: src/app    # the pages folder, read by the generate step and the server
     ssrTimeout: 5000
 ```
 

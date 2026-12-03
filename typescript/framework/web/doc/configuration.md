@@ -11,8 +11,7 @@ import { react } from '@putnami/web';
 
 export const app = () => application().use(
   react({
-    scanFolder: 'app',
-    autoScan: true,
+    ssrTimeout: 5000,
     // ... other options
   })
 );
@@ -21,9 +20,9 @@ export const app = () => application().use(
 The options of `react()`, such as `csrf`, `securityHeaders`, `ssrTimeout` or
 `page`, reach the application that serves the pages. The generate step, which
 writes the routes and builds the client, does not run `react()`: it reads the
-folders it scans (`scanPath`, `scanRoots`) from `putnami.json`, as
-[Configuration File](#configuration-file) shows, and the folder it writes to
-(`publicFolder`) from the configuration files, as
+pages folder (`scanPath`, `scanRoots`) from the configuration files, as
+[Pages Folder](#pages-folder) shows, and the folder it writes to
+(`publicFolder`) from them too, as
 [Shared Configuration](#shared-configuration) shows. Every option can also be set
 under `putnami.react` (`putnami` for the shared ones) in a configuration file
 or in `CONFIG_DATA`; a value set there takes precedence over the one given to
@@ -34,74 +33,50 @@ or in `CONFIG_DATA`; a value set there takes precedence over the one given to
 
 ## Configuration Reference
 
-### `scanFolder`
+### Pages Folder
 
-**Type:** `string`
-**Default:** `'app'`
+The pages live in `src/app` unless a configuration file names another folder
+under `putnami.react:`. The generate step and the server both read it there,
+so the server loads the routes from the folder the generate step wrote them
+from. Set it nowhere else: `scanPath` or `scanRoots` given to `react()`, or in
+`putnami.json` or `package.json#putnami`, takes no effect and logs a warning.
 
-The folder name, next to your entry point, where the server looks for the
-routes the generate step wrote. The generate step does not read it: it scans
-`src/app`, or the `scanPath` or `scanRoots` set under
-`options["@putnami/web:generate"].react` in `putnami.json`. To keep the pages
-in another folder, set `scanPath` there and give `react()` a `scanPath` that
-names the same folder.
-
-```typescript
-react({
-  scanPath: '/absolute/path/to/project/src/routes', // the folder the scanPath of putnami.json names
-})
-```
-
-### `scanPath`
+#### `scanPath`
 
 **Type:** `string | undefined`
-**Default:** `undefined`
+**Default:** `src/app`
 
-Explicit path to scan for routes. A relative path resolves against the
-directory the server starts in; an absolute one does not depend on it. If not
-provided, the plugin auto-detects based on `scanFolder` and your entry point.
-The generate step reads its own `scanPath` from `putnami.json`, relative to
-the project: both must name the same folder.
+The folder that holds the pages, relative to the project root.
 
-```typescript
-react({
-  scanPath: '/absolute/path/to/routes',
-})
+```yaml
+# conf/.env.yaml
+putnami:
+  react:
+    scanPath: src/routes
 ```
 
-### `scanRoots`
+#### `scanRoots`
 
-**Type:** `Array<{ path: string; routePrefix?: string }> | undefined`  
+**Type:** `Array<{ path: string; routePrefix?: string }> | undefined`
 **Default:** `undefined`
 
-Scan multiple route roots and optionally mount each root under a URL prefix.
+Several folders of pages, each mounted under an optional URL prefix. This is
+useful for module-owned UI folders such as `src/projects/web` and
+`src/tasks/web`.
 
-This is useful for module-owned UI folders such as `src/projects/web` and `src/tasks/web`.
-
-```typescript
-react({
-  scanRoots: [
-    { path: 'src/app' },
-    { path: 'src/projects/web', routePrefix: '/projects' },
-    { path: 'src/tasks/web', routePrefix: '/tasks' },
-  ],
-})
+```yaml
+# conf/.env.yaml
+putnami:
+  react:
+    scanRoots:
+      - path: src/app
+      - path: src/projects/web
+        routePrefix: /projects
+      - path: src/tasks/web
+        routePrefix: /tasks
 ```
 
 If `routePrefix` is omitted and the folder name is `web` (or `(web)`), the parent folder name is used as prefix.
-
-### `autoScan`
-
-**Type:** `boolean`
-**Default:** `true`
-
-Automatically scan for routes on startup. Set to `false` to disable automatic scanning.
-
-```typescript
-react({
-  autoScan: false, // Disable automatic route scanning
-})
-```
 
 ### `ssrTimeout`
 
@@ -280,7 +255,7 @@ putnami:
   publicFolder: assets    # shared: affects static files and React
   skipLoading: true       # shared: skip loading generated routes
   react:
-    scanFolder: app       # react-specific
+    scanPath: src/routes  # react-specific: the pages folder
     ssrTimeout: 5000      # react-specific
 ```
 
@@ -294,18 +269,15 @@ a warning.
 
 ## Configuration File
 
-The pre-build generator reads its React settings from `putnami.json`, nested
-under `react`:
+The pre-build generator reads its other React settings from `putnami.json`,
+nested under `react`:
 
 ```json
 {
   "options": {
     "@putnami/web:generate": {
       "react": {
-        "scanRoots": [
-          { "path": "src/app" },
-          { "path": "src/projects/web", "routePrefix": "/projects" }
-        ]
+        "ssrTimeout": 5000
       }
     }
   }
@@ -314,8 +286,8 @@ under `react`:
 
 A known React-only option at the hook-block root is rejected before route
 scanning or artifact writes. For example,
-`options["@putnami/web:generate"].scanRoots` reports the corrected path
-`options["@putnami/web:generate"].react.scanRoots`; it is not silently ignored.
+`options["@putnami/web:generate"].ssrTimeout` reports the corrected path
+`options["@putnami/web:generate"].react.ssrTimeout`; it is not silently ignored.
 
 Legacy `package.json#putnami` configuration remains supported, including its
 historical flat React keys:
@@ -323,8 +295,6 @@ historical flat React keys:
 ```json
 {
   "putnami": {
-    "scanFolder": "app",
-    "autoScan": true,
     "ssrTimeout": 3000
   }
 }
@@ -333,8 +303,10 @@ historical flat React keys:
 Nested `package.json#putnami.react` is also accepted. When both files configure
 the same React setting, nested
 `putnami.json#options["@putnami/web:generate"].react` wins. A `putnami:`
-setting such as `publicFolder` in either file takes no effect and logs a
-warning: set it as [Shared Configuration](#shared-configuration) shows.
+setting such as `publicFolder`, or the pages folder (`scanPath`, `scanRoots`),
+in either file takes no effect and logs a warning: set it as
+[Shared Configuration](#shared-configuration) and [Pages Folder](#pages-folder)
+show.
 
 ## Custom HTML Templates
 
@@ -405,6 +377,8 @@ logs a warning for each one it is given:
 | `publicFolder` | The pages are served from the folder the generate step wrote: set it as [Shared Configuration](#shared-configuration) shows. |
 | `assetsDir` | The server reads it under `putnami:` in a configuration file, or from `PUTNAMI_ASSETS_DIR`. |
 | `port`, `skipLoading` | The server reads them under `putnami:` in a configuration file. |
+| `scanPath`, `scanRoots` | The generate step and the server read them under `putnami.react:` in a configuration file: see [Pages Folder](#pages-folder). |
+| `scanFolder`, `autoScan` | The pages folder is `scanPath` or `scanRoots` under `putnami.react:` in a configuration file. Remove the option, from `react()` or from a configuration file. |
 
 ## Advanced Configuration
 
@@ -464,9 +438,8 @@ This creates:
 
 If routes aren't being found:
 
-1. Check that the pages are under `src/app`, or under the folder the `scanPath` of both `putnami.json` and `react()` names
-2. Verify `autoScan` is `true`
-3. Check that files follow naming conventions (`page.tsx`, `layout.tsx`, etc.)
+1. Check that the pages are under `src/app`, or under the folder `putnami.react.scanPath` (or `scanRoots`) names in a configuration file
+2. Check that files follow naming conventions (`page.tsx`, `layout.tsx`, etc.)
 
 ### Build Issues
 

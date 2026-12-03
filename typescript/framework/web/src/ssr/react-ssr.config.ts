@@ -3,15 +3,18 @@ import type { ReactElement, ReactNode } from 'react';
 import { DEFAULT_CRAWLER_USER_AGENTS } from './crawlers';
 
 export const PutnamiReactConfig = Config('putnami.react', {
-  scanFolder: Default(String, 'app'),
+  /**
+   * The pages folder, relative to the project root (default: `src/app`). The
+   * generate step and the server read it from the configuration files alone.
+   */
   scanPath: Optional(String),
+  /** Several pages folders, each under its route prefix; read like `scanPath`. */
   scanRoots: Optional(
     ArrayOf({
       path: String,
       routePrefix: Optional(String),
     }),
   ),
-  autoScan: Default(Boolean, true),
   ssrTimeout: Default(Int, 3000),
   /**
    * Pattern of the user agents whose SSR response waits for every Suspense
@@ -53,6 +56,10 @@ export const PutnamiReactConfig = Config('putnami.react', {
   csrf: Default(Boolean, true),
 });
 
+const PAGES_FOLDER_SETTING =
+  'the generate step and the server read the pages folder from scanPath or scanRoots under putnami.react: ' +
+  'in a configuration file';
+
 /**
  * The options earlier docs showed that no reader applies, with what happens
  * instead. `react()` and the generation configuration warn about each one
@@ -64,6 +71,8 @@ export const RETIRED_REACT_OPTIONS = {
   splitting: 'the production client build always splits its chunks',
   buildEnable: 'the generate step always builds the client',
   scriptsFolder: 'the client scripts are written under react/ in .gen/<publicFolder>/',
+  scanFolder: PAGES_FOLDER_SETTING,
+  autoScan: PAGES_FOLDER_SETTING,
 } as const;
 
 /** The warning for a retired option, named as the place that gave it. */
@@ -80,6 +89,21 @@ export function configurationFileWarning(place: string, key: string): string {
   return (
     `${place} has no effect: set ${key} under putnami: in a configuration file (conf/.env.yaml), ` +
     'which the generate step, the client build and the server read.'
+  );
+}
+
+/** The settings that name the pages folder, which only the configuration files set. */
+export const PAGES_FOLDER_KEYS = ['scanPath', 'scanRoots'] as const;
+
+/**
+ * The warning for a pages folder setting given where nothing reads it, named
+ * as the place that gave it: the generate step and the server read the pages
+ * folder from the configuration files alone, so both name the same folder.
+ */
+export function pagesFolderWarning(place: string, key: (typeof PAGES_FOLDER_KEYS)[number]): string {
+  return (
+    `${place} has no effect: set ${key} under putnami.react: in a configuration file (conf/.env.yaml), ` +
+    'which the generate step and the server read.'
   );
 }
 

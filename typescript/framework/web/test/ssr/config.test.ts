@@ -17,8 +17,6 @@ describe('PutnamiReactConfig', () => {
   it('has correct default values', () => {
     const config = useConfig(PutnamiReactConfig);
 
-    expect(config.scanFolder).toBe('app');
-    expect(config.autoScan).toBe(true);
     expect(config.ssrTimeout).toBe(3000);
     expect(config.clientFetchTimeout).toBe(30_000);
     expect(config.moduleCacheSize).toBe(500);
@@ -45,23 +43,19 @@ describe('PutnamiReactConfig', () => {
   it('allows setting custom values via confInit', () => {
     const config = useConfig(PutnamiReactConfig, {
       confInit: {
-        scanFolder: 'custom-app',
         scanRoots: [
           { path: 'src/app', routePrefix: undefined },
           { path: 'src/projects/web', routePrefix: '/projects' },
         ],
         ssrTimeout: 5000,
-        autoScan: false,
       },
     });
 
-    expect(config.scanFolder).toBe('custom-app');
     expect<unknown>(config.scanRoots).toEqual([
       { path: 'src/app' },
       { path: 'src/projects/web', routePrefix: '/projects' },
     ]);
     expect(config.ssrTimeout).toBe(5000);
-    expect(config.autoScan).toBe(false);
   });
 
   it('allows overriding client fetch timeout and module cache size', () => {

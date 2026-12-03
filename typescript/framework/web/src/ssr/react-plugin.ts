@@ -9,24 +9,19 @@ import {
   PutnamiConfig,
   applyPrefix,
 } from '@putnami/application';
-import { useConfig, type InferConfig, useLogger } from '@putnami/runtime';
-import {
-  fileExists,
-  getDirectoryName,
-  getExternalCaller,
-  getProjectRoot,
-  isAbsolutePath,
-  joinPath,
-  relativePath,
-} from '@putnami/utils';
+import { useConfig, type InferConfig, useLogger, useRawConfigSection } from '@putnami/runtime';
+import { fileExists, getProjectRoot, isAbsolutePath, joinPath, relativePath } from '@putnami/utils';
 import type { ReactApplication } from './react-application.js';
 import {
   configurationFileWarning,
+  PAGES_FOLDER_KEYS,
+  pagesFolderWarning,
   PutnamiReactConfig,
   type PutnamiReactConfigExtras,
   RETIRED_REACT_OPTIONS,
   retiredOptionWarning,
 } from './react-ssr.config';
+import { resolvePagesFolder } from './scan-roots.utils';
 
 export type ReactPluginConfig = InferConfig<typeof PutnamiConfig> & InferConfig<typeof PutnamiReactConfig>;
 
@@ -62,8 +57,8 @@ export class ReactPlugin implements Plugin {
    */
   private preloadedModule?: Record<string, unknown>;
 
-  /** The page folder this plugin serves, absolute; none when `scanRoots` names several. */
-  private readonly scanDir: string | undefined;
+  /** The page folders this plugin serves, absolute: the `scanRoots`, or the one pages folder. */
+  private readonly pageFolders: readonly string[];
 
   /** Set by warmup() when the page folder has pages and no generated loader. */
   private missingLoader?: MissingGeneratedRoutesError;
@@ -73,10 +68,13 @@ export class ReactPlugin implements Plugin {
 
   constructor(config: ReactPluginConfig & PutnamiReactConfigExtras) {
     const projectRoot = getProjectRoot();
-    const relativeScanDir = relativePath(projectRoot, config.scanPath || joinPath(projectRoot, 'src', 'app'));
-    // Use absolute path for .gen directory to avoid cwd-dependent relative path resolution
-    const genScanDir = joinPath(projectRoot, '.gen', relativeScanDir);
-    this.scanDir = config.scanRoots?.length ? undefined : joinPath(projectRoot, relativeScanDir);
+    // The generate step resolves the same folder from the same settings, and
+    // writes the route module under .gen/ at its path.
+    const pagesFolder = resolvePagesFolder(projectRoot, config.scanPath);
+    const genScanDir = joinPath(projectRoot, '.gen', relativePath(projectRoot, pagesFolder));
+    this.pageFolders = config.scanRoots?.length
+      ? config.scanRoots.map((root) => resolvePagesFolder(projectRoot, root.path))
+      : [pagesFolder];
     this.reactApplicationPath = joinPath(genScanDir, '.react-application.gen.tsx');
     const { preloadedModule, ...applicationConfig } = config;
     this.preloadedModule = preloadedModule;
@@ -94,8 +92,9 @@ export class ReactPlugin implements Plugin {
    */
   generatedOutputs(): { outputs: string[]; inputs: string[] } | undefined {
     // Without a page directory the generate step writes no route module.
-    if (this.preloadedModule || !this.scanDir || !fileExists(this.scanDir)) return undefined;
-    return { outputs: [this.reactApplicationPath], inputs: [this.scanDir] };
+    const inputs = this.pageFolders.filter((folder) => fileExists(folder));
+    if (this.preloadedModule || inputs.length === 0) return undefined;
+    return { outputs: [this.reactApplicationPath], inputs };
   }
 
   /**
@@ -132,12 +131,13 @@ export class ReactPlugin implements Plugin {
 
         log?.(`ReactPlugin.warmup: importing from ${importPath}`);
         routeLoaders = await import(importPath);
-      } else if (this.scanDir && holdsRouteFile(this.scanDir, PAGE_ROUTE_FILES)) {
+      } else if (this.pageFolders.some((folder) => holdsRouteFile(folder, PAGE_ROUTE_FILES))) {
         // A page folder whose pages have no generated loader would start and
         // answer none of them: Application.start() fails and names the
         // command that writes the loader. warmup() only records it, since
         // prepare() alone (the migration CLI) serves no page.
-        this.missingLoader = new MissingGeneratedRoutesError('react', this.scanDir, this.reactApplicationPath);
+        const folder = this.pageFolders.find((candidate) => holdsRouteFile(candidate, PAGE_ROUTE_FILES)) as string;
+        this.missingLoader = new MissingGeneratedRoutesError('react', folder, this.reactApplicationPath);
       } else {
         log?.('ReactPlugin.warmup: No reactApplicationPath or file does not exist, skipping');
       }
@@ -207,6 +207,20 @@ export interface ReactIgnoredOptions {
   port?: number;
   /** @deprecated No effect: set `skipLoading` under `putnami:` in a configuration file, which the server reads. */
   skipLoading?: boolean;
+  /**
+   * @deprecated No effect: set `scanPath` under `putnami.react:` in a
+   * configuration file, which the generate step and the server read.
+   */
+  scanPath?: string;
+  /**
+   * @deprecated No effect: set `scanRoots` under `putnami.react:` in a
+   * configuration file, which the generate step and the server read.
+   */
+  scanRoots?: { path: string; routePrefix?: string }[];
+  /** @deprecated No effect: the pages folder is `scanPath` under `putnami.react:` in a configuration file. */
+  scanFolder?: string;
+  /** @deprecated No effect: the pages folder is `scanPath` under `putnami.react:` in a configuration file. */
+  autoScan?: boolean;
 }
 
 /** The `react()` options that only the configuration files set, whatever their value. */
@@ -233,6 +247,9 @@ function warnIgnoredOptions(
   for (const key of CONFIGURATION_FILE_OPTIONS) {
     if (options[key] !== undefined) logger.warn(configurationFileWarning(`react({ ${key} })`, key));
   }
+  for (const key of PAGES_FOLDER_KEYS) {
+    if (options[key] !== undefined) logger.warn(pagesFolderWarning(`react({ ${key} })`, key));
+  }
   if (options.publicFolder !== undefined && options.publicFolder !== served.publicFolder) {
     logger.warn(
       `react({ publicFolder: ${JSON.stringify(options.publicFolder)} }) has no effect: the pages are served from ` +
@@ -248,22 +265,39 @@ function warnIgnoredOptions(
   }
 }
 
-export const react = (pConfig?: ReactOptions) => {
-  // The putnami: settings come from the configuration files alone, as the
-  // generate step and the client build read them.
-  const putnami = useConfig(PutnamiConfig);
-  const reactConf = useConfig(PutnamiReactConfig, { confInit: pConfig });
-  if (pConfig) warnIgnoredOptions(pConfig, putnami);
-  const config = { ...putnami, ...reactConf, page: pConfig?.page, notFound: pConfig?.notFound };
+/** The settings that name the pages folder, which react() leaves to the configuration files. */
+const PAGES_FOLDER_OPTIONS: readonly string[] = [...PAGES_FOLDER_KEYS, 'scanFolder', 'autoScan'];
 
-  if (config.autoScan && !config.scanPath && !(config.scanRoots && config.scanRoots.length > 0)) {
-    const caller = getExternalCaller();
-    if (caller?.filePath) {
-      const pathToScan = `${getDirectoryName(caller.filePath)}/${config.scanFolder}`;
-      if (fileExists(pathToScan)) {
-        config.scanPath = pathToScan;
-      }
+/** The options without the ones that name the pages folder. */
+function withoutPagesFolder(options: ReactOptions | undefined): ReactOptions | undefined {
+  if (!options) return undefined;
+  return Object.fromEntries(
+    Object.entries(options).filter(([key]) => !PAGES_FOLDER_OPTIONS.includes(key)),
+  ) as ReactOptions;
+}
+
+/**
+ * Warn about scanFolder or autoScan under putnami.react: in a configuration
+ * file: the server used to apply them alone, and nothing reads them now.
+ */
+function warnRetiredPagesFolderSettings(): void {
+  const section = useRawConfigSection('putnami.react');
+  if (!section) return;
+  const logger = useLogger('@putnami/web');
+  for (const key of ['scanFolder', 'autoScan'] as const) {
+    if (Object.hasOwn(section, key)) {
+      logger.warn(retiredOptionWarning(`putnami.react.${key} in a configuration file`, key));
     }
   }
+}
+
+export const react = (pConfig?: ReactOptions) => {
+  // The putnami: settings and the pages folder come from the configuration
+  // files alone, as the generate step and the client build read them.
+  const putnami = useConfig(PutnamiConfig);
+  const reactConf = useConfig(PutnamiReactConfig, { confInit: withoutPagesFolder(pConfig) });
+  if (pConfig) warnIgnoredOptions(pConfig, putnami);
+  warnRetiredPagesFolderSettings();
+  const config = { ...putnami, ...reactConf, page: pConfig?.page, notFound: pConfig?.notFound };
   return new ReactPlugin(config);
 };

@@ -88,10 +88,14 @@ function withContext(contextPath: string, patch: Record<string, unknown>): void 
   writeFileSync(contextPath, `${JSON.stringify({ ...context, ...patch })}\n`);
 }
 
-/** Runs the web preBuild hook the way the manifest declares it and returns its summary. */
+/**
+ * Runs the web preBuild hook the way the manifest declares it, in the
+ * project's root, as the CLI runner does, and returns its summary.
+ */
 async function runHook(projectRoot: string, contextPath: string): Promise<HookRun> {
   const proc = Bun.spawn([process.execPath, 'run', hookPath, '--putnami-context', contextPath], {
     cwd: projectRoot,
+    env: { ...process.env, PUTNAMI_PROJECT_ROOT: projectRoot, PWD: projectRoot },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -278,17 +282,10 @@ describe('bin/generate.ts route evaluation', () => {
       linkConsumerDependencies(projectRoot);
       // The scan root with the pages, the error and the not-found page comes
       // before the one with their layout.
+      mkdirSync(join(projectRoot, 'conf'));
       writeFileSync(
-        join(projectRoot, 'putnami.json'),
-        `${JSON.stringify({
-          name: projectName,
-          tags: ['ts'],
-          options: {
-            '@putnami/web:generate': {
-              react: { scanRoots: [{ path: 'src/pages' }, { path: 'src/layouts' }] },
-            },
-          },
-        })}\n`,
+        join(projectRoot, 'conf', '.env.yaml'),
+        'putnami:\n  react:\n    scanRoots:\n      - path: src/pages\n      - path: src/layouts\n',
       );
       const files: Record<string, string> = {
         'src/pages/w/[workspace]/page.tsx': 'export default function Page() {\n  return <h1>Workspace</h1>;\n}\n',

@@ -42,7 +42,7 @@ describe('a start without generated pages', () => {
 
       const app = application()
         .use(http({ port: 0 }))
-        .use(react({ scanPath }));
+        .use(react());
       const error = (await app.start().catch((e: unknown) => e)) as Error;
       expect(error).toBeInstanceOf(MissingGeneratedRoutesError);
       expect(error.message).toContain(GENERATE_COMMAND);
@@ -57,7 +57,7 @@ describe('a start without generated pages', () => {
     writeFileSync(join(scanPath, 'page.tsx'), 'export default function Page() { return null; }\n');
     await application()
       .use(http({ port: 0 }))
-      .use(react({ scanPath }))
+      .use(react())
       .prepare();
   });
 
@@ -68,16 +68,16 @@ describe('a start without generated pages', () => {
     writeFileSync(join(scanPath, 'util.ts'), 'export const x = 1;\n');
     const app = application()
       .use(http({ port: 0 }))
-      .use(react({ scanPath }));
+      .use(react());
     await app.start();
     await app.stop();
   });
 
   it('starts when the page folder does not exist', async () => {
-    const root = project();
+    project();
     const app = application()
       .use(http({ port: 0 }))
-      .use(react({ scanPath: join(root, 'src', 'app') }));
+      .use(react());
     await app.start();
     await app.stop();
   });

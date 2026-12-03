@@ -58,14 +58,14 @@
     {
       "id": "generation-configuration",
       "text": [
-        "Generation resolves its React settings from putnami.json and package.json#putnami, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
-        "A known React-only key placed directly at options[\"@putnami/web:generate\"].<key> fails before route scanning or artifact writes and names options[\"@putnami/web:generate\"].react.<key> as the corrected path."
+        "Generation resolves its React settings other than the pages folder from putnami.json and package.json#putnami, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
+        "A known React-only key other than the pages folder placed directly at options[\"@putnami/web:generate\"].<key> fails before route scanning or artifact writes and names options[\"@putnami/web:generate\"].react.<key> as the corrected path."
       ]
     },
     {
       "id": "react-options-have-an-effect-or-warn",
       "text": [
-        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable and scriptsFolder, which nothing applies, port and skipLoading, and a publicFolder other than the served folder.",
+        "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable, scriptsFolder, scanFolder and autoScan, which nothing applies, port, skipLoading, scanPath and scanRoots, and a publicFolder other than the served folder.",
         "The generation configuration logs the same warning for each of those retired keys it is given, instead of dropping it unseen."
       ]
     },
@@ -74,6 +74,13 @@
       "text": [
         "The generate step, the client build and the server read publicFolder and the other putnami: settings from the configuration files alike, so the prerendered pages, the client scripts and the route manifest land in the folder the server serves them from.",
         "publicFolder, assetsDir, port or skipLoading given in putnami.json#options[\"@putnami/web:generate\"] or package.json#putnami has no effect and logs one warning that names putnami: in a configuration file."
+      ]
+    },
+    {
+      "id": "pages-folder-from-configuration-files",
+      "text": [
+        "The generate step and the server read the pages folder from putnami.react.scanPath or putnami.react.scanRoots in the configuration files alone, resolved against the project root and src/app by default, so the server loads the routes the generate step wrote from that folder.",
+        "scanPath or scanRoots given in putnami.json#options[\"@putnami/web:generate\"], package.json#putnami or react() has no effect and logs one warning that names putnami.react: in a configuration file."
       ]
     },
     {

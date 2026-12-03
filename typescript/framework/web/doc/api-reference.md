@@ -196,14 +196,14 @@ import { react } from '@putnami/web';
 
 export const app = () => application().use(
   react({
-    scanRoots: [
-      { path: 'src/app' },
-      { path: 'src/projects/web', routePrefix: '/projects' },
-      { path: 'src/tasks/web', routePrefix: '/tasks' },
-    ],
+    ssrTimeout: 5000,
   })
 );
 ```
+
+The pages folder is not a `react()` option: set `scanPath` or `scanRoots`
+under `putnami.react:` in a configuration file, which the generate step and
+the server both read (see [configuration](./configuration.md#pages-folder)).
 
 When used inside a module with `.path()`, the React plugin automatically inherits the module path as its basename. All React routes and SSR rendering will be prefixed accordingly:
 

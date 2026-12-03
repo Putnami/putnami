@@ -71,9 +71,10 @@ Common issues and solutions when building React applications with `@putnami/web`
    - Loaders must be `loader.ts`
 
 2. **Verify the scanned folder:**
-   The generate step scans `src/app`, or the `scanPath` set under
-   `options["@putnami/web:generate"].react` in `putnami.json`; `react()` must
-   be given a `scanPath` that names the same folder.
+   The generate step and the server look for the pages in `src/app`, or in
+   the folder `scanPath` (or `scanRoots`) names under `putnami.react:` in a
+   configuration file such as `conf/.env.yaml`. The same key in `react()`,
+   `putnami.json` or `package.json#putnami` has no effect and logs a warning.
 
 3. **Check file location:**
    ```
@@ -238,21 +239,15 @@ browser, so what it imports must not reach the database or any other server code
 
 **Solutions:**
 
-1. **Check autoScan:**
-   ```typescript
-   react({
-     autoScan: true, // Must be true
-   })
+1. **Verify the pages folder:**
+   ```yaml
+   # conf/.env.yaml
+   putnami:
+     react:
+       scanPath: src/app # the default; the generate step and the server both read it
    ```
 
-2. **Verify scanPath:**
-   ```typescript
-   react({
-     scanPath: '/absolute/path/to/app', // Or let it auto-detect
-   })
-   ```
-
-3. **Check file structure:**
+2. **Check file structure:**
    Ensure files follow naming conventions.
 
 ## Performance Issues

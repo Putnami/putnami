@@ -4,7 +4,7 @@ Putnami React uses file-based routing to automatically generate routes from your
 
 ## Basic Concepts
 
-Routes are created by placing files in the `src/app/` directory (or your configured `scanFolder`). The file structure directly maps to URL paths.
+Routes are created by placing files in the `src/app/` directory (or the folder `putnami.react.scanPath` names in a configuration file). The file structure directly maps to URL paths.
 
 ```
 src/app/

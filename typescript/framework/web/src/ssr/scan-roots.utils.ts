@@ -19,6 +19,17 @@ export function inferRoutePrefix(scanPath: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The pages folder the generate step writes the route module for and the
+ * server loads it from: `scanPath` resolved against the project root, or
+ * `src/app`. Both call it with the `putnami.react:` settings of the
+ * configuration files, so they name the same folder.
+ */
+export function resolvePagesFolder(projectRoot: string, scanPath: string | undefined): string {
+  if (!scanPath) return join(projectRoot, 'src', 'app');
+  return isAbsolute(scanPath) ? scanPath : join(projectRoot, scanPath);
+}
+
 export function resolveScanRoots(
   projectRoot: string,
   config: InferConfig<typeof PutnamiReactConfig>,
@@ -44,16 +55,8 @@ export function resolveScanRoots(
     return roots;
   }
 
-  const defaultScanPath = join(projectRoot, 'src', 'app');
-  const scanPath = config.scanPath
-    ? isAbsolute(config.scanPath)
-      ? config.scanPath
-      : join(projectRoot, config.scanPath)
-    : existsSync(defaultScanPath)
-      ? defaultScanPath
-      : undefined;
-
-  if (!scanPath || !existsSync(scanPath)) {
+  const scanPath = resolvePagesFolder(projectRoot, config.scanPath);
+  if (!existsSync(scanPath)) {
     return [];
   }
 

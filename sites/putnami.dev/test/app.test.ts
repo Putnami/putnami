@@ -102,7 +102,6 @@ describe('putnami.dev', () => {
   let baseUrl: string;
 
   beforeAll(async () => {
-    const scanPath = joinPath(PROJECT_ROOT, 'src', 'app');
     const generatedDocsDir = joinPath(PROJECT_ROOT, '.gen', 'public', 'docs');
 
     // Copy doc files to .gen/public/docs if not already present
@@ -115,7 +114,7 @@ describe('putnami.dev', () => {
 
     app = application()
       .use(http({ port: 0, securityHeaders: { contentSecurityPolicy } }))
-      .use(react({ scanPath }))
+      .use(react())
       .use(installerRun())
       .use(staticFiles({ publicFolder: 'public', cacheMaxAge: STATIC_CACHE_MAX_AGE }));
 

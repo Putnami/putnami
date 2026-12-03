@@ -2,6 +2,8 @@ import { PutnamiConfig } from '@putnami/application';
 import type { InferConfig } from '@putnami/runtime';
 import {
   configurationFileWarning,
+  PAGES_FOLDER_KEYS,
+  pagesFolderWarning,
   PutnamiReactConfig,
   RETIRED_REACT_OPTIONS,
   retiredOptionWarning,
@@ -18,8 +20,10 @@ interface ResolvedGenerationConfig {
 /** The `putnami:` settings, which only the configuration files set. */
 const configurationFileKeys = Object.keys(PutnamiConfig.schema).sort();
 const configurationFileKeySet = new Set(configurationFileKeys);
+const pagesFolderKeySet = new Set<string>(PAGES_FOLDER_KEYS);
+/** The React settings a block may set: the pages folder comes from the configuration files alone. */
 const reactOnlyKeys = Object.keys(PutnamiReactConfig.schema)
-  .filter((key) => !configurationFileKeySet.has(key))
+  .filter((key) => !configurationFileKeySet.has(key) && !pagesFolderKeySet.has(key))
   .sort();
 
 const retiredKeys = Object.keys(RETIRED_REACT_OPTIONS) as (keyof typeof RETIRED_REACT_OPTIONS)[];
@@ -32,6 +36,9 @@ function ignoredKeyWarnings(block: Record<string, unknown>, place: string): stri
     ...configurationFileKeys
       .filter((key) => Object.hasOwn(block, key))
       .map((key) => configurationFileWarning(`${place}.${key}`, key)),
+    ...PAGES_FOLDER_KEYS.filter((key) => Object.hasOwn(block, key)).map((key) =>
+      pagesFolderWarning(`${place}.${key}`, key),
+    ),
   ];
 }
 
@@ -53,9 +60,9 @@ function selectKeys(block: Record<string, unknown>, keys: Iterable<string>): Rec
  * Resolves the build-hook React configuration. Project putnami.json uses the
  * explicit nested React shape; package.json#putnami retains its historical
  * flat React compatibility. Neither block sets a `putnami:` setting such as
- * publicFolder: the generate step reads those from the configuration files,
- * as the client build and the server do, and warns about each one a block
- * gives.
+ * publicFolder, nor the pages folder (scanPath, scanRoots): the generate step
+ * reads those from the configuration files, as the client build and the
+ * server do, and warns about each one a block gives.
  */
 export function resolveGenerationConfig(
   legacyPackageBlock: unknown,
