@@ -1,7 +1,10 @@
 import {
   baseTypeName,
+  codePointLength,
   isNestedSchema,
   isSchemaDescriptor,
+  type LengthBound,
+  lengthBoundOf,
   type SchemaConstraint,
   type SchemaDefinition,
   type SchemaDescriptor,
@@ -297,7 +300,12 @@ const GENERATED_TYPE_REJECTS: Readonly<Record<string, (value: string) => string>
   boolean: (value) => `typeof ${value} !== "boolean"`,
 };
 
-/** Emits the check of a scalar as {@link compileScalar} runs it: coercion when asked, the base type, each constraint. */
+/**
+ * Emits the check of a scalar as {@link compileScalar} runs it: coercion when
+ * asked, the base type, each constraint. On a string, the bound of a
+ * `MinLength` or `MaxLength` constraint is tested in the code
+ * ({@link emitLengthTest}); any other constraint is called.
+ */
 function emitScalar(
   source: CheckSource,
   expectedType: string,
@@ -322,9 +330,30 @@ function emitScalar(
   }
   source.lines.push(`if (${rejects(value)}) return undefined;`);
   for (const constraint of constraints) {
-    source.lines.push(`if (!${source.value(constraint)}.validate(${value})) return undefined;`);
+    const length = expectedType === 'string' ? lengthBoundOf(constraint) : undefined;
+    source.lines.push(
+      length === undefined
+        ? `if (!${source.value(constraint)}.validate(${value})) return undefined;`
+        : `if (!(${emitLengthTest(source, length, value)})) return undefined;`,
+    );
   }
   return value;
+}
+
+/**
+ * The test of a length bound on the string `value`, with the expression of the
+ * `validate` of `MinLength` and `MaxLength`: a string has between `length / 2`
+ * and `length` characters, so most strings are decided without counting. The
+ * bound and `codePointLength` are read from constants. A shared `validate`
+ * closure has one JIT profile for each length constraint of each schema and for
+ * the walk; the test in the code has the profile of its own field.
+ */
+function emitLengthTest(source: CheckSource, length: LengthBound, value: string): string {
+  const n = source.value(length.n);
+  const count = source.value(codePointLength);
+  return length.bound === 'min'
+    ? `${value}.length >= 2 * ${n} || (${value}.length >= ${n} && ${count}(${value}) >= ${n})`
+    : `${value}.length <= ${n} || (${value}.length <= 2 * ${n} && ${count}(${value}) <= ${n})`;
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { specTest } from '@putnami/spectest';
 import {
   ArrayOf,
   compileAcceptedInput,
+  Constrained,
   Default,
   Desc,
   Email,
@@ -23,6 +24,8 @@ import {
 import { compileAcceptedInputTree } from '../src/shared/schema/validate';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
+/** One character, two code units: a surrogate pair. */
+const face = '\u{1F600}';
 
 /** Schemas with the inputs to check them on, valid and not. */
 const cases: { schema: SchemaDefinition; coerce: boolean; inputs: unknown[] }[] = [
@@ -93,6 +96,35 @@ const cases: { schema: SchemaDefinition; coerce: boolean; inputs: unknown[] }[] 
       { prices: [1, 2] },
       { prices: JSON.parse('{"__proto__": 1, "constructor": 2}') },
       { prices: { a: undefined } },
+    ],
+  },
+  {
+    // Length bounds count characters: a surrogate pair counts once, and so does a lone surrogate.
+    schema: {
+      title: Constrained(MinLength(2), MaxLength(4)),
+      code: Optional(MaxLength(0)),
+      note: Optional(MinLength(0)),
+      size: Optional({ ...MinLength(1), baseType: 'number' }),
+    },
+    coerce: true,
+    inputs: [
+      { title: 'ab' },
+      { title: 'a' },
+      { title: 'abcd' },
+      { title: 'abcde' },
+      { title: face },
+      { title: face + face },
+      { title: face.repeat(4) },
+      { title: face.repeat(5) },
+      { title: `a${face}b` },
+      { title: '\uD83Da' },
+      { title: 'abc\uDE00\uD83D' },
+      { title: 'ab', code: '' },
+      { title: 'ab', code: 'x' },
+      { title: 'ab', note: '' },
+      { title: 'ab', size: 5 },
+      { title: 42 },
+      { title: 'ab', code: 7 },
     ],
   },
   {
@@ -221,6 +253,24 @@ describe('compileAcceptedInput', () => {
       expect(form.compile(refusing, true)?.({ n: '4' })).toBeUndefined();
       expect(seen).toEqual([['refuses', 4]]);
     }
+  });
+
+  it('tests the bounds of MinLength and MaxLength in the generated code, and calls a constraint built elsewhere', () => {
+    const bounded = compileAcceptedInput({ title: Constrained(MinLength(1), MaxLength(3)) });
+    expect(bounded?.toString()).not.toContain('.validate(');
+    expect(bounded?.({ title: 'abc' })).toEqual({ title: 'abc' });
+    expect(bounded?.({ title: 'abcd' })).toBeUndefined();
+    // The name and value of MinLength(1), another rule: its own validate decides.
+    const lookalike: SchemaConstraint = {
+      name: 'minLength',
+      value: 1,
+      message: 'must be ok',
+      validate: (value) => value === 'ok',
+    };
+    const custom = compileAcceptedInput({ title: { ...MinLength(1), constraints: [lookalike] } });
+    expect(custom?.toString()).toContain('.validate(');
+    expect(custom?.({ title: 'ok' })).toEqual({ title: 'ok' });
+    expect(custom?.({ title: 'abc' })).toBeUndefined();
   });
 
   it('accepts the valid inputs it was built for', () => {

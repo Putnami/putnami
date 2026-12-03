@@ -328,9 +328,9 @@ export function Max(n: number): SchemaDescriptor<number> {
 /**
  * The number of characters of a string as JSON Schema counts them: Unicode code
  * points, so a surrogate pair (an emoji, for example) counts once and a lone
- * surrogate counts once. It copies nothing.
+ * surrogate counts once. It copies nothing. The package does not export it.
  */
-function codePointLength(v: string): number {
+export function codePointLength(v: string): number {
   let n = v.length;
   for (let i = 0; i < v.length - 1; i++) {
     const c = v.charCodeAt(i);
@@ -345,6 +345,31 @@ function codePointLength(v: string): number {
   return n;
 }
 
+/** A string length bound, in characters (Unicode code points): the fewest (`min`) or the most (`max`) a string holds. */
+export interface LengthBound {
+  readonly bound: 'min' | 'max';
+  readonly n: number;
+}
+
+/**
+ * The bound of each constraint that {@link MinLength} and {@link MaxLength}
+ * build. The check that `compileAcceptedInput` generates writes such a bound in
+ * its code, and calls no `validate`. A constraint built elsewhere has no bound,
+ * even with the same `name`.
+ */
+const lengthBounds = new WeakMap<SchemaConstraint, LengthBound>();
+
+/** The bound of a constraint that {@link MinLength} or {@link MaxLength} built, else `undefined`. The package does not export it. */
+export function lengthBoundOf(constraint: SchemaConstraint): LengthBound | undefined {
+  return lengthBounds.get(constraint);
+}
+
+/** Records the bound of a length constraint, and returns the constraint. */
+function lengthConstraint(constraint: SchemaConstraint, bound: LengthBound): SchemaConstraint {
+  lengthBounds.set(constraint, bound);
+  return constraint;
+}
+
 /**
  * Minimum string length, in characters (Unicode code points), as JSON Schema
  * and the generated client count it. A string has between `length / 2` and
@@ -353,12 +378,15 @@ function codePointLength(v: string): number {
 export function MinLength(n: number): SchemaDescriptor<string> {
   return descriptor<string>('string', {
     constraints: [
-      {
-        name: 'minLength',
-        value: n,
-        validate: (v) => typeof v === 'string' && (v.length >= 2 * n || (v.length >= n && codePointLength(v) >= n)),
-        message: `must have length >= ${n}`,
-      },
+      lengthConstraint(
+        {
+          name: 'minLength',
+          value: n,
+          validate: (v) => typeof v === 'string' && (v.length >= 2 * n || (v.length >= n && codePointLength(v) >= n)),
+          message: `must have length >= ${n}`,
+        },
+        { bound: 'min', n },
+      ),
     ],
   });
 }
@@ -371,12 +399,15 @@ export function MinLength(n: number): SchemaDescriptor<string> {
 export function MaxLength(n: number): SchemaDescriptor<string> {
   return descriptor<string>('string', {
     constraints: [
-      {
-        name: 'maxLength',
-        value: n,
-        validate: (v) => typeof v === 'string' && (v.length <= n || (v.length <= 2 * n && codePointLength(v) <= n)),
-        message: `must have length <= ${n}`,
-      },
+      lengthConstraint(
+        {
+          name: 'maxLength',
+          value: n,
+          validate: (v) => typeof v === 'string' && (v.length <= n || (v.length <= 2 * n && codePointLength(v) <= n)),
+          message: `must have length <= ${n}`,
+        },
+        { bound: 'max', n },
+      ),
     ],
   });
 }
