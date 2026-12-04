@@ -590,6 +590,63 @@ func TestCloudWorkspaceProbeDeclaresAConfigMemberPerSelectingEnvironment(t *test
 	}
 }
 
+// Putnami Cloud reads production as prod: the probe declares the prod member
+// alone for an environment named production, and warns that a values file
+// named after production is not published.
+func TestCloudWorkspaceProbeReadsProductionAsProd(t *testing.T) {
+	spectest.Proves(t, "cloud/config-member-per-environment", "production-is-prod", "production-declares-only-the-prod-member")
+	spectest.Proves(t, "cloud/config-member-per-environment", "production-is-prod", "alias-values-files-give-a-warning")
+	root := t.TempDir()
+	projectPath := "apps/example-api"
+	projectRoot := filepath.Join(root, filepath.FromSlash(projectPath))
+	for _, directory := range []string{"schema", "conf"} {
+		if err := os.MkdirAll(filepath.Join(projectRoot, directory), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, content := range map[string]string{
+		cloudProjectMarker:          `{"name":"apps/example-api","options":{"@putnami/cloud:publish-config":{"namespace":"workspace-native"}}}`,
+		"schema/config.json":        `{"appName":"apps/example-api","configs":[]}`,
+		"conf/env.prod.yaml":        "server:\n  port: 8080\n",
+		"conf/.env.production.yaml": "server:\n  port: 9090\n",
+	} {
+		if err := os.WriteFile(filepath.Join(projectRoot, filepath.FromSlash(name)), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeJSONFile(t, filepath.Join(root, "putnami.ci.json"), map[string]any{
+		"version": 3, "commands": []string{"build"},
+		"envs": map[string]any{
+			"production": map[string]any{"channel": "latest", "workloads": []any{map[string]any{"select": "/" + projectPath}}},
+		},
+	})
+	result, err := probeCloudWorkspace(root, workspaceproto.ProbeRequest{Paths: []string{projectPath}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Projects) != 1 || slices.Contains(result.Projects[0].WatchedFiles, projectPath+"/conf/.env.production.yaml") {
+		t.Fatalf("projects = %+v, want one that does not watch the production values", result.Projects)
+	}
+	metadata, found, err := releaseset.ProjectReleaseMetadata(map[string]json.RawMessage{cloudRuntimeIdentity: result.Projects[0].Metadata})
+	if err != nil || !found {
+		t.Fatalf("metadata = %+v, %v, %v", metadata, found, err)
+	}
+	var coordinates []string
+	for _, declaration := range metadata.Ecosystems {
+		if declaration.Ecosystem == cloudConfigEcosystem {
+			coordinates = append(coordinates, declaration.Coordinate)
+		}
+	}
+	if !slices.Equal(coordinates, []string{"workspace-native/apps-example-api-config"}) {
+		t.Fatalf("Config members = %v, want the prod member alone", coordinates)
+	}
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Code != "cloud.config_environment" ||
+		!strings.Contains(result.Diagnostics[0].Message, projectPath+"/conf/.env.production.yaml is not published in a Config member") ||
+		!strings.Contains(result.Diagnostics[0].Message, projectPath+"/conf/.env.prod.yaml") {
+		t.Fatalf("diagnostics = %+v, want one warning that names the prod file", result.Diagnostics)
+	}
+}
+
 func TestCloudWorkspaceProbeDeclaresOneSiteContentMemberPerSection(t *testing.T) {
 	root := t.TempDir()
 	projectPath := "docs/example.test"

@@ -1151,6 +1151,15 @@ member, `<namespace>/<project-path-with-dashes>-config-<env>`, built from
 `conf/env.yaml`, `conf/.env.yaml`, `conf/env.<env>.yaml` and
 `conf/.env.<env>.yaml`. The prod member never reads `putnami.ci.json`.
 
+An environment name is read the way Putnami Cloud reads it, with
+`CanonicalEnvironment` of `go.putnami.dev/protocol/config`: `production` is
+`prod`. An environment named `production` uses the prod member and gets no
+`-config-production` member. No Config member reads `conf/env.production.yaml`
+or `conf/.env.production.yaml`: the workspace probe and `putnami cloud config
+publish` warn, with `cloud.config_environment`, and name the prod file that
+carries the values the deploy reads from Config. The TypeScript runtime of an
+image still reads `conf/.env.production.yaml` as a file.
+
 An environment selects the project when it declares no workload rule, or when
 a rule names it the way the CLI resolves a selector: a project id or an id
 pattern such as `/apps/...`, or a bare word matching the project's

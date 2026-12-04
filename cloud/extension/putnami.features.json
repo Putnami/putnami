@@ -1624,6 +1624,21 @@
               "the-publish-step-publishes-each-selected-member"
             ]
           }
+        },
+        {
+          "id": "production-is-prod",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "production-declares-only-the-prod-member",
+              "publish-and-drift-read-production-as-prod",
+              "alias-values-files-give-a-warning"
+            ]
+          }
         }
       ]
     }

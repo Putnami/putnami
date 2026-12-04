@@ -110,6 +110,19 @@
           }
         },
         {
+          "id": "environment-names",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "production-reads-as-prod"
+            ]
+          }
+        },
+        {
           "id": "input-names",
           "stage": "coded",
           "evidenceKinds": [

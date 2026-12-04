@@ -58,6 +58,12 @@ Resolution layers, later winning by deep merge:
 */*  →  */env  →  app/*  →  app/env  →  app/env/version (optional)
 ```
 
+An environment name is read in its canonical form, `CanonicalEnvironment`:
+trimmed, lowercased and mapped through the alias table. `production` is
+`prod` (`ProdEnvironment`). The table has one source, this package: a reader
+that compares environment names through `CanonicalEnvironment` reads one
+environment under one name. The Cloud extension's Config steps read it.
+
 ### Secret resolution contract
 
 `ResolveSecretsRequest` / `ResolveSecretsResponse` have full shape parity with

@@ -62,6 +62,13 @@
       ]
     },
     {
+      "id": "environment-names",
+      "text": [
+        "CanonicalEnvironment trims and lowercases an environment name, then maps an alias to its canonical name: production is prod.",
+        "The alias table has one source, this protocol: a reader that compares environment names through CanonicalEnvironment reads one environment under one name."
+      ]
+    },
+    {
       "id": "input-names",
       "text": [
         "environment, path and version accept [a-zA-Z0-9.*_-]+. appName also accepts @ and / but refuses an empty, . or .. segment, so app/../etc and /etc/passwd fail.",

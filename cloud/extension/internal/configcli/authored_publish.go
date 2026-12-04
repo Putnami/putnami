@@ -16,6 +16,7 @@ import (
 	"time"
 
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
+	protocfg "go.putnami.dev/protocol/config"
 	"go.putnami.dev/protocol/config/authoredmember"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
@@ -25,7 +26,7 @@ const (
 	// namespace publishes a native Config member for. Each other environment
 	// of putnami.ci.json that selects the project publishes its own
 	// (ConfigEnvironments).
-	AuthoredConfigEnvironment = "prod"
+	AuthoredConfigEnvironment = protocfg.ProdEnvironment
 	configMemberDirectory     = "config-member"
 	configMemberFilename      = "member.json"
 	maxVersionArtifactBytes   = 64 << 10
@@ -153,11 +154,11 @@ func PrepareAuthoredConfig(params map[string]any, args []string, workspaceRoot s
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(
+	environment := configEnvironment(clicore.FirstString(
 		clicore.StringParam(params, "env", "environment"),
 		clicore.StringValue(link["environment"]),
 		PublishDefaultEnvironment,
-	)
+	))
 	// The prod member never reads putnami.ci.json: every project with a
 	// Config namespace has one. Another environment's member exists only when
 	// that environment selects the project (ConfigEnvironments).
@@ -383,6 +384,7 @@ func AuthoredConfigMemberPath(workspaceRoot, project string) string {
 // environment's member: the prod member keeps AuthoredConfigMemberPath, and
 // another environment's lives under config-member/<env>/.
 func AuthoredConfigEnvironmentMemberPath(workspaceRoot, project, environment string) string {
+	environment = configEnvironment(environment)
 	if environment == AuthoredConfigEnvironment {
 		return AuthoredConfigMemberPath(workspaceRoot, project)
 	}

@@ -12,6 +12,7 @@ import (
 
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
 	ciproto "go.putnami.dev/protocol/ci"
+	protocfg "go.putnami.dev/protocol/config"
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
@@ -42,6 +43,11 @@ type ConfigProject struct {
 // extra member costs its values; a missing one fails the deploy. Each such
 // choice is reported in the notes.
 //
+// An environment name is read the way Putnami Cloud reads it
+// (configEnvironment): production is prod, so it adds no member. A values file
+// named after an alias, such as conf/.env.production.yaml, is never published,
+// and each one gets a note.
+//
 // It never fails: a document that does not parse, an environment named local
 // or with a config segment, and a name that is not one canonical path segment
 // leave that environment out with a note. The workspace probe and the package
@@ -53,43 +59,89 @@ func ConfigEnvironments(workspaceRoot string, project ConfigProject) ([]string, 
 // ConfigEnvironmentsWith is ConfigEnvironments with the workspace's targets
 // shared between calls, so a probe over many projects reads them once.
 func ConfigEnvironmentsWith(workspaceRoot string, project ConfigProject, workspace *WorkspaceTargets) ([]string, []string) {
-	environments := []string{AuthoredConfigEnvironment}
+	notes := aliasValuesFileNotes(filepath.Join(workspaceRoot, filepath.FromSlash(project.Path)), project.Path)
 	data, err := os.ReadFile(filepath.Join(workspaceRoot, ciproto.Filename))
 	if errors.Is(err, os.ErrNotExist) {
-		return environments, nil
+		return []string{AuthoredConfigEnvironment}, notes
 	}
 	if err != nil {
-		return environments, []string{fmt.Sprintf("%s could not be read, so only the prod Config member is declared: %v", ciproto.Filename, err)}
+		return []string{AuthoredConfigEnvironment}, append(notes, fmt.Sprintf("%s could not be read, so only the prod Config member is declared: %v", ciproto.Filename, err))
 	}
 	document, err := ciproto.Parse(data)
 	if err != nil {
-		return environments, []string{fmt.Sprintf("%s does not parse, so only the prod Config member is declared: %v", ciproto.Filename, err)}
+		return []string{AuthoredConfigEnvironment}, append(notes, fmt.Sprintf("%s does not parse, so only the prod Config member is declared: %v", ciproto.Filename, err))
 	}
-	var notes []string
 	names := make([]string, 0, len(document.Envs))
 	for name := range document.Envs {
 		names = append(names, name)
 	}
 	slices.Sort(names)
+	var others []string
 	for _, name := range names {
-		if name == AuthoredConfigEnvironment {
+		environment := configEnvironment(name)
+		if environment == AuthoredConfigEnvironment {
 			continue
 		}
 		selects, unresolved := environmentSelects(document.Envs[name], project, workspace)
 		if !selects {
 			continue
 		}
-		if reason := reservedEnvironment(name); reason != "" {
+		if reason := reservedEnvironment(environment); reason != "" {
 			notes = append(notes, fmt.Sprintf("%s environment %q selects %s but gets no Config member: %s", ciproto.Filename, name, project.Path, reason))
 			continue
 		}
 		for _, selector := range unresolved {
 			notes = append(notes, fmt.Sprintf("%s environment %q selector %q is not resolved by the Cloud extension, so %s gets a %s Config member; select the workload by its project id, such as \"/%s\", to declare it exactly",
-				ciproto.Filename, name, selector, project.Path, name, logicalPath(project.Path)))
+				ciproto.Filename, name, selector, project.Path, environment, logicalPath(project.Path)))
 		}
-		environments = append(environments, name)
+		if !slices.Contains(others, environment) {
+			others = append(others, environment)
+		}
 	}
-	return environments, notes
+	slices.Sort(others)
+	return append([]string{AuthoredConfigEnvironment}, others...), notes
+}
+
+// configEnvironment is the environment a name of putnami.ci.json, --env or the
+// Cloud link names, in the form Putnami Cloud reads it: an alias, such as
+// production, and any spelling of prod are their canonical name
+// (protocfg.CanonicalEnvironment). Another name is kept as written, so
+// reservedEnvironment still refuses one that is not canonical.
+func configEnvironment(name string) string {
+	canonical := protocfg.CanonicalEnvironment(name)
+	if canonical == AuthoredConfigEnvironment || canonical != strings.ToLower(strings.TrimSpace(name)) {
+		return canonical
+	}
+	return name
+}
+
+// aliasValuesFileNotes reports each values file of the project in projectDir
+// that is named after an environment alias, such as conf/.env.production.yaml:
+// no Config member reads it, since the alias names its canonical environment.
+// A runtime that reads its files by that name, as the TypeScript runtime of an
+// image does, still reads it, so the note says what is not published and
+// where the member's values go. A note names each file under projectPath, the
+// project's workspace-relative path.
+func aliasValuesFileNotes(projectDir, projectPath string) []string {
+	aliases := protocfg.EnvironmentAliases()
+	names := make([]string, 0, len(aliases))
+	for alias := range aliases {
+		names = append(names, alias)
+	}
+	slices.Sort(names)
+	var notes []string
+	for _, alias := range names {
+		canonical := aliases[alias]
+		for _, prefix := range []string{"env.", ".env."} {
+			file := path.Join(projectPath, "conf", prefix+alias+".yaml")
+			if _, err := os.Stat(filepath.Join(projectDir, "conf", prefix+alias+".yaml")); err != nil {
+				continue
+			}
+			notes = append(notes, fmt.Sprintf("%s is not published in a Config member: Putnami Cloud reads the %s environment as %s, whose member reads %s; write there the values the deploy reads from Config",
+				file, alias, canonical, path.Join(projectPath, "conf", prefix+canonical+".yaml")))
+		}
+	}
+	return notes
 }
 
 // reservedEnvironment says why an environment name names no Config member,
@@ -350,7 +402,9 @@ func logicalPath(projectPath string) string {
 // AuthoredConfigCoordinate, <namespace>/<project>-config, and another
 // environment's is <namespace>/<project>-config-<env>. An environment that
 // reservedEnvironment refuses has none, which keeps every coordinate unique.
+// An alias names its canonical environment's member: production is prod.
 func AuthoredConfigEnvironmentCoordinate(namespace, project, environment string) (string, error) {
+	environment = configEnvironment(environment)
 	coordinate, err := AuthoredConfigCoordinate(namespace, project)
 	if err != nil || environment == AuthoredConfigEnvironment {
 		return coordinate, err

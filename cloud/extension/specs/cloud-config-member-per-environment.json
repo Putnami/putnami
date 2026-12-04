@@ -24,6 +24,14 @@
         "The package step writes one member per environment the probe declared, each from conf/env.yaml, conf/.env.yaml and that environment's values files, naming its environment; the prod member reads no putnami.ci.json.",
         "The publish step packs or publishes each of those members the release-set plan selects, and skips one the plan keeps."
       ]
+    },
+    {
+      "id": "production-is-prod",
+      "text": [
+        "The probe and the package step read an environment alias, and any spelling of prod, as its canonical name in the config protocol: production is prod, uses the prod member and gets no -config-production member. Other names keep their check.",
+        "The publish command and drift read --env production as prod, so they read conf/env.prod.yaml.",
+        "A conf/env.production.yaml or conf/.env.production.yaml file gives a warning that it is not published and that names the prod file."
+      ]
     }
   ]
 }

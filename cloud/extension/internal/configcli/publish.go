@@ -242,6 +242,7 @@ func publishConfig(params map[string]any, args []string, workspaceRoot string, e
 			fmt.Sprintf("ignoring local override %s — values in this file are NOT published; move non-sensitive values to env.yaml or env.%s.yaml to ship them.", localPath, ctx.environment),
 		)
 	}
+	warnings = append(warnings, publishAliasValuesFileNotes(workspaceRoot, ctx.app)...)
 
 	if clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {
 		plan := map[string]any{
@@ -359,7 +360,7 @@ func newPublishCtxForApp(params map[string]any, workspaceRoot string, env map[st
 	if err != nil {
 		return nil, err
 	}
-	environment := clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), PublishDefaultEnvironment)
+	environment := configEnvironment(clicore.FirstString(clicore.StringParam(params, "env", "environment"), clicore.StringValue(link["environment"]), PublishDefaultEnvironment))
 	workspaceID := clicore.StringValue(link["workspace_id"])
 	authToken := clicore.NewBearer("")
 	if !clicore.Truthy(clicore.Param(params, "dry-run", "dryRun")) {
@@ -635,6 +636,16 @@ func findLocalOverrideFile(workspaceRoot, appName string) string {
 		}
 	}
 	return ""
+}
+
+// publishAliasValuesFileNotes reports the values files of the app named after
+// an environment alias, which publish never reads (aliasValuesFileNotes).
+func publishAliasValuesFileNotes(workspaceRoot, appName string) []string {
+	project, err := configProjectAt(workspaceRoot, appName)
+	if err != nil {
+		return nil
+	}
+	return aliasValuesFileNotes(filepath.Join(workspaceRoot, filepath.FromSlash(project.Path)), project.Path)
 }
 
 // resolveValuesPaths returns the ordered list of value-source files the
