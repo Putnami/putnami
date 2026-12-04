@@ -1069,26 +1069,45 @@ function Invoke-Smoke {
         Set-SmokeEnv 'PUTNAMI_OUTPUT' ''
     }
 
-    # The framework reports the listener's actual OS-assigned port through the
-    # typed ready event. Waiting on that event avoids both fixed-port collisions
-    # and a check-then-bind race, while the deadline keeps release failures
-    # bounded.
-    # The CLI writes the keys of a record in sorted order, so "port" comes
-    # before "type" on the line: select the ready line first, then read its
-    # port.
+    # serve prints its first result document on stdout once every member is
+    # ready or has failed: one jsonl line of command "serve" whose data lists
+    # the members (tooling/dev/doc/01-workload-qualification.md). The smoke
+    # serves one project, so it reads the first member: its state, then the
+    # port of its address, the member's stable address for programs. A start
+    # that fails as a whole prints a failure document instead, read as the
+    # state "failed". A line the CLI is still writing does not parse yet: the
+    # smoke reads it again. The smoke waits for that document rather than for
+    # a fixed port: no check-then-bind race, and the deadline keeps release
+    # failures bounded.
     $readyPort = ''
     $deadline = [DateTime]::UtcNow.AddSeconds($StartupTimeout)
     while (-not $readyPort) {
         $serveText = Read-SharedText $serveLog
+        $serveState = ''
+        $servePort = ''
         foreach ($line in (Get-TextLines $serveText)) {
-            if (($line -match '"type":"ready"') -and ($line -match '"port":([0-9]+)')) { $readyPort = $Matches[1] }
+            if (-not $line.Contains('"protocolVersion":2,"command":"serve"')) { continue }
+            try { $document = $line | ConvertFrom-Json } catch { break }
+            if ($document.status -eq 'failure') { $serveState = 'failed'; break }
+            $member = @($document.data.members)[0]
+            if ($member -and $member.state) {
+                $serveState = [string]$member.state
+                if ([string]$member.address -match ':([0-9]+)$') { $servePort = $Matches[1] }
+            }
+            break
         }
-        if ($readyPort) { break }
-        # serve watches by default and stays resident after a failed run so it
-        # can retry on changes. A completed session before readiness is
-        # nevertheless a terminal smoke failure.
-        if ($serveText.Contains('"record":"session:end"')) {
-            Stop-Smoke "serve leg: webapp's initial serve session ended before readiness" $serveLog
+        if ($serveState -eq 'ready') {
+            if (-not $servePort) {
+                Stop-Smoke "serve leg: webapp is ready, but serve's result document names no address with a port" $serveLog
+            }
+            $readyPort = $servePort
+            break
+        }
+        # serve watches by default and stays resident after a failed start so
+        # it can retry on changes. The first document is its verdict on the
+        # start: do not spend the rest of the deadline waiting on the watcher.
+        if ($serveState) {
+            Stop-Smoke "serve leg: serve reported webapp $serveState before readiness" $serveLog
         }
         if ($script:Server.HasExited) {
             $serverStatus = $script:Server.ExitCode
@@ -1106,7 +1125,7 @@ function Invoke-Smoke {
     Write-Smoke "smoke: GET http://127.0.0.1:${readyPort}/"
     $page = Invoke-SmokeGet "http://127.0.0.1:${readyPort}/" $responseFile 10000
     if ($page.Status -eq 0) {
-        Stop-Smoke "http leg: webapp did not answer after its ready event (HTTP 000: $($page.Error))" $serveLog
+        Stop-Smoke "http leg: webapp did not answer after serve reported it ready (HTTP 000: $($page.Error))" $serveLog
     }
     if (($page.Status -lt 200) -or ($page.Status -gt 299)) {
         Stop-Smoke "http leg: webapp returned HTTP $($page.Status); expected an explicit 2xx response" $serveLog

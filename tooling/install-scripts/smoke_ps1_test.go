@@ -352,7 +352,7 @@ func TestSmokePS1NamesTheLegsOfTheShellSmoke(t *testing.T) {
 		"discovery leg: 'putnami' resolved to $bin, outside the smoke workdir",
 		"init leg: public starter unexpectedly depends on private @putnami/cloud state",
 		"init leg: machine-readable inspection did not report @putnami/typescript",
-		"serve leg: webapp's initial serve session ended before readiness",
+		"serve leg: serve reported webapp $serveState before readiness",
 		"http leg: webapp returned an empty successful response",
 		"shutdown leg: webapp did not stop within the graceful shutdown budget",
 		"shutdown leg: a process of the smoke still runs after the CLI exited; the starter may be orphaned",
@@ -382,7 +382,7 @@ func TestSmokePS1NamesTheLegsOfTheShellSmoke(t *testing.T) {
 			t.Fatalf("smoke-check-release.ps1 shutdown leg does not look for the processes of the smoke: missing %q", text)
 		}
 	}
-	for _, pattern := range []string{`'"type":"ready"'`, `'"port":([0-9]+)'`, `"record":"session:end"`, `'Integrity verified'`, `'without integrity verification'`} {
+	for _, pattern := range []string{`'"protocolVersion":2,"command":"serve"'`, `$document.data.members`, `-match ':([0-9]+)$'`, `'Integrity verified'`, `'without integrity verification'`} {
 		if !strings.Contains(src, pattern) {
 			t.Fatalf("smoke-check-release.ps1 does not look for %s", pattern)
 		}

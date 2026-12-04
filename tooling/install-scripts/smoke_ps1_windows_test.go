@@ -193,7 +193,7 @@ func runSmokeStubServe() int {
 		_, _ = w.Write([]byte("<!doctype html><title>Welcome to Putnami</title>"))
 	})}
 	go func() { _ = server.Serve(listener) }()
-	fmt.Println(smokeReadyRecord(listener.Addr().(*net.TCPAddr).Port))
+	fmt.Println(smokeServeDocument("webapp", listener.Addr().(*net.TCPAddr).Port))
 	deadline := time.After(5 * time.Minute)
 	for {
 		select {
@@ -368,12 +368,12 @@ func TestWindowsSmokePS1RunsTheGoldenPath(t *testing.T) {
 	}
 }
 
-// The smoke reads the port of the ready line when "type" comes before "port",
-// as in an extension's own event line; the golden path above covers the CLI's
-// record, where "port" comes first.
-func TestWindowsSmokePS1ReadsTheReadyPortWhenTypeComesFirst(t *testing.T) {
+// The smoke reads the port of the member's address in serve's result
+// document, not the first address of the line, which can be an excluded
+// project's; the golden path above covers a document without one.
+func TestWindowsSmokePS1ReadsThePortOfTheMemberBehindAnExcludedProject(t *testing.T) {
 	h, _ := newSmokeHost(t, nil, "bun.exe", "git.exe", "sh.exe")
-	h.set(smokeReadyShapeEnv, "extension")
+	h.set(smokeServeStateEnv, "excluded")
 
 	res := h.smoke(t)
 	if res.exitCode != 0 || !res.contains(smokeOKLine) {

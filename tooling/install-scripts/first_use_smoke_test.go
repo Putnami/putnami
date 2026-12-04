@@ -234,7 +234,7 @@ func runFirstUseOnHost(t *testing.T, scenario, channel string, env ...string) re
 // TestFirstUseCLIHelperProcess is re-executed through the installed stub. It
 // accepts only the argv of the first-use path, from the directory and with the
 // environment that path gives them, and serves a real HTTP listener after
-// printing the ready record `putnami serve` prints.
+// printing the result document `putnami serve` prints once it is ready.
 func TestFirstUseCLIHelperProcess(t *testing.T) {
 	if os.Getenv(firstUseHelperEnv) != "1" {
 		return
@@ -279,7 +279,7 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 			refuse("%v", err)
 		}
 	}
-	serve := func(statuses map[string]int, handOver *stopHandover) {
+	serve := func(project string, statuses map[string]int, handOver *stopHandover) {
 		if _, err := os.Stat("putnami.workspace.json"); err != nil {
 			fmt.Fprintln(os.Stderr, "stub cli: no workspace here")
 			os.Exit(1)
@@ -291,7 +291,7 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 		if err != nil {
 			refuse("%v", err)
 		}
-		_, _ = os.Stdout.WriteString(smokeReadyRecord(listener.Addr().(*net.TCPAddr).Port) + "\n")
+		_, _ = os.Stdout.WriteString(smokeServeDocument(project, listener.Addr().(*net.TCPAddr).Port) + "\n")
 		go func() {
 			_ = http.Serve(listener, pageHandler(statuses, firstUseStarterPage))
 			os.Exit(0)
@@ -371,7 +371,7 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 		if scenario == "page-404" {
 			delete(statuses, "/guestbook")
 		}
-		serve(statuses, nil)
+		serve("webapp", statuses, nil)
 	case "lint,test,build\x00webapp":
 		inDirectory("first-use")
 		requireHumanOutput()
@@ -401,7 +401,7 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 		if successor, ok := stopHandovers[scenario]; ok {
 			handOver = &successor
 		}
-		serve(map[string]int{"/": status}, handOver)
+		serve("api", map[string]int{"/": status}, handOver)
 	case "lint,test,build\x00api":
 		inDirectory("first-use-go")
 		requireHumanOutput()

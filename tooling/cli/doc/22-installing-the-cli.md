@@ -900,7 +900,7 @@ shell that stops at the first command that fails.
 
 | Leg | What must hold |
 |---|---|
-| `block` | The page has a `bash` block that installs with the documented line and ends with `putnami serve <project>`. Run as printed, it reaches the typed ready event. |
+| `block` | The page has a `bash` block that installs with the documented line and ends with `putnami serve <project>`. Run as printed, `putnami serve` reports the starter ready in its result document. |
 | `bare` | The machine holds Bash, `curl`, `tar` and a SHA-256 tool. The image holds no `bun`, `git`, `node` or `go`, the user is not root, and no `PATH` directory is writable. |
 | `pages` + `stop` | `/`, `/about` and `/guestbook` each answer HTTP 200 with a body. One `TERM` stops the starter within 20 seconds, and no process whose command line names the smoke workdir or the Putnami home, or whose working directory is below either, still runs. An answer on the freed port does not fail the leg: an unrelated listener can take it. The answer is reported. |
 | `budget` | The block reaches a starter whose pages answer within `SMOKE_FIRST_USE_BUDGET` seconds. The smoke prints how long the installer, `init` and `serve` each took. |
@@ -919,7 +919,7 @@ failure prints `::error::<leg> leg: …` with the last 200 lines of the leg's lo
 | `SMOKE_FIRST_USE_PAGE` | the getting-started page | Page the block is read from. |
 | `SMOKE_FIRST_USE_PATH` | `/usr/bin:/bin:/usr/sbin:/sbin` | `PATH` of the legs in host mode. |
 | `SMOKE_INSTALL_URL` | unset | Replaces the documented installer URL in the block. |
-| `SMOKE_STARTUP_TIMEOUT` | 900 | Seconds to wait for each ready event. |
+| `SMOKE_STARTUP_TIMEOUT` | 900 | Seconds to wait for each server's readiness. |
 | `SMOKE_FIRST_USE_BUDGET` | 300 | Seconds the block may take until every page of its starter answers. |
 | `PUTNAMI_REGISTRY_URL` | `https://put.putnami.dev` | Point at a local registry. |
 

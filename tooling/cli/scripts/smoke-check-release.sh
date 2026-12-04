@@ -135,6 +135,33 @@ terminate_server() {
   [ "$forced" -eq 0 ]
 }
 
+# `putnami serve` prints its first result document on stdout once every member
+# is ready or has failed: one jsonl line of command "serve" whose data lists
+# the members (tooling/dev/doc/01-workload-qualification.md). The smoke serves
+# one project, so it reads the first member: its state, then the port of its
+# address, the member's stable address for programs. A start that fails as a
+# whole prints a failure document instead, read as the state "failed". A line
+# the CLI is still writing names no state yet: the smoke reads it again.
+serve_state=""
+serve_port=""
+read_serve_document() {
+  serve_state=""
+  serve_port=""
+  serve_document="$(sed -n '/"protocolVersion":2,"command":"serve"/{p;q;}' "$1")"
+  if [ -z "$serve_document" ]; then
+    return 0
+  fi
+  case "$serve_document" in
+    *'"status":"failure"'*)
+      serve_state="failed"
+      return 0
+      ;;
+  esac
+  serve_member="$(printf '%s\n' "$serve_document" | sed -n 's/.*"members":\[{\([^}]*\).*/\1/p')"
+  serve_state="$(printf '%s\n' "$serve_member" | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p')"
+  serve_port="$(printf '%s\n' "$serve_member" | sed -n 's/.*"address":"[a-z]*:\/\/[^"\/]*:\([0-9][0-9]*\)".*/\1/p')"
+}
+
 # Print every process of the machine as a "pid command line" line. procps may be
 # missing from a minimal image, so without ps the command lines come from /proc.
 list_processes() {
@@ -690,27 +717,33 @@ echo "smoke: putnami serve webapp"
 ) >"$serve_log" 2>&1 &
 server_pid=$!
 
-# The framework reports the listener's actual OS-assigned port through the
-# typed ready event. Waiting on that event avoids both fixed-port collisions and
-# a check-then-bind race, while the deadline keeps release failures bounded.
-# The CLI writes the keys of a record in sorted order, so "port" comes before
-# "type" on the line: select the ready line first, then read its port.
+# The smoke waits for serve's first result document, which names the member's
+# address once it is ready, rather than for a fixed port: no check-then-bind
+# race, and the deadline keeps release failures bounded.
 ready_port=""
 deadline=$((SECONDS + startup_timeout))
 while [ -z "$ready_port" ]; do
-  ready_port="$(sed -n '/"type":"ready"/s/.*"port":\([0-9][0-9]*\).*/\1/p' "$serve_log" | tail -n 1)"
-  if [ -n "$ready_port" ]; then
-    break
-  fi
-  # `serve` watches by default and remains resident after a failed run so it can
-  # retry on changes. A completed session before readiness is nevertheless a
-  # terminal smoke failure; do not spend the rest of the deadline waiting on a
-  # watcher that has already reported its verdict.
-  if grep -q '"record":"session:end"' "$serve_log"; then
-    echo "::error::serve leg: webapp's initial serve session ended before readiness"
-    tail -n 200 "$serve_log" || true
-    exit 1
-  fi
+  read_serve_document "$serve_log"
+  case "$serve_state" in
+    "") ;;
+    ready)
+      if [ -z "$serve_port" ]; then
+        echo "::error::serve leg: webapp is ready, but serve's result document names no address with a port"
+        tail -n 200 "$serve_log" || true
+        exit 1
+      fi
+      ready_port="$serve_port"
+      break
+      ;;
+    *)
+      # `serve` watches by default and stays resident after a failed start so
+      # it can retry on changes. The first document is its verdict on the
+      # start: do not spend the rest of the deadline waiting on the watcher.
+      echo "::error::serve leg: serve reported webapp ${serve_state} before readiness"
+      tail -n 200 "$serve_log" || true
+      exit 1
+      ;;
+  esac
   if ! kill -0 "$server_pid" 2>/dev/null; then
     set +e
     wait "$server_pid"
@@ -734,7 +767,7 @@ echo "smoke: GET http://127.0.0.1:${ready_port}/"
 http_status="000"
 if ! http_status="$(curl -sS --connect-timeout 5 --max-time 10 \
   -o "$response_file" -w '%{http_code}' "http://127.0.0.1:${ready_port}/")"; then
-  echo "::error::http leg: webapp did not answer after its ready event (HTTP ${http_status:-000})"
+  echo "::error::http leg: webapp did not answer after serve reported it ready (HTTP ${http_status:-000})"
   tail -n 200 "$serve_log" || true
   exit 1
 fi

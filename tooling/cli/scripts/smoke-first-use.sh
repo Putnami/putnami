@@ -22,8 +22,8 @@
 # under ~/.putnami/toolchains, or when a workspace holds a copy of Go.
 #
 # No command of the block is edited, reordered or wrapped. The smoke adds two
-# things around it. PUTNAMI_OUTPUT=jsonl makes `putnami serve` report its port
-# in the typed ready event. The shell that runs the block stops at the first
+# things around it. PUTNAMI_OUTPUT=jsonl makes `putnami serve` print its result
+# document, which names the starter's address once it is ready. The shell that runs the block stops at the first
 # command that fails, so a starter served after a failed command does not pass.
 #
 # Modes:
@@ -38,7 +38,7 @@
 #   PUTNAMI_REGISTRY_URL   registry base (default https://put.putnami.dev)
 #   SMOKE_INSTALL_URL      installer URL that replaces the documented one in the
 #                          block (default: unset, the block runs unchanged)
-#   SMOKE_STARTUP_TIMEOUT  seconds to wait for each server's ready event (default 900)
+#   SMOKE_STARTUP_TIMEOUT  seconds to wait for each server's readiness (default 900)
 #   SMOKE_FIRST_USE_BUDGET seconds the block may take until its starter answers
 #                          (default 300)
 #   SMOKE_FIRST_USE_MODE   image | host (default image)
@@ -337,10 +337,35 @@ if [ -n "$installer_url" ]; then
   echo "smoke: the installer URL of the block is replaced by ${installer_url}"
 fi
 
-# Wait for the typed ready event of the server whose process group is
-# $group_pid, and print its port. The CLI writes the keys of a record in sorted
-# order, so "port" comes before "type" on the line: select the ready line first,
-# then read its port.
+# `putnami serve` prints its first result document on stdout once every member
+# is ready or has failed: one jsonl line of command "serve" whose data lists
+# the members (tooling/dev/doc/01-workload-qualification.md). The smoke serves
+# one project, so it reads the first member: its state, then the port of its
+# address, the member's stable address for programs. A start that fails as a
+# whole prints a failure document instead, read as the state "failed". A line
+# the CLI is still writing names no state yet: the smoke reads it again.
+serve_state=""
+serve_port=""
+read_serve_document() {
+  serve_state=""
+  serve_port=""
+  serve_document="$(sed -n '/"protocolVersion":2,"command":"serve"/{p;q;}' "$1")"
+  if [ -z "$serve_document" ]; then
+    return 0
+  fi
+  case "$serve_document" in
+    *'"status":"failure"'*)
+      serve_state="failed"
+      return 0
+      ;;
+  esac
+  serve_member="$(printf '%s\n' "$serve_document" | sed -n 's/.*"members":\[{\([^}]*\).*/\1/p')"
+  serve_state="$(printf '%s\n' "$serve_member" | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p')"
+  serve_port="$(printf '%s\n' "$serve_member" | sed -n 's/.*"address":"[a-z]*:\/\/[^"\/]*:\([0-9][0-9]*\)".*/\1/p')"
+}
+
+# Wait until serve reports the server whose process group is $group_pid ready,
+# and keep the port of its address in ready_port.
 ready_port=""
 installer_done_at=""
 init_done_at=""
@@ -360,10 +385,22 @@ wait_for_ready() {
         init_done_at=$SECONDS
       fi
     fi
-    ready_port="$(sed -n '/"type":"ready"/s/.*"port":\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)"
-    if [ -n "$ready_port" ]; then
-      return 0
-    fi
+    read_serve_document "$log"
+    case "$serve_state" in
+      "") ;;
+      ready)
+        if [ -z "$serve_port" ]; then
+          fail_with_log "${leg} leg: the starter is ready, but serve's result document names no address with a port" "$log"
+        fi
+        ready_port="$serve_port"
+        return 0
+        ;;
+      *)
+        # `serve` watches by default and stays resident after a failed start,
+        # so the first document is the verdict on the start.
+        fail_with_log "${leg} leg: serve reported the starter ${serve_state} before readiness" "$log"
+        ;;
+    esac
     if ! kill -0 -- "-$group_pid" 2>/dev/null; then
       wait "$group_pid" 2>/dev/null || true
       group_pid=""
@@ -386,7 +423,7 @@ require_pages() {
     page_status="000"
     if ! page_status="$(curl -sS --connect-timeout 5 --max-time 30 \
       -o "$workdir/response" -w '%{http_code}' "$page_url")"; then
-      fail_with_log "${leg} leg: ${page_url} did not answer after the ready event" "$log"
+      fail_with_log "${leg} leg: ${page_url} did not answer after serve reported it ready" "$log"
     fi
     if [ "$page_status" != "200" ]; then
       fail_with_log "${leg} leg: ${page_url} answered HTTP ${page_status}; expected 200" "$log"

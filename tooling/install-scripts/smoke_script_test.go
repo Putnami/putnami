@@ -195,7 +195,7 @@ func runSmokeOnChannel(t *testing.T, channel, registryURL, installerURL, diagnos
 	cmd.Env = append(cmd.Env, "SMOKE_TEST_HTTP_STATUS="+os.Getenv("SMOKE_TEST_HTTP_STATUS"))
 	cmd.Env = append(cmd.Env, "SMOKE_TEST_NPM_AUTH="+os.Getenv("SMOKE_TEST_NPM_AUTH"))
 	cmd.Env = append(cmd.Env, "SMOKE_TEST_MCP_JSON="+os.Getenv("SMOKE_TEST_MCP_JSON"))
-	cmd.Env = append(cmd.Env, smokeReadyShapeEnv+"="+os.Getenv(smokeReadyShapeEnv))
+	cmd.Env = append(cmd.Env, smokeServeStateEnv+"="+os.Getenv(smokeServeStateEnv))
 	// extra comes last, so it wins over anything above (os/exec keeps the last
 	// value of a duplicated key). It lets a test that runs in parallel set what
 	// the others read from the process environment.
@@ -294,7 +294,7 @@ func fullGoldenPathStub(t *testing.T) []byte {
 // TestSmokeCLIHelperProcess is re-executed through the installed stub binary.
 // It accepts only the argv the public contract requires, authors the minimum
 // complete generated state the smoke asserts, and serves a real HTTP listener
-// after emitting the readiness record the CLI prints for a published extension.
+// after printing the result document the CLI prints once its member is ready.
 func TestSmokeCLIHelperProcess(t *testing.T) {
 	if os.Getenv("GO_WANT_SMOKE_CLI_HELPER") != "1" {
 		return
@@ -355,7 +355,7 @@ func TestSmokeCLIHelperProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 		port := listener.Addr().(*net.TCPAddr).Port
-		_, _ = os.Stdout.WriteString(smokeReadyRecord(port) + "\n")
+		_, _ = os.Stdout.WriteString(smokeServeDocument("webapp", port) + "\n")
 		httpStatus := http.StatusOK
 		if configured := os.Getenv("SMOKE_TEST_HTTP_STATUS"); configured != "" {
 			httpStatus, err = strconv.Atoi(configured)
@@ -448,19 +448,29 @@ func writeSmokeObserveEvidence(t *testing.T) {
 // starter, an unrelated service, or a sibling stub of this package.
 const smokeStopHandoverEnv = "SMOKE_TEST_STOP_HANDOVER"
 
-// smokeReadyShapeEnv selects the line the stub prints for a ready listener.
-const smokeReadyShapeEnv = "SMOKE_TEST_READY_SHAPE"
+// smokeServeStateEnv selects the first result document the stub prints for
+// `putnami serve`: its member ready (default), its member down, a start that
+// failed as a whole (failure), or its member ready behind an excluded project
+// on another address (excluded).
+const smokeServeStateEnv = "SMOKE_TEST_SERVE_STATE"
 
-// smokeReadyRecord is the line `putnami serve` prints for a ready listener
-// under PUTNAMI_OUTPUT=jsonl: the extension's typed event inside a task:event
-// record, each object's keys in sorted order, so "port" comes before "type".
-// With SMOKE_TEST_READY_SHAPE=extension it is the extension's own event line,
-// where "type" comes first.
-func smokeReadyRecord(port int) string {
-	if os.Getenv(smokeReadyShapeEnv) == "extension" {
-		return fmt.Sprintf(`{"v":2,"type":"ready","data":{"target":"server","endpoints":[{"scheme":"http","host":"127.0.0.1","port":%d}]}}`, port)
+// smokeServeDocument is the first result document `putnami serve <project>`
+// prints on stdout under PUTNAMI_OUTPUT=jsonl, once its member is ready or has
+// failed (tooling/dev/doc/01-workload-qualification.md). Its shape is the line
+// the published CLI printed in the release smoke on 2026-12-04, with the
+// member's address on port.
+func smokeServeDocument(project string, port int) string {
+	member := fmt.Sprintf(`{"project":"/%[1]s","address":"http://127.0.0.1:%[2]d","urls":["http://%[1]s.localhost:3000/"],"backendPort":%[3]d,"state":"ready","selected":true,"watch":true,"databases":[],"configSections":[],"readyMs":136}`, project, port, port+1)
+	excluded := `[]`
+	switch os.Getenv(smokeServeStateEnv) {
+	case "down":
+		member = fmt.Sprintf(`{"project":"/%[1]s","address":"http://127.0.0.1:%[2]d","urls":["http://%[1]s.localhost:3000/"],"backendPort":0,"state":"down","selected":true,"watch":true,"databases":[],"configSections":[],"readyMs":0,"failure":{"code":"serve.prepare_failed","phase":"prepare","message":"the serve run's step /%[1]s:serve~generate failed before the serve step started (failed)"}}`, project, port)
+	case "failure":
+		return `{"protocolVersion":2,"command":"serve","status":"failure","exitCode":1,"data":{"code":"serve.nothing_to_serve","phase":"plan"},"error":{"code":"serve.nothing_to_serve","message":"no selected project is serveable"}}`
+	case "excluded":
+		excluded = fmt.Sprintf(`[{"project":"/upstream","address":"http://127.0.0.1:%d","urls":["http://upstream.localhost:3000/"],"command":"putnami serve upstream"}]`, port+2)
 	}
-	return fmt.Sprintf(`{"protocolVersion":2,"record":"task:event","time":"2026-01-01T00:00:00.000Z","identity":{"key":"/webapp:serve~serve","scope":"project","project":{"id":"/webapp","name":"webapp"},"task":{"name":"serve~serve","command":"serve","step":"serve","kind":"serve-app"},"provider":{"extension":"@putnami/typescript","version":"1.2.3"}},"event":{"durationMs":1,"endpoints":[{"host":"127.0.0.1","port":%d,"scheme":"http"}],"target":"server","time":"2026-01-01T00:00:00.000Z","type":"ready"}}`, port)
+	return fmt.Sprintf(`{"protocolVersion":2,"command":"serve","status":"success","exitCode":0,"data":{"id":"9d8e326ea9c54bd7","run":"primary","front":"http://localhost:3000/","selected":["/%s"],"skipped":[],"excluded":%s,"members":[%s],"isolation":"none"}}`, project, excluded, member)
 }
 
 func writeGoldenPathFixture(t *testing.T) {
@@ -741,19 +751,14 @@ func TestSmokeScriptExportsTheChannelForInit(t *testing.T) {
 	}
 }
 
-// The smoke reads the port of the ready line whichever key comes first: the
-// CLI's record puts "port" before "type", an extension's own event line puts
-// "type" first.
-func TestSmokeReadsTheReadyPortInEitherKeyOrder(t *testing.T) {
+// The smoke reads the port of the member's address in serve's result
+// document, not the first address of the line, which can be an excluded
+// project's. A smoke that waits for another record times out here.
+func TestSmokeReadsThePortOfTheMemberServeReportsReady(t *testing.T) {
 	requireBash(t)
 	t.Setenv("GO_WANT_SMOKE_CLI_HELPER", "1")
-	for _, shape := range []string{"", "extension"} {
-		t.Setenv(smokeReadyShapeEnv, shape)
-		record := smokeReadyRecord(4242)
-		port, kind := strings.Index(record, `"port":4242`), strings.Index(record, `"type":"ready"`)
-		if port < 0 || kind < 0 || (port < kind) != (shape == "") {
-			t.Fatalf("ready shape %q does not put its keys in the order it stands for: %s", shape, record)
-		}
+	for _, state := range []string{"", "excluded"} {
+		t.Setenv(smokeServeStateEnv, state)
 		body := fullGoldenPathStub(t)
 		server := newRegistry(t, registryOptions{
 			body:      body,
@@ -763,7 +768,32 @@ func TestSmokeReadsTheReadyPortInEitherKeyOrder(t *testing.T) {
 
 		res := runSmoke(t, server.URL)
 		if res.exitCode != 0 || !res.contains("smoke: GET http://127.0.0.1:") {
-			t.Fatalf("smoke did not read the port of ready shape %q (exit %d):\n%s", shape, res.exitCode, res.output)
+			t.Fatalf("smoke did not read the member's port of document %q (exit %d):\n%s", state, res.exitCode, res.output)
+		}
+	}
+}
+
+// serve stays resident after a failed start, to retry on changes. The smoke
+// fails on serve's first document, under the leg that broke, rather than
+// wait out its deadline.
+func TestSmokeFailsAtOnceWhenServeReportsTheStarterNotReady(t *testing.T) {
+	requireBash(t)
+	t.Setenv("GO_WANT_SMOKE_CLI_HELPER", "1")
+	for state, want := range map[string]string{
+		"down":    "::error::serve leg: serve reported webapp down before readiness",
+		"failure": "::error::serve leg: serve reported webapp failed before readiness",
+	} {
+		t.Setenv(smokeServeStateEnv, state)
+		body := fullGoldenPathStub(t)
+		server := newRegistry(t, registryOptions{
+			body:      body,
+			integrity: "sha256:" + sha256Hex(body),
+			resolved:  stubVersion,
+		})
+
+		res := runSmoke(t, server.URL)
+		if res.exitCode == 0 || !res.contains(want) || res.contains("did not emit readiness") {
+			t.Fatalf("smoke did not fail at once on document %q with %q (exit %d):\n%s", state, want, res.exitCode, res.output)
 		}
 	}
 }
