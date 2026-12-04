@@ -1,5 +1,22 @@
 # Changelog — ruby
 
+## 0.6.0 — 2026-12-04
+
+### Breaking
+
+- feat(dev)!: putnami serve starts the whole system and putnami compose is removed (a176d68)
+
+### Features
+
+- feat(putnami.dev): one first-run path, and Labs for what is not stable (60a2d3e)
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+
+### Performance
+
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf: every tool a job starts honors its CPU budget (9c3e269)
+- perf: sdd, python, clientgen and rust jobs read the tree from their context (cf5cfda)
+
 ## 0.5.0 — 2026-11-24
 
 ### Features

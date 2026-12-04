@@ -1,5 +1,23 @@
 # Changelog — python
 
+## 0.6.0 — 2026-12-04
+
+### Features
+
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+
+### Fixes
+
+- fix(go,python,cli): one change restarts a served Go or Python server once (2723306)
+- fix(putnami.dev): one page width, one footer, one docs navigation, a first run you can see (94b44e9)
+
+### Performance
+
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf: every tool a job starts honors its CPU budget (9c3e269)
+- perf: sdd, python, clientgen and rust jobs read the tree from their context (cf5cfda)
+- perf(cli): the scheduler computes a job's batch key once (1475337)
+
 ## 0.5.0 — 2026-11-24
 
 ### Breaking

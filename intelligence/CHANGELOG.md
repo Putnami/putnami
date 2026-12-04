@@ -1,5 +1,9 @@
 # Changelog — intelligence
 
+## 0.6.0 — 2026-12-04
+
+No conventional commits since the previous release of intelligence.
+
 ## 0.5.0 — 2026-11-24
 
 ### Features

@@ -1,5 +1,75 @@
 # Changelog — sites
 
+## 0.6.0 — 2026-12-04
+
+### Breaking
+
+- perf(application,database)!: route params arrive decoded, and a route Bun matches reads no URL (6a84547)
+- feat(telemetry)!: CLI telemetry counts CI and agent runs, and its receiver keeps no database (09a3370)
+- feat(analytics)!: without a database, count page views and actions in OTel metrics (a4b8b75)
+- feat(dev)!: putnami serve starts the whole system and putnami compose is removed (a176d68)
+- perf(http)!: a middleware's next takes the Context, so a request allocates nothing for the chain (9791c9f)
+
+### Features
+
+- feat(specs): a check only another host runs does not fail the local spec gate (09757a0)
+- feat(go,typescript): workloads export their logs over OTLP (dd26575)
+- feat(putnami.dev): the home sends a visitor to install the CLI and build a first app (27e0d5a)
+- feat(serve): an edit reloads the page open under putnami serve (23e4f16)
+- feat(typescript): add the typescript-web-database starter template (3b659bc)
+- feat(cli): end init with a brief and pack a task's page in one call (20ce6ab)
+- feat(putnami.dev): lead with measured React SSR cost (611ec50)
+- feat(typescript): init gives an app workspace a skill per common step (02a83a4)
+- feat(typescript-web): a starter without a UI kit, its column types named, static ids accepted (fe10e40)
+- feat(http): a Go server is secure by default (df038d1)
+- feat(cli): a dry run reports which cacheable tasks the cache would serve (7c5745c)
+- feat(site): old platform docs URLs redirect to their new pages, and links follow them (10ab05e)
+- feat(putnami.dev): the site takes the terminal-first design (3707035)
+- feat(putnami.dev): one first-run path, and Labs for what is not stable (60a2d3e)
+- feat(typescript): an endpoint with a new table costs an agent as few turns as any other (05c92ff)
+- feat(telemetry): report the first init and the first serve of a machine (6c2023c)
+- feat(cli): the first run is install, putnami init webapp, putnami serve webapp (3f60732)
+- feat(typescript): bun create @putnami creates an application with Bun alone (1fa274f)
+- feat(typescript): bun test runs a web app's tests and reaches PostgreSQL from DATABASE_URL without the CLI (aab6a10)
+- feat: point agents at framework references, Markdown docs and inline recipes (9046bf8)
+- feat(sdd,cli): feature validation runs once per workspace and states its findings as fragments (32278b8)
+- feat(http-routes): the committed route inventory derives its digest (4826142)
+- feat(cloud): putnami cloud ci reads the runs, jobs and logs of any CI (5887a75)
+
+### Fixes
+
+- fix(web): the generate step and the server read the pages folder from one setting (f187899)
+- fix(web): prerendered pages share the served folder and run their head scripts under the CSP (1722344)
+- fix(go): key Go tasks on the Go environment that changes what go produces (0663ece)
+- fix(serve): name the address to open and drop the first-serve commit warning (97ac9fd)
+- fix(sites): allow the color-mode script on putnami.dev by its CSP hash (9f86e4f)
+- fix(cli): the init guidance leads to the local docs a workspace holds (4c4278f)
+- fix(cli): a first serve starts once, and one change restarts the server once (ecbb06d)
+- fix(putnami.dev): key content overlay versions by every source they copy (c565f57)
+- fix(putnami.dev): one page width, one footer, one docs navigation, a first run you can see (94b44e9)
+- fix(typescript): lint writes safe fixes only, before the tasks that read sources (98d0923)
+- fix(go): make Go modules tidy without new architecture findings, and never write under --fix=false (cacbb34)
+- fix(cloud): ci explain states one publish request for a tag (2d22d6a)
+- fix(observe): say when a level 3 signal is compared only in part, and document the note (2850dfb)
+
+### Performance
+
+- perf(go): http.Inject1 to Inject4 call a handler without reflection (a1646c2)
+- perf(cli): the scheduler computes a job's batch key once (1475337)
+- perf(workspace): test inputs read only what their tests read, and edges declare what they read (4af73f1)
+
+### Other
+
+- refactor: benchmarks live beside what they measure and keep only a summary of their result (a9aaf0c)
+- docs: putnami serve is the one command that starts the system (8438af4)
+- docs(application): document endpoint presets and request-scoped context (d95839b)
+- docs(typescript): one Bun-first getting started takes a new user to a running app (7521f92)
+- docs(typescript): each package AI.md is a short quick reference, and each topic has one source (e700b25)
+- docs(typescript): what an agent reads about the TypeScript stack is true (3206908)
+- build(typescript): the workspace resolves React 19.3, as a fresh install of the published packages does (176eb6e)
+- chore(decisions): retire, move and rewrite decisions after the decision review (fc7350a)
+- chore: Windows support is suspended until users ask for it (dd910a1)
+
 ## 0.5.0 — 2026-11-24
 
 ### Breaking

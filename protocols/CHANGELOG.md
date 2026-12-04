@@ -1,5 +1,99 @@
 # Changelog — protocols
 
+## 0.6.0 — 2026-12-04
+
+### Breaking
+
+- feat(telemetry)!: CLI telemetry counts CI and agent runs, and its receiver keeps no database (09a3370)
+- feat(dev)!: putnami serve starts the whole system and putnami compose is removed (a176d68)
+
+### Features
+
+- feat(distribution): a release set member records the framework versions its image was built with (895da37)
+- feat(specs): a check only another host runs does not fail the local spec gate (09757a0)
+- feat(ci): route pull-request channels through variant patterns and declare environment access (d80d83d)
+- feat(ci): a workload rule sets its domains per environment (f99da5c)
+- feat(dx-bench): an agent builds a web app with a table and a form from a workspace with no project (316d9de)
+- feat(typescript): add the typescript-web-database starter template (3b659bc)
+- feat(putnami.dev): one first-run path, and Labs for what is not stable (60a2d3e)
+- feat(cli): a verb names its supervisor, and the CLI hands putnami serve to it (740159f)
+- feat(telemetry): report the first init and the first serve of a machine (6c2023c)
+- feat(dx-bench): measure changing an endpoint and its TypeScript caller through the generated client (5d01a9a)
+- feat(typescript): bun create @putnami creates an application with Bun alone (1fa274f)
+- feat(web): compile imported CSS, CSS Modules and Tailwind at build time (fa3b9a5)
+- feat(dx-bench): a DX benchmark measures dev and agent metrics against main (ccd41da)
+- feat(sdd,cli): feature validation runs once per workspace and states its findings as fragments (32278b8)
+- feat(cli): one machine process keeps every worktree warm, off by default (c1d0eaa)
+- feat(evidence,cli): finding fragments, and a run that fails on its selected projects' findings (6e41886)
+- feat(http-routes): the committed route inventory derives its digest (4826142)
+- feat(cli): copy only released versions to a registry mirror (8c7e649)
+- feat(dev): version notes writes the notes of every line in one commit (180f756)
+- feat: a library's build~infra skip is cached as the manifest's absence (8c1e396)
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+- feat(job): the job context can carry the tree facts jobs read from git (c351c79)
+- feat(contributor): a session publishes the person's last request with its sync (e5ad8b4)
+
+### Fixes
+
+- fix(cloud): an environment named production uses the prod Config member (78715dc)
+- fix(cli): close the test gaps and the cut guard findings of (89e11af)
+- fix(web): the last five frictions of a web app bootstrap (ef8f21a)
+- fix(go): key Go tasks on the Go environment that changes what go produces (0663ece)
+- fix(serve): name the address to open and drop the first-serve commit warning (97ac9fd)
+- fix(cli): a first generation fails in CI only in a root Git tracks (1c7aebb)
+- fix(cli): a first serve starts once, and one change restarts the server once (ecbb06d)
+- fix(typescript): lint writes safe fixes only, before the tasks that read sources (98d0923)
+- fix(cli): read the executable identity from one open and keep a line's baselines past a sibling's failure (b3109a8)
+- fix(go): make Go modules tidy without new architecture findings, and never write under --fix=false (cacbb34)
+- fix(cli): follow-ups of the plan's context activation (0658857)
+- fix(cli,typescript): fold case in the tsc output check and refuse unsafe baseline names (b8b0847)
+- fix(cloud): ci explain states one publish request for a tag (2d22d6a)
+- fix: close the minor review findings of the first changes (77917c9)
+
+### Performance
+
+- perf(cli-repository): the CLI tests that execute the TypeScript framework run in their own project (6c4997f)
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf(cli): a test run keys on what it runs, through artifact inputs (contract 32) (635ad94)
+- perf(cli): a cached task is recorded by its cache entry, not by its replayed records (417f9e8)
+- perf(cli): a run marker the provider settled is not published again under its scope (d941214)
+- perf(cli): a task keys on the runtime entry it runs (ec1ca51)
+- perf(cli): a run delivers its report as task packages sent in parallel (6e1a795)
+- perf(cli): a plan holds only the steps a project's context gives work to (b20ea09)
+- perf(cli): a setup task runs only when one of its consumers executes (e7c2825)
+- perf(cli): a session reporter sends larger frames once its receiver advertises them (1c30c7c)
+- perf(cli): an unchanged run pays no run-level fixed cost its result does not need (45647bc)
+- perf(cli): an unchanged input digest is answered from its witnesses (4d6167d)
+- perf(cli): session record sanitizing scans the marshaled bytes, outside the renderer lock (428e82f)
+- perf(sdd,go): the sdd and go extensions spend less CPU on a cold run (4161509)
+- perf(tooling): whole-repository text checks depend on nothing (6fecee1)
+- perf(cli): a write drops a memoized input digest only when it can move it (4ea7975)
+- perf(typescript): build-tsc reads its outputs from the candidate cut (f65d405)
+- perf(cli): an unchanged run reads neither its runtime sources, its configuration nor its restored outputs again (d7de1bd)
+- perf(cli): an unchanged run reads neither a kept go-embed basis nor a cached entry twice (086383d)
+- perf(tooling): the known-document-set gates key on the documents they read (14ac88d)
+- perf: verdict-policy-validate and the Go package tests read the tree from their context (fb51ce4)
+- perf: sdd, python, clientgen and rust jobs read the tree from their context (cf5cfda)
+- perf(cli): the scheduler admits the CPU it grants (740e905)
+- perf(go): a Go job reads the tree facts its task declares from its job context (a36f193)
+- perf(cli): an unchanged file is not read again (2bc75a0)
+- perf(cli): the engine materializes a registry credential once per run (e1b76ba)
+- perf(cli): planning an unchanged workspace starts no process (37d27d3)
+- perf(cli): the scheduler computes a job's batch key once (1475337)
+
+### Other
+
+- docs(web): one page builds a server-rendered app with a table, forms and tests (046decf)
+- refactor: benchmarks live beside what they measure and keep only a summary of their result (a9aaf0c)
+- docs(protocol/ci): a verdict's revision counts its change's computations, not a run attempt's (e7104fd)
+- docs(evidence): evidence is fragments that tasks emit and a collector streams (e46c714)
+- chore(cli): land the deferred review findings of the file index, restores, extraction and custody probes (ff9744c)
+- test(cli): the CLI's checks of this repository leave its unit suite (d175752)
+- test(cli): orchestration counts are ceilings (ef6c1aa)
+- chore(decisions): retire, move and rewrite decisions after the decision review (fc7350a)
+- chore: Windows support is suspended until users ask for it (dd910a1)
+- docs(protocols): a job keeps its own process (d5dc998)
+
 ## 0.5.0 — 2026-11-24
 
 ### Breaking

@@ -1,5 +1,47 @@
 # Changelog — cloud
 
+## 0.6.0 — 2026-12-04
+
+### Breaking
+
+- perf(http)!: a middleware's next takes the Context, so a request allocates nothing for the chain (9791c9f)
+
+### Features
+
+- feat(go,typescript): workloads carry the workload token Config issues (a3f3775)
+- feat(go,typescript): workloads export their logs over OTLP (dd26575)
+- feat(cloud): each environment that selects a project gets its own Config member (307ec34)
+- feat(ci): route pull-request channels through variant patterns and declare environment access (d80d83d)
+- feat(ci): a workload rule sets its domains per environment (f99da5c)
+- feat(site): old platform docs URLs redirect to their new pages, and links follow them (10ab05e)
+- feat(cloud): the Putnami routine runs review requests through routine-review (a4b45f3)
+- feat(cloud): the hosted missions provider forwards the person's last request (3f4f4a1)
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+- feat(contributor): a session publishes the person's last request with its sync (e5ad8b4)
+- feat(cloud): putnami cloud ci reads the runs, jobs and logs of any CI (5887a75)
+
+### Fixes
+
+- fix(cloud): an environment named production uses the prod Config member (78715dc)
+- fix(epic): read a proposal the merge queue merged as merged (9236c98)
+- fix(go): fail on a stale route inventory and regenerate it on rebase (fbbbc7a)
+- fix(cloud): ci explain states one publish request for a tag (2d22d6a)
+- fix(cloud): close the leftovers of putnami cloud ci (b0b6133)
+
+### Performance
+
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf(cli): a cached task is recorded by its cache entry, not by its replayed records (417f9e8)
+- perf(cli): a run marker the provider settled is not published again under its scope (d941214)
+- perf(cli): a run delivers its report as task packages sent in parallel (6e1a795)
+- perf(cli): a session reporter sends larger frames once its receiver advertises them (1c30c7c)
+- perf(cli): an unchanged run pays no remote negotiation when no remote cache serves it (ca3a9e0)
+- perf(cli): the engine materializes a registry credential once per run (e1b76ba)
+
+### Other
+
+- chore(decisions): retire, move and rewrite decisions after the decision review (fc7350a)
+
 ## 0.5.0 — 2026-11-24
 
 ### Breaking

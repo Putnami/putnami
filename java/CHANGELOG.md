@@ -1,5 +1,18 @@
 # Changelog — java
 
+## 0.6.0 — 2026-12-04
+
+### Features
+
+- feat(http-routes): the committed route inventory derives its digest (4826142)
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+
+### Performance
+
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf: every tool a job starts honors its CPU budget (9c3e269)
+- perf: sdd, python, clientgen and rust jobs read the tree from their context (cf5cfda)
+
 ## 0.5.0 — 2026-11-24
 
 ### Features

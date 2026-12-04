@@ -1,5 +1,86 @@
 # Changelog — go
 
+## 0.6.0 — 2026-12-04
+
+### Breaking
+
+- feat(telemetry)!: CLI telemetry counts CI and agent runs, and its receiver keeps no database (09a3370)
+- feat(dev)!: putnami serve starts the whole system and putnami compose is removed (a176d68)
+- perf(http)!: route parameters take no map per request (32051ef)
+- perf(http)!: a middleware's next takes the Context, so a request allocates nothing for the chain (9791c9f)
+- perf(http)!: a response allocates its header map on first use (f57d74d)
+- fix(typescript)!: a client generated from a Go redirect operation answers its 3xx (1781e6a)
+
+### Features
+
+- feat(go,typescript): workloads carry the workload token Config issues (a3f3775)
+- feat(go,typescript): workloads export their logs over OTLP (dd26575)
+- feat(typescript): init gives an app workspace a skill per common step (02a83a4)
+- feat(http): a Go server is secure by default (df038d1)
+- feat(putnami.dev): one first-run path, and Labs for what is not stable (60a2d3e)
+- feat(cli): one build refreshes a provider's contract and regenerates its clients (8bae7da)
+- feat(application): validated file uploads and multipart clients (14a9576)
+- feat(http-routes): the committed route inventory derives its digest (4826142)
+- feat: a library's build~infra skip is cached as the manifest's absence (8c1e396)
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+
+### Fixes
+
+- fix(http,grpc): the listening line names the port the listener bound (f5095c8)
+- fix(go): key Go tasks on the Go environment that changes what go produces (0663ece)
+- fix(go,python,cli): one change restarts a served Go or Python server once (2723306)
+- fix(http): a stalled request body answers 408 and each server bound has a negative opt-out (c7b31bf)
+- fix(typescript): the emit manifest reads only the configs its key holds, and the test-key ADRs gain their requirements (90b408b)
+- fix(go-templates): key the proof on every Go file the rendered projects compile (f07fd8d)
+- fix(api): key the client compile tests on the whole client closure (91bbb1b)
+- fix(grpc): key the interop test on the client closure it compiles (bd41852)
+- fix(putnami.dev): one page width, one footer, one docs navigation, a first run you can see (94b44e9)
+- fix(typescript): lint writes safe fixes only, before the tasks that read sources (98d0923)
+- fix(go): make Go modules tidy without new architecture findings, and never write under --fix=false (cacbb34)
+- fix(go): a cached Go lint result covers the dependencies its analyzers type-check (0c51451)
+- fix(cli): putnami test accepts the documented --infra-down and --infra flags (5bb14fd)
+- fix(go): a redirecting route declares only its 3xx in the generated OpenAPI (2468321)
+- fix(go): fail on a stale route inventory and regenerate it on rebase (fbbbc7a)
+- fix(workspace): a generated client's runtime edges are backed before it is generated (8bc71bc)
+
+### Performance
+
+- perf(application,database): fewer steps on the request path, and 4 options that turn off per-request work (2b0a3f9)
+- perf(go): the request deadline keeps its timer, measured against a shared sweeper (16ecc3c)
+- perf(go): http.Inject1 to Inject4 call a handler without reflection (a1646c2)
+- perf(http): the server allocates a routed request's own state in one object (3ff5961)
+- perf(inject): a request scope and its context take one allocation (a870357)
+- perf(http): the RequestID and Logging middleware allocate one object each for their context (0891183)
+- perf(http): a request reads the clock once for its deadline and its access record (525f9b2)
+- perf(http): the router matches a static segment with one lookup and splits paths on the stack (1788129)
+- perf(database): a query allocates no pool view and no boxed search_path request (3337e92)
+- perf(http): the server reads request headers by their canonical key (91403d4)
+- perf(http): the server reaches its router without a ServeMux on a clean path (a43e570)
+- perf(database): a query creates no request DI container to look for a unit of work (ea5c248)
+- perf(cli): a test run keys on what it runs, through artifact inputs (contract 32) (635ad94)
+- perf(cli): a task keys on the runtime entry it runs (ec1ca51)
+- perf(cli): a plan holds only the steps a project's context gives work to (b20ea09)
+- perf: an unchanged run writes no file in the work tree (4f75212)
+- perf(sdd,go): the sdd and go extensions spend less CPU on a cold run (4161509)
+- perf(workspace): test inputs of doc-examples and openapi read only what their tests read (0aeac1e)
+- perf: verdict-policy-validate and the Go package tests read the tree from their context (fb51ce4)
+- perf: every tool a job starts honors its CPU budget (9c3e269)
+- perf: sdd, python, clientgen and rust jobs read the tree from their context (cf5cfda)
+- perf(go): a Go job reads the tree facts its task declares from its job context (a36f193)
+- perf(cli): the engine materializes a registry credential once per run (e1b76ba)
+- perf(cli): the scheduler computes a job's batch key once (1475337)
+- perf(workspace): test inputs read only what their tests read, and edges declare what they read (4af73f1)
+
+### Other
+
+- docs(go,typescript): close the declaration cutoff, the idle generate and the identity cost on measurements (03e2cee)
+- docs: putnami serve is the one command that starts the system (8438af4)
+- docs(protocol/ci): a verdict's revision counts per change, and a canceled rollback logs below error (1ac6d71)
+- refactor(storage): prove the upload and custody deadlines without wall-clock margins (29082f0)
+- test(storage): the GCS metadata timeout test proves its bound without a wall-clock margin (9263961)
+- chore(decisions): retire, move and rewrite decisions after the decision review (fc7350a)
+- chore: Windows support is suspended until users ask for it (dd910a1)
+
 ## 0.5.0 — 2026-11-24
 
 ### Breaking

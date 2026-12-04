@@ -1,5 +1,95 @@
 # Changelog
 
+## 0.6.0 — 2026-12-04
+
+Every version line moves to 0.6.0: the `putnami` CLI and its extensions, the Go,
+TypeScript and Python frameworks, the protocols, the sites, the `cloud` and
+`intelligence` lines, the integrations and the seven language stacks. Each
+line's own changelog lists its commits.
+
+- `putnami serve` starts the whole system: each selected project with the
+  projects it runs with and the providers its clients call, at a stable address
+  behind one front proxy per worktree. An edit reloads the open page.
+- The first run is three commands: install, `putnami init webapp`,
+  `putnami serve webapp`. A new `typescript-web-database` starter adds a table
+  and a form.
+- TypeScript runs with Bun alone: `bun create @putnami`, `bun dev`,
+  `bun run build` and `bun test` work without the Putnami CLI.
+- TypeScript applications gain Standard Schema validators, typed error statuses
+  with RFC 9457 problem details, typed signed cookies, validated file uploads,
+  cron jobs that run once across replicas, and CSS, CSS Modules and Tailwind
+  compiled at build time.
+- A Go server refuses cross-origin state-changing requests and sets security
+  headers by default, as the TypeScript server does.
+- Go and TypeScript workloads export their logs over OTLP and carry the workload
+  token that Putnami Cloud Config issues.
+- One machine process can keep every worktree warm, and concurrent worktrees
+  share their work. Both are off by default.
+- A release set records, for each image, the framework versions it was built
+  with.
+
+### What you have to change
+
+Run `putnami upgrade`, then `putnami install`. Upgrade the CLI and the
+extensions together: the Go extension of this release needs CLI contract 34
+and does not load in an older CLI.
+
+#### Every workspace
+
+- **`putnami compose` is removed.** Run `putnami serve <project>`. With no
+  project, `putnami serve` now serves the whole workspace, not the impacted
+  projects. Write the projects before any boolean flag of `putnami serve`.
+- **CLI telemetry now records CI runs and runs under a coding agent, and sends
+  no device ID.** The first run that records on a machine prints one notice.
+  To turn it off, run `putnami telemetry off`, or set `DO_NOT_TRACK=1` or
+  `PUTNAMI_TELEMETRY=off`.
+- **An environment named `production` uses the `prod` Config member.** The CLI
+  publishes no `-config-production` member. Move the values of
+  `conf/env.production.yaml` and `conf/.env.production.yaml` to
+  `conf/env.prod.yaml` and `conf/.env.prod.yaml`. The CLI warns while the
+  `production` files exist.
+
+#### TypeScript
+
+- **A route parameter arrives percent-decoded.** Remove a `decodeURIComponent`
+  you apply to `ctx.params` values. An escape that does not decode, and a
+  catch-all, stay as written.
+- **`ctx.params` is always defined,** for loaders, actions, endpoints and
+  WebSocket handlers. Code that builds a request context itself, such as a test
+  mock, must set `params`. Never mutate it: it can be a shared frozen object.
+- **`MinLength(n)` and `MaxLength(n)` count characters (Unicode code points),
+  not UTF-16 code units.** An emoji counts once. Check a bound that relied on
+  the old count.
+- **A client generated from an operation that declares a 3xx redirect returns a
+  status-discriminated result.** Read `.data` on the 2xx variant instead of the
+  body. The result union gains the redirect variant, with its `location`.
+- **`@putnami/analytics` without a database counts page views and actions in
+  OTel metrics.** `createNoopSink()` is now `createMetricsSink(deps)`. A
+  `SqlPlugin` still selects the Postgres sink.
+
+#### Go
+
+- **A server refuses a cross-origin request with any method but GET, HEAD and
+  OPTIONS, with 403.** A front end on another origin that relied on a wildcard
+  `CORS` must name its origin in `ServerConfig.OriginGuard.TrustedOrigins`, the
+  server's `CORS`, or the endpoint's `.Cors`. Every answer carries security headers. To opt out, set
+  `ServerConfig.OriginGuard.Disabled` or `ServerConfig.SecurityHeaders.Disabled`.
+- **A middleware is `func(ctx *Context, next Handler) *Response`.** Give `next`
+  the type `http.Handler` and call `next(ctx)` where the code called `next()`.
+- **`ctx.Params` is a method.** Read `ctx.Param(name)`, collect
+  `maps.Collect(ctx.Params())`, and set with `ctx.SetParam(name, value)`.
+- **`resp.Headers` is `resp.Header()`.** Call `resp.Header()` where the code read
+  `resp.Headers`.
+
+#### Putnami Cloud and extension authors
+
+- **`cliusage` drops `AttrDeviceID` and `IsDeviceID`.** Remove the references.
+  Deploy the telemetry receiver of this release before you ship this CLI: an
+  older receiver drops records with no `device.id`.
+
+Rollback: `putnami pin 0.5.0` in a workspace, or
+`putnami upgrade --version 0.5.0` for the machine-wide CLI.
+
 ## 0.5.0 — 2026-11-24
 
 Every version line moves to 0.5.0: the `putnami` CLI and its extensions, the Go,

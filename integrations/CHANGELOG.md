@@ -1,5 +1,29 @@
 # Changelog — integrations
 
+## 0.6.0 — 2026-12-04
+
+### Features
+
+- feat(extension): a toolchain probe declares how its binary names itself (5f24485)
+- feat(integrations): turbo, rush, pants and bazel run one command per verb (050b55f)
+
+### Fixes
+
+- fix(pants): a Pants command takes no CPU budget (66e4358)
+- fix: close the minor review findings of the first changes (77917c9)
+
+### Performance
+
+- perf(cli): a pin bump keeps the keys of the tasks whose handler did not change (dafa4dc)
+- perf: an unchanged run plans no graph check of an absent delegated tool (b850f78)
+- perf(stacks): a warm Pants verb starts no version probe (aa77cf8)
+- perf: every tool a job starts honors its CPU budget (9c3e269)
+- perf(cli): the scheduler computes a job's batch key once (1475337)
+
+### Other
+
+- chore(decisions): retire, move and rewrite decisions after the decision review (fc7350a)
+
 ## 0.5.0 — 2026-11-24
 
 ### Features
