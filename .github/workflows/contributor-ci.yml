@@ -142,8 +142,8 @@ jobs:
       # its first incarnation flaked. PUTNAMI_TEST_PG_URL below also hands it
       # to every `test~test-env` step.
       #
-      # `@putnami/database` plans no `test~test-env` task, so the CLI's test-infra
-      # planner never provisions it a database. Its suite falls back to the fixed
+      # `@putnami/database` declares no database in infra/requirements.json, so
+      # its `test~test-env` step provisions none. Its suite falls back to the fixed
       # port-6432 datasources in
       # typescript/framework/database/conf/.env.test.yaml, and
       # typescript/framework/database/test/utils/postgres-helper.ts starts its own
@@ -206,13 +206,14 @@ jobs:
       # CLI telemetry is on in CI by default; DO_NOT_TRACK turns it off for
       # this job.
       DO_NOT_TRACK: '1'
-      # On CI, the `test~test-env` step of `putnami test` starts no server: it
-      # uses the one this variable names, and without it a project that
-      # declares a database in infra/requirements.json gets no test binding.
-      # The rendered typescript-web-database template, which the TypeScript
-      # templates proof runs, fails without one. This is the Postgres service
+      # On CI, the `test~test-env` step of `putnami test` starts no server. It
+      # uses the server this variable names. Without it, a project whose
+      # dependency closure declares a database gets no test binding. The
+      # TypeScript templates proof then fails, because it runs the tests of the
+      # rendered typescript-web-database template. This is the Postgres service
       # above, with the fixture's own credentials, so the job still reads no
-      # secret. Each test-env step isolates its suites in their own schemas.
+      # secret. The binding asks the `provision()` of each suite for its own
+      # schema.
       PUTNAMI_TEST_PG_URL: postgres://test:test@127.0.0.1:6432/test?sslmode=disable
     steps:
       - uses: actions/checkout@v5
