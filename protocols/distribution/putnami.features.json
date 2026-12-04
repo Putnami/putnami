@@ -74,6 +74,20 @@
           }
         },
         {
+          "id": "a-member-may-record-its-frameworks",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-frameworks-are-optional-and-part-of-identity",
+              "each-framework-defect-gets-its-code"
+            ]
+          }
+        },
+        {
           "id": "parsing-is-strict-and-bounded",
           "stage": "coded",
           "evidenceKinds": [

@@ -213,6 +213,10 @@ type ReleaseSetRun struct {
 	// changed.
 	sourceTree string
 	root       string
+	// frameworkProjects maps each image member the plan republishes to its
+	// project directory, when the repository opts into member frameworks
+	// (releaseMemberFrameworks). The commit reads each one's module graph.
+	frameworkProjects map[string]string
 	// releasedRef and releasedMembers are what the commit stored: the exact
 	// set a same-session deploy synchronizes on, and the members it hands to
 	// each workload. They exist only after the release, which is why the
@@ -1348,6 +1352,9 @@ func prepareReleaseSetRun(
 		sourceTree:     provenance.tree, root: ws.Root,
 		publication: publication,
 	}
+	if releaseMemberFrameworks(options.Policy) {
+		run.frameworkProjects = releaseFrameworkProjects(plan, candidates, ws.Root)
+	}
 	if run.immutableChannel, err = taggedReleaseChannel(options); err != nil {
 		return nil, err
 	}
@@ -2278,7 +2285,7 @@ func buildReleaseSetPlan(
 		}
 		// An unchanged member inherits its artifact record from the baseline
 		// verbatim: version, digest, dependencies, provenance (source tree
-		// included, opted in or not) and platforms belong to the publication
+		// included, opted in or not), platforms and frameworks belong to the publication
 		// that produced them. Its attribution does not: which project declares a
 		// member and what kind of artifact it is come from the workspace, whether or
 		// not this run republishes the member, so an opted-in plan stamps every member
@@ -2294,6 +2301,7 @@ func buildReleaseSetPlan(
 			Project:              baseMember.Project,
 			Kind:                 baseMember.Kind,
 			SourceTree:           baseMember.SourceTree,
+			Frameworks:           maps.Clone(baseMember.Frameworks),
 			Selected:             false, ProjectID: candidate.project.ID,
 		}
 		if attributed {
@@ -2464,7 +2472,7 @@ func recordReleaseReuse(
 }
 
 // reusedPlannedMember is the reuse head's artifact record verbatim: version,
-// digest, dependencies, fingerprint and platforms belong to the publication
+// digest, dependencies, fingerprint, platforms and frameworks belong to the publication
 // that built the artifact. It is rebound to this publication's revision and
 // tree, the values a member this run builds records, under the same rules: a
 // tree only on an opted-in clean checkout, dropped at commit when the checkout
@@ -2489,6 +2497,7 @@ func reusedPlannedMember(
 		Project:              record.Project,
 		Kind:                 record.Kind,
 		SourceTree:           provenance.tree,
+		Frameworks:           maps.Clone(record.Frameworks),
 		Selected:             false, ProjectID: candidate.project.ID,
 	}
 	if attributed {
@@ -3084,6 +3093,7 @@ func (run *ReleaseSetRun) commit(ctx context.Context, results map[string]*jobmod
 	if run.sourceTree != "" && currentReleaseSourceTree(run.root) != run.sourceTree {
 		dropRepublishedSourceTree(finalSet, run.plan)
 	}
+	recordReleaseFrameworks(finalSet, run.root, run.frameworkProjects)
 	ref, diagnostics := distribution.DeriveReleaseSetRef(finalSet)
 	if diag.HasErrors(diagnostics) {
 		return releaseSetFailure(fmt.Errorf("derive released set ref: %s", firstReleaseSetDiagnostic(diagnostics)))
@@ -3317,6 +3327,7 @@ func reconcilePublishedReleaseSet(plan *releaseset.Plan, results map[string]*job
 			Project:              member.Project,
 			Kind:                 member.Kind,
 			SourceTree:           member.SourceTree,
+			Frameworks:           maps.Clone(member.Frameworks),
 		})
 	}
 	finalSet = distribution.NormalizeReleaseSet(finalSet)

@@ -88,6 +88,20 @@
       },
       "description": "The SHA-256 digest of each os/arch artifact, so a resolver can verify one download without the whole index. Optional for every ecosystem."
     },
+    "frameworks": {
+      "type": "object",
+      "maxProperties": 256,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "description": "Each framework module path or package name the artifact was built with, mapped to the version its module graph resolved. Provenance of the artifact, never member identity: an unchanged member inherits it verbatim. Names and versions are opaque and carry no control character. Absent on a set accepted before this field existed, and when the publisher recorded none."
+    },
     "dependency": {
       "type": "object",
       "additionalProperties": false,
@@ -165,6 +179,9 @@
         },
         "sourceTree": {
           "$ref": "#/$defs/sourceTree"
+        },
+        "frameworks": {
+          "$ref": "#/$defs/frameworks"
         }
       }
     }

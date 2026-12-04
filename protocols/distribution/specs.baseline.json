@@ -4,6 +4,7 @@
   "executableRequirements": [
     "distribution/release-set-contract#a-channel-set-moves-one-channel",
     "distribution/release-set-contract#a-channel-status-reports-desired-and-observed",
+    "distribution/release-set-contract#a-member-may-record-its-frameworks",
     "distribution/release-set-contract#a-release-is-one-compare-and-swap",
     "distribution/release-set-contract#a-release-set-is-closed-over-its-members",
     "distribution/release-set-contract#a-resolve-answers-exactly-what-it-asked",

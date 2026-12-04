@@ -114,6 +114,16 @@ var providerVocabularyAllowlist = map[string]providerVocabularyResidue{
 			"has to be buildable before any extension exists to build it. It goes when local " +
 			"extensions are resolved as prepared artifacts rather than compiled in place",
 	},
+	"internal/jobs/publication/release_set_frameworks.go": {
+		sites: 8,
+		why: "A PROVENANCE READ, not a branch: when a repository opts into " +
+			"distribution.memberFrameworks, the commit of a release set reads the go.mod, go.work " +
+			"and installed node_modules package.json files of each republished image project, to " +
+			"record the framework versions it was built with (protocols/distribution ADR 0008, " +
+			"decision release-set-frameworks-are-read-by-the-cli). It runs after the package tasks, " +
+			"so it sees what was installed. It goes when an extension can answer a typed " +
+			"\"frameworks\" task after install",
+	},
 	"internal/workspace/job_activation.go": {
 		sites: 1,
 		why: "A WALK EXCLUSION, not a branch: `node_modules` sits beside `.git`, `dist` and " +

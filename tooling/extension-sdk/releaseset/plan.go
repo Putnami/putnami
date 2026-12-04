@@ -91,7 +91,10 @@ type MemberRef struct {
 // the provenance every member records, and SourceTree the optional git tree a
 // selected member was built from, which a reused member records too because
 // the run's fingerprint vouches for it; Platforms is filled by publication for
-// members published as a multi-platform set.
+// members published as a multi-platform set, and Frameworks by the coordinator
+// when it commits the set (protocols/distribution ADR 0008), so a selected
+// member carries neither while it is planned. An unchanged or reused member
+// carries both from its record.
 //
 // Project and Kind are the protocol attribution the published set carries, so
 // a consumer holding only that set can answer "which member is this project's
@@ -111,6 +114,7 @@ type PlannedMember struct {
 	Project              string                              `json:"project,omitempty"`
 	Kind                 distribution.MemberKind             `json:"kind,omitempty"`
 	SourceTree           string                              `json:"sourceTree,omitempty"`
+	Frameworks           map[string]string                   `json:"frameworks,omitempty"`
 	Selected             bool                                `json:"selected"`
 	ProjectID            string                              `json:"projectId,omitempty"`
 }
@@ -373,6 +377,7 @@ func ValidatePlan(plan *Plan) error {
 			Project:              member.Project,
 			Kind:                 member.Kind,
 			SourceTree:           member.SourceTree,
+			Frameworks:           maps.Clone(member.Frameworks),
 		}
 		if member.Selected {
 			selected++
@@ -384,6 +389,9 @@ func ValidatePlan(plan *Plan) error {
 			}
 			if len(member.Platforms) != 0 {
 				return fmt.Errorf("selected release-set plan member %q already carries platform digests", printableKey(key))
+			}
+			if len(member.Frameworks) != 0 {
+				return fmt.Errorf("selected release-set plan member %q already carries framework versions", printableKey(key))
 			}
 			if plan.SourceRevision != "" && member.SourceRevision != plan.SourceRevision {
 				return fmt.Errorf("selected release-set plan member %q records revision %q, not the plan's %q", printableKey(key), member.SourceRevision, plan.SourceRevision)
@@ -607,8 +615,8 @@ func planReuseRecords(plan *Plan) (map[string]distribution.ReleaseSetMember, err
 }
 
 // sameArtifactRecord compares the artifact record of two members: identity,
-// version, digest, dependencies, provenance (source tree included) and platform
-// digests. An unchanged member must inherit ALL of them, because they belong to
+// version, digest, dependencies, provenance (source tree included), platform
+// digests and framework versions. An unchanged member must inherit ALL of them, because they belong to
 // the publication that produced the artifact. Attribution is deliberately
 // outside the comparison: the project that declares a member and the kind of
 // artifact it is are the coordinator's statement about the member, made from
@@ -622,7 +630,7 @@ func sameArtifactRecord(first, second distribution.ReleaseSetMember) bool {
 		slices.Equal(first.Dependencies, second.Dependencies) &&
 		first.SourceRevision == second.SourceRevision && first.SourceTree == second.SourceTree &&
 		first.SelectionFingerprint == second.SelectionFingerprint &&
-		maps.Equal(first.Platforms, second.Platforms)
+		maps.Equal(first.Platforms, second.Platforms) && maps.Equal(first.Frameworks, second.Frameworks)
 }
 
 // ClonePlan makes a deep copy, preserving the immutability boundary between
@@ -684,6 +692,7 @@ func NormalizePlan(plan *Plan) *Plan {
 func cloneMember(member PlannedMember) PlannedMember {
 	member.Dependencies = append([]distribution.ReleaseSetDependency(nil), member.Dependencies...)
 	member.Platforms = maps.Clone(member.Platforms)
+	member.Frameworks = maps.Clone(member.Frameworks)
 	return member
 }
 

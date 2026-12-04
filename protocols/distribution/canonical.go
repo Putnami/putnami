@@ -33,10 +33,11 @@ func NormalizeReleaseSet(input *ReleaseSet) *ReleaseSet {
 			Dependencies:         append([]ReleaseSetDependency{}, member.Dependencies...),
 			SourceRevision:       member.SourceRevision,
 			SelectionFingerprint: member.SelectionFingerprint,
-			Platforms:            clonePlatforms(member.Platforms),
+			Platforms:            cloneStringMap(member.Platforms),
 			Project:              member.Project,
 			Kind:                 member.Kind,
 			SourceTree:           member.SourceTree,
+			Frameworks:           cloneStringMap(member.Frameworks),
 		}
 		sort.Slice(normalized.Members[i].Dependencies, func(a, b int) bool {
 			return coordinateLess(
@@ -58,16 +59,17 @@ func NormalizeReleaseSet(input *ReleaseSet) *ReleaseSet {
 	return normalized
 }
 
-// clonePlatforms copies a member's per-platform digests. A nil or empty map
-// stays nil so a member without platforms omits the field from canonical bytes;
-// json.Marshal orders map keys, so equivalent inputs hash the same.
-func clonePlatforms(platforms map[string]string) map[string]string {
-	if len(platforms) == 0 {
+// cloneStringMap copies a member's per-platform digests or framework versions.
+// A nil or empty map stays nil so a member without one omits the field from
+// canonical bytes; json.Marshal orders map keys, so equivalent inputs hash the
+// same.
+func cloneStringMap(values map[string]string) map[string]string {
+	if len(values) == 0 {
 		return nil
 	}
-	cloned := make(map[string]string, len(platforms))
-	for platform, digest := range platforms {
-		cloned[platform] = digest
+	cloned := make(map[string]string, len(values))
+	for key, value := range values {
+		cloned[key] = value
 	}
 	return cloned
 }

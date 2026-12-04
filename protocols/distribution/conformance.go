@@ -56,6 +56,7 @@ var fixtureFS embed.FS
 // exact diagnostic code an external consumer must reproduce.
 var invalidFixtureCodes = map[string]string{
 	"bad-ecosystem-id.json":        ErrorCodeInvalidEcosystem,
+	"bad-framework.json":           ErrorCodeInvalidFramework,
 	"bad-platform.json":            ErrorCodeInvalidPlatform,
 	"bad-project.json":             ErrorCodeInvalidProject,
 	"bad-source-tree.json":         ErrorCodeInvalidSourceTree,

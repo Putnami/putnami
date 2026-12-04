@@ -1,0 +1,34 @@
+{
+  "protocolVersion": 2,
+  "namespace": "putnami",
+  "members": [
+    {
+      "ecosystem": "oci",
+      "coordinate": "putnami/orders",
+      "version": "0.6.0-8d5edb751",
+      "artifactDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "dependencies": [],
+      "sourceRevision": "8d5edb7513d93b9165ba2a7cb48466d022fc3f63",
+      "selectionFingerprint": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "project": "apps/orders",
+      "kind": "image",
+      "frameworks": {
+        "go.putnami.dev/app": "v0.6.0",
+        "go.putnami.dev/database": "v0.6.0"
+      }
+    },
+    {
+      "ecosystem": "oci",
+      "coordinate": "putnami/storefront",
+      "version": "0.6.0-8d5edb751",
+      "artifactDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "dependencies": [],
+      "sourceRevision": "8d5edb7513d93b9165ba2a7cb48466d022fc3f63",
+      "selectionFingerprint": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "frameworks": {
+        "@putnami/application": "0.6.0",
+        "@putnami/database": "0.6.0"
+      }
+    }
+  ]
+}

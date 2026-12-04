@@ -219,6 +219,11 @@
           "default": false,
           "description": "Record on each republished member the git tree of the clean checkout it was built from. Turn it on only once every extension the workspace pins and its release-set provider know the field; an older consumer refuses it as an unknown field."
         },
+        "memberFrameworks": {
+          "type": "boolean",
+          "default": false,
+          "description": "Record on each republished image member the framework versions its project resolved: each go.putnami.dev/ module of its go.mod and each installed @putnami/ package. Turn it on only once every extension the workspace pins and its release-set provider know the field; an older consumer refuses it as an unknown field."
+        },
         "registries": {
           "type": "object",
           "propertyNames": {

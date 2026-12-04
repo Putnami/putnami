@@ -77,6 +77,10 @@ const (
 	MaxPlatformsPerMember = 32
 	// MaxProjectBytes bounds one member's source project path.
 	MaxProjectBytes = 200
+	// MaxFrameworksPerMember bounds one member's framework versions.
+	MaxFrameworksPerMember = 256
+	// MaxFrameworkNameBytes bounds one framework module path or package name.
+	MaxFrameworkNameBytes = 512
 	// MaxChannelsPerRelease bounds the channels one resolve or release names.
 	MaxChannelsPerRelease = 16
 	// MaxRegistryKinds bounds the registry kinds a visibility chain or a channel
@@ -226,6 +230,17 @@ type ReleaseSetMember struct {
 	// empty on a set accepted before the field existed, and on a publisher that
 	// could not read a tree that describes what it built.
 	SourceTree string `json:"sourceTree,omitempty"`
+	// Frameworks maps each framework module path or package name the artifact
+	// was built with to the version its module graph resolved, such as
+	// {"go.putnami.dev/database": "v0.6.0", "@putnami/database": "0.6.0"}. A
+	// consumer compares it against a framework floor before it deploys or runs
+	// the artifact.
+	//
+	// It is PROVENANCE of the artifact, like its digest and platforms: an
+	// unchanged member inherits it verbatim. It is empty on a set accepted
+	// before the field existed, and on a publisher that records none. Names and
+	// versions are opaque to the protocol, which only bounds them.
+	Frameworks map[string]string `json:"frameworks,omitempty"`
 }
 
 // MemberKind is the closed vocabulary of artifact roles a release-set member

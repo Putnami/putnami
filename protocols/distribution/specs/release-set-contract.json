@@ -50,6 +50,14 @@
       ]
     },
     {
+      "id": "a-member-may-record-its-frameworks",
+      "text": [
+        "A member's frameworks map is optional provenance: each framework module or package its artifact was built with, mapped to the version it resolved to.",
+        "A set without it derives the same ref as before it existed, and an empty map decodes as absence; a present map is part of the canonical bytes, keys sorted, after sourceTree.",
+        "It holds at most 256 entries, each name 1 to 512 bytes and each version 1 to 256 bytes, without control characters; any other entry is refused with its code at its field."
+      ]
+    },
+    {
       "id": "parsing-is-strict-and-bounded",
       "text": [
         "Every parser refuses unknown, duplicate, missing and unexpectedly null fields, trailing JSON and values of the wrong type, in the release set and in each provider shape, with the code at its field.",

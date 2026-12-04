@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "release-set-frameworks-are-read-by-the-cli",
+  "statement": "the CLI reads the framework versions of a republished image member from the go.mod, go.work and installed node_modules of its project when it commits a release set, under one exception in its provider-vocabulary and import ratchets",
+  "settled": "2026-12-04",
+  "settledBy": "fdumay",
+  "adr": "protocols/distribution/doc/adr/0008-a-member-records-the-framework-versions-its-artifact-was-built-with.md",
+  "reviewOnly": true
+}

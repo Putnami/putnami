@@ -478,6 +478,23 @@
         }
       },
       {
+        "id": "release-set-frameworks-opt-in",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "default-set-carries-no-frameworks",
+            "opted-in-image-member-records-its-go-frameworks",
+            "opted-in-image-member-records-its-installed-npm-frameworks",
+            "a-framework-built-from-source-records-no-version",
+            "inherited-and-reused-members-keep-their-frameworks"
+          ]
+        }
+      },
+      {
         "id": "release-set-members-by-ecosystem",
         "stage": "coded",
         "evidenceKinds": [

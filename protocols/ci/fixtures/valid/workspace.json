@@ -22,6 +22,7 @@
     "visibility": "internal",
     "memberAttribution": true,
     "memberSourceTree": true,
+    "memberFrameworks": true,
     "registries": {
       "npm": {
         "visibility": "internal",

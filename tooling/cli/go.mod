@@ -41,7 +41,7 @@ require (
 	go.putnami.dev/protocol/evidence v0.0.0
 	go.putnami.dev/protocol/gomod v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
-	golang.org/x/mod v0.36.0 // indirect
+	golang.org/x/mod v0.36.0
 )
 
 replace (

@@ -293,6 +293,13 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/jobs/scheduler",
 			"go.putnami.dev/tooling/cli/internal/runcredential",
 			"go.putnami.dev/tooling/cli/internal/store",
+			// The go.mod and go.work parser and the version order of the
+			// release-set frameworks reader (release_set_frameworks.go,
+			// decision release-set-frameworks-are-read-by-the-cli). It goes
+			// when an extension can answer a typed "frameworks" task after
+			// install.
+			"golang.org/x/mod/modfile",
+			"golang.org/x/mod/semver",
 		},
 		testOnly: []string{
 			"go.putnami.dev/cli/model/extension",

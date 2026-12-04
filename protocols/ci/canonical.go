@@ -88,6 +88,7 @@ func normalizeDistribution(distribution Distribution) *Distribution {
 		Visibility:        distribution.Visibility,
 		MemberAttribution: distribution.MemberAttribution,
 		MemberSourceTree:  distribution.MemberSourceTree,
+		MemberFrameworks:  distribution.MemberFrameworks,
 	}
 	if out.Visibility == "" {
 		out.Visibility = DefaultVisibility

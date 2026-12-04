@@ -44,9 +44,11 @@ not carry these Cloud concerns, because extensions work without Cloud.
    `versions.stable` and `versions.prerelease`, `members[]` selection rules);
    `channels.<c>.protected: true` for a channel no rule may target and no CI
    principal may move; `registries.<eco>.mirror.to`, the external target
-   `public` members are copied to; and the opt-ins `memberAttribution` and
+   `public` members are copied to; and the opt-ins `memberAttribution`,
    `memberSourceTree`
-   ([`protocols/distribution` ADR 0005](../../../distribution/doc/adr/0005-member-attribution-project-and-kind.md)).
+   ([`protocols/distribution` ADR 0005](../../../distribution/doc/adr/0005-member-attribution-project-and-kind.md))
+   and `memberFrameworks`
+   ([ADR 0008](../../../distribution/doc/adr/0008-a-member-records-the-framework-versions-its-artifact-was-built-with.md)).
 6. **`validate` refuses** a rule that targets a protected channel, a channel
    name outside the portable alphabet, and a `distribution` or `envs` section
    in a workspace without a release-set provider.

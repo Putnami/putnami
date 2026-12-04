@@ -3,6 +3,7 @@ package releaseset
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -369,7 +370,7 @@ func inheritedMember(member distribution.ReleaseSetMember, projectID string) Pla
 		ArtifactDigest: member.ArtifactDigest, Dependencies: append([]distribution.ReleaseSetDependency(nil), member.Dependencies...),
 		SourceRevision: member.SourceRevision, SelectionFingerprint: member.SelectionFingerprint,
 		Project: member.Project, Kind: member.Kind, SourceTree: member.SourceTree,
-		ProjectID: projectID,
+		Frameworks: maps.Clone(member.Frameworks), ProjectID: projectID,
 	}
 }
 

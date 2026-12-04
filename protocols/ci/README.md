@@ -64,6 +64,11 @@ A version 3 document declares CI intent and optional review guidance:
   it republishes from a clean checkout, the `sourceTree` it was built from
   (`protocols/distribution` ADR 0005). It is off by default for the same
   reason.
+  `memberFrameworks: true` opts the repository into recording, on each image
+  member it republishes, the `frameworks` its project resolved: each
+  `go.putnami.dev/` module of its `go.mod` and each installed `@putnami/`
+  package (`protocols/distribution` ADR 0008). It is off by default for the
+  same reason.
 - `rules` is an ordered first-match list. A rule selects exactly one trigger —
   `branches`, `tags`, or `pullRequests: true` — and lists in `publish` the
   channels a green run advances, in `--impacted` mode. A tag publishes by

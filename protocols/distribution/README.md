@@ -38,7 +38,10 @@ several ecosystems, and the project is provenance rather than identity.
       },
       "project": "sites/putnami.dev",
       "kind": "image",
-      "sourceTree": "c0ffee5f1e2d3c4b5a69788796a5b4c3d2e1f0a9"
+      "sourceTree": "c0ffee5f1e2d3c4b5a69788796a5b4c3d2e1f0a9",
+      "frameworks": {
+        "@putnami/web": "0.3.0"
+      }
     }
   ]
 }
@@ -60,7 +63,7 @@ optional for every ecosystem. Python or Java joins without a protocol change:
 What this module does enforce: bounds, `sha256:<64 lowercase hex>` digests, the
 40-hex `sourceRevision`, the `sha256:` `selectionFingerprint`, `os/arch`
 platform keys, the optional `project` and `kind` attribution and the optional
-40-hex `sourceTree` described below, uniqueness by `(ecosystem, coordinate)`, and a dependency closure that resolves
+40-hex `sourceTree` and the bounded `frameworks` map described below, uniqueness by `(ecosystem, coordinate)`, and a dependency closure that resolves
 inside the same set at exactly the declared version.
 
 `selectionFingerprint` is derived from the deterministic execution key of the
@@ -137,6 +140,29 @@ checkout no longer holds), and only when the repository opts in with
 `distribution.memberSourceTree: true` in `putnami.ci.json`, for the same reason
 as attribution: every strict reader must know the field first
 ([ADR 0005](doc/adr/0005-member-attribution-project-and-kind.md)).
+
+### Frameworks: the framework versions an artifact was built with
+
+The optional `frameworks` map names each framework module path or package name
+the artifact was built with, and the version its module graph resolved:
+
+```json
+"frameworks": {"go.putnami.dev/database": "v0.6.0", "@putnami/database": "0.6.0"}
+```
+
+A consumer compares it against a framework floor before it deploys, rolls back
+to or runs the artifact, with no registry read. Names and versions are opaque:
+the protocol bounds the map to 256 entries, a name to 512 bytes and a version
+to 256 bytes, and refuses an empty or control-character value
+(`distribution.invalid_framework`).
+
+It is provenance of the artifact, like its digest and platforms: optional,
+omitted when empty so an older set keeps its `rs_` reference, part of the
+canonical bytes after `sourceTree` when present, and inherited verbatim by an
+unchanged or reused member. The CLI records it on a republished image member
+only when the repository opts in with `distribution.memberFrameworks: true` in
+`putnami.ci.json`, for the same reason as attribution
+([ADR 0008](doc/adr/0008-a-member-records-the-framework-versions-its-artifact-was-built-with.md)).
 
 ### Identity
 

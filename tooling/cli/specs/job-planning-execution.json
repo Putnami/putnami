@@ -134,6 +134,10 @@
       "text": "With distribution.memberSourceTree declared, a republished member records sourceTree, HEAD's git tree, even when PUTNAMI_SOURCE_REVISION names another commit. A dirty checkout, an unreadable tree, or a checkout that moved before the commit records none and never fails the publication. By default neither plan nor released set carries the field. An unchanged member inherits its head's tree either way."
     },
     {
+      "id": "release-set-frameworks-opt-in",
+      "text": "With distribution.memberFrameworks declared, a republished image member records frameworks: each go.putnami.dev/ module of its go.mod and each @putnami/ package its package.json resolves to an installed copy, with the version the build selected, the lowest of two copies. One built from workspace source records none. No match, or more than the protocol bound, records no field and never fails. Unchanged and reused members keep their record's frameworks."
+    },
+    {
       "id": "release-set-members-by-ecosystem",
       "text": "Members retain ecosystem/coordinate identity, owning publish/package routes and dependency closure; unselected sibling steps are excluded. Mixed runs retain requested verification providers without their unrelated publish jobs, even when no member changes. The provider receives selected tuples and frozen route provenance through an invocation-owned private versioned file. Inherited members and ambient/repository paths cannot supply same-run evidence."
     },

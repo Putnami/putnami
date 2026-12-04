@@ -172,6 +172,12 @@ type Distribution struct {
 	// refuses a plan whose carried-over member records it. Turn it on only
 	// once every extension the workspace pins and its provider know the field.
 	MemberSourceTree bool `json:"memberSourceTree,omitempty"`
+	// MemberFrameworks opts the repository into recording, on each image member
+	// it republishes, the framework versions the member's project resolved
+	// (protocols/distribution ADR 0008). It is off by default for the same
+	// reason as MemberAttribution. Turn it on only once every extension the
+	// workspace pins and its provider know the field.
+	MemberFrameworks bool `json:"memberFrameworks,omitempty"`
 	// Registries declares, per ecosystem id, the registry level of the chain
 	// and the external target public members are mirrored to.
 	Registries map[string]RegistryPolicy `json:"registries,omitempty"`

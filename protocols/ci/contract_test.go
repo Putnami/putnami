@@ -78,11 +78,11 @@ func TestWorkspaceFixtureCarriesEveryMember(t *testing.T) {
 		!document.Distribution.Channels["latest"].Protected ||
 		document.Distribution.Registries["npm"].Mirror.To != "https://registry.npmjs.org" ||
 		document.Distribution.Versions.Stable != "public" ||
-		!document.Distribution.MemberAttribution || !document.Distribution.MemberSourceTree ||
+		!document.Distribution.MemberAttribution || !document.Distribution.MemberSourceTree || !document.Distribution.MemberFrameworks ||
 		!reflect.DeepEqual([]string(document.Distribution.Members[0].Select), []string{"tag:public-lib"}) {
 		t.Fatalf("distribution = %#v", document.Distribution)
 	}
-	if normalized := Normalize(document); !normalized.Distribution.MemberAttribution || !normalized.Distribution.MemberSourceTree {
+	if normalized := Normalize(document); !normalized.Distribution.MemberAttribution || !normalized.Distribution.MemberSourceTree || !normalized.Distribution.MemberFrameworks {
 		t.Fatalf("normalization dropped a distribution opt-in: %#v", normalized.Distribution)
 	}
 	if len(document.Rules) != 4 || !document.Rules[2].Publish.Disabled || !document.Rules[3].PullRequests {

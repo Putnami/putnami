@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -44,6 +46,7 @@ const (
 	ErrorCodeInvalidPlatform             = "distribution.invalid_platform"
 	ErrorCodeInvalidProject              = "distribution.invalid_project"
 	ErrorCodeInvalidKind                 = "distribution.invalid_kind"
+	ErrorCodeInvalidFramework            = "distribution.invalid_framework"
 	ErrorCodeFieldNotAllowed             = "distribution.field_not_allowed"
 	ErrorCodeInvalidVisibility           = "distribution.invalid_visibility"
 	ErrorCodeInvalidMirrorTarget         = "distribution.invalid_mirror_target"
@@ -65,7 +68,7 @@ var ValidDiagnosticCodes = map[string]bool{
 	ErrorCodeRefMismatch: true, ErrorCodeDiagnosticsTruncated: true,
 	ErrorCodeInvalidSourceRevision: true, ErrorCodeInvalidSourceTree: true, ErrorCodeInvalidSelectionFingerprint: true,
 	ErrorCodeInvalidPlatform: true, ErrorCodeFieldNotAllowed: true,
-	ErrorCodeInvalidProject: true, ErrorCodeInvalidKind: true,
+	ErrorCodeInvalidProject: true, ErrorCodeInvalidKind: true, ErrorCodeInvalidFramework: true,
 	ErrorCodeInvalidVisibility: true, ErrorCodeInvalidMirrorTarget: true, ErrorCodeInvalidGeneration: true,
 }
 
@@ -314,7 +317,8 @@ func validateVisibility(field string, level Visibility) []diag.Diagnostic {
 // validateProvenance applies the member provenance rules: every member names
 // the source revision it was published from and the selection fingerprint the
 // engine computed, per-platform digests are well formed when present, and the
-// optional source project, artifact kind and source tree are well formed.
+// optional source project, artifact kind, source tree and frameworks are well
+// formed.
 //
 // Project, kind and source tree are OPTIONAL and validated only when present: a
 // set accepted before they existed stays valid, and an empty value is absence
@@ -338,6 +342,7 @@ func validateProvenance(field string, member ReleaseSetMember) []diag.Diagnostic
 	if !digestPattern.MatchString(member.SelectionFingerprint) {
 		diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidSelectionFingerprint, field+".selectionFingerprint", "selectionFingerprint must be sha256:<64 lowercase hex>: the member's execution cache key minus its version"))
 	}
+	diagnostics = append(diagnostics, validateFrameworks(field+".frameworks", member.Frameworks)...)
 	if len(member.Platforms) > MaxPlatformsPerMember {
 		return append(diagnostics, diag.Errorf(ErrorCodeBoundsExceeded, field+".platforms", "%d platforms exceed the per-member limit of %d", len(member.Platforms), MaxPlatformsPerMember))
 	}
@@ -352,6 +357,32 @@ func validateProvenance(field string, member ReleaseSetMember) []diag.Diagnostic
 		}
 		if !digestPattern.MatchString(member.Platforms[platform]) {
 			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidArtifactDigest, field+".platforms."+platform, "platform digest must be sha256:<64 lowercase hex>"))
+		}
+	}
+	return diagnostics
+}
+
+// validateFrameworks bounds a member's framework versions. Names and versions
+// are opaque to the protocol, as coordinates and versions are: only emptiness,
+// size and control characters are defects.
+func validateFrameworks(field string, frameworks map[string]string) []diag.Diagnostic {
+	if len(frameworks) > MaxFrameworksPerMember {
+		return []diag.Diagnostic{diag.Errorf(ErrorCodeBoundsExceeded, field, "%d frameworks exceed the per-member limit of %d", len(frameworks), MaxFrameworksPerMember)}
+	}
+	var diagnostics []diag.Diagnostic
+	for _, name := range slices.Sorted(maps.Keys(frameworks)) {
+		switch {
+		case len(name) > MaxFrameworkNameBytes:
+			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeBoundsExceeded, field, "framework name contains %d bytes, exceeding the limit of %d", len(name), MaxFrameworkNameBytes))
+		case name == "" || hasControlCharacters(name):
+			diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidFramework, field, "framework name %q must contain 1..%d bytes without control characters", name, MaxFrameworkNameBytes))
+		default:
+			version := frameworks[name]
+			if len(version) > MaxVersionBytes {
+				diagnostics = append(diagnostics, diag.Errorf(ErrorCodeBoundsExceeded, field+"."+name, "framework version contains %d bytes, exceeding the limit of %d", len(version), MaxVersionBytes))
+			} else if version == "" || hasControlCharacters(version) {
+				diagnostics = append(diagnostics, diag.Errorf(ErrorCodeInvalidFramework, field+"."+name, "framework version must contain 1..%d bytes without control characters", MaxVersionBytes))
+			}
 		}
 	}
 	return diagnostics
@@ -482,10 +513,11 @@ var (
 		"artifactDigest": required(scalarShape), "dependencies": required(arrayShape(dependencyShape)),
 		"sourceRevision": required(scalarShape), "selectionFingerprint": required(scalarShape),
 		"platforms": {shape: mapShape},
-		// Attribution and the source tree are optional: a set accepted before
+		// Attribution, the source tree and the frameworks are optional: a set accepted before
 		// these fields existed carries none, and must keep validating and
 		// deriving its own ref.
 		"project": {shape: scalarShape}, "kind": {shape: scalarShape}, "sourceTree": {shape: scalarShape},
+		"frameworks": {shape: mapShape},
 	})
 	releaseSetShape = objectShape(map[string]shapeField{
 		"protocolVersion": required(scalarShape), "namespace": required(scalarShape), "members": required(arrayShape(memberShape)),
