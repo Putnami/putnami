@@ -149,6 +149,7 @@
           "files": [".editorconfig", "biome.json", "package.json", "putnami.json"],
           "workspaceFiles": [
             ".editorconfig",
+            ".putnami/bin/extensions/*/config/biome.json",
             "biome.json",
             "bun.lock",
             "bun.lockb",

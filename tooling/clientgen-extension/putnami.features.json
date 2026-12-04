@@ -144,6 +144,7 @@
             "kind": "acceptance",
             "checks": [
               "a-cacheable-generator-keys-on-the-committed-contract-and-folds-the-built-one",
+              "an-installed-extension-configuration-keys-the-typescript-target",
               "an-undeclarable-formatter-input-fails-instead-of-being-skipped",
               "every-resolved-formatter-input-is-a-declared-cache-key-entry",
               "the-workspace-root-package-json-keys-the-typescript-target"

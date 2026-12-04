@@ -216,6 +216,7 @@ tests.
 - `internal/extension.TestTheDevVocabularyDeclaresEveryFirstPartyKind`
 - `internal/extension.TestTheFirstPartyBatchableTasksKeepTheirTallyAndPhase`
 - `internal/extension.TestTheShippedDevExtensionSatisfiesALanguageDependencyByPath`
+- `internal/jobs/cachekey.TestClientgenTsKeyFollowsAnInstalledExtensionBiomeConfiguration`
 - `internal/jobs/cachekey.TestFirstPartyCaptureReachability`
 - `internal/jobs/cachekey.TestGoBuildKeyIgnoresADependencyForeignOptions`
 - `internal/jobs/cachekey.TestGoBuildKeyIgnoresAnotherExtensionsOptions`

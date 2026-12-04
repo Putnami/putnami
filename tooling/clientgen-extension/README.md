@@ -330,10 +330,13 @@ TypeScript target also keys on the workspace root `package.json`, which decides
 whether the client depends on `@putnami/client` through `catalog:`, a pinned
 version or `workspace:*`, and on the Biome configuration, its `extends` chain
 and the EditorConfig beside it, because the emitter canonicalizes every file it
-writes with Biome. A configuration this resolution cannot name as a workspace
-path (a package specifier, a path outside the workspace) fails generation
-instead of being silently left out of the key. No key hashes a file a build
-writes under `.gen`.
+writes with Biome. The chain may reach the configuration an installed extension
+ships in its `config` folder, such as
+`.putnami/bin/extensions/putnami-typescript/config/biome.json`: the key folds
+it, so an upgrade that changes it regenerates the client. Before the emitter
+runs, generation resolves the chain and fails on a file no key glob folds, a
+package specifier or a path outside the workspace, instead of leaving it out
+of the key. No key hashes a file a build writes under `.gen`.
 
 ### What is cached and what is not
 

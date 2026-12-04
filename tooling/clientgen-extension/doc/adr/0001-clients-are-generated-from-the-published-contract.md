@@ -49,8 +49,10 @@ Both tasks are cacheable, so their keys name everything that decides an emitted
 byte: the configuration, the built contract, the provider `package.json` and,
 for `clientgen-ts`, the Biome configuration, its `extends` chain and the
 EditorConfig beside it, because the emitter canonicalizes every file with
-Biome. A configuration the resolution cannot name as a workspace path fails
-generation instead of leaving the key incomplete.
+Biome. The chain may reach the `config/biome.json` an installed extension
+ships, which the key also folds. A configuration the resolution cannot name as a workspace
+path, or a workspace file no key glob folds, fails generation instead of
+leaving the key incomplete.
 
 ### Sync and adopt rewrite the workspace
 

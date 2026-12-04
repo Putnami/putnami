@@ -88,6 +88,9 @@ func goGeneratorArguments(generation GoGeneration) []string {
 // without leaving src/index.ts for a contract that declares a first-party
 // operation (requireGeneratedTypeScriptClient).
 func GenerateTypeScript(workspaceRoot string, generation TypeScriptGeneration) error {
+	if err := requireKeyedProjectFormatterInputs(workspaceRoot, generation.Project); err != nil {
+		return err
+	}
 	shim, err := typescriptGeneratorExecutable(workspaceRoot, generation.Project)
 	if err != nil {
 		return err
