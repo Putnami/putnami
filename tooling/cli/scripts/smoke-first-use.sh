@@ -260,6 +260,9 @@ cleanup() {
   trap - EXIT
   stop_group || true
   cd / 2>/dev/null || true
+  if [ -x "$HOME/.putnami/bin/putnami" ]; then
+    "$HOME/.putnami/bin/putnami" machine stop </dev/null >/dev/null 2>&1 || true
+  fi
   remove_tree "$workdir"
   exit "$status"
 }
@@ -512,6 +515,21 @@ ${home_real}"
   ' || true
 }
 
+# The machine process outlives the command that started it: outside CI it is on
+# by default and keeps the next run warm. The smoke stops it the way its user
+# does, with `putnami machine stop`, so the stop check then requires it gone
+# like every other process of the smoke. The supervisor stops once no run is
+# active, so the check waits up to the graceful budget.
+stop_machine_process() {
+  putnami_bin="$HOME/.putnami/bin/putnami"
+  if [ ! -x "$putnami_bin" ]; then
+    return 0
+  fi
+  if ! (cd / && "$putnami_bin" machine stop) </dev/null >>"$2" 2>&1; then
+    fail_with_log "${1} leg: 'putnami machine stop' failed" "$2"
+  fi
+}
+
 # Stop the starter, then require that no process of this smoke runs. A freed
 # ephemeral port can be taken at once by an unrelated listener, so an HTTP
 # answer on the port does not show the starter is alive: the response of "/"
@@ -527,9 +545,10 @@ require_stop() {
   if [ -z "$(list_processes 2>/dev/null)" ]; then
     fail_with_log "${leg} leg: the machine cannot list its processes, which the stop check needs" "$log"
   fi
+  stop_machine_process "$leg" "$log"
   survivors=""
   stop_probe=0
-  while [ "$stop_probe" -lt 20 ]; do
+  while [ "$stop_probe" -lt "$stop_budget_tenths" ]; do
     survivors="$(smoke_processes)"
     if [ -z "$survivors" ]; then
       break

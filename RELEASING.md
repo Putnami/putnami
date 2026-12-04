@@ -474,7 +474,27 @@ checkout:
 
 ```sh
 putnami cloud channels set latest --from tooling-v0.5.0   # promote the tag's immutable channel
-putnami cloud channels status --wait 5m              # desired versus observed per registry
+putnami cloud channels status latest --wait 5m       # desired versus observed per registry
+```
+
+After the promotion, the release owner creates the GitHub Release on the
+`tooling` tag, marked latest. Its title is `Putnami <version>`, its body the
+version's section of [CHANGELOG.md](CHANGELOG.md), and its assets are the CLI
+binaries the tag's immutable channel serves, one per supported target, with
+their `SHA256SUMS`. Each binary is fetched as the installer fetches it, and its
+digest must equal the `X-Integrity` header the registry returns:
+
+```sh
+v=0.6.0
+for target in darwin/arm64:darwin-arm64 darwin/amd64:darwin-x64 linux/arm64:linux-arm64 linux/amd64:linux-x64; do
+  platform=${target%%:*}
+  curl -fsSL -D "headers-${target#*:}" -o "putnami-${target#*:}" \
+    "https://put.putnami.dev/putnami/cli/download?channel=tooling-v${v}&os=${platform%/*}&arch=${platform#*/}"
+done
+grep -i '^x-integrity' headers-*                     # compare with the next line
+shasum -a 256 putnami-* | tee SHA256SUMS
+gh release create "tooling/v${v}" --verify-tag --latest --title "Putnami ${v}" \
+  --notes-file notes.md putnami-* SHA256SUMS
 ```
 
 Rolling back is the same command pointed at the previous immutable channel or at

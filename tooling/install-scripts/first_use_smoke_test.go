@@ -34,6 +34,9 @@ const (
 	// firstUseSuccessorEnv marks the process that takes over a stopped
 	// starter's listener; its value is the page the successor serves.
 	firstUseSuccessorEnv = "FIRST_USE_SUCCESSOR"
+	// firstUseMachineEnv marks the process that stands for the machine
+	// process: the real CLI starts one that outlives the command, outside CI.
+	firstUseMachineEnv = "FIRST_USE_MACHINE"
 )
 
 // firstUseStarterPage is the page every stub starter serves.
@@ -242,6 +245,9 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 	if page := os.Getenv(firstUseSuccessorEnv); page != "" {
 		serveAsSuccessor(page)
 	}
+	if os.Getenv(firstUseMachineEnv) == "1" {
+		runAsMachineProcess()
+	}
 	args := os.Args
 	for i, arg := range args {
 		if arg == "--" {
@@ -354,6 +360,9 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 		// The line the real init prints last, which the budget leg reads as
 		// the end of init.
 		_, _ = os.Stdout.WriteString("  ✓ Workspace ready: first-use\n")
+		if err := startMachineProcess(home); err != nil {
+			refuse("%v", err)
+		}
 		switch scenario {
 		case "bun-outside-home":
 			touchExecutable(filepath.Join(home, ".bun", "bin", "bun"))
@@ -406,10 +415,86 @@ func TestFirstUseCLIHelperProcess(t *testing.T) {
 		inDirectory("first-use-go")
 		requireHumanOutput()
 		failWhen("go-check-fails")
+	case "machine\x00stop":
+		failWhen("machine-stop-fails")
+		if err := stopMachineProcess(home); err != nil {
+			refuse("%v", err)
+		}
 	default:
 		refuse("unexpected first-use argv: %q", args)
 	}
 	os.Exit(0)
+}
+
+// machinePIDFile is where the stand-in machine process records its pid.
+func machinePIDFile(home string) string {
+	return filepath.Join(home, ".putnami", "machine", "pid")
+}
+
+// startMachineProcess starts the stand-in machine process, as the real CLI
+// does after a command: in a process group of its own, so stopping the
+// starter does not stop it, and in a working directory under the Putnami home,
+// so the stop check counts it as a process of the smoke until it stops.
+func startMachineProcess(home string) error {
+	directory := filepath.Dir(machinePIDFile(home))
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return err
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	machine := exec.Command(executable, "-test.run=^TestFirstUseCLIHelperProcess$")
+	machine.Dir = directory
+	machine.Env = append(os.Environ(), firstUseHelperEnv+"=1", firstUseMachineEnv+"=1")
+	inOwnProcessGroup(machine)
+	if err := machine.Start(); err != nil {
+		return err
+	}
+	pid := machine.Process.Pid
+	_ = machine.Process.Release()
+	return os.WriteFile(machinePIDFile(home), []byte(fmt.Sprint(pid)), 0o600)
+}
+
+// stopMachineProcess answers `putnami machine stop`: it stops the stand-in
+// machine process, when one runs, and returns once it ended.
+func stopMachineProcess(home string) error {
+	recorded, err := os.ReadFile(machinePIDFile(home))
+	if errors.Is(err, os.ErrNotExist) {
+		_, _ = os.Stdout.WriteString("  No machine process is running.\n")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var pid int
+	if _, err := fmt.Sscan(string(recorded), &pid); err != nil {
+		return err
+	}
+	if machine, err := os.FindProcess(pid); err == nil {
+		_ = machine.Signal(syscall.SIGTERM)
+		deadline := time.Now().Add(5 * time.Second)
+		for machine.Signal(syscall.Signal(0)) == nil && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	_, _ = os.Stdout.WriteString("  Machine process stopping once no run is active.\n")
+	return os.Remove(machinePIDFile(home))
+}
+
+// runAsMachineProcess stands for the machine process: it waits for TERM and
+// never returns. It ends when the home directory of the run is removed, and at
+// the latest after two minutes, so no process outlives the test that started
+// it.
+func runAsMachineProcess() {
+	home := os.Getenv("HOME")
+	time.AfterFunc(2*time.Minute, func() { os.Exit(0) })
+	for {
+		if _, err := os.Stat(home); err != nil {
+			os.Exit(0)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // pageHandler answers every known path with its status and the given page.
@@ -614,6 +699,7 @@ func TestFirstUseSmokeFailsUnderTheLegThatBroke(t *testing.T) {
 		{"no-bun-under-home", "::error::home leg: no Bun under"},
 		{"no-go-under-home", "::error::home leg: no Go under"},
 		{"go-in-workspace", "is a copy of Go inside a workspace"},
+		{"machine-stop-fails", "::error::stop leg: 'putnami machine stop' failed"},
 	} {
 		t.Run(tc.scenario, func(t *testing.T) {
 			t.Parallel()

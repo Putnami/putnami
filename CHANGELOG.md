@@ -23,8 +23,9 @@ line's own changelog lists its commits.
   headers by default, as the TypeScript server does.
 - Go and TypeScript workloads export their logs over OTLP and carry the workload
   token that Putnami Cloud Config issues.
-- One machine process can keep every worktree warm, and concurrent worktrees
-  share their work. Both are off by default.
+- One machine process keeps every worktree warm, and concurrent worktrees share
+  their work. The machine process is on by default, except in CI;
+  `putnami machine off` turns it off.
 - A release set records, for each image, the framework versions it was built
   with.
 
