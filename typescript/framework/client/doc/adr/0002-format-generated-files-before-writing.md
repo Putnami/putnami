@@ -29,6 +29,9 @@ configuration inheritance and EditorConfig apply.
 - `generateTypeScriptClient()` stays a pure renderer for custom pipelines.
 - Every file is formatted before any is written; a formatter failure leaves
   existing client files intact.
+- Each Biome call sets `files.maxSize` one byte over the file, over the
+  provider's own value, so Biome skips no generated file for its size. An
+  empty answer for a file with content is a formatter failure.
 - Error messages omit source and formatter diagnostics, which may contain
   provider data.
 - The lint gate enforces remaining rule diagnostics, because Biome's stdin

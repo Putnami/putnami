@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { specTest } from '@putnami/runtime/spectest';
 import {
   biomeCommand,
   canonicalizeGeneratedFiles,
@@ -20,6 +21,35 @@ function setupProject(files: Record<string, string>): string {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
+  return root;
+}
+
+/**
+ * A provider-local Biome that answers as Biome 2.5.3 does on stdin: nothing,
+ * with exit 0, for a file larger than its files.maxSize, which
+ * `--files-max-size` overrides. Otherwise it answers its input unchanged.
+ * `emptyPhase` in its configuration makes that phase answer nothing.
+ */
+function setupFakeBiomeProject(config: Record<string, unknown>): string {
+  const root = setupProject({
+    'package.json': JSON.stringify({ private: true }),
+    'biome.json': JSON.stringify({ root: true, ...config }),
+    'node_modules/@biomejs/biome/package.json': JSON.stringify({
+      name: '@biomejs/biome',
+      version: '99.0.0-skipping-fixture',
+      exports: { './bin/biome': './bin/biome' },
+    }),
+    'node_modules/@biomejs/biome/bin/biome': `
+const { readFileSync } = require('node:fs');
+const [phase, ...args] = process.argv.slice(2);
+const option = (name) => args.find((arg) => arg.startsWith('--' + name + '='))?.slice(name.length + 3);
+const config = JSON.parse(readFileSync(option('config-path'), 'utf8'));
+const input = readFileSync(0);
+const maxSize = Number(option('files-max-size') ?? config.files?.maxSize ?? 1024 * 1024);
+if (input.length > maxSize || config.emptyPhase === phase) process.exit(0);
+process.stdout.write(input);
+`,
+  });
   return root;
 }
 
@@ -135,6 +165,67 @@ describe('canonicalizeGeneratedFiles', () => {
     // the standalone CLI, so the frame never reaches it.
     expect(message).not.toContain('input.query');
     expect(message.split('\n')).toHaveLength(1);
+  });
+
+  specTest(
+    'formats a generated file larger than the configured files.maxSize instead of writing it empty',
+    {
+      feature: 'typescript/service-clients',
+      requirement: 'canonical-generated-sources',
+      check: 'a-generated-file-past-biomes-max-size-is-never-written-empty',
+    },
+    () => {
+      const root = setupFakeBiomeProject({ files: { maxSize: 64 } });
+      const content = `export const payload = '${'x'.repeat(256)}';\n`;
+
+      expect(canonicalizeGeneratedFiles(root, join(root, 'clients/ts'), [{ path: 'src/client.ts', content }])).toEqual([
+        { path: 'src/client.ts', content },
+      ]);
+    },
+  );
+
+  for (const phase of ['format', 'lint'] as const) {
+    test(`refuses an empty Biome ${phase} answer for a non-empty file`, () => {
+      const root = setupFakeBiomeProject({ emptyPhase: phase });
+      const content = 'export const value = 1;\n';
+
+      expect(() =>
+        canonicalizeGeneratedFiles(root, join(root, 'clients/ts'), [{ path: 'src/client.ts', content }]),
+      ).toThrow(
+        new RegExp(
+          `^clientgen_format_failed: Biome ${phase} answered an empty file for src/client\\.ts \\(${content.length} bytes, files\\.maxSize ${content.length + 1}\\)$`,
+        ),
+      );
+    });
+  }
+
+  test('keeps an empty generated file empty', () => {
+    const root = setupFakeBiomeProject({});
+
+    expect(canonicalizeGeneratedFiles(root, join(root, 'clients/ts'), [{ path: 'src/index.ts', content: '' }])).toEqual(
+      [{ path: 'src/index.ts', content: '' }],
+    );
+  });
+
+  test('the installed Biome accepts the files.maxSize the emitter passes over a smaller configured one', () => {
+    const root = setupProject({
+      'package.json': JSON.stringify({ private: true }),
+      'biome.json': JSON.stringify({
+        root: true,
+        vcs: { enabled: false },
+        files: { maxSize: 64 },
+        formatter: { enabled: true },
+        linter: { enabled: true, rules: { recommended: false } },
+        javascript: { formatter: { quoteStyle: 'single' } },
+      }),
+    });
+    const lines = Array.from({ length: 8 }, (_, index) => `export const value${index} = "${index}"`);
+    const content = `${lines.join('\n')}\n`;
+    const formatted = `${lines.map((line) => `${line.replaceAll('"', "'")};`).join('\n')}\n`;
+
+    expect(canonicalizeGeneratedFiles(root, join(root, 'clients/ts'), [{ path: 'src/client.ts', content }])).toEqual([
+      { path: 'src/client.ts', content: formatted },
+    ]);
   });
 
   test('uses the installed Biome with an empty PATH and input larger than a pipe buffer', () => {

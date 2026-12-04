@@ -120,7 +120,11 @@ uses a generated client installs no formatter: the workspace provides the Biome
 its lint runs, as a devDependency the TypeScript extension adds for projects
 that lint with Biome. Package lookup only considers installed files. Missing
 configuration or a formatter failure stops generation before any generated
-client file is replaced. Diagnostics identify the failed phase without
+client file is replaced. Biome skips a file larger than its `files.maxSize`, so
+the emitter passes a maximum sized to each file: a large client is formatted, and
+the workspace keeps its own `files.maxSize`. An empty Biome answer for a
+file with content stops generation with the file, its size and `files.maxSize`.
+Diagnostics identify the failed phase without
 including generated source or formatter output. The normal `putnami lint` gate
 remains responsible for reporting lint-rule violations; Biome's stdin writer
 applies fixes without reporting every violation.

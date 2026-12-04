@@ -87,7 +87,8 @@
             "kind": "acceptance",
             "checks": [
               "the-emitted-sources-are-the-canonical-biome-output",
-              "the-format-projects-biome-package-wins-over-the-emitters-fallback"
+              "the-format-projects-biome-package-wins-over-the-emitters-fallback",
+              "a-generated-file-past-biomes-max-size-is-never-written-empty"
             ]
           }
         },

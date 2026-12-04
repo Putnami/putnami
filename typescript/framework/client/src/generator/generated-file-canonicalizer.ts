@@ -215,9 +215,18 @@ function runBiome(
 ): string {
   const sourceBytes = Buffer.byteLength(source);
   const [command, ...launcher] = biome as [string, ...string[]];
+  // Biome's files.maxSize for this call is one byte over the file, so Biome skips no generated file for its size.
+  const maxSize = sourceBytes + 1;
   const result = spawnSync(
     command,
-    [...launcher, phase, ...writeArgs, `--config-path=${configPath}`, `--stdin-file-path=${stdinPath}`],
+    [
+      ...launcher,
+      phase,
+      ...writeArgs,
+      `--files-max-size=${maxSize}`,
+      `--config-path=${configPath}`,
+      `--stdin-file-path=${stdinPath}`,
+    ],
     {
       cwd: configRoot,
       encoding: 'utf8',
@@ -235,6 +244,13 @@ function runBiome(
     throw new GeneratedFileCanonicalizationError(
       'clientgen_format_failed',
       `Biome ${phase} failed for ${relativePath} (exit ${exit}): ${biomeDiagnostic(result)}`,
+    );
+  }
+  // An empty answer for a file with content is a failure, never a file.
+  if (result.stdout.length === 0 && source.trim().length > 0) {
+    throw new GeneratedFileCanonicalizationError(
+      'clientgen_format_failed',
+      `Biome ${phase} answered an empty file for ${relativePath} (${sourceBytes} bytes, files.maxSize ${maxSize})`,
     );
   }
   return result.stdout;

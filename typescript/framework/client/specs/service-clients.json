@@ -71,7 +71,7 @@
     },
     {
       "id": "canonical-generated-sources",
-      "text": "Generated TypeScript sources are formatted and lint-fixed with the client project's resolved Biome package and configuration before any byte is written, so generation, workspace lint and a fresh render produce the same bytes. Biome resolves from the client project and the directories above it, which reach the workspace's installed Biome, then from where @putnami/client is installed: the client project's own Biome package wins, and @putnami/client declares no Biome dependency of its own."
+      "text": "Generated TypeScript sources are formatted and lint-fixed with the client project's resolved Biome package and configuration before any byte is written, so generation, workspace lint and a fresh render produce the same bytes. Biome resolves from the client project upward, then from where @putnami/client is installed, which declares no Biome dependency. Biome skips no generated file for its size, and an empty answer for a non-empty file fails with its path, size and files.maxSize."
     },
     {
       "id": "declared-error-safety",
