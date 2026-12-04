@@ -146,7 +146,8 @@ export class OtlpLogSink implements LogSink {
     );
     const result = await postOtlp(this.options.endpoint, PATH_LOGS, body, {
       bearer: credential.bearer,
-      headers: this.options.headers,
+      headers: { ...this.options.headers, ...credential.headers },
+      followRedirects: !credential.headers,
     });
     this.access.observe(result);
   }

@@ -199,6 +199,14 @@
         "trace.decisions and log.records keep counting the roots and records a directive drops.",
         "A 429 response with a Retry-After delays the next push of its own signal only."
       ]
+    },
+    {
+      "id": "per-push-headers",
+      "text": [
+        "Each push of metrics, spans or log records asks the header source registered with @putnami/runtime for headers to add for the collector endpoint; a header it answers never replaces Content-Type or Authorization.",
+        "A header source that fails or answers nothing adds no header and drops no batch.",
+        "A push that carries a header from the source follows no redirect."
+      ]
     }
   ]
 }

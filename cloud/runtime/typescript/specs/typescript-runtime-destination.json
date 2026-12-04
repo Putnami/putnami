@@ -6,7 +6,8 @@
     "A TypeScript workload that sets CONFIG_SERVER_URL boots on config and secrets resolved by Putnami Cloud, and a required source stops startup instead of running on partial config",
     "A TypeScript workload publishes events through the managed Event Server with a short-lived token bound to the server audience, and no error message carries a token or provider text",
     "A TypeScript workload on Google Cloud authenticates every telemetry push to its workspace collector with a short-lived Google ID token for that collector, with no secret to configure",
-    "A running TypeScript workload sees a changed Cloud config or secret value without a restart once the operator sets a refresh period, at one request per source and period"
+    "A running TypeScript workload sees a changed Cloud config or secret value without a restart once the operator sets a refresh period, at one request per source and period",
+    "A TypeScript workload on Putnami Cloud that carries a boot reference holds the short-lived workload token Config issues, refreshes it before it expires, and presents it to Config and the platform collector, falling back to its Google ID token while Config issues none"
   ],
   "nonGoals": [
     "Serving config, secrets or events: the Cloud server owns the endpoints this package calls",
@@ -117,6 +118,52 @@
         "A failed metadata fetch yields no token.",
         "A configured token source wins over a static token.",
         "With no token, the request carries no Authorization header."
+      ]
+    },
+    {
+      "id": "workload-token-request",
+      "text": [
+        "When PUTNAMI_CONFIG_BOOT_BINDING holds a boot reference and CONFIG_SERVER_URL names Config, the first config or secrets load, or the first telemetry push when no remote source loads, asks POST /internal/config/prepared-configuration/workload-token on the Config origin once, with the reference and the Google ID token the sources send, and keeps the token it answers in memory only. The package has no prepared boot source, so this route stands in for the boot answer."
+      ]
+    },
+    {
+      "id": "workload-token-refresh",
+      "text": [
+        "A Config that issues no token, an unreachable Config or any refusal leaves the workload on the Google ID token: the token never fails a boot or a load. The token is asked again later with backoff.",
+        "Before the held token expires it is refreshed through the same route; a failed refresh logs its cause, never the token, keeps the held token until it expires and tries again with backoff; an expired token is no longer presented."
+      ]
+    },
+    {
+      "id": "workload-token-lifecycle",
+      "text": [
+        "An expiry later than one hour is held as one hour, only a compact JWS is held, and a stopped holder schedules no refresh. A throwing token source or logger never reaches the caller.",
+        "Only the first failure of a streak warns. While no token was ever held, a 503 (issuance off) logs at info and is asked again at the longest interval, and a 404 (no route) logs at info and is not asked again."
+      ]
+    },
+    {
+      "id": "workload-token-presentation",
+      "text": [
+        "While a token is held, the config and secrets resolve requests to Config and every telemetry push to the collector Putnami configures carry it in the X-Putnami-Workload-Token header beside the Google ID token in Authorization, which those services check today."
+      ]
+    },
+    {
+      "id": "workload-token-refusal",
+      "text": [
+        "A config or secrets resolve that carried the token and got 401, 403 or 5xx is sent again at once without it, keeping the Google ID token. That source presents no token while the refused token is the held one, and logs the first refusal of a token without its value: a 401 or 403 warns, a 5xx logs at info."
+      ]
+    },
+    {
+      "id": "workload-token-confinement",
+      "text": [
+        "The token goes only to Putnami platform endpoints: the Config origin of CONFIG_SERVER_URL, and the collector only when the push endpoint has the origin of PUTNAMI_TELEMETRY_COLLECTOR_URL, which Runtime stamps beside OTEL_EXPORTER_OTLP_ENDPOINT, over HTTPS, or HTTP to loopback. A collector endpoint a user set, without that variable or with another origin, never receives it.",
+        "The token is never logged and never put in an error.",
+        "No redirect and no retry through the audience fallback carries it."
+      ]
+    },
+    {
+      "id": "workload-token-origins",
+      "text": [
+        "A platform origin is the scheme and host in lower case with the scheme's default port dropped; a URL with user information or a host outside ASCII has none. Plain HTTP qualifies only to localhost, 127.0.0.0/8 or ::1. The Go runtime applies the same table."
       ]
     }
   ]

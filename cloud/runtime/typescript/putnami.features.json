@@ -196,6 +196,92 @@
               "the-metadata-request-carries-the-audience-and-a-timeout"
             ]
           }
+        },
+        {
+          "id": "workload-token-request",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-token-route-is-asked-once-with-the-reference-and-google-token",
+              "no-token-is-asked-without-a-boot-reference"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-refresh",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-config-without-issuer-keeps-the-google-token",
+              "the-token-refreshes-before-expiry",
+              "a-failed-refresh-logs-its-cause-and-keeps-the-token-until-expiry",
+              "an-expired-token-is-not-presented"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-lifecycle",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-lifetime-beyond-one-hour-is-capped",
+              "a-stopped-holder-schedules-no-refresh",
+              "only-the-first-failure-of-a-streak-warns",
+              "a-throwing-token-source-never-throws",
+              "issuance-off-is-polled-quietly",
+              "only-a-compact-jws-is-held"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-presentation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "config-and-secrets-requests-carry-the-workload-token",
+              "collector-pushes-carry-the-workload-token-beside-the-google-token"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-refusal",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-refused-token-is-dropped-until-the-next-token"]
+          }
+        },
+        {
+          "id": "workload-token-confinement",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-foreign-collector-endpoint-never-receives-the-token",
+              "no-log-carries-the-token",
+              "no-error-carries-the-token",
+              "a-redirect-or-audience-fallback-never-carries-the-token"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-origins",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["platform-origins-follow-the-shared-table"]
+          }
         }
       ]
     }

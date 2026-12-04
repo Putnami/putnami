@@ -10,7 +10,7 @@
           "path": "cloud/runtime/typescript/src/runtime/sync-fetch.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "ad15f9b0df7d91229a76c0e3527744c3fe8a09815fe5af0bd8c01421617d51ae"
+          "fingerprint": "b6e9ae607837533fa3ab7cd047f51d89c0e4211f02530004eb367a430af1b110"
         }
       ],
       "owner": "@putnami/cloud",

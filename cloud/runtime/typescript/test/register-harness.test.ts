@@ -128,7 +128,7 @@ describe('register() activation contract', () => {
         registerSourceDiscoverer: () => {},
         registerConfigLoaderResetHook: (reset) => resetHooks.push(reset),
       });
-      expect(resetHooks).toHaveLength(4); // config cache, secrets cache, token cache, telemetry token cache
+      expect(resetHooks).toHaveLength(5); // config cache, secrets cache, token cache, telemetry token cache, workload token
       for (const reset of resetHooks) {
         reset(); // each hook is callable without throwing
       }

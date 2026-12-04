@@ -2,6 +2,13 @@ import type { ConfigSource } from '@putnami/runtime';
 import { getEnv } from '@putnami/runtime';
 import { useLogger } from '@putnami/runtime';
 import { discoverTokenSource, resolveBearerAsync, type TokenSource } from './token-source';
+import {
+  discoverWorkloadTokens,
+  fetchPresentingAsync,
+  fetchPresentingSync,
+  WORKLOAD_TOKEN_HEADER,
+  type WorkloadTokens,
+} from './workload-token';
 import { asyncFetch, syncFetch, type SyncFetchRequest, type SyncFetchResponse } from './sync-fetch';
 import { loadConfigSnapshot } from './remote-snapshot';
 import {
@@ -55,6 +62,11 @@ interface RemoteConfigSourceOptions {
    * Takes precedence over `token` when set.
    */
   tokenSource?: TokenSource;
+  /**
+   * The workload token holder whose token each request presents in
+   * `X-Putnami-Workload-Token`, beside the bearer, while one is held.
+   */
+  workloadTokens?: WorkloadTokens;
   timeout?: number;
   retryBudget?: number;
   required?: boolean;
@@ -188,13 +200,14 @@ export class RemoteConfigSource implements ConfigSource {
   /** Resolves config from the config server in one attempt, with no retry and no snapshot fallback. */
   private async refreshOnce(): Promise<RemoteRefreshResult<Record<string, unknown> | undefined>> {
     const bearer = await resolveBearerAsync(this.options.tokenSource, this.options.token);
+    const workloadToken = await this.options.workloadTokens?.present('config-server');
     const request: SyncFetchRequest = this.buildRequest(
-      this.buildHeaders(bearer),
+      this.buildHeaders(bearer, workloadToken),
       this.options.timeout ?? DEFAULT_CONFIG_SERVER_TIMEOUT_MS,
     );
     try {
       let effectiveRequest = request;
-      let fetched = await asyncFetch(effectiveRequest);
+      let fetched = await fetchPresentingAsync(this.options.workloadTokens, 'config-server', effectiveRequest);
       if (fetched.status === 404) {
         const fallbackRequest = audienceFallbackRequest(effectiveRequest, this.options.audienceFallback);
         if (fallbackRequest) {
@@ -228,7 +241,10 @@ export class RemoteConfigSource implements ConfigSource {
       }
 
       const request = this.buildRequest(
-        this.buildHeaders(this.options.tokenSource?.token() ?? this.options.token),
+        this.buildHeaders(
+          this.options.tokenSource?.token() ?? this.options.token,
+          this.options.workloadTokens?.presentSync('config-server'),
+        ),
         timeoutMs,
       );
       const cacheKey = remoteRequestCacheKey(request);
@@ -270,7 +286,7 @@ export class RemoteConfigSource implements ConfigSource {
   ): { config: Record<string, unknown> } | { failure: RemoteAttemptFailure } {
     try {
       let effectiveRequest = request;
-      let fetched = syncFetch(effectiveRequest);
+      let fetched = fetchPresentingSync(this.options.workloadTokens, 'config-server', effectiveRequest);
       if (fetched.status === 404) {
         const fallbackRequest = audienceFallbackRequest(effectiveRequest, this.options.audienceFallback);
         if (fallbackRequest) {
@@ -418,10 +434,13 @@ export class RemoteConfigSource implements ConfigSource {
     }
   }
 
-  private buildHeaders(bearer: string | undefined): Record<string, string> {
+  private buildHeaders(bearer: string | undefined, workloadToken?: string): Record<string, string> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (bearer) {
       headers['Authorization'] = `Bearer ${bearer}`;
+    }
+    if (workloadToken) {
+      headers[WORKLOAD_TOKEN_HEADER] = workloadToken;
     }
     return headers;
   }
@@ -434,7 +453,14 @@ export class RemoteConfigSource implements ConfigSource {
       const url = this.options.version
         ? withVersionQuery(this.options.url, this.options.version, this.options.pinned ?? false)
         : this.options.url;
-      return { url, method: 'GET' as const, headers, timeoutMs, throwOnHttpError: false };
+      return {
+        url,
+        method: 'GET' as const,
+        headers,
+        timeoutMs,
+        throwOnHttpError: false,
+        followRedirects: !(WORKLOAD_TOKEN_HEADER in headers),
+      };
     }
 
     const pinned = Boolean(this.options.pinned && this.options.version);
@@ -453,6 +479,7 @@ export class RemoteConfigSource implements ConfigSource {
       body,
       timeoutMs,
       throwOnHttpError: false,
+      followRedirects: !(WORKLOAD_TOKEN_HEADER in headers),
     };
   }
 
@@ -547,6 +574,7 @@ export function discoverRemoteSource(): RemoteConfigSource | undefined {
     environment: getEnv(),
     schemaHash: process.env['SCHEMA_HASH'],
     tokenSource: discoverTokenSource(configuredURL),
+    workloadTokens: discoverWorkloadTokens(),
     timeout: configServerTimeoutFromEnv(),
     retryBudget: configServerRetryBudgetFromEnv(),
     required: remoteConfigRequired(),
@@ -588,7 +616,9 @@ function audienceFallbackRequest(
     }
     current.protocol = fallback.protocol;
     current.host = fallback.host;
-    return { ...request, url: current.toString() };
+    // The workload token goes only to the origin of CONFIG_SERVER_URL.
+    const { [WORKLOAD_TOKEN_HEADER]: _workloadToken, ...headers } = request.headers ?? {};
+    return { ...request, url: current.toString(), headers, followRedirects: true };
   } catch {
     // Treat an invalid configured audience as unavailable. The primary request
     // still produces its normal terminal 404 diagnostic.
@@ -641,7 +671,11 @@ export function configServerURLIsResolveEndpoint(value: string): boolean {
 }
 
 function remoteRequestCacheKey(request: SyncFetchRequest): string {
-  const headers = Object.entries(request.headers || {}).sort(([a], [b]) => a.localeCompare(b));
+  // The workload token rotates within the life of a resolved tree; it does
+  // not select the answer, so it stays out of the key.
+  const headers = Object.entries(request.headers || {})
+    .filter(([name]) => name !== WORKLOAD_TOKEN_HEADER)
+    .sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify({
     url: request.url,
     method: request.method,

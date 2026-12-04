@@ -46,7 +46,7 @@ await app.start();
 
 ## Credentials
 
-Before each push, the plugin asks the telemetry token source registered with `registerTelemetryTokenSource` from `@putnami/runtime` for a bearer, so an expiring token is renewed without a restart. `register()` from `@putnami/cloud/runtime` registers a source that returns a Google ID token for the collector on Google Cloud. A static `bearer` wins over the source. When the source fails, the batch is dropped. The first collector refusal (`401` or `403`) and the first credential failure each log one warning.
+Before each push, the plugin asks the telemetry token source registered with `registerTelemetryTokenSource` from `@putnami/runtime` for a bearer, so an expiring token is renewed without a restart. `register()` from `@putnami/cloud/runtime` registers a source that returns a Google ID token for the collector on Google Cloud. A static `bearer` wins over the source. When the source fails, the batch is dropped. The first collector refusal (`401` or `403`) and the first credential failure each log one warning. Each push also adds the headers the source registered with `registerTelemetryHeaderSource` answers, such as the workload token `register()` from `@putnami/cloud/runtime` presents; a failing header source adds none and drops nothing.
 
 ## How It Works
 

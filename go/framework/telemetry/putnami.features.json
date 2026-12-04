@@ -320,6 +320,22 @@
               "a-retry-after-delays-only-its-signal"
             ]
           }
+        },
+        {
+          "id": "per-push-headers",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "header-source-headers-reach-every-signal",
+              "header-source-never-replaces-content-type-or-authorization",
+              "environment-header-source-is-built-for-the-endpoint",
+              "a-push-with-source-headers-follows-no-redirect"
+            ]
+          }
         }
       ]
     }

@@ -1,8 +1,19 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test';
-import { registerTelemetryTokenSource, resetDefaultLogger, setRootLogger } from '@putnami/runtime';
+import {
+  type LogEntry,
+  registerTelemetryHeaderSource,
+  registerTelemetryTokenSource,
+  resetDefaultLogger,
+  setRootLogger,
+} from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import { MemoryLogger, MemorySink, resetTelemetryTokenSourceForTest } from '@putnami/runtime/testing';
+import {
+  MemoryLogger,
+  MemorySink,
+  resetTelemetryHeaderSourceForTest,
+  resetTelemetryTokenSourceForTest,
+} from '@putnami/runtime/testing';
 import type { Application } from '../../src/application';
 import { application, module } from '../../src/application';
 import { HttpPlugin, http } from '../../src/http/http.plugin';
@@ -28,6 +39,8 @@ const OTEL_KEYS = [
 interface ReceivedPush {
   path: string;
   authorization: string | null;
+  workload: string | null;
+  contentType: string | null;
   body: Record<string, unknown>;
 }
 
@@ -40,6 +53,8 @@ function fakeCollector(status = 200) {
       pushes.push({
         path: new URL(req.url).pathname,
         authorization: req.headers.get('authorization'),
+        workload: req.headers.get('x-workload-token'),
+        contentType: req.headers.get('content-type'),
         body: (await req.json()) as Record<string, unknown>,
       });
       return new Response(null, { status });
@@ -97,6 +112,7 @@ describe('telemetry from the environment', () => {
       else process.env[key] = saved[key];
     }
     resetTelemetryTokenSourceForTest();
+    resetTelemetryHeaderSourceForTest();
     resetDefaultLogger();
     stderr.mockRestore();
   });
@@ -476,6 +492,95 @@ describe('telemetry from the environment', () => {
 
       expect(new Set(collector.pushes.slice(0, 2).map((push) => push.authorization))).toEqual(new Set([null]));
       expect(new Set(collector.pushes.slice(2).map((push) => push.authorization))).toEqual(new Set(['Bearer static']));
+    },
+  );
+
+  specTest(
+    'each push of every signal adds the headers the registered header source answers, beside its bearer',
+    { feature: FEATURE, requirement: 'per-push-headers', check: 'registered-headers-reach-every-push' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      registerTelemetryTokenSource(async () => 'google-token');
+      const asked: string[] = [];
+      registerTelemetryHeaderSource(async (endpoint) => {
+        asked.push(endpoint);
+        return { 'X-Workload-Token': 'workload-token', authorization: 'Bearer stolen', 'Content-Type': 'text/plain' };
+      });
+
+      await serveOneRequest();
+
+      expect(new Set(asked)).toEqual(new Set([collector.url]));
+      expect(collector.pushes.map((push) => [push.path, push.authorization, push.workload])).toEqual([
+        ['/v1/metrics', 'Bearer google-token', 'workload-token'],
+        ['/v1/traces', 'Bearer google-token', 'workload-token'],
+        ['/v1/logs', 'Bearer google-token', 'workload-token'],
+      ]);
+      expect(new Set(collector.pushes.map((push) => push.contentType))).toEqual(new Set(['application/json']));
+    },
+  );
+
+  specTest(
+    'the log sink adds the registered headers to its pushes',
+    { feature: FEATURE, requirement: 'per-push-headers', check: 'the-log-sink-sends-registered-headers' },
+    async () => {
+      collector = fakeCollector();
+      registerTelemetryHeaderSource(async () => ({ 'X-Workload-Token': 'workload-token' }));
+      const sink = new OtlpLogSink({ endpoint: collector.url, serviceName: 'svc' });
+      const record: LogEntry = { level: 'info', message: 'hello', timestamp: new Date().toISOString() };
+      sink.write(record);
+      await sink.close();
+
+      expect(collector.pushes.map((push) => [push.path, push.workload])).toEqual([['/v1/logs', 'workload-token']]);
+    },
+  );
+
+  specTest(
+    'a push that carries a header from the source follows no redirect',
+    { feature: FEATURE, requirement: 'per-push-headers', check: 'a-push-with-source-headers-follows-no-redirect' },
+    async () => {
+      collector = fakeCollector();
+      const target = collector;
+      const redirector = Bun.serve({
+        port: 0,
+        fetch: (req) => Response.redirect(`${target.url}${new URL(req.url).pathname}`, 307),
+      });
+      try {
+        registerTelemetryHeaderSource(async () => ({ 'X-Workload-Token': 'workload-token' }));
+        const sink = new OtlpLogSink({ endpoint: `http://localhost:${redirector.port}`, serviceName: 'svc' });
+        const record: LogEntry = { level: 'info', message: 'hello', timestamp: new Date().toISOString() };
+        sink.write(record);
+        await sink.close();
+        expect(target.pushes).toHaveLength(0);
+
+        resetTelemetryHeaderSourceForTest();
+        const plain = new OtlpLogSink({ endpoint: `http://localhost:${redirector.port}`, serviceName: 'svc' });
+        plain.write(record);
+        await plain.close();
+        expect(target.pushes.map((push) => push.path)).toEqual(['/v1/logs']);
+      } finally {
+        redirector.stop(true);
+      }
+    },
+  );
+
+  specTest(
+    'a failing header source adds no header and drops no batch',
+    { feature: FEATURE, requirement: 'per-push-headers', check: 'a-failing-header-source-drops-no-batch' },
+    async () => {
+      collector = fakeCollector();
+      process.env['OTEL_EXPORTER_OTLP_ENDPOINT'] = collector.url;
+      registerTelemetryHeaderSource(async () => {
+        throw new Error('token route unreachable');
+      });
+
+      await serveOneRequest();
+
+      expect(collector.pushes.map((push) => [push.path, push.workload])).toEqual([
+        ['/v1/metrics', null],
+        ['/v1/traces', null],
+        ['/v1/logs', null],
+      ]);
     },
   );
 

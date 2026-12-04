@@ -341,7 +341,14 @@ export class TelemetryPlugin implements Plugin {
     if (!credential.ok) return;
 
     const endpoint = target.access.endpoint;
-    const opts = { app: target.app, bearer: credential.bearer, resourceAttributes: target.resourceAttributes };
+    const opts = {
+      app: target.app,
+      bearer: credential.bearer,
+      headers: credential.headers,
+      // Headers a header source adds reach no endpoint a redirect names.
+      followRedirects: !credential.headers,
+      resourceAttributes: target.resourceAttributes,
+    };
     if (buckets.length > 0) target.access.observe(await sendMetrics(endpoint, buckets, { ...opts, descriptions }));
     if (spans.length > 0) target.access.observe(await sendTraces(endpoint, spans, opts));
   }

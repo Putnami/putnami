@@ -53,6 +53,13 @@ type OTLPConfig struct {
 	// like any other collector failure.
 	BearerTokenSource func(ctx context.Context) (string, error)
 
+	// HeaderSource, when set, is asked before each push for headers to add to
+	// it, after Headers: a credential that refreshes beside the bearer, such
+	// as a platform's workload token. It never replaces Content-Type or
+	// Authorization; a nil or empty answer adds nothing. A push that carries
+	// one of its headers follows no redirect.
+	HeaderSource func(ctx context.Context) map[string]string
+
 	// HTTPClient, when set, is used verbatim for collector requests. This lets
 	// callers provide a transport that attaches refreshing credentials. The
 	// caller owns the injected client's timeout; Timeout below is ignored.
@@ -94,6 +101,7 @@ type otlpClient struct {
 	headers      map[string]string
 	bearer       string
 	bearerSource func(ctx context.Context) (string, error)
+	headerSource func(ctx context.Context) map[string]string
 	http         *http.Client
 
 	// directives receives the export directive of each response.
@@ -113,11 +121,19 @@ func newOTLPClient(cfg OTLPConfig) *otlpClient {
 		headers:      cfg.Headers,
 		bearer:       cfg.BearerToken,
 		bearerSource: cfg.BearerTokenSource,
+		headerSource: cfg.HeaderSource,
 		http:         httpClient,
 		directives:   processDirectives,
 		delays:       processDelays,
 		now:          time.Now,
 	}
+}
+
+// reservedPushHeader reports whether a HeaderSource may not set name: the
+// content type and the credential belong to the client.
+func reservedPushHeader(name string) bool {
+	canonical := http.CanonicalHeaderKey(strings.TrimSpace(name))
+	return canonical == "" || canonical == "Content-Type" || canonical == "Authorization"
 }
 
 // delayed reports whether the collector asked the signal of path to wait, so
@@ -140,6 +156,24 @@ func (c *otlpClient) post(ctx context.Context, path string, body []byte) error {
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
+	client := c.http
+	if c.headerSource != nil {
+		added := false
+		for k, v := range c.headerSource(ctx) {
+			if reservedPushHeader(k) || v == "" {
+				continue
+			}
+			req.Header.Set(k, v)
+			added = true
+		}
+		if added {
+			// A push that carries headers from the source follows no
+			// redirect, so they reach no other endpoint.
+			noRedirect := *c.http
+			noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+			client = &noRedirect
+		}
+	}
 	if c.bearerSource != nil {
 		token, err := c.bearerSource(ctx)
 		if err != nil {
@@ -149,7 +183,7 @@ func (c *otlpClient) post(ctx context.Context, path string, body []byte) error {
 	} else if c.bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+c.bearer)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}

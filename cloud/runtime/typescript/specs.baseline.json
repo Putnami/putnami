@@ -13,6 +13,13 @@
     "cloud/typescript-runtime-destination#secrets-source-resolves-remote-secrets",
     "cloud/typescript-runtime-destination#snapshot-fallback-boots-a-required-source",
     "cloud/typescript-runtime-destination#synchronous-fetch-serves-boot",
-    "cloud/typescript-runtime-destination#token-sources-supply-the-bearer"
+    "cloud/typescript-runtime-destination#token-sources-supply-the-bearer",
+    "cloud/typescript-runtime-destination#workload-token-confinement",
+    "cloud/typescript-runtime-destination#workload-token-lifecycle",
+    "cloud/typescript-runtime-destination#workload-token-origins",
+    "cloud/typescript-runtime-destination#workload-token-presentation",
+    "cloud/typescript-runtime-destination#workload-token-refresh",
+    "cloud/typescript-runtime-destination#workload-token-refusal",
+    "cloud/typescript-runtime-destination#workload-token-request"
   ]
 }

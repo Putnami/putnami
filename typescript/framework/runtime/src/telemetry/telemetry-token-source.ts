@@ -35,3 +35,31 @@ export function getTelemetryTokenSource(): TelemetryTokenSource | undefined {
 export function resetTelemetryTokenSourceForTest(): void {
   registeredSource = undefined;
 }
+
+/**
+ * Returns headers a push to the collector at `endpoint` adds beside its
+ * bearer, such as a platform's workload token, or `undefined` to add none. A
+ * header named `Content-Type` or `Authorization` is ignored; a rejection adds
+ * no header and drops no batch.
+ */
+export type TelemetryHeaderSource = (endpoint: string) => Promise<Record<string, string> | undefined>;
+
+let registeredHeaderSource: TelemetryHeaderSource | undefined;
+
+/**
+ * Registers the process-wide telemetry header source. The last registration
+ * wins, so registering the same source twice is harmless.
+ */
+export function registerTelemetryHeaderSource(source: TelemetryHeaderSource): void {
+  registeredHeaderSource = source;
+}
+
+/** The registered telemetry header source, or `undefined` when none is. */
+export function getTelemetryHeaderSource(): TelemetryHeaderSource | undefined {
+  return registeredHeaderSource;
+}
+
+/** Removes the registered telemetry header source. Reached through `@putnami/runtime/testing`. */
+export function resetTelemetryHeaderSourceForTest(): void {
+  registeredHeaderSource = undefined;
+}

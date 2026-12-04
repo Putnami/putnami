@@ -14,16 +14,18 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 const (
 	// PreparedBootBindingEnv carries the opaque prepared-configuration lookup
 	// the platform stamps on the workload.
-	PreparedBootBindingEnv = "PUTNAMI_CONFIG_BOOT_BINDING"
-	preparedBootPath       = "/internal/config/prepared-configuration/boot"
-	preparedBootPrefix     = "pcb_"
-	maxPreparedBootBody    = 4 << 20
+	PreparedBootBindingEnv      = "PUTNAMI_CONFIG_BOOT_BINDING"
+	preparedConfigurationPrefix = "/internal/config/prepared-configuration"
+	preparedBootPath            = preparedConfigurationPrefix + "/boot"
+	preparedBootPrefix          = "pcb_"
+	maxPreparedBootBody         = 4 << 20
 )
 
 // PreparedBootSourceConfig configures one fixed Config-origin boot consumer.
@@ -42,6 +44,11 @@ type PreparedBootSourceConfig struct {
 	// whose tree later loads return; a failed fetch keeps the held tree. Zero
 	// keeps the first load for the life of the process.
 	RefreshPeriod time.Duration
+	// WorkloadTokens, when set, makes the boot ask Config for the Putnami
+	// workload token, holds the token each boot answers, and refreshes it
+	// before it expires. Nil asks for none. Discovery sets the process-wide
+	// DefaultWorkloadTokens.
+	WorkloadTokens *WorkloadTokens
 }
 
 // PreparedBootSource fetches the complete current prepared tree during startup,
@@ -53,6 +60,10 @@ type PreparedBootSource struct {
 	origin string
 	client *http.Client
 	loaded remoteLoad
+	// tokenRefused is set once Config answered 400 to a request that asked
+	// for the workload token: a Config that predates the token decodes the
+	// request strictly. The source then boots without asking.
+	tokenRefused atomic.Bool
 }
 
 // NewPreparedBootSource fixes the request to ServerURL's origin and the one
@@ -97,11 +108,14 @@ func (s *PreparedBootSource) LoadContext(ctx context.Context) (map[string]any, e
 }
 
 func (s *PreparedBootSource) fetch(ctx context.Context) (map[string]any, error) {
-	body, err := s.requestBody()
-	if err != nil {
+	if _, err := s.requestBody(false); err != nil {
 		return nil, err
 	}
 
+	// withoutToken is set once an attempt that asked for the workload token
+	// failed for an outage: the next attempts of this fetch do not ask, so a
+	// Config that cannot sign still boots the workload.
+	withoutToken := false
 	retryBudget := remoteRetryBudget(true, s.config.RetryBudget)
 	var deadline time.Time
 	if retryBudget > 0 {
@@ -119,9 +133,24 @@ func (s *PreparedBootSource) fetch(ctx context.Context) (map[string]any, error) 
 				timeout = remaining
 			}
 		}
-		tree, failure := s.fetchOnce(ctx, body, timeout)
+		ask := s.asksWorkloadToken() && !withoutToken
+		tree, failure := s.fetchOnce(ctx, ask, timeout)
 		if failure == nil {
+			if withoutToken {
+				s.recoverWorkloadToken()
+			}
 			return tree, nil
+		}
+		if ask && failure.retryable && ctx.Err() == nil {
+			// The attempt without the member runs at once, outside the retry
+			// budget: a Config that cannot sign boots the workload even with
+			// retries off.
+			withoutToken = true
+			tree, failure = s.fetchOnce(ctx, false, s.config.Timeout)
+			if failure == nil {
+				s.recoverWorkloadToken()
+				return tree, nil
+			}
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, remoteLoadCanceled(s.Name(), err)
@@ -145,30 +174,49 @@ func (s *PreparedBootSource) fetch(ctx context.Context) (map[string]any, error) 
 
 // refreshOnce fetches the prepared configuration in one attempt, with no
 // retry.
+// A refresh that asked for the workload token and failed for an outage is sent
+// once more without the member.
 func (s *PreparedBootSource) refreshOnce(ctx context.Context) (map[string]any, *remoteAttemptFailure) {
-	body, err := s.requestBody()
-	if err != nil {
-		return nil, terminalRemoteFailure(err.Error(), nil)
+	ask := s.asksWorkloadToken()
+	tree, failure := s.fetchOnce(ctx, ask, s.config.Timeout)
+	if failure != nil && ask && failure.retryable && ctx.Err() == nil {
+		tree, failure = s.fetchOnce(ctx, false, s.config.Timeout)
+		if failure == nil {
+			s.recoverWorkloadToken()
+		}
 	}
-	return s.fetchOnce(ctx, body, s.config.Timeout)
+	return tree, failure
 }
 
-func (s *PreparedBootSource) requestBody() ([]byte, error) {
+// recoverWorkloadToken asks the refresh route, with the holder's backoff, for
+// the token a boot that fell back without the member did not receive.
+func (s *PreparedBootSource) recoverWorkloadToken() {
+	if holder := s.config.WorkloadTokens; holder != nil && !s.tokenRefused.Load() {
+		holder.recover(s.refreshWorkloadToken, s.config.Timeout)
+	}
+}
+
+func (s *PreparedBootSource) requestBody(ask bool) ([]byte, error) {
 	if s == nil || s.client == nil || s.origin == "" || !serverURLIsSecure(s.origin) ||
 		!validPreparedBootAudience(s.config.Audience) || !validPreparedBootReference(s.config.Reference) ||
 		(s.config.TokenSource == nil && strings.TrimSpace(s.config.Token) == "") {
 		return nil, errors.New("prepared configuration boot is not fully configured")
 	}
 	body, err := json.Marshal(struct {
-		Reference string `json:"reference"`
-	}{Reference: s.config.Reference})
+		Reference     string `json:"reference"`
+		WorkloadToken bool   `json:"workloadToken,omitempty"`
+	}{Reference: s.config.Reference, WorkloadToken: ask})
 	if err != nil {
 		return nil, errors.New("encode prepared configuration boot request")
 	}
 	return body, nil
 }
 
-func (s *PreparedBootSource) fetchOnce(ctx context.Context, body []byte, timeout time.Duration) (map[string]any, *remoteAttemptFailure) {
+func (s *PreparedBootSource) fetchOnce(ctx context.Context, ask bool, timeout time.Duration) (map[string]any, *remoteAttemptFailure) {
+	body, err := s.requestBody(ask)
+	if err != nil {
+		return nil, terminalRemoteFailure(err.Error(), nil)
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	token, err := s.resolveToken(ctx)
@@ -187,6 +235,11 @@ func (s *PreparedBootSource) fetchOnce(ctx context.Context, body []byte, timeout
 		return nil, retryableRemoteFailure("prepared configuration boot endpoint unreachable", nil)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusBadRequest && ask {
+		s.tokenRefused.Store(true)
+		runtimeLog().Info("Config does not take the workload token request; the boot continues without it")
+		return s.fetchOnce(ctx, false, timeout)
+	}
 	if resp.StatusCode != http.StatusOK {
 		failure := terminalRemoteFailure("prepared configuration boot rejected", nil)
 		if retryableRemoteStatus(resp.StatusCode) {
@@ -204,10 +257,12 @@ func (s *PreparedBootSource) fetchOnce(ctx context.Context, body []byte, timeout
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	// A member the source does not know is ignored, so the service can add one
-	// (such as a workload token) without failing the boot of a running
-	// workload; the config member stays required.
+	// without failing the boot of a running workload; the config member stays
+	// required. The workload token is read apart, so a malformed one never
+	// fails the boot.
 	var response struct {
-		Config map[string]any `json:"config"`
+		Config        map[string]any  `json:"config"`
+		WorkloadToken json.RawMessage `json:"workloadToken"`
 	}
 	if err := decoder.Decode(&response); err != nil {
 		return nil, terminalRemoteFailure("decode prepared configuration boot response", nil)
@@ -223,7 +278,14 @@ func (s *PreparedBootSource) fetchOnce(ctx context.Context, body []byte, timeout
 	if !ok {
 		return nil, terminalRemoteFailure("decode prepared configuration boot object", nil)
 	}
+	s.acceptBootWorkloadToken(response.WorkloadToken)
 	return tree, nil
+}
+
+// asksWorkloadToken reports whether the boot request asks for the workload
+// token.
+func (s *PreparedBootSource) asksWorkloadToken() bool {
+	return s.config.WorkloadTokens != nil && !s.tokenRefused.Load()
 }
 
 func (s *PreparedBootSource) resolveToken(ctx context.Context) (string, error) {
@@ -265,7 +327,7 @@ func DiscoverPreparedBootSource() *PreparedBootSource {
 	return NewPreparedBootSource(PreparedBootSourceConfig{
 		ServerURL: serverURL, Audience: audience, Reference: reference,
 		TokenSource: tokenSource, Timeout: configServerTimeoutFromEnv(), RetryBudget: configServerRetryBudgetFromEnv(),
-		RefreshPeriod: configServerRefreshFromEnv(),
+		RefreshPeriod: configServerRefreshFromEnv(), WorkloadTokens: DefaultWorkloadTokens(),
 	})
 }
 

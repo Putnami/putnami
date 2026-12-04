@@ -9,6 +9,9 @@ application when the platform names a collector, and exports the default
 logger's records to that collector instead of stdout. The runtime's own records
 go through the default logger too. The prepared boot answer must carry its
 `config` object; a member the runtime does not know beside it is ignored.
+The discovered boot also asks Config for the Putnami workload token, holds it
+in memory and refreshes it, and the default telemetry presents it to the
+collector (see [Workload token](#workload-token)).
 
 | Package | Import path |
 |---|---|
@@ -57,7 +60,8 @@ When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, every `app.New` starts with the
 plugin from
 [`telemetry.FromEnvironment`](../../../go/framework/telemetry/README.md#default-telemetry-from-the-environment):
 each HTTP request is counted, timed and traced, and each push to the collector
-carries a GCP ID token whose audience is the collector URL. Without the
+carries a GCP ID token whose audience is the collector URL, and the workload
+token in `X-Putnami-Workload-Token` while one is held. Without the
 endpoint, or with `OTEL_SDK_DISABLED=true`, the application gets no telemetry
 plugin.
 
@@ -96,6 +100,7 @@ remote source: `config-server` and `secrets-server` stay off.
 | `CONFIG_SNAPSHOT_URI` | `config-server` | `gs://<bucket>/<object>` of the encrypted last-known-good config snapshot. |
 | `CONFIG_SNAPSHOT_KMS_KEY` | `config-server` | Cloud KMS key that decrypts the snapshot. |
 | `PUTNAMI_CONFIG_BOOT_BINDING` | `prepared-config-boot` | Opaque `pcb_` reference of the prepared configuration. |
+| `PUTNAMI_TELEMETRY_COLLECTOR_URL` | default telemetry | The collector Putnami configures. Only a push to its origin carries the workload token. |
 
 ## Contract
 
@@ -125,8 +130,8 @@ remote source: `config-server` and `secrets-server` stay off.
   never falls back: the workload is no longer entitled to that config.
 - **Prepared boot.** The boot source sends its request only to the origin of
   `CONFIG_SERVER_URL` over HTTPS (plain HTTP only to a loopback host), refuses
-  redirects, rejects a response over 4 MiB or with unknown fields, and never
-  falls back to a snapshot.
+  redirects, rejects a response over 4 MiB, ignores a member beside `config`
+  it does not know, and never falls back to a snapshot.
 - **Transport.** A non-HTTPS `CONFIG_SERVER_URL` to a host other than loopback
   logs a warning, because the token and the resolved values travel in clear.
 - **Identity.** `GcpMetadataTokenSource` caches the ID token until 5 minutes
@@ -135,3 +140,53 @@ remote source: `config-server` and `secrets-server` stay off.
   `config-server` and `secrets-server` send their requests without an
   `Authorization` header and the service decides. The prepared boot source
   never sends a request without a token: it fails.
+
+## Workload token
+
+The prepared boot source that discovery builds sets `workloadToken: true` in
+its request, and holds the `workloadToken` object (`token`, `expiresAt`) a
+boot answer carries in `DefaultWorkloadTokens()`, in memory only. Every boot
+refresh replaces it. A source built by hand asks only when its
+`PreparedBootSourceConfig.WorkloadTokens` is set.
+
+- **Boot fallback.** The token never fails a boot. Within one boot fetch, an
+  attempt that asked for the token and failed for an outage (`5xx`, timeout,
+  unreachable) is followed at once, outside the retry budget, by one without
+  the member, and the later attempts do not ask; a boot refresh does the same.
+  A Config that cannot sign still boots the workload, retries off included. A
+  boot that lands this way has the holder ask the refresh route with its
+  backoff, unless Config refused the member. A Config that predates the token decodes
+  the request strictly and answers `400`: the source then boots without the
+  member and asks no more. An answer of `200` without the member (issuance
+  off), or with a token that is not a compact JWS or already expired, keeps
+  the workload on its Google ID token and schedules nothing.
+- **Refresh.** At two thirds of the token's life, the holder sends
+  `POST <origin>/internal/config/prepared-configuration/workload-token` with
+  `{"reference": …}` and the boot's own bearer, each attempt bounded by the
+  boot source's timeout (`CONFIG_SERVER_TIMEOUT` for the discovered source),
+  and holds the token it answers. A failure logs its cause, never the token,
+  keeps the held token until 30 seconds before it expires, and tries again
+  after 30 s, doubling up to 5 minutes. Only the first failure of a streak
+  warns; the next ones are debug records. While no token was ever held, a
+  `503` (issuance off) logs at info and is asked again every 5 minutes, and a
+  `404` (an older Config without the route) logs at info and is not asked
+  again. An expiry later than one hour is
+  held as one hour.
+- **Holder.** The zero `WorkloadTokens` is an empty holder. `Stop` cancels its
+  scheduled refresh; the held token stays until it expires.
+- **Presentation.** While a token is held, the default telemetry adds it to
+  every export to the collector Putnami configures, logs, metrics and traces,
+  in `X-Putnami-Workload-Token` (`WorkloadTokenHeader`), beside the Google ID
+  token in `Authorization`, which the collector checks today. The boot and the
+  refresh send the Google ID token alone. In boot mode the runtime calls no
+  other Config route. `WorkloadTokens.Headers` fits
+  `telemetry.OTLPConfig.HeaderSource` for an exporter built by hand.
+- **Platform endpoints only.** The token goes to Config's origin and to the
+  collector only when `OTEL_EXPORTER_OTLP_ENDPOINT` has the origin of
+  `PUTNAMI_TELEMETRY_COLLECTOR_URL`, which Runtime stamps beside it
+  (`WorkloadTokens.CollectorHeaderSource`). An origin is the scheme and host
+  in lower case with the default port dropped; a URL with user information or
+  a host outside ASCII has none, and plain HTTP qualifies only to `localhost`,
+  `127.0.0.0/8` or `::1`. The TypeScript runtime applies the same rule. A
+  collector a user set never receives the token. No redirect, no log record
+  and no error carries it.

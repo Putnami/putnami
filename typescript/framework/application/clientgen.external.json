@@ -63,7 +63,7 @@
           "path": "typescript/framework/application/src/telemetry/telemetry.sender.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "fa68a925294ef76c9eec2b845fbec7cb0f5c8e4123a96e6f7c8f38a5d5a276ed"
+          "fingerprint": "fc6c31ec72381162c6cc3dbdbb27b54627b4706122499c2a8282610a7ed952a6"
         }
       ],
       "owner": "@putnami/application",

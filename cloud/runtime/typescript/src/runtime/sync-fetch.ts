@@ -5,6 +5,11 @@ export interface SyncFetchRequest {
   body?: string;
   timeoutMs?: number;
   throwOnHttpError?: boolean;
+  /**
+   * `false` answers a redirect as it is, a 3xx status, instead of following
+   * it, so the request's headers reach no other URL. Default `true`.
+   */
+  followRedirects?: boolean;
 }
 
 export interface SyncFetchResponse {
@@ -59,6 +64,7 @@ self.onmessage = async (event) => {
       method: request.method || 'GET',
       headers: request.headers || undefined,
       body: request.body,
+      redirect: request.followRedirects === false ? 'manual' : 'follow',
       signal: AbortSignal.timeout(timeout),
     });
     const text = await response.text();
@@ -98,6 +104,7 @@ export async function asyncFetch(request: SyncFetchRequest): Promise<SyncFetchRe
     method: request.method || 'GET',
     headers: request.headers,
     body: request.body,
+    redirect: request.followRedirects === false ? 'manual' : 'follow',
     signal: AbortSignal.timeout(request.timeoutMs ?? 5000),
   });
   const body = await response.text();

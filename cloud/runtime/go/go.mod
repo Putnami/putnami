@@ -5,6 +5,7 @@ go 1.25.7
 require (
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/config v0.0.1
+	go.putnami.dev/http v0.0.1
 	go.putnami.dev/logger v0.0.1
 	go.putnami.dev/protocol/features v0.0.0
 	go.putnami.dev/telemetry v0.0.1
@@ -36,7 +37,6 @@ require (
 	go.putnami.dev/ctxutil v0.0.0 // indirect
 	go.putnami.dev/errors v0.0.1 // indirect
 	go.putnami.dev/events v0.0.1 // indirect
-	go.putnami.dev/http v0.0.1 // indirect
 	go.putnami.dev/inject v0.0.1 // indirect
 	go.putnami.dev/migration v0.0.0 // indirect
 	go.putnami.dev/protocol/capabilities v0.0.0 // indirect

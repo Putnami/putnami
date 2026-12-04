@@ -3,7 +3,7 @@
  * answers raise, shared by the telemetry plugin and the OTLP log sink.
  */
 
-import { getTelemetryTokenSource, JsonSink, Logger } from '@putnami/runtime';
+import { getTelemetryHeaderSource, getTelemetryTokenSource, JsonSink, Logger } from '@putnami/runtime';
 import type { OtlpSendResult } from './telemetry.sender';
 
 const diagnostics = new Logger([new JsonSink({ stream: 'stderr' })], 'telemetry');
@@ -18,8 +18,14 @@ export function telemetryDiagnostics(): Logger {
   return diagnostics;
 }
 
-/** The bearer of one push, or `ok: false` when the batch must be dropped. */
-export type PushCredential = { ok: true; bearer?: string } | { ok: false };
+/**
+ * The bearer of one push and the headers the registered header source adds
+ * beside it, or `ok: false` when the batch must be dropped.
+ */
+export type PushCredential = { ok: true; bearer?: string; headers?: Record<string, string> } | { ok: false };
+
+/** Headers a header source may not set: the content type and the credential belong to the push. */
+const reservedPushHeaders = new Set(['content-type', 'authorization']);
 
 /**
  * Resolves the bearer of each push to one collector and logs the first
@@ -44,12 +50,13 @@ export class CollectorAccess {
    * is sent without a credential.
    */
   async credential(): Promise<PushCredential> {
-    if (this.bearer) return { ok: true, bearer: this.bearer };
+    const headers = await this.headers();
+    if (this.bearer) return { ok: true, bearer: this.bearer, headers };
     const source = getTelemetryTokenSource();
-    if (!source) return { ok: true };
+    if (!source) return { ok: true, headers };
     try {
       const bearer = await source(this.endpoint);
-      return bearer ? { ok: true, bearer } : { ok: true };
+      return bearer ? { ok: true, bearer, headers } : { ok: true, headers };
     } catch {
       if (!this.credentialWarned) {
         this.credentialWarned = true;
@@ -60,6 +67,28 @@ export class CollectorAccess {
       }
       return { ok: false };
     }
+  }
+
+  /**
+   * The headers the registered header source adds to one push, without
+   * `Content-Type` and `Authorization`. A failing source adds none.
+   */
+  private async headers(): Promise<Record<string, string> | undefined> {
+    const source = getTelemetryHeaderSource();
+    if (!source) return undefined;
+    let answered: Record<string, string> | undefined;
+    try {
+      answered = await source(this.endpoint);
+    } catch {
+      return undefined;
+    }
+    if (!answered) return undefined;
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(answered)) {
+      if (!value || reservedPushHeaders.has(name.trim().toLowerCase())) continue;
+      headers[name] = value;
+    }
+    return Object.keys(headers).length > 0 ? headers : undefined;
   }
 
   /** Log the first refusal (401 or 403) by the collector; later ones stay silent. */

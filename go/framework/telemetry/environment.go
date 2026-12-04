@@ -27,6 +27,9 @@ type EnvironmentOptions struct {
 	// BearerTokenSource, when set, builds the credential every push to the
 	// collector at endpoint carries. Nil sends no credential.
 	BearerTokenSource func(endpoint string) func(ctx context.Context) (string, error)
+	// HeaderSource, when set, builds the source of the headers every push to
+	// the collector at endpoint adds beside its credential (OTLPConfig.HeaderSource).
+	HeaderSource func(endpoint string) func(ctx context.Context) map[string]string
 }
 
 // FromEnvironment returns the telemetry an application gets without asking for
@@ -71,6 +74,9 @@ func FromEnvironment(opts EnvironmentOptions) app.Plugin {
 	otlp := OTLPConfig{Endpoint: endpoint}
 	if opts.BearerTokenSource != nil {
 		otlp.BearerTokenSource = opts.BearerTokenSource(endpoint)
+	}
+	if opts.HeaderSource != nil {
+		otlp.HeaderSource = opts.HeaderSource(endpoint)
 	}
 	return &environmentPlugin{
 		otlp: otlp,

@@ -50,6 +50,18 @@ export {
   type GoogleTelemetryTokenSourceOptions,
 } from './telemetry-token-source';
 
+// The Putnami workload token Config issues for the revision's boot reference.
+export {
+  cloudTelemetryHeaderSource,
+  discoverWorkloadTokens,
+  PLATFORM_COLLECTOR_ENV,
+  PREPARED_BOOT_BINDING_ENV,
+  resetWorkloadTokensForTest,
+  WORKLOAD_TOKEN_HEADER,
+  WorkloadTokens,
+} from './workload-token';
+export type { WorkloadTokenTimer, WorkloadTokensOptions } from './workload-token';
+
 // Registration entry point for the framework config loader.
 export { cloudConfigLoaderResetHooks, cloudSourceDiscoverers, register } from './register';
 export type { CloudRuntimeRegistrar, SourceDiscoverer } from './register';

@@ -1889,6 +1889,20 @@
               "a-retry-after-delays-only-its-signal"
             ]
           }
+        },
+        {
+          "id": "per-push-headers",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "registered-headers-reach-every-push",
+              "the-log-sink-sends-registered-headers",
+              "a-failing-header-source-drops-no-batch",
+              "a-push-with-source-headers-follows-no-redirect"
+            ]
+          }
         }
       ]
     },

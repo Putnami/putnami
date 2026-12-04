@@ -20,8 +20,15 @@ import {
   type RemoteRefreshResult,
   remoteRefreshKey,
 } from './remote-refresh';
-import { asyncFetch, syncFetch, type SyncFetchRequest, type SyncFetchResponse } from './sync-fetch';
+import type { SyncFetchRequest, SyncFetchResponse } from './sync-fetch';
 import { discoverTokenSource, resolveBearerAsync, type TokenSource } from './token-source';
+import {
+  discoverWorkloadTokens,
+  fetchPresentingAsync,
+  fetchPresentingSync,
+  WORKLOAD_TOKEN_HEADER,
+  type WorkloadTokens,
+} from './workload-token';
 
 interface RemoteSecretsSourceOptions {
   serverUrl: string;
@@ -39,6 +46,11 @@ interface RemoteSecretsSourceOptions {
    * config + secrets share one identity. Takes precedence over `token`.
    */
   tokenSource?: TokenSource;
+  /**
+   * The workload token holder whose token each request presents in
+   * `X-Putnami-Workload-Token`, beside the bearer, while one is held.
+   */
+  workloadTokens?: WorkloadTokens;
   timeout?: number;
   retryBudget?: number;
   required?: boolean;
@@ -134,7 +146,10 @@ export class RemoteSecretsSource implements ConfigSource {
       }
 
       const request = this.buildRequest(
-        this.buildHeaders(this.options.tokenSource?.token() ?? this.options.token),
+        this.buildHeaders(
+          this.options.tokenSource?.token() ?? this.options.token,
+          this.options.workloadTokens?.presentSync('secrets-server'),
+        ),
         timeoutMs,
       );
       const cacheKey = remoteRequestCacheKey(request);
@@ -173,12 +188,15 @@ export class RemoteSecretsSource implements ConfigSource {
   /** Resolves secrets from the secrets server in one attempt, with no retry. */
   private async refreshOnce(): Promise<RemoteRefreshResult<Record<string, unknown> | undefined>> {
     const bearer = await resolveBearerAsync(this.options.tokenSource, this.options.token);
+    const workloadToken = await this.options.workloadTokens?.present('secrets-server');
     const request = this.buildRequest(
-      this.buildHeaders(bearer),
+      this.buildHeaders(bearer, workloadToken),
       this.options.timeout ?? DEFAULT_CONFIG_SERVER_TIMEOUT_MS,
     );
     try {
-      const result = this.readResponse(await asyncFetch(request));
+      const result = this.readResponse(
+        await fetchPresentingAsync(this.options.workloadTokens, 'secrets-server', request),
+      );
       return 'failure' in result ? { failure: result.failure } : { tree: result.secrets };
     } catch (cause) {
       return { failure: retryableRemoteFailure('secrets-server fetch failed', cause) };
@@ -190,7 +208,7 @@ export class RemoteSecretsSource implements ConfigSource {
     cacheKey: string,
   ): { secrets: Record<string, unknown> } | { failure: RemoteAttemptFailure } {
     try {
-      const result = this.readResponse(syncFetch(request));
+      const result = this.readResponse(fetchPresentingSync(this.options.workloadTokens, 'secrets-server', request));
       if ('failure' in result) {
         if (result.notResolved) {
           remoteSecretsCache.set(cacheKey, { status: 'not-resolved' });
@@ -257,13 +275,17 @@ export class RemoteSecretsSource implements ConfigSource {
       body,
       timeoutMs,
       throwOnHttpError: false,
+      followRedirects: !(WORKLOAD_TOKEN_HEADER in headers),
     };
   }
 
-  private buildHeaders(bearer: string | undefined): Record<string, string> {
+  private buildHeaders(bearer: string | undefined, workloadToken?: string): Record<string, string> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (bearer) {
       headers['Authorization'] = `Bearer ${bearer}`;
+    }
+    if (workloadToken) {
+      headers[WORKLOAD_TOKEN_HEADER] = workloadToken;
     }
     return headers;
   }
@@ -337,6 +359,7 @@ export function discoverRemoteSecretsSource(): RemoteSecretsSource | undefined {
     environment: getEnv(),
     schemaHash: process.env['SCHEMA_HASH'],
     tokenSource: discoverTokenSource(serverUrl),
+    workloadTokens: discoverWorkloadTokens(),
     timeout: configServerTimeoutFromEnv(),
     retryBudget: configServerRetryBudgetFromEnv(),
     required: remoteSecretsRequired(),
@@ -345,7 +368,11 @@ export function discoverRemoteSecretsSource(): RemoteSecretsSource | undefined {
 }
 
 function remoteRequestCacheKey(request: SyncFetchRequest): string {
-  const headers = Object.entries(request.headers || {}).sort(([a], [b]) => a.localeCompare(b));
+  // The workload token rotates within the life of a resolved tree; it does
+  // not select the answer, so it stays out of the key.
+  const headers = Object.entries(request.headers || {})
+    .filter(([name]) => name !== WORKLOAD_TOKEN_HEADER)
+    .sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify({
     url: request.url,
     method: request.method,

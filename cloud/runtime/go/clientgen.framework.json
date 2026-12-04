@@ -16,7 +16,7 @@
           "path": "cloud/runtime/go/boot.go",
           "transport": "http",
           "symbol": "http.NewRequestWithContext",
-          "fingerprint": "f7d3bb72f9a16e17898937d59ff3965e362274ab434c8fc464055943a93c10d6"
+          "fingerprint": "af9bad03408f8b2022be731e241fbf42ad78f699e415f9bf35c972eb0a86a654"
         }
       ],
       "owner": "go.putnami.dev/cloud/runtime",
@@ -83,6 +83,24 @@
       "tests": ["cloud/runtime/go/remote_secrets_test.go"],
       "reason": "Remote secrets source against the Putnami Cloud configuration service, sharing the remote configuration source's retry loop, token source and failure classification. No provider in this repository declares a client for the configuration service.",
       "operations": ["config.secrets.resolve"],
+      "pendingWork": "Putnami Cloud provider-side client declaration"
+    },
+    {
+      "runtime": "go.putnami.dev/cloud/runtime",
+      "status": "pending-provider-contract",
+      "adapter": "cloud/runtime/go/workload_token.go",
+      "callsites": [
+        {
+          "path": "cloud/runtime/go/workload_token.go",
+          "transport": "http",
+          "symbol": "http.NewRequestWithContext",
+          "fingerprint": "4871ca6ded42de63e3956799d52286e2dd03b5c028336ab5fd43910420440b35"
+        }
+      ],
+      "owner": "go.putnami.dev/cloud/runtime",
+      "tests": ["cloud/runtime/go/workload_token_test.go"],
+      "reason": "Refresh of the Putnami workload token from the Putnami Cloud configuration service, with the prepared boot's reference, fixed origin, redirect-refusing client and credential. The holder owns its schedule: one attempt per refresh, retried with its own backoff until the held token expires. No provider in this repository declares a client for the configuration service.",
+      "operations": ["config.prepared-configuration.workload-token"],
       "pendingWork": "Putnami Cloud provider-side client declaration"
     }
   ]

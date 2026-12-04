@@ -7,7 +7,8 @@
     "Each request carries the workload identity of the process, or no credential at all when the contract allows it",
     "A required source stops startup on failure, while an optional source leaves local configuration in place",
     "A Go workload on Putnami Cloud exports request metrics and traces to the platform collector once its main package imports the activate package",
-    "A running Go workload sees a changed Cloud config or secret value without a restart once the operator sets a refresh period, at one request per source and period"
+    "A running Go workload sees a changed Cloud config or secret value without a restart once the operator sets a refresh period, at one request per source and period",
+    "A Go workload on Putnami Cloud holds the short-lived workload token Config issues at boot, refreshes it before it expires, and presents it on its exports to the platform collector, falling back to its Google ID token while Config issues none"
   ],
   "nonGoals": [
     "Serving or storing configuration, which the platform's configuration service owns",
@@ -136,6 +137,61 @@
         "On GCP, discovery gives the config source a metadata server token for an audience that defaults to CONFIG_SERVER_URL and that CONFIG_SERVER_AUDIENCE overrides.",
         "The environment variable K_SERVICE or a reachable metadata server marks GCP.",
         "The token source requires an audience, fails on an error status or an empty body, reads the expiry from the token and reuses the token until it expires."
+      ]
+    },
+    {
+      "id": "workload-token-request",
+      "text": [
+        "The prepared boot source discovered from the environment asks for the Putnami workload token: its request sets workloadToken. A source built by hand asks only when it is given a holder.",
+        "A Config that answers 400 to the member, because it predates the token, gets the boot again without it, and the source asks no more."
+      ]
+    },
+    {
+      "id": "workload-token-boot-fallback",
+      "text": [
+        "Within one boot fetch, an attempt that asked for the token and failed for an outage (5xx, timeout, unreachable) is followed at once, outside the retry budget, by one without the member, and later attempts do not ask; a boot refresh does the same. A Config that cannot sign still boots the workload, retries off included.",
+        "A boot that lands this way has the holder ask the refresh route with its backoff, unless Config refused the member. An answer of 200 without the member schedules nothing."
+      ]
+    },
+    {
+      "id": "workload-token-holding",
+      "text": [
+        "A token and expiry the answer carries are kept in memory only, in the process-wide holder, and replace the held ones; every boot refresh does the same. An answer without the member, or with a member that is malformed or already expired, keeps the boot going on the Google ID token: the token never fails a boot.",
+        "Only a compact JWS, three base64url parts, is held; any other token is no token."
+      ]
+    },
+    {
+      "id": "workload-token-refresh",
+      "text": [
+        "Before the held token expires, the holder asks POST /internal/config/prepared-configuration/workload-token on the same Config origin, with the boot reference and the same Google ID token as the boot, and holds the fresh token it answers. A failed refresh logs its cause, never the token, keeps the held token until it expires and tries again with backoff; an expired token is no longer presented.",
+        "An expiry later than one hour is held as one hour. Only the first failure of a streak warns."
+      ]
+    },
+    {
+      "id": "workload-token-lifecycle",
+      "text": [
+        "The zero WorkloadTokens is an empty holder, and Stop cancels its scheduled refresh so that a refresh in flight schedules no other. Each refresh attempt is bounded by the boot source's timeout, CONFIG_SERVER_TIMEOUT for the discovered source.",
+        "While no token was ever held, a 503 logs at info and is asked again at the longest interval, and a 404 logs at info and is not asked again."
+      ]
+    },
+    {
+      "id": "workload-token-presentation",
+      "text": [
+        "While the holder has a token, every export of the default telemetry to the collector Putnami configures, logs, metrics and traces, carries it in the X-Putnami-Workload-Token header beside the Google ID token in Authorization, which the collector checks today. The boot and the refresh keep the Google ID token alone, as Config requires."
+      ]
+    },
+    {
+      "id": "workload-token-confinement",
+      "text": [
+        "The token goes only to Putnami platform endpoints: Config's origin, and the collector only when OTEL_EXPORTER_OTLP_ENDPOINT has the origin of PUTNAMI_TELEMETRY_COLLECTOR_URL, which Runtime stamps beside it, over HTTPS, or HTTP to loopback. A collector endpoint a user set, without that variable or with another origin, never receives it.",
+        "The token is never logged and never put in an error.",
+        "No redirect carries it."
+      ]
+    },
+    {
+      "id": "workload-token-origins",
+      "text": [
+        "A platform origin is the scheme and host in lower case with the scheme's default port dropped; a URL with user information or a host outside ASCII has none. Plain HTTP qualifies only to localhost, 127.0.0.0/8 or ::1. The TypeScript runtime applies the same table."
       ]
     }
   ]

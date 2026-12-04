@@ -43,6 +43,48 @@ push to the workspace collector that `OTEL_EXPORTER_OTLP_ENDPOINT` names
 carries a Google ID token whose audience is the collector URL, cached until
 shortly before it expires. Elsewhere the source supplies no token.
 
+### Workload token
+
+When `PUTNAMI_CONFIG_BOOT_BINDING` holds the revision's boot reference and
+`CONFIG_SERVER_URL` names Config over HTTPS (plain HTTP only to a loopback
+host), the runtime asks Config for the short-lived Putnami workload token:
+`POST <origin>/internal/config/prepared-configuration/workload-token` with
+`{"reference": …}` and the same bearer as the config and secrets sources,
+within `CONFIG_SERVER_TIMEOUT`. It asks once, synchronously, on the first
+config or secrets load, or on the first telemetry push when no remote source
+loads, and keeps the token in memory only. Only a compact JWS is held.
+
+- **Presentation.** While a token is held, the config and secrets resolves
+  and every telemetry push to the collector Putnami configures carry it in
+  `X-Putnami-Workload-Token`, beside the Google ID token in `Authorization`,
+  which Config and the collector check today.
+- **Refusal.** A resolve that carried the token and got `401`, `403` or `5xx`
+  is sent again at once without it, with the Google ID token. That source
+  presents no token while the refused token is the held one, and logs the
+  first refusal of a token: a `401` or `403` warns, a `5xx` logs at info.
+- **Refresh.** The token is refreshed at two thirds of its life. A failure
+  logs its cause, never the token, keeps a held token until 30 seconds before
+  it expires, and tries again after 30 s, doubling up to 5 minutes; only the
+  first failure of a streak warns. While no token was ever held, a `503`
+  (issuance off) logs at info and is asked again every 5 minutes, and a `404`
+  (an older Config without the route) logs at info and is not asked again.
+  An expiry later than one hour is held as one hour.
+- **Fallback.** Without a token, every call carries the Google ID token
+  alone: the token never fails a boot or a load, and a throwing token source
+  or logger never reaches the caller.
+- **Platform endpoints only.** The token goes only to the origin of
+  `CONFIG_SERVER_URL` and to a push endpoint with the origin of
+  `PUTNAMI_TELEMETRY_COLLECTOR_URL`, which Runtime stamps beside
+  `OTEL_EXPORTER_OTLP_ENDPOINT`. An origin is the scheme and host in lower
+  case with the default port dropped; a URL with user information or a host
+  outside ASCII has none, and plain HTTP qualifies only to `localhost`,
+  `127.0.0.0/8` or `::1`, as in the Go runtime. A collector a user set never
+  receives the token. A request that carries it follows no redirect, the
+  `404` retry through `CONFIG_SERVER_AUDIENCE` drops it, and no log record and
+  no error carries it.
+
+`WorkloadTokens` and `discoverWorkloadTokens()` expose the holder.
+
 The Event Server destination has no activation step. Call
 `eventServerDestination(config.events)` and pass the returned transport to
 `@putnami/events`.
@@ -58,6 +100,8 @@ discovers sources. Nothing is read at import time.
 | `PUTNAMI_CLOUD_TOKEN`, `CONFIG_SERVER_TOKEN`, `PUTNAMI_TOKEN` | Bearer token, first set name wins. |
 | `K_SERVICE`, `GOOGLE_CLOUD_PROJECT` | With no token set, either one selects a Google metadata ID token. |
 | `CONFIG_SERVER_AUDIENCE` | Audience of that ID token (default: `CONFIG_SERVER_URL`). On a `404`, the config request is retried once against this origin. |
+| `PUTNAMI_CONFIG_BOOT_BINDING` | The revision's opaque `pcb_` boot reference. With a bearer, it turns the workload token on. |
+| `PUTNAMI_TELEMETRY_COLLECTOR_URL` | The collector Putnami configures. Only a telemetry push to its origin carries the workload token. |
 | `APP_NAME` | Application name sent to both endpoints. |
 | `APP_ENV` | Environment sent to both endpoints, through `getEnv()` from `@putnami/runtime`. |
 | `CONFIG_VERSION` | Pins the config resolve to that frozen version (`pinned: true`). |

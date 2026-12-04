@@ -17,6 +17,7 @@
     "go/service-telemetry#logs-from-environment",
     "go/service-telemetry#never-fails-the-workload",
     "go/service-telemetry#parent-policy",
+    "go/service-telemetry#per-push-headers",
     "go/service-telemetry#process-instance-identity",
     "go/service-telemetry#push-transport",
     "go/service-telemetry#readiness-on-stdout",

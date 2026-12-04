@@ -95,6 +95,7 @@ func init() {
     app.RegisterDefaultPlugin(func() app.Plugin {
         return telemetry.FromEnvironment(telemetry.EnvironmentOptions{
             BearerTokenSource: telemetry.NewGCPIDTokenSource, // optional
+            HeaderSource:      nil,                            // optional, see below
         })
     })
 }
@@ -107,6 +108,11 @@ It reads the standard OpenTelemetry variables:
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector base URL. Without it, the factory returns nil and the application gets no plugin. |
 | `OTEL_SDK_DISABLED=true` | Turns the default telemetry off, whatever the endpoint says. |
 | `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | Service identity on every metric and span. |
+
+`HeaderSource` builds, for the endpoint, the `OTLPConfig.HeaderSource` every push
+asks for headers to add beside its bearer, such as a platform's workload token.
+A header named `Content-Type` or `Authorization` is ignored, an empty answer
+adds nothing, and a push that carries one of its headers follows no redirect.
 
 Every process also names its own instance: the resource carries a random
 `service.instance.id`, drawn once per process, unless `OTEL_RESOURCE_ATTRIBUTES`

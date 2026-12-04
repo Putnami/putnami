@@ -40,6 +40,8 @@ export interface MetricsSendOptions {
   bearer?: string;
   /** Extra headers (e.g. tenant routing). */
   headers?: Record<string, string>;
+  /** `false` answers a redirect as it is instead of following it. Default `true`. */
+  followRedirects?: boolean;
   /** Unit and description of each described metric, by name. */
   descriptions?: Readonly<Record<string, MetricDescription>>;
 }
@@ -86,7 +88,7 @@ export async function postOtlp(
   endpoint: string,
   path: string,
   body: string,
-  opts: { bearer?: string; headers?: Record<string, string> } = {},
+  opts: { bearer?: string; headers?: Record<string, string>; followRedirects?: boolean } = {},
 ): Promise<OtlpSendResult> {
   const delays = getSignalDelays();
   if (delays.delayed(endpoint, path)) return { ok: false, delayed: true };
@@ -100,6 +102,7 @@ export async function postOtlp(
     const res = await fetch(joinUrl(endpoint, path), {
       method: 'POST',
       headers,
+      redirect: opts.followRedirects === false ? 'manual' : 'follow',
       body,
       signal: controller.signal,
     });
@@ -120,7 +123,11 @@ export async function sendMetrics(
   opts: MetricsSendOptions,
 ): Promise<OtlpSendResult> {
   const body = buildMetricsBody(buckets, opts);
-  return postOtlp(endpoint, PATH_METRICS, body, { bearer: opts.bearer, headers: opts.headers });
+  return postOtlp(endpoint, PATH_METRICS, body, {
+    bearer: opts.bearer,
+    headers: opts.headers,
+    followRedirects: opts.followRedirects,
+  });
 }
 
 /** Render and POST completed spans to the collector's /v1/traces endpoint. */
@@ -130,5 +137,9 @@ export async function sendTraces(
   opts: TracesSendOptions,
 ): Promise<OtlpSendResult> {
   const body = buildTracesBody(spans, opts);
-  return postOtlp(endpoint, PATH_TRACES, body, { bearer: opts.bearer, headers: opts.headers });
+  return postOtlp(endpoint, PATH_TRACES, body, {
+    bearer: opts.bearer,
+    headers: opts.headers,
+    followRedirects: opts.followRedirects,
+  });
 }

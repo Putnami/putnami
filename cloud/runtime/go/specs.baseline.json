@@ -17,6 +17,14 @@
     "cloud/go-runtime-destination#source-failure",
     "cloud/go-runtime-destination#token-sources",
     "cloud/go-runtime-destination#warnings",
-    "cloud/go-runtime-destination#workload-identity"
+    "cloud/go-runtime-destination#workload-identity",
+    "cloud/go-runtime-destination#workload-token-boot-fallback",
+    "cloud/go-runtime-destination#workload-token-confinement",
+    "cloud/go-runtime-destination#workload-token-holding",
+    "cloud/go-runtime-destination#workload-token-lifecycle",
+    "cloud/go-runtime-destination#workload-token-origins",
+    "cloud/go-runtime-destination#workload-token-presentation",
+    "cloud/go-runtime-destination#workload-token-refresh",
+    "cloud/go-runtime-destination#workload-token-request"
   ]
 }

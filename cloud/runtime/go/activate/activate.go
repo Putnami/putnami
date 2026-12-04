@@ -12,7 +12,9 @@
 // plugin from telemetry.FromEnvironment when OTEL_EXPORTER_OTLP_ENDPOINT is
 // set: each HTTP request is counted, timed and traced, the default logger
 // exports its records to the collector instead of stdout, and pushes to the
-// collector carry a GCP ID token whose audience is the collector URL.
+// collector carry a GCP ID token whose audience is the collector URL. Pushes to
+// the collector Putnami configures (PUTNAMI_TELEMETRY_COLLECTOR_URL) also carry
+// the workload token the prepared boot holds, in X-Putnami-Workload-Token.
 // OTEL_SDK_DISABLED=true turns it off.
 //
 // Registration runs from init(), before the workload calls config.Load or
@@ -22,6 +24,8 @@
 package activate
 
 import (
+	"context"
+
 	"go.putnami.dev/app"
 	config "go.putnami.dev/config"
 	"go.putnami.dev/telemetry"
@@ -38,6 +42,16 @@ func init() {
 // nil when the environment names no collector.
 func defaultTelemetry() app.Plugin {
 	return telemetry.FromEnvironment(telemetry.EnvironmentOptions{
-		BearerTokenSource: telemetry.NewGCPIDTokenSource,
+		BearerTokenSource: collectorBearer,
+		// Each push to the collector Putnami configures also presents the
+		// workload token Config issued at boot, while one is held, beside the
+		// Google ID token the collector checks. Any other endpoint gets none.
+		HeaderSource: func(endpoint string) func(context.Context) map[string]string {
+			return cloudruntime.DefaultWorkloadTokens().CollectorHeaderSource(endpoint)
+		},
 	})
 }
+
+// collectorBearer builds the Google ID token source of the pushes to a
+// collector.
+var collectorBearer = telemetry.NewGCPIDTokenSource

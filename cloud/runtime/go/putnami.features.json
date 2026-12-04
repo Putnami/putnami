@@ -292,6 +292,128 @@
               "service-env-selects-workload-identity"
             ]
           }
+        },
+        {
+          "id": "workload-token-request",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "boot-asks-for-the-workload-token",
+              "a-hand-built-source-without-holder-does-not-ask",
+              "a-config-that-refuses-the-member-boots-without-it"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-boot-fallback",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-signing-outage-boots-without-the-token-and-recovers",
+              "an-answer-without-the-member-schedules-nothing",
+              "retries-off-still-boot-without-the-member",
+              "a-refused-member-schedules-no-recovery"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-holding",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-answer-token-is-held-in-memory",
+              "an-answer-without-token-keeps-the-google-token",
+              "a-malformed-or-expired-token-never-fails-the-boot",
+              "a-boot-refresh-replaces-the-held-token",
+              "only-a-compact-jws-is-held"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-refresh",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-token-refreshes-before-expiry-with-the-boot-credential",
+              "a-failed-refresh-logs-its-cause-and-keeps-the-token-until-expiry",
+              "an-expired-token-is-not-presented",
+              "a-lifetime-beyond-one-hour-is-capped",
+              "only-the-first-failure-of-a-streak-warns"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-lifecycle",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-zero-holder-is-usable-and-stops",
+              "the-refresh-uses-the-config-server-timeout",
+              "issuance-off-is-polled-quietly"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-presentation",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "collector-exports-carry-the-workload-token-beside-the-google-token"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-confinement",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-foreign-collector-endpoint-never-receives-the-token",
+              "no-log-carries-the-token",
+              "no-error-carries-the-token",
+              "a-redirect-never-carries-the-token"
+            ]
+          }
+        },
+        {
+          "id": "workload-token-origins",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "platform-origins-follow-the-shared-table"
+            ]
+          }
         }
       ]
     }

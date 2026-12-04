@@ -57,6 +57,8 @@ registerTelemetryTokenSource(async (endpoint) => fetchTokenFor(endpoint));
 
 A static `bearer` option wins over the source. When the source fails, the batch is dropped rather than sent without a credential. The first collector refusal (`401` or `403`) and the first credential failure each log one warning.
 
+A header source registered with `registerTelemetryHeaderSource` adds headers to each push beside the bearer. On Putnami Cloud, `register()` uses it to present the workload token Config issues, in `X-Putnami-Workload-Token`. It cannot replace `Content-Type` or `Authorization`, and a failing header source drops no batch.
+
 ## What is collected automatically
 
 The plugin registers a middleware in front of every other one on each HTTP server the application composes, so a request that an inner middleware refuses (for example the origin guard) is still counted and traced:

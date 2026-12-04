@@ -1,8 +1,9 @@
-import { type ConfigSource, registerTelemetryTokenSource } from '@putnami/runtime';
+import { type ConfigSource, registerTelemetryHeaderSource, registerTelemetryTokenSource } from '@putnami/runtime';
 import { discoverRemoteSource, resetRemoteConfigSourceCacheForTest } from './remote-config-source';
 import { discoverRemoteSecretsSource, resetRemoteSecretsSourceCacheForTest } from './remote-secrets-source';
 import { cloudTelemetryTokenSource, resetTelemetryTokenCacheForTest } from './telemetry-token-source';
 import { resetTokenSourceCacheForTest } from './token-source';
+import { cloudTelemetryHeaderSource, resetWorkloadTokensForTest } from './workload-token';
 
 /**
  * Discovers a cloud config source from the environment. Mirrors the framework
@@ -45,12 +46,14 @@ export const cloudConfigLoaderResetHooks: ReadonlyArray<() => void> = [
   resetRemoteSecretsSourceCacheForTest,
   resetTokenSourceCacheForTest,
   resetTelemetryTokenCacheForTest,
+  resetWorkloadTokensForTest,
 ];
 
 /**
  * Registers this package's config/secrets sources with the framework config
- * loader, and its telemetry token source with `@putnami/runtime`, so every
- * telemetry push to the workspace collector carries a Google ID token for it.
+ * loader, and its telemetry token and header sources with `@putnami/runtime`,
+ * so every telemetry push to the workspace collector carries a Google ID token
+ * for it, and the workload token Config issues while one is held.
  * The framework calls it when it can resolve `@putnami/cloud/runtime`;
  * a bundled binary activates it with a static import instead.
  *
@@ -64,8 +67,10 @@ export const cloudConfigLoaderResetHooks: ReadonlyArray<() => void> = [
  * ```
  */
 export function register(registrar: CloudRuntimeRegistrar): void {
-  // Telemetry pushes to the workspace collector carry a Google ID token for it.
+  // Telemetry pushes to the workspace collector carry a Google ID token for it,
+  // and the workload token Config issues for the boot reference while one is held.
   registerTelemetryTokenSource(cloudTelemetryTokenSource);
+  registerTelemetryHeaderSource(cloudTelemetryHeaderSource);
   for (const discoverer of cloudSourceDiscoverers) {
     registrar.registerSourceDiscoverer(discoverer);
   }

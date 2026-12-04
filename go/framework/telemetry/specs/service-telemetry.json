@@ -147,6 +147,14 @@
         "trace.decisions and log.records keep counting the roots and records a directive drops.",
         "A 429 response with a Retry-After delays the next export of its own signal only."
       ]
+    },
+    {
+      "id": "per-push-headers",
+      "text": [
+        "OTLPConfig.HeaderSource, when set, is asked before each push of logs, metrics and traces for headers to add to that push; a header it answers never replaces Content-Type or Authorization, and an empty answer adds nothing.",
+        "EnvironmentOptions.HeaderSource builds that source for the collector endpoint FromEnvironment reads.",
+        "A push that carries a header from the source follows no redirect."
+      ]
     }
   ],
   "decisions": [
