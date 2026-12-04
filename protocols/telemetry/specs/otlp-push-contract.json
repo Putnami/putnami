@@ -9,7 +9,8 @@
     "The CLI and the usage receiver enforce one closed vocabulary, so a usage record carries no free text",
     "A server span parents to the client span that called it, even when a proxy between them rewrites the parent ID of traceparent",
     "An OTLP endpoint sets the trace settings and tightens the log level of every service it receives from, and slows an overloaded signal down, through its export responses",
-    "A service behind a load balancer samples its own spans by its trace settings instead of the edge's sampled flag, when its parent policy is decide"
+    "A service behind a load balancer samples its own spans by its trace settings instead of the edge's sampled flag, when its parent policy is decide",
+    "A trace shows the database queries, outbound HTTP requests, storage operations and event publishes a request makes, with the same spans from the Go and TypeScript runtimes, and no argument value, query string or credential"
   ],
   "nonGoals": [
     "A /metrics scrape endpoint, gRPC OTLP, statsd or a Prometheus push gateway: OTLP/JSON over HTTP is the one transport, as ADR 0001 records",
@@ -193,6 +194,59 @@
     {
       "id": "first-run-outcomes-are-closed",
       "text": "cliusage pins first-run:outcome, the one event outside a session. It carries command, which is init or serve, and success, a boolean, and nothing else beyond the envelope. Once a released CLI sends it, the event name and its two command names never leave the vocabulary."
+    },
+    {
+      "id": "database-spans-are-shared",
+      "text": [
+        "Every runtime records a database query, batch and copy as a client span named after its operation and collection, with the db.* and server.* attributes of fixtures/conventions/database-spans.json.",
+        "A failed operation ends with status error, the message db.operation_failed and error.type, never the driver's message.",
+        "Both runtimes test their database spans against that fixture."
+      ]
+    },
+    {
+      "id": "database-transactions-parent-their-queries",
+      "text": [
+        "A transaction is an internal span named transaction, the parent of the spans of its queries, with db.system.name, db.namespace and putnami.db.transaction.outcome, commit or rollback.",
+        "A transaction whose work or commit fails ends with status error."
+      ]
+    },
+    {
+      "id": "outbound-http-spans-are-shared",
+      "text": [
+        "Every runtime records an outbound HTTP request as a client span named after its method and, when its URL is recorded, server.address, with the attributes of fixtures/conventions/http-client-spans.json.",
+        "url.full is computed from the URL string the caller handed to the client.",
+        "A response of 400 or more, or a transport failure, ends the span with status error and the message http.request_failed.",
+        "The request carries the span's context as the proxy-safe trace context rule says."
+      ]
+    },
+    {
+      "id": "storage-spans-are-shared",
+      "text": [
+        "Every runtime records an object storage operation as a client span named after its operation and bucket, with the putnami.storage.* attributes of fixtures/conventions/storage-spans.json.",
+        "Both runtimes test their storage spans against that fixture."
+      ]
+    },
+    {
+      "id": "publish-spans-are-shared",
+      "text": [
+        "Every runtime records an event publish as a producer span named publish and the topic, with the messaging.* attributes of fixtures/conventions/publish-spans.json.",
+        "The traceparent the event carries names that span.",
+        "Both runtimes test their publish spans against that fixture."
+      ]
+    },
+    {
+      "id": "sub-resource-span-attributes-are-redacted",
+      "text": [
+        "db.query.text replaces every literal with ?, drops comments and is at most 2048 code points.",
+        "url.full holds no credentials, query string or fragment and is at most 2048 code points.",
+        "An object key is recorded only without a query, a fragment, a control character or a credential-like segment, at most 512 code points."
+      ]
+    },
+    {
+      "id": "an-invalid-sub-resource-span-is-refused",
+      "text": [
+        "CheckSubResourceSpan accepts every valid span of the four span fixtures and refuses every invalid one with the rule it breaks, so a runtime test can check the spans it exports."
+      ]
     }
   ],
   "decisions": [

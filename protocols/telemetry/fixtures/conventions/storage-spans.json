@@ -1,0 +1,386 @@
+{
+  "kind": 3,
+  "operations": [
+    "copy",
+    "delete",
+    "exists",
+    "get",
+    "list",
+    "put",
+    "stat"
+  ],
+  "systems": [
+    "azure_blob",
+    "file",
+    "gcs",
+    "memory",
+    "other",
+    "s3"
+  ],
+  "errorTypes": [
+    "already_exists",
+    "canceled",
+    "connection",
+    "not_found",
+    "permission_denied",
+    "timeout",
+    "_OTHER"
+  ],
+  "credentialMarkers": [
+    "apikey",
+    "api_key",
+    "api-key",
+    "credential",
+    "passwd",
+    "password",
+    "private_key",
+    "private-key",
+    "secret",
+    "signature",
+    "token",
+    "x-amz-",
+    "x-goog-"
+  ],
+  "failureMessage": "storage.operation_failed",
+  "attributes": {
+    "required": [
+      "putnami.storage.system",
+      "putnami.storage.bucket",
+      "putnami.storage.operation"
+    ],
+    "optional": [
+      "putnami.storage.object.key",
+      "putnami.storage.object.size",
+      "error.type"
+    ]
+  },
+  "maxObjectKeyLength": 512,
+  "keys": [
+    {
+      "key": "avatars/42.png",
+      "name": "a plain key",
+      "recorded": "avatars/42.png"
+    },
+    {
+      "key": "",
+      "name": "an empty key",
+      "recorded": null
+    },
+    {
+      "key": "exports/report.csv?X-Amz-Signature=abc",
+      "name": "a key with a query",
+      "recorded": null
+    },
+    {
+      "key": "a#b",
+      "name": "a key with a fragment",
+      "recorded": null
+    },
+    {
+      "key": "a\nb",
+      "name": "a key with a control character",
+      "recorded": null
+    },
+    {
+      "key": "ab",
+      "name": "a key with a C1 control character",
+      "recorded": null
+    },
+    {
+      "key": "a b",
+      "name": "a key with a line separator",
+      "recorded": null
+    },
+    {
+      "key": "users/42/reset-token-9f8e.json",
+      "name": "a token segment",
+      "recorded": null
+    },
+    {
+      "key": "Config/SECRETS/prod.env",
+      "name": "a secret segment in any case",
+      "recorded": null
+    },
+    {
+      "key": "x-goog-signature=abc/file",
+      "name": "a signed segment",
+      "recorded": null
+    },
+    {
+      "key": "tok-docs/readme.md",
+      "name": "a segment without a marker stays",
+      "recorded": "tok-docs/readme.md"
+    },
+    {
+      "key": "k/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "name": "a long key is cut",
+      "recorded": "k/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a put",
+      "operation": {
+        "system": "gcs",
+        "bucket": "uploads",
+        "operation": "put",
+        "key": "avatars/42.png",
+        "size": 1024
+      },
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.object.key": "avatars/42.png",
+          "putnami.storage.object.size": 1024,
+          "putnami.storage.operation": "put",
+          "putnami.storage.system": "gcs"
+        }
+      }
+    },
+    {
+      "name": "a get",
+      "operation": {
+        "system": "s3",
+        "bucket": "uploads",
+        "operation": "get",
+        "key": "avatars/42.png",
+        "size": 1024
+      },
+      "span": {
+        "name": "get uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.object.key": "avatars/42.png",
+          "putnami.storage.object.size": 1024,
+          "putnami.storage.operation": "get",
+          "putnami.storage.system": "s3"
+        }
+      }
+    },
+    {
+      "name": "a key with a credential is left out",
+      "operation": {
+        "system": "gcs",
+        "bucket": "private",
+        "operation": "delete",
+        "key": "users/42/api_key.txt"
+      },
+      "span": {
+        "name": "delete private",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.bucket": "private",
+          "putnami.storage.operation": "delete",
+          "putnami.storage.system": "gcs"
+        }
+      }
+    },
+    {
+      "name": "a list",
+      "operation": {
+        "system": "file",
+        "bucket": "local",
+        "operation": "list"
+      },
+      "span": {
+        "name": "list local",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.bucket": "local",
+          "putnami.storage.operation": "list",
+          "putnami.storage.system": "file"
+        }
+      }
+    },
+    {
+      "name": "a copy records its destination",
+      "operation": {
+        "system": "memory",
+        "bucket": "tests",
+        "operation": "copy",
+        "key": "b.txt"
+      },
+      "span": {
+        "name": "copy tests",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.bucket": "tests",
+          "putnami.storage.object.key": "b.txt",
+          "putnami.storage.operation": "copy",
+          "putnami.storage.system": "memory"
+        }
+      }
+    },
+    {
+      "name": "a missing object",
+      "operation": {
+        "system": "gcs",
+        "bucket": "uploads",
+        "operation": "get",
+        "key": "avatars/7.png",
+        "size": 10,
+        "errorType": "not_found"
+      },
+      "span": {
+        "name": "get uploads",
+        "kind": 3,
+        "attributes": {
+          "error.type": "not_found",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.object.key": "avatars/7.png",
+          "putnami.storage.operation": "get",
+          "putnami.storage.system": "gcs"
+        },
+        "status": {
+          "code": 2,
+          "message": "storage.operation_failed"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a key that holds a token",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "gcs",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "users/42/reset-token-9f8e.json"
+        }
+      },
+      "violations": [
+        {
+          "rule": "object-key-not-allowed",
+          "attribute": "putnami.storage.object.key"
+        }
+      ]
+    },
+    {
+      "name": "an operation outside the vocabulary",
+      "span": {
+        "name": "upload uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "gcs",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "upload",
+          "putnami.storage.object.key": "avatars/42.png"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "putnami.storage.operation"
+        }
+      ]
+    },
+    {
+      "name": "a system outside the vocabulary",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "minio",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "avatars/42.png"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "putnami.storage.system"
+        }
+      ]
+    },
+    {
+      "name": "a size as a string",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "gcs",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "avatars/42.png",
+          "putnami.storage.object.size": "1024"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-type",
+          "attribute": "putnami.storage.object.size"
+        }
+      ]
+    },
+    {
+      "name": "a span without its bucket",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "gcs",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "avatars/42.png"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-missing",
+          "attribute": "putnami.storage.bucket"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "an error type without an error status",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "gcs",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "avatars/42.png",
+          "error.type": "timeout"
+        }
+      },
+      "violations": [
+        {
+          "rule": "status"
+        }
+      ]
+    },
+    {
+      "name": "a system outside the vocabulary and a key that holds a token",
+      "span": {
+        "name": "put uploads",
+        "kind": 3,
+        "attributes": {
+          "putnami.storage.system": "minio",
+          "putnami.storage.bucket": "uploads",
+          "putnami.storage.operation": "put",
+          "putnami.storage.object.key": "users/42/reset-token-9f8e.json"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "putnami.storage.system"
+        },
+        {
+          "rule": "object-key-not-allowed",
+          "attribute": "putnami.storage.object.key"
+        }
+      ]
+    }
+  ]
+}

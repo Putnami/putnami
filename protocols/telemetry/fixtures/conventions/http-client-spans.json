@@ -1,0 +1,572 @@
+{
+  "kind": 3,
+  "knownMethods": [
+    "CONNECT",
+    "DELETE",
+    "GET",
+    "HEAD",
+    "OPTIONS",
+    "PATCH",
+    "POST",
+    "PUT",
+    "QUERY",
+    "TRACE"
+  ],
+  "otherMethod": "_OTHER",
+  "otherMethodNamePrefix": "HTTP",
+  "failureMessage": "http.request_failed",
+  "errorStatusFrom": 400,
+  "propagation": {
+    "headers": [
+      "traceparent",
+      "x-putnami-traceparent"
+    ],
+    "rule": "proxy-safe-traceparent.json"
+  },
+  "attributes": {
+    "required": [
+      "http.request.method"
+    ],
+    "optional": [
+      "server.address",
+      "server.port",
+      "url.full",
+      "http.request.method_original",
+      "http.response.status_code",
+      "error.type"
+    ]
+  },
+  "maxURLFullLength": 2048,
+  "urls": [
+    {
+      "name": "query string and fragment are dropped",
+      "redacted": "https://api.example.com/v1/items",
+      "url": "https://api.example.com/v1/items?token=abc&page=2#top"
+    },
+    {
+      "name": "credentials are dropped",
+      "redacted": "https://api.example.com/v1/items",
+      "url": "https://user:p%40ss@api.example.com/v1/items"
+    },
+    {
+      "name": "scheme and host are lower case",
+      "redacted": "https://api.example.com/V1/Items",
+      "url": "HTTPS://API.Example.COM/V1/Items"
+    },
+    {
+      "name": "a default port is dropped",
+      "redacted": "http://example.com/a",
+      "url": "http://example.com:80/a"
+    },
+    {
+      "name": "another port stays",
+      "redacted": "https://example.com:8443/a",
+      "url": "https://example.com:8443/a"
+    },
+    {
+      "name": "an empty path is a slash",
+      "redacted": "https://example.com/",
+      "url": "https://example.com?x=1"
+    },
+    {
+      "name": "an IPv6 host keeps its brackets",
+      "redacted": "http://[::1]:8080/health",
+      "url": "http://[::1]:8080/health"
+    },
+    {
+      "name": "the path stays as given",
+      "redacted": "https://example.com/a%20b/c;v=1",
+      "url": "https://example.com/a%20b/c;v=1"
+    },
+    {
+      "name": "another scheme is not recorded",
+      "redacted": "",
+      "url": "ftp://example.com/file"
+    },
+    {
+      "name": "a relative URL is not recorded",
+      "redacted": "",
+      "url": "/v1/items?x=1"
+    },
+    {
+      "name": "a backslash ends the authority",
+      "redacted": "https://host\\@evil.com/x",
+      "url": "https://host\\@evil.com/x"
+    },
+    {
+      "name": "a host is lowercased in ASCII only",
+      "redacted": "https://bÜcher.example/a",
+      "url": "https://BÜCHER.Example/a"
+    },
+    {
+      "name": "a dotted capital I stays",
+      "redacted": "https://İ.example/",
+      "url": "https://İ.example/"
+    },
+    {
+      "name": "an IPv6 host is lowercased, not compressed",
+      "redacted": "http://[2001:db8:0::1]/",
+      "url": "http://[2001:DB8:0::1]/"
+    },
+    {
+      "name": "a percent-encoded host stays",
+      "redacted": "https://%41pi.example/",
+      "url": "https://%41pi.example/"
+    },
+    {
+      "name": "dot segments stay",
+      "redacted": "https://example.com/a/../b",
+      "url": "https://example.com/a/../b"
+    },
+    {
+      "name": "leading whitespace is not recorded",
+      "redacted": "",
+      "url": " https://example.com/"
+    },
+    {
+      "name": "a space in the path is not recorded",
+      "redacted": "",
+      "url": "https://example.com/a b"
+    },
+    {
+      "name": "a non-ASCII control character stays",
+      "url": "https://example.com/ab",
+      "redacted": "https://example.com/ab"
+    },
+    {
+      "name": "an empty port is not recorded",
+      "redacted": "",
+      "url": "https://example.com:/a"
+    },
+    {
+      "name": "a port loses its leading zeros",
+      "url": "https://example.com:08080/a",
+      "redacted": "https://example.com:8080/a"
+    },
+    {
+      "name": "a port of more than five digits is not recorded",
+      "url": "https://example.com:000080/a",
+      "redacted": ""
+    },
+    {
+      "name": "a long path is cut",
+      "redacted": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a successful request",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/v1/items?page=2",
+        "statusCode": 200
+      },
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "http.response.status_code": 200,
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items"
+        }
+      }
+    },
+    {
+      "name": "a request with credentials",
+      "request": {
+        "method": "POST",
+        "url": "https://bot:hunter2@hooks.example.com:8443/notify?sig=abc",
+        "statusCode": 202
+      },
+      "span": {
+        "name": "POST hooks.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "POST",
+          "http.response.status_code": 202,
+          "server.address": "hooks.example.com",
+          "server.port": 8443,
+          "url.full": "https://hooks.example.com:8443/notify"
+        }
+      }
+    },
+    {
+      "name": "a client error",
+      "request": {
+        "method": "DELETE",
+        "url": "http://inventory.internal/items/42",
+        "statusCode": 404
+      },
+      "span": {
+        "name": "DELETE inventory.internal",
+        "kind": 3,
+        "attributes": {
+          "error.type": "404",
+          "http.request.method": "DELETE",
+          "http.response.status_code": 404,
+          "server.address": "inventory.internal",
+          "server.port": 80,
+          "url.full": "http://inventory.internal/items/42"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      }
+    },
+    {
+      "name": "a server error",
+      "request": {
+        "method": "PUT",
+        "url": "https://api.example.com/items/42",
+        "statusCode": 503
+      },
+      "span": {
+        "name": "PUT api.example.com",
+        "kind": 3,
+        "attributes": {
+          "error.type": "503",
+          "http.request.method": "PUT",
+          "http.response.status_code": 503,
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/items/42"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      }
+    },
+    {
+      "name": "a timeout without a response",
+      "request": {
+        "method": "GET",
+        "url": "https://slow.example.com/",
+        "errorType": "timeout"
+      },
+      "span": {
+        "name": "GET slow.example.com",
+        "kind": 3,
+        "attributes": {
+          "error.type": "timeout",
+          "http.request.method": "GET",
+          "server.address": "slow.example.com",
+          "server.port": 443,
+          "url.full": "https://slow.example.com/"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      }
+    },
+    {
+      "name": "a body read canceled after a response",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/v1/export",
+        "statusCode": 200,
+        "errorType": "canceled"
+      },
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "error.type": "canceled",
+          "http.request.method": "GET",
+          "http.response.status_code": 200,
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/export"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      }
+    },
+    {
+      "name": "a URL that is not recorded",
+      "request": {
+        "method": "GET",
+        "url": "/v1/items?token=abc",
+        "errorType": "connection"
+      },
+      "span": {
+        "name": "GET",
+        "kind": 3,
+        "attributes": {
+          "error.type": "connection",
+          "http.request.method": "GET"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      }
+    },
+    {
+      "name": "an unknown method",
+      "request": {
+        "method": "PURGE",
+        "url": "https://cdn.example.com/a",
+        "statusCode": 200
+      },
+      "span": {
+        "name": "HTTP cdn.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "_OTHER",
+          "http.request.method_original": "PURGE",
+          "http.response.status_code": 200,
+          "server.address": "cdn.example.com",
+          "server.port": 443,
+          "url.full": "https://cdn.example.com/a"
+        }
+      }
+    },
+    {
+      "name": "a method in lower case is unknown",
+      "request": {
+        "method": "get",
+        "url": "https://cdn.example.com/a",
+        "statusCode": 200
+      },
+      "span": {
+        "name": "HTTP cdn.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "_OTHER",
+          "http.request.method_original": "get",
+          "http.response.status_code": 200,
+          "server.address": "cdn.example.com",
+          "server.port": 443,
+          "url.full": "https://cdn.example.com/a"
+        }
+      }
+    },
+    {
+      "name": "an IPv6 host has no brackets in server.address",
+      "request": {
+        "method": "GET",
+        "url": "http://[2001:DB8::1]:8080/health",
+        "statusCode": 200
+      },
+      "span": {
+        "name": "GET 2001:db8::1",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "http.response.status_code": 200,
+          "server.address": "2001:db8::1",
+          "server.port": 8080,
+          "url.full": "http://[2001:db8::1]:8080/health"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a query string in url.full",
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items?token=abc"
+        }
+      },
+      "violations": [
+        {
+          "rule": "url-not-redacted",
+          "attribute": "url.full"
+        }
+      ]
+    },
+    {
+      "name": "credentials in url.full",
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://bot:hunter2@api.example.com/v1/items"
+        }
+      },
+      "violations": [
+        {
+          "rule": "url-not-redacted",
+          "attribute": "url.full"
+        }
+      ]
+    },
+    {
+      "name": "a name with the path",
+      "span": {
+        "name": "GET /v1/items",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items"
+        }
+      },
+      "violations": [
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "a method in lower case",
+      "span": {
+        "name": "get api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "get",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "http.request.method"
+        }
+      ]
+    },
+    {
+      "name": "an unknown method without its original",
+      "span": {
+        "name": "HTTP api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "_OTHER",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-missing",
+          "attribute": "http.request.method_original"
+        }
+      ]
+    },
+    {
+      "name": "a server address that is not the URL's host",
+      "span": {
+        "name": "GET gateway.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "gateway.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "server.address"
+        }
+      ]
+    },
+    {
+      "name": "a server address without url.full",
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-missing",
+          "attribute": "url.full"
+        }
+      ]
+    },
+    {
+      "name": "a 404 without an error status",
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items",
+          "http.response.status_code": 404,
+          "error.type": "404"
+        }
+      },
+      "violations": [
+        {
+          "rule": "status"
+        }
+      ]
+    },
+    {
+      "name": "a 404 with another error type",
+      "span": {
+        "name": "GET api.example.com",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items",
+          "http.response.status_code": 404,
+          "error.type": "client_error"
+        },
+        "status": {
+          "code": 2,
+          "message": "http.request_failed"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "error.type"
+        }
+      ]
+    },
+    {
+      "name": "a query string in url.full and a name with the path",
+      "span": {
+        "name": "GET /v1/items",
+        "kind": 3,
+        "attributes": {
+          "http.request.method": "GET",
+          "server.address": "api.example.com",
+          "server.port": 443,
+          "url.full": "https://api.example.com/v1/items?token=abc"
+        }
+      },
+      "violations": [
+        {
+          "rule": "url-not-redacted",
+          "attribute": "url.full"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    }
+  ]
+}

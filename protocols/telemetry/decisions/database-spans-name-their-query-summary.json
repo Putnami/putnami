@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "database-spans-name-their-query-summary",
+  "statement": "a database span is named after the db.query.summary read from its statement, and sets db.operation.name and db.collection.name only from the caller",
+  "settled": "2026-12-04",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "fixtures/conventions/database-spans.json"
+    ],
+    "pointer": "/cases/0/span/attributes/db.query.summary",
+    "rule": "equals",
+    "value": "SELECT tasks",
+    "whenMissing": "violated"
+  }
+}

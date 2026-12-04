@@ -1,0 +1,960 @@
+{
+  "kind": 3,
+  "system": "postgresql",
+  "batchOperation": "BATCH",
+  "failureMessage": "db.operation_failed",
+  "attributes": {
+    "required": [
+      "db.system.name"
+    ],
+    "optional": [
+      "db.namespace",
+      "db.operation.name",
+      "db.collection.name",
+      "db.query.summary",
+      "db.query.text",
+      "db.operation.batch.size",
+      "db.response.returned_rows",
+      "server.address",
+      "server.port",
+      "error.type",
+      "db.response.status_code"
+    ]
+  },
+  "transaction": {
+    "name": "transaction",
+    "kind": 1,
+    "outcomes": [
+      "commit",
+      "rollback"
+    ],
+    "required": [
+      "db.system.name",
+      "putnami.db.transaction.outcome"
+    ],
+    "optional": [
+      "db.namespace",
+      "server.address",
+      "server.port",
+      "error.type",
+      "db.response.status_code"
+    ]
+  },
+  "maxQueryTextLength": 2048,
+  "queryText": [
+    {
+      "name": "placeholders stay",
+      "statement": "SELECT id, title FROM tasks WHERE workspace_id = $1 AND status = $2",
+      "text": "SELECT id, title FROM tasks WHERE workspace_id = $1 AND status = $2"
+    },
+    {
+      "name": "string and number literals become ?",
+      "statement": "SELECT * FROM users WHERE email = 'ada@example.com' AND age > 42 AND score = -3.5e2",
+      "text": "SELECT * FROM users WHERE email = ? AND age > ? AND score = -?"
+    },
+    {
+      "name": "a doubled quote stays inside its literal",
+      "statement": "UPDATE notes SET body = 'it''s secret' WHERE id = 7",
+      "text": "UPDATE notes SET body = ? WHERE id = ?"
+    },
+    {
+      "name": "escape, bit, hex, national and unicode strings",
+      "statement": "SELECT E'a\\'b', B'1010', X'ff', N'nat', U&'d\\0061t' FROM t",
+      "text": "SELECT ?, ?, ?, ?, ? FROM t"
+    },
+    {
+      "name": "dollar-quoted strings",
+      "statement": "SELECT $$secret$$, $fn$ body $1 'x' $fn$ FROM t WHERE a = $1",
+      "text": "SELECT ?, ? FROM t WHERE a = $1"
+    },
+    {
+      "name": "a dollar quote with a non-ASCII tag",
+      "statement": "SELECT $é$top secret$é$, $tág1$x$tág1$ FROM t",
+      "text": "SELECT ?, ? FROM t"
+    },
+    {
+      "name": "an unterminated quoted identifier hides the rest",
+      "statement": "SELECT \"x FROM t WHERE a = 'secret'",
+      "text": "SELECT ?"
+    },
+    {
+      "name": "comments are removed",
+      "statement": "/* user=ada@example.com /* nested */ */ SELECT 1 -- token=abc\nFROM t",
+      "text": "SELECT ? FROM t"
+    },
+    {
+      "name": "whitespace collapses",
+      "statement": "  SELECT\n\tid\r\n  FROM   tasks  ",
+      "text": "SELECT id FROM tasks"
+    },
+    {
+      "name": "lists of values",
+      "statement": "INSERT INTO tasks (id, title, done) VALUES (1, 'a', true), (2, 'b', NULL)",
+      "text": "INSERT INTO tasks (id, title, done) VALUES (?, ?, true), (?, ?, NULL)"
+    },
+    {
+      "name": "identifiers keep their digits and quotes",
+      "statement": "SELECT t1.col2, \"Weird \"\"Name\"\"\" FROM t1 WHERE x = 0x1F OR y = .5 OR z = 1_000",
+      "text": "SELECT t1.col2, \"Weird \"\"Name\"\"\" FROM t1 WHERE x = ? OR y = ? OR z = ?"
+    },
+    {
+      "name": "an unterminated literal runs to the end",
+      "statement": "SELECT * FROM t WHERE a = 'never closed AND b = 2",
+      "text": "SELECT * FROM t WHERE a = ?"
+    },
+    {
+      "name": "a long statement is cut",
+      "statement": "SELECT col_0, col_1, col_2, col_3, col_4, col_5, col_6, col_7, col_8, col_9, col_10, col_11, col_12, col_13, col_14, col_15, col_16, col_17, col_18, col_19, col_20, col_21, col_22, col_23, col_24, col_25, col_26, col_27, col_28, col_29, col_30, col_31, col_32, col_33, col_34, col_35, col_36, col_37, col_38, col_39, col_40, col_41, col_42, col_43, col_44, col_45, col_46, col_47, col_48, col_49, col_50, col_51, col_52, col_53, col_54, col_55, col_56, col_57, col_58, col_59, col_60, col_61, col_62, col_63, col_64, col_65, col_66, col_67, col_68, col_69, col_70, col_71, col_72, col_73, col_74, col_75, col_76, col_77, col_78, col_79, col_80, col_81, col_82, col_83, col_84, col_85, col_86, col_87, col_88, col_89, col_90, col_91, col_92, col_93, col_94, col_95, col_96, col_97, col_98, col_99, col_100, col_101, col_102, col_103, col_104, col_105, col_106, col_107, col_108, col_109, col_110, col_111, col_112, col_113, col_114, col_115, col_116, col_117, col_118, col_119, col_120, col_121, col_122, col_123, col_124, col_125, col_126, col_127, col_128, col_129, col_130, col_131, col_132, col_133, col_134, col_135, col_136, col_137, col_138, col_139, col_140, col_141, col_142, col_143, col_144, col_145, col_146, col_147, col_148, col_149, col_150, col_151, col_152, col_153, col_154, col_155, col_156, col_157, col_158, col_159, col_160, col_161, col_162, col_163, col_164, col_165, col_166, col_167, col_168, col_169, col_170, col_171, col_172, col_173, col_174, col_175, col_176, col_177, col_178, col_179, col_180, col_181, col_182, col_183, col_184, col_185, col_186, col_187, col_188, col_189, col_190, col_191, col_192, col_193, col_194, col_195, col_196, col_197, col_198, col_199, col_200, col_201, col_202, col_203, col_204, col_205, col_206, col_207, col_208, col_209, col_210, col_211, col_212, col_213, col_214, col_215, col_216, col_217, col_218, col_219, col_220, col_221, col_222, col_223, col_224, col_225, col_226, col_227, col_228, col_229, col_230, col_231, col_232, col_233, col_234, col_235, col_236, col_237, col_238, col_239, col_240, col_241, col_242, col_243, col_244, col_245, col_246, col_247, col_248, col_249, col_250, col_251, col_252, col_253, col_254, col_255, col_256, col_257, col_258, col_259, col_260, col_261, col_262, col_263, col_264, col_265, col_266, col_267, col_268, col_269, col_270, col_271, col_272, col_273, col_274, col_275, col_276, col_277, col_278, col_279, col_280, col_281, col_282, col_283, col_284, col_285, col_286, col_287, col_288, col_289, col_290, col_291, col_292, col_293, col_294, col_295, col_296, col_297, col_298, col_299, col_300, col_301, col_302, col_303, col_304, col_305, col_306, col_307, col_308, col_309, col_310, col_311, col_312, col_313, col_314, col_315, col_316, col_317, col_318, col_319, col_320, col_321, col_322, col_323, col_324, col_325, col_326, col_327, col_328, col_329, col_330, col_331, col_332, col_333, col_334, col_335, col_336, col_337, col_338, col_339, col_340, col_341, col_342, col_343, col_344, col_345, col_346, col_347, col_348, col_349, col_350, col_351, col_352, col_353, col_354, col_355, col_356, col_357, col_358, col_359, col_360, col_361, col_362, col_363, col_364, col_365, col_366, col_367, col_368, col_369, col_370, col_371, col_372, col_373, col_374, col_375, col_376, col_377, col_378, col_379, col_380, col_381, col_382, col_383, col_384, col_385, col_386, col_387, col_388, col_389, col_390, col_391, col_392, col_393, col_394, col_395, col_396, col_397, col_398, col_399 FROM wide_table WHERE id = 42",
+      "text": "SELECT col_0, col_1, col_2, col_3, col_4, col_5, col_6, col_7, col_8, col_9, col_10, col_11, col_12, col_13, col_14, col_15, col_16, col_17, col_18, col_19, col_20, col_21, col_22, col_23, col_24, col_25, col_26, col_27, col_28, col_29, col_30, col_31, col_32, col_33, col_34, col_35, col_36, col_37, col_38, col_39, col_40, col_41, col_42, col_43, col_44, col_45, col_46, col_47, col_48, col_49, col_50, col_51, col_52, col_53, col_54, col_55, col_56, col_57, col_58, col_59, col_60, col_61, col_62, col_63, col_64, col_65, col_66, col_67, col_68, col_69, col_70, col_71, col_72, col_73, col_74, col_75, col_76, col_77, col_78, col_79, col_80, col_81, col_82, col_83, col_84, col_85, col_86, col_87, col_88, col_89, col_90, col_91, col_92, col_93, col_94, col_95, col_96, col_97, col_98, col_99, col_100, col_101, col_102, col_103, col_104, col_105, col_106, col_107, col_108, col_109, col_110, col_111, col_112, col_113, col_114, col_115, col_116, col_117, col_118, col_119, col_120, col_121, col_122, col_123, col_124, col_125, col_126, col_127, col_128, col_129, col_130, col_131, col_132, col_133, col_134, col_135, col_136, col_137, col_138, col_139, col_140, col_141, col_142, col_143, col_144, col_145, col_146, col_147, col_148, col_149, col_150, col_151, col_152, col_153, col_154, col_155, col_156, col_157, col_158, col_159, col_160, col_161, col_162, col_163, col_164, col_165, col_166, col_167, col_168, col_169, col_170, col_171, col_172, col_173, col_174, col_175, col_176, col_177, col_178, col_179, col_180, col_181, col_182, col_183, col_184, col_185, col_186, col_187, col_188, col_189, col_190, col_191, col_192, col_193, col_194, col_195, col_196, col_197, col_198, col_199, col_200, col_201, col_202, col_203, col_204, col_205, col_206, col_207, col_208, col_209, col_210, col_211, col_212, col_213, col_214, col_215, col_216, col_217, col_218, col_219, col_220, col_221, col_222, col_223, col_224, col_225, col_226, col_227, col_228, col_229, col_230, col_231, col_232, col_233, col_234, col_235, col_236, col_237, col_238,…"
+    },
+    {
+      "name": "a cut inside a quoted identifier drops it",
+      "statement": "SELECT id, \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\" FROM t WHERE a = 'secret'",
+      "text": "SELECT id,…"
+    },
+    {
+      "name": "a cast keeps its type name",
+      "statement": "SELECT '2024-01-01'::date, 3::int4 FROM t",
+      "text": "SELECT ?::date, ?::int4 FROM t"
+    },
+    {
+      "name": "an empty statement",
+      "statement": "   ",
+      "text": ""
+    }
+  ],
+  "summaries": [
+    {
+      "collection": "tasks",
+      "name": "select",
+      "operation": "SELECT",
+      "statement": "SELECT id FROM tasks WHERE id = $1"
+    },
+    {
+      "collection": "Public.Tasks",
+      "name": "lowercase select keeps the table as written",
+      "operation": "SELECT",
+      "statement": "select id from Public.Tasks"
+    },
+    {
+      "collection": "public.tasks",
+      "name": "insert",
+      "operation": "INSERT",
+      "statement": "INSERT INTO public.tasks (id) VALUES ($1)"
+    },
+    {
+      "collection": "tasks",
+      "name": "update",
+      "operation": "UPDATE",
+      "statement": "UPDATE ONLY tasks SET done = true"
+    },
+    {
+      "collection": "",
+      "name": "update from another table",
+      "operation": "UPDATE",
+      "statement": "UPDATE tasks SET done = true FROM runs WHERE runs.task_id = tasks.id"
+    },
+    {
+      "collection": "Task Log",
+      "name": "delete",
+      "operation": "DELETE",
+      "statement": "DELETE FROM \"Task Log\" WHERE id = $1"
+    },
+    {
+      "collection": "",
+      "name": "delete using another table",
+      "operation": "DELETE",
+      "statement": "DELETE FROM tasks USING runs WHERE runs.task_id = tasks.id"
+    },
+    {
+      "collection": "",
+      "name": "a join names no collection",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM tasks t JOIN runs r ON r.task_id = t.id"
+    },
+    {
+      "collection": "",
+      "name": "a comma names no collection",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM tasks, runs"
+    },
+    {
+      "collection": "",
+      "name": "a comma after an alias names no collection",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM orders o, customers AS c"
+    },
+    {
+      "collection": "tasks",
+      "name": "an alias keeps the collection",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM tasks AS t WHERE t.id = $1"
+    },
+    {
+      "collection": "tasks",
+      "name": "a subquery in parentheses keeps the outer table",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM tasks WHERE id IN (SELECT task_id FROM runs JOIN x ON true)"
+    },
+    {
+      "collection": "",
+      "name": "a function in FROM names no collection",
+      "operation": "SELECT",
+      "statement": "SELECT * FROM unnest($1::int[])"
+    },
+    {
+      "collection": "",
+      "name": "a select without FROM",
+      "operation": "SELECT",
+      "statement": "SELECT 1"
+    },
+    {
+      "collection": "",
+      "name": "a union names no collection",
+      "operation": "SELECT",
+      "statement": "(SELECT id FROM tasks) UNION (SELECT id FROM runs)"
+    },
+    {
+      "collection": "tasks",
+      "name": "copy",
+      "operation": "COPY",
+      "statement": "COPY tasks (id, title) FROM STDIN"
+    },
+    {
+      "collection": "audit.events",
+      "name": "truncate",
+      "operation": "TRUNCATE",
+      "statement": "TRUNCATE TABLE audit.events"
+    },
+    {
+      "collection": "",
+      "name": "a common table expression",
+      "operation": "WITH",
+      "statement": "WITH recent AS (SELECT * FROM tasks) SELECT * FROM recent"
+    },
+    {
+      "collection": "",
+      "name": "no keyword",
+      "operation": "",
+      "statement": "$1"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a query with its rows",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "SELECT id, title FROM tasks WHERE workspace_id = $1"
+        ],
+        "returnedRows": 3,
+        "serverAddress": "db.internal",
+        "serverPort": 5432
+      },
+      "span": {
+        "name": "SELECT tasks",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "SELECT tasks",
+          "db.query.text": "SELECT id, title FROM tasks WHERE workspace_id = $1",
+          "db.response.returned_rows": 3,
+          "db.system.name": "postgresql",
+          "server.address": "db.internal",
+          "server.port": 5432
+        }
+      }
+    },
+    {
+      "name": "a query with an inline literal",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "DELETE FROM sessions WHERE token = 'abc123'"
+        ],
+        "serverAddress": "db.internal",
+        "serverPort": 5432
+      },
+      "span": {
+        "name": "DELETE sessions",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "DELETE sessions",
+          "db.query.text": "DELETE FROM sessions WHERE token = ?",
+          "db.system.name": "postgresql",
+          "server.address": "db.internal",
+          "server.port": 5432
+        }
+      }
+    },
+    {
+      "name": "a query without a collection",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "SELECT now()"
+        ]
+      },
+      "span": {
+        "name": "SELECT",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "SELECT",
+          "db.query.text": "SELECT now()",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a statement without a keyword is named after the system",
+      "operation": {
+        "statements": [
+          "$1"
+        ]
+      },
+      "span": {
+        "name": "postgresql",
+        "kind": 3,
+        "attributes": {
+          "db.query.text": "$1",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a caller-given operation and collection",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "SELECT * FROM tasks t JOIN runs r ON r.task_id = t.id"
+        ],
+        "operation": "findTaskRuns",
+        "collection": "tasks"
+      },
+      "span": {
+        "name": "findTaskRuns tasks",
+        "kind": 3,
+        "attributes": {
+          "db.collection.name": "tasks",
+          "db.namespace": "app",
+          "db.operation.name": "findTaskRuns",
+          "db.query.summary": "findTaskRuns tasks",
+          "db.query.text": "SELECT * FROM tasks t JOIN runs r ON r.task_id = t.id",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a caller-given collection",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "SELECT * FROM tasks t JOIN runs r ON r.task_id = t.id"
+        ],
+        "collection": "tasks"
+      },
+      "span": {
+        "name": "SELECT tasks",
+        "kind": 3,
+        "attributes": {
+          "db.collection.name": "tasks",
+          "db.namespace": "app",
+          "db.query.summary": "SELECT tasks",
+          "db.query.text": "SELECT * FROM tasks t JOIN runs r ON r.task_id = t.id",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a failed query with a SQLSTATE",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "INSERT INTO users (email) VALUES ($1)"
+        ],
+        "returnedRows": 0,
+        "errorType": "23505"
+      },
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "db.response.status_code": "23505",
+          "db.system.name": "postgresql",
+          "error.type": "23505"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      }
+    },
+    {
+      "name": "a query that timed out",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "SELECT * FROM big"
+        ],
+        "errorType": "timeout"
+      },
+      "span": {
+        "name": "SELECT big",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "SELECT big",
+          "db.query.text": "SELECT * FROM big",
+          "db.system.name": "postgresql",
+          "error.type": "timeout"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      }
+    },
+    {
+      "name": "a batch of one statement is a single operation",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "UPDATE runs SET done = true WHERE id = $1"
+        ],
+        "batch": true
+      },
+      "span": {
+        "name": "UPDATE runs",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "UPDATE runs",
+          "db.query.text": "UPDATE runs SET done = true WHERE id = $1",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a batch sharing one operation",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "INSERT INTO tasks (id) VALUES ($1)",
+          "INSERT INTO tasks (id) VALUES ($1)",
+          "INSERT INTO tasks (id) VALUES (3)"
+        ],
+        "batch": true
+      },
+      "span": {
+        "name": "BATCH INSERT tasks",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.operation.batch.size": 3,
+          "db.query.summary": "BATCH INSERT tasks",
+          "db.query.text": "INSERT INTO tasks (id) VALUES ($1); INSERT INTO tasks (id) VALUES (?)",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a mixed batch",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "INSERT INTO tasks (id) VALUES ($1)",
+          "UPDATE runs SET done = true"
+        ],
+        "batch": true
+      },
+      "span": {
+        "name": "BATCH",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.operation.batch.size": 2,
+          "db.query.summary": "BATCH",
+          "db.query.text": "INSERT INTO tasks (id) VALUES ($1); UPDATE runs SET done = true",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a batch whose text is cut inside a quoted identifier",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "UPDATE runs SET done = true WHERE id = $1",
+          "SELECT \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\" FROM t"
+        ],
+        "batch": true
+      },
+      "span": {
+        "name": "BATCH",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.operation.batch.size": 2,
+          "db.query.summary": "BATCH",
+          "db.query.text": "UPDATE runs SET done = true WHERE id = $1; SELECT…",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a batch with a caller-given operation",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "INSERT INTO tasks (id) VALUES ($1)",
+          "INSERT INTO tasks (id) VALUES ($1)"
+        ],
+        "batch": true,
+        "operation": "INSERT",
+        "collection": "tasks"
+      },
+      "span": {
+        "name": "BATCH INSERT tasks",
+        "kind": 3,
+        "attributes": {
+          "db.collection.name": "tasks",
+          "db.namespace": "app",
+          "db.operation.batch.size": 2,
+          "db.operation.name": "BATCH INSERT",
+          "db.query.summary": "BATCH INSERT tasks",
+          "db.query.text": "INSERT INTO tasks (id) VALUES ($1)",
+          "db.system.name": "postgresql"
+        }
+      }
+    },
+    {
+      "name": "a copy",
+      "operation": {
+        "namespace": "app",
+        "statements": [
+          "COPY tasks (id, title) FROM STDIN"
+        ],
+        "serverAddress": "db.internal",
+        "serverPort": 5432
+      },
+      "span": {
+        "name": "COPY tasks",
+        "kind": 3,
+        "attributes": {
+          "db.namespace": "app",
+          "db.query.summary": "COPY tasks",
+          "db.query.text": "COPY tasks (id, title) FROM STDIN",
+          "db.system.name": "postgresql",
+          "server.address": "db.internal",
+          "server.port": 5432
+        }
+      }
+    }
+  ],
+  "transactions": [
+    {
+      "name": "a committed transaction",
+      "span": {
+        "name": "transaction",
+        "kind": 1,
+        "attributes": {
+          "db.namespace": "app",
+          "db.system.name": "postgresql",
+          "putnami.db.transaction.outcome": "commit",
+          "server.address": "db.internal",
+          "server.port": 5432
+        }
+      },
+      "transaction": {
+        "namespace": "app",
+        "serverAddress": "db.internal",
+        "serverPort": 5432,
+        "outcome": "commit"
+      }
+    },
+    {
+      "name": "a rollback the caller asked for",
+      "span": {
+        "name": "transaction",
+        "kind": 1,
+        "attributes": {
+          "db.namespace": "app",
+          "db.system.name": "postgresql",
+          "putnami.db.transaction.outcome": "rollback"
+        }
+      },
+      "transaction": {
+        "namespace": "app",
+        "outcome": "rollback"
+      }
+    },
+    {
+      "name": "a transaction whose work failed",
+      "span": {
+        "name": "transaction",
+        "kind": 1,
+        "attributes": {
+          "db.namespace": "app",
+          "db.response.status_code": "40001",
+          "db.system.name": "postgresql",
+          "error.type": "40001",
+          "putnami.db.transaction.outcome": "rollback"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      },
+      "transaction": {
+        "namespace": "app",
+        "outcome": "rollback",
+        "errorType": "40001"
+      }
+    },
+    {
+      "name": "a transaction whose commit was canceled",
+      "span": {
+        "name": "transaction",
+        "kind": 1,
+        "attributes": {
+          "db.namespace": "app",
+          "db.system.name": "postgresql",
+          "error.type": "canceled",
+          "putnami.db.transaction.outcome": "rollback"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      },
+      "transaction": {
+        "namespace": "app",
+        "outcome": "rollback",
+        "errorType": "canceled"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "the driver's message as the status",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "error.type": "23505",
+          "db.response.status_code": "23505"
+        },
+        "status": {
+          "code": 2,
+          "message": "duplicate key value violates unique constraint \"users_email_key\""
+        }
+      },
+      "violations": [
+        {
+          "rule": "status"
+        }
+      ]
+    },
+    {
+      "name": "an inline value in the query text",
+      "span": {
+        "name": "DELETE sessions",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.query.summary": "DELETE sessions",
+          "db.query.text": "DELETE FROM sessions WHERE token = 'abc123'"
+        }
+      },
+      "violations": [
+        {
+          "rule": "query-text-not-sanitized",
+          "attribute": "db.query.text"
+        }
+      ]
+    },
+    {
+      "name": "a value in a dollar quote with a non-ASCII tag",
+      "span": {
+        "name": "SELECT",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.query.summary": "SELECT",
+          "db.query.text": "SELECT $é$top secret$é$"
+        }
+      },
+      "violations": [
+        {
+          "rule": "query-text-not-sanitized",
+          "attribute": "db.query.text"
+        }
+      ]
+    },
+    {
+      "name": "a batch of one statement",
+      "span": {
+        "name": "BATCH UPDATE runs",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.query.summary": "BATCH UPDATE runs",
+          "db.operation.batch.size": 1
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "db.operation.batch.size"
+        }
+      ]
+    },
+    {
+      "name": "a query text over its bound",
+      "span": {
+        "name": "SELECT",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.query.summary": "SELECT",
+          "db.query.text": "SELECT a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a, a"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-too-long",
+          "attribute": "db.query.text"
+        }
+      ]
+    },
+    {
+      "name": "a server kind",
+      "span": {
+        "name": "INSERT users",
+        "kind": 2,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)"
+        }
+      },
+      "violations": [
+        {
+          "rule": "kind"
+        }
+      ]
+    },
+    {
+      "name": "a name other than the query summary",
+      "span": {
+        "name": "query",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)"
+        }
+      },
+      "violations": [
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "a returned row count as a string",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "db.response.returned_rows": "3"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-type",
+          "attribute": "db.response.returned_rows"
+        }
+      ]
+    },
+    {
+      "name": "an attribute outside the convention",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "db.statement": "INSERT INTO users (email) VALUES ($1)"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-unknown",
+          "attribute": "db.statement"
+        }
+      ]
+    },
+    {
+      "name": "a SQLSTATE without its response status code",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "error.type": "23505"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-missing",
+          "attribute": "db.response.status_code"
+        }
+      ]
+    },
+    {
+      "name": "an error type outside the vocabulary",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)",
+          "error.type": "pq: connection refused"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "error.type"
+        }
+      ]
+    },
+    {
+      "name": "an error status without an error type",
+      "span": {
+        "name": "INSERT users",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.namespace": "app",
+          "db.query.summary": "INSERT users",
+          "db.query.text": "INSERT INTO users (email) VALUES ($1)"
+        },
+        "status": {
+          "code": 2,
+          "message": "db.operation_failed"
+        }
+      },
+      "violations": [
+        {
+          "rule": "status"
+        }
+      ]
+    },
+    {
+      "name": "a transaction outcome outside the vocabulary",
+      "span": {
+        "name": "transaction",
+        "kind": 1,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "putnami.db.transaction.outcome": "abort"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "putnami.db.transaction.outcome"
+        }
+      ]
+    },
+    {
+      "name": "a transaction of kind client",
+      "span": {
+        "name": "transaction",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "putnami.db.transaction.outcome": "commit"
+        }
+      },
+      "violations": [
+        {
+          "rule": "kind"
+        }
+      ]
+    },
+    {
+      "name": "an inline value and a name other than the summary",
+      "span": {
+        "name": "DELETE",
+        "kind": 3,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "db.query.summary": "DELETE sessions",
+          "db.query.text": "DELETE FROM sessions WHERE token = 'abc123'"
+        }
+      },
+      "violations": [
+        {
+          "rule": "query-text-not-sanitized",
+          "attribute": "db.query.text"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "a transaction outcome outside the vocabulary and another name",
+      "span": {
+        "name": "tx",
+        "kind": 1,
+        "attributes": {
+          "db.system.name": "postgresql",
+          "putnami.db.transaction.outcome": "abort"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "putnami.db.transaction.outcome"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "rules": [
+    "family",
+    "kind",
+    "name",
+    "attribute-missing",
+    "attribute-unknown",
+    "attribute-type",
+    "attribute-value",
+    "attribute-too-long",
+    "query-text-not-sanitized",
+    "url-not-redacted",
+    "object-key-not-allowed",
+    "status"
+  ],
+  "families": [
+    "database-spans.json",
+    "http-client-spans.json",
+    "storage-spans.json",
+    "publish-spans.json"
+  ],
+  "maxAttributeLength": 256,
+  "truncationMarker": "…",
+  "transportErrorTypes": [
+    "canceled",
+    "connection",
+    "timeout",
+    "_OTHER"
+  ],
+  "successStatus": "unset",
+  "errorStatusCode": 2,
+  "violationOrder": {
+    "common": [
+      "kind",
+      "attribute-missing for each required attribute, in the family's required order",
+      "for each attribute by key, in code point order: attribute-unknown, attribute-type or attribute-too-long",
+      "the family's own rules, in the order below",
+      "status"
+    ],
+    "database": [
+      "query-text-not-sanitized",
+      "attribute-value error.type",
+      "attribute-value db.response.status_code",
+      "attribute-missing db.response.status_code",
+      "name",
+      "attribute-value db.operation.batch.size"
+    ],
+    "transaction": [
+      "query-text-not-sanitized",
+      "attribute-value error.type",
+      "attribute-value db.response.status_code",
+      "attribute-missing db.response.status_code",
+      "attribute-value putnami.db.transaction.outcome",
+      "name"
+    ],
+    "http-client": [
+      "attribute-missing http.request.method_original, attribute-value http.request.method or attribute-unknown http.request.method_original",
+      "url-not-redacted, attribute-value server.address or attribute-missing url.full",
+      "name",
+      "attribute-value error.type"
+    ],
+    "storage": [
+      "attribute-value putnami.storage.system",
+      "attribute-value putnami.storage.operation",
+      "object-key-not-allowed",
+      "attribute-value error.type",
+      "name"
+    ],
+    "publish": [
+      "attribute-value messaging.operation.name",
+      "attribute-value messaging.operation.type",
+      "name",
+      "attribute-value error.type"
+    ]
+  },
+  "invalid": [
+    {
+      "name": "a span of no sub-resource family",
+      "span": {
+        "name": "process orders.created",
+        "kind": 5,
+        "attributes": {
+          "messaging.operation.name": "process",
+          "messaging.destination.name": "orders.created"
+        }
+      },
+      "violations": [
+        {
+          "rule": "family"
+        }
+      ]
+    },
+    {
+      "name": "a string attribute over its bound",
+      "span": {
+        "name": "publish tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.destination.name": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-too-long",
+          "attribute": "messaging.destination.name"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    }
+  ]
+}

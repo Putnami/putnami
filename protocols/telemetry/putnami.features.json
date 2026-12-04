@@ -370,6 +370,97 @@
               "a-first-run-outside-its-commands-is-refused"
             ]
           }
+        },
+        {
+          "id": "database-spans-are-shared",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-database-span-convention-matches-its-fixture"
+            ]
+          }
+        },
+        {
+          "id": "database-transactions-parent-their-queries",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-database-span-convention-matches-its-fixture"
+            ]
+          }
+        },
+        {
+          "id": "outbound-http-spans-are-shared",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-outbound-http-span-convention-matches-its-fixture"
+            ]
+          }
+        },
+        {
+          "id": "storage-spans-are-shared",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-storage-span-convention-matches-its-fixture"
+            ]
+          }
+        },
+        {
+          "id": "publish-spans-are-shared",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-publish-span-convention-matches-its-fixture"
+            ]
+          }
+        },
+        {
+          "id": "sub-resource-span-attributes-are-redacted",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-redaction-rules-match-their-fixtures"
+            ]
+          }
+        },
+        {
+          "id": "an-invalid-sub-resource-span-is-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-invalid-sub-resource-span-is-refused"
+            ]
+          }
         }
       ]
     }

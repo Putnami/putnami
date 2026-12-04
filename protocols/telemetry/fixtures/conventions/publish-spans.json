@@ -1,0 +1,224 @@
+{
+  "kind": 4,
+  "namePrefix": "publish ",
+  "operation": "publish",
+  "operationType": "send",
+  "systems": {
+    "eventserver": "putnami_eventserver",
+    "pubsub": "gcp_pubsub"
+  },
+  "failureMessage": "events.publish_failed",
+  "traceContext": "event-trace-context.json",
+  "attributes": {
+    "required": [
+      "messaging.operation.name",
+      "messaging.operation.type",
+      "messaging.destination.name"
+    ],
+    "optional": [
+      "messaging.system",
+      "messaging.message.id",
+      "error.type"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a publish",
+      "operation": {
+        "system": "gcp_pubsub",
+        "topic": "orders.created",
+        "messageId": "m-1"
+      },
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.destination.name": "orders.created",
+          "messaging.message.id": "m-1",
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.system": "gcp_pubsub"
+        }
+      }
+    },
+    {
+      "name": "a publish without a known system or id",
+      "operation": {
+        "topic": "orders.created"
+      },
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.destination.name": "orders.created",
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send"
+        }
+      }
+    },
+    {
+      "name": "a failed publish records no message id",
+      "operation": {
+        "system": "putnami_eventserver",
+        "topic": "orders.created",
+        "messageId": "m-2",
+        "errorType": "timeout"
+      },
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "error.type": "timeout",
+          "messaging.destination.name": "orders.created",
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.system": "putnami_eventserver"
+        },
+        "status": {
+          "code": 2,
+          "message": "events.publish_failed"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a consumer kind",
+      "span": {
+        "name": "publish orders.created",
+        "kind": 5,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.destination.name": "orders.created"
+        }
+      },
+      "violations": [
+        {
+          "rule": "kind"
+        }
+      ]
+    },
+    {
+      "name": "a name that does not start with publish",
+      "span": {
+        "name": "orders.created publish",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.destination.name": "orders.created"
+        }
+      },
+      "violations": [
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "an operation type other than send",
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "publish",
+          "messaging.destination.name": "orders.created"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "messaging.operation.type"
+        }
+      ]
+    },
+    {
+      "name": "a publish without its topic",
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-missing",
+          "attribute": "messaging.destination.name"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    },
+    {
+      "name": "the transport's error text as the status",
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.destination.name": "orders.created",
+          "error.type": "timeout"
+        },
+        "status": {
+          "code": 2,
+          "message": "context deadline exceeded"
+        }
+      },
+      "violations": [
+        {
+          "rule": "status"
+        }
+      ]
+    },
+    {
+      "name": "the transport's error text as the error type",
+      "span": {
+        "name": "publish orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "send",
+          "messaging.destination.name": "orders.created",
+          "error.type": "dial tcp 10.0.0.1: password=hunter2"
+        },
+        "status": {
+          "code": 2,
+          "message": "events.publish_failed"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "error.type"
+        }
+      ]
+    },
+    {
+      "name": "an operation type other than send and another name",
+      "span": {
+        "name": "send orders.created",
+        "kind": 4,
+        "attributes": {
+          "messaging.operation.name": "publish",
+          "messaging.operation.type": "publish",
+          "messaging.destination.name": "orders.created"
+        }
+      },
+      "violations": [
+        {
+          "rule": "attribute-value",
+          "attribute": "messaging.operation.type"
+        },
+        {
+          "rule": "name"
+        }
+      ]
+    }
+  ]
+}

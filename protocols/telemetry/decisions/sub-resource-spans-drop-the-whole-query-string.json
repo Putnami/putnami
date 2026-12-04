@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "sub-resource-spans-drop-the-whole-query-string",
+  "statement": "an outbound HTTP span drops the whole query string of url.full, and a database span sanitizes db.query.text even when it is parameterized, beyond what OpenTelemetry requires",
+  "settled": "2026-12-04",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "fixtures/conventions/http-client-spans.json"
+    ],
+    "pointer": "/urls/0/redacted",
+    "rule": "equals",
+    "value": "https://api.example.com/v1/items",
+    "whenMissing": "violated"
+  }
+}
