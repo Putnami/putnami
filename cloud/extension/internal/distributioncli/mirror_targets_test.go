@@ -317,3 +317,49 @@ func TestDistributionHelpDocumentsTheMirrorCommands(t *testing.T) {
 		t.Errorf("help does not say where the credential comes from:\n%s", joined)
 	}
 }
+
+// A promotion target is onboarded with its trigger and its credential expiry,
+// and a rotation states the expiry of the new credential. A date reads as
+// midnight UTC.
+func TestMirrorCLISendsThePromotionTriggerAndTheCredentialExpiry(t *testing.T) {
+	var calls []mirrorCall
+	root, env, ioctx := mirrorCLIFixture(t, &calls)
+
+	withStdinCredential(t, "npm-granular-token")
+	if err := Distribution(map[string]any{
+		"ecosystem": "npm", "id": "npmjs", "destination": "https://registry.npmjs.org",
+		"trigger": "promotion", "credential-expires-at": "2027-02-01",
+	}, []string{"mirrors", "add"}, root, env, ioctx); err != nil {
+		t.Fatalf("mirrors add: %v", err)
+	}
+	withStdinCredential(t, "npm-granular-token-2")
+	if err := Distribution(map[string]any{
+		"credential-expires-at": "2027-05-01T12:00:00+02:00",
+	}, []string{"mirrors", "rotate-credential", "npmjs"}, root, env, ioctx); err != nil {
+		t.Fatalf("mirrors rotate-credential: %v", err)
+	}
+	if len(calls) != 2 {
+		t.Fatalf("calls = %#v", calls)
+	}
+	if calls[0].body["trigger"] != "promotion" || calls[0].body["credential_expires_at"] != "2027-02-01T00:00:00Z" {
+		t.Fatalf("onboarding body = %#v", calls[0].body)
+	}
+	if calls[1].body["credential_expires_at"] != "2027-05-01T10:00:00Z" {
+		t.Fatalf("rotation body = %#v", calls[1].body)
+	}
+
+	for _, params := range []map[string]any{
+		{"ecosystem": "npm", "id": "npmjs", "destination": "https://registry.npmjs.org", "trigger": "publish"},
+		{"ecosystem": "oci", "id": "ghcr", "destination": "ghcr.io/putnami", "trigger": "promotion"},
+		{"ecosystem": "npm", "id": "npmjs", "destination": "https://registry.npmjs.org", "credential-expires-at": "soon"},
+	} {
+		withStdinCredential(t, "token")
+		err := Distribution(params, []string{"mirrors", "add"}, root, env, ioctx)
+		if err == nil || clicore.ExitCode(err) != clicore.ExitUsage {
+			t.Fatalf("mirrors add %v: err = %v", params, err)
+		}
+	}
+	if len(calls) != 2 {
+		t.Fatalf("a refused command reached the registry: %#v", calls[2:])
+	}
+}

@@ -278,6 +278,9 @@
       "MirrorCredentialRequest": {
         "additionalProperties": false,
         "properties": {
+          "credential_expires_at": {
+            "type": "string"
+          },
           "password": {
             "type": "string"
           },
@@ -308,6 +311,9 @@
             },
             "type": "array"
           },
+          "credential_expires_at": {
+            "type": "string"
+          },
           "destination": {
             "type": "string"
           },
@@ -324,6 +330,9 @@
             "type": "string"
           },
           "token": {
+            "type": "string"
+          },
+          "trigger": {
             "type": "string"
           },
           "username": {
@@ -365,6 +374,9 @@
           "created_by": {
             "type": "string"
           },
+          "credential_expires_at": {
+            "type": "string"
+          },
           "credential_generation": {
             "format": "int64",
             "maximum": 9223372036854775807,
@@ -390,6 +402,9 @@
             "type": "string"
           },
           "revoked_by": {
+            "type": "string"
+          },
+          "trigger": {
             "type": "string"
           }
         },

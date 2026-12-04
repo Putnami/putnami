@@ -21,10 +21,11 @@ import (
 //	putnami cloud packages grants list
 //	putnami cloud packages grants revoke <grant-id>
 //	putnami cloud packages mirrors add --ecosystem npm --id npmjs --destination https://registry.npmjs.org < token.txt
+//	putnami cloud packages mirrors add --ecosystem npm --id npmjs --destination https://registry.npmjs.org --trigger promotion --credential-expires-at 2027-02-01 < token.txt
 //	putnami cloud packages mirrors add --ecosystem archive --id github-cli --destination github.com/Putnami/cli --package putnami/cli < token.txt
 //	putnami cloud packages mirrors list
 //	putnami cloud packages mirrors remove <id>
-//	putnami cloud packages mirrors rotate-credential <id> < token.txt
+//	putnami cloud packages mirrors rotate-credential <id> [--credential-expires-at <date>] < token.txt
 func Distribution(params map[string]any, args []string, workspaceRoot string, env map[string]string, ioctx clicore.IO) error {
 	pos := commandPositionals(args)
 	if len(pos) == 0 || pos[0] == "help" {
@@ -87,10 +88,10 @@ func distributionHelp(params map[string]any, ioctx clicore.IO) error {
 		{"command": "cloud packages grants create", "description": "grant one workspace read access to release history, optionally through one channel"},
 		{"command": "cloud packages grants list", "description": "list the linked owner workspace's grants"},
 		{"command": "cloud packages grants revoke", "description": "revoke one linked-workspace grant by immutable id"},
-		{"command": "cloud packages mirrors add", "description": "onboard one npm, oci or archive (GitHub Release assets) public mirror target; the token or password is read from stdin"},
+		{"command": "cloud packages mirrors add", "description": "onboard one npm, oci or archive (GitHub Release assets) public mirror target; the token or password is read from stdin; --trigger promotion copies npm only when a tag channel is promoted"},
 		{"command": "cloud packages mirrors list", "description": "list the linked owner workspace's public mirror targets"},
 		{"command": "cloud packages mirrors remove", "description": "revoke one public mirror target by id; pending copies stop"},
-		{"command": "cloud packages mirrors rotate-credential", "description": "replace one target's credential from stdin; accepted copies keep running"},
+		{"command": "cloud packages mirrors rotate-credential", "description": "replace one target's credential from stdin, with its --credential-expires-at; accepted copies keep running"},
 	}
 	if clicore.StructuredOutput(params) {
 		clicore.WriteResult(map[string]any{"commands": commands}, params, ioctx, "")

@@ -1208,6 +1208,14 @@
           "type": "string",
           "description": "The one <namespace>/<name> package an archive mirror target copies."
         },
+        "trigger": {
+          "type": "string",
+          "description": "For mirrors add: release (default) copies each release that names the target; promotion, npm only, copies only when a person promotes a release's tag channel onto a mutable channel such as latest."
+        },
+        "credential-expires-at": {
+          "type": "string",
+          "description": "For mirrors add and rotate-credential: when the credential expires, an RFC 3339 time or a YYYY-MM-DD date read as midnight UTC. A rotation without it clears the stored expiry."
+        },
         "registry-oci-url": {
           "type": "string",
           "description": "OCI registry (oci.putnami.dev) base URL override."

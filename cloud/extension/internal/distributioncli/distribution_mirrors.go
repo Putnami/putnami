@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	putserverclient "go.putnami.dev/cloud/clients/put-server/go"
 	clicore "go.putnami.dev/cloud/extension/internal/clicore"
@@ -35,6 +36,17 @@ func distributionMirrorAdd(params map[string]any, workspaceRoot string, env map[
 	destination := clicore.ScalarStringValue(clicore.Param(params, "destination"))
 	username := clicore.ScalarStringValue(clicore.Param(params, "username"))
 	pkg := clicore.ScalarStringValue(clicore.Param(params, "package"))
+	trigger := clicore.ScalarStringValue(clicore.Param(params, "trigger"))
+	if trigger != "" && trigger != mirrorTriggerRelease && trigger != mirrorTriggerPromotion {
+		return clicore.NewError("--trigger is release or promotion", clicore.ExitUsage)
+	}
+	if trigger == mirrorTriggerPromotion && ecosystem != "npm" {
+		return clicore.NewError("--trigger promotion applies to npm mirror targets only", clicore.ExitUsage)
+	}
+	expiresAt, err := mirrorCredentialExpiry(params)
+	if err != nil {
+		return err
+	}
 	if !mirrorEcosystems[ecosystem] || id == "" || id != strings.TrimSpace(id) ||
 		destination == "" || destination != strings.TrimSpace(destination) {
 		usage := "mirrors add requires --ecosystem npm|oci|archive, --id <id> and --destination <target>"
@@ -77,6 +89,12 @@ func distributionMirrorAdd(params map[string]any, workspaceRoot string, env map[
 	}
 	if pkg != "" {
 		body.Package = &pkg
+	}
+	if trigger != "" {
+		body.Trigger = &trigger
+	}
+	if expiresAt != "" {
+		body.CredentialExpiresAt = &expiresAt
 	}
 	if username != "" {
 		body.Username, body.Password = &username, &secret
@@ -141,6 +159,12 @@ func distributionMirrorsList(params map[string]any, workspaceRoot string, env ma
 		if pkg := clicore.ValueString(row, "package"); pkg != "" {
 			line += " package=" + pkg
 		}
+		if trigger := clicore.ValueString(row, "trigger"); trigger == mirrorTriggerPromotion {
+			line += " trigger=" + trigger
+		}
+		if expires := clicore.ValueString(row, "credential_expires_at"); expires != "" {
+			line += " credential-expires=" + expires
+		}
 		return line
 	})
 }
@@ -179,6 +203,10 @@ func distributionMirrorRotate(params map[string]any, workspaceRoot string, env m
 		return clicore.NewError("cloud packages mirrors rotate-credential requires <id>", clicore.ExitUsage)
 	}
 	username := clicore.ScalarStringValue(clicore.Param(params, "username"))
+	expiresAt, err := mirrorCredentialExpiry(params)
+	if err != nil {
+		return err
+	}
 	secret, err := readMirrorCredential()
 	if err != nil {
 		return err
@@ -188,6 +216,9 @@ func distributionMirrorRotate(params map[string]any, workspaceRoot string, env m
 		return err
 	}
 	body := putserverclient.MirrorCredentialRequest{}
+	if expiresAt != "" {
+		body.CredentialExpiresAt = &expiresAt
+	}
 	if username != "" {
 		body.Username, body.Password = &username, &secret
 	} else {
@@ -208,9 +239,37 @@ func distributionMirrorRotate(params map[string]any, workspaceRoot string, env m
 	if err != nil {
 		return err
 	}
-	clicore.WriteResult(response, params, ioctx,
-		"Rotated the credential of public mirror target "+id+". Accepted copies keep executing.")
+	message := "Rotated the credential of public mirror target " + id + ". Accepted copies keep executing."
+	if expiresAt == "" {
+		// The stored expiry belonged to the old credential, so a rotation that
+		// states none clears it; say so rather than drop it silently.
+		message += " No --credential-expires-at was given, so the target states no credential expiry and none will be reported."
+	}
+	clicore.WriteResult(response, params, ioctx, message)
 	return nil
+}
+
+// Mirror target triggers. A release target is copied to by a release that
+// names it; a promotion target only when a release's tag channel is promoted.
+const (
+	mirrorTriggerRelease   = "release"
+	mirrorTriggerPromotion = "promotion"
+)
+
+// mirrorCredentialExpiry reads --credential-expires-at: an RFC 3339 time or a
+// date, read as midnight UTC. Empty states no expiry.
+func mirrorCredentialExpiry(params map[string]any) (string, error) {
+	value := strings.TrimSpace(clicore.ScalarStringValue(clicore.Param(params, "credential-expires-at")))
+	if value == "" {
+		return "", nil
+	}
+	if parsed, err := time.Parse(time.RFC3339, value); err == nil {
+		return parsed.UTC().Format(time.RFC3339), nil
+	}
+	if parsed, err := time.Parse(time.DateOnly, value); err == nil {
+		return parsed.UTC().Format(time.RFC3339), nil
+	}
+	return "", clicore.NewError("--credential-expires-at takes an RFC 3339 time or a YYYY-MM-DD date", clicore.ExitUsage)
 }
 
 // readMirrorCredential reads the token or password from standard input. An

@@ -438,10 +438,15 @@ input. `mirrors list` then shows the `npmjs` target with the destination
 `https://registry.npmjs.org`:
 
 ```sh
-putnami cloud packages mirrors add --ecosystem npm --id npmjs --destination https://registry.npmjs.org < token.txt
+putnami cloud packages mirrors add --ecosystem npm --id npmjs --destination https://registry.npmjs.org --credential-expires-at <YYYY-MM-DD> < token.txt
 putnami cloud packages mirrors list                  # the registered targets
-putnami cloud packages mirrors rotate-credential npmjs < token.txt
+putnami cloud packages mirrors rotate-credential npmjs --credential-expires-at <YYYY-MM-DD> < token.txt
 ```
+
+Register the target without `--trigger promotion`: the provider refuses a
+release that names a promotion target, so the publish of step 3 would fail.
+State the token's expiry with `--credential-expires-at`; the provider warns
+14 days before it lapses. A rotation without it clears the stored expiry.
 
 After the publish, check one package on both registries: the tarball
 npmjs.org serves has the SHA-256 of the one the Putnami registry serves.
