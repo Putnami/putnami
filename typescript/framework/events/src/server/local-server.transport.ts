@@ -1,3 +1,4 @@
+import { tracedFetch } from '@putnami/application';
 import type { DetachedScope } from '@putnami/runtime';
 import { PUTNAMI_EVENTS_PROTOCOL } from '../protocol';
 import type { HandlerDefinition } from '../handler/handler';
@@ -249,7 +250,7 @@ export class LocalServerTransport implements Transport {
   }
 
   private async pull(subscriberId: string, signal: AbortSignal): Promise<PullResponse | undefined> {
-    const response = await fetch(`${this.baseUrl}/pull`, {
+    const response = await tracedFetch(`${this.baseUrl}/pull`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...this.authHeaders },
       body: JSON.stringify({ subscriberId, timeoutMs: 25_000 } satisfies PullRequest),
@@ -270,7 +271,7 @@ export class LocalServerTransport implements Transport {
 
   private async request<T = void>(path: string, init: RequestInit): Promise<T> {
     const headers = { ...((init.headers as Record<string, string>) ?? {}), ...this.authHeaders };
-    const response = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    const response = await tracedFetch(`${this.baseUrl}${path}`, { ...init, headers });
     if (!response.ok) {
       const body = await response.text();
       throw new Error(body || `Request failed: ${path} (${response.status})`);

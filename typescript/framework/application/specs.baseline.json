@@ -127,6 +127,7 @@
     "typescript/service-telemetry#logs-from-environment",
     "typescript/service-telemetry#opt-in-with-explicit-endpoint",
     "typescript/service-telemetry#otlp-metrics-rendering",
+    "typescript/service-telemetry#outbound-http-spans",
     "typescript/service-telemetry#outermost-request-instrumentation",
     "typescript/service-telemetry#parent-policy",
     "typescript/service-telemetry#per-push-credential",

@@ -2,7 +2,16 @@ import { validateKey } from '../backend/key.utils';
 import type { StorageBackend } from '../backend/storage.backend';
 import type { BucketDefinition } from '../bucket/bucket.types';
 import { BucketHelper } from '../bucket/bucket.helper';
-import { type StorageMetrics, recordSlowStorageOp, recordStorageError, recordStorageOp } from '../observability';
+import { traceSubResource } from '@putnami/application';
+import {
+  isSpannedStorageOperation,
+  type StorageMetrics,
+  recordSlowStorageOp,
+  recordStorageError,
+  recordStorageOp,
+  storageOperationSpan,
+  storageSystemOf,
+} from '../observability';
 import type {
   GetResult,
   ListOptions,
@@ -21,7 +30,8 @@ import type {
  * - Object-key validation (path traversal, null bytes, absolute paths) at the
  *   public boundary, so every backend inherits it regardless of configuration
  * - Bucket constraint validation (max file size, allowed MIME types)
- * - Observability (metrics, slow operation warnings)
+ * - Observability (metrics, slow operation warnings, and a storage span per
+ *   object operation inside a telemetry span)
  * - Consistent error handling
  *
  * @example
@@ -124,7 +134,7 @@ export class StorageClient {
   async copy(source: string, destination: string): Promise<void> {
     validateKey(source);
     validateKey(destination);
-    return this.observe('copy', source, () => this.backend.copy(this.bucketName, source, destination));
+    return this.observe('copy', source, () => this.backend.copy(this.bucketName, source, destination), destination);
   }
 
   /**
@@ -159,7 +169,34 @@ export class StorageClient {
 
   // ---- Observability ----
 
-  private async observe<R>(operation: StorageOperation, key: string | undefined, fn: () => Promise<R>): Promise<R> {
+  /**
+   * Run one backend operation with its metrics and, for an object operation
+   * inside a span, its storage span. `spanKey` is the key the span records:
+   * the destination of a copy, the key otherwise, none for a list.
+   */
+  private async observe<R>(
+    operation: StorageOperation,
+    key: string | undefined,
+    fn: () => Promise<R>,
+    spanKey: string | undefined = operation === 'list' ? undefined : key,
+  ): Promise<R> {
+    if (!isSpannedStorageOperation(operation)) return this.measure(operation, key, fn);
+    const base = { system: storageSystemOf(this.backend), bucket: this.bucketName, operation, key: spanKey };
+    return traceSubResource(
+      'client',
+      () => this.measure(operation, key, fn),
+      (outcome) => {
+        if ('error' in outcome) return storageOperationSpan({ ...base, error: outcome.error });
+        // A get that finds no object answers null; its span records not_found.
+        if (operation === 'get' && outcome.value === null) {
+          return storageOperationSpan({ ...base, errorType: 'not_found' });
+        }
+        return storageOperationSpan({ ...base, size: transferredSize(operation, outcome.value) });
+      },
+    );
+  }
+
+  private async measure<R>(operation: StorageOperation, key: string | undefined, fn: () => Promise<R>): Promise<R> {
     const start = Date.now();
     const bucket = this.bucketName;
 
@@ -180,6 +217,13 @@ export class StorageClient {
       throw error;
     }
   }
+}
+
+/** The size a put sent or a get read, from the operation's result. */
+function transferredSize(operation: StorageOperation, result: unknown): number | undefined {
+  if (operation !== 'put' && operation !== 'get') return undefined;
+  const size = (result as { size?: unknown } | null | undefined)?.size;
+  return typeof size === 'number' && Number.isSafeInteger(size) && size >= 0 ? size : undefined;
 }
 
 // ---- Stream size enforcement ----

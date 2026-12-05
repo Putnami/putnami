@@ -77,10 +77,13 @@ describe('event trace context', () => {
       );
       request.finish();
 
-      const { traceId, spanId, traceFlags } = request.context;
+      // The traceparent names the publish span, the child of the request span.
+      const publish = collector.drainSpans().find((span) => span.name === 'publish orders.created');
+      expect(publish?.parentSpanId).toBe(request.context.spanId);
+      const { traceId, traceFlags } = request.context;
       expect(transport.published[0]?.attributes).toEqual({
         region: 'eu',
-        [ATTR_EVENT_TRACEPARENT]: `00-${traceId}-${spanId}-${traceFlags}`,
+        [ATTR_EVENT_TRACEPARENT]: `00-${traceId}-${publish?.spanId}-${traceFlags}`,
       });
     },
   );
@@ -120,9 +123,12 @@ describe('event trace context', () => {
       const consumer = handled[0];
       expect(consumer?.traceId).toBe(request.context.traceId);
       expect(consumer?.spanId).not.toBe(request.context.spanId);
-      const recorded = collector.drainSpans().find((span) => span.name === 'process orders.created');
+      const spans = collector.drainSpans();
+      const publish = spans.find((span) => span.name === 'publish orders.created');
+      const recorded = spans.find((span) => span.name === 'process orders.created');
+      expect(publish?.parentSpanId).toBe(request.context.spanId);
       expect(recorded?.spanId).toBe(consumer?.spanId);
-      expect(recorded?.parentSpanId).toBe(request.context.spanId);
+      expect(recorded?.parentSpanId).toBe(publish?.spanId);
       expect(recorded?.kind).toBe(5);
     },
   );

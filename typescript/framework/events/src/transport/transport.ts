@@ -57,6 +57,14 @@ export interface Transport {
   subscribe(definition: HandlerDefinition, callback: (message: Message<unknown>) => Promise<void>): Promise<void>;
 
   /**
+   * The messaging.system a publish span records for a topic: the telemetry
+   * protocol's value for this transport's kind (`messagingSystemOf` of
+   * `@putnami/application`). A transport without one, or one that answers
+   * `undefined`, leaves the span without a system.
+   */
+  messagingSystem?(topic: string, channel?: string): string | undefined;
+
+  /**
    * Start the transport (connect, begin consuming).
    */
   start(): Promise<void>;

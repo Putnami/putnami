@@ -1,3 +1,4 @@
+import { tracedFetch } from '@putnami/application';
 import { getLogger } from '@putnami/utils';
 import { computeSpecHash } from './spec-hash';
 
@@ -23,7 +24,7 @@ export async function checkSpecDrift(
   const specUrl = transport === 'connect' ? `${baseUrl}/_/api.proto` : `${baseUrl}/_/openapi.json`;
 
   try {
-    const response = await fetch(specUrl, {
+    const response = await tracedFetch(specUrl, {
       method: 'GET',
       signal: AbortSignal.timeout(5000),
     });

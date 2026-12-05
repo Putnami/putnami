@@ -74,6 +74,11 @@ interface RedisStreamRecord {
  * successful handler returns to XACK and failed handlers to retry/DLQ streams.
  */
 export class RedisStreamTransport implements Transport {
+  /** The messaging.system of its publish spans. */
+  messagingSystem(): string {
+    return 'redis';
+  }
+
   private readonly client: RedisCommandClient;
   private readonly keyPrefix: string | undefined;
   private readonly groupPrefix: string | undefined;

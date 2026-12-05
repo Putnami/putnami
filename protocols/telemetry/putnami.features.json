@@ -408,7 +408,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-outbound-http-span-convention-matches-its-fixture"
+              "the-outbound-http-span-convention-matches-its-fixture",
+              "the-typescript-runtime-follows-the-outbound-http-fixture"
             ]
           }
         },
@@ -421,7 +422,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-storage-span-convention-matches-its-fixture"
+              "the-storage-span-convention-matches-its-fixture",
+              "the-typescript-runtime-follows-the-storage-fixture"
             ]
           }
         },
@@ -434,7 +436,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-publish-span-convention-matches-its-fixture"
+              "the-publish-span-convention-matches-its-fixture",
+              "the-typescript-runtime-follows-the-publish-fixture"
             ]
           }
         },
@@ -448,7 +451,8 @@
             "kind": "acceptance",
             "checks": [
               "the-redaction-rules-match-their-fixtures",
-              "the-typescript-query-text-redaction-matches-the-fixture"
+              "the-typescript-query-text-redaction-matches-the-fixture",
+              "the-typescript-redaction-matches-its-fixtures"
             ]
           }
         },
@@ -462,7 +466,8 @@
             "kind": "acceptance",
             "checks": [
               "an-invalid-sub-resource-span-is-refused",
-              "the-typescript-checker-refuses-the-invalid-database-spans"
+              "the-typescript-checker-refuses-the-invalid-database-spans",
+              "the-typescript-checker-refuses-every-invalid-span"
             ]
           }
         }

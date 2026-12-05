@@ -25,8 +25,8 @@
         {
           "path": "typescript/framework/client/src/runtime/client-builder.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "4319ed295825b379412f3f7f1a6d07d49aecebe489597fa92ac9e1bd00d55d01"
+          "symbol": "tracedFetch",
+          "fingerprint": "3b5d7c92eca1ef0318548e69f4d988e08fffbe013964e2864905225f9c81ac70"
         }
       ],
       "owner": "@putnami/client",
@@ -69,14 +69,14 @@
         {
           "path": "typescript/framework/client/src/runtime/credential.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "50ff23ef9f6d2438abfde524b13dd968b3bb1c5766fbda7ef2388cfa552a0852"
+          "symbol": "tracedFetch",
+          "fingerprint": "7f3f0d3e872ee3f093f5a939923fb0b128cacff7cc4276a8d3eb23cdb466d0ca"
         },
         {
           "path": "typescript/framework/client/src/runtime/credential.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "986ce762ec64be68c8f47baa78af9da21a11aad9e1fd352535b78d179cdcd777"
+          "symbol": "tracedFetch",
+          "fingerprint": "b4dd47b0f27866d7f9a4d60becd25352b307c38527147bc64e7ff3e3e9cd71e8"
         }
       ],
       "owner": "@putnami/client",
@@ -123,8 +123,8 @@
         {
           "path": "typescript/framework/client/src/runtime/spec-drift.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "203bc57697f69617890c83e0f83893086a773cbe8d3bdb17ba3e6f68a63e03c4"
+          "symbol": "tracedFetch",
+          "fingerprint": "cffe4cf7a91d562d499a4d8c7ba40ded70929f90fe7782a713e995fbeefa72be"
         }
       ],
       "owner": "@putnami/client",

@@ -8,6 +8,7 @@
     "typescript/object-storage#error-body-not-serialized",
     "typescript/object-storage#key-safety",
     "typescript/object-storage#one-contract",
+    "typescript/object-storage#operation-spans",
     "typescript/object-storage#public-bucket-warning",
     "typescript/object-storage#signed-url-binding",
     "typescript/object-storage#typed-shapes",

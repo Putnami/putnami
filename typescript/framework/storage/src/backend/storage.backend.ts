@@ -16,8 +16,21 @@ import type { StorageError } from '../errors';
  * - `RemoteBackend`  — HTTP calls to storage.putnami.cloud (production)
  * - `FileBackend`    — Local filesystem storage (local development)
  * - `MemoryBackend`  — In-memory storage (tests)
+ *
+ * An object operation runs inside its storage span. A backend that sends it
+ * over HTTP must not use `tracedFetch` for that request: the request's span
+ * would record the URL, which holds the object key, in `url.full`. Send it
+ * with `fetch` and add the storage span's context with
+ * `injectTelemetryContext`, as `RemoteBackend` does.
  */
 export interface StorageBackend {
+  /**
+   * The putnami.storage.system the spans of this backend's operations carry:
+   * `memory`, `file`, `s3`, `gcs`, `azure_blob` or `other`. A backend without
+   * one records `other`.
+   */
+  readonly storageSystem?: string;
+
   /** Upload an object to the bucket */
   put(bucket: string, key: string, data: Blob | Buffer | ReadableStream, metadata?: ObjectMetadata): Promise<PutResult>;
 

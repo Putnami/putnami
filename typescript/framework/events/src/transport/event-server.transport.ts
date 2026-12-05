@@ -168,6 +168,11 @@ interface PublishContext {
  * receiver, while self-managed pull/stream transports remain separate.
  */
 export class EventServerPublisherTransport implements Transport {
+  /** The messaging.system of its publish spans. */
+  messagingSystem(): string {
+    return 'putnami_eventserver';
+  }
+
   private readonly config: ResolvedConfig;
 
   constructor(config: EventServerTransportConfig) {
@@ -418,6 +423,8 @@ function resolveConfig(config: EventServerTransportConfig): ResolvedConfig {
     maxAttempts,
     baseDelayMs,
     maxDelayMs,
+    // Not tracedFetch: the request carries the event's own traceparent, which
+    // names the publish span, and the publish span stands for this request.
     fetch: config.fetch ?? globalThis.fetch,
     random: config.random ?? Math.random,
     sleep: config.sleep ?? abortableSleep,

@@ -55,6 +55,14 @@ export class RoutingTransport implements Transport {
     await Promise.all(transports.map((transport) => transport.publish(topic, envelope, options)));
   }
 
+  /** The system every transport the topic routes to shares, if they share one. */
+  messagingSystem(topic: string, channel?: string): string | undefined {
+    const systems = new Set(
+      this.resolveTransports(topic, channel).map((transport) => transport.messagingSystem?.(topic, channel)),
+    );
+    return systems.size === 1 ? [...systems][0] : undefined;
+  }
+
   async subscribe(
     definition: HandlerDefinition,
     callback: (message: Message<unknown>) => Promise<void>,

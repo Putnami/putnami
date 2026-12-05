@@ -27,6 +27,7 @@ import { type InferConfig, readConfig, useConfig, useLogger } from '@putnami/run
 import type { Module, Plugin } from '../application';
 import type { HttpMiddleware } from '../http/http-middleware.type';
 import { HttpPlugin } from '../http/http.plugin';
+import { runUntraced } from './client-telemetry';
 import { countLogRecords } from './log-records';
 import type { MetricDescription, MetricsBucket, TelemetrySpanRecord } from './telemetry.collector';
 import {
@@ -329,7 +330,19 @@ export class TelemetryPlugin implements Plugin {
     await this.push([], this.collector.drainSpans(), {});
   }
 
-  private async push(
+  /**
+   * Push outside any span, credential included: a push a full span batch
+   * starts inside a request records nothing in that request's trace.
+   */
+  private push(
+    buckets: MetricsBucket[],
+    spans: readonly TelemetrySpanRecord[],
+    descriptions: Readonly<Record<string, MetricDescription>>,
+  ): Promise<void> {
+    return runUntraced(() => this.pushNow(buckets, spans, descriptions));
+  }
+
+  private async pushNow(
     buckets: MetricsBucket[],
     spans: readonly TelemetrySpanRecord[],
     descriptions: Readonly<Record<string, MetricDescription>>,

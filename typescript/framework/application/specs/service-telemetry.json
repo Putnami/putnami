@@ -207,6 +207,14 @@
         "A header source that fails or answers nothing adds no header and drops no batch.",
         "A push that carries a header from the source follows no redirect."
       ]
+    },
+    {
+      "id": "outbound-http-spans",
+      "text": [
+        "tracedFetch records a request as the telemetry/otlp-push-contract HTTP client span, child of the active span, whose context it sends in traceparent and x-putnami-traceparent.",
+        "Outside a span it records nothing and leaves the request unchanged; in an unsampled trace it records nothing.",
+        "Framework calls use it, except the OTLP exporter's pushes and a request another span stands for (a generated client's operation, an Event Server publish, a remote storage object operation) and a breaker health probe."
+      ]
     }
   ]
 }

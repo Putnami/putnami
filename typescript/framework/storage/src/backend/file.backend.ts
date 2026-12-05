@@ -41,6 +41,7 @@ interface FileMetadataEntry {
  * ```
  */
 export class FileBackend implements StorageBackend {
+  readonly storageSystem = 'file';
   /** HMAC secret used to sign local dev tokens. Generated per-process. */
   private readonly tokenSecret: string;
 

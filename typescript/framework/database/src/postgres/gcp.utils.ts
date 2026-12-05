@@ -4,6 +4,8 @@
  * (Cloud Run, GCE, Cloud Build); `gcloud` is the dev-laptop fallback.
  */
 
+import { tracedFetch } from '@putnami/application';
+
 const METADATA_BASE = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default';
 const METADATA_HEADERS = { 'Metadata-Flavor': 'Google' } as const;
 
@@ -13,7 +15,7 @@ const METADATA_HEADERS = { 'Metadata-Flavor': 'Google' } as const;
  * connecting through the Cloud Run-mounted Cloud SQL Unix socket.
  */
 export async function getGcpAccessToken(): Promise<string> {
-  const response = await fetch(`${METADATA_BASE}/token`, { headers: METADATA_HEADERS });
+  const response = await tracedFetch(`${METADATA_BASE}/token`, { headers: METADATA_HEADERS });
   if (!response.ok) {
     throw new Error(`metadata server token: ${response.status} ${response.statusText}`);
   }
@@ -27,7 +29,7 @@ export async function getGcpAccessToken(): Promise<string> {
  * off-cloud).
  */
 async function getGcpServiceAccount(): Promise<string> {
-  const response = await fetch(`${METADATA_BASE}/email`, { headers: METADATA_HEADERS });
+  const response = await tracedFetch(`${METADATA_BASE}/email`, { headers: METADATA_HEADERS });
   if (!response.ok) {
     throw new Error(`metadata server email: ${response.status} ${response.statusText}`);
   }

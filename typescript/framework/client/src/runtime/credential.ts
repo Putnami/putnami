@@ -1,4 +1,4 @@
-import type { ClientCredentialProfile, ClientSecurityRequirement } from '@putnami/application';
+import { type ClientCredentialProfile, type ClientSecurityRequirement, tracedFetch } from '@putnami/application';
 import { tryContext } from '@putnami/runtime';
 import { CLIENT_ID_HEADER } from '../interceptors/auth.interceptor';
 import { ClientCredentialError, ClientError } from './errors';
@@ -574,7 +574,7 @@ async function fetchTokenResponse(
   body: string,
   signal?: AbortSignal,
 ): Promise<Credential> {
-  const response = await fetch(endpoint, {
+  const response = await tracedFetch(endpoint, {
     method: 'POST',
     headers,
     body,
@@ -606,7 +606,7 @@ async function fetchGcpIdToken(request: CredentialRequest, binding: CredentialBi
   );
   endpoint.searchParams.set('audience', request.audience);
   endpoint.searchParams.set('format', 'full');
-  const response = await fetch(endpoint, {
+  const response = await tracedFetch(endpoint, {
     headers: { 'Metadata-Flavor': 'Google' },
     signal: request.signal,
     redirect: 'error',

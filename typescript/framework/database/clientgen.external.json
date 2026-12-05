@@ -8,14 +8,14 @@
         {
           "path": "typescript/framework/database/src/postgres/gcp.utils.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "184cc27a96bf1c09bcb102a4137044ee2e6c23111ff9a17cdf8eef5314f0bab9"
+          "symbol": "tracedFetch",
+          "fingerprint": "1e43ec23f001efcd40bed827f2c19190b3bc31566774ad6ea3c14824b5b17e0c"
         },
         {
           "path": "typescript/framework/database/src/postgres/gcp.utils.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "79c1ff3351286764c8ec123ca9118fe2f617ef4088bbb2510959136ebf8c6ba2"
+          "symbol": "tracedFetch",
+          "fingerprint": "245c1f480ff81b960e3081b0c2794f76eea0536a92093e43326d7c1251c5c074"
         }
       ],
       "owner": "@putnami/database",

@@ -27,14 +27,14 @@
         {
           "path": "typescript/framework/events/src/server/local-server.transport.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "30a14140dbcc6cae985cd0eba6f236743b258d7dcbf818ceccbbf222eafe9ca5"
+          "symbol": "tracedFetch",
+          "fingerprint": "09f60ecc1ed669ff3e450dd39b2dec1cdadb933f93caf1684de90262e5e01542"
         },
         {
           "path": "typescript/framework/events/src/server/local-server.transport.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "38397a67bd5d3dfcfee0f82d3d5a28ec46ff531b248a3d87ad33f96c85ed50f3"
+          "symbol": "tracedFetch",
+          "fingerprint": "7bc1ffd914b682b4429963f7e099ae50af5c3aa50f45cf4274aa138e23d1cac4"
         }
       ],
       "owner": "@putnami/events",

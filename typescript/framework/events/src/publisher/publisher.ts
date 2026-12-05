@@ -1,6 +1,12 @@
 import type { InferSchema, SchemaDefinition } from '@putnami/runtime';
 import { useLogger, validateSchema } from '@putnami/runtime';
-import { eventPublishAttributes, incCounter } from '@putnami/application';
+import {
+  eventPublishAttributes,
+  incCounter,
+  publishSpan,
+  traceSubResource,
+  transportErrorTypeOf,
+} from '@putnami/application';
 import { getExternalCaller, getProjectRoot } from '@putnami/utils';
 import type { PublishOptions } from '../topic/message';
 import type { TopicDefinition } from '../topic/topic';
@@ -161,10 +167,22 @@ export function getPublisher<S extends SchemaDefinition>(topicDef: TopicDefiniti
     }
 
     const envelope = buildEnvelope(topicDef, payload, options);
-    // A publish inside a telemetry span carries the span's traceparent and
-    // tracestate, so the consumer continues its trace.
-    envelope.attributes = eventPublishAttributes(envelope.attributes);
-    await transport.publish(topicDef.name, envelope, options);
+    // A publish inside a telemetry span runs in its own producer span, whose
+    // traceparent and tracestate the event carries, so the consumer continues
+    // the trace beneath the publish. Outside a span the event carries neither.
+    await traceSubResource(
+      'producer',
+      async () => {
+        envelope.attributes = eventPublishAttributes(envelope.attributes);
+        await transport.publish(topicDef.name, envelope, options);
+      },
+      (outcome) =>
+        publishSpan({
+          ...optionalSystem(transport, topicDef.name, envelope.channel),
+          topic: topicDef.name,
+          ...('error' in outcome ? { errorType: transportErrorTypeOf(outcome.error) } : { messageId: envelope.id }),
+        }),
+    );
 
     // Accumulate onto the CALLER's boundary, and only once the transport has
     // accepted the message (Go parity: a failed publish never claims one).
@@ -182,4 +200,10 @@ export function getPublisher<S extends SchemaDefinition>(topicDef: TopicDefiniti
     // Telemetry: publish counter
     incCounter(`events.publish.${topicDef.name}`);
   };
+}
+
+/** The messaging.system of a publish span, when the transport names one. */
+function optionalSystem(transport: Transport, topic: string, channel: string | undefined): { system?: string } {
+  const system = transport.messagingSystem?.(topic, channel);
+  return system ? { system } : {};
 }

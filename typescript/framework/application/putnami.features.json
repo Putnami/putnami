@@ -1903,6 +1903,22 @@
               "a-push-with-source-headers-follows-no-redirect"
             ]
           }
+        },
+        {
+          "id": "outbound-http-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-traced-fetch-records-the-convention-span",
+              "a-traced-fetch-carries-the-proxy-safe-context",
+              "a-failed-traced-fetch-records-its-error-type",
+              "a-traced-fetch-outside-a-span-records-nothing",
+              "an-unsampled-traced-fetch-records-nothing",
+              "the-exporter-push-is-never-traced"
+            ]
+          }
         }
       ]
     },

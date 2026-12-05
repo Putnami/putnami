@@ -59,6 +59,14 @@
     {
       "id": "backend-lifecycle",
       "text": "Backends are shared between the clients that resolve them and are closed only when the last managed client is removed, so one client's shutdown does not break another's."
+    },
+    {
+      "id": "operation-spans",
+      "text": [
+        "Each put, get, delete, list, exists and copy inside a span records the telemetry/otlp-push-contract storage span, its child, with the backend's system, the bucket, the operation, the key the convention records (a copy's destination) and the size a put sends or a get reads; its HTTP request records no span.",
+        "A failed operation, or a get that finds no object, ends its span with status error and the convention's error type, not_found when missing.",
+        "Outside a span, or in an unsampled trace, none is recorded."
+      ]
     }
   ],
   "decisions": ["typescript/framework/storage/doc/adr/0001-one-bucket-contract-across-backends.md"]

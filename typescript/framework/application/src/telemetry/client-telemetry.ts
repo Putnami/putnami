@@ -1,5 +1,6 @@
 import { runInContext, tryContext } from '@putnami/runtime';
 import type { TelemetryAttributes } from './telemetry.collector';
+import type { SpanShape } from './span-conventions';
 import { getCollector } from './telemetry.utils';
 import { getTraceSampler } from './trace-sampling';
 
@@ -16,7 +17,7 @@ const ZERO_SPAN_ID = '0000000000000000';
 const MAX_TRACESTATE_LENGTH = 512;
 const MAX_BAGGAGE_LENGTH = 8192;
 /** OTLP span kinds. */
-const SPAN_KINDS = { internal: 1, server: 2, client: 3, consumer: 5 } as const;
+const SPAN_KINDS = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 } as const;
 
 export interface TelemetryTraceContext {
   traceId: string;
@@ -33,7 +34,7 @@ interface AmbientTelemetryContext extends Record<string, unknown> {
 export interface TelemetrySpanOptions {
   name: string;
   /** `internal` is a step inside the current service, such as reading the session. */
-  kind: 'internal' | 'server' | 'client' | 'consumer';
+  kind: 'internal' | 'server' | 'client' | 'producer' | 'consumer';
   attributes?: TelemetryAttributes;
   /** Standard W3C headers on an inbound request. */
   remoteHeaders?: Headers;
@@ -52,6 +53,12 @@ export interface TelemetrySpanResult {
   attributes?: TelemetryAttributes;
   /** Stable local framework code. Untrusted remote messages are never accepted. */
   code?: string;
+  /**
+   * The span as a sub-resource convention pins it: its name, kind, attributes
+   * and status replace the ones the span started with, and a span without a
+   * status ends unset rather than ok.
+   */
+  shape?: SpanShape;
 }
 
 export interface ActiveTelemetrySpan {
@@ -129,6 +136,22 @@ export function startTelemetrySpan(options: TelemetrySpanOptions): ActiveTelemet
       if (finished) return;
       finished = true;
       if (!isSampled(context.traceFlags)) return;
+      const shape = result.shape;
+      if (shape) {
+        getCollector()?.addSpan({
+          traceId: context.traceId,
+          spanId: context.spanId,
+          ...(parent?.spanId ? { parentSpanId: parent.spanId } : {}),
+          name: shape.name,
+          kind: shape.kind,
+          startTimeUnixNano: nanoFromMillis(started),
+          endTimeUnixNano: nanoFromMillis(Date.now()),
+          attributes: shape.attributes,
+          statusCode: shape.status?.code ?? 0,
+          ...(shape.status?.message ? { statusMessage: shape.status.message } : {}),
+        });
+        return;
+      }
       getCollector()?.addSpan({
         traceId: context.traceId,
         spanId: context.spanId,
@@ -161,6 +184,34 @@ export function attachTelemetryContext(
 /** The trace context of the span active in the current async context, if any. */
 export function activeTelemetryContext(): TelemetryTraceContext | undefined {
   return tryContext<AmbientTelemetryContext>()?.__putnamiTrace;
+}
+
+/**
+ * Runs the action outside any span: work it starts, such as a fetch, finds no
+ * active span to record a child of. The OTLP exporter pushes this way, so its
+ * own requests are never traced.
+ */
+export function runUntraced<T>(action: () => T): T {
+  const inherited = tryContext<AmbientTelemetryContext>();
+  if (!inherited?.__putnamiTrace) return action();
+  const derived = Object.assign(Object.create(inherited) as AmbientTelemetryContext, { __putnamiTrace: undefined });
+  return runInContext(derived, action) as T;
+}
+
+/**
+ * Writes the active span's context into `headers`, in `traceparent` and
+ * `x-putnami-traceparent`, and leaves them alone outside a span. A request a
+ * sub-resource span already stands for, such as the HTTP call of a storage
+ * operation, carries that span's context this way without a span of its own.
+ */
+export function injectTelemetryContext(headers: Headers): void {
+  const context = activeTelemetryContext();
+  if (context) injectContext(headers, context);
+}
+
+/** Whether a trace context is sampled: its flags carry the sampled bit. */
+export function telemetryContextSampled(context: TelemetryTraceContext): boolean {
+  return isSampled(context.traceFlags);
 }
 
 function rootTraceFlags(traceId: string): string {

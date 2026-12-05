@@ -192,6 +192,20 @@
               "the-managed-publisher-sends-the-trace-attributes-as-headers"
             ]
           }
+        },
+        {
+          "id": "publish-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-publish-records-a-producer-span",
+              "the-event-traceparent-names-the-publish-span",
+              "a-failed-publish-records-its-error-type",
+              "a-publish-outside-a-span-records-nothing"
+            ]
+          }
         }
       ]
     }

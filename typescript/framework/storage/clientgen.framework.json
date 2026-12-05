@@ -10,49 +10,49 @@
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "2406914974c66d917f2985004e526f6d2f0cc07aff418e395e11d8b910ee6df6"
+          "fingerprint": "7689e6682563e6ed3d261b6ac72f824267ca992c24d6ce47b022f42269fd04b2"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "40effa3f92a1438ab7c0279b8366bb1800f68bf11d61240a021379f5fa7993e5"
+          "fingerprint": "9968053ec92dc59026e18160888d21ed7e684115113a5b8526b9397bac89b697"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "410ab0eb6fbd38e07d1c2109e6eb579746573e5acf053a48bec00f2eae0f31bd"
+          "fingerprint": "9d134c21ebf834898481edcf1f468138879c2cdfefeac24bb45ffee23c9069d4"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "4b4cc1e81c0e00f9e2b2e7f951f9d5797f53442d41e83382e9e7b310994a4dd5"
+          "fingerprint": "ba3bb0c7581e3aeef89ef20e62ad3a94f146afc9b0d38c77f370afb265dd952d"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "92de29a4c88d79645e7efe26fdb7d8b2f3a0af53f59c7c432853f565e8ed3ce5"
+          "fingerprint": "bfa8eb8a0df3a90a3302151efd8974bc756217472e2373d4e45fc2a4f9f43e0d"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "96af3da8979684e5d519f4eba0becb0e5add05b3f5903aef2dc222b15920ee39"
+          "fingerprint": "cede79897b7ae69e770269537758631a3f0e06245b24b75805354ae2a8b59f74"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "ad13a0f457aab156e69bddb055ebace221f49fcaa98a966216348e7618a5db5b"
+          "symbol": "tracedFetch",
+          "fingerprint": "075c2cdcfc3c718334bf555469e90e47664f8b0fd9fac2f364f5625038499b09"
         },
         {
           "path": "typescript/framework/storage/src/backend/remote.backend.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "fb0bcf21977fab1fab4550c22983338c1a35cae9144a4d0c558c22094b29fbf9"
+          "symbol": "tracedFetch",
+          "fingerprint": "b1b9c0c0de9fbdc63842d1dd1202db3fc537ed17f55ce04ba379b843c0664ba5"
         }
       ],
       "owner": "@putnami/storage",

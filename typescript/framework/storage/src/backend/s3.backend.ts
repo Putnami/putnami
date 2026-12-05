@@ -74,6 +74,7 @@ export interface S3BackendOptions {
  * are honored. See `doc/05-s3-backend.md`.
  */
 export class S3Backend implements StorageBackend {
+  readonly storageSystem = 's3';
   private readonly client: Bun.S3Client;
   private readonly endpoint?: string;
   private readonly region: string;

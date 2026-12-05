@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { useLogger } from '@putnami/runtime';
+import { tracedFetch } from '../../telemetry/sub-resource-span';
 import { type BreakerConfig, CircuitBreaker } from '../introspect-breaker';
 import { PrincipalKind } from '../identity.constants';
 import type { Principal } from '../security.types';
@@ -417,7 +418,7 @@ async function discoverIntrospectionUrl(
     return undefined;
   }
   try {
-    const res = await fetch(discoveryUrl, {
+    const res = await tracedFetch(discoveryUrl, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
       redirect: 'error',
@@ -552,7 +553,7 @@ export const introspectionStrategy = (options: IntrospectionStrategyOptions): Au
       headers['Authorization'] = `Basic ${cred}`;
     }
 
-    const res = await fetch(ep, {
+    const res = await tracedFetch(ep, {
       method: 'POST',
       headers,
       body: form.toString(),

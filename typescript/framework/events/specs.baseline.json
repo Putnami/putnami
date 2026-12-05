@@ -14,6 +14,7 @@
     "typescript/event-messaging#no-silent-loss",
     "typescript/event-messaging#one-record-per-message",
     "typescript/event-messaging#payload-validation",
+    "typescript/event-messaging#publish-spans",
     "typescript/event-messaging#residual-failures-are-routed"
   ]
 }

@@ -150,11 +150,12 @@ malformed or on another trace, the server uses `traceparent`. The Go runtime
 applies the same rule. A WebSocket stream carries its context in the init
 frame, which proxies do not rewrite, so it needs no second header.
 
-An event carries the trace too: a publish inside a span writes the span's
-`traceparent` and `tracestate` into the event attributes, and `@putnami/events`
-runs each handler in a consumer span, `process <topic>`, that continues that
-trace, or starts a new root for an event without one. A TypeScript publisher
-and a Go consumer share the trace.
+An event carries the trace too: a publish inside a span runs in a producer
+span, `publish <topic>`, and writes that span's `traceparent` and `tracestate`
+into the event attributes, and `@putnami/events` runs each handler in a
+consumer span, `process <topic>`, that continues that trace, or starts a new
+root for an event without one. A TypeScript publisher and a Go consumer share
+the trace.
 
 Inside a request's span, each step that waits has its own child span, so a
 slow request names where its time went:
@@ -164,6 +165,9 @@ slow request names where its time went:
 | `session load`, `session commit` | internal | The read and the write of an asynchronous session store, such as `store: database` |
 | `<operationId>`, `<operationId> attempt` | client | A generated client's call and each attempt, bound or built directly |
 | `ssr loaders`, `ssr render` | internal | The route loaders (or a form post's action), then the React render of the page shell |
+| `<method> <host>` | client | An outbound HTTP request sent through `tracedFetch` |
+| `<operation> <bucket>` | client | An object operation of `@putnami/storage`: `put`, `get`, `delete`, `list`, `exists`, `copy` |
+| `publish <topic>` | producer | An event publish of `@putnami/events` |
 
 A step that fails ends with status `error`. A step its request stopped, because
 the client left or the request passed its timeout, ends with `canceled`.
@@ -172,6 +176,55 @@ A framework step uses `span.within(step)`: the step runs on the request's own
 context, with the span as its parent, and what it writes there stays. The
 context holds one parent at a time, so a step awaits its work; work it starts
 without awaiting gets its own span through `span.run()`.
+
+### Outbound calls
+
+Every call a service makes outside itself shows beneath the span that made
+it, with the attributes the telemetry protocol pins for Go and TypeScript
+alike (`protocols/telemetry`, `span_conventions.go`). The framework records its
+own calls: the storage operations, the event publishes, and the HTTP requests
+of OAuth, token introspection, client credential exchanges, a client's
+transport negotiation and spec drift check, remote storage signature requests,
+the GCP metadata server and the local events server. A circuit breaker's health
+probe, which outlives the request that opened the breaker, is never traced. A
+request another span already stands for records no span of its own, and
+carries that span's context: a generated client's call under its
+`<operationId> attempt` span, a remote storage object request under its
+storage span, whose URL would hold the object key, and an Event Server publish
+under its `publish <topic>` span.
+
+Trace your own HTTP calls in one line with `tracedFetch`, which takes the
+arguments of `fetch`:
+
+```typescript
+import { tracedFetch } from '@putnami/application';
+
+const response = await tracedFetch('https://api.example.com/v1/rates?currency=EUR', {
+  headers: { accept: 'application/json' },
+});
+```
+
+Inside a span, the request records a client span named `GET api.example.com`,
+with `http.request.method`, `server.address`, `server.port`,
+`http.response.status_code` and `url.full`, the URL you passed without its
+credentials, query string or fragment (`https://api.example.com/v1/rates`).
+The request carries the span's context in `traceparent` and
+`x-putnami-traceparent`, so the service it calls continues the trace. The span
+ends when the response headers arrive; a status of 400 or more, or a failure
+(`timeout`, `canceled`, `connection`, `_OTHER`), ends it with status `error`
+and `error.type`, never the error's own text.
+
+Outside a span, `tracedFetch` is `fetch`: the request goes out unchanged and
+nothing is recorded. In an unsampled trace nothing is recorded either, and the
+request carries the unsampled flag. The exporter's own pushes run outside any
+span, so they are never traced. Call `tracedFetch` where you call another
+service; do not replace `globalThis.fetch` with it, or the framework's own
+requests would record a span twice.
+
+A call that is not HTTP records its span with `traceSubResource(kind, action,
+describe)`, where `describe` returns the span the conventions shape, such as
+`storageSpan()` or `publishSpan()`; `checkSubResourceSpan()` and
+`spanShapeOf()` check a recorded span against them in a test.
 
 `TelemetryPlugin.sampler` (or `getTraceSampler()`) returns the installed
 `TraceSampler`. Its `settings` are its own, without an export directive's,

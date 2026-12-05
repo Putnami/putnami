@@ -90,7 +90,7 @@ An endpoint handler takes one `ctx`, its deps on `ctx.deps`:
 | `ctx.deps` | Injected providers |
 | `ctx.user` | Authenticated identity, when `.secure()` resolved one |
 | `ctx.req` | Raw HTTP request |
-| `json(data, init?)`, `badRequest(body?)`, `notFound(body?)`, `redirect(url)` | Response helpers from `@putnami/application`: `return json(item, { status: 201 })` |
+| `json(data, init?)`, `badRequest(body?)`, `notFound(body?)`, `redirect(url)` | Response helpers: `return json(item, { status: 201 })` |
 | `ctx.send(message)` / `ctx.messages()` / `ctx.signal` | Streams ([WebSockets and SSE](doc/websockets.md)) |
 | `ctx.defer(fn)` | Run `fn` once the response is handed to the server ([deferred work](doc/http-server.md#deferred-work)) |
 
@@ -205,8 +205,8 @@ block and require it when the application starts, e.g. in a plugin `warmup`.
 
 Built-in plugins: `http()`, `api()`, `logger()`, `config()`, `openapi()`,
 `grpc()`, `proto()`, `platform()`, `oAuth2()`, `telemetry()`. With `OTEL_EXPORTER_OTLP_ENDPOINT`
-set, telemetry is on without `telemetry()` (`OTEL_SDK_DISABLED=true` turns it
-off); see `doc/telemetry.md`.
+set, telemetry is on (`OTEL_SDK_DISABLED=true` turns it off). `tracedFetch` is
+`fetch` that traces the call; see `doc/telemetry.md`.
 
 ## Testing
 

@@ -1,3 +1,4 @@
+import { injectTelemetryContext, tracedFetch } from '@putnami/application';
 import type {
   GetResult,
   ListOptions,
@@ -36,6 +37,7 @@ export interface RemoteBackendOptions {
  * any required signing server-side. There is no client-side secret-key signing.
  */
 export class RemoteBackend implements StorageBackend {
+  readonly storageSystem = 'other';
   private endpoint: string;
   private accessKey?: string;
   private timeoutMs: number;
@@ -58,7 +60,7 @@ export class RemoteBackend implements StorageBackend {
 
     const response = await fetch(this.objectUrl(bucket, key), {
       method: 'PUT',
-      headers,
+      headers: withTraceContext(headers),
       body,
       signal: AbortSignal.timeout(this.timeoutMs),
     });
@@ -74,7 +76,7 @@ export class RemoteBackend implements StorageBackend {
   async get(bucket: string, key: string): Promise<GetResult | null> {
     const response = await fetch(this.objectUrl(bucket, key), {
       method: 'GET',
-      headers: this.authHeaders(),
+      headers: withTraceContext(this.authHeaders()),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
 
@@ -100,7 +102,7 @@ export class RemoteBackend implements StorageBackend {
   async delete(bucket: string, key: string): Promise<void> {
     const response = await fetch(this.objectUrl(bucket, key), {
       method: 'DELETE',
-      headers: this.authHeaders(),
+      headers: withTraceContext(this.authHeaders()),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
 
@@ -121,7 +123,7 @@ export class RemoteBackend implements StorageBackend {
 
     const response = await fetch(url, {
       method: 'GET',
-      headers: this.authHeaders(),
+      headers: withTraceContext(this.authHeaders()),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
 
@@ -135,7 +137,7 @@ export class RemoteBackend implements StorageBackend {
   async exists(bucket: string, key: string): Promise<boolean> {
     const response = await fetch(this.objectUrl(bucket, key), {
       method: 'HEAD',
-      headers: this.authHeaders(),
+      headers: withTraceContext(this.authHeaders()),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     return response.ok;
@@ -145,10 +147,10 @@ export class RemoteBackend implements StorageBackend {
     validateKey(source);
     const response = await fetch(this.objectUrl(bucket, destination), {
       method: 'PUT',
-      headers: {
+      headers: withTraceContext({
         ...this.authHeaders(),
         'x-copy-source': `${encodeURIComponent(bucket)}/${encodeKeyPath(source)}`,
-      },
+      }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
 
@@ -175,7 +177,7 @@ export class RemoteBackend implements StorageBackend {
 
   async signedUploadUrl(bucket: string, key: string, options?: SignOptions): Promise<SignedUrl> {
     validateKey(key);
-    const response = await fetch(`${this.endpoint}/${encodeURIComponent(bucket)}/_sign/upload`, {
+    const response = await tracedFetch(`${this.endpoint}/${encodeURIComponent(bucket)}/_sign/upload`, {
       method: 'POST',
       headers: {
         ...this.authHeaders(),
@@ -195,7 +197,7 @@ export class RemoteBackend implements StorageBackend {
 
   async signedDownloadUrl(bucket: string, key: string, options?: SignOptions): Promise<SignedUrl> {
     validateKey(key);
-    const response = await fetch(`${this.endpoint}/${encodeURIComponent(bucket)}/_sign/download`, {
+    const response = await tracedFetch(`${this.endpoint}/${encodeURIComponent(bucket)}/_sign/download`, {
       method: 'POST',
       headers: {
         ...this.authHeaders(),
@@ -297,6 +299,17 @@ function parseCustomMetadata(headers: Headers): Record<string, string> | undefin
     }
   });
   return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
+/**
+ * The headers of an object request with the active span's context: the
+ * storage span stands for the request, so the request records no span of its
+ * own, and its URL, which holds the object key, is never recorded.
+ */
+function withTraceContext(headers: Record<string, string>): Record<string, string> {
+  const trace = new Headers();
+  injectTelemetryContext(trace);
+  return { ...headers, ...Object.fromEntries(trace) };
 }
 
 // ---- Errors ----

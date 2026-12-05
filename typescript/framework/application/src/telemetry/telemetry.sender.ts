@@ -7,6 +7,7 @@
  * affect application behaviour.
  */
 
+import { runUntraced } from './client-telemetry';
 import { getDirectiveReceiver, getSignalDelays } from './export-directive';
 import {
   marshalCanonical,
@@ -99,13 +100,17 @@ export async function postOtlp(
     if (opts.bearer) {
       headers['Authorization'] = `Bearer ${opts.bearer}`;
     }
-    const res = await fetch(joinUrl(endpoint, path), {
-      method: 'POST',
-      headers,
-      redirect: opts.followRedirects === false ? 'manual' : 'follow',
-      body,
-      signal: controller.signal,
-    });
+    // The exporter's own requests are never traced: a push runs outside any
+    // span, so no fetch it makes records a span that a later push would send.
+    const res = await runUntraced(() =>
+      fetch(joinUrl(endpoint, path), {
+        method: 'POST',
+        headers,
+        redirect: opts.followRedirects === false ? 'manual' : 'follow',
+        body,
+        signal: controller.signal,
+      }),
+    );
     getDirectiveReceiver().observe(res.headers);
     delays.observe(endpoint, path, res.status, res.headers.get('Retry-After'));
     return { ok: res.ok, status: res.status };

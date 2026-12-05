@@ -2,7 +2,9 @@ export {
   type ActiveTelemetrySpan,
   activeTelemetryContext,
   attachTelemetryContext,
+  injectTelemetryContext,
   remoteParentOutside,
+  runUntraced,
   startTelemetrySpan,
   type TelemetrySpanOptions,
   type TelemetrySpanResult,
@@ -33,6 +35,24 @@ export {
   tracesRequestFromSpans,
 } from './otlp';
 export { OtlpLogSink, type OtlpLogSinkOptions } from './otlp-log.sink';
+export {
+  checkSubResourceSpan,
+  type HttpClientRequest,
+  httpClientSpan,
+  messagingSystemOf,
+  type PublishSpanOperation,
+  publishSpan,
+  redactUrl,
+  type SpanShape,
+  type SpanViolation,
+  type StorageSpanOperation,
+  spanShapeOf,
+  storageObjectKey,
+  storageSpan,
+  type TransportErrorType,
+  transportErrorTypeOf,
+} from './span-conventions';
+export { type SubResourceOutcome, traceSubResource, tracedFetch } from './sub-resource-span';
 export {
   type AttributedCounterAggregate,
   type AttributedHistogramAggregate,

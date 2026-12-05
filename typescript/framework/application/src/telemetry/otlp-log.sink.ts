@@ -17,6 +17,7 @@
  *   // on shutdown: await sink.close();
  */
 
+import { runUntraced } from './client-telemetry';
 import type { LogEntry, LogSink } from '@putnami/runtime';
 import { getSignalDelays } from './export-directive';
 import { logsRequestFromEntries, marshalCanonical, PATH_LOGS } from './otlp';
@@ -123,9 +124,13 @@ export class OtlpLogSink implements LogSink {
     return this.serially(() => this.push());
   }
 
-  /** Run `step` after every flush already in flight; never rejects. */
+  /**
+   * Run `step` after every flush already in flight; never rejects. The step
+   * runs outside any span, credential included, so a push a request's log
+   * write starts records nothing in that request's trace.
+   */
   private serially(step: () => Promise<void>): Promise<void> {
-    this.pushes = this.pushes.then(step).catch(() => undefined);
+    this.pushes = this.pushes.then(() => runUntraced(step)).catch(() => undefined);
     return this.pushes;
   }
 

@@ -1,3 +1,4 @@
+import { tracedFetch } from '@putnami/application';
 import { getExternalCaller, getLogger, getProjectRoot } from '@putnami/utils';
 import type { BaseClient, ClientConfig, TransportMode } from './base-client';
 import {
@@ -188,7 +189,7 @@ export class ClientBuilder<T extends BaseClient> {
     if (meta === 'connect') {
       // Verify the service actually supports Connect
       try {
-        const response = await fetch(`${this.config.baseUrl}/_/api.proto`, {
+        const response = await tracedFetch(`${this.config.baseUrl}/_/api.proto`, {
           method: 'HEAD',
           signal: AbortSignal.timeout(3000),
         });

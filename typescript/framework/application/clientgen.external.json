@@ -8,26 +8,26 @@
         {
           "path": "typescript/framework/application/src/oauth/oauth.service.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "0889c028afc5608e4479fa6c7a96407966c385da9e28dd2f82f4fe267fc88593"
+          "symbol": "tracedFetch",
+          "fingerprint": "663f1f361e18d1d137102b151555bb9ce9d089b3ff9a8b7d3b03f55664bbdd51"
         },
         {
           "path": "typescript/framework/application/src/oauth/oauth.service.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "0b1e966bc6b0b633cb6429e8ffbfb1c037f7b90e6ac1b163774756c8a42197a9"
+          "symbol": "tracedFetch",
+          "fingerprint": "66cc3fc1f994c55693301bbfd7a1a0b1d45c50b3099cfc7b8f99f7c0c73f7dc4"
         },
         {
           "path": "typescript/framework/application/src/oauth/oauth.service.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "58b1b8b4ff8844376543c99daac0b189b20c30d3508663bd72a77fa75c4bb56b"
+          "symbol": "tracedFetch",
+          "fingerprint": "6e769fd3d4952aa90fefb0baf304b15c3f133b52c5088e2cae24aca9781a94f9"
         },
         {
           "path": "typescript/framework/application/src/oauth/oauth.service.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "b9b7a00fb2f0f9895c8400e76141f1ee2ef06bce3cfd0cc1be32efae1cbc265c"
+          "symbol": "tracedFetch",
+          "fingerprint": "ffb5e1af27c4ca91542cd289536e1ccce445dd6590e70d38adaf2931eda378e1"
         }
       ],
       "owner": "@putnami/application",
@@ -41,19 +41,19 @@
         {
           "path": "typescript/framework/application/src/security/strategies/introspection.strategy.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "c484eb75d4fcb3b85fc7232163c44e858d7684407b337d897f4fcb5b7771febd"
+          "symbol": "tracedFetch",
+          "fingerprint": "99cfaba411b9dcf9b7cc338849c416ebf86d1a6e5e9c075b1643688427a8745b"
         },
         {
           "path": "typescript/framework/application/src/security/strategies/introspection.strategy.ts",
           "transport": "http",
-          "symbol": "fetch",
-          "fingerprint": "ccd09c97376b64794af9d8492d2a1cd1cfae5c119be002e65db18f7aee6650da"
+          "symbol": "tracedFetch",
+          "fingerprint": "a01e7f6abf88c728a82550ead6f1867afe431166a0288424fb15b639c9847b38"
         }
       ],
       "owner": "@putnami/application",
       "tests": ["typescript/framework/application/test/security/strategies/introspection.strategy.test.ts"],
-      "reason": "Posts an opaque bearer token to the identity provider\u2019s introspection endpoint."
+      "reason": "Posts an opaque bearer token to the identity provider’s introspection endpoint."
     },
     {
       "authority": "OpenTelemetry OTLP/HTTP v1 (opentelemetry.io/docs/specs/otlp), mirrored by protocols/telemetry",

@@ -105,6 +105,55 @@ const regex = /fetch\("catalog-service"\)/;
 	}
 }
 
+func TestTypeScriptScannerTreatsTracedFetchAsAnHTTPTransport(t *testing.T) {
+	content := `
+import { incCounter, tracedFetch, type TelemetryAttributes } from '@putnami/application';
+import { tracedFetch as send } from '../telemetry/sub-resource-span';
+await tracedFetch(url);
+await send(other, { method: 'POST' });
+const tracedFetchLabel = "tracedFetch(text)";
+`
+	calls := tsTransportCallsites("source.ts", content)
+	got := make([]string, 0, len(calls))
+	for _, call := range calls {
+		if call.callsite.Transport != "http" {
+			t.Fatalf("tracedFetch callsite transport = %q, want http", call.callsite.Transport)
+		}
+		got = append(got, call.evidence)
+	}
+	if want := []string{"send", "tracedFetch"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("tracedFetch callsites = %v, want %v", got, want)
+	}
+	forms := `
+import * as app from '@putnami/application';
+import { tracedFetch as viaJs } from '../telemetry/sub-resource-span.js';
+import { tracedFetch as viaBarrel } from '../telemetry';
+await app.tracedFetch(url);
+await viaJs(url);
+await viaBarrel(url);
+`
+	if got, want := tsTransportEvidence(forms), []string{"app.tracedFetch", "viaBarrel", "viaJs"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("tracedFetch import forms = %v, want %v", got, want)
+	}
+	references := `
+import { tracedFetch } from './sub-resource-span';
+import { tracedFetch as barrel } from '.';
+import * as app from '@putnami/application';
+export { tracedFetch as send } from '@putnami/application';
+const f = tracedFetch;
+const options = { fetch: barrel, tracedFetch: 1 };
+const g = app.tracedFetch;
+`
+	if got, want := tsTransportEvidence(references), []string{
+		"app.tracedFetch", "barrel", "export{tracedFetchassend}from'@putnami/application'", "tracedFetch",
+	}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("tracedFetch references = %v, want %v", got, want)
+	}
+	if evidence := tsTransportEvidence("import { tracedFetch } from '@putnami/other';\nawait tracedFetch(url);\n"); len(evidence) != 0 {
+		t.Fatalf("tracedFetch of another module produced evidence %v", evidence)
+	}
+}
+
 func TestTypeScriptMaskerSeparatesNestedExecutableCodeFromLiteralSyntax(t *testing.T) {
 	content := `
 /* fetch(blockComment) */

@@ -76,6 +76,44 @@
     {
       "runtime": "@putnami/application",
       "status": "transport-primitive",
+      "adapter": "typescript/framework/application/src/telemetry/index.ts",
+      "callsites": [
+        {
+          "path": "typescript/framework/application/src/telemetry/index.ts",
+          "transport": "http",
+          "symbol": "export{typeSubResourceOutcome,traceSubResource,tracedFetch}from'./sub-resource-span'",
+          "fingerprint": "88f9d9d0ccdbf2bb8e747a6ba1adb25278d979036c937aa9e5e21078100e1a6f"
+        }
+      ],
+      "owner": "@putnami/application",
+      "tests": ["typescript/framework/application/test/telemetry/traced-fetch.test.ts"],
+      "reason": "The telemetry barrel that exports tracedFetch from @putnami/application; every call of tracedFetch is inventoried where it is made."
+    },
+    {
+      "runtime": "@putnami/application",
+      "status": "transport-primitive",
+      "adapter": "typescript/framework/application/src/telemetry/sub-resource-span.ts",
+      "callsites": [
+        {
+          "path": "typescript/framework/application/src/telemetry/sub-resource-span.ts",
+          "transport": "http",
+          "symbol": "globalThis.fetch",
+          "fingerprint": "75796a44c0c898e5f0ad7aca8a944e53ce041a55e7610ddba28bb6923065fc81"
+        },
+        {
+          "path": "typescript/framework/application/src/telemetry/sub-resource-span.ts",
+          "transport": "http",
+          "symbol": "globalThis.fetch",
+          "fingerprint": "e798df0bc01423b3c3d9cbe455d32f244b54351709899ffa782480912952b27d"
+        }
+      ],
+      "owner": "@putnami/application",
+      "tests": ["typescript/framework/application/test/telemetry/traced-fetch.test.ts"],
+      "reason": "tracedFetch, the traced fetch an application calls another service with: the caller supplies the endpoint and its contract, and a call of tracedFetch is itself an inventoried transport callsite."
+    },
+    {
+      "runtime": "@putnami/application",
+      "status": "transport-primitive",
       "adapter": "typescript/framework/application/src/testing/test-app.ts",
       "callsites": [
         {

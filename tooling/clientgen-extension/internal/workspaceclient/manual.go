@@ -775,13 +775,24 @@ func tsScanSource(relative, content, code string) []detectedTransport {
 	}
 	calls := tsGlobalTransportCallsites(relative, content, code)
 	calls = append(calls, tsGlobalTransportReferences(relative, content, code)...)
+	calls = append(calls, tsTracedFetchReExports(relative, content, code)...)
 	for local, imported := range locals {
 		if imported.imported == "namespace" {
+			if imported.kind == "putnami-application" {
+				calls = append(calls, tsPatternCallsites(relative, content, code, tsCallPattern(local+".tracedFetch", false),
+					local, "http", local+".tracedFetch")...)
+				calls = append(calls, tsTracedFetchReferences(relative, content, code, local, true)...)
+				continue
+			}
 			for _, method := range []string{"createClient", "createPromiseClient", "createConnectTransport"} {
 				calls = append(calls, tsPatternCallsites(relative, content, code, tsCallPattern(local+"."+method, false),
 					local, imported.kind, local+"."+method)...)
 			}
 			continue
+		}
+		if imported.kind == "putnami-application" && imported.imported == "tracedFetch" {
+			calls = append(calls, tsPatternCallsites(relative, content, code, tsCallPattern(local, false), local, "http", local)...)
+			calls = append(calls, tsTracedFetchReferences(relative, content, code, local, false)...)
 		}
 		if imported.kind == "putnami-client" && imported.imported == "BaseClient" {
 			calls = append(calls, tsPatternCallsites(relative, content, code, tsCallPattern(local, true), local, imported.kind, local)...)
@@ -1116,10 +1127,121 @@ func tsImportMatches(pattern *regexp.Regexp, content, code string) [][]string {
 	return matches
 }
 
+// tsTracedFetchModule reports a module that exports tracedFetch: the
+// @putnami/application package, or, inside it, the telemetry barrel or the
+// module that defines it, with or without a .js or .ts extension.
+func tsTracedFetchModule(module string) bool {
+	module = strings.TrimSuffix(strings.TrimSuffix(module, ".js"), ".ts")
+	module = strings.TrimSuffix(strings.TrimSuffix(module, "/index"), "/")
+	switch {
+	case module == "@putnami/application":
+		return true
+	case !strings.HasPrefix(module, "."):
+		return false
+	case module == "." || module == "./index":
+		// The barrel of the importing directory, which is the telemetry one
+		// inside @putnami/application.
+		return true
+	default:
+		return strings.HasSuffix(module, "/sub-resource-span") || strings.HasSuffix(module, "/telemetry")
+	}
+}
+
+var tsReExport = regexp.MustCompile(`(?s)export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]`)
+
+// tsTracedFetchReExports returns each `export { tracedFetch } from` a module
+// that exports tracedFetch: the re-export hands the transport on as a value.
+func tsTracedFetchReExports(relative, content, code string) []detectedTransport {
+	var calls []detectedTransport
+	ordinals := map[string]int{}
+	for _, index := range tsReExport.FindAllStringSubmatchIndex(content, -1) {
+		if index[1] > len(code) || !strings.HasPrefix(code[index[0]:index[1]], "export") ||
+			!tsTracedFetchModule(content[index[4]:index[5]]) {
+			continue
+		}
+		exported := false
+		for _, raw := range strings.Split(content[index[2]:index[3]], ",") {
+			if parts := strings.Fields(raw); len(parts) > 0 && parts[0] == "tracedFetch" {
+				exported = true
+			}
+		}
+		if !exported {
+			continue
+		}
+		calls = append(calls, tsTracedFetchReference(relative, content, code, index[0], index[1], ordinals))
+	}
+	return calls
+}
+
+// tsTracedFetchReferences returns each value reference to an imported
+// tracedFetch that is no call, such as `const send = tracedFetch` or
+// `{ fetch: tracedFetch }`, the way tsGlobalTransportReferences finds
+// `globalThis.fetch` as a value. With namespace, local is the namespace and
+// the reference is `local.tracedFetch`.
+func tsTracedFetchReferences(relative, content, code, local string, namespace bool) []detectedTransport {
+	pattern := regexp.MustCompile(`(?:^|[^\w$])(` + regexp.QuoteMeta(local) + `)(?:[^\w$]|$)`)
+	if namespace {
+		pattern = regexp.MustCompile(`(?:^|[^\w$])(` + regexp.QuoteMeta(local) + `\s*\.\s*tracedFetch)(?:[^\w$]|$)`)
+	}
+	imports := append(tsNamedImport.FindAllStringIndex(content, -1), tsNamespaceImport.FindAllStringIndex(content, -1)...)
+	var calls []detectedTransport
+	ordinals := map[string]int{}
+	for _, index := range pattern.FindAllStringSubmatchIndex(code, -1) {
+		start, end := index[2], index[3]
+		if inSpans(imports, start) || memberAccessAt(code, start) || declarationKeywordAt(code, start) ||
+			typeofOperatorAt(code, start) || callParenthesisAt(code, end) || objectKeyAt(code, start, end) {
+			continue
+		}
+		calls = append(calls, tsTracedFetchReference(relative, content, code, start, end, ordinals))
+	}
+	return calls
+}
+
+func tsTracedFetchReference(relative, content, code string, start, end int, ordinals map[string]int) detectedTransport {
+	line, column := sourceLineColumn(code, start)
+	expression := normalizeSourceExpression(content[start:end])
+	ordinal := ordinals[expression]
+	ordinals[expression]++
+	return detectedTransport{callsite: TransportCallsite{
+		Path: relative, Line: line, Column: column, Transport: "http",
+		Symbol: expression, Fingerprint: sourceCallsiteFingerprint(callsiteBindingContext(content, expression), expression, ordinal),
+	}, evidence: expression, expression: expression}
+}
+
+func inSpans(spans [][]int, offset int) bool {
+	for _, span := range spans {
+		if offset >= span[0] && offset < span[1] {
+			return true
+		}
+	}
+	return false
+}
+
+// objectKeyAt reports a property key, `{ tracedFetch: value }`, which names
+// no value; a shorthand `{ tracedFetch }` is a reference.
+func objectKeyAt(code string, start, end int) bool {
+	next := end
+	for next < len(code) && (code[next] == ' ' || code[next] == '\t' || code[next] == '\r' || code[next] == '\n') {
+		next++
+	}
+	if next >= len(code) || code[next] != ':' {
+		return false
+	}
+	previous := start - 1
+	for previous >= 0 && (code[previous] == ' ' || code[previous] == '\t' || code[previous] == '\r' || code[previous] == '\n') {
+		previous--
+	}
+	return previous >= 0 && (code[previous] == '{' || code[previous] == ',')
+}
+
 func tsTransportModuleKind(module string) string {
 	switch {
 	case module == "@putnami/client":
 		return "putnami-client"
+	case tsTracedFetchModule(module):
+		// tracedFetch sends a request as fetch does, so a call of it is an
+		// HTTP transport callsite like fetch's own.
+		return "putnami-application"
 	case strings.Contains(module, "@connectrpc/connect"):
 		return "connect"
 	case strings.Contains(strings.ToLower(module), "websocket"):

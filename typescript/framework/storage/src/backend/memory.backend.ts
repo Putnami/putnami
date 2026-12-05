@@ -41,6 +41,7 @@ interface StoredObject {
  * ```
  */
 export class MemoryBackend implements StorageBackend {
+  readonly storageSystem = 'memory';
   /** bucket -> key -> StoredObject */
   private store = new Map<string, Map<string, StoredObject>>();
 

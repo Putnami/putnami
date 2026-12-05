@@ -1,5 +1,6 @@
 import { type InferConfig, useConfig, useContext, useLogger } from '@putnami/runtime';
 import type { HttpRequestContext } from '../http';
+import { tracedFetch } from '../telemetry/sub-resource-span';
 import { timingSafeEqual } from '../security/security.utils';
 import { decodeJwtHeader, importPublicKey, type PublicKeyMaterial, verifyJwt, type VerifyOptions } from './oauth-jwt';
 import { OAuthConfig } from './oauth.config';
@@ -516,7 +517,7 @@ export class OAuthService {
     if (!endpoints.userInfo) return undefined;
 
     try {
-      const res = await fetch(endpoints.userInfo, {
+      const res = await tracedFetch(endpoints.userInfo, {
         headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(5000),
       });
@@ -548,7 +549,7 @@ export class OAuthService {
 
     this._discoveryInflight = (async () => {
       try {
-        const res = await fetch(uri, {
+        const res = await tracedFetch(uri, {
           headers: { Accept: 'application/json' },
           signal: AbortSignal.timeout(10_000),
         });
@@ -594,7 +595,7 @@ export class OAuthService {
     }
 
     try {
-      const res = await fetch(uri, {
+      const res = await tracedFetch(uri, {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -666,7 +667,7 @@ export class OAuthService {
 
     let res: Response;
     try {
-      res = await fetch(tokenUri, {
+      res = await tracedFetch(tokenUri, {
         method: 'POST',
         headers,
         body: form.toString(),

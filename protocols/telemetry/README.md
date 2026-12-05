@@ -47,7 +47,7 @@ Regenerate goldens after an intentional encoding change with `UPDATE_GOLDEN=1 go
 | Role | Implementation |
 | --- | --- |
 | Producer (Go framework) | `go.putnami.dev/telemetry` — metrics, traces, and logs exporters. |
-| Producer (TypeScript framework) | `@putnami/application` — metrics and logs; traces are defined but not yet produced. |
+| Producer (TypeScript framework) | `@putnami/application` — metrics, traces, and logs exporters. |
 | Producer (CLI) | `tooling/cli/internal/telemetry` sends CLI usage sessions as OTLP logs, using the `cliusage` vocabulary below as its data-minimization guard. |
 | Consumer (in repo) | `sites/telemetry.putnami.dev` strict-parses incoming OTLP/JSON requests with this package, sanitizes CLI usage records against `cliusage`, and adds them to OTel counters. |
 | Consumer (out of repo) | Any standard OTLP/HTTP collector. Nothing in the envelope is Putnami-specific beyond the resource attributes. |
@@ -88,9 +88,9 @@ Sub-resource spans are defined here; each runtime adopts a family in its own cha
 | --- | --- | --- |
 | database query, batch, copy | ✅ `go.putnami.dev/database` (pgx tracer of every pool) | ✅ `@putnami/database`: each query of the SQL client |
 | database transaction | ✅ `go.putnami.dev/database` (`WithTx`, unit of work) | ✅ `@putnami/database`: `runInTransaction`, the unit of work and `sql.begin()` |
-| outbound HTTP | ✅ `go.putnami.dev/telemetry`: every framework `http.Client`, and `telemetry.Transport` for app clients | — *(defined, not yet produced)* |
-| storage | ✅ `go.putnami.dev/storage` backends | — *(defined, not yet produced)* |
-| event publish | ✅ `go.putnami.dev/events` publishers | — *(defined, not yet produced)* |
+| outbound HTTP | ✅ `go.putnami.dev/telemetry`: every framework `http.Client`, and `telemetry.Transport` for app clients | ✅ `tracedFetch` of `@putnami/application`, used by the framework's own calls |
+| storage | ✅ `go.putnami.dev/storage` backends | ✅ `@putnami/storage`, per object operation |
+| event publish | ✅ `go.putnami.dev/events` publishers | ✅ `@putnami/events`, per publish |
 
 All adopted paths are tested against this package's fixtures and equivalence digests.
 
@@ -120,9 +120,9 @@ commitment, not a maturity stage.
   every invalid fixture is genuinely rejected.
 - A real consumer runs in production: `sites/telemetry.putnami.dev` parses these
   envelopes with this package.
-- The remaining gaps are adoption, not contract: the sub-resource span
-  families the tables above mark as not yet produced. The envelope is defined,
-  tested, and byte-pinned; nothing about it changes when a producer appears.
+- Both runtimes produce every sub-resource span family the tables above list.
+  The envelope is defined, tested, and byte-pinned; nothing about it changes
+  when a producer appears.
 
 ## Feature and spec
 

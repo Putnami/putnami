@@ -168,6 +168,20 @@
               "a-stream-within-the-limit-is-accepted"
             ]
           }
+        },
+        {
+          "id": "operation-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-object-operation-records-a-storage-span",
+              "a-failed-operation-records-its-error-type",
+              "an-operation-outside-a-span-records-nothing",
+              "a-remote-object-request-records-no-http-span"
+            ]
+          }
         }
       ]
     }

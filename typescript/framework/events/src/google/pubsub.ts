@@ -78,6 +78,11 @@ interface RegisteredSubscription {
  * nack, preserving Putnami handler timeout and manual ack semantics locally.
  */
 export class GooglePubSubTransport implements Transport {
+  /** The messaging.system of its publish spans. */
+  messagingSystem(): string {
+    return 'gcp_pubsub';
+  }
+
   private readonly client: GooglePubSubClient;
   private readonly topicName: (topic: string) => string;
   private readonly subscriptionName: (definition: HandlerDefinition) => string;
