@@ -4,6 +4,10 @@
   "executableRequirements": [
     "putnami-dev/cookieless-audience-measurement#what-the-site-records-is-what-the-notice-says",
     "putnami-dev/localized-pages#the-docs-stay-english",
+    "putnami-dev/public-canary-staging#canary-is-isolated-from-production",
+    "putnami-dev/public-canary-staging#staging-does-not-collect-audience-data",
+    "putnami-dev/public-canary-staging#staging-has-its-own-public-host",
+    "putnami-dev/public-canary-staging#staging-is-not-indexed",
     "putnami-dev/public-documentation#agent-surfaces-track-the-docs-tree",
     "putnami-dev/public-documentation#docs-enumeration-is-build-order-independent",
     "putnami-dev/public-documentation#documentation-sources-are-version-addressed-snapshots",

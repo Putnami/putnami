@@ -1,0 +1,33 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "putnami-dev/public-canary-staging",
+  "outcomes": [
+    "The team opens the current canary home and default-locale documentation at staging.putnami.dev",
+    "The production host and latest channel continue to serve their existing release independently"
+  ],
+  "nonGoals": [
+    "Promoting canary to latest or changing the production deployment",
+    "Restricting staging to signed-in team members in this iteration",
+    "Publishing the French locale from the staging workload in this iteration",
+    "Collecting staging audience analytics or sharing the production analytics database and secret"
+  ],
+  "requirements": [
+    {
+      "id": "canary-is-isolated-from-production",
+      "text": "The staging environment follows canary and selects only its dedicated workload, while production continues to follow latest with its existing workload selection."
+    },
+    {
+      "id": "staging-has-its-own-public-host",
+      "text": "A dedicated workload serves the default-locale application code from putnami.dev at the public host staging.putnami.dev without claiming or repointing the production host, and the live host presents a valid certificate for the selected canary revision."
+    },
+    {
+      "id": "staging-does-not-collect-audience-data",
+      "text": "The staging workload omits audience analytics and declares no analytics database or secret, so it shares no audience data or credential with production."
+    },
+    {
+      "id": "staging-is-not-indexed",
+      "text": "The staging host disallows every crawler and sends X-Robots-Tag noindex on its pages."
+    }
+  ]
+}

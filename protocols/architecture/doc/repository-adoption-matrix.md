@@ -250,6 +250,7 @@ owning none of their content.
 | Project | Name | Authority it carries |
 |---|---|---|
 | `/sites/putnami.dev` | `putnami.dev` | Placement, navigation, and the site's own authored pages. Nineteen documentation sources are copied in from six other domains, under eight imports, and none of them is edited here. |
+| `/sites/staging.putnami.dev` | `staging.putnami.dev` | The canary delivery of that same published information architecture on its isolated host. It composes the site's source and owns only the staging runtime, configuration, and indexing policy. |
 
 ### `stacks`
 

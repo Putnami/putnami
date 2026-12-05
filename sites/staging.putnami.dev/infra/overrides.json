@@ -1,0 +1,6 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-infra-overrides.json",
+  "ignore": {
+    "secrets": ["analytics.secret"]
+  }
+}

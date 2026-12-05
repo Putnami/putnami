@@ -3,6 +3,7 @@
   "line": {},
   "includes": [
     "putnami.dev",
+    "staging.putnami.dev",
     "telemetry.putnami.dev"
   ]
 }

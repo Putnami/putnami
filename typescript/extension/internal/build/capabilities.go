@@ -156,14 +156,23 @@ func capabilityActivationManifest(document *capabilities.ManifestDocument) (*Cap
 	manifest := capabilities.CanonicalManifestV2(document.V2)
 	activation.Project = manifest.Project
 	for _, definition := range manifest.ConfigDefinitions {
+		if definition.Identity.OwnerProject != manifest.Project {
+			continue
+		}
 		activation.ConfigDefinitions = append(activation.ConfigDefinitions, capabilityActivationConfig{Path: definition.Path})
 	}
 	for _, schema := range manifest.Schemas {
+		if schema.Identity.OwnerProject != manifest.Project {
+			continue
+		}
 		activation.Schemas = append(activation.Schemas, capabilityActivationSchema{
 			Name: schema.Name, Kind: string(schema.Kind), Path: schema.Path, SourceKind: string(schema.Provenance.SourceKind),
 		})
 	}
 	for _, discoverer := range manifest.Discoverers {
+		if discoverer.Identity.OwnerProject != manifest.Project {
+			continue
+		}
 		path := ""
 		if discoverer.Kind == capabilities.DiscovererKindSource &&
 			discoverer.Provenance.SourceKind == capabilities.SourceKindGenerated &&
@@ -349,7 +358,7 @@ func reconcileLoaderCapabilityV2(manifest *capabilities.ManifestV2, key, moduleP
 		OwnerProject: manifest.Project, Kind: wantKind, Subkind: wantSubkind, Key: key,
 	}
 	for _, schema := range manifest.Schemas {
-		if schema.Name != key {
+		if schema.Name != key || schema.Identity.OwnerProject != manifest.Project {
 			continue
 		}
 		artifact, err := activationArtifactPathV2(key, schema.Provenance)
@@ -364,7 +373,7 @@ func reconcileLoaderCapabilityV2(manifest *capabilities.ManifestV2, key, moduleP
 		found = true
 	}
 	for _, discoverer := range manifest.Discoverers {
-		if discoverer.Name != key {
+		if discoverer.Name != key || discoverer.Identity.OwnerProject != manifest.Project {
 			continue
 		}
 		artifact, err := activationArtifactPathV2(key, discoverer.Provenance)

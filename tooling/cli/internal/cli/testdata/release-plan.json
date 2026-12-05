@@ -310,6 +310,7 @@
         "go.putnami.dev/examples/*",
         "putnami.dev",
         "py_example_application",
+        "staging.putnami.dev",
         "telemetry.putnami.dev"
       ],
       "reason": "These publish container images for site deployment and sample demonstration. They are deployment artifacts of this repository, not artifacts the public release promises, so they stay out of the release publish order and out of the support catalog."

@@ -181,6 +181,90 @@ func TestReconcileCapabilityManifestV2_AddsLateHookLoadersCanonicallyAndIdempote
 	}
 }
 
+func TestReconcileCapabilityManifestV2_IgnoresDependencyLoaderNames(t *testing.T) {
+	spectest.Proves(t, "capabilities/manifest-contract", "typescript-loaders-are-reconciled-into-the-manifest", "dependency-loader-names-do-not-shadow-workload-loaders")
+	dir := t.TempDir()
+	reactPath := writeLoaderModule(t, dir, ".gen/src/react.ts")
+	manifestPath := writeCapabilityActivationManifest(t, dir, `{
+  "$schema": "https://putnami.dev/schemas/putnami-capabilities-v2.json",
+  "protocolVersion": 2,
+  "project": "staging",
+  "configDefinitions": [{
+    "identity": {"ownerProject":"site","kind":"config","key":"analytics"},
+    "path": "analytics",
+    "fields": [{"name":"enabled","type":"bool"}],
+    "provenance": {
+      "project":"site", "package":"site", "sourceKind":"framework",
+      "declaration":{"root":"project","path":"putnami.json"}
+    }
+  }, {
+    "identity": {"ownerProject":"staging","kind":"config","key":"app"},
+    "path": "app",
+    "provenance": {
+      "project":"staging", "package":"staging", "sourceKind":"framework",
+      "declaration":{"root":"project","path":"putnami.json"}
+    }
+  }],
+  "schemas": [{
+    "identity": {"ownerProject":"site","kind":"schema","subkind":"route","key":"react-loader"},
+    "name": "react-loader",
+    "kind": "route",
+    "path": ".gen/src/app/.react-application.gen.tsx",
+    "provenance": {
+      "project": "site", "package":"site", "sourceKind": "generated",
+      "declaration": {"root":"project","path":"putnami.json"},
+      "artifacts": [{"root":"project","path":".gen/src/app/.react-application.gen.tsx"}]
+    }
+  }],
+  "packages": [{
+    "identity": {"ownerProject":"staging","kind":"package","key":"staging"},
+    "package":"staging",
+    "provenance": {
+      "project":"staging", "package":"staging", "sourceKind":"framework",
+      "declaration":{"root":"project","path":"putnami.json"}
+    }
+  }, {
+    "identity": {"ownerProject":"site","kind":"package","key":"site"},
+    "package":"site",
+    "provenance": {
+      "project":"site", "package":"site", "sourceKind":"framework",
+      "declaration":{"root":"project","path":"putnami.json"}
+    }
+  }]
+}`)
+
+	if _, err := ReconcileCapabilityManifest(dir, manifestPath, map[string]string{"react-loader": reactPath}); err != nil {
+		t.Fatalf("reconcile workload loader beside dependency loader: %v", err)
+	}
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, diags := capabilities.ParseAndValidateManifestDocument(data)
+	if diagnostic.HasErrors(diags) || document.V2 == nil {
+		t.Fatalf("reconciled v2 invalid: %#v %v", document, diags)
+	}
+	owners := make([]string, 0, len(document.V2.Schemas))
+	for _, schema := range document.V2.Schemas {
+		if schema.Name == "react-loader" {
+			owners = append(owners, schema.Identity.OwnerProject)
+		}
+	}
+	if strings.Join(owners, ",") != "site,staging" {
+		t.Fatalf("react-loader owners = %v, want dependency and workload contributions", owners)
+	}
+	activation, err := readValidatedCapabilityManifest(dir, manifestPath)
+	if err != nil {
+		t.Fatalf("read activation manifest: %v", err)
+	}
+	if len(activation.Schemas) != 1 || activation.Schemas[0].Name != "react-loader" || activation.Schemas[0].Path != ".gen/src/react.ts" {
+		t.Fatalf("activation schemas = %+v, want only the workload loader", activation.Schemas)
+	}
+	if len(activation.ConfigDefinitions) != 1 || activation.ConfigDefinitions[0].Path != "app" {
+		t.Fatalf("activation config definitions = %+v, want only the workload config", activation.ConfigDefinitions)
+	}
+}
+
 func TestReconcileCapabilityManifest_FailsClosedOnLoaderConflicts(t *testing.T) {
 	spectest.Proves(t, "capabilities/manifest-contract", "typescript-loaders-are-reconciled-into-the-manifest", "the-typescript-extension-refuses-a-conflicting-loader")
 	tests := []struct {

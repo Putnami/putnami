@@ -159,10 +159,21 @@ func (s *languageScan) files(args []string) error {
 		if ExcludedLanguagePath(path) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(s.runner.Root, path))
+		fullPath := filepath.Join(s.runner.Root, path)
+		info, err := os.Stat(fullPath)
 		if os.IsNotExist(err) {
 			continue
 		}
+		if err != nil {
+			return fmt.Errorf("stat %s: %w", path, err)
+		}
+		// A Git diff can name a tracked symlink whose target is a directory.
+		// There are no bytes at that path to classify; the target's tracked files
+		// are scanned under their own names when they belong to the repository.
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		data, err := os.ReadFile(fullPath)
 		if err != nil {
 			return fmt.Errorf("read %s: %w", path, err)
 		}
