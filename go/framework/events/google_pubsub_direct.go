@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -136,7 +137,7 @@ func NewDirectPubSubTransport(binding PubSubBinding) (*DirectPubSubTransport, er
 		return nil, errors.Wrapf(err, codeEventsGooglePubSub, "find Application Default Credentials")
 	}
 	client := &googlePubSubRESTClient{
-		client:       &http.Client{},
+		client:       &http.Client{Transport: ctxutil.OutboundTransport(nil)},
 		endpoint:     googlePubSubEndpoint,
 		projectID:    binding.ProjectID,
 		tokens:       credentials.TokenSource,

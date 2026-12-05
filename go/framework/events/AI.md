@@ -36,6 +36,14 @@ err = events.Publish(ctx, broker, OrderTopic, OrderCreated{
 })
 ```
 
+With the telemetry plugin configured, a publish inside a sampled span is a
+producer span, `publish <topic>`, with `messaging.system` `gcp_pubsub` or
+`putnami_eventserver` when the transport is one of those. The `traceparent`
+the event carries names that span, so the consumer span is its child; the
+publish span stands for the requests its transport sends. An installed
+`DeliveryTelemetry` that also implements `PublishTelemetry` observes each
+publish.
+
 ## Subscribing
 
 ```go

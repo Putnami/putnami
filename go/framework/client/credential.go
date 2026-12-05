@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 )
 
@@ -480,6 +481,7 @@ func safeCredentialHTTPClient(base *http.Client) *http.Client {
 		client.Timeout = defaultCredentialTimeout
 	}
 	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	client.Transport = ctxutil.OutboundTransport(client.Transport)
 	return &client
 }
 

@@ -30,6 +30,7 @@
       "filePatterns": [
         "../../../protocols/clientcontract/fixtures/**",
         "git:../client/**/*.go",
+        "git:../ctxutil/**/*.go",
         "git:../openapi/**/*.go",
         "git:../*/go.mod",
         "git:../*/go.sum",
@@ -42,6 +43,7 @@
         "../../../tooling/cli-repository/go.mod",
         "../../../tooling/cli-repository/go.sum",
         "!../client/**/*_test.go",
+        "!../ctxutil/**/*_test.go",
         "!../openapi/**/*_test.go",
         "!../../../protocols/contracts/**/*_test.go",
         "!../../../protocols/clientcontract/**/*_test.go",

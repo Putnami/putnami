@@ -9,6 +9,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.43.0
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/config v0.0.1
+	go.putnami.dev/ctxutil v0.0.0
 	go.putnami.dev/errors v0.0.1
 	go.putnami.dev/inject v0.0.1
 	go.putnami.dev/logger v0.0.1
@@ -79,5 +80,7 @@ retract [v0.1.0-0, v0.1.99999] // Pre-open-source builds; public history starts 
 replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
 
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
+
+replace go.putnami.dev/ctxutil => ../ctxutil
 
 replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

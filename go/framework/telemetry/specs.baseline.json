@@ -16,13 +16,17 @@
     "go/service-telemetry#logs-flushed-on-stop",
     "go/service-telemetry#logs-from-environment",
     "go/service-telemetry#never-fails-the-workload",
+    "go/service-telemetry#outbound-http-spans",
+    "go/service-telemetry#outbound-span-scope",
     "go/service-telemetry#parent-policy",
     "go/service-telemetry#per-push-headers",
     "go/service-telemetry#process-instance-identity",
+    "go/service-telemetry#publish-spans",
     "go/service-telemetry#push-transport",
     "go/service-telemetry#readiness-on-stdout",
     "go/service-telemetry#service-identity",
     "go/service-telemetry#span-always-ends",
+    "go/service-telemetry#storage-spans",
     "go/service-telemetry#trace-budget",
     "go/service-telemetry#trace-propagation"
   ]

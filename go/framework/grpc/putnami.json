@@ -28,6 +28,7 @@
     "test": {
       "filePatterns": [
         "git:../client/**/*.go",
+        "git:../ctxutil/**/*.go",
         "git:../*/go.mod",
         "git:../*/go.sum",
         "git:../../../protocols/*/go.mod",
@@ -37,6 +38,7 @@
         "../../../tooling/cli-repository/go.mod",
         "../../../tooling/cli-repository/go.sum",
         "!../client/**/*_test.go",
+        "!../ctxutil/**/*_test.go",
         "!../../../protocols/workspace/**/*_test.go",
         "!../../../tooling/cli-repository/keyclosure/**/*_test.go"
       ]

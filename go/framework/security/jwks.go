@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 )
 
@@ -347,7 +348,8 @@ func fetchOIDCDiscovery(issuer string, allowInsecure bool, out any) error {
 // identical across every security HTTP call.
 func secureClient(timeout time.Duration, allowInsecure bool) *http.Client {
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:   timeout,
+		Transport: ctxutil.OutboundTransport(nil),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {
 				return errors.Newf(CodeInsecureURL, "stopped after %d redirects", maxRedirects)

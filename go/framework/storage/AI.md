@@ -88,6 +88,19 @@ for {
 }
 ```
 
+## Telemetry
+
+With the telemetry plugin configured, each operation of the file, memory, GCS
+and S3 backends inside a sampled span is a client span named
+`<operation> <bucket>` (`put`, `get`, `stat`, `exists`, `list`, `delete`,
+`copy`), with `putnami.storage.system`, the physical bucket, the object key
+(unless it looks like it carries a credential) and the size a put sends or a
+get or stat reads. A failure records `error.type`: `not_found`,
+`permission_denied`, `already_exists`, `canceled`, `timeout`, `connection` or
+`_OTHER`. `InstallOperationTelemetry` is the hook the plugin installs. The
+storage span stands for the GCS and S3 HTTP requests of its operation: they
+record no span of their own, whose URL would carry the object key.
+
 ## Backends
 
 ```go

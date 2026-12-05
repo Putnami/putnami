@@ -186,12 +186,8 @@ type gcsListResponse struct {
 	NextPageToken string      `json:"nextPageToken"`
 }
 
-// Put stores an object in GCS using a streaming multipart upload, so the body is
-// never buffered fully in memory. The request timeout bounds the token fetch
-// and the storage side of the upload: GCS must take each part of the body data
-// hands over, and answer once the body ends, within it. The time data takes to
-// deliver the body is bounded only by ctx.
-func (b *GCSBackend) Put(ctx context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (_ *PutResult, retErr error) {
+// putObject is Put without its storage span.
+func (b *GCSBackend) putObject(ctx context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (_ *PutResult, retErr error) {
 	ctx, deadline := withUploadDeadline(ctx, b.requestTimeout)
 	defer deadline.stop()
 
@@ -286,10 +282,8 @@ func streamMultipartUpload(writer *multipart.Writer, resource map[string]any, co
 	return writer.Close()
 }
 
-// Get retrieves an object from GCS. Returns (nil, nil) if not found. The
-// returned Body is a live stream, so its read is bounded only by ctx — not by a
-// fixed client timeout — to avoid aborting large/slow downloads mid-stream.
-func (b *GCSBackend) Get(ctx context.Context, bucket, key string) (*GetResult, error) {
+// getObject is Get without its storage span.
+func (b *GCSBackend) getObject(ctx context.Context, bucket, key string) (*GetResult, error) {
 	attrsCtx, cancelAttrs := ctxutil.WithRequestTimeout(ctx, b.requestTimeout)
 	attrs, status, err := b.getAttrs(attrsCtx, bucket, key)
 	cancelAttrs()
@@ -374,8 +368,8 @@ func (b *GCSBackend) getAttrs(ctx context.Context, bucket, key string) (_ *gcsOb
 	return &obj, resp.StatusCode, nil
 }
 
-// Delete removes an object from GCS. Deleting a non-existent object is a no-op.
-func (b *GCSBackend) Delete(ctx context.Context, bucket, key string) (retErr error) {
+// deleteObject is Delete without its storage span.
+func (b *GCSBackend) deleteObject(ctx context.Context, bucket, key string) (retErr error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.requestTimeout)
 	defer cancel()
 
@@ -406,8 +400,8 @@ func (b *GCSBackend) Delete(ctx context.Context, bucket, key string) (retErr err
 	return nil
 }
 
-// Exists checks whether an object exists in GCS.
-func (b *GCSBackend) Exists(ctx context.Context, bucket, key string) (bool, error) {
+// existsObject is Exists without its storage span.
+func (b *GCSBackend) existsObject(ctx context.Context, bucket, key string) (bool, error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.requestTimeout)
 	defer cancel()
 
@@ -418,9 +412,8 @@ func (b *GCSBackend) Exists(ctx context.Context, bucket, key string) (bool, erro
 	return status != http.StatusNotFound, nil
 }
 
-// Stat returns the metadata of an object in GCS with one object metadata read
-// (objects.get without media). It never lists the bucket.
-func (b *GCSBackend) Stat(ctx context.Context, bucket, key string) (*ObjectInfo, error) {
+// statObject is Stat without its storage span.
+func (b *GCSBackend) statObject(ctx context.Context, bucket, key string) (*ObjectInfo, error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.requestTimeout)
 	defer cancel()
 
@@ -440,10 +433,8 @@ func (b *GCSBackend) Stat(ctx context.Context, bucket, key string) (*ObjectInfo,
 	}, nil
 }
 
-// List returns objects in a GCS bucket matching the given options. Pagination
-// uses the object name as the continuation token, matching the other backends;
-// listing stops as soon as MaxKeys objects are collected.
-func (b *GCSBackend) List(ctx context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
+// listObjects is List without its storage span.
+func (b *GCSBackend) listObjects(ctx context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.requestTimeout)
 	defer cancel()
 
@@ -544,9 +535,8 @@ func (b *GCSBackend) listPage(ctx context.Context, bucket string, opts *ListOpti
 	return &page, nil
 }
 
-// Copy duplicates an object within a GCS bucket using the server-side rewrite
-// API, looping until a large rewrite completes.
-func (b *GCSBackend) Copy(ctx context.Context, bucket, source, destination string) error {
+// copyObject is Copy without its storage span.
+func (b *GCSBackend) copyObject(ctx context.Context, bucket, source, destination string) error {
 	rewriteToken := ""
 	for {
 		done, nextToken, err := b.rewriteStep(ctx, bucket, source, destination, rewriteToken)

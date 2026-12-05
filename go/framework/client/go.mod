@@ -5,6 +5,7 @@ go 1.25.7
 require (
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/config v0.0.1
+	go.putnami.dev/ctxutil v0.0.0
 	go.putnami.dev/errors v0.0.1
 	go.putnami.dev/http v0.0.1
 	go.putnami.dev/inject v0.0.1
@@ -79,3 +80,5 @@ replace go.putnami.dev/protocol/migration => ../../../protocols/migration
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 
 replace go.putnami.dev/protocol/storage => ../../../protocols/storage
+
+replace go.putnami.dev/ctxutil => ../ctxutil

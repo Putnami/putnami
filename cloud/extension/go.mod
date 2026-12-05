@@ -56,6 +56,7 @@ require (
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
 	go.putnami.dev/config v0.0.1 // indirect
+	go.putnami.dev/ctxutil v0.0.0 // indirect
 	go.putnami.dev/logger v0.0.1 // indirect
 	go.putnami.dev/migration v0.0.0 // indirect
 	go.putnami.dev/protocol/capabilities v0.0.0 // indirect
@@ -188,3 +189,5 @@ replace go.putnami.dev/sdk/extension => ../../tooling/extension-sdk
 replace go.putnami.dev/protocol/evidence => ../../protocols/evidence
 
 replace go.putnami.dev/protocol/collaboration => ../../protocols/collaboration
+
+replace go.putnami.dev/ctxutil => ../../go/framework/ctxutil

@@ -42,7 +42,7 @@
           "path": "go/framework/client/connect_transport.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "b5b92b867510d86ea0ad727abeff14095fd2d4b3586d051f4dc2084c5901c218"
+          "fingerprint": "b16040ae2f356a11d2da146ea37e23e567716d53ad47f6fc34fe38c16c6ddb28"
         },
         {
           "path": "go/framework/client/connect_transport.go",
@@ -92,7 +92,7 @@
           "path": "go/framework/client/http_transport.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "b5b92b867510d86ea0ad727abeff14095fd2d4b3586d051f4dc2084c5901c218"
+          "fingerprint": "b16040ae2f356a11d2da146ea37e23e567716d53ad47f6fc34fe38c16c6ddb28"
         },
         {
           "path": "go/framework/client/http_transport.go",

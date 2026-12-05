@@ -35,6 +35,7 @@ require (
 	golang.org/x/sync v0.20.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
+	go.putnami.dev/ctxutil v0.0.0 // indirect
 )
 
 replace (
@@ -61,5 +62,7 @@ replace go.putnami.dev/protocol/features => ../../../protocols/features
 replace go.putnami.dev/protocol/architecture => ../../../protocols/architecture
 
 replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
+
+replace go.putnami.dev/ctxutil => ../../framework/ctxutil
 
 replace go.putnami.dev/protocol/telemetry => ../../../protocols/telemetry

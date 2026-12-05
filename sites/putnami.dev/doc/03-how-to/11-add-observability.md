@@ -98,6 +98,14 @@ app.New("checkout").
 
 Setting `OTLP` auto-wires the metric reader (`/v1/metrics`) and the trace span exporter (`/v1/traces`). The metric reader flushes periodically and once more on shutdown, so short-lived containers never drop their last batch.
 
+On the Go runtime, the plugin also traces what a request uses outside the service: every outbound HTTP request of a framework client (generated clients, storage, event transports, token introspection and metadata fetches), each storage operation and each event publish is a span beneath the request, by the telemetry protocol's sub-resource span conventions. Wrap the HTTP clients you build yourself in one line:
+
+```go
+github := &http.Client{Transport: telemetry.Transport(nil)}
+```
+
+Each request through it is a `GET api.github.com` client span whose `url.full` has no query string or credentials, and it carries the trace context to the server. Nothing is recorded outside a sampled span.
+
 ### 5) Ship logs too
 
 When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, both runtimes export logs over OTLP instead of writing them to stdout: records are batched and POSTed to `<endpoint>/v1/logs` with the same resource and credentials as metrics and traces. On the Go runtime, the default plugin from `go.putnami.dev/cloud/runtime/activate` (`telemetry.FromEnvironment`) routes the default logger to the sink; on the TypeScript runtime, `application()` routes the root logger to an `OtlpLogSink` from `@putnami/application`. Stopping the application flushes the sink.

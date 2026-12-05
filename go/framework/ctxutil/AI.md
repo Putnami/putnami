@@ -1,6 +1,6 @@
 # go.putnami.dev/ctxutil
 
-Small, dependency-free context helpers for the Putnami Go framework's request I/O paths. Single entry point: `WithRequestTimeout` — the "detached context + bounded deadline" pattern as one call.
+Small, dependency-free context helpers for the Putnami Go framework's request I/O paths. Its entry points: `WithRequestTimeout` — the "detached context + bounded deadline" pattern as one call — and `OutboundTransport`, the transport of every `http.Client` the framework builds.
 
 ## Quick Start
 
@@ -27,6 +27,16 @@ resp, err := client.Do(req.WithContext(ctx))
 ## When NOT to use
 
 Streaming reads. Cancelling the derived context on return closes the returned body, so a streaming `Get` must stay bounded only by the caller's context.
+
+## Outbound transport
+
+Every `http.Client` a framework module builds uses `OutboundTransport(base)`
+(nil takes `http.DefaultTransport`). Each request goes through the
+`OutboundObserver` that `InstallOutboundObserver` installed, transports built
+before the installation included, or straight to `base` without one; the
+telemetry plugin installs the observer that traces each request.
+`CloseIdleConnections` reaches `base`, and `OutboundBase` returns it.
+Application code wraps its own clients with `telemetry.Transport` instead.
 
 See `doc/getting-started.md` for full reference.
 

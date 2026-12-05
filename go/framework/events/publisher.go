@@ -47,6 +47,7 @@ func (p *Publisher[T]) Publish(ctx context.Context, payload T, opts ...PublishOp
 		messageID = generateID()
 	}
 
+	ctx, endPublish := startPublishSpan(ctx, p.transport, Envelope{ID: messageID, Topic: p.topic.Name, Channel: p.topic.Channel})
 	env := Envelope{
 		Protocol:     ProtocolVersion,
 		ID:           messageID,
@@ -57,14 +58,17 @@ func (p *Publisher[T]) Publish(ctx context.Context, payload T, opts ...PublishOp
 		DedupeKey:    options.DedupeKey,
 		TopicVersion: p.topic.Version,
 		Timestamp:    time.Now(),
-		// With telemetry installed, a publish inside a span carries the span's
-		// traceparent and tracestate, so the consumer continues its trace.
+		// With telemetry installed, a publish inside a span runs in its own
+		// producer span, whose traceparent and tracestate the event carries,
+		// so the consumer continues its trace.
 		Attributes: publishAttributes(ctx, options.Attributes),
 		// Attempt is the 1-based delivery count: the first delivery is attempt 1.
 		Attempt: 1,
 		TraceID: options.TraceID,
 	}
-	if err := p.transport.Publish(ctx, env); err != nil {
+	err := p.transport.Publish(ctx, env)
+	endPublish(err)
+	if err != nil {
 		return err
 	}
 	// Accumulate onto the CALLER's boundary (never a bag of our own): inside an

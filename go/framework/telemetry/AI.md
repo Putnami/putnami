@@ -85,6 +85,25 @@ server.Use(telemetry.HTTPMiddleware("my-service")) // auto-traces all requests
 
 See `doc/getting-started.md` for full reference.
 
+## Outbound calls
+
+Once the plugin is configured, every `http.Client` the framework builds
+(generated clients, storage, event transports, token introspection and
+metadata fetches) records a client span per request beneath the request span;
+each storage operation and each event publish records its span too. JWKS and
+OIDC discovery fetches go through the same transport but run outside a request
+context, so they record no span. Wrap the clients your application builds
+itself in one line:
+
+```go
+github := &http.Client{Transport: telemetry.Transport(nil)} // nil wraps http.DefaultTransport
+```
+
+The span (`GET api.github.com`) carries `url.full` without query string or
+credentials, and the request carries `traceparent` and
+`x-putnami-traceparent`. Nothing is recorded outside a sampled span, and the
+OTLP exporters' own requests are never traced.
+
 ## Maintained contract
 
 This public package is `stable` in the workspace [support

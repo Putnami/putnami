@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 )
 
@@ -98,6 +99,10 @@ func gcpMetadataEmail(ctx context.Context) (string, error) {
 	return email, nil
 }
 
+// gcpMetadataClient sends the metadata-server requests through the outbound
+// transport, which the telemetry plugin traces.
+var gcpMetadataClient = &http.Client{Transport: ctxutil.OutboundTransport(nil)}
+
 // gcpMetadataGet fetches a metadata-server path with the mandatory
 // Metadata-Flavor header and returns the raw body of a 200 response.
 func gcpMetadataGet(ctx context.Context, path string) ([]byte, error) {
@@ -106,7 +111,7 @@ func gcpMetadataGet(ctx context.Context, path string) ([]byte, error) {
 		return nil, errors.Wrapf(err, CodeConnection, "build metadata request")
 	}
 	req.Header.Set("Metadata-Flavor", "Google")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := gcpMetadataClient.Do(req)
 	if err != nil {
 		return nil, errors.Wrapf(err, CodeConnection, "request metadata server")
 	}

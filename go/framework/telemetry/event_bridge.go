@@ -22,7 +22,10 @@ type eventTelemetry struct {
 	tracer trace.Tracer
 }
 
-var _ events.DeliveryTelemetry = (*eventTelemetry)(nil)
+var (
+	_ events.DeliveryTelemetry = (*eventTelemetry)(nil)
+	_ events.PublishTelemetry  = (*eventTelemetry)(nil)
+)
 
 func newEventTelemetry(provider trace.TracerProvider) *eventTelemetry {
 	return &eventTelemetry{tracer: provider.Tracer(eventInstrumentation)}
@@ -41,6 +44,36 @@ func (telemetry *eventTelemetry) PublishAttributes(ctx context.Context, attribut
 		Flags:      fmt.Sprintf("%02x", byte(span.TraceFlags())),
 		Tracestate: span.TraceState().String(),
 	})
+}
+
+// StartPublish starts the producer span of one publish beneath the sampled
+// span that runs it, by the event publish convention; the context it returns
+// carries that span, so the event's traceparent names it.
+func (telemetry *eventTelemetry) StartPublish(ctx context.Context, info events.PublishInfo) (context.Context, func(error)) {
+	parent, ok := sampledParent(ctx)
+	if !ok {
+		return ctx, func(error) {}
+	}
+	op := otlp.PublishOperation{Topic: info.Topic, MessageID: info.MessageID}
+	if info.TransportKind != "" {
+		op.System = otlp.MessagingSystemOf(info.TransportKind)
+	}
+	// The message ID is recorded once the publish succeeds: the convention
+	// leaves it out of a failed publish.
+	shape := otlp.PublishSpan(otlp.PublishOperation{System: op.System, Topic: op.Topic})
+	ctx, span := parent.TracerProvider().Tracer(eventInstrumentation).Start(ctx, shape.Name,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(shapeAttributes(shape)...),
+	)
+	// The publish span stands for the requests a transport sends for it, so
+	// the trace context an HTTP transport sends names the publish span.
+	ctx = withRequestSpan(ctx, span)
+	return ctx, func(err error) {
+		if err != nil {
+			op.ErrorType = transportErrorType(ctx, err)
+		}
+		endShapedSpan(span, otlp.PublishSpan(op))
+	}
 }
 
 // StartDelivery starts the consumer span of one delivery: the child of the

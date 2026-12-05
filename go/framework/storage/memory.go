@@ -45,8 +45,8 @@ func (b *MemoryBackend) ensureBucket(bucket string) map[string]*memoryObject {
 	return b.buckets[bucket]
 }
 
-// Put stores an object in memory.
-func (b *MemoryBackend) Put(_ context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (*PutResult, error) {
+// putObject is Put without its storage span.
+func (b *MemoryBackend) putObject(_ context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (*PutResult, error) {
 	buf, err := io.ReadAll(data)
 	if err != nil {
 		return nil, errors.Wrap(err, CodeStorageRead, errors.String("backend", "memory"))
@@ -69,8 +69,8 @@ func (b *MemoryBackend) Put(_ context.Context, bucket, key string, data io.Reade
 	}, nil
 }
 
-// Get retrieves an object from memory.
-func (b *MemoryBackend) Get(_ context.Context, bucket, key string) (*GetResult, error) {
+// getObject is Get without its storage span.
+func (b *MemoryBackend) getObject(_ context.Context, bucket, key string) (*GetResult, error) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
@@ -97,8 +97,8 @@ func (b *MemoryBackend) Get(_ context.Context, bucket, key string) (*GetResult, 
 	return result, nil
 }
 
-// Delete removes an object from memory.
-func (b *MemoryBackend) Delete(_ context.Context, bucket, key string) error {
+// deleteObject is Delete without its storage span.
+func (b *MemoryBackend) deleteObject(_ context.Context, bucket, key string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -108,8 +108,8 @@ func (b *MemoryBackend) Delete(_ context.Context, bucket, key string) error {
 	return nil
 }
 
-// List returns objects in a bucket matching the given options.
-func (b *MemoryBackend) List(_ context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
+// listObjects is List without its storage span.
+func (b *MemoryBackend) listObjects(_ context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
 	if opts == nil {
 		opts = &ListOptions{}
 	}
@@ -184,8 +184,8 @@ func (b *MemoryBackend) List(_ context.Context, bucket string, opts *ListOptions
 	return result, nil
 }
 
-// Exists checks whether an object exists in memory.
-func (b *MemoryBackend) Exists(_ context.Context, bucket, key string) (bool, error) {
+// existsObject is Exists without its storage span.
+func (b *MemoryBackend) existsObject(_ context.Context, bucket, key string) (bool, error) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
@@ -196,8 +196,8 @@ func (b *MemoryBackend) Exists(_ context.Context, bucket, key string) (bool, err
 	return false, nil
 }
 
-// Stat returns the metadata of an object in memory.
-func (b *MemoryBackend) Stat(_ context.Context, bucket, key string) (*ObjectInfo, error) {
+// statObject is Stat without its storage span.
+func (b *MemoryBackend) statObject(_ context.Context, bucket, key string) (*ObjectInfo, error) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
@@ -217,8 +217,8 @@ func (b *MemoryBackend) Stat(_ context.Context, bucket, key string) (*ObjectInfo
 	return info, nil
 }
 
-// Copy duplicates an object within the same bucket in memory.
-func (b *MemoryBackend) Copy(_ context.Context, bucket, source, destination string) error {
+// copyObject is Copy without its storage span.
+func (b *MemoryBackend) copyObject(_ context.Context, bucket, source, destination string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 

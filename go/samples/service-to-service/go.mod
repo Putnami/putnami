@@ -54,6 +54,7 @@ require (
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
 	go.putnami.dev/protocol/telemetry v0.0.0 // indirect
 	go.putnami.dev/schema v0.0.1 // indirect
+	go.putnami.dev/storage v0.0.0 // indirect
 	golang.org/x/net v0.54.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
@@ -122,3 +123,5 @@ replace go.putnami.dev/ctxutil => ../../framework/ctxutil
 replace go.putnami.dev/protocol/keyring => ../../../protocols/keyring
 
 replace go.putnami.dev/protocol/grpc-services => ../../../protocols/grpc-services
+
+replace go.putnami.dev/storage => ../../framework/storage

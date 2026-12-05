@@ -293,6 +293,57 @@
           }
         },
         {
+          "id": "outbound-http-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-outbound-request-is-a-conventional-client-span",
+              "a-failed-outbound-request-records-its-error-type",
+              "an-outbound-request-carries-the-proxy-safe-trace-context",
+              "framework-http-clients-trace-through-the-installed-transport"
+            ]
+          }
+        },
+        {
+          "id": "outbound-span-scope",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "no-outbound-span-outside-a-sampled-span",
+              "a-generated-client-attempt-gets-no-span-beneath-it",
+              "the-exporter-traces-none-of-its-own-requests"
+            ]
+          }
+        },
+        {
+          "id": "storage-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "each-storage-operation-is-a-conventional-client-span",
+              "a-failed-storage-operation-records-its-error-type"
+            ]
+          }
+        },
+        {
+          "id": "publish-spans",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-publish-is-a-conventional-producer-span",
+              "the-event-traceparent-names-the-publish-span"
+            ]
+          }
+        },
+        {
           "id": "generated-client-telemetry",
           "stage": "coded",
           "evidenceKinds": [

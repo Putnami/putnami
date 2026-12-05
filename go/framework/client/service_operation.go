@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	phttp "go.putnami.dev/http"
 	clientcontract "go.putnami.dev/protocol/clientcontract"
@@ -609,10 +610,14 @@ func (client *Client) doOperation(ctx context.Context, request *Request, operati
 			return nil, authErr
 		}
 		lastSecrets = applied.secrets
+		sendCtx := attemptCtx
 		if telemetry != nil {
 			telemetry.InjectServiceContext(attemptCtx, attemptRequest.Headers)
+			// The attempt span stands for the request and wrote its trace
+			// context: the outbound transport adds neither.
+			sendCtx = ctxutil.WithInstrumentedRequest(attemptCtx)
 		}
-		lastResponse, lastErr = client.transport.Do(attemptCtx, attemptRequest)
+		lastResponse, lastErr = client.transport.Do(sendCtx, attemptRequest)
 		if lastErr == nil && lastResponse != nil && operation.answered(lastResponse) {
 			lastErr = validateSuccessfulResponse(lastResponse, operation.Successes, runtime.descriptor.Schemas)
 		}

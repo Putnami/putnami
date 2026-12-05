@@ -166,6 +166,7 @@
         "git:../../go/framework/app/**/*.go",
         "git:../../go/framework/client/**/*.go",
         "git:../../go/framework/config/**/*.go",
+        "git:../../go/framework/ctxutil/**/*.go",
         "git:../../go/framework/errors/**/*.go",
         "git:../../go/framework/http/**/*.go",
         "git:../../go/framework/inject/**/*.go",

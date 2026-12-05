@@ -10,7 +10,7 @@
           "path": "go/framework/storage/backend.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "467b483f0323661fdb841df6a38176240f396cac0d0e40a298f6381ff546bd20"
+          "fingerprint": "51ea0234ca50ac6b0f99b3510ba83ec35fe9c1c6972d2c3d9cccb2f081002291"
         }
       ],
       "owner": "go.putnami.dev/storage",

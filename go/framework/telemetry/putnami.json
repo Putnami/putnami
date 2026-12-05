@@ -28,6 +28,11 @@
     ]
   },
   "options": {
+    "test": {
+      "filePatterns": [
+        "../../../protocols/telemetry/fixtures/conventions/**"
+      ]
+    },
     "publish": {
       "archives": false
     },

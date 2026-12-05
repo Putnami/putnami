@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 )
 
@@ -21,11 +22,12 @@ import (
 // every other consumer of DefaultTransport in the process, and backends could
 // not tune their own pool. Close() is now scoped to this backend's transport.
 func newStorageHTTPClient() *http.Client {
-	client := &http.Client{}
+	base := http.DefaultTransport
 	if dt, ok := http.DefaultTransport.(*http.Transport); ok {
-		client.Transport = dt.Clone()
+		base = dt.Clone()
 	}
-	return client
+	// The telemetry plugin traces each request through the outbound transport.
+	return &http.Client{Transport: ctxutil.OutboundTransport(base)}
 }
 
 // Backend is the pluggable storage implementation interface.

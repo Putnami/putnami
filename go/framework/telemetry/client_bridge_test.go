@@ -20,6 +20,7 @@ import (
 
 func TestPluginAutomaticallyObservesAndPropagatesGeneratedClientCalls(t *testing.T) {
 	spectest.Proves(t, "telemetry/otlp-push-contract", "a-client-sends-both-headers", "the-go-client-sends-both-headers")
+	spectest.Proves(t, "go/service-telemetry", "outbound-span-scope", "a-generated-client-attempt-gets-no-span-beneath-it")
 	saveOTelGlobals(t)
 
 	spanExporter := tracetest.NewInMemoryExporter()
@@ -104,7 +105,7 @@ func TestPluginAutomaticallyObservesAndPropagatesGeneratedClientCalls(t *testing
 	}
 	spans := spanExporter.GetSpans()
 	if len(spans) != 4 {
-		t.Fatalf("generated client spans = %d, want call and attempt for each call", len(spans))
+		t.Fatalf("generated client spans = %d, want call and attempt for each call, and no HTTP client span beneath an attempt", len(spans))
 	}
 	var metrics metricdata.ResourceMetrics
 	if err := metricReader.Collect(t.Context(), &metrics); err != nil {

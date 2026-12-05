@@ -122,20 +122,26 @@ func deliverOne(t *testing.T, ctx context.Context) (*events.Message[orderCreated
 
 func TestEventTrace_APublishInsideASpanWritesTheTraceAttributes(t *testing.T) {
 	spectest.Proves(t, "go/event-delivery", "event-trace-context", "a-publish-inside-a-span-writes-the-trace-attributes")
+	spectest.Proves(t, "go/service-telemetry", "publish-spans", "the-event-traceparent-names-the-publish-span")
 	exporter, plugin := configureEventTelemetry(t)
 	ctx, publisher := Tracer("orders").Start(context.Background(), "POST /orders")
 	msg, _ := deliverOne(t, ctx)
 	publisher.End()
 
-	want := publisher.SpanContext()
+	spans := waitForSpans(t, plugin, exporter, "process orders.created", "publish orders.created")
+	// The event names the publish span, the child of the span that publishes.
+	publish := spanNamed(t, spans, "publish orders.created")
+	if publish.Parent.SpanID() != publisher.SpanContext().SpanID() {
+		t.Errorf("the publish span's parent = %v, want the publishing span %v", publish.Parent.SpanID(), publisher.SpanContext().SpanID())
+	}
+	want := publish.SpanContext
 	parent, ok := otlp.ReadEventTraceAttributes(msg.Attributes)
 	if !ok {
 		t.Fatalf("the event carries no valid traceparent: %v", msg.Attributes)
 	}
 	if parent.TraceID != want.TraceID().String() || parent.SpanID != want.SpanID().String() || !parent.Sampled() {
-		t.Errorf("traceparent = %q, want the publishing span %s/%s", msg.Attributes[otlp.AttrEventTraceparent], want.TraceID(), want.SpanID())
+		t.Errorf("traceparent = %q, want the publish span %s/%s", msg.Attributes[otlp.AttrEventTraceparent], want.TraceID(), want.SpanID())
 	}
-	waitForSpans(t, plugin, exporter, "process orders.created")
 }
 
 func TestEventTrace_APublishOutsideASpanWritesNoTraceAttribute(t *testing.T) {
@@ -157,13 +163,14 @@ func TestEventTrace_TheConsumerSpanContinuesThePublishersTrace(t *testing.T) {
 	msg, handlerCtx := deliverOne(t, ctx)
 	publisher.End()
 
-	spans := waitForSpans(t, plugin, exporter, "process orders.created")
+	spans := waitForSpans(t, plugin, exporter, "process orders.created", "publish orders.created")
 	consumer := spanNamed(t, spans, "process orders.created")
 	if consumer.SpanKind != trace.SpanKindConsumer {
 		t.Errorf("kind = %v, want consumer", consumer.SpanKind)
 	}
-	if consumer.Parent.SpanID() != publisher.SpanContext().SpanID() || consumer.SpanContext.TraceID() != publisher.SpanContext().TraceID() {
-		t.Errorf("the consumer span is not the publishing span's child: parent %v, trace %v", consumer.Parent.SpanID(), consumer.SpanContext.TraceID())
+	publish := spanNamed(t, spans, "publish orders.created").SpanContext
+	if consumer.Parent.SpanID() != publish.SpanID() || consumer.SpanContext.TraceID() != publisher.SpanContext().TraceID() {
+		t.Errorf("the consumer span is not the publish span's child: parent %v, trace %v", consumer.Parent.SpanID(), consumer.SpanContext.TraceID())
 	}
 	if consumer.Status.Code != codes.Ok {
 		t.Errorf("status = %v, want ok", consumer.Status)

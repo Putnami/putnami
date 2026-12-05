@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	phttp "go.putnami.dev/http"
 	clientcontract "go.putnami.dev/protocol/clientcontract"
@@ -157,7 +158,12 @@ func openServerStreamConnect[T any](
 		openErr = context.DeadlineExceeded
 	} else {
 		session.Dispatch()
-		response, handshake, openErr = client.openConnectStream(streamCtx, baseRequest, payload, handshakeRemaining)
+		openCtx := streamCtx
+		if telemetry != nil {
+			// The attempt span stands for the request and wrote its trace context.
+			openCtx = ctxutil.WithInstrumentedRequest(streamCtx)
+		}
+		response, handshake, openErr = client.openConnectStream(openCtx, baseRequest, payload, handshakeRemaining)
 	}
 	finishHandshake := func(failure error) error {
 		if handshake != nil {

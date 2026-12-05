@@ -46,6 +46,7 @@ require (
 	go.putnami.dev/protocol/runtime v0.0.0 // indirect
 	go.putnami.dev/protocol/storage v0.0.0 // indirect
 	go.putnami.dev/security v0.0.1 // indirect
+	go.putnami.dev/storage v0.0.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sys v0.44.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
@@ -109,3 +110,5 @@ replace go.putnami.dev/client => ../../go/framework/client
 replace go.putnami.dev/protocol/clientcontract => ../../protocols/clientcontract
 
 replace go.putnami.dev/events => ../../go/framework/events
+
+replace go.putnami.dev/storage => ../../go/framework/storage

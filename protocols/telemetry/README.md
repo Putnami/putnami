@@ -88,9 +88,9 @@ Sub-resource spans are defined here; each runtime adopts a family in its own cha
 | --- | --- | --- |
 | database query, batch, copy | ✅ `go.putnami.dev/database` (pgx tracer of every pool) | ✅ `@putnami/database`: each query of the SQL client |
 | database transaction | ✅ `go.putnami.dev/database` (`WithTx`, unit of work) | ✅ `@putnami/database`: `runInTransaction`, the unit of work and `sql.begin()` |
-| outbound HTTP | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
-| storage | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
-| event publish | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
+| outbound HTTP | ✅ `go.putnami.dev/telemetry`: every framework `http.Client`, and `telemetry.Transport` for app clients | — *(defined, not yet produced)* |
+| storage | ✅ `go.putnami.dev/storage` backends | — *(defined, not yet produced)* |
+| event publish | ✅ `go.putnami.dev/events` publishers | — *(defined, not yet produced)* |
 
 All adopted paths are tested against this package's fixtures and equivalence digests.
 

@@ -21,11 +21,13 @@ import (
 
 	"go.putnami.dev/app"
 	"go.putnami.dev/client"
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	"go.putnami.dev/events"
 	"go.putnami.dev/inject"
 	"go.putnami.dev/logger"
 	otlp "go.putnami.dev/protocol/telemetry"
+	"go.putnami.dev/storage"
 )
 
 // Error codes for the telemetry package.
@@ -192,6 +194,8 @@ type Plugin struct {
 	removeErrorBridge  func()
 	removeClientBridge func()
 	removeEventBridge  func()
+	removeOutbound     func()
+	removeStorage      func()
 	autoTraceExporter  sdktrace.SpanExporter
 	autoMetricReader   sdkmetric.Reader
 	sampler            *Sampler
@@ -372,6 +376,11 @@ func (p *Plugin) configureLocked() error {
 	p.removeClientBridge = client.InstallServiceCallTelemetry(clientBridge)
 	// Events carry the publisher's trace, and each delivery continues it.
 	p.removeEventBridge = events.InstallDeliveryTelemetry(newEventTelemetry(p.tp))
+	// Every http.Client the framework builds traces its requests; the
+	// exporters' own clients are not among them.
+	p.removeOutbound = ctxutil.InstallOutboundObserver(outboundObserver{})
+	// Each object operation of a storage backend is a span.
+	p.removeStorage = storage.InstallOperationTelemetry(storageTelemetry{})
 
 	// Last, so a Configure error leaves no refresh running: the application
 	// never calls Stop after one.
@@ -413,6 +422,8 @@ func (p *Plugin) Stop(ctx context.Context, _ *app.Module) error {
 	removeLogRecordsBridge := p.removeLogRecordsBridge
 	removeClientBridge := p.removeClientBridge
 	removeEventBridge := p.removeEventBridge
+	removeOutbound := p.removeOutbound
+	removeStorage := p.removeStorage
 	tp := p.tp
 	mp := p.mp
 	p.mu.RUnlock()
@@ -442,6 +453,18 @@ func (p *Plugin) Stop(ctx context.Context, _ *app.Module) error {
 		removeEventBridge()
 		p.mu.Lock()
 		p.removeEventBridge = nil
+		p.mu.Unlock()
+	}
+	if removeOutbound != nil {
+		removeOutbound()
+		p.mu.Lock()
+		p.removeOutbound = nil
+		p.mu.Unlock()
+	}
+	if removeStorage != nil {
+		removeStorage()
+		p.mu.Lock()
+		p.removeStorage = nil
 		p.mu.Unlock()
 	}
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 )
 
@@ -42,7 +43,7 @@ func NewConnectTransport(config ConnectTransportConfig) *ConnectTransport {
 	}
 	return &ConnectTransport{
 		baseURL:         strings.TrimRight(config.BaseURL, "/"),
-		client:          &http.Client{Timeout: timeout},
+		client:          &http.Client{Timeout: timeout, Transport: ctxutil.OutboundTransport(nil)},
 		maxResponseSize: maxResp,
 	}
 }

@@ -26,7 +26,7 @@
           "path": "go/framework/security/jwks.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "8a0078bf36f7de668eba9e70192c41c65c1c4131256283745a13d3d6e971b328"
+          "fingerprint": "7d60d1d9fca371966744c7fb0a35941ec4f3ebe92c8680ac7b4578a45777d5eb"
         }
       ],
       "owner": "go.putnami.dev/security",

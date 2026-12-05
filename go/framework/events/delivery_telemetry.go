@@ -39,6 +39,25 @@ type DeliveryTelemetry interface {
 	StartDelivery(ctx context.Context, env Envelope) (context.Context, func(error))
 }
 
+// PublishTelemetry is the optional part of a DeliveryTelemetry that observes
+// each publish of a Publisher. The telemetry plugin's implementation records a
+// publish as a producer span by the telemetry protocol's event publish
+// convention, and the traceparent the event carries then names that span.
+type PublishTelemetry interface {
+	// StartPublish starts observing one publish and returns the context the
+	// publish runs in and the function that ends it with its error.
+	StartPublish(ctx context.Context, info PublishInfo) (context.Context, func(error))
+}
+
+// PublishInfo describes one publish.
+type PublishInfo struct {
+	Topic     string
+	MessageID string
+	// TransportKind is the kind of the transport that sends the event, such
+	// as TransportKindEventServer or TransportKindPubSub; empty when unknown.
+	TransportKind string
+}
+
 type deliveryTelemetryHolder struct {
 	telemetry DeliveryTelemetry
 }
@@ -103,4 +122,30 @@ func adoptMessageTraceContext(attributes, pushed map[string]string) {
 	} else {
 		delete(attributes, tracestateAttribute)
 	}
+}
+
+// startPublishSpan starts observing one publish through transport, or does
+// nothing when the installed telemetry does not observe publishes.
+func startPublishSpan(ctx context.Context, transport Transport, env Envelope) (context.Context, func(error)) {
+	publish, ok := currentDeliveryTelemetry().(PublishTelemetry)
+	if !ok || ctx == nil {
+		return ctx, func(error) {}
+	}
+	return publish.StartPublish(ctx, PublishInfo{Topic: env.Topic, MessageID: env.ID, TransportKind: transportKindOf(transport, env)})
+}
+
+// transportKindOf returns the kind of the transport that sends env, or ""
+// when it is not one the telemetry protocol names.
+func transportKindOf(transport Transport, env Envelope) string {
+	switch t := transport.(type) {
+	case *EventServerTransport:
+		return TransportKindEventServer
+	case *DirectPubSubTransport, *GooglePubSubTransport:
+		return TransportKindPubSub
+	case *RoutingTransport:
+		if selected, err := t.selectTransport(env); err == nil {
+			return transportKindOf(selected, env)
+		}
+	}
+	return ""
 }

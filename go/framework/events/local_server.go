@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	"go.putnami.dev/logger"
 )
@@ -523,7 +524,7 @@ func NewLocalServerTransport(endpoint, token string) *LocalServerTransport {
 	return &LocalServerTransport{
 		Endpoint: endpoint,
 		Token:    token,
-		client:   &http.Client{Timeout: 30 * time.Second},
+		client:   &http.Client{Timeout: 30 * time.Second, Transport: ctxutil.OutboundTransport(nil)},
 		log:      logger.Default().Named("events.server"),
 		logs:     newEventLoggers(),
 	}

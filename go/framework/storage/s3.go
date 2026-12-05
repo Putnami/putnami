@@ -71,14 +71,8 @@ func (b *S3Backend) objectURL(bucket, key string) string {
 	return fmt.Sprintf("%s/%s/%s", strings.TrimRight(b.config.Endpoint, "/"), uriEncode(bucket), encodeS3Path(key))
 }
 
-// Put stores an object in S3. Sized readers are streamed directly to the wire
-// with a Content-Length and UNSIGNED-PAYLOAD, which is the SigV4 single-payload
-// mode. Unsized unsigned uploads may use HTTP chunked transfer. Unsized signed
-// uploads are first spooled to a temporary file so the actual S3 request still
-// has a Content-Length; generic HTTP chunked transfer is not valid with
-// UNSIGNED-PAYLOAD and real S3 requires the separate aws-chunked SigV4 protocol
-// for chunked signed bodies.
-func (b *S3Backend) Put(ctx context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (_ *PutResult, retErr error) {
+// putObject is Put without its storage span.
+func (b *S3Backend) putObject(ctx context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (_ *PutResult, retErr error) {
 	ctx, deadline := withUploadDeadline(ctx, b.config.RequestTimeout)
 	defer deadline.stop()
 
@@ -210,10 +204,8 @@ func spoolReaderToTemp(r io.Reader) (*os.File, int64, error) {
 	return f, n, nil
 }
 
-// Get retrieves an object from S3. The returned Body is a live stream, so its
-// read is bounded only by ctx — not by a fixed client timeout — to avoid
-// aborting large/slow downloads mid-stream.
-func (b *S3Backend) Get(ctx context.Context, bucket, key string) (*GetResult, error) {
+// getObject is Get without its storage span.
+func (b *S3Backend) getObject(ctx context.Context, bucket, key string) (*GetResult, error) {
 	url := b.objectURL(bucket, key)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -253,8 +245,8 @@ func (b *S3Backend) Get(ctx context.Context, bucket, key string) (*GetResult, er
 	}, nil
 }
 
-// Delete removes an object from S3.
-func (b *S3Backend) Delete(ctx context.Context, bucket, key string) (retErr error) {
+// deleteObject is Delete without its storage span.
+func (b *S3Backend) deleteObject(ctx context.Context, bucket, key string) (retErr error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.config.RequestTimeout)
 	defer cancel()
 
@@ -306,8 +298,8 @@ type listCommonPrefix struct {
 	Prefix string `xml:"Prefix"`
 }
 
-// List returns objects in S3 matching the given options using the ListObjectsV2 API.
-func (b *S3Backend) List(ctx context.Context, bucket string, opts *ListOptions) (_ *ListResult, retErr error) {
+// listObjects is List without its storage span.
+func (b *S3Backend) listObjects(ctx context.Context, bucket string, opts *ListOptions) (_ *ListResult, retErr error) {
 	ctx, cancel := ctxutil.WithRequestTimeout(ctx, b.config.RequestTimeout)
 	defer cancel()
 
@@ -395,16 +387,14 @@ func (b *S3Backend) List(ctx context.Context, bucket string, opts *ListOptions) 
 	}, nil
 }
 
-// Exists checks whether an object exists in S3 using a HEAD request.
-func (b *S3Backend) Exists(ctx context.Context, bucket, key string) (bool, error) {
+// existsObject is Exists without its storage span.
+func (b *S3Backend) existsObject(ctx context.Context, bucket, key string) (bool, error) {
 	info, _, err := b.head(ctx, bucket, key, "exists check failed")
 	return info != nil, err
 }
 
-// Stat returns the metadata of an object in S3 with one HEAD request
-// (HeadObject). A status other than 200 and 404, such as the 301 of a
-// wrong-region endpoint, is an error rather than an absent object.
-func (b *S3Backend) Stat(ctx context.Context, bucket, key string) (*ObjectInfo, error) {
+// statObject is Stat without its storage span.
+func (b *S3Backend) statObject(ctx context.Context, bucket, key string) (*ObjectInfo, error) {
 	info, status, err := b.head(ctx, bucket, key, "stat failed")
 	if err != nil {
 		return nil, err
@@ -473,9 +463,9 @@ func (b *S3Backend) head(ctx context.Context, bucket, key, failure string) (_ *O
 	}, resp.StatusCode, nil
 }
 
-// Copy duplicates an object within S3. Uses get+put for simplicity.
-func (b *S3Backend) Copy(ctx context.Context, bucket, source, destination string) (retErr error) {
-	result, err := b.Get(ctx, bucket, source)
+// copyObject is Copy without its storage span.
+func (b *S3Backend) copyObject(ctx context.Context, bucket, source, destination string) (retErr error) {
+	result, err := b.getObject(ctx, bucket, source)
 	if err != nil {
 		return err
 	}
@@ -488,7 +478,7 @@ func (b *S3Backend) Copy(ctx context.Context, bucket, source, destination string
 		}
 	}()
 
-	_, err = b.Put(ctx, bucket, destination, result.Body, &ObjectMetadata{
+	_, err = b.putObject(ctx, bucket, destination, result.Body, &ObjectMetadata{
 		ContentType: result.ContentType,
 	})
 	return err

@@ -10,7 +10,7 @@
           "path": "go/framework/events/eventserver_transport.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "467b483f0323661fdb841df6a38176240f396cac0d0e40a298f6381ff546bd20"
+          "fingerprint": "ec5ec79ff25320c07629cd39197439428eda85c6ecd7ecfb93a3efa9170882f6"
         },
         {
           "path": "go/framework/events/eventserver_transport.go",
@@ -34,7 +34,7 @@
           "path": "go/framework/events/local_server.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "7b47035205dc6ce332e33fa69afbe69aff87dfa211217b97f6e96f81bc34bd1f"
+          "fingerprint": "a4cc9a77535ec472566ac3e15ebbaeb3b4ecb328561f3a7f91657c14b10c3bd1"
         },
         {
           "path": "go/framework/events/local_server.go",

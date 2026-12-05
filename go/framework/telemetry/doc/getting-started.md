@@ -272,6 +272,52 @@ server.Use(telemetry.HTTPMiddleware("my-service"))
 
 Each request produces a span named `{METHOD} {route}` (e.g. `GET /api/users`). Responses with status codes >= 500 are marked as errors on the span.
 
+## Outbound calls
+
+Once the plugin is configured, every call a service makes outside itself is a
+span beneath the request that makes it, shaped by the telemetry protocol's
+sub-resource span conventions:
+
+- **Outbound HTTP**: every `http.Client` the framework builds sends through
+  an instrumented transport: generated clients, storage backends, event
+  transports, token introspection, and metadata credential fetches. JWKS
+  and OIDC discovery fetches go through it too, but run outside a request
+  context, so they record no span. A request is a client span named
+  `<METHOD> <host>`, with `url.full` stripped of its query string and
+  credentials, `server.address`, `server.port`, the response status, and an
+  `error.type` for a status of 400 or more or a transport failure, even one
+  while the body is read. The request carries the span's context in
+  `traceparent` and `x-putnami-traceparent`. A generated client's attempt
+  span already stands for its request, so no HTTP span is added beneath it.
+- **Storage**: each object operation of a `go.putnami.dev/storage` backend is
+  a client span named `<operation> <bucket>`.
+- **Event publish**: each publish of a `go.putnami.dev/events` publisher is a
+  producer span named `publish <topic>`, and the `traceparent` the event
+  carries names it, so the consumer span is its child.
+
+Wrap the HTTP clients your application builds itself, such as a GitHub or
+third-party API client, in one line:
+
+```go
+import (
+    "net/http"
+
+    "go.putnami.dev/telemetry"
+)
+
+var github = &http.Client{Transport: telemetry.Transport(nil)}
+```
+
+`telemetry.Transport(base)` wraps `base`, or `http.DefaultTransport` when it
+is nil, and works whether or not the plugin is configured: the span is
+recorded by the tracer provider of the span the request runs in. A transport
+wrapped twice records one span.
+
+These spans are recorded only inside a sampled span: a call outside a request
+span, or in a trace that is not sampled, records nothing, and a request in an
+unsampled trace still carries its trace context so the server follows the
+decision. The OTLP exporters' own requests are never traced.
+
 ## Error Bridge
 
 When the telemetry plugin starts, it registers a hook with `go.putnami.dev/errors` that automatically increments an `errors_total` counter every time a structured error is created. The counter is labeled with:

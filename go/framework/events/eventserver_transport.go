@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	protoevents "go.putnami.dev/protocol/events"
 )
@@ -197,7 +198,7 @@ func NewEventServerTransport(config EventServerTransportConfig) (*EventServerTra
 	}
 	client := config.HTTPClient
 	if client == nil {
-		client = &http.Client{}
+		client = &http.Client{Transport: ctxutil.OutboundTransport(nil)}
 	}
 	timeout := config.Timeout
 	if timeout <= 0 {

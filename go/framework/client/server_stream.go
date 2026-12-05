@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"go.putnami.dev/ctxutil"
 	"go.putnami.dev/errors"
 	phttp "go.putnami.dev/http"
 	clientcontract "go.putnami.dev/protocol/clientcontract"
@@ -414,7 +415,12 @@ func (opener *sseOpener) attempt(query url.Values) (*sseConnection, int, applied
 		openErr = context.DeadlineExceeded
 	} else {
 		session.Dispatch()
-		response, handshake, openErr = opener.client.openSSE(opener.ctx, request, handshakeRemaining)
+		openCtx := opener.ctx
+		if opener.telemetry != nil {
+			// The attempt span stands for the request and wrote its trace context.
+			openCtx = ctxutil.WithInstrumentedRequest(opener.ctx)
+		}
+		response, handshake, openErr = opener.client.openSSE(openCtx, request, handshakeRemaining)
 	}
 	// finishHandshake reports the attempt exactly once and converts a handshake
 	// budget expiry into the typed deadline error.

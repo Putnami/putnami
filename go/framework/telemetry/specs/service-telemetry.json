@@ -88,6 +88,35 @@
       "text": "An inbound W3C traceparent header is extracted so the request's span continues the caller's trace instead of starting an unrelated one."
     },
     {
+      "id": "outbound-http-spans",
+      "text": [
+        "Every request sent through Transport, or through an http.Client the framework builds (generated clients, storage, event transports, token introspection and metadata credential fetches), is a client span by the telemetry/otlp-push-contract outbound HTTP convention, its url.full without query string or credentials, its error.type a status from 400 or a transport failure, even while the body is read.",
+        "The request carries the span's context in traceparent and x-putnami-traceparent."
+      ]
+    },
+    {
+      "id": "outbound-span-scope",
+      "text": [
+        "An outbound HTTP, storage or publish span is recorded only inside a sampled span, by that span's tracer provider; outside one, none is.",
+        "A generated client's attempt span stands for the request it sends, and a transport wrapped twice records one span.",
+        "The OTLP exporters' own requests, and the credential fetches that authenticate them, are never traced."
+      ]
+    },
+    {
+      "id": "storage-spans",
+      "text": [
+        "Every object operation of a go.putnami.dev/storage backend is a client span by the storage convention, with the backend's system, the bucket, the key when the convention records it, and the size a put sends or a get or stat reads.",
+        "A failure records error.type not_found, permission_denied, already_exists, canceled, timeout, connection or _OTHER."
+      ]
+    },
+    {
+      "id": "publish-spans",
+      "text": [
+        "Every publish of a go.putnami.dev/events Publisher is a producer span by the event publish convention, with the topic, the message ID and the transport's messaging system when known.",
+        "The traceparent the event carries names that span; a failure records error.type canceled, timeout, connection or _OTHER, never the transport's text."
+      ]
+    },
+    {
       "id": "duration-precision",
       "text": "Request durations shorter than a millisecond are recorded with their real value rather than truncated to zero."
     },

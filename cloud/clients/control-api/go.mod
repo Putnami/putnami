@@ -56,6 +56,7 @@ require (
 
 require (
 	go.putnami.dev/config v0.0.1 // indirect
+	go.putnami.dev/ctxutil v0.0.0 // indirect
 	go.putnami.dev/errors v0.0.1 // indirect
 	go.putnami.dev/http v0.0.1 // indirect
 	go.putnami.dev/logger v0.0.1 // indirect
@@ -76,3 +77,5 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace go.putnami.dev/ctxutil => ../../../go/framework/ctxutil

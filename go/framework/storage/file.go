@@ -85,17 +85,8 @@ func reservedSuffix(key string) string {
 	return ""
 }
 
-// Put stores an object on the filesystem. It streams data into a temporary
-// file in the object's directory and renames it over the object path only
-// after the whole body is written, so a failing reader leaves any existing
-// object and its metadata intact. Metadata is then replaced the same way; a
-// Put without metadata removes the replaced object's metadata file.
-//
-// Put rejects a key with a path segment ending in fileMetaSuffix or
-// fileTempSuffix, compared without regard to case: the backend reserves those
-// names for metadata and temporary files, and a directory with such a name
-// would block the metadata or temporary file of another key.
-func (b *FileBackend) Put(_ context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (*PutResult, error) {
+// putObject is Put without its storage span.
+func (b *FileBackend) putObject(_ context.Context, bucket, key string, data io.Reader, meta *ObjectMetadata) (*PutResult, error) {
 	if suffix := reservedSuffix(key); suffix != "" {
 		return nil, errors.New(CodeStorageWrite, "key has a path segment with a suffix the file backend reserves",
 			errors.String("backend", "file"), errors.String("bucket", bucket),
@@ -174,8 +165,8 @@ func fillTemp(tmp *os.File, data io.Reader) (int64, string, error) {
 	return size, op, err
 }
 
-// Get retrieves an object from the filesystem.
-func (b *FileBackend) Get(_ context.Context, bucket, key string) (*GetResult, error) {
+// getObject is Get without its storage span.
+func (b *FileBackend) getObject(_ context.Context, bucket, key string) (*GetResult, error) {
 	objPath, err := b.objectPath(bucket, key)
 	if err != nil {
 		return nil, errors.Wrapf(err, CodeStorageRead, "resolve object path", errors.String("op", "get"))
@@ -227,10 +218,8 @@ func (b *FileBackend) loadMetadata(bucket, key string) *ObjectMetadata {
 	return &meta
 }
 
-// Stat returns the metadata of an object on the filesystem. A directory, a
-// path below an object, and a key Put would reject for a reserved suffix hold
-// no object.
-func (b *FileBackend) Stat(_ context.Context, bucket, key string) (*ObjectInfo, error) {
+// statObject is Stat without its storage span.
+func (b *FileBackend) statObject(_ context.Context, bucket, key string) (*ObjectInfo, error) {
 	if reservedSuffix(key) != "" {
 		return nil, statNotFound("file", bucket, key)
 	}
@@ -262,8 +251,8 @@ func (b *FileBackend) Stat(_ context.Context, bucket, key string) (*ObjectInfo, 
 	return info, nil
 }
 
-// Delete removes an object from the filesystem.
-func (b *FileBackend) Delete(_ context.Context, bucket, key string) error {
+// deleteObject is Delete without its storage span.
+func (b *FileBackend) deleteObject(_ context.Context, bucket, key string) error {
 	mp, err := b.metaPath(bucket, key)
 	if err != nil {
 		return errors.Wrapf(err, CodeStorageDelete, "resolve metadata path", errors.String("op", "delete"))
@@ -281,8 +270,8 @@ func (b *FileBackend) Delete(_ context.Context, bucket, key string) error {
 	return nil
 }
 
-// List returns objects in a bucket matching the given options.
-func (b *FileBackend) List(_ context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
+// listObjects is List without its storage span.
+func (b *FileBackend) listObjects(_ context.Context, bucket string, opts *ListOptions) (*ListResult, error) {
 	if opts == nil {
 		opts = &ListOptions{}
 	}
@@ -370,8 +359,8 @@ func (b *FileBackend) List(_ context.Context, bucket string, opts *ListOptions) 
 	return result, nil
 }
 
-// Exists checks whether an object exists on the filesystem.
-func (b *FileBackend) Exists(_ context.Context, bucket, key string) (bool, error) {
+// existsObject is Exists without its storage span.
+func (b *FileBackend) existsObject(_ context.Context, bucket, key string) (bool, error) {
 	op, perr := b.objectPath(bucket, key)
 	if perr != nil {
 		return false, errors.Wrapf(perr, CodeStorageRead, "resolve object path", errors.String("op", "exists"))
@@ -386,9 +375,9 @@ func (b *FileBackend) Exists(_ context.Context, bucket, key string) (bool, error
 	return true, nil
 }
 
-// Copy duplicates an object within the same bucket.
-func (b *FileBackend) Copy(ctx context.Context, bucket, source, destination string) (retErr error) {
-	result, err := b.Get(ctx, bucket, source)
+// copyObject is Copy without its storage span.
+func (b *FileBackend) copyObject(ctx context.Context, bucket, source, destination string) (retErr error) {
+	result, err := b.getObject(ctx, bucket, source)
 	if err != nil {
 		return errors.Wrapf(err, CodeStorageCopy, "get source", errors.String("op", "copy"))
 	}
@@ -401,7 +390,7 @@ func (b *FileBackend) Copy(ctx context.Context, bucket, source, destination stri
 		}
 	}()
 
-	_, err = b.Put(ctx, bucket, destination, result.Body, &ObjectMetadata{
+	_, err = b.putObject(ctx, bucket, destination, result.Body, &ObjectMetadata{
 		ContentType: result.ContentType,
 		Custom:      result.Metadata,
 	})

@@ -9,7 +9,7 @@
           "path": "go/framework/events/google_pubsub_direct.go",
           "transport": "http",
           "symbol": "http.Client",
-          "fingerprint": "467b483f0323661fdb841df6a38176240f396cac0d0e40a298f6381ff546bd20"
+          "fingerprint": "469a917187e4d19a1fda5b40e4250aec29a83a703468f4bfca021b2dfd8958f0"
         },
         {
           "path": "go/framework/events/google_pubsub_direct.go",

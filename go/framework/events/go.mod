@@ -5,6 +5,7 @@ go 1.25.7
 require (
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/config v0.0.1
+	go.putnami.dev/ctxutil v0.0.0
 	go.putnami.dev/errors v0.0.1
 	go.putnami.dev/http v0.0.1
 	go.putnami.dev/inject v0.0.1
@@ -21,7 +22,6 @@ require (
 require (
 	cloud.google.com/go/compute/metadata v0.3.0 // indirect
 	go.putnami.dev/cache v0.0.1 // indirect
-	go.putnami.dev/ctxutil v0.0.0 // indirect
 	go.putnami.dev/migration v0.0.0 // indirect
 	go.putnami.dev/protocol/config v0.0.0 // indirect
 	go.putnami.dev/protocol/database v0.0.0 // indirect
