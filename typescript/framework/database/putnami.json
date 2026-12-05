@@ -5,7 +5,7 @@
   "type": "library",
   "tags": ["ts"],
   "extensions": ["/typescript/extension", "/tooling/sdd-extension"],
-  "dependencies": ["/protocols/database", "/protocols/infra", "/protocols/transaction"],
+  "dependencies": ["/protocols/database", "/protocols/infra", "/protocols/telemetry", "/protocols/transaction"],
   "options": {
     "test": {
       "filePatterns": [
@@ -15,7 +15,8 @@
         "../../../protocols/database/conformance/**",
         "../../../protocols/database/fixtures/**",
         "../../../protocols/infra/fixtures/equivalence/**",
-        "../../../protocols/transaction/conformance/**"
+        "../../../protocols/transaction/conformance/**",
+        "../../../protocols/telemetry/fixtures/conventions/**"
       ],
       "coverage-threshold": 40
     },

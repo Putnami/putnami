@@ -139,6 +139,11 @@ async function openDatasource(
     datasource,
     searchPath,
     debug: conf.debug,
+    target: {
+      namespace: options.database,
+      // A Unix socket directory names no server.
+      ...(options.host.startsWith('/') ? {} : { serverAddress: options.host, serverPort: options.port }),
+    },
     onEnd: async (endOptions) => {
       if (registry.get(key)?.client === client) {
         registry.delete(key);

@@ -16,6 +16,21 @@ describe('framework telemetry spans', () => {
     collector = undefined;
   });
 
+  it('leaves the status of a successful span unset when it asks to, and records an error either way', () => {
+    collector = new TelemetryCollector();
+    setCollector(collector);
+    startTelemetrySpan({ name: 'SELECT tasks', kind: 'client', successStatus: 'unset' }).finish();
+    startTelemetrySpan({ name: 'SELECT runs', kind: 'client', successStatus: 'unset' }).finish({
+      code: 'db.operation_failed',
+    });
+    startTelemetrySpan({ name: 'GET /widgets', kind: 'client' }).finish();
+    expect(collector.drainSpans().map((span) => [span.name, span.statusCode, span.statusMessage])).toEqual([
+      ['SELECT tasks', 0, undefined],
+      ['SELECT runs', 2, 'db.operation_failed'],
+      ['GET /widgets', 1, undefined],
+    ]);
+  });
+
   it('gives a root span a 16-byte trace ID and an 8-byte span ID in lowercase hex', () => {
     const ids = new Set<string>();
     for (let i = 0; i < 64; i++) {

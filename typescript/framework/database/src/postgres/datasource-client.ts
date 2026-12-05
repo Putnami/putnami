@@ -1,3 +1,4 @@
+import { type DatabaseSpanTarget, startQuerySpan } from '../observability/database-tracing';
 import type { ReservedSqlClient, SqlClient, TransactionSqlClient } from '../sql-client';
 import { type LeasedMember, leaseMember, memberLeaserNow, UNKNOWN_SEARCH_PATH } from './driver-pool';
 import {
@@ -11,6 +12,8 @@ import {
   RUN_NOW,
   type RunNow,
   reservedClient,
+  SPAN_TARGET,
+  statementText,
   templateCall,
 } from './sql-query';
 
@@ -64,6 +67,8 @@ export interface DatasourceClientOptions {
   readonly searchPath: string | undefined;
   /** Log each statement with its parameter values redacted (dev only). */
   readonly debug?: boolean;
+  /** What the spans of its queries and transactions record of the database. */
+  readonly target?: DatabaseSpanTarget;
   /** Called once, on the first `end()`/`close()`: releases this datasource's handle. */
   readonly onEnd: (options?: { timeout?: number }) => Promise<void>;
 }
@@ -95,6 +100,7 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
   let closed = false;
   let ending: Promise<void> | undefined;
   const debug = options.debug ?? false;
+  const target = options.target;
 
   const wanted = options.searchPath?.trim() ?? '';
 
@@ -150,7 +156,7 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
     // statement goes in this turn, with no frame of its own, and the member
     // goes back in the step that reads the result.
     try {
-      return query.runOn(leased.sql, debug, leased);
+      return query.runOn(leased.sql, debug, leased, target);
     } catch (error) {
       // Only the statement log throws here, before the query takes the member.
       leased.release();
@@ -189,7 +195,7 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
         throw queryCancelledError();
       }
       // Sent in the same turn as the check above: no close can come between.
-      return await query.runOn(member.sql, debug);
+      return await query.runOn(member.sql, debug, undefined, target);
     } finally {
       member.release();
     }
@@ -198,6 +204,7 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
   const pinned: PinnedOptions = {
     pool: physical,
     debug,
+    target,
     reserve: async (): Promise<ReservedSqlClient> => {
       if (closed) {
         throw closedError(options.datasource);
@@ -231,7 +238,9 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
       return ending ?? Promise.resolve();
     },
     // A client that logs its statements sends them its own way.
-    extra: debug ? undefined : { [RUN_NOW]: runNowOn(physical, wanted, () => closed) },
+    extra: debug
+      ? { [SPAN_TARGET]: target }
+      : { [SPAN_TARGET]: target, [RUN_NOW]: runNowOn(physical, wanted, () => closed, target) },
   });
 }
 
@@ -242,7 +251,12 @@ export function createDatasourceClient(physical: DriverSql, options: DatasourceC
  * unconverted: the Repository reads its own statement's rows into entities
  * itself. Any other case takes the client's own path (see {@link RunNow}).
  */
-function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): RunNow {
+function runNowOn(
+  physical: DriverSql,
+  wanted: string,
+  closed: () => boolean,
+  target: DatabaseSpanTarget | undefined,
+): RunNow {
   // The pool's own leaser, read once: the pool of a client never changes.
   const leaseNow = memberLeaserNow(physical);
   return (strings, values, settle) => {
@@ -259,13 +273,16 @@ function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): R
       leased.release();
       return undefined;
     }
+    const span = startQuerySpan(target, () => statementText({ kind: 'template', strings, values }));
     let query: { execute(): unknown; cancel(): unknown };
     try {
       query = templateCall(leased.sql, strings, values);
       query.execute();
     } catch (error) {
       leased.release();
-      throw normalizeError(error);
+      const reason = normalizeError(error);
+      span?.fail(reason);
+      throw reason;
     }
     // Sent in this turn, after the check above: no close can come between.
     // As in dispatch, a release that throws settles the caller with what it
@@ -273,6 +290,7 @@ function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): R
     // rejection goes unhandled.
     (query as unknown as Promise<unknown>).then(
       (result) => {
+        span?.end(result);
         try {
           leased.release();
         } catch (releaseError) {
@@ -282,13 +300,15 @@ function runNowOn(physical: DriverSql, wanted: string, closed: () => boolean): R
         settle.result(result);
       },
       (error: unknown) => {
+        const reason = normalizeError(error);
+        span?.fail(reason);
         try {
           leased.release();
         } catch (releaseError) {
           settle.error(normalizeError(releaseError));
           return;
         }
-        settle.error(normalizeError(error));
+        settle.error(reason);
       },
     );
     return query;

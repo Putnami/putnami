@@ -1,5 +1,11 @@
 import type { SQL } from 'bun';
 import { REDACTED, useLogger } from '@putnami/runtime';
+import {
+  type DatabaseSpanTarget,
+  databaseErrorType,
+  startQuerySpan,
+  startTransactionSpan,
+} from '../observability/database-tracing';
 import type {
   ReservedSqlClient,
   SqlClient,
@@ -112,6 +118,14 @@ export const RUN_NOW: unique symbol = Symbol('putnami.database.runNow');
 /** The {@link RunNow} of `client`, or undefined when it has none. */
 export function runNowOf(client: SqlClient): RunNow | undefined {
   return (client as unknown as { [RUN_NOW]?: RunNow })[RUN_NOW];
+}
+
+/** The key a client holds the {@link DatabaseSpanTarget} of its spans under. */
+export const SPAN_TARGET: unique symbol = Symbol('putnami.database.spanTarget');
+
+/** The {@link DatabaseSpanTarget} of `client`, or undefined when it has none. */
+export function spanTargetOf(client: SqlClient): DatabaseSpanTarget | undefined {
+  return (client as unknown as { [SPAN_TARGET]?: DatabaseSpanTarget })[SPAN_TARGET];
 }
 
 const NOTIFY_SQL = 'SELECT pg_notify($1, $2)';
@@ -695,19 +709,25 @@ export class CapturedQuery implements SqlQuery {
    * Run within the first `then` of this query, the driver query continues
    * with that call's callbacks: the promise that call returns, one promise
    * and one job fewer than a promise of the result continued by them.
+   *
+   * In a sampled trace, the query records its span, the child of the active
+   * one, with the attributes `target` gives (see database-tracing.ts).
    */
-  runOn(conn: DriverSql, debug = false, member?: Releasable): Promise<unknown> {
+  runOn(conn: DriverSql, debug = false, member?: Releasable, target?: DatabaseSpanTarget): Promise<unknown> {
     if (this.#cancelled) {
       return releasedRejection(member, queryCancelledError());
     }
     if (debug) logStatement(this.template);
+    const span = startQuerySpan(target, () => statementText(this.template));
     let query: DriverQuery;
     try {
       query = this.build(conn);
       this.#driver = query;
       query.execute();
     } catch (error) {
-      return releasedRejection(member, normalizeError(error));
+      const reason = normalizeError(error);
+      span?.fail(reason);
+      return releasedRejection(member, reason);
     }
     const mode = this.#mode;
     const template = this.template;
@@ -724,6 +744,7 @@ export class CapturedQuery implements SqlQuery {
     // step that reads the result: no promise of its own.
     return (query as unknown as Promise<unknown>).then(
       (result) => {
+        span?.end(result);
         let value: unknown;
         try {
           member?.release();
@@ -742,6 +763,7 @@ export class CapturedQuery implements SqlQuery {
         } catch (releaseError) {
           reason = releaseError;
         }
+        span?.fail(reason);
         if (!fused) throw reason;
         return this.#settle(false, reason, onfulfilled, onrejected);
       },
@@ -844,9 +866,17 @@ export interface PinnedOptions {
   readonly reserve: () => Promise<ReservedSqlClient>;
   /** Log each statement, values redacted. */
   readonly debug: boolean;
+  /** What the spans of its queries and transactions record of the database. */
+  readonly target?: DatabaseSpanTarget;
 }
 
-/** Begin a transaction on `conn` and run `fn` with its client; driver errors normalized. */
+/**
+ * Begin a transaction on `conn` and run `fn` with its client; driver errors
+ * normalized. In a sampled trace, the transaction records its span, the
+ * parent of the spans of the queries its client runs. `fn` itself runs in
+ * the caller's context: what it writes there, such as a cookie or a
+ * session, stays after the transaction.
+ */
 export async function beginOn(
   conn: DriverSql,
   options: string | undefined,
@@ -854,25 +884,41 @@ export async function beginOn(
   pinned: PinnedOptions,
   setup?: (tx: DriverSql) => Promise<unknown>,
 ): Promise<unknown> {
+  const span = startTransactionSpan(pinned.target);
+  const around = span ? <T>(dispatch: () => T): T => span.run(dispatch) : undefined;
   const run = async (tx: DriverSql) => {
     await setup?.(tx);
-    return runCallback(fn, transactionClient(tx, pinned));
+    return runCallback(fn, transactionClient(tx, pinned, around));
   };
   try {
-    return await (options === undefined ? conn.begin(run as never) : conn.begin(options, run as never));
+    const result = await (options === undefined ? conn.begin(run as never) : conn.begin(options, run as never));
+    span?.end('commit');
+    return result;
   } catch (error) {
-    throw normalizeError(error);
+    const reason = normalizeError(error);
+    span?.end('rollback', databaseErrorType(reason));
+    throw reason;
   }
 }
 
-function pinnedParts(conn: DriverSql, pinned: PinnedOptions, extra: Record<string, unknown>): ClientParts {
+/** Runs a dispatch, such as under the span of a transaction. */
+type Around = <T>(dispatch: () => T) => T;
+
+function pinnedParts(
+  conn: DriverSql,
+  pinned: PinnedOptions,
+  extra: Record<string, unknown>,
+  around?: Around,
+): ClientParts {
+  const dispatch = (query: CapturedQuery): Promise<unknown> =>
+    query.runOn(conn, pinned.debug, undefined, pinned.target);
   return {
     pool: pinned.pool,
-    dispatch: (query) => query.runOn(conn, pinned.debug),
+    dispatch: around ? (query) => around(() => dispatch(query)) : dispatch,
     reserve: pinned.reserve,
     begin: (options, fn) => beginOn(conn, options, fn, pinned),
     end: async () => {},
-    extra,
+    extra: { ...extra, [SPAN_TARGET]: pinned.target },
   };
 }
 
@@ -891,11 +937,14 @@ export function reservedClient(conn: DriverSql & { release(): void }, pinned: Pi
   );
 }
 
-/** A client whose queries all run in the transaction (or savepoint) `tx`. */
-export function transactionClient(tx: DriverSql, pinned: PinnedOptions): TransactionSqlClient {
+/**
+ * A client whose queries all run in the transaction (or savepoint) `tx`,
+ * each dispatch through `around` when given.
+ */
+export function transactionClient(tx: DriverSql, pinned: PinnedOptions, around?: Around): TransactionSqlClient {
   const savepoint = (first: unknown, second?: unknown): Promise<unknown> => {
     const fn = (typeof first === 'function' ? first : second) as (sql: TransactionSqlClient) => unknown;
-    const run = (sp: DriverSql) => runCallback(fn, transactionClient(sp, pinned));
+    const run = (sp: DriverSql) => runCallback(fn, transactionClient(sp, pinned, around));
     const driver = tx as unknown as {
       savepoint(nameOrFn: unknown, fn?: unknown): Promise<unknown>;
     };
@@ -904,15 +953,20 @@ export function transactionClient(tx: DriverSql, pinned: PinnedOptions): Transac
       throw normalizeError(error);
     });
   };
-  return createSqlClient<TransactionSqlClient>(pinnedParts(tx, pinned, { savepoint }));
+  return createSqlClient<TransactionSqlClient>(pinnedParts(tx, pinned, { savepoint }, around));
 }
 
 /**
  * A client whose queries check `guard` when built and again when dispatched,
  * so a query held across awaits cannot run once the guard fails. Builders
- * check it when called; every other member is the client's own.
+ * check it when called; every other member is the client's own. `around`,
+ * when given, runs each dispatch, such as under the span of a transaction.
  */
-export function guardClient<C extends SqlClient>(client: C, guard: () => void): C {
+export function guardClient<C extends SqlClient>(
+  client: C,
+  guard: () => void,
+  around?: <T>(dispatch: () => T) => T,
+): C {
   const guarded = (result: unknown): unknown => {
     if (!(result instanceof CapturedQuery)) {
       return result;
@@ -924,7 +978,7 @@ export function guardClient<C extends SqlClient>(client: C, guard: () => void): 
       } catch (error) {
         return Promise.reject(error);
       }
-      return dispatch(query);
+      return around ? around(() => dispatch(query)) : dispatch(query);
     }, result.template);
   };
   return new Proxy(client, {

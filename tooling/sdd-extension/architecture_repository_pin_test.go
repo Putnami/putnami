@@ -288,6 +288,7 @@ func authoredTypeScriptFrameworkDomain() *arch.Builder {
 				arch.Bind("/typescript/framework/codehost-protocol", "/protocols/codehost"),
 				arch.Bind("/typescript/framework/database", "/protocols/database"),
 				arch.Bind("/typescript/framework/database", "/protocols/infra"),
+				arch.Bind("/typescript/framework/database", "/protocols/telemetry"),
 				arch.Bind("/typescript/framework/database", "/protocols/transaction"),
 				arch.Bind("/typescript/framework/document", "/protocols/infra"),
 				arch.Bind("/typescript/framework/events", "/protocols/events"),

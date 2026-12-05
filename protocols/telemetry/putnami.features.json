@@ -380,7 +380,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-database-span-convention-matches-its-fixture"
+              "the-database-span-convention-matches-its-fixture",
+              "the-typescript-database-spans-match-the-fixture"
             ]
           }
         },
@@ -393,7 +394,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-database-span-convention-matches-its-fixture"
+              "the-database-span-convention-matches-its-fixture",
+              "the-typescript-transaction-span-parents-its-queries"
             ]
           }
         },
@@ -445,7 +447,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "the-redaction-rules-match-their-fixtures"
+              "the-redaction-rules-match-their-fixtures",
+              "the-typescript-query-text-redaction-matches-the-fixture"
             ]
           }
         },
@@ -458,7 +461,8 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "an-invalid-sub-resource-span-is-refused"
+              "an-invalid-sub-resource-span-is-refused",
+              "the-typescript-checker-refuses-the-invalid-database-spans"
             ]
           }
         }

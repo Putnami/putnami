@@ -175,6 +175,9 @@ database share one pool. See `doc/connections.md`.
   `forEach()` or COPY streams.
 - Rollback telemetry carries a classified cause code only: never add an error
   message, bound parameter or row value to a transaction record.
+- In a sampled trace, each query and transaction records a span with the
+  `protocols/telemetry` database convention: `db.query.text` holds
+  placeholders, every inline literal as `?`, never a bound value.
 
 ## Where the rest is
 
@@ -187,7 +190,7 @@ database share one pool. See `doc/connections.md`.
 | Connections, bindings, pools, Cloud SQL | `doc/connections.md` |
 | Raw SQL, joins, the SQL client | `doc/advanced-queries.md` |
 | The test database provider, `provision()` | `doc/test-database.md` |
-| Query logging and metrics | `doc/observability.md` |
+| Query logging, metrics and trace spans | `doc/observability.md` |
 | Database-backed sessions | `doc/session-store.md` |
 | Scheduled jobs that run once across replicas | `@putnami/application` `doc/scheduled-jobs.md` |
 

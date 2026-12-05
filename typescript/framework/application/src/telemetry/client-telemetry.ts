@@ -41,6 +41,11 @@ export interface TelemetrySpanOptions {
   remoteContext?: TelemetryTraceContext;
   /** Without a remote parent, start a new root instead of a child of the ambient span. */
   newRoot?: boolean;
+  /**
+   * The status of a span that finishes without a code: `ok` by default, or
+   * `unset`, as the sub-resource span conventions of protocols/telemetry ask.
+   */
+  successStatus?: 'ok' | 'unset';
 }
 
 export interface TelemetrySpanResult {
@@ -133,7 +138,7 @@ export function startTelemetrySpan(options: TelemetrySpanOptions): ActiveTelemet
         startTimeUnixNano: nanoFromMillis(started),
         endTimeUnixNano: nanoFromMillis(Date.now()),
         attributes: { ...(options.attributes ?? {}), ...(result.attributes ?? {}) },
-        statusCode: result.code ? 2 : 1,
+        statusCode: result.code ? 2 : options.successStatus === 'unset' ? 0 : 1,
         ...(result.code ? { statusMessage: result.code } : {}),
       });
     },

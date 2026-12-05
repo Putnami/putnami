@@ -6,6 +6,7 @@ Built-in observability for all database operations. Every repository method emit
 
 - [How it works](#how-it-works)
 - [Telemetry metrics](#telemetry-metrics)
+- [Trace spans](#trace-spans)
 - [Structured logging](#structured-logging)
 - [Slow query detection](#slow-query-detection)
 - [Connection pool metrics](#connection-pool-metrics)
@@ -58,6 +59,23 @@ sql.query.slow              — counter, slow queries across all tables
 | `sql.pool.created` | Counter | Pool creation events |
 | `sql.pool.closed` | Counter | Pool close events |
 | `sql.pool.count` | Gauge | Current number of active connection pools |
+
+## Trace spans
+
+Inside a sampled trace, such as a request the `telemetry()` plugin traces, the SQL client records a span for each query and each transaction, as the Go framework does. The span shape is the database convention of `protocols/telemetry` (`fixtures/conventions/database-spans.json`), so the trace page shows the same spans for a Go and a TypeScript service.
+
+| Span | Kind | Name | Parent |
+|---|---|---|---|
+| A query | client | its `db.query.summary`, such as `SELECT tasks`, or `postgresql` | the active span: the request's, or its transaction's |
+| A transaction, from `BEGIN` to `COMMIT` or `ROLLBACK` | internal | `transaction` | the active span where it began |
+
+A query span carries `db.system.name` (`postgresql`), `db.namespace` (the database name), `db.query.summary`, `db.query.text`, `db.response.returned_rows`, `server.address` and `server.port`. A transaction span carries `putnami.db.transaction.outcome`, `commit` or `rollback`. `BEGIN`, `COMMIT` and `ROLLBACK` make no span of their own.
+
+`db.query.text` is the statement with its placeholders (`$1`): every literal written inline becomes `?`, comments go, and the text is cut at 2048 code points. A bound value never reaches a span. `sanitizeQueryText()` and `summarizeQuery()` are exported for code that records the same values.
+
+A failed query or transaction ends with status error and the message `db.operation_failed`, never the driver's message, and `error.type` names the failure: the SQLSTATE the server returned, also in `db.response.status_code`, else `canceled`, `timeout`, `connection` or `_OTHER`. A rollback the caller asked for is no failure.
+
+Outside a sampled trace, or without the telemetry plugin, a query starts no span. The metrics and the log records above are recorded either way.
 
 ## Structured logging
 

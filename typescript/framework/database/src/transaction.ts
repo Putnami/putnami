@@ -4,7 +4,9 @@ import { openClient } from './datasource-registry';
 import { classifyRollbackCause } from './errors';
 import { database } from './factory';
 import { recordTransaction } from './observability';
-import { guardClient } from './postgres/sql-query';
+import { databaseErrorType, startTransactionSpan, type TransactionSpan } from './observability/database-tracing';
+import { ERROR_TYPE_OTHER } from './observability/span-conventions';
+import { guardClient, spanTargetOf } from './postgres/sql-query';
 import { resolveDatasourceName } from './primary-datasource';
 import type { ReservedSqlClient, SqlClient } from './sql-client';
 
@@ -16,6 +18,8 @@ type ReservedConnection = {
   /** The client callers receive: it refuses a query once the transaction is finalizing. */
   client: SqlClient;
   hasWrite: boolean;
+  /** The span of this datasource's transaction, from BEGIN to COMMIT or ROLLBACK, when traced. */
+  span?: TransactionSpan;
 };
 
 type TransactionState = {
@@ -69,10 +73,17 @@ function assertOpen(tx: TransactionState): void {
  * `unsafe()` or `file()`, checks {@link assertOpen} when it is created and
  * again when it is dispatched, on its first `then()`. A caller that holds the
  * client, or a pending query, across awaits cannot write after the
- * transaction is finalized.
+ * transaction is finalized. Under a transaction span, each query runs as its
+ * child.
  */
-function guardTransactionClient(tx: TransactionState, conn: ReservedSqlClient): SqlClient {
-  return guardClient<SqlClient>(conn, () => assertOpen(tx));
+function guardTransactionClient(tx: TransactionState, conn: ReservedSqlClient, span?: TransactionSpan): SqlClient {
+  return guardClient<SqlClient>(conn, () => assertOpen(tx), span ? (dispatch) => span.run(dispatch) : undefined);
+}
+
+/** The `error.type` of a transaction rolled back because of `cause`; none for a rollback asked without one. */
+function rollbackErrorType(tx: TransactionState, cause: unknown): string | undefined {
+  if (cause !== undefined && cause !== null) return databaseErrorType(cause);
+  return tx.timedOut ? 'timeout' : undefined;
 }
 
 /** Map a connection-map key to the datasource label used in tx telemetry. */
@@ -243,13 +254,15 @@ async function txConnection(
     opening = (async () => {
       const pool = await connectionFactory(resolvedDbName);
       const reserved = await pool.reserve();
+      const span = startTransactionSpan(spanTargetOf(reserved) ?? spanTargetOf(pool));
       try {
         await reserved`BEGIN`;
-        const opened = { conn: reserved, client: guardTransactionClient(tx, reserved), hasWrite: true };
+        const opened = { conn: reserved, client: guardTransactionClient(tx, reserved, span), hasWrite: true, span };
         tx.connections.set(key, opened);
         return opened;
       } catch (error) {
         reserved.release();
+        span?.end('rollback', databaseErrorType(error));
         throw error;
       } finally {
         tx.opening.delete(key);
@@ -323,14 +336,19 @@ export async function commit(): Promise<void> {
   tx.active = false;
 
   const errors: Error[] = [];
-  for (const [name, { conn }] of entries) {
+  for (const [name, { conn, span }] of entries) {
     try {
-      await conn`COMMIT`;
+      const committed = await conn`COMMIT`;
       // Per-datasource boundary telemetry: this datasource committed.
       recordTransaction({ datasource: txDatasourceLabel(name), outcome: 'committed', duration });
+      // The server answers COMMIT with ROLLBACK when the transaction had
+      // failed: its span records the rollback, as a failure.
+      if ((committed as { command?: unknown }).command === 'ROLLBACK') span?.end('rollback', ERROR_TYPE_OTHER);
+      else span?.end('commit');
     } catch (e) {
       const err = e instanceof Error ? e : new Error(`Commit failed for db '${name}': ${e}`);
       errors.push(err);
+      span?.end('rollback', databaseErrorType(e));
       // A best-effort partial commit (NOT 2PC): this datasource's COMMIT failed.
       // Record it rolled-back with the classified, secret-free cause.
       recordTransaction({
@@ -393,7 +411,8 @@ export async function rollback(cause?: unknown): Promise<void> {
   tx.connections.clear();
   tx.active = false;
 
-  for (const [name, { conn }] of entries) {
+  const errorType = rollbackErrorType(tx, cause);
+  for (const [name, { conn, span }] of entries) {
     try {
       await conn`ROLLBACK`;
     } catch {
@@ -402,6 +421,7 @@ export async function rollback(cause?: unknown): Promise<void> {
       conn.release();
     }
     recordTransaction({ datasource: txDatasourceLabel(name), outcome: 'rolled-back', duration, cause: causeCode });
+    span?.end('rollback', errorType);
   }
 }
 

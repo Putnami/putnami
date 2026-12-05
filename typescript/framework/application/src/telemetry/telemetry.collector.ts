@@ -66,7 +66,7 @@ export interface TelemetrySpanRecord {
   startTimeUnixNano: string;
   endTimeUnixNano: string;
   attributes: TelemetryAttributes;
-  /** OTLP status code: ok=1, error=2. */
+  /** OTLP status code: unset=0, ok=1, error=2. */
   statusCode: number;
   statusMessage?: string;
 }

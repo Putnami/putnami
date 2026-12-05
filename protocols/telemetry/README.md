@@ -79,15 +79,15 @@ The equivalence goldens and their pinned digests are the compatibility guard tha
 | Signal | Go framework | TypeScript framework |
 | --- | --- | --- |
 | metrics | ✅ OTLP/JSON exporter (`/v1/metrics`) | ✅ OTLP/JSON renderer (`/v1/metrics`) |
-| traces | ✅ OTLP/JSON span exporter (`/v1/traces`) | — *(defined, not yet adopted — no span producer yet)* |
+| traces | ✅ OTLP/JSON span exporter (`/v1/traces`) | ✅ OTLP/JSON span exporter (`/v1/traces`) |
 | logs | ✅ OTLP/JSON log sink (`/v1/logs`) | ✅ OTLP/JSON log sink (`/v1/logs`) |
 
 Sub-resource spans are defined here; each runtime adopts a family in its own change:
 
 | Span | Go framework | TypeScript framework |
 | --- | --- | --- |
-| database query, batch, copy | ✅ `go.putnami.dev/database` (pgx tracer of every pool) | — *(defined, not yet produced)* |
-| database transaction | ✅ `go.putnami.dev/database` (`WithTx`, unit of work) | — *(defined, not yet produced)* |
+| database query, batch, copy | ✅ `go.putnami.dev/database` (pgx tracer of every pool) | ✅ `@putnami/database`: each query of the SQL client |
+| database transaction | ✅ `go.putnami.dev/database` (`WithTx`, unit of work) | ✅ `@putnami/database`: `runInTransaction`, the unit of work and `sql.begin()` |
 | outbound HTTP | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
 | storage | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
 | event publish | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
@@ -120,9 +120,9 @@ commitment, not a maturity stage.
   every invalid fixture is genuinely rejected.
 - A real consumer runs in production: `sites/telemetry.putnami.dev` parses these
   envelopes with this package.
-- The one gap is adoption, not contract: TypeScript does not yet produce traces.
-  The envelope is defined, tested, and byte-pinned; nothing about it changes
-  when a span producer appears.
+- The remaining gaps are adoption, not contract: the sub-resource span
+  families the tables above mark as not yet produced. The envelope is defined,
+  tested, and byte-pinned; nothing about it changes when a producer appears.
 
 ## Feature and spec
 
