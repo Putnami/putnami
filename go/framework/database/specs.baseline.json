@@ -6,6 +6,7 @@
     "go/persistence-transactions#concurrent-request-queries",
     "go/persistence-transactions#multi-datasource-boundary",
     "go/persistence-transactions#pool-scoped-transaction",
+    "go/persistence-transactions#query-and-transaction-spans",
     "go/persistence-transactions#secret-safe-telemetry",
     "go/persistence-transactions#test-database-availability",
     "go/persistence-transactions#transaction-finalization",

@@ -7,7 +7,8 @@
     "Related writes on one datasource commit together or roll back together",
     "A request-scoped unit of work transparently shares one transaction per participating datasource",
     "Transaction telemetry explains the boundary without disclosing query parameters, row data, or panic values",
-    "The goroutines serving one request query through its unit of work at once without breaking its transaction, and can read in parallel outside it"
+    "The goroutines serving one request query through its unit of work at once without breaking its transaction, and can read in parallel outside it",
+    "A sampled request's trace shows each query, batch, copy and transaction it sent, with its duration, its sanitized statement and its row count"
   ],
   "nonGoals": [
     "Providing distributed atomic commit across multiple datasources",
@@ -54,6 +55,14 @@
       "text": [
         "A suite that asks the test provider for its databases through ForTest fails, naming the binding without its password, when the database does not answer and the binding's mode is require or the run is on CI;",
         "otherwise it is skipped with a message a test runner recognizes, and a provisioning failure that is not a connection failure always fails the suite."
+      ]
+    },
+    {
+      "id": "query-and-transaction-spans",
+      "text": [
+        "On a sampled trace, each query, batch and copy a pool sends records one database span of the telemetry convention, child of the context's span, with a sanitized db.query.text;",
+        "WithTx and the unit of work record one transaction span per transaction they begin, parent of its queries' spans; BEGIN, COMMIT and ROLLBACK record none;",
+        "an unsampled trace records no span and allocates nothing, and the query logs and observer hooks are unchanged."
       ]
     }
   ],

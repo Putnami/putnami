@@ -82,12 +82,12 @@ The equivalence goldens and their pinned digests are the compatibility guard tha
 | traces | ✅ OTLP/JSON span exporter (`/v1/traces`) | — *(defined, not yet adopted — no span producer yet)* |
 | logs | ✅ OTLP/JSON log sink (`/v1/logs`) | ✅ OTLP/JSON log sink (`/v1/logs`) |
 
-Sub-resource spans are defined here before any runtime produces them; each runtime adopts a family in its own change:
+Sub-resource spans are defined here; each runtime adopts a family in its own change:
 
 | Span | Go framework | TypeScript framework |
 | --- | --- | --- |
-| database query, batch, copy | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
-| database transaction | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
+| database query, batch, copy | ✅ `go.putnami.dev/database` (pgx tracer of every pool) | — *(defined, not yet produced)* |
+| database transaction | ✅ `go.putnami.dev/database` (`WithTx`, unit of work) | — *(defined, not yet produced)* |
 | outbound HTTP | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
 | storage | — *(defined, not yet produced)* | — *(defined, not yet produced)* |
 | event publish | — *(defined, not yet produced)* | — *(defined, not yet produced)* |

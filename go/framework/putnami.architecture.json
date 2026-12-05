@@ -283,6 +283,11 @@
         {
           "kind": "project-dependency",
           "consumerProject": "/go/framework/database",
+          "producerProject": "/protocols/telemetry"
+        },
+        {
+          "kind": "project-dependency",
+          "consumerProject": "/go/framework/database",
           "producerProject": "/protocols/transaction"
         },
         {

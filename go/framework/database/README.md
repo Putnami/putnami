@@ -19,7 +19,7 @@ pool, err := database.NewPool(ctx, database.PoolConfig{
 defer pool.Close()
 ```
 
-The pool verifies connectivity on creation. Use `pool.Ping(ctx)` for health checks and `pool.Stats()` for the raw pgx statistics. For observability, every query is timed and emitted on the structured logger (Warn on a failed query or one over `PoolConfig.SlowQueryThreshold`, Debug otherwise), with an optional `PoolConfig.QueryObserver` to forward `(op, duration, err)` to a metrics backend; `pool.PoolUtilization()` derives the saturation gauge (utilization ratio plus contention counters) and `pool.LogPoolUtilization(ctx)` emits it. See `AI.md` for details.
+The pool verifies connectivity on creation. Use `pool.Ping(ctx)` for health checks and `pool.Stats()` for the raw pgx statistics. For observability, every query is timed and emitted on the structured logger (Warn on a failed query or one over `PoolConfig.SlowQueryThreshold`, Debug otherwise), with an optional `PoolConfig.QueryObserver` to forward `(op, duration, err)` to a metrics backend; `pool.PoolUtilization()` derives the saturation gauge (utilization ratio plus contention counters) and `pool.LogPoolUtilization(ctx)` emits it. On a sampled trace, each query, batch and copy records a database span, and each transaction `WithTx` or the unit of work begins records a `transaction` span parenting its queries, as `protocols/telemetry` pins them; an unsampled trace records nothing. See `AI.md` for details.
 
 ### Cloud SQL on GCP
 

@@ -63,9 +63,12 @@ import (
 // back. A transaction the unit joins rather than begins (an outer WithTx) is
 // not gated.
 type UnitOfWork struct {
-	mu    sync.Mutex
-	txs   map[*Pool]pgx.Tx // open transactions this unit owns, keyed by pool
-	order []*Pool          // enrollment order, for deterministic sequential commit
+	mu  sync.Mutex
+	txs map[*Pool]pgx.Tx // open transactions this unit owns, keyed by pool
+	// spans holds the span of each transaction the unit began on a sampled
+	// trace, keyed by pool; absent otherwise.
+	spans map[*Pool]*transactionSpan
+	order []*Pool // enrollment order, for deterministic sequential commit
 	// rollbackOnly forces a rollback at the boundary even when the handler
 	// reports success (see SetRollbackOnly).
 	rollbackOnly bool
@@ -158,9 +161,19 @@ func (u *UnitOfWork) enroll(ctx context.Context, pool *Pool) (pgx.Tx, error) {
 		return tx, nil
 	}
 
+	span := startTransactionSpan(ctx)
 	tx, err := pool.beginTransaction(ctx)
 	if err != nil {
+		span.fail(err)
+		span.end(TxOutcomeRolledBack, txRollbackCause(err))
 		return nil, errors.Wrapf(err, CodeTransaction, "unit of work: begin tx")
+	}
+	if span != nil {
+		span.attach(tx)
+		if u.spans == nil {
+			u.spans = make(map[*Pool]*transactionSpan)
+		}
+		u.spans[pool] = span
 	}
 	if u.startedAt.IsZero() {
 		u.startedAt = time.Now()
@@ -222,6 +235,7 @@ func (u *UnitOfWork) Commit(ctx context.Context) error {
 		return nil
 	}
 	u.finished = true
+	u.detachSpans()
 
 	opCtx, cancel := u.opContext(ctx)
 	defer cancel()
@@ -234,6 +248,7 @@ func (u *UnitOfWork) Commit(ctx context.Context) error {
 
 	for i, pool := range u.order {
 		if err := u.txs[pool].Commit(opCtx); err != nil {
+			u.spans[pool].fail(err)
 			// Best-effort sequential commit, NOT 2PC: datasources 0..i-1 have
 			// already committed and stay committed (a documented partial commit).
 			// Release every connection not yet committed — the one whose commit
@@ -274,6 +289,7 @@ func (u *UnitOfWork) Rollback(ctx context.Context) error {
 		return nil
 	}
 	u.finished = true
+	u.detachSpans()
 
 	opCtx, cancel := u.opContext(ctx)
 	defer cancel()
@@ -293,6 +309,7 @@ func (u *UnitOfWork) Rollback(ctx context.Context) error {
 type txEmission struct {
 	pool *Pool
 	obs  TxObservation
+	span *transactionSpan
 }
 
 // emitTx forwards each pending observation to its pool's observeTx (logger +
@@ -300,6 +317,7 @@ type txEmission struct {
 // runs under the unit-of-work lock.
 func emitTx(ctx context.Context, emissions []txEmission) {
 	for _, e := range emissions {
+		e.span.end(e.obs.Outcome, e.obs.RollbackCause)
 		e.pool.observeTx(ctx, e.obs)
 	}
 }
@@ -320,6 +338,7 @@ func (u *UnitOfWork) buildEmissions(pools []*Pool, outcome TxOutcome, cause stri
 	for _, pool := range pools {
 		emissions = append(emissions, txEmission{
 			pool: pool,
+			span: u.spans[pool],
 			obs: TxObservation{
 				Datasource:    pool.cfg.databaseName(),
 				Outcome:       outcome,
@@ -329,6 +348,14 @@ func (u *UnitOfWork) buildEmissions(pools []*Pool, outcome TxOutcome, cause stri
 		})
 	}
 	return emissions
+}
+
+// detachSpans takes every connection of the unit out of its transaction span
+// before COMMIT or ROLLBACK releases it to the pool. The caller holds u.mu.
+func (u *UnitOfWork) detachSpans() {
+	for _, span := range u.spans {
+		span.detach()
+	}
 }
 
 // rollbackLocked rolls back each pool's transaction in pools, releasing its

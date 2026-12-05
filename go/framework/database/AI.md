@@ -368,6 +368,30 @@ error message, a bound parameter value, or row data. The record carries no
 `error` field for that reason. `TxObserver` forwards the same measurement to a
 metrics backend.
 
+**Spans.** When a query's context carries a sampled trace (under
+`go.putnami.dev/telemetry`, the request's server span), the pool records the
+spans `protocols/telemetry` pins, on the tracer provider of that span: one
+client span per query, batch and copy sent through the pool — `Exec`, `Query`
+(until its rows close), `QueryRow` (until its `Scan`), `SendBatch` (until its
+results close), `CopyFrom`, through the pool, `PGXPool()`, a transaction or an
+acquired connection — named after its `db.query.summary` (`SELECT tasks`,
+`BATCH INSERT tasks`, `COPY tasks`), with the sanitized statement as
+`db.query.text` (placeholders stay, literals become `?`, never an argument
+value), `db.namespace`, `server.address`/`server.port` (none over a Unix
+socket), the returned rows of a `SELECT`, and on failure `error.type` (the
+SQLSTATE, or `canceled`/`timeout`/`connection`/`_OTHER`) with status
+`db.operation_failed`. `WithTx` and the request `UnitOfWork` record one
+internal `transaction` span per transaction they begin, with
+`putnami.db.transaction.outcome` `commit` or `rollback`; it parents the spans of
+every query a sampled context sends on that transaction's connection, even
+when that context carries another span (the queries of a unit of work carry the
+request's). A unit of work's transaction span starts under the context of the
+query that first enrolls the pool, so a pool first used inside a span of your
+own records the transaction under that span.
+`BEGIN`, `COMMIT`, `ROLLBACK`, savepoints and the acquire-time `search_path`
+statement record no span. An unsampled or absent trace records nothing and the
+tracer allocates nothing; the logs and observers above are unchanged.
+
 **Conformance.** The database and migration records are pinned by executable
 golden tests against the shared corpus in `protocols/logging/conformance`:
 `logging_cross_language_test.go` here and

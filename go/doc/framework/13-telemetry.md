@@ -252,6 +252,14 @@ delivery runs its handler in a consumer span, `process <topic>`, that continues
 that trace, or starts a new root for an event without one. A Go publisher and a
 TypeScript consumer share the trace.
 
+Database work shows under the request's span with no setup: `go.putnami.dev/database`
+records a client span per query, batch and copy (`SELECT tasks`, with the
+sanitized statement and the returned rows) and a `transaction` span per
+transaction `WithTx` or the unit of work begins, which parents its queries.
+It records them on the tracer provider of the sampled span the query's context
+carries, so an unsampled request costs nothing. The names and attributes follow
+the database conventions of `protocols/telemetry`.
+
 ## Error bridge
 
 When the telemetry plugin is active, structured errors from `go.putnami.dev/errors` automatically emit an `errors_total` counter with labels:

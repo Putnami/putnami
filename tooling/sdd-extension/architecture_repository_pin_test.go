@@ -152,6 +152,7 @@ func authoredGoFrameworkDomain() *arch.Builder {
 				arch.Bind("/go/framework/database", "/protocols/features"),
 				arch.Bind("/go/framework/database", "/protocols/infra"),
 				arch.Bind("/go/framework/database", "/protocols/migration"),
+				arch.Bind("/go/framework/database", "/protocols/telemetry"),
 				arch.Bind("/go/framework/database", "/protocols/transaction"),
 				arch.Bind("/go/framework/errors", "/protocols/features"),
 				arch.Bind("/go/framework/events", "/protocols/capabilities"),

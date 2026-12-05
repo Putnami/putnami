@@ -408,6 +408,10 @@ func (c PoolConfig) buildPoolConfig(ctx context.Context) (*pgxpool.Config, error
 	// query even when this physical pool serves several datasources.
 	poolCfg.PrepareConn = prepareSearchPath
 
+	// Every query, batch and copy on the pool records a database span when its
+	// context carries a sampled trace (see spans.go).
+	poolCfg.ConnConfig.Tracer = &spanTracer{target: newSpanTarget(poolCfg.ConnConfig)}
+
 	// statement_timeout is sent as a startup runtime parameter so the server
 	// aborts any single statement that runs past the bound, releasing the
 	// pooled connection — a runaway query cannot pin a connection indefinitely

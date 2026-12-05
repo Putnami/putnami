@@ -110,7 +110,9 @@ func prepareConnSearchPath(ctx context.Context, conn sessionExecer, marker map[s
 		delete(marker, searchPathMarkerKey)
 		return true, nil
 	}
-	if _, err := conn.Exec(ctx, "SELECT set_config('search_path', $1, false)", want); err != nil {
+	// The preparation belongs to the acquire, not to the caller's work: it
+	// records no span.
+	if _, err := conn.Exec(withoutSpans(ctx), "SELECT set_config('search_path', $1, false)", want); err != nil {
 		return false, errors.Wrapf(err, CodeConnection, "set search_path")
 	}
 	marker[searchPathMarkerKey] = want
@@ -121,5 +123,9 @@ func prepareConnSearchPath(ctx context.Context, conn sessionExecer, marker map[s
 // this package opens carries (buildPoolConfig sets it). It binds
 // prepareConnSearchPath to the real connection and its CustomData marker.
 func prepareSearchPath(ctx context.Context, conn *pgx.Conn) (bool, error) {
+	// A connection starts every acquire outside any transaction span, even
+	// when its previous holder ended a transaction the framework traced
+	// before the boundary detached it.
+	clearTransactionSpan(conn.PgConn().CustomData())
 	return prepareConnSearchPath(ctx, conn, conn.PgConn().CustomData())
 }

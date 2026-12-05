@@ -99,10 +99,14 @@ func WithTx(ctx context.Context, pool *Pool, fn func(ctx context.Context) error)
 		return fn(contextWithTx(ctx, pool, tx))
 	}
 
+	span := startTransactionSpan(ctx)
 	tx, err := pool.beginTransaction(ctx)
 	if err != nil {
+		span.fail(err)
+		span.end(TxOutcomeRolledBack, txRollbackCause(err))
 		return errors.Wrapf(err, CodeTransaction, "begin tx")
 	}
+	span.attach(tx)
 
 	start := time.Now()
 	txCtx := contextWithTx(ctx, pool, tx)
@@ -128,11 +132,19 @@ func WithTx(ctx context.Context, pool *Pool, fn func(ctx context.Context) error)
 			obs.Outcome = TxOutcomeRolledBack
 			obs.RollbackCause = "panic"
 		}
+		span.end(obs.Outcome, obs.RollbackCause)
 		pool.observeTx(ctx, obs)
 	}()
 
-	if err := fn(txCtx); err != nil {
+	// The connection leaves the transaction span before COMMIT or ROLLBACK
+	// releases it to the pool.
+	err = func() error {
+		defer span.detach()
+		return fn(txCtx)
+	}()
+	if err != nil {
 		finalized = true
+		span.fail(err)
 		obs.Outcome = TxOutcomeRolledBack
 		obs.RollbackCause = txRollbackCause(err)
 		if rbErr := tx.Rollback(ctx); rbErr != nil {
@@ -143,6 +155,7 @@ func WithTx(ctx context.Context, pool *Pool, fn func(ctx context.Context) error)
 
 	if err := tx.Commit(ctx); err != nil {
 		finalized = true
+		span.fail(err)
 		obs.Outcome = TxOutcomeRolledBack
 		obs.RollbackCause = txRollbackCause(err)
 		// pgx auto-aborts the transaction on a failed Commit; the previous

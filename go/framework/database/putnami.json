@@ -4,14 +4,14 @@
   "visibility": "public",
   "tags": ["go"],
   "extensions": ["/go/extension", "/tooling/sdd-extension"],
-  "dependencies": ["/go/framework/app", "/go/framework/config", "/go/framework/errors", "/go/framework/inject", "/go/framework/logger", "/protocols/infra", "/protocols/migration"],
+  "dependencies": ["/go/framework/app", "/go/framework/config", "/go/framework/errors", "/go/framework/inject", "/go/framework/logger", "/protocols/infra", "/protocols/migration", "/protocols/telemetry"],
   "publish": ["go"],
   "disable": {
     "jobs": ["serve"]
   },
   "options": {
     "test": {
-      "filePatterns": ["../../../protocols/database/conformance/**"],
+      "filePatterns": ["../../../protocols/database/conformance/**", "../../../protocols/telemetry/fixtures/conventions/database-spans.json"],
       "coverage-threshold": 60
     },
     "publish": {

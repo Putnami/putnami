@@ -90,6 +90,23 @@
           }
         },
         {
+          "id": "query-and-transaction-spans",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-batch-and-a-copy-record-one-span-each",
+              "a-query-records-one-span-of-the-convention",
+              "a-transaction-span-parents-its-queries",
+              "an-unsampled-trace-records-no-span",
+              "transaction-control-records-no-query-span"
+            ]
+          }
+        },
+        {
           "id": "transaction-finalization",
           "stage": "coded",
           "evidenceKinds": [
