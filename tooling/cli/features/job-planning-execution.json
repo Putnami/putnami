@@ -1805,6 +1805,66 @@
             "a-hook-stopped-by-job-control-is-reported-as-stopped"
           ]
         }
+      },
+      {
+        "id": "a-cycle-among-delegated-projects-loads",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-delegated-cycle-loads",
+            "a-recorded-delegated-cycle-is-adopted",
+            "any-other-cycle-fails-the-load",
+            "the-scheduler-orders-the-components",
+            "a-task-putnami-orders-in-a-member-fails-the-plan"
+          ]
+        }
+      },
+      {
+        "id": "the-machine-process-accelerates-and-never-decides",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-run-through-it-gives-the-same-keys-and-results",
+            "a-run-whose-worker-ends-runs-in-its-own-process",
+            "it-is-off-where-a-run-must-be-its-own"
+          ]
+        }
+      },
+      {
+        "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-registry-side-effect-raises-any-to-ci"
+          ]
+        }
+      },
+      {
+        "id": "a-supplied-flag-token-carries-one-value-to-every-command",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "a-token-two-commands-read-differently-is-a-usage-error",
+            "an-identical-or-unsupplied-flag-is-no-conflict",
+            "a-different-default-is-no-conflict"
+          ]
+        }
       }
     ]
   }

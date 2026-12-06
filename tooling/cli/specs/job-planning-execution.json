@@ -482,6 +482,22 @@
     {
       "id": "a-workspace-hook-is-never-held-by-its-terminal",
       "text": "On Linux, a workspace hook starts as a job that is not interactive does: with SIGTTOU and SIGTTIN ignored, in a process group of its own, so it sets the attributes of the CLI's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the hook restores them and job control stops it anyway, the CLI finds it within two seconds, ends the hook and fails it as stopped, with the hook, the process, its signal and what to do, not as timed out."
+    },
+    {
+      "id": "a-cycle-among-delegated-projects-loads",
+      "text": "A dependency cycle loads only when every project of its component names an extension and each one it names declares workspace.buildGraphEdges; a recorded view that holds such a cycle is adopted. The scheduler orders the components, a member waits for what its component depends on outside it, and the build tool orders the members' targets. Any other cycle fails the load, and a member's task of an extension that does not declare it fails the plan; each names the cycle and its projects."
+    },
+    {
+      "id": "the-machine-process-accelerates-and-never-decides",
+      "text": "A run through the machine process gives the plan, keys, outcomes and exit code a run in its own process gives, and a run whose worker ends runs again in its own process. The machine process is off where a run must be its own: in CI, in a job's CLI, and where its variable or setting turns it off; its variable never turns it on in CI."
+    },
+    {
+      "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
+      "text": "A run whose command's loaded jobs declare registry side effects raises a remote cache trust of any to ci, so a release reads no cache entry a developer machine wrote. A cloud side effect, such as a deploy's, raises none; a command whose loaded jobs declare none keeps the trust, and no run lowers a trust."
+    },
+    {
+      "id": "a-supplied-flag-token-carries-one-value-to-every-command",
+      "text": "In a command list, a supplied flag token carries one value to every command that declares the flag, each applying it under its own declaration. Two declarations that read the token differently, by type, short alias or choices, fail the run with a usage error that names the flag and the commands and how to run them separately. A different default or description is no conflict, and an unsupplied flag never conflicts."
     }
   ],
   "decisions": [

@@ -389,6 +389,7 @@ func jobWithFlag(ext, name, flag string, def extension.FlagDefinition) *extensio
 
 func TestConflictingTaskFlags_NamesTheConflictingTasks(t *testing.T) {
 	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "a-token-two-commands-read-differently-is-a-usage-error")
 	jobMap := map[string][]*extension.JobDefinition{
 		"build":   {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"publish": {jobWithFlag("@putnami/cloud", "publish", "stable", valueFlagDef())},
@@ -405,8 +406,25 @@ func TestConflictingTaskFlags_NamesTheConflictingTasks(t *testing.T) {
 	}
 }
 
+func TestConflictingTaskFlags_ADifferentDefaultIsNoConflict(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "a-different-default-is-no-conflict")
+	off := boolFlagDef()
+	off.Default, off.Description = false, "Generate TypeScript type declarations"
+	on := boolFlagDef()
+	on.Default, on.CIDefault, on.Description = true, true, "Type-check every file"
+	jobs := map[string][]*extension.JobDefinition{
+		"build": {jobWithFlag("@putnami/ts", "build", "types", off)},
+		"test":  {jobWithFlag("@putnami/ts", "test", "types", on)},
+	}
+	if err := conflictingTaskFlags([]string{"test", "build"}, jobs, []string{"--types"}); err != nil {
+		t.Errorf("declarations that differ only by default and description read the token alike: %v", err)
+	}
+}
+
 func TestConflictingTaskFlags_SilentWhenCompatibleOrUnused(t *testing.T) {
 	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "a-supplied-flag-token-carries-one-value-to-every-command", "an-identical-or-unsupplied-flag-is-no-conflict")
 	compatible := map[string][]*extension.JobDefinition{
 		"build": {jobWithFlag("@putnami/go", "build", "stable", boolFlagDef())},
 		"test":  {jobWithFlag("@putnami/ts", "test", "stable", boolFlagDef())},

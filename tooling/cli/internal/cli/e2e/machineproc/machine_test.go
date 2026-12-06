@@ -20,6 +20,7 @@ import (
 	"time"
 
 	features "go.putnami.dev/protocol/features"
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/engine"
@@ -177,6 +178,7 @@ func startSupervisor(t *testing.T) {
 // command through a worker and in its own process after each round of writes,
 // and compares every task's identity, input digest, status and exit code.
 func TestARunThroughTheMachineProcessGivesTheSameKeysAndResults(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-through-it-gives-the-same-keys-and-results")
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")
 	}
@@ -289,6 +291,7 @@ func normalize(tasks []string) []string {
 // code a run in its own process gets (a crash never fails a
 // run).
 func TestARunWhoseWorkerEndsRunsAgainInItsOwnProcess(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-whose-worker-ends-runs-in-its-own-process")
 	if runtime.GOOS != "linux" {
 		t.Skip("the worker's orphans are ended on Linux only")
 	}
