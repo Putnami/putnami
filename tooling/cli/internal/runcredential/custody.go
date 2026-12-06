@@ -15,8 +15,7 @@ import (
 // it starts, such as a shell launcher or an interpreted entry, reads them after
 // repository code may have rewritten them: the latch does not cover those
 // reads, so a hosted run refuses a cache provider or credential-provider that
-// is not its extension's native runtime (RequireNativeHolder, ADR 0055,
-// part 4). A workspace-fetch job ends before repository code starts, and the
+// is not its extension's native runtime (RequireNativeHolder). A workspace-fetch job ends before repository code starts, and the
 // image Exec starts is the CLI the store verified.
 //
 // A holder is a process that receives a credential from this one: a cache

@@ -1,7 +1,7 @@
 package shared
 
 // HostHookGap is one way an agent host would run none of the extension hooks
-// a workspace's explicit install writes (CLI ADR 0098): the user's hook file
+// a workspace's explicit install writes: the user's hook file
 // of a host lacks them, or putnami, which they run, is not on the PATH. The
 // agent-content vertical finds the gaps, and doctor reports them.
 type HostHookGap struct {

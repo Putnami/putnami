@@ -1,6 +1,6 @@
 // Package credentialcustody drives a whole CLI session against a workspace
 // whose build hook and build task are hostile processes that hunt for the run
-// credential. It proves two ends of ADR 0055:
+// credential. It proves two ends of the run credential's custody:
 //
 //   - On a hosted run (the engine holds the run credential from --credential-fd),
 //     a repository-controlled process finds the bearer nowhere: not in its

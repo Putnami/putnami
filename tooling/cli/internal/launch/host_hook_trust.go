@@ -18,7 +18,7 @@ import (
 // would start that repository's code: its putnamiw, or the CLI its lock pins
 // with the extensions it loads by path. So the relay serves only a repository
 // the person ran Putnami in, outside CI: every command that runs in a
-// workspace records its repository here (CLI ADR 0098), and that command
+// workspace records its repository here, and that command
 // already ran the repository's code. A repository is named by its Git common
 // directory, which every worktree of a clone shares, so a new worktree of a
 // recorded clone is served at once.

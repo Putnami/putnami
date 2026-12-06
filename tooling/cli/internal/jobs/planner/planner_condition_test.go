@@ -119,7 +119,7 @@ func TestPlan_GoLibraryCompileUsesInvocationAndProjectFacts(t *testing.T) {
 // TestPlan_GoInfraOnlyOrdersAfterCompile pins the Go build's infra step: it
 // reads no binary, so the compile reaches it through write serialization of
 // the project's .gen tree alone, never as a dependency whose key it folds or
-// whose files it reads (ADR 0082).
+// whose files it reads.
 func TestPlan_GoInfraOnlyOrdersAfterCompile(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()

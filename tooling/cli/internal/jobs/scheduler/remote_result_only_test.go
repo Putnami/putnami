@@ -229,7 +229,7 @@ func TestResultOnlyHintIsAQuietMiss(t *testing.T) {
 // mode, so a later job that executes finds its inputs. A job reads the task's
 // files when it depends on the task, or when it is serialized after the task
 // and its key reads a file the task writes or the task declares an output its
-// dependents read (ADR 0082).
+// dependents read.
 func TestResultOnlyRestoresTheFilesOfATaskALaterJobWaitsFor(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", "result-only-remote-restore",
 		"a-hit-a-planned-job-waits-for-keeps-its-files")

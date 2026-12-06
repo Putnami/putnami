@@ -142,7 +142,7 @@ const putnamiHomeEnv = "PUTNAMI_HOME"
 // would relaunch into the very engine it is meant to replace. `host-hook` is
 // exempt because the directory an agent host starts it in may be a stale
 // checkout: the relay hands the event to the workspace its cwd names, whose
-// launcher follows that workspace's pin (CLI ADR 0098).
+// launcher follows that workspace's pin.
 func IsExemptCommand(name string) bool {
 	return name == "pin" || name == HostHookCommand
 }

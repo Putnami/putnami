@@ -448,7 +448,7 @@ var structuralPins = []structuralPin{
 			"interactive launch writes the typed --verbose, --quiet and --color globals into the params map this pin " +
 			"already names as untypable, at a named seam the planned path never calls, so no cache key moves. Nothing " +
 			"decodes, stores or forwards a new untyped document. " +
-			"A later change lowers 256→235 (ADR 0082): the core MCP server, its tool arguments and its " +
+			"A later change lowers 256→235: the core MCP server, its tool arguments and its " +
 			"resource payloads are deleted. " +
 			"A later change raises 235→236: telemetry.ReportFirstRun states the two attributes of a " +
 			"first-run:outcome record in the Data map every CLI usage Event carries, the wire shape " +
@@ -632,7 +632,7 @@ var structuralPins = []structuralPin{
 			"folds a test step and a race step into one command row states the test step's summary event and its " +
 			"testSummary result data in two lines, because a job result carries both as the untyped objects " +
 			"protocols/runtime types. Production adds none: the model types the changed files the step binds. " +
-			"A later change lowers 663→587 (ADR 0082): the tests of the deleted core MCP server go with it. " +
+			"A later change lowers 663→587: the tests of the deleted core MCP server go with it. " +
 			"Another lowers 587→586: a collaboration fixture is typed as a providers declaration. " +
 			"A later change raises 586→587: the first-run vocabulary guard states its one valid " +
 			"first-run:outcome Data map, and derives each refused case from it",
@@ -714,7 +714,7 @@ var structuralPins = []structuralPin{
 			"the production pin above; tests add none. " +
 			"A later change raises 916→919 = 256 production + 663 test for the race step's planner and live view " +
 			"test lines itemized on the test pin above; production adds none. " +
-			"A later change lowers 919→822 = 235 production + 587 test with the core MCP server (ADR 0082). " +
+			"A later change lowers 919→822 = 235 production + 587 test with the core MCP server. " +
 			"Another lowers 822→821 = 235 production + 586 test with the typed providers fixture. " +
 			"A later change raises 821→823 = 236 production + 587 test for the first-run:outcome record " +
 			"and its vocabulary guard, itemized on the two scoped pins above",

@@ -28,7 +28,7 @@ import (
 // a slice that adds a serial test here says why in this comment and raises
 // the number, as structural_baseline_test.go's ceilings do.
 //
-// RAISED 125→127 (ADR 0055), for two tests that install a credential source for
+// RAISED 125→127, for two tests that install a credential source for
 // the whole process, which no parallel download may see:
 // TestInstallCredentialProvidersSourcesTheFetchJob reads the source that
 // installCredentialProviders installs, and

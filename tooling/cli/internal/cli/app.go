@@ -84,7 +84,7 @@ func registerArtifactRoot(wsRoot string) {
 }
 
 // recordHostHookRepository records the workspace's repository as one the
-// host-hook relay serves (CLI ADR 0098): the person ran Putnami there, so its
+// host-hook relay serves: the person ran Putnami there, so its
 // code already ran. A hosted run, or one in CI, records nothing, and a failure
 // only leaves the relay refusing the repository.
 func recordHostHookRepository(wsRoot string) {
@@ -118,7 +118,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 
-	// An agent host's hook runs the relay (CLI ADR 0098). It is served before
+	// An agent host's hook runs the relay. It is served before
 	// anything reads the workspace of this process's directory: the host may
 	// have started it in a stale checkout, whose pin, extensions and bindings
 	// must not serve the event. The relay hands the event to the workspace of

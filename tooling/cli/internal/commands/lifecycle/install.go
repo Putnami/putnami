@@ -31,7 +31,7 @@ import (
 // installWritesWorkspace reports whether an install may write the workspace's
 // own files: putnami.lock.json and the assistant content (AGENTS.md, agent
 // workflows). A hosted install runs from the committed files
-// and writes none of them (ADR 0055): its toolchain pins stay in memory
+// and writes none of them: its toolchain pins stay in memory
 // (toolchainpins.Options.Hosted), it refreshes no lock metadata, even a CLI
 // pin that a CLI of another version left without its protocol version, and it
 // generates no assistant content. The extensions phase refuses a lock change
@@ -141,7 +141,7 @@ var runDeferredInstallHooks = extensions.RunExtensionInstallHooksTo
 // installExtensions is Install's extensions phase: it installs the extension
 // artifacts and runs their onInstall hooks. A hosted install
 // (runcredential.Hosted) runs the fetch steps between the two
-// (LifecycleEnv.fetchBeforeRepositoryCode, ADR 0055): the store extensions'
+// (LifecycleEnv.fetchBeforeRepositoryCode): the store extensions'
 // workspace-fetch, env.BeforeRepositoryCode, then the path extensions'
 // workspace-fetch. The first two hand out the run credential, and a hosted run
 // hands its credential to no process that starts after repository code, which
@@ -447,7 +447,7 @@ func installRewriteSnapshot(ctx context.Context, wsRoot string) map[string]strin
 // refuseHostedAgentArtifactPins fails a hosted explicit install, before any
 // phase runs, when the committed lock still holds a pin under agentArtifacts.
 // No declaration can use such a pin, so an install drops it
-// (dropAgentArtifactPins); a hosted install writes no lock (ADR 0055), so it
+// (dropAgentArtifactPins); a hosted install writes no lock, so it
 // fails instead, as it does for an extension the lock does not pin
 // (extensions.refuseHostedLockChange).
 func refuseHostedAgentArtifactPins(ctx context.Context, wsRoot string) error {

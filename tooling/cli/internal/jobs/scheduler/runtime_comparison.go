@@ -49,7 +49,7 @@ const (
 // lands in the same artifact store, under the digest of the base's inputs, so
 // a later run against the same base finds it. A run that holds the run
 // credential prepares neither runtime: it executes no repository code during
-// the run (ADR 0055). It compares only in a workspace that builds its own CLI,
+// the run. It compares only in a workspace that builds its own CLI,
 // answers equal locked digests unchanged, and otherwise looks both runtimes up
 // in the store, where `putnami extensions prepare` admitted them before the run; an extension either is missing for keeps its edge. Two runtimes
 // whose locked prepare toolchains differ never compare unchanged. Every failure

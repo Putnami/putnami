@@ -38,7 +38,7 @@ import (
 // serves the event from the workspace of its cwd. The same run also writes the
 // extension hooks into the user's own hook file of each host, launched by
 // putnami, so a session whose host reads another checkout's settings, or none,
-// still runs them. A run never removes a hook from a user file (ADR 0098).
+// still runs them. A run never removes a hook from a user file.
 //
 // The files are shared with the person who edits them, and no record says
 // which entries Putnami wrote. A hook handler is Putnami's when its command

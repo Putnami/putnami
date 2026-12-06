@@ -159,7 +159,7 @@ func TestNegotiateNamesAKeyResultOnlyOnlyWhenNoJobSharingItReadsTheFiles(t *test
 }
 
 // TestDependedOnJobsCountsOnlyTheEdgesThatReadFiles pins which predecessors
-// keep their files (ADR 0082): every functional dependency, and a
+// keep their files: every functional dependency, and a
 // serialization predecessor only when the waiter's key reads what it writes,
 // it declares an output its dependents read, it shares the waiter's execution,
 // or it is not planned. Without key movement every serialization edge counts.

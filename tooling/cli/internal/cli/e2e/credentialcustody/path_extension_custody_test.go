@@ -122,7 +122,7 @@ func writePathExtensionFixture(t *testing.T, home string) (wsRoot, log string) {
 	return wsRoot, log
 }
 
-// ADR 0055 parts 2 and 4: a hosted `build` on a workspace with a store
+// A hosted `build` on a workspace with a store
 // extension and a path extension plans the path extension's tasks. The store
 // extension's workspace-fetch runs first, then its cache provider starts and
 // authenticates with the run credential. Every process of the path extension
