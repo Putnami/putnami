@@ -104,10 +104,5 @@
       "id": "templates-ship-a-readme",
       "text": "Every committed template ships a README.md.template that renders to a README stating the project's purpose, its putnami commands and where its docs live, and whose relative links and anchors resolve under the documentation link rule the project's first putnami lint applies."
     }
-  ],
-  "decisions": [
-    "tooling/scaffold/doc/adr/0001-a-template-is-a-published-artifact.md",
-    "tooling/scaffold/doc/adr/0002-templates-are-checked-by-their-packager.md",
-    "tooling/scaffold/doc/adr/0004-one-packager-for-every-content-project.md"
   ]
 }

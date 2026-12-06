@@ -65,9 +65,5 @@
         "an unsampled trace records no span and allocates nothing, and the query logs and observer hooks are unchanged."
       ]
     }
-  ],
-  "decisions": [
-    "go/framework/database/doc/adr/0001-pool-scoped-transaction-boundaries.md",
-    "go/framework/database/doc/adr/0004-serialize-a-request-transaction.md"
   ]
 }

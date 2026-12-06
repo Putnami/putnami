@@ -97,9 +97,5 @@
         "The script's channel, /_putnami/serve/events, sends reload each time the member serves again, and at once to a page another run served; the page reloads. A hidden page holds no channel. A navigation it cannot forward gets a 503 page with the script. Other traffic passes unchanged."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md",
-    "tooling/dev/doc/adr/0006-a-page-open-on-a-watched-member-reloads-after-a-restart.md"
   ]
 }

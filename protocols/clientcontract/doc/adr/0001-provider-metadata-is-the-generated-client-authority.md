@@ -1,45 +1,33 @@
 # ADR 0001 — Provider metadata is the generated-client authority
 
-- **Status**: accepted
-- **Scope**: `go.putnami.dev/protocol/clientcontract`
-
-## Context
-
-OpenAPI and Proto publish portable wire contracts, but neither records the
-whole operational contract a Putnami consumer needs: service identity and
-audience, credential intent, transport order, framework error codes,
-idempotency and bounded resilience. Each consumer reconstructing those
-semantics on its own drifts from the others.
-
-OpenAPI also cannot reconstruct protobuf field numbers, numeric enum values,
-oneofs, maps or presence. Deriving them from JSON property order would yield
-valid-looking clients with a different binary wire contract.
-
 ## Decision
 
-Version 1 `x-putnami-client` metadata has a document shape and an operation
-shape. The document identifies the service, value-free credential profiles,
-defaults, and a deterministic client-useful protobuf descriptor projection.
-Each operation records stream cardinality, ordered transports, security and
-authorization requirements, declared errors, idempotency and resilience
-overrides.
+Version 1 `x-putnami-client` metadata, which a provider publishes in its
+contract document, is the one authority a generated client reads for what
+OpenAPI and Proto do not record: service identity and audience, value-free
+credential profiles, ordered transports, security and authorization
+requirements, declared errors, idempotency, resilience, and a deterministic
+projection of the protobuf descriptor that keeps exact field numbers, enum
+values, oneofs, maps and presence.
 
-The marker makes a first-party contract strict. Unknown fields, unsupported
-schema keywords, incomplete metadata, invalid references and inconsistent
-transport declarations are errors. Credential values stay outside the protocol
-and generated artifacts.
+The marker makes a document first-party and strict. An unknown field, an
+unsupported schema keyword, incomplete metadata, an invalid reference or an
+inconsistent transport declaration is an error, so a reader that does not know
+a member fails closed. Credential values stay outside the protocol and every
+generated artifact. A member a runtime must honor ships with reader support in
+Go and TypeScript and with a runtime capability the generated manifest
+requires.
 
-This package does not project provider declarations, generate a client,
-resolve credentials or execute a transport. Each consumer adopts the versioned
-protocol explicitly and proves conformance against its corpus.
+## Why
 
-## Consequences
+Each consumer that reconstructs the operational contract on its own drifts from
+the others, and OpenAPI cannot reconstruct a protobuf binary wire: a client
+derived from JSON property order would look valid and speak another wire.
+Generated clients are deployed in consumers' repositories, so the metadata they
+read is a public format, and failing closed is the only safe answer to a
+member a reader does not know.
 
-- Go and TypeScript readers consume the same versioned corpus.
-- The provider authors client semantics.
-- Transport fallback and security-alternative order stay deterministic and
-  reviewable.
-- Protobuf metadata keeps exact binary field identity.
-- A new meaningful field or closed enum value needs a protocol-version decision
-  and coordinated reader support. A strict reader refuses an unknown member, so
-  a stale reader fails closed.
+## What would reopen it
+
+A portable standard that carries these semantics, exact protobuf identity
+included, which both runtimes could read in place of the vendor metadata.

@@ -1,40 +1,27 @@
-# ADR 0001 — Error meaning is inspectable but client disclosure is category-gated
-
-- **Status**: accepted
-- **Scope**: `go.putnami.dev/errors` (`go/framework/errors`)
-
-## Context
-
-Errors need a stable machine meaning for routing, retry, logging, and metrics,
-with ordinary Go wrapping. The same error can reach an HTTP response or JSON.
-Messages, stacks, causes, and attributes can hold query text, paths,
-credentials, or infrastructure names.
+# ADR 0001 — An error's meaning is inspectable, and only its category lets it reach a client
 
 ## Decision
 
-An `Error` carries a code, message, optional cause, attributes, category,
-retryability, source, creation time, and an origin stack. `New`, `Newf`, `Bug`,
-and `Bugf` create an origin and capture a stack; `Wrap` and `Wrapf` add meaning
-without another stack. Inspection walks single- and multi-cause trees. Hooks
-observe origin creation only.
+An `Error` carries a stable code, a message, an optional cause, attributes, a
+category and its retryability, and it wraps and inspects as an ordinary Go
+error. Server-side loggers see the whole chain.
 
 Only the `user` and `security` categories are client-safe: `MarshalJSON` and
 `WriteHTTPError` expose their message and allowed details. Every other
-category, and a missing one, gets the generic internal message and no
-attributes. Stack and cause are never serialized. Server-side loggers still
-see the full chain.
+category, and a missing one, gets the generic message "An internal error
+occurred" and no attributes. The stack and the cause are never serialized.
+Both serialization paths gate through one check, so marshaling an error
+directly cannot bypass it.
 
-## Rejected alternatives
+## Why
 
-- **Expose every message and attribute.** Internal errors carry details unsafe
-  for clients.
-- **HTTP status as identity.** Many codes share one status.
-- **Stack at every wrap.** It hides the origin and inflates logs.
-- **Depend on telemetry.** It creates cycles in every framework module.
+Messages, attributes, stacks and causes hold query text, paths, credentials
+and infrastructure names. Disclosure that depends on the author classifying an
+error makes the safe path the default: an unclassified error leaks nothing.
 
-## Consequences
+## What would reopen it
 
-- Authors classify an error before its message can reach a client.
-- A new client-safe category changes disclosure policy and updates the JSON and
-  HTTP paths together.
-- Error JSON is safe local serialization, not a cross-service wire protocol.
+A new client-safe category, which changes what clients see on the JSON and
+HTTP paths together, or a cross-service error wire that must carry more than a
+client may read; the error JSON is a client-facing serialization, not that
+wire.

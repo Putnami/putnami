@@ -172,9 +172,5 @@
         "A load that warned of nothing hands no member, and no envelope carries one."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/dev/doc/adr/0003-the-dev-executable-serves-compose-and-qualify.md",
-    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md"
   ]
 }

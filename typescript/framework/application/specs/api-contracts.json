@@ -198,16 +198,10 @@
   ],
   "decisions": [
     "go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md",
-    "typescript/framework/application/doc/adr/0010-a-standard-schema-validator-publishes-the-json-schema-it-declares.md",
     "typescript/framework/application/doc/adr/0003-websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md",
     "typescript/framework/application/doc/adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md",
-    "typescript/framework/application/doc/adr/0002-server-stream-admission-is-the-response-head.md",
     "go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md",
-    "protocols/clientcontract/doc/adr/0007-a-response-cache-is-declared-per-operation.md",
     "go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
-    "typescript/framework/application/doc/adr/0005-a-provider-owned-wire-admits-on-the-upgrade.md",
-    "protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md",
     "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
   ]
 }

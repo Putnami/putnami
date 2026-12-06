@@ -226,7 +226,6 @@
     }
   ],
   "decisions": [
-    "typescript/framework/web/doc/adr/0001-rendering-is-explicit-across-separate-runtime-graphs.md",
     "typescript/framework/web/doc/adr/0002-data-and-request-security-remain-server-authoritative.md"
   ]
 }

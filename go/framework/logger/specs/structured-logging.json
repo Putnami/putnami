@@ -65,9 +65,5 @@
         "The first hold opens the sink and later holds share it; the last release brings stdout back, then flushes and closes the sink. A logger New builds keeps its own sinks."
       ]
     }
-  ],
-  "decisions": [
-    "go/framework/logger/doc/adr/0001-record-precedence-and-failure-isolation.md",
-    "go/framework/logger/doc/adr/0002-the-log-level-is-live.md"
   ]
 }

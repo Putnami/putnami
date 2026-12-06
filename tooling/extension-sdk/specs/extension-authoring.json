@@ -77,7 +77,7 @@
     {
       "id": "test-environment-policy",
       "text": [
-        "The test-environment mode resolves by a fixed precedence; no infrastructure is created outside auto mode off CI; a server the pipeline names is used, else Docker, else a native PostgreSQL found on the machine.",
+        "The test-environment mode resolves by a fixed precedence; no infrastructure is created outside auto mode off CI; a server the pipeline names is used, else Docker, else a native PostgreSQL found on the machine; the test environment never reads DATABASE_URL.",
         "A closure declaring no database is a no-op; every emitted binding bounds its pool unless the provided server states otherwise and carries the require mode when the run requires a test database; an externally supplied binding wins."
       ]
     },
@@ -227,10 +227,8 @@
     }
   ],
   "decisions": [
-    "tooling/extension-sdk/doc/adr/0001-the-sdk-owns-the-neutral-half-of-a-lifecycle.md",
     "tooling/extension-sdk/doc/adr/0002-a-secret-lives-in-one-artifact.md",
     "protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md",
-    "tooling/extension-sdk/doc/adr/0003-every-packager-ships-agent-content-through-one-step.md",
     "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md",
     "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
   ]

@@ -5,6 +5,5 @@
   "statement": "a runtime toolchain declares a settings command (contract 34) that the core runs once per run, held answers included; its answer keys every task using the toolchain, never the toolchain identity",
   "settled": "2026-12-02",
   "settledBy": "fdumay",
-  "adr": "protocols/extension/doc/adr/0024-a-runtime-toolchain-may-declare-its-settings.md",
   "reviewOnly": true
 }

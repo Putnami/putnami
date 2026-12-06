@@ -278,6 +278,18 @@
               "staging-config-is-off-index-and-unmeasured"
             ]
           }
+        },
+        {
+          "id": "an-overlay-version-is-keyed-by-its-sources",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "overlay-version-never-crosses-baked-trees",
+              "overlay-version-is-keyed-by-baked-mounts-and-scoped-per-root"
+            ]
+          }
         }
       ]
     },

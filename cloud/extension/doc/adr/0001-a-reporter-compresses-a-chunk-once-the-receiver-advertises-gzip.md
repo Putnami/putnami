@@ -1,58 +1,32 @@
-# ADR 0001 — A reporter compresses a chunk once the receiver advertises gzip
-
-- **Status**: accepted
-- **Amended by**: ADR 0131:
-  a receiver that advertises larger frames gets fewer requests
-- **Scope**: `@putnami/cloud` (`cloud/extension`), the `session-reporter` and
-  `log-reporter` processes
-
-## Context
-
-The session reporter posts each 64 KiB frame of a session's files to the
-receiver as it is, and the log reporter does the same for the event stream. A
-large CI session of about 85 MB is about 1,300 requests of mostly
-repetitive JSON text, which gzip shrinks several times.
-
-A receiver that reads gzip decodes the body and stores the decoded bytes. A
-receiver that does not read gzip ignores `Content-Encoding` and stores the
-body as it arrives, so a compressed body would corrupt its record. Reporters
-and receivers deploy independently, so a reporter cannot assume which one
-answers.
-
-Most of a large session's bytes are the `debug` lines of tasks that pass. A
-task's outcome arrives with its `task:end`, often several frames after its
-lines.
+# ADR 0001 — A reporter compresses a chunk only once the receiver advertises gzip
 
 ## Decision
 
-**Compress only after an advertisement.** A receiver that reads gzip says so
-in the `Accept-Encoding` header of every answer (RFC 7694). A reporter sends
-a chunk with `Content-Encoding: gzip` only when the latest answer of the same
-destination named `gzip` with a nonzero weight. It reads the header on every
-answer: the first chunk to a destination, a chunk after an answer without
-the header, and a chunk after a request that got no answer go uncompressed.
+The session reporter and the log reporter send a chunk with
+`Content-Encoding: gzip` only when the latest answer of the same destination
+carried `Accept-Encoding: gzip` with a nonzero weight (RFC 7694). A receiver
+that advertises gzip decodes the body and stores the decoded bytes. The first
+chunk to a destination, a chunk after an answer without the header, a chunk
+after a request that got no answer, a chunk with no bytes and a chunk that gzip
+does not shrink go uncompressed.
 
-**The stored bytes do not change.** A chunk with no bytes and a chunk that
-gzip does not shrink go uncompressed. The offset and the SHA-256 the log
-reporter sends describe the chunk's own bytes. A resent sequence compares
-equal whether it is compressed or not.
+The stored bytes never depend on the encoding: the offset and the SHA-256 the
+log reporter sends describe the chunk's own bytes, and a resent sequence
+compares equal whether it is compressed or not. A 200 answer to a compressed
+body that does not advertise gzip is not acknowledged: the reporter answers
+`receiver_mismatch` without retry.
 
-**Fail closed.** A 200 answer to a compressed body that does not advertise
-gzip may come from a receiver that stored the compressed bytes. The reporter
-does not acknowledge that frame: it answers `receiver_mismatch` without
-retry.
+## Why
 
-**The reporter does not trim.** It acknowledges each frame before the engine
-sends the next one. Holding a line until its task ends would acknowledge bytes
-that no receiver stored, lose them when the reporter restarts, and change the
-bytes of a resent sequence, which the receiver refuses. Trimming belongs to
-the engine, which owns the frames and their checkpoint.
+Reporters ship in released extensions and receivers deploy on their own
+schedule, so neither can assume which version answers. A receiver that does
+not read gzip ignores `Content-Encoding` and stores the compressed body as it
+arrives, which corrupts its record. Negotiating on every answer, and failing
+closed when an answer contradicts the request, keeps every stored session
+byte-identical whatever pair of versions meets.
 
-## Consequences
+## What would reopen it
 
-- A receiver that reads gzip gets smaller requests from its second chunk on;
-  the number of requests does not change.
-- A receiver that does not advertise gzip gets the same requests as before.
-- A receiver rolled back during a run may store one compressed frame. The
-  reporter refuses that frame, so the session's delivery fails instead of
-  reading delivered over a corrupt record.
+A versioned session contract that every deployed receiver and every supported
+reporter release speak, and that names its encodings itself, would replace the
+header negotiation.

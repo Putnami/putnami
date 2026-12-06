@@ -1,63 +1,30 @@
-# ADR 0002 — A provisioned secret lives in exactly one artifact
-
-- **Status**: accepted
-- **Scope**: `putnami-extension-sdk` (`tooling/extension-sdk`)
-
-## Context
-
-A test run that needs a database hands a connection string to the test process.
-Every obvious channel outlives the run. The event stream is written to a session
-log that `putnami report` reads back. Process arguments are visible to anything
-that lists processes. A declared task output is cached, restored into other
-worktrees and possibly uploaded. An environment variable on a shared parent
-leaks to every sibling process.
-
-A run killed with `SIGKILL` never runs its cleanup, so its container survives
-untracked, and the next run collides with it or starts another.
+# ADR 0002 — A provisioned test credential lives in exactly one artifact
 
 ## Decision
 
-The provisioned credential exists in exactly one place: an invocation-scoped
-output declared `sensitive`. Consumers read it through `BindingFrom`; nothing
-else carries it. The sensitive artifact is not a cacheable output and cannot be
-restored into another run.
+The credential of a database the SDK provisions for a test run exists in one
+place: an invocation-scoped output declared `sensitive`, which is never cached
+and never restored into another run. A test task reads it with `BindingFrom`
+and hands it only to the test process it starts. It never appears in the event
+stream, a process argument, a cached output, the task's own environment or the
+lease. An externally supplied binding wins over a provisioned one.
 
-Beside it, a non-secret lease records what was provisioned. A later run reads
-it, recognizes an orphan of a `SIGKILL`ed invocation, and reaps it. Teardown is
-a `finally` finalizer, so it runs on the failure path too.
+Beside it, a lease that carries no secret records what was provisioned, so a
+later run recognizes and reaps the container of a run killed before its
+cleanup. Teardown runs on the failure path too, and the `require` mode fails
+rather than running tests without a database.
 
-Mode selection fails closed. `auto` provisions when it can and skips when it
-cannot; `require` fails rather than running tests against nothing; a closure
-that declares no database provisions nothing. An externally supplied binding
-always wins over a provisioned one.
+## Why
 
-## Invariants
+Every other channel outlives the run: the event stream is a session log that
+`putnami report` reads back, a process argument is visible to any process
+lister, a cached output is restored into other worktrees and may be uploaded,
+and a variable on a shared parent reaches every sibling. Not emitting the
+credential is correct once; redacting it would have to be correct everywhere,
+forever.
 
-- The provisioning job's event stream contains no credential; its tests assert
-  this over the full stream.
-- The credential appears in no process argv.
-- The sensitive artifact is invocation-scoped and never cached.
-- Teardown runs on the failure path.
-- The lease carries no secret.
-- An external binding takes precedence over a provisioned one.
-- `require` fails rather than proceeding without a database.
+## What would reopen it
 
-## Rejected alternatives
-
-- **The DSN in the test task's environment.** Inherited by every descendant and
-  by anything that dumps the environment on failure.
-- **A normal task output.** A cached secret has an unbounded lifetime.
-- **Log it at debug level.** Session logs are artifacts; "debug only" is a
-  setting, not a boundary.
-- **Deferred cleanup alone.** `SIGKILL` skips it.
-- **Redact in the emitter.** Redaction must be correct everywhere forever; not
-  emitting is correct once.
-
-## Consequences
-
-- A consumer must read the artifact. There is no convenience environment
-  variable, and adding one would undo this decision.
-- A task that wants a database needs a writable invocation scope, so it cannot
-  be a pure cached task.
-- Orphan reaping is best-effort: a machine that loses the lease file keeps the
-  container.
+A test runtime that can read its binding from nothing but an inherited
+environment, or a provisioned credential short-lived enough that its exposure
+outside the run costs nothing.

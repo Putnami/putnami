@@ -2,6 +2,7 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "features/feature-contracts#a-spec-never-mints-a-feature",
     "features/feature-contracts#acceptance-verdicts",
     "features/feature-contracts#canonical-bytes-across-languages",
     "features/feature-contracts#conformance-corpus",

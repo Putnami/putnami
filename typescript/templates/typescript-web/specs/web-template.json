@@ -8,7 +8,7 @@
   ],
   "nonGoals": [
     "Packaging the template, its archive contents and the render rules, which tooling/project-scaffolding owns",
-    "Resolving packages from a registry: the proof links this repository's framework sources, so a rendered project is proven against the framework it is released with (ADR 0006)",
+    "Resolving packages from a registry: the proof links this repository's framework sources, so a rendered project is proven against the framework it is released with",
     "Running putnami serve, which the proof does not run"
   ],
   "requirements": [
@@ -40,9 +40,5 @@
       "id": "its-production-executable-starts-where-its-agent-guidance-says",
       "text": "The AGENTS.md of a project rendered from typescript-web names in its Commands table the command that makes the production executable for the host, and in the line under its Commands the path .putnami/out/<path>/~build/compile/serve.bundled-<os>-<arch> and the start command, run from the project directory. The host executable putnami-build compiles into that path, started that way, serves its home page and the client files the page loads."
     }
-  ],
-  "decisions": [
-    "tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md",
-    "tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md"
   ]
 }

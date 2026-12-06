@@ -90,6 +90,5 @@
         "A publish outside a span records no span, and one in an unsampled trace records none while its event carries the unsampled flag."
       ]
     }
-  ],
-  "decisions": ["typescript/framework/events/doc/adr/0001-delivery-is-at-least-once-and-loss-is-recorded.md"]
+  ]
 }

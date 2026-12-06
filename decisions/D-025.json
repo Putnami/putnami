@@ -5,6 +5,5 @@
   "statement": "every workspace project carries a feature of its own, a spec or a reviewed featureAuthority; validate-workspace fails one that carries none",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
-  "adr": "tooling/sdd-extension/doc/adr/0003-every-project-carries-a-feature-a-spec-or-a-feature-authority.md",
   "reviewOnly": true
 }

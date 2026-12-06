@@ -50,6 +50,5 @@
       "id": "file-fields",
       "text": "File({ type, maxBytes }) accepts a Blob within its byte bound and reports the field otherwise; detectFileType names common formats from their leading bytes with no third-party dependency, a declaration may plug its own detector, and a declared type that no detector can recognize is refused when it is declared."
     }
-  ],
-  "decisions": ["typescript/framework/utils/doc/adr/0001-one-schema-vocabulary-browser-safe-by-construction.md"]
+  ]
 }

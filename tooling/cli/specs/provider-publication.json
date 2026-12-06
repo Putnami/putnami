@@ -66,7 +66,6 @@
   ],
   "decisions": [
     "tooling/cli/doc/adr/0055-run-credentials-stay-out-of-repository-processes.md",
-    "tooling/cli/doc/adr/0076-publication-uploads-leave-the-engine.md",
-    "protocols/runner/doc/adr/0005-invocation-providers-and-publication-barrier.md"
+    "tooling/cli/doc/adr/0076-publication-uploads-leave-the-engine.md"
   ]
 }

@@ -152,8 +152,6 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md",
-    "tooling/stacks/doc/adr/0010-a-stack-shapes-its-components-tasks-and-versions.md",
-    "dotnet/extension/doc/adr/0001-the-sdk-comes-from-microsoft-and-an-image-copies-onto-the-official-runtime.md"
+    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md"
   ]
 }

@@ -54,14 +54,7 @@
     "protocols/clientcontract/doc/adr/0001-provider-metadata-is-the-generated-client-authority.md",
     "protocols/clientcontract/doc/adr/0002-websocket-admission-uses-a-first-frame-state-machine.md",
     "protocols/clientcontract/doc/adr/0003-stable-error-codes-are-the-go-framework-vocabulary.md",
-    "protocols/clientcontract/doc/adr/0004-integer-width-is-declared-not-inferred.md",
-    "protocols/clientcontract/doc/adr/0005-stream-sessions-have-five-phases-and-four-budgets.md",
     "protocols/clientcontract/doc/adr/0006-a-declared-error-schema-describes-details.md",
-    "protocols/clientcontract/doc/adr/0007-a-response-cache-is-declared-per-operation.md",
-    "protocols/clientcontract/doc/adr/0008-opaque-json-is-a-declaration.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
-    "protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md",
-    "protocols/clientcontract/doc/adr/0012-a-shared-page-protocol-is-bound-by-the-consumer.md",
     "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md",
     "protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md"
   ]

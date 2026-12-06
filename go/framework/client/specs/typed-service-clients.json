@@ -300,21 +300,7 @@
     }
   ],
   "decisions": [
-    "go/framework/client/doc/adr/0001-resilience-is-an-ordered-chain.md",
-    "go/framework/api/doc/adr/0002-generated-clients-carry-producer-lineage.md",
-    "go/framework/client/doc/adr/0002-stream-sessions-have-five-phases-and-four-budgets.md",
-    "go/framework/client/doc/adr/0003-the-websocket-client-is-hand-written-and-admits-in-band.md",
-    "go/framework/client/doc/adr/0004-the-connect-transport-is-a-projection-of-one-declaration.md",
     "go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md",
-    "go/framework/client/doc/adr/0005-the-service-registry-is-scoped-to-the-application.md",
-    "go/framework/client/doc/adr/0006-a-declared-fallback-happens-before-admission-and-a-continuation-never-repeats-a-value.md",
-    "protocols/clientcontract/doc/adr/0007-a-response-cache-is-declared-per-operation.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
-    "go/framework/api/doc/adr/0010-a-provider-owned-wire-admits-on-the-upgrade.md",
-    "go/framework/client/doc/adr/0010-unframed-binary-bodies-transfer-ownership.md",
-    "go/framework/client/doc/adr/0007-static-binding-headers-are-non-credential-defaults.md",
-    "typescript/framework/client/doc/adr/0006-static-binding-headers-are-non-credential-defaults.md",
-    "go/framework/client/doc/adr/0008-a-call-delivers-its-success-body-through-a-caller-owned-sink.md",
     "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md",
     "protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md"
   ]

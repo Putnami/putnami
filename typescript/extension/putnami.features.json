@@ -1471,6 +1471,34 @@
               "each-app-skill-names-its-task-and-fits-its-bound"
             ]
           }
+        },
+        {
+          "id": "a-local-compile-targets-the-host",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-unbound-compile-targets-the-host",
+              "the-host-platform-keys-the-compile"
+            ]
+          }
+        },
+        {
+          "id": "pre-build-hooks-run-through-the-framework-runner",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "hooks-run-through-the-framework-runner",
+              "an-unread-runner-protocol-runs-each-hook"
+            ]
+          }
         }
       ]
     }

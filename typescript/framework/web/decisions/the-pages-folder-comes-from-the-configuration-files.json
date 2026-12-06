@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "the-pages-folder-comes-from-the-configuration-files",
-  "statement": "The generate step and the server read the pages folder from scanPath or scanRoots under putnami.react: in the configuration files alone; putnami.json, package.json#putnami and react() warn on them, and scanFolder and autoScan are retired",
-  "settled": "2026-12-03",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

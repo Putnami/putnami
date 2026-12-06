@@ -14,8 +14,5 @@
       "id": "clamp-bounds",
       "text": "clamp returns the nearest bound for a value outside the inclusive range and the value itself inside it."
     }
-  ],
-  "decisions": [
-    "python/samples/library/doc/adr/0001-executable-spec-fixture.md"
   ]
 }

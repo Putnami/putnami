@@ -1,33 +1,29 @@
-# ADR NNNN — <decision in one line>
-
-- **Status**: proposed | accepted | superseded by ADR NNNN
-- **Scope**: `<project name>` (`<project path>`)
+# ADR NNNN — <the decision, as a statement>
 
 <!--
-Copy this file to `<project>/doc/adr/NNNN-kebab-title.md`, next-number-wins.
-One decision per file. Never rewrite an accepted ADR in place — a reversal gets
-a new ADR that supersedes it. Keep it short enough that a reviewer reads all of
-it. A spec links to the result by workspace-relative path, for example:
+Record an ADR only for a one-way door: a public wire contract or data format
+that external consumers or persisted data depend on, a security or trust
+model, a licensing or cost commitment, or an irreversible platform choice. A
+reversible choice needs no record, and neither does a behavior a spec
+requirement or a test already holds.
+Copy this file to `<project>/doc/adr/NNNN-kebab-title.md`. A spec links the
+result by workspace-relative path, for example
 "decisions": ["<project path>/doc/adr/NNNN-kebab-title.md"].
-Delete these comments when you fill it in.
+Write in the present tense and keep each section short. When the decision
+changes, rewrite the record in place: git keeps the history. No status, date,
+amendment or supersession lines.
+Delete this comment when you fill it in.
 -->
-
-## Context
-
-What forced the decision: the constraint, the conflict, or the thing that broke.
-State the facts a reader needs and nothing else — no history lesson.
 
 ## Decision
 
-What we do, in the present tense. Be specific enough that a reviewer can tell
-whether a future change violates it.
+What is settled, in one to three short paragraphs, specific enough that a
+reviewer can tell whether a change breaks it.
 
-## Rejected alternatives
+## Why
 
-The options that were genuinely considered, each with the reason it lost. An
-alternative with no stated reason is a decision nobody can revisit later.
+What makes the choice a one-way door, in one or two short paragraphs.
 
-## Consequences
+## What would reopen it
 
-What this costs, what it makes harder, and what a future author must now do
-differently. Include the consequences you dislike.
+The condition under which the choice is reconsidered, in one short paragraph.

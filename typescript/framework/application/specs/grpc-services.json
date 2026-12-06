@@ -100,7 +100,6 @@
     }
   ],
   "decisions": [
-    "typescript/framework/application/doc/adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md",
-    "typescript/framework/application/doc/adr/0008-the-server-accepts-cleartext-http2-by-default.md"
+    "typescript/framework/application/doc/adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md"
   ]
 }

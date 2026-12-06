@@ -188,7 +188,6 @@
   ],
   "decisions": [
     "protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md",
-    "protocols/extension/doc/adr/0020-a-host-hook-may-run-at-the-prompt-in-the-background.md",
     "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
   ]
 }

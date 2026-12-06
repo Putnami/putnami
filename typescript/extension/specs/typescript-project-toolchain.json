@@ -406,23 +406,17 @@
     {
       "id": "app-skills",
       "text": "The extension ships the app skills as its agent content, one per common step of an app: add a page with its loader, a form with its action, a table with its repository and migration, write a test with a database, build and start for production. Each description names its task; each body, at most 4 KB, lists the step and names the section of `@putnami/web` `doc/build-a-web-app.md` that holds its code, from the project (`<project-dir>/node_modules/...`): the skills sit at the workspace root."
+    },
+    {
+      "id": "a-local-compile-targets-the-host",
+      "text": "build --compile compiles one executable, for the host's platform, and the host platform keys its cache, so an entry compiled on another platform never answers it. --compile-target names another target and all the distribution matrix; package compiles, for its docker image, the one target of the image's platform."
+    },
+    {
+      "id": "pre-build-hooks-run-through-the-framework-runner",
+      "text": "The generate step runs a project's preBuild hooks in one putnami-generate process of the @putnami/application its hook packages resolve, when that package's package.json declares putnami.generateRunnerProtocol 1, the protocol the extension reads. With another protocol, none, or no putnami-generate bin, it runs each hook itself after one notice that names the cause."
     }
   ],
   "decisions": [
-    "typescript/extension/doc/adr/0001-batched-phases-must-equal-solo-runs.md",
-    "typescript/extension/doc/adr/0002-one-workspace-catalog-owns-shared-versions.md",
-    "typescript/extension/doc/adr/0003-a-package-must-load-before-it-ships.md",
-    "typescript/extension/doc/adr/0004-the-api-check-parses-source-and-does-not-type-check.md",
-    "typescript/extension/doc/adr/0005-a-hook-certifies-its-route-evaluation-before-facts-are-committed.md",
-    "typescript/extension/doc/adr/0006-a-node-build-reads-its-whole-graph-for-bun-apis.md",
-    "typescript/extension/doc/adr/0007-the-repository-chooses-its-package-manager.md",
-    "typescript/extension/doc/adr/0008-a-project-keeps-its-test-runner.md",
-    "typescript/extension/doc/adr/0011-a-node-image-ships-the-installed-production-dependencies.md",
-    "tooling/extension-sdk/doc/adr/0003-every-packager-ships-agent-content-through-one-step.md",
-    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md",
-    "protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md",
-    "typescript/extension/doc/adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md",
-    "typescript/extension/doc/adr/0012-an-extension-archive-bundles-the-entry-points-its-manifest-names.md",
-    "typescript/extension/doc/adr/0016-a-test-run-keys-on-the-javascript-its-dependencies-emit.md"
+    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md"
   ]
 }

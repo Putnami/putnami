@@ -213,7 +213,8 @@
               "every-emitted-binding-bounds-the-test-pool",
               "an-externally-supplied-binding-wins-over-any-provider",
               "a-native-postgres-serves-when-no-docker-daemon-answers",
-              "a-required-test-database-binding-carries-the-require-mode"
+              "a-required-test-database-binding-carries-the-require-mode",
+              "database-url-is-never-read"
             ]
           }
         },

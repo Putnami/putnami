@@ -65,7 +65,7 @@
       "id": "trimmed-upload",
       "text": [
         "The session reporter sends a view of events.jsonl without progress events or the debug lines of a task that passes; the file and the log reporter keep every byte.",
-        "From a task's first debug line, its task:event records are held as byte ranges until its task:end, a shared batch line until its first failing member, at most 1,000,000 of them (ADR 0083).",
+        "From a task's first debug line, its task:event records are held as byte ranges until its task:end, a shared batch line until its first failing member, at most 1,000,000 of them.",
         "Each decision reads only earlier records, so a retry, a restart or a replay resends the same bytes.",
         "Checkpoint version 2 adds the raw acknowledged offset."
       ]

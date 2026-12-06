@@ -11,7 +11,7 @@
     "The sync lists every target it does not map, with the reason, and a stale graph fails putnami validate"
   ],
   "nonGoals": [
-    "Rewriting nx.json or project.json, or a package.json beyond the exports an import adds (D-066)",
+    "Rewriting nx.json or project.json, or a package.json beyond the exports an import adds",
     "Installing or switching a Nx version: the toolchain check compares and never installs",
     "Caching a delegated Nx result in Putnami's cache",
     "Running a target as a Putnami task other than build, test and lint",
@@ -148,7 +148,7 @@
     {
       "id": "import-adopts-typescript-conventions",
       "text": [
-        "In import mode, an imported TypeScript project gets the conventions of D-066: exports {\".\": \"./src/index.ts\"} after the top-level main or types of a package.json that declares no exports, names a file outside src/, holds src/index.ts and is private, when its build moves to the Bun build;",
+        "In import mode, an imported TypeScript project gets Putnami's TypeScript conventions: exports {\".\": \"./src/index.ts\"} after the top-level main or types of a package.json that declares no exports, names a file outside src/, holds src/index.ts and is private, when its build moves to the Bun build;",
         "a tsconfig.json extending the root's when it holds no tsconfig*.json.",
         "The sync lists each write and each manifest it does not edit, and a dry sync shows each diff."
       ]
@@ -157,7 +157,7 @@
       "id": "a-moved-task-does-what-its-script-did",
       "text": [
         "In import mode, a target that moves to @putnami/typescript does what it did: a test script moves with options[\"@putnami/typescript:test\"].types false, since the target type-checked nothing.",
-        "A bun build target moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or entries D-066 rewrites; otherwise it stays on Nx and the sync says why.",
+        "A bun build target moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or rewritten entries; otherwise it stays on Nx and the sync says why.",
         "When a lint moves, the sync says that putnami lint --impacted lints the projects a change touches, not their dependents."
       ]
     },
@@ -189,15 +189,5 @@
         "An Nx command takes the job's CPU budget as NX_PARALLEL, unless the environment sets it or nx.json sets parallel."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/stacks/doc/adr/0008-a-delegated-stack-keeps-its-tool-cache.md",
-    "integrations/nx/doc/adr/0001-the-adoption-mode-is-a-workspace-option.md",
-    "integrations/nx/doc/adr/0002-a-delegated-workspace-imports-the-projects-a-list-names.md",
-    "typescript/extension/doc/adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md",
-    "integrations/nx/doc/adr/0004-an-nx-js-tsc-build-moves-when-the-tsc-build-reproduces-its-emit.md",
-    "tooling/stacks/doc/adr/0017-an-import-never-changes-the-tool-that-checks-the-code.md",
-    "integrations/nx/doc/adr/0005-a-named-target-runs-as-the-task-the-workspace-maps-it-to.md",
-    "tooling/stacks/doc/adr/0019-a-delegated-verb-runs-as-one-tool-command.md"
   ]
 }

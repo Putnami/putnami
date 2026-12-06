@@ -5,6 +5,5 @@
   "statement": "a published protocol version changes only by addition; removing, renaming, retyping, requiring or narrowing opens a new version",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
-  "adr": "protocols/evidence/doc/adr/0005-version-1-changes-only-by-addition.md",
   "reviewOnly": true
 }

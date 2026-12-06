@@ -172,10 +172,6 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md",
-    "tooling/stacks/doc/adr/0003-a-stack-extension-may-provide-its-toolchain.md",
-    "tooling/stacks/doc/adr/0005-profile-variants-for-a-stack-with-several-builds.md",
-    "tooling/stacks/doc/adr/0009-a-profile-adapts-to-each-component.md",
-    "ruby/extension/doc/adr/0001-an-application-image-copies-onto-the-official-ruby-image.md"
+    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md"
   ]
 }

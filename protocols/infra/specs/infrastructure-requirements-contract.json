@@ -118,9 +118,6 @@
     }
   ],
   "decisions": [
-    "protocols/infra/doc/adr/0001-committed-requirements-are-a-formatter-fixed-point.md",
-    "protocols/infra/doc/adr/0002-human-intent-survives-every-generation.md",
-    "protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md",
-    "protocols/infra/doc/adr/0004-a-secret-is-named-by-its-config-key.md"
+    "protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md"
   ]
 }

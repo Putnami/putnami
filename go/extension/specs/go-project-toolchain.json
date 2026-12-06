@@ -145,7 +145,7 @@
     {
       "id": "committed-route-inventory-drift",
       "text": [
-        "Describe is the one writer of an app's committed schema/http-routes.json, the committed form of the .gen inventory without its digest (protocols/http-routes ADR 0003), and fails on its drift: when the inventory a build writes or a cache hit restores differs from the committed bytes, the build fails with generated-output-drift and the worktree holds the regenerated file.",
+        "Describe is the one writer of an app's committed schema/http-routes.json, the committed form of the .gen inventory without its digest, and fails on its drift: when the inventory a build writes or a cache hit restores differs from the committed bytes, the build fails with generated-output-drift and the worktree holds the regenerated file.",
         "A successful describe that commits no inventory removes a copy an earlier run left; a failed one leaves it as it was."
       ]
     },
@@ -497,19 +497,6 @@
     }
   ],
   "decisions": [
-    "go/extension/doc/adr/0001-the-extension-owns-go-project-identity.md",
-    "go/extension/doc/adr/0002-generated-contracts-have-one-committer.md",
-    "go/extension/doc/adr/0003-the-compile-matrix-is-declared-never-observed.md",
-    "go/extension/doc/adr/0004-archive-bytes-exclude-staging-metadata.md",
-    "go/extension/doc/adr/0005-describe-owns-the-migration-bundle-inside-gen.md",
-    "go/extension/doc/adr/0008-coverage-scope-decides-whose-tests-count.md",
-    "go/extension/doc/adr/0009-coverage-names-the-packages-a-module-owns.md",
-    "go/extension/doc/adr/0013-the-race-detector-runs-on-the-packages-a-change-touches.md",
-    "protocols/extension/doc/adr/0015-a-step-reads-the-changed-files-from-contract-16.md",
-    "tooling/extension-sdk/doc/adr/0003-every-packager-ships-agent-content-through-one-step.md",
-    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md",
-    "protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md",
-    "go/extension/doc/adr/0016-a-go-job-reads-the-tree-from-its-context.md",
-    "go/extension/doc/adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md"
+    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md"
   ]
 }

@@ -76,7 +76,6 @@
   ],
   "decisions": [
     "tooling/github-collaboration/doc/adr/0001-github-collaboration-provider.md",
-    "protocols/collaboration/doc/adr/0001-collaboration-provider-contracts.md",
-    "tooling/contributor/doc/adr/0008-build-pushes-its-intent-before-its-code.md"
+    "protocols/collaboration/doc/adr/0001-collaboration-provider-contracts.md"
   ]
 }

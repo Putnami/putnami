@@ -1,61 +1,36 @@
-# ADR 0011 — Streamed octets carry their own media type
-
-- **Status**: accepted
-- **Scope**: Go API, OpenAPI, HTTP and client; TypeScript application and client
-
-## Context
-
-A blob upload streams an archive to storage, and the download replays its
-stored media type. A fixed media type and a mandatory in-memory buffer cannot
-express that. Removing the bound from `Binary`
-([ADR 0007](0007-a-raw-octet-payload-is-declared-and-bounded.md)) would turn a
-bounded allocation into an unbounded one.
+# ADR 0011 — Streamed octets carry their own media type and a declared bound
 
 ## Decision
 
-**Declaration.** `BinaryStream(maxBytes)` declares one raw, unframed HTTP body
-on a unary REST operation. Its OpenAPI media entry is `*/*` with
-`schema: {type: string, format: binary}`, `x-putnami-streamed: true` and a
-strictly positive `x-putnami-max-bytes`. The neutral IR carries
-`streamed: true` and `maxBytes`. It is never an SSE, Connect or WebSocket
-message stream.
+`BinaryStream(maxBytes)` declares one raw, unframed HTTP body on a unary REST
+operation, never an SSE, Connect or WebSocket message stream. The contract
+publishes it as the media entry `*/*` with `schema: {type: string, format:
+binary}`, `x-putnami-streamed: true` and a strictly positive
+`x-putnami-max-bytes`, beside the buffered form of
+[ADR 0007](0007-a-raw-octet-payload-is-declared-and-bounded.md).
 
-**Media type.** The sender supplies a valid concrete Content-Type. Empty,
-malformed and wildcard labels are refused before reading; parameters are kept
-unchanged. Every label, JSON included, describes opaque octets: the body never
-enters a document codec. The wildcard describes label selection, not content
-negotiation.
+The sender supplies a valid concrete `Content-Type`; an empty, malformed or
+wildcard label is refused before reading, and parameters are kept unchanged.
+Every label, JSON included, describes opaque octets: the body never enters a
+document codec. The provider applies the declared bound to that route alone
+and answers the declared 413 when `Content-Length` or the incremental read
+exceeds it.
 
-**Go and TypeScript surfaces.** Go handlers read an `io.Reader`
-(`api.BinaryStreamBody`) and answer with `BinaryStreamResponse`. Generated Go
-inputs carry `ContentType` and `Body io.Reader`; outputs carry status, content
-type and `Body io.ReadCloser`, which the consumer closes. TypeScript returns a
-`ReadableStream<Uint8Array>` and accepts the binary-source union for requests.
-Both keep incremental consumption, cancellation and byte identity.
+An upload reader is single-use: no retry, redirect or credential remint sends
+it twice, and authentication happens before sending. A response cache on a
+streamed operation is refused.
 
-**No replay.** An upload reader is single-use: no retry, redirect or
-credential-remint replay consumes it twice. Authentication happens before
-sending. Response readers keep their request deadlines until EOF, error or
-close. Error envelopes stay bounded and typed. A response cache on a streamed
-operation is refused.
+## Why
 
-**Bound.** The provider applies the declared bound to that route only and
-answers the declared 413 when `Content-Length` or incremental consumption
-exceeds it; the server-wide JSON limit is unchanged. A handler that needs the
-refusal to carry 413 consumes the request before sending response headers;
-after headers, an overflow terminates the response body. The provider also
-declares the media-type refusal.
+A blob upload streams an archive whose media type and size the caller decides,
+and its download replays the stored media type. A fixed media type and an
+in-memory buffer cannot express that, and removing the bound from the buffered
+form would make a bounded allocation unbounded. A reader cannot be rewound, so
+a replay would send a different body. A reader that predates the extension
+refuses it instead of guessing a buffer policy.
 
-**Go request scope.** Request transactions finalize before response headers,
-so a failed commit still answers 500. Scoped resources stay alive through the
-streamed copy, and a source must not depend on an uncommitted transaction
-after its handler returns. Response sources are closed serially after
-copying; a source that needs prompt cancellation while blocked in `Read`
-watches the request context.
+## What would reopen it
 
-## Consequences
-
-- No bounded call becomes unbounded. Older strict readers reject the new
-  extension instead of guessing a buffer policy.
-- The OpenAPI generated-client test calls a real provider and proves the
-  provider sees the upload prefix before the consumer supplies its suffix.
+A resumable or chunked upload protocol that lets a sender continue a body, or
+a framing standard for raw octets on a message transport. Either changes the
+published extension that generated clients already read.

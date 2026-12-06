@@ -112,10 +112,5 @@
         "A member whose serve step reports its completed startup (a workload claim) reloads its open pages at that claim, not when its port listens."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md",
-    "protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md",
-    "tooling/dev/doc/adr/0006-a-page-open-on-a-watched-member-reloads-after-a-restart.md"
   ]
 }

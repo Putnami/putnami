@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "a-local-compile-targets-the-host",
-  "statement": "build --compile compiles for the host, keyed on hostPlatform, into .putnami/out/<project path>/~build/compile/; --compile-target names another target, all the four-target matrix; package compiles the image's",
-  "settled": "2026-12-02",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

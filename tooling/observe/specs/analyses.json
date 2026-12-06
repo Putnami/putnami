@@ -106,7 +106,6 @@
     }
   ],
   "decisions": [
-    "protocols/evidence/doc/adr/0001-one-self-reported-change-evidence-document.md",
-    "protocols/evidence/doc/adr/0004-test-cases-are-an-optional-member-of-version-1.md"
+    "protocols/evidence/doc/adr/0001-one-self-reported-change-evidence-document.md"
   ]
 }

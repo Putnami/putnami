@@ -148,12 +148,5 @@
         "Evidence is read as fatal UTF-8, an object that repeats a member is refused, and every path resolves against the Git top level."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/contributor/doc/adr/0002-build-and-versioned-workflow-record.md",
-    "tooling/contributor/doc/adr/0005-the-contributor-executable-serves-the-change-noun.md",
-    "tooling/contributor/doc/adr/0006-the-contributor-executable-serves-change-finalize.md",
-    "tooling/contributor/doc/adr/0013-a-merge-queue-can-stand-for-the-hosted-gate.md",
-    "tooling/contributor/doc/adr/0019-the-hosted-gate-writes-its-delivery-record.md"
   ]
 }

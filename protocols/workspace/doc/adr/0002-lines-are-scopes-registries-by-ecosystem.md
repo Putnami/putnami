@@ -1,65 +1,34 @@
-# ADR 0002: Lines are scopes, registries are keyed by ecosystem, versions come from git
-
-- **Status**: accepted, amended by
-  [ADR 0005](0005-the-docker-registry-flag-overrides-the-oci-registry.md)
-- **Scope**: `go.putnami.dev/protocol/workspace` (`protocols/workspace`): the
-  `putnami.workspace.json`, scope, and project documents
-
-## Context
-
-Putnami releases and versions TypeScript, Go, Python, and tooling separately,
-and derives versions from git. Extensions own their ecosystems and must work
-with the outside world without Putnami Cloud, so each ecosystem's registry
-configuration lives in one place.
+# ADR 0002 — Versions come from git, version lines are scopes, and registries are keyed by ecosystem
 
 ## Decision
 
-1. **A version line is a scope that declares a `line` block.** The block carries
-   the pattern of the line's git tags, with `{version}` as the only placeholder.
-   An empty block means `<scope path>/v{version}`. A workspace without any
-   `line` block is one line with the pattern `v{version}`. A project's line is
-   its nearest ancestor scope with a `line` block; a line nested under another
-   line is a validation error. `line` is not inherited by merge.
-2. **No document carries a `version` field.** The CLI derives a commit's
-   version from git: the tag's version on a tagged commit, otherwise the line's
-   next version computed from conventional commits, with the ordered suffix.
-3. **`registries` is a workspace section keyed by ecosystem.** Each entry's
-   schema is owned by the ecosystem profile the extension declares; the
-   workspace schema validates only the outer map. A project may override an
-   entry in its own document. The section is the single source of every
-   registry endpoint; the CLI and extensions generate native files, `.npmrc`
-   among them, from it.
-4. **The workspace document has no `distribution` section.** Release-set
-   provider, namespace, channels, mirrors, and environments live in
-   `putnami.ci.json`. Who may pull a published artifact is the
-   `distribution.visibility` block of a project or scope `putnami.json` (the
-   project wins, then the deepest scope), so making one package public is a
-   change to that package.
-5. **One selection vocabulary** everywhere a document selects projects:
-   `tag:<tag>`, `group:<group>`, `scope:<path>`, or a project id.
+No Putnami document carries a version. The CLI derives a commit's version from
+git: the tag's version on a tagged commit, otherwise the line's next version
+from conventional commits. A version line is a scope whose `putnami.json`
+declares a `line` block with the pattern of the line's tags, `{version}` its
+only placeholder; an empty block means `<scope path>/v{version}`, and a
+workspace without a line is one line tagged `v{version}`. A project belongs to
+its nearest ancestor scope that declares a line; lines do not nest and are not
+inherited.
 
-Scope with a line, and workspace registries:
+`registries` in `putnami.workspace.json` is keyed by ecosystem id. Each entry's
+schema belongs to the ecosystem profile an extension declares, the workspace
+schema validates only the outer map, and a project may override an entry. The
+workspace document has no `distribution` section: release-set configuration
+lives in `putnami.ci.json`, and who may pull a published artifact is the
+`distribution.visibility` of a project or scope.
 
-```jsonc
-// typescript/putnami.json
-{ "line": { "tag": "ts/v{version}" } }
+## Why
 
-// putnami.workspace.json
-{
-  "registries": {
-    "npm": { "publish": "https://npm.putnami.dev", "scopes": { "@putnami": "https://npm.putnami.dev" } },
-    "go":  { "origin": "https://go.putnami.dev", "proxy": ["https://proxy.golang.org", "direct"] },
-    "oci": { "publish": "oci.putnami.dev/putnami" }
-  }
-}
-```
+TypeScript, Go, Python and tooling release separately, and a version committed
+beside the code drifts from the tags that published it. The tags a line has
+pushed and the documents every workspace commits are persisted data the CLI
+reads back, so their scheme cannot change without migrating repositories and
+their tag history. Extensions own their ecosystems, so each registry's
+configuration lives in one place they all read, and a workspace publishes to
+any registry without Putnami Cloud.
 
-## Consequences
+## What would reopen it
 
-- `putnami version tag --scope <line>` computes the line's next version,
-  regenerates its changelog, creates the release commit, then the annotated tag
-  from the line's pattern. There is no `version set` or `version bump`.
-- `putnami scopes list` reports each scope's line and tag pattern.
-- Extensions read registry endpoints from `registries.<ecosystem>`;
-  `publish.dockerRegistry` and `publish.goRegistryUrl` are not workspace fields.
-- A root tag `v<version>` is refused in a workspace that declares lines.
+An ecosystem whose published versions cannot be derived from git tags, or a
+workspace that must release from a source other than git.

@@ -210,6 +210,19 @@
           }
         },
         {
+          "id": "a-spec-never-mints-a-feature",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-spec-of-an-undeclared-feature-is-refused"
+            ]
+          }
+        },
+        {
           "id": "external-spec-reference",
           "stage": "coded",
           "evidenceKinds": [

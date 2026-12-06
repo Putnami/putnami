@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "putnami-generate-is-the-generate-runner",
-  "statement": "@putnami/application ships the putnami-generate bin and declares its protocol (package.json putnami.generateRunnerProtocol, 1); the CLI runs the preBuild hooks through it only at a protocol it reads",
-  "settled": "2026-11-29",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

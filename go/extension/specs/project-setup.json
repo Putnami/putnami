@@ -63,8 +63,5 @@
         "A go.work project-setup creates in a workspace whose lock pins a Go release newer than the go directive it states also states that release as its toolchain directive, so go.work declares the release the lock pins and the next putnami install keeps the pin."
       ]
     }
-  ],
-  "decisions": [
-    "go/extension/doc/adr/0012-the-extension-owns-the-go-steps-of-create-and-deps.md"
   ]
 }

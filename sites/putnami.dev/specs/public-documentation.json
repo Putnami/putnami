@@ -108,11 +108,10 @@
         "An environment whose configuration sets `app.indexable` to false sends `X-Robots-Tag: noindex, nofollow` on every response the site answers, its pages, static files, redirects and not-found page included, and serves a `/robots.txt` that disallows every path;",
         "`app.indexable` is true by default, so prod serves its pages and its `/robots.txt` as before, and the `staging` configuration sets it to false and keeps audience measurement off."
       ]
+    },
+    {
+      "id": "an-overlay-version-is-keyed-by-its-sources",
+      "text": "A runtime content overlay version is keyed by the content of the baked docs tree and the baked mounts, and kept under one scope per baked docs root, so no server serves a version built from another baked tree and a rebuilt tree never reuses its earlier version. A server's activation leaves another live root's versions alone and collects the scope of a root that no longer exists."
     }
-  ],
-  "decisions": [
-    "sites/putnami.dev/doc/adr/0001-the-support-catalog-is-rendered-never-restated.md",
-    "sites/putnami.dev/doc/adr/0002-the-system-model-is-a-navigation-axis.md",
-    "sites/putnami.dev/doc/adr/0003-labs-holds-what-is-not-stable.md"
   ]
 }

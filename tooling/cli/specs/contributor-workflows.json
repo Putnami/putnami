@@ -157,13 +157,6 @@
     }
   ],
   "decisions": [
-    "tooling/contributor/doc/adr/0001-one-contributor-extension.md",
-    "tooling/contributor/doc/adr/0002-build-and-versioned-workflow-record.md",
-    "tooling/contributor/doc/adr/0005-the-contributor-executable-serves-the-change-noun.md",
-    "tooling/contributor/doc/adr/0006-the-contributor-executable-serves-change-finalize.md",
-    "tooling/contributor/doc/adr/0008-build-pushes-its-intent-before-its-code.md",
-    "tooling/contributor/doc/adr/0010-an-epic-session-runs-issues-in-waves.md",
-    "tooling/contributor/doc/adr/0011-the-epic-session-publishes-a-cloud-child.md",
     "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
   ]
 }

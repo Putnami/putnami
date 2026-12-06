@@ -155,10 +155,5 @@
       "id": "bun-only-generate-declares-infra",
       "text": "putnami-generate merges the infra fragments the hooks wrote under .gen/infra into the committed infra/requirements.json in the bytes putnami build writes, and removes the file when no fragment declares a resource, so a project generated with Bun alone declares its database."
     }
-  ],
-  "decisions": [
-    "typescript/framework/application/doc/adr/0001-build-and-runtime-are-disjoint-phases.md",
-    "typescript/framework/application/doc/adr/0006-a-scanned-api-finds-its-packaged-loader-by-composition-slot.md",
-    "protocols/features/doc/adr/0004-an-unavailable-binding-is-no-source-claim.md"
   ]
 }

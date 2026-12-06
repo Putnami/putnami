@@ -10,6 +10,7 @@
     "typescript/relational-persistence#schedule-lock",
     "typescript/relational-persistence#secret-free-telemetry",
     "typescript/relational-persistence#single-committer",
+    "typescript/relational-persistence#the-sql-client-is-putnami-owned",
     "typescript/relational-persistence#timeout-rollback",
     "typescript/shared-datasource-pooling#acquire-time-search-path",
     "typescript/shared-datasource-pooling#connection-lifetime",

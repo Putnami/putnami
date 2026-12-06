@@ -37,9 +37,5 @@
       "id": "reversibility",
       "text": "Rollback runs only a persisted, hash-verified down body and refuses a missing or tampered reversal rather than guessing destructive SQL."
     }
-  ],
-  "decisions": [
-    "go/framework/migration/doc/adr/0001-deterministic-per-migration-atomicity.md",
-    "go/framework/database/doc/adr/0002-read-only-migration-observation.md"
   ]
 }

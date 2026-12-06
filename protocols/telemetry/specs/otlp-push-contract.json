@@ -13,7 +13,7 @@
     "A trace shows the database queries, outbound HTTP requests, storage operations and event publishes a request makes, with the same spans from the Go and TypeScript runtimes, and no argument value, query string or credential"
   ],
   "nonGoals": [
-    "A /metrics scrape endpoint, gRPC OTLP, statsd or a Prometheus push gateway: OTLP/JSON over HTTP is the one transport, as ADR 0001 records",
+    "A /metrics scrape endpoint, gRPC OTLP, statsd or a Prometheus push gateway: OTLP/JSON over HTTP is the one transport",
     "An OpenTelemetry exporter SDK dependency: the envelope is written against the wire format",
     "Whether the CLI sends usage telemetry, and its notice and opt-out, which the CLI owns"
   ],
@@ -248,9 +248,5 @@
         "CheckSubResourceSpan accepts every valid span of the four span fixtures and refuses every invalid one with the rule it breaks, so a runtime test can check the spans it exports."
       ]
     }
-  ],
-  "decisions": [
-    "protocols/telemetry/doc/adr/0001-otlp-json-is-the-only-transport.md",
-    "protocols/telemetry/doc/adr/0002-a-directive-sets-the-trace-settings.md"
   ]
 }

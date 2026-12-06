@@ -1606,6 +1606,18 @@
             "kind": "acceptance",
             "checks": ["a-prior-knowledge-http2-request-is-served-beside-http1-and-websocket-on-one-port"]
           }
+        },
+        {
+          "id": "request-scoped-providers-carry-per-request-data",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-request-scoped-provider-is-built-once-per-request-where-injected",
+              "a-preset-gives-each-route-a-fresh-builder"
+            ]
+          }
         }
       ]
     },

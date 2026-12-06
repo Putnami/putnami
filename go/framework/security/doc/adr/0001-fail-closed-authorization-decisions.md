@@ -1,51 +1,35 @@
-# ADR 0001 — Separate identity resolution from fail-closed authorization decisions
-
-- **Status**: accepted
-- **Scope**: `go.putnami.dev/security` (`go/framework/security`)
-
-## Context
-
-Credential parsing and access policy answer different questions. Resolution
-fails on an absent, invalid, expired, or foreign token, or an introspection
-timeout. Authorization fails on roles, scopes, client identity, or a guard.
-Conflating them blurs 401 and 403 and can turn missing configuration into
-public access. Diagnostics and caches can also retain bearer tokens or private
-keys.
+# ADR 0001 — Identity resolution grants nothing, and authorization fails closed
 
 ## Decision
 
 Resolvers validate credentials and populate `ctx.User`; they never grant
-access. JWT/JWKS validation enforces the configured algorithm, expiration,
-issuer, and audience. Opaque token introspection is opt-in, bounded by a
-deadline and a body size, caches only active results, and keys the cache by a
-digest, never the raw token.
+access. JWT and JWKS validation enforces the configured algorithm, expiration,
+issuer and audience. Opaque token introspection is opt-in, bounded by a
+deadline and a body size, caches only active results, and keys its cache by a
+digest, never by the raw token.
 
-Authorization runs after resolution. No identity returns 401. An identity that
-fails any declared role, scope, client, or guard condition (all or any)
-returns 403. Excluded paths are explicit prefixes. A plugin with no resolver
-rejects every non-excluded path unless `AllowUnauthenticated` is set, even
-when earlier middleware populated a user.
+Authorization runs after resolution. A request with no identity gets 401; an
+identity that fails any declared role, scope, client or guard condition gets
+403. Excluded paths are explicit prefixes. A plugin with no resolver rejects
+every non-excluded path unless `AllowUnauthenticated` is set, even when an
+earlier middleware populated a user.
 
-Decision telemetry uses bounded reason codes and public subject identifiers.
-Public JWKS, signing evidence, metrics, and string renderings exclude private
-JWK parameters. Secret verification uses versioned formats and constant-time
-comparison.
+Decision telemetry carries bounded reason codes and public subject
+identifiers. Public JWKS, signing evidence, metrics and string renderings
+exclude private JWK parameters, and secret verification uses versioned formats
+and constant-time comparison.
 
-## Rejected alternatives
+## Why
 
-- **Authorize inside each parser.** Combining API keys, JWT, and introspection
-  becomes order-dependent.
-- **Unconfigured plugin as a no-op.** A missing issuer publishes protected
-  routes.
-- **403 for every failure.** Clients and monitoring lose the authentication
-  boundary.
-- **Raw tokens as cache keys or log fields.** Caches and logs become
-  credential stores.
+Parsing a credential and deciding access answer different questions.
+Conflating them blurs 401 and 403 for clients and monitoring, makes combined
+API key, JWT and introspection checks order-dependent, and lets a missing
+issuer publish protected routes. A raw token used as a cache key or a log
+field turns caches and logs into credential stores.
 
-## Consequences
+## What would reopen it
 
-- Resolvers must precede authorization in the middleware chain.
-- `AllowUnauthenticated` and excluded paths are security-reviewed exceptions.
-- Applications own contextual policy and test guards against route data.
-- Key persistence comes through the `KeyringStore` seam from a separate module,
-  so this package stays database-free.
+A credential kind whose validation cannot be separated from the access it
+grants, such as a capability token, or a need to serve an unconfigured plugin
+openly, which would stay an explicit, reviewed option like
+`AllowUnauthenticated`.

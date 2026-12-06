@@ -204,6 +204,13 @@
         "the first rewrite whose path a route serves wins and the query stays.",
         "Route matching, middleware and the handler then see the rewritten URL while the client's request keeps its own, a path no route serves is ignored, and a rewrite merged from another plugin runs in the root plugin."
       ]
+    },
+    {
+      "id": "request-scoped-providers-carry-per-request-data",
+      "text": [
+        "A provider declared with scope 'scoped' whose factory reads the request is built once per request, only in a request whose endpoint injects it, directly or through a provider that depends on it, and the handler reads it on ctx.deps through .inject().",
+        "A preset, a function that returns a configured endpoint() builder, gives each route a fresh builder with the preset's options and the route's own tokens."
+      ]
     }
   ]
 }

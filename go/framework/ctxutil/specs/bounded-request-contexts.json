@@ -25,8 +25,5 @@
       "id": "positive-timeout",
       "text": "A positive timeout returns context.WithTimeout derived from the supplied context and preserves its values."
     }
-  ],
-  "decisions": [
-    "go/framework/ctxutil/doc/adr/0001-detached-work-must-be-rebounded.md"
   ]
 }

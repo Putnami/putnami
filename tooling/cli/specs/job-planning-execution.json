@@ -504,9 +504,6 @@
     "tooling/cli/doc/adr/0002-cli-vnext-contracts.md",
     "tooling/cli/doc/adr/0073-the-core-declares-no-development-verb.md",
     "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
-    "protocols/extension/doc/adr/0011-a-publish-task-declares-the-channels-it-serves.md",
-    "protocols/extension/doc/adr/0014-a-declared-output-may-be-read-by-dependents.md",
-    "protocols/extension/doc/adr/0015-a-step-reads-the-changed-files-from-contract-16.md",
     "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
   ]
 }

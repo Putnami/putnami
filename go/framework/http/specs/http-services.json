@@ -185,15 +185,24 @@
         "The compression middleware gzips a body above its threshold only for a request whose Accept-Encoding accepts gzip, as RFC 9110 reads it: no header or an empty one accepts no coding, a coding the request weights q=0 is refused, x-gzip names gzip, and identity wins when the request weights it higher.",
         "Any other request gets the plain body. Both answers add Accept-Encoding to Vary and keep the fields already named."
       ]
+    },
+    {
+      "id": "typed-injected-handlers",
+      "text": [
+        "http.Inject1 to Inject4 declare the dependency tokens http.Inject declares for the same handler, pass each singleton to the handler in parameter order, and resolve a scoped dependency per request.",
+        "They call the handler without reflection: a call whose dependencies are all singletons allocates nothing."
+      ]
+    },
+    {
+      "id": "describe-builds-no-injected-dependency",
+      "text": [
+        "Describe, on the lazy container it starts, builds no injected dependency: an http.Inject handler resolves no singleton, and plugin field wiring leaves nil a field whose provider runs a constructor.",
+        "Start-up, as Application.Validate runs it, keeps the container eager: it builds an injected dependency and fails on one it cannot build."
+      ]
     }
   ],
   "decisions": [
     "go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md",
-    "go/framework/http/doc/adr/0001-request-scope-follows-the-response.md",
-    "go/framework/http/doc/adr/0002-framework-owned-bounds.md",
-    "go/framework/http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md",
-    "go/framework/http/doc/adr/0004-an-idle-connection-outlives-the-proxy-idle-timeout.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
     "go/framework/http/doc/adr/0006-a-server-is-secure-by-default.md"
   ]
 }

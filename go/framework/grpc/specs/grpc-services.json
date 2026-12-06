@@ -86,8 +86,6 @@
     }
   ],
   "decisions": [
-    "go/framework/grpc/doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md",
-    "go/framework/grpc/doc/adr/0002-bounded-by-default-mounted-explicitly.md",
-    "go/framework/grpc/doc/adr/0003-the-service-inventory-lists-registrations.md"
+    "go/framework/grpc/doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md"
   ]
 }

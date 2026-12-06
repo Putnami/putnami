@@ -66,11 +66,5 @@
       "id": "connection-lifetime",
       "text": "Each connection of a physical pool retires after maxLifetime seconds, once no operation runs on it, and takes no new operation past that time; when maxLifetime is 0, each connection draws a lifetime between 45 and 90 minutes, so a long-running workload recycles its connections and the prepared statements they hold; a negative maxLifetime turns the lifetime off, so a connection never retires and giving it back reads no clock for its lifetime."
     }
-  ],
-  "decisions": [
-    "typescript/framework/database/doc/adr/0003-shared-physical-pool-per-database.md",
-    "typescript/framework/database/doc/adr/0005-bun-sql-is-the-driver.md",
-    "typescript/framework/database/doc/adr/0006-the-pool-remembers-each-connections-search-path.md",
-    "typescript/framework/database/doc/adr/0007-datasource-operations-share-a-connection.md"
   ]
 }

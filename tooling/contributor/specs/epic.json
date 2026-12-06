@@ -51,9 +51,5 @@
         "The epic skill has the owner start the cloud session, and the epic session reviews and gates the pushed head in a local worktree before it publishes the proposal with change finalize."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/contributor/doc/adr/0010-an-epic-session-runs-issues-in-waves.md",
-    "tooling/contributor/doc/adr/0011-the-epic-session-publishes-a-cloud-child.md"
   ]
 }

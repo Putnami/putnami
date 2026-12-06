@@ -114,6 +114,18 @@
               "releasing-a-lease-unlocks-and-returns-the-connection"
             ]
           }
+        },
+        {
+          "id": "the-sql-client-is-putnami-owned",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-row-query-returns-camel-case-keys-and-plain-arrays",
+              "a-server-error-carries-its-sqlstate-in-code"
+            ]
+          }
         }
       ]
     },

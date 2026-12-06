@@ -30,8 +30,5 @@
       "id": "sensitive-values",
       "text": "A field tagged sensitive never includes its malformed raw env, default, YAML, map, or remote-source value in structured error attributes."
     }
-  ],
-  "decisions": [
-    "go/framework/config/doc/adr/0001-precedence-and-fail-loud-mapping.md"
   ]
 }

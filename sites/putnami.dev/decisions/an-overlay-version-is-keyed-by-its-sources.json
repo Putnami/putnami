@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "an-overlay-version-is-keyed-by-its-sources",
-  "statement": "a content overlay version is named by its bundle digest, baked docs tree and baked mounts, under one scope per baked docs root, so no server reuses a version built from another baked tree or collects another live root's versions",
-  "settled": "2026-12-01",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

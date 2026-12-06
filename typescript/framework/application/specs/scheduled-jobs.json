@@ -65,8 +65,5 @@
       "id": "stop-drain",
       "text": "stop() fires no further occurrence, aborts the signal each running job receives, and waits for those runs to end, at most 5 seconds, before it runs shutdown hooks and stops plugins; a run still going then is logged by name and no longer awaited."
     }
-  ],
-  "decisions": [
-    "typescript/framework/application/doc/adr/0011-a-scheduled-job-runs-once-through-a-lease-the-application-provides.md"
   ]
 }

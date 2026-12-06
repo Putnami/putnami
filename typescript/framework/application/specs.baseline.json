@@ -98,6 +98,7 @@
     "typescript/http-services#request-bounds",
     "typescript/http-services#request-log-and-trace",
     "typescript/http-services#request-rewrite",
+    "typescript/http-services#request-scoped-providers-carry-per-request-data",
     "typescript/http-services#request-timeout-cancels-work",
     "typescript/http-services#response-encoding",
     "typescript/http-services#route-fragments",

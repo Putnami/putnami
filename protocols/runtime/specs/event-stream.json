@@ -134,7 +134,6 @@
     }
   ],
   "decisions": [
-    "protocols/runtime/doc/adr/0001-one-stream-one-negotiated-version.md",
-    "protocols/runtime/doc/adr/0002-delete-the-producerless-stream-envelopes.md"
+    "protocols/runtime/doc/adr/0001-one-stream-one-negotiated-version.md"
   ]
 }

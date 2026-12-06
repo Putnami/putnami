@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "the-sdk-drives-a-headless-chromium",
-  "statement": "the extension SDK's chromium package is the one Go driver of a headless Chromium over the DevTools pipe: @putnami/contributor's screens and every Go test that drives a browser use it",
-  "settled": "2026-12-02",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}
