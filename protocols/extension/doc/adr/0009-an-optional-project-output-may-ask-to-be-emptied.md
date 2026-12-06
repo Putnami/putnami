@@ -3,15 +3,13 @@
 - **Status**: accepted
 - **Scope**: `go.putnami.dev/protocol/extension` (`protocols/extension`), the
   `emptied` member of a declared output, and the CLI's emptying and restore
-  paths ([CLI ADR 0068](../../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md))
+  paths
 
 ## Context
 
 Before a task executes, the engine empties each required directory output and
 each `optionalEmpty` directory under the command-output root, and a restore of
-an entry that records such an output empty empties it too
-([CLI ADR 0064](../../../../tooling/cli/doc/adr/0064-an-executing-task-starts-from-an-empty-owned-directory.md),
-[CLI ADR 0065](../../../../tooling/cli/doc/adr/0065-an-optional-command-output-directory-is-emptied-on-execution-and-on-an-empty-restore.md)).
+an entry that records such an output empty empties it too.
 An `optionalEmpty` directory under the project or workspace root is left as it
 stands, because it can hold a file no task writes, such as a committed
 configuration.
@@ -74,9 +72,7 @@ Only the task's author knows that no committed file lives in the directory.
 - **This is a breaking change.** Committing a file under `.gen/schema` or
   `.gen/clientgen` is no longer supported. The CLI never empties an emptied
   output that holds a Git-tracked file, so describe fails while a project
-  commits one there
-  ([CLI ADR 0068](../../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)
-  decision 6). To
+  commits one there. To
   migrate, run `git mv <project>/.gen/clientgen/config.json <project>/clientgen.json`
   and `mkdir -p <project>/schema && git mv <project>/.gen/schema/openapi.json <project>/schema/openapi.json`,
   then ignore `.gen` in `.gitignore` and drop any rule that re-includes a file

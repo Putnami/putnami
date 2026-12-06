@@ -66,7 +66,7 @@ type sourceBindingIndexEntry struct {
 // ReadSourceBindingSnapshot enumerates the repository once, using the same Git
 // tracked/untracked semantics as an individual project lookup. It reads the
 // index and the untracked files in-process when the repository's state is one
-// the reader supports (tooling/cli ADR 0112), and asks Git otherwise. Stage validation
+// the reader supports, and asks Git otherwise. Stage validation
 // remains project-local: a conflict in an unrelated project cannot poison every
 // binding merely because the enumeration is shared.
 func ReadSourceBindingSnapshot(repoRoot string) (*SourceBindingSnapshot, SourceBindingMetrics, error) {

@@ -280,7 +280,7 @@ func Install(ctx context.Context, wsRoot string, cfg *wsproto.Config, args []str
 			}
 		}
 		// Write the host hooks the opted-in extensions declare, and remove the
-		// ones that no longer apply (ADR 0081). Only an explicit install does:
+		// ones that no longer apply. Only an explicit install does:
 		// the bootstrap must not change a committed file either.
 		if !shared.IsImplicitInstall(ctx) {
 			for _, change := range agentctx.RegisterHostHooks(wsRoot, updatedCfg, os.Stderr) {

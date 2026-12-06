@@ -90,7 +90,7 @@ func ExtensionsInstallUser(ctx context.Context, userRoot string, args []string, 
 var userHomeDir = os.UserHomeDir
 
 // installUserScopeSkills writes the skills the freshly pinned extension names
-// for the user scope (CLI ADR 0085). A structured output keeps its one
+// for the user scope. A structured output keeps its one
 // document: the lines go nowhere, and a failure is still the command's.
 func installUserScopeSkills(userRoot, name, outputFormat string, out io.Writer) error {
 	home, err := userHomeDir()
@@ -244,7 +244,7 @@ func sortedLockNames(entries map[string]lockfile.LockEntry) []string {
 // refuseUserScopeDependents wraps a user-scope install so that it refuses an
 // extension whose manifest names a registry dependency. The user scope has no
 // workspace file to name its roots, so it cannot tell a root from a
-// dependency (ADR 0066). The wrapped install has already linked the refused
+// dependency. The wrapped install has already linked the refused
 // build, so the refusal links the build the user-scope lock pins again
 // (restoreUserScopePin). The lock keeps its pin.
 func refuseUserScopeDependents(install func(context.Context, string, string, *lockfile.LockEntry) (*artifactInstallOutcome, error),

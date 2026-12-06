@@ -270,7 +270,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	aliases, aliasWarnings := processAliases(cfg, providerMode, extensions)
 	parsed := parseArgs(args, aliases, extensionGroups)
 	// The authoritative engine of this command is this process: the worker of
-	// its build may run it instead, warm (CLI ADR 0116). Anything the machine
+	// its build may run it instead, warm. Anything the machine
 	// process does not serve runs here as before.
 	if !providerChild && !providerMode && servesThroughMachine(parsed, aliases, extensionGroups) {
 		if code, served := machineproc.Serve(ctx, args); served {

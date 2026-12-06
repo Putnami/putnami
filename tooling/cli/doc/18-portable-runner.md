@@ -120,8 +120,7 @@ identities, edges, contracts, deadlines, cacheability or declared resources
 refuses the run and records no session. The comparison leaves out the `open`
 and upload nodes a `publication-v1` provider adds, and reads an edge to an
 upload node as an edge to its publication job, so a submitter plans the same
-graph whichever path the provider selects
-([ADR 0057](adr/0057-publication-authority-stays-in-the-engine.md)). A
+graph whichever path the provider selects. A
 request without `invocation.publication` is refused earlier, on the first
 plan, when that plan holds a `publish` or `deploy` task, a task that declares
 registry or cloud effects, or a release-set publication its tagged versions
@@ -244,5 +243,5 @@ describes content independently of HEAD; it does not replace task cache keys
 or prove that a later clean commit may reuse a dirty run's entries. Pinned
 runtime, platform, branch, SHA and dirty-state cache rules continue to apply.
 
-See [the portable execution decision](adr/0032-portable-runner-foundation.md)
-and [the input admission decision](adr/0037-ignored-input-admission.md).
+See the portable execution decision
+and the input admission decision.

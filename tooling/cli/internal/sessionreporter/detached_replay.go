@@ -15,7 +15,7 @@ import (
 )
 
 // Detaches reports whether a run that may return before its reporting
-// delivered does (ADR 0115): it started a reporter, its session is
+// delivered does: it started a reporter, its session is
 // finalized, so a replay accepts it, and it need not deliver before it
 // exits. A hosted run hands its run credential to no later process, and a CI
 // machine may be reclaimed once the run exits: both drain. Setting CI keeps

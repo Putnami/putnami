@@ -418,7 +418,7 @@ type JobDefinition struct {
 	Resources map[string]int
 	// NativeRegistryCredential is the task's manifest member: the registry
 	// endpoint whose native credential the engine materializes before the job
-	// starts (CLI ADR 0101). Nil declares none.
+	// starts. Nil declares none.
 	NativeRegistryCredential *TaskRegistryCredential
 	Cache                    bool
 	Priority                 int

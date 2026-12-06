@@ -75,8 +75,7 @@ func extensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 	if err := scheduler.PrepareSourceBuiltRuntimes(ctx, ws, built); err != nil {
 		return fmt.Errorf("prepare extension runtimes: %w", err)
 	}
-	// The runtimes an --impacted hosted run compares with the diff's base
-	// (ADR 0104): best effort, since a runtime left out only keeps its
+	// The runtimes an --impacted hosted run compares with the diff's base: best effort, since a runtime left out only keeps its
 	// extension's consumers in that run.
 	for _, note := range prepareComparisonRuntimes(ctx, ws, discovered.Extensions) {
 		iox.Fprintln(os.Stderr, "  putnami extensions prepare: "+note)
@@ -106,7 +105,7 @@ func extensionsPrepare(ctx context.Context, wsRoot string, cfg *wsproto.Config, 
 // for the paths the diff changes (scheduler.PrepareReachedComparisonRuntimes).
 // It returns what it could not do.
 func prepareComparisonRuntimes(ctx context.Context, ws *workspace.Workspace, extensions []*extension.ExtensionDescription) []string {
-	// Only a source workspace's hosted run compares runtimes (ADR 0104).
+	// Only a source workspace's hosted run compares runtimes.
 	if !extension.SourceWorkspace(ws.Root) {
 		return nil
 	}

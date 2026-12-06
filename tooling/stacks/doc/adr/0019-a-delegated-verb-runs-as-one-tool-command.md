@@ -12,7 +12,7 @@
   (`@putnami/pants`) and `integrations/bazel` (`@putnami/bazel`)
 - **Amends**: [ADR 0008](0008-a-delegated-stack-keeps-its-tool-cache.md),
   which ran the tool once per component, and
-  [ADR 0097 of tooling/cli](../../../cli/doc/adr/0097-a-project-names-what-a-command-waits-for.md),
+  ADR 0097 of tooling/cli,
   which kept one tool process per delegated task
 
 ## Context
@@ -179,7 +179,7 @@ delegated task has its cache off.
   the platform, Windows' 32,767 characters first.
 - A warm delegated `putnami lint` on moon or Nx starts one tool process per
   verb, plus one per later wave of a verb whose projects depend on each other
-  through a `^command` entry ([ADR 0097 of tooling/cli](../../../cli/doc/adr/0097-a-project-names-what-a-command-waits-for.md)).
+  through a `^command` entry.
 - Within one command, a failing project stops the other targets at the
   tool's own rule, and a target the tool does not run fails as not run.
 - A run report or an output the tool changes its format of fails every

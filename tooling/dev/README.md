@@ -12,10 +12,8 @@ executable serves `putnami version get`, `putnami version notes`,
 
 The Go, TypeScript and Python extensions name `@putnami/dev` in their
 `extensionDependencies`, so installing any of them installs this extension
-too ([ADR 0066](../cli/doc/adr/0066-an-extension-installs-and-loads-its-extension-dependencies.md)).
-How a loaded vocabulary drives help, aliases, completion and default traits is
-[ADR 0067](../cli/doc/adr/0067-putnami-dev-declares-the-development-verbs.md);
-what this extension declares is [ADR 0001](doc/adr/0001-the-dev-extension-declares-the-development-verbs.md).
+too.
+What this extension declares is [ADR 0001](doc/adr/0001-the-dev-extension-declares-the-development-verbs.md).
 How it serves the version commands is
 [ADR 0002](doc/adr/0002-the-dev-extension-serves-version-get-and-tag.md) and
 [ADR 0004](doc/adr/0004-version-notes-writes-every-line-in-one-commit.md), and

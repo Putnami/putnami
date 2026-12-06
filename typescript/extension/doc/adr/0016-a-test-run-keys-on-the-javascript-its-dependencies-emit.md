@@ -4,7 +4,7 @@
 - **Scope**: `@putnami/typescript` (`typescript/extension`): the `build-emit`
   task (`internal/emit`) and the dependencies of `test-run` in the `test`
   pipeline
-- **Applies**: the artifact input of [CLI ADR 0043](../../../../tooling/cli/doc/adr/0043-a-cross-project-carrier-task-keys-only-on-what-it-reads.md),
+- **Applies**: the artifact input of CLI ADR 0043,
   as amended for artifact inputs
 
 ## Context

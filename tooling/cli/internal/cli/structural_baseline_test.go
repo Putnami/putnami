@@ -133,7 +133,7 @@ var structuralPins = []structuralPin{
 		want:  1,
 		why: "there is exactly one scheduler constructor (internal/jobs/scheduler/scheduler.go); a second is a " +
 			"fork. An earlier change unexported it: an unexported identifier is unreachable from " +
-			"every other package by the COMPILER, so ADR 0001 §3's 'no adapter constructs or " +
+			"every other package by the COMPILER, so 'no adapter constructs or " +
 			"configures scheduler.Scheduler' stopped being a convention. An EXPORTED spelling " +
 			"reappearing is caught by engine_boundary_test.go, which reads the declaration",
 	},
@@ -257,7 +257,7 @@ var structuralPins = []structuralPin{
 		token: "type SessionReducer struct {",
 		scope: productionFiles,
 		want:  1,
-		why: "ADR 0001 §2: one canonical result model, ONE reducer. A0 counted ~20 ad-hoc result " +
+		why: "One canonical result model, ONE reducer. A0 counted ~20 ad-hoc result " +
 			"shapes — every renderer (text, live, JSON, JSONL, cloud logging, MCP, session files, " +
 			"profiling, watch, telemetry) re-derived counts, diagnostics and cache attribution " +
 			"from raw scheduler events, and no two agreed on what 'cached' meant. An earlier change " +
@@ -293,7 +293,7 @@ var structuralPins = []structuralPin{
 			"new consumer is not forbidden, it is REVIEWED: raise the pin here and say which wire " +
 			"it feeds. What must not happen silently is a renderer going back to re-deriving " +
 			"counts from raw scheduler events, which is the ~20 ad-hoc result shapes A0 measured " +
-			"(ADR 0001 §2). " +
+			". " +
 			"An earlier change raised 4→5: internal/machine.Run (machine/run.go) folds the same " +
 			"canonical model into the v2 machine documents — every v2 wire (--output json and " +
 			"jsonl, MCP run_jobs, session files) derives from that one fold, so v2 added one " +
@@ -422,7 +422,7 @@ var structuralPins = []structuralPin{
 			"diagnostic event's Data is the decoded JSON object protocols/runtime owns, and the " +
 			"engine's own diagnostic has to take the exact shape a subprocess diagnostic has so " +
 			"every consumer reads it through the one existing path (the batch projection in " +
-			"scheduler_batch_exec.go builds the same object the same way). Another change (ADR 0037) " +
+			"scheduler_batch_exec.go builds the same object the same way). Another change " +
 			"raises 249→250 for cachekey.PortableInputs, and the line is the ONE payload this pin " +
 			"already names as untypable on one more hop of the path it already travels: the " +
 			"portable admission hands the command params map to keyFilePatterns, exactly as " +
@@ -442,7 +442,7 @@ var structuralPins = []structuralPin{
 			"of the CLI, which deletes scheduler.RunJobWithProcessEnv's two lines and compose's serveParams; its one new " +
 			"line is compose's memberRuntime.observeEvent, which reads a task:event record's Event, the payload " +
 			"protocols/cli types as an untyped map, and hands a readiness claim on as a typed runtimeproto.ReadyData. " +
-			"A later change lowers 256→255 (ADR 0079): compose and qualify move to @putnami/dev, which deletes " +
+			"A later change lowers 256→255: compose and qualify move to @putnami/dev, which deletes " +
 			"compose's memberRuntime.observeEvent line with internal/compose. " +
 			"A later change raises 255→256 for cli.addOutputGlobalParams (tooling/workload-qualification): the " +
 			"interactive launch writes the typed --verbose, --quiet and --color globals into the params map this pin " +
@@ -581,7 +581,7 @@ var structuralPins = []structuralPin{
 			"test builds. A further change raises 630\u2192631 for ONE line: the workspace document one visibility-mode " +
 			"test builds, stating the switch value whatever its JSON type; production adds none, " +
 			"because the resolver reads the Options bag core already carries. " +
-			"A later change (ADR 0044) raises 631→635 for four lines in ONE helper, " +
+			"A later change raises 631→635 for four lines in ONE helper, " +
 			"workspace/task_index_test.go projectOptions: the Options map it builds and the three " +
 			"layer literals inside it (filePatterns, the generate assets list's entries, and the " +
 			"assets layer). ProjectConfig.Options is untyped BY THE PROTOCOL — extension options " +
@@ -620,7 +620,7 @@ var structuralPins = []structuralPin{
 			"workload's runtime event, folds that event's data members beside its type, and writes the record " +
 			"through one helper that takes the map. The --no-watch fixture line moves with its test from " +
 			"engine/serve_withhold_test.go to engine/watch_test.go; production lowers by two, itemized above. " +
-			"A later change (ADR 0079) keeps 660: moving compose and qualify to @putnami/dev deletes SIX lines, " +
+			"A later change keeps 660: moving compose and qualify to @putnami/dev deletes SIX lines, " +
 			"four in compose/fakecli_test.go, one in compose/configdata_test.go and one in " +
 			"commands/composecmd/compose_test.go, and the e2e/devworkload parity package adds SIX. Three are the " +
 			"fixture workload's ready events, whose data is the untyped object protocols/runtime types, and three " +
@@ -707,7 +707,7 @@ var structuralPins = []structuralPin{
 			"A later change raises 912→915 = 258 production + 657 test for the serve step's process event and the two serve-env fixture lines itemized on the two scoped pins above. " +
 			"A later change raises 915→916 = 256 production + 660 test (cli/workload-qualification): the production " +
 			"lowering and the four fake-CLI test lines itemized on the two scoped pins above. " +
-			"A later change lowers 916→915 = 255 production + 660 test (ADR 0079): the production line and the " +
+			"A later change lowers 916→915 = 255 production + 660 test: the production line and the " +
 			"six test lines that leave with compose, and the six parity test lines that arrive, itemized on the " +
 			"two scoped pins above. " +
 			"A later change raises 915→916 = 256 production + 660 test for cli.addOutputGlobalParams, itemized on " +
@@ -801,11 +801,11 @@ var commandTables = []commandTableDeclaration{}
 // it — A1b collapsed five copies of the flag vocabulary (help, completion, zsh,
 // fish, and the deleted completion.flags list) onto that one declaration.
 var commandCatalog = commandTableDeclaration{
-	"internal/commandmeta/catalog_data.go", "var catalog = []Command{", "the single command catalog (ADR 0001)",
+	"internal/commandmeta/catalog_data.go", "var catalog = []Command{", "the single command catalog",
 }
 
 var commandCatalogGlobalFlags = commandTableDeclaration{
-	"internal/commandmeta/catalog_data.go", "var globalFlags = []GlobalFlag{", "the single global-flag table (ADR 0001)",
+	"internal/commandmeta/catalog_data.go", "var globalFlags = []GlobalFlag{", "the single global-flag table",
 }
 
 func TestStructuralBaseline_CommandTableCount(t *testing.T) {
@@ -816,7 +816,7 @@ func TestStructuralBaseline_CommandTableCount(t *testing.T) {
 	const wantTables = 0
 	if len(commandTables) != wantTables {
 		t.Fatalf("commandTables lists %d tables, pinned at %d — a hand-maintained command table "+
-			"came back. ADR 0001 §1: the catalog is the single command vocabulary and everything "+
+			"came back. The catalog is the single command vocabulary and everything "+
 			"else is derived from it.", len(commandTables), wantTables)
 	}
 

@@ -23,7 +23,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 )
 
-// Idle bounds (CLI ADR 0116 §2).
+// Idle bounds.
 const (
 	workerIdle     = time.Hour
 	supervisorIdle = 3 * time.Hour
@@ -318,7 +318,7 @@ func worktreeRoot(dir string) string {
 }
 
 // trustedExecutable reports whether path is a regular file that this user or
-// root owns and no other user may write (CLI ADR 0116 §11).
+// root owns and no other user may write.
 func trustedExecutable(path string) bool {
 	if !filepath.IsAbs(path) {
 		return false
@@ -649,7 +649,7 @@ func (s *supervisor) workerPIDs() map[int]bool {
 
 // evictBeyondBudget stops idle workers, least recently used first, while the
 // workers' held memory together, with one more worker's, is past the
-// machine process's budget (CLI ADR 0116 §10). A worker that is running is
+// machine process's budget. A worker that is running is
 // never stopped: the budget bounds what is held between runs.
 func (s *supervisor) evictBeyondBudget() {
 	budget := memoryBudget()

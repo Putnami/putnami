@@ -124,7 +124,7 @@ func EnsureNativeCredential(ctx context.Context, workspaceRoot, host string) Out
 	}
 
 	// The engine materialized this host before it started the job, and its
-	// answer still holds (CLI ADR 0101): start no CLI.
+	// answer still holds: start no CLI.
 	outcome, answered := engineAnswer(host, time.Now())
 	if !answered {
 		executable, advertised := resolveCloudCLIExecutable()

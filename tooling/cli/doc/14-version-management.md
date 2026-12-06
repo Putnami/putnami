@@ -163,8 +163,7 @@ no Cloud provider. Every endpoint comes from the workspace `registries` entry
 for that ecosystem. `--release` is the one selector that still uses a release
 set, and it takes the publishing `--namespace` explicitly. There is no
 `--branch`: a branch is not a distribution channel. See
-[How a channel resolves](03-commands.md#how-a-channel-resolves) and
-[ADR 0020](adr/0020-upgrade-resolves-channels-natively.md).
+[How a channel resolves](03-commands.md#how-a-channel-resolves).
 
 The `--cli` flag checks the put registry (`registries.put.registry`, else `PUTNAMI_REGISTRY_URL`, else `https://put.putnami.dev`) for the selected release, sends the user's credential for that host when one exists, downloads the platform-specific binary, verifies SHA-256 integrity, and installs it as `putnami-go-<version>`. A `401` or `403` names `putnami cloud login` instead of failing as a missing release; the next paragraphs describe a request that went out without a credential.
 
@@ -233,7 +232,7 @@ It streams the platform binary and advertises `X-Resolved-Version` plus a SHA-25
 
 The CLI and the extensions are ordinary members of the release set, in the `archive` and `put` ecosystems: `publish --channel <c>` carries them into the snapshot with every other member, and the release writes the put registry's channel projection in the same transaction that advances the channel. There is no separate recipe to run afterwards.
 
-When the credential provider negotiates `publication-v1`, the publish job receives no registry credential, so it must pack each archive into its outbox instead of uploading it. The engine sends a packed archive to the credential provider, which uploads it with [`put-write/v1`](../../../protocols/put/README.md); the member's digest is the SHA-256 of the manifest the registry stores. When a selected `archive` or `put` member has no upload from an engine upload node, because its job packed nothing or uploaded it some other way, the release moves no channel and the run fails ([ADR 0057](adr/0057-publication-authority-stays-in-the-engine.md), [ADR 0076](adr/0076-publication-uploads-leave-the-engine.md)). `cloud-publish-archives` does not pack its archives yet, so under `publication-v1` a run that selects them fails.
+When the credential provider negotiates `publication-v1`, the publish job receives no registry credential, so it must pack each archive into its outbox instead of uploading it. The engine sends a packed archive to the credential provider, which uploads it with [`put-write/v1`](../../../protocols/put/README.md); the member's digest is the SHA-256 of the manifest the registry stores. When a selected `archive` or `put` member has no upload from an engine upload node, because its job packed nothing or uploaded it some other way, the release moves no channel and the run fails ([ADR 0076](adr/0076-publication-uploads-leave-the-engine.md)). `cloud-publish-archives` does not pack its archives yet, so under `publication-v1` a run that selects them fails.
 
 A publishing run checks every channel a selected project declares in its `publish` list. If no planned publish step serves a declared channel (for example `@putnami/cloud` is not installed or failed to load, so nothing uploads the CLI's `archives`), `publish` fails and names the project and its unserved channels, instead of silently shipping nothing — the gap that once stranded merged CLI fixes off the `publish → upgrade` path. A planned job serves a declared channel when its task lists the channel in [`declares.publishChannels`](../../../protocols/extension/doc/02-commands-and-tasks.md#publish-channels) and the job is the project's own or depends on one of its jobs. The command's traits decide nothing, so a publish job whose task lists no channel, such as a configuration upload, serves none. The core knows no channel name: `--<channel>=false` (or `--no-<channel>`) opts a declared channel out, and a project that enables `options.publish.archives` without declaring the channel is not checked.
 
@@ -310,8 +309,7 @@ local run and a hosted run of one commit state the same ancestry.
 installed from, then `latest`. It takes a channel, not an exact version, and
 the workspace it creates records exact versions in its lock and no channel, so
 the next `putnami upgrade` of that workspace follows `latest` again. See
-[`workspace`](03-commands.md#workspace) and
-[ADR 0056](adr/0056-init-resolves-on-one-channel.md).
+[`workspace`](03-commands.md#workspace).
 
 After a candidate is published, the release owner dispatches the external
 release execution plane, the `release-smoke` workflow of Putnami/release-smoke,
@@ -335,7 +333,7 @@ response, and graceful shutdown. After the stop, no process whose command line
 names the smoke workdir, or whose working directory is below it, may still run
 (a host Bun serves `./src/serve.ts`, so only its directory names the tree). The
 directory is read from `/proc` on Linux and with `lsof` on macOS. On Windows the
-Job Object of ADR 0052 is the guarantee, and the command-line check is a sanity
+CLI's Job Object is the guarantee, and the command-line check is a sanity
 check. An answer on the freed port does not fail the leg, because an unrelated
 listener can take the port. Any failing leg prints bounded diagnostics;
 an automated run sets `SMOKE_DIAGNOSTICS_DIR` to retain the artifact bundle.

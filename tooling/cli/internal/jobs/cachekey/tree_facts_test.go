@@ -445,7 +445,7 @@ func TestABuildOutputDirectoryDoesNotMoveTheGoLintKey(t *testing.T) {
 	}
 }
 
-// A task that reads a release baseline, as validate-api does (ADR 0062), keeps
+// A task that reads a release baseline, as validate-api does, keeps
 // its key when it starts declaring releaseBaselineFiles, and moves it only when
 // it declares candidateFiles, which adds the candidate cut of its directory.
 func TestAReleaseBaselineTaskMovesItsKeyOnlyByDeclaringTheCandidateCut(t *testing.T) {

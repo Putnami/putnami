@@ -414,7 +414,7 @@ func engineEnv(wsRoot, home, tmp string, hosted bool) []string {
 		"PUTNAMI_ARTIFACT_DIR="+artifactDir(home),
 		"PUTNAMI_NO_AUTO_INSTALL=1",
 		"PUTNAMI_NO_RELAUNCH=1",
-		// No run reaches the machine process (CLI ADR 0116) nor sends usage
+		// No run reaches the machine process nor sends usage
 		// telemetry, as clitest.Main sets for the test binary itself.
 		machineproc.Env+"=off",
 		clitest.TelemetryEndpointEnv+"="+clitest.RefusingEndpoint,

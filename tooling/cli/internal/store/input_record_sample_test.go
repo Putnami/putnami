@@ -26,8 +26,7 @@ func plantInputDigest(t *testing.T, record *fileindex.Record, project string, pa
 }
 
 // A write of the run named by the physical path of a file the record
-// witnessed through a link reaches the stats the run checked it with
-// (ADR 0113 §1): a project directory that is a link, then a link inside the
+// witnessed through a link reaches the stats the run checked it with: a project directory that is a link, then a link inside the
 // project to a directory another project writes.
 func TestAWriteByThePhysicalPathMovesADigestReadThroughALink(t *testing.T) {
 	cases := []struct {

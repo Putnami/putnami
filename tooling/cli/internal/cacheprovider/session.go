@@ -414,7 +414,7 @@ func (s *Session) Initialize(ctx context.Context, p *cache.InitializeParams) (*c
 	// A provider that cannot write says so up front, so core sends it no write.
 	bootstrap.Capabilities = appendCapability(bootstrap.Capabilities, cache.CapabilityReadOnly)
 	// A provider that names the scope of its marker answers lets a run at a
-	// commit whose marker it settled start no provider (tooling/cli ADR 0138).
+	// commit whose marker it settled start no provider.
 	bootstrap.Capabilities = appendCapability(bootstrap.Capabilities, cache.CapabilityMarkerScope)
 
 	resp, err := s.do(ctx, cache.OpInitialize, &bootstrap)

@@ -21,7 +21,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/sessionstream"
 )
 
-// A session on packages (ADR 0135). Once a plan.json acknowledgement offers
+// A session on packages. Once a plan.json acknowledgement offers
 // packages (observePackages) and plan.json closed, the worker stops framing:
 // a collector cuts events.jsonl into task packages as a subscriber reads it,
 // and whenever one of maxPackagesInFlight slots is free, every package sealed
@@ -174,7 +174,7 @@ type collector struct {
 	done bool
 	// rebuild, when set, rebuilds what a task:end that names a cache entry
 	// stands for (sessionrefs.Resolve): the records the entry holds, each
-	// without its LF, and the task:end without its reference (ADR 0137).
+	// without its LF, and the task:end without its reference.
 	rebuild func(line []byte) ([][]byte, []byte, error)
 	// err is the error that stopped the collector: a reference this CLI
 	// cannot rebuild as its producer would have. No package past it seals.
@@ -959,7 +959,7 @@ func (w *packageWorker) cut() *packageLine {
 	w.pendingBytes -= bundle
 	put := protocolcli.NewSessionReportingPut(w.r.state.SessionID, packagesOf(items))
 	// The deadline follows the decoded bundle, the size the reporter's own
-	// request deadline follows, so the reporter answers first (ADR 0135 §2).
+	// request deadline follows, so the reporter answers first.
 	return &packageLine{op: protocolcli.SessionReportingOpPut, address: put.Address, items: items, size: bundle}
 }
 

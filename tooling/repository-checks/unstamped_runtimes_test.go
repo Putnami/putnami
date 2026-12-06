@@ -11,7 +11,7 @@ import (
 // its version from the manifest it is installed under, and links neither a
 // version (`version-var`) nor the commit (`buildvcs`), so its bytes move only
 // when its code does and a release that leaves it unchanged keeps the cache
-// keys of its tasks (CLI ADR 0139).
+// keys of its tasks.
 func TestExtensionRuntimesLinkNoVersion(t *testing.T) {
 	t.Parallel()
 	root := repositoryRoot(t)

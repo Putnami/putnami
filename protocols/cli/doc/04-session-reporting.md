@@ -46,7 +46,7 @@ than 65536 bytes is `protocolVersion: 3`, and only such a chunk is: it carries
 at most 4194304 bytes on a line of at most 6291456 bytes, and every other rule
 holds. The engine sends one only to a session reporter whose environment it
 gave `PUTNAMI_SESSION_REPORTING_FRAMING=3` and whose latest acknowledgement
-named a `chunkBytes` cap at least that large (ADR 0131 of the CLI). Integers are
+named a `chunkBytes` cap at least that large. Integers are
 nonnegative JavaScript-safe integers. No arbitrary paths, URLs, credentials or
 destination metadata enter the protocol.
 
@@ -76,7 +76,7 @@ never treats a different offset/sequence as progress.
 
 A session reporter started with `PUTNAMI_SESSION_REPORTING_FRAMING=4` may
 also add `packages: true` to an ACK, saying that its receiver takes
-packages (ADR 0135 of the CLI). The engine may then send version 4 lines:
+packages. The engine may then send version 4 lines:
 `put`, a batch of packages, each `{kind, address, data}` addressed by the
 SHA-256 of its bytes, the put addressed by the SHA-256 of its packages'
 addresses; and a final `manifest` listing every package's address. The
@@ -86,7 +86,7 @@ order, several puts being in flight at once.
 A task package's header names the raw offset in `events.jsonl` of each of its
 records. Its optional `rebuilt` member lists, in increasing order, the indexes
 of the records `events.jsonl` does not hold: those the engine rebuilt from the
-cache entry a reused task's `task:end` names (ADR 0137 of the CLI). Each
+cache entry a reused task's `task:end` names. Each
 carries the raw offset of that `task:end`, which follows them, so offsets
 never decrease, and two are equal only after a rebuilt record. A receiver
 places the rebuilt records before the `task:end` at their offset. An engine
@@ -128,8 +128,7 @@ isolation; hosted launchers must establish these independently.
 ### The trimmed event stream
 
 The session reporter's `events.jsonl` frames carry a trimmed view of the
-session's `events.jsonl`, not its raw bytes
-([ADR 0083](../../../tooling/cli/doc/adr/0083-the-session-reporter-uploads-a-trimmed-view-of-the-event-stream.md)).
+session's `events.jsonl`, not its raw bytes.
 Their `offset` and `sequence` are view offsets and view ordinals: they count
 the bytes the view sent, and the final marker's offset is the length of the
 view, not of the file. The log reporter's frames carry the raw stream, at raw

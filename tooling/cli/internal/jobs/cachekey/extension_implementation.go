@@ -36,7 +36,7 @@ const installedTreeDigestSchema = "putnami-installed-extension-tree-v1"
 
 // installedRecordSchema tags the artifact-store record of an installed tree:
 // the tree digest without the runtime's executables, and the SHA-256 of each
-// of them (CLI ADR 0139). A record of another derivation is never read as this
+// of them. A record of another derivation is never read as this
 // one.
 const installedRecordSchema = "putnami-installed-extension-v2"
 
@@ -110,9 +110,8 @@ func extensionImplementationDigest(
 // extension is installed: the installed tree without the runtime's
 // executables, and the SHA-256 of the executable the task runs, its
 // runtimeEntry or the main executable, with the main executable too when a
-// lifecycle hook of the extension runs it (CLI ADR 0139). When the runtime
-// declares compiledInputs, its tasks run their own executable and no other
-// (CLI ADR 0133), so another entry's executable stays out of the key; without
+// lifecycle hook of the extension runs it. When the runtime
+// declares compiledInputs, its tasks run their own executable and no other, so another entry's executable stays out of the key; without
 // that declaration every executable stays in. Every other file of the tree,
 // which the task can read from {extensionRoot}, stays in, its version
 // metadata aside.
@@ -155,7 +154,7 @@ func installedEntryDigestOf(tree *installedDigests, ext *extension.ExtensionDesc
 	paths := make([]string, 0, len(names))
 	if len(ext.Runtime.CompiledInputs) == 0 {
 		// Only a runtime that declares compiledInputs states that its tasks
-		// run their own executable and no other (CLI ADR 0133): any other
+		// run their own executable and no other: any other
 		// task can run another entry's executable by path, so it keys on
 		// every executable.
 		names = nil

@@ -362,7 +362,7 @@ Contract `28` (`ContextActivationContract`) is additive for a step activation
 that declares `projectTypes` or `anyOf`. From 28 on, the planner plans such a
 step only where the project's type is listed, or one of the alternatives
 holds, and keeps each
-answer under the witnesses of the files it read (CLI ADR 0132). A reader below
+answer under the witnesses of the files it read. A reader below
 28 refuses the members, so the floor binds a manifest wherever it loads from.
 Only a manifest with such a gate is stamped 28.
 Contract `29` (`RuntimeEntriesContract`) is additive for runtime `entries`,
@@ -397,7 +397,7 @@ that declares `fold` and for a task output port that declares
 folds into the consumer's cache key the digest of the producer output its step
 binds, instead of the producer's key, less the subpaths the producer's port
 excludes, and a `^step` binding of such a port binds that step in every direct
-dependency that runs it (CLI ADR 0043). A reader below 32 would fold the
+dependency that runs it. A reader below 32 would fold the
 producer's key and plan no edge for the binding, so the floor binds a manifest
 wherever it loads from. Only a manifest with such a port is stamped 32. A
 `^step` binding of a port that folds no artifact stays inert, as contracts

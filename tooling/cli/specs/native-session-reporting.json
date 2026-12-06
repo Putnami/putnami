@@ -118,13 +118,5 @@
         "Machine output, portable runs, runs they nest and cache verification keep every record; retained sessions pin their results."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0033-native-session-reporting.md",
-    "tooling/cli/doc/adr/0083-the-session-reporter-uploads-a-trimmed-view-of-the-event-stream.md",
-    "tooling/cli/doc/adr/0115-a-local-run-hands-its-report-upload-to-a-detached-replay.md",
-    "tooling/cli/doc/adr/0131-a-session-reporter-sends-larger-frames-once-its-receiver-advertises-them.md",
-    "tooling/cli/doc/adr/0135-a-run-delivers-its-report-as-task-packages-sent-in-parallel.md",
-    "tooling/cli/doc/adr/0137-a-cached-task-is-recorded-by-its-cache-entry.md"
   ]
 }

@@ -1,7 +1,7 @@
 # ADR 0006 — Agent content is an extension contribution under an additive contract
 
 - **Status**: accepted, amended by decision D-013 (retired on 2026-11-26 once
-  done; [CLI ADR 0047](../../../../tooling/cli/doc/adr/0047-extension-owned-agent-content.md)
+  done; CLI ADR 0047
   remains its record): `putnami migrate agent-content` is deleted, so
   `supersedes` has one consumer, the refusal. Amended by
   [ADR 0004 of the collaboration contracts](../../../collaboration/doc/adr/0004-a-provider-is-declared-under-providers-and-speaks-its-own-wire.md):
@@ -43,7 +43,7 @@ decision 7 does not cover it.
 
 The built content is an agent-artifact tree (`putnami.agent-artifact.json`
 plus the files it declares), materialized under the CLI's existing ownership
-rules ([CLI ADR 0004](../../../../tooling/cli/doc/adr/0004-agent-artifact-ownership.md)).
+rules.
 The section has two forms:
 
 - **authored**: `path` and `source`, the extension-relative directory of the
@@ -73,8 +73,7 @@ identities:
 
 The CLI refuses a workspace that opts into the content while a superseded
 artifact is still declared or recorded, and `putnami migrate agent-content
-<name>` reads the list
-([CLI ADR 0048](../../../../tooling/cli/doc/adr/0048-migrating-agent-artifacts-to-extension-content.md)).
+<name>` reads the list.
 An extension without `supersedes` offers no migration, and the command says
 so.
 
@@ -115,7 +114,7 @@ contract. The archive is reproducible and platform independent. The Go and
 npm packagers stage content through the same step
 ([extension-sdk ADR 0003](../../../../tooling/extension-sdk/doc/adr/0003-every-packager-ships-agent-content-through-one-step.md)).
 The workspace opt-in and lifecycle are
-[CLI ADR 0047](../../../../tooling/cli/doc/adr/0047-extension-owned-agent-content.md).
+CLI ADR 0047.
 
 ## Rejected alternatives
 
@@ -158,5 +157,3 @@ files a person also edits.
 - The member names the collaboration contract the hooks call. The CLI writes
   the hooks only when the workspace binds it.
 
-[CLI ADR 0081](../../../../tooling/cli/doc/adr/0081-the-core-writes-declared-host-hooks.md)
-records how the CLI writes them.

@@ -14,7 +14,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
-// Workstation prerequisites (decisions D-W4 and D-W8). Unlike the
+// Workstation prerequisites. Unlike the
 // committed-artifact checks, these read the checkout and the host: the line
 // endings Git wrote, and on Windows the long-path settings and the Visual C++
 // runtime Biome needs. They run only in

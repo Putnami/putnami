@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// Journal is what changed in one worktree since a reader's sequence number
-// (CLI ADR 0116 §7). A path the journal names was written, created, removed
+// Journal is what changed in one worktree since a reader's sequence number. A path the journal names was written, created, removed
 // or renamed; a broken subtree may have changed in any way, and every path
 // below it is taken by stat. A path neither named nor below a broken subtree
 // has held since the sequence the reader gave, on a watch that never broke.

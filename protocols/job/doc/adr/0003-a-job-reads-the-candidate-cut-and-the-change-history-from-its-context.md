@@ -7,9 +7,9 @@
   (`gitcandidate`, `treefacts`)
 - **Amends**: [ADR 0002](0002-a-job-reads-the-tree-facts-its-key-holds.md)
   points 1 and 3, and point 4 for the candidate cut; keeps its points 2, 6 and 7, and `tooling/cli`
-  [ADR 0041](../../../../tooling/cli/doc/adr/0041-git-candidate-file-inputs.md),
-  [ADR 0059](../../../../tooling/cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md),
-  [ADR 0060](../../../../tooling/cli/doc/adr/0060-the-base-version-is-not-a-cache-key-input.md) and
+  ADR 0041,
+  ADR 0059,
+  ADR 0060 and
   [ADR 0071](../../../../tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md)
 
 ## Context

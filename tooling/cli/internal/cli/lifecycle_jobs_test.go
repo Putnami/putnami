@@ -107,7 +107,7 @@ func TestRunWorkspaceJob_VerboseAndFailureKeepDiagnostics(t *testing.T) {
 //
 // The Observer seam is deliberately absent: the lifecycle adapter passes nil,
 // which internal/engine's TestOnlyTheTerminalAdapterSuppliesAnObserver enforces
-// module-wide (ADR 0001 §4).
+// module-wide.
 
 // writeLifecycleFixture creates a workspace with two projects and one local
 // extension providing a workspace-activated "workspace-install" job. The job

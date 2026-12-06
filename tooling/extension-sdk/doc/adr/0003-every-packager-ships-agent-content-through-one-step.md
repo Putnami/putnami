@@ -77,4 +77,4 @@ content path, because `npm publish` applies it after the gate.
 - `TestManifestContractGateHasNoTwinDrift` keeps the two gates identical, and
   both call the one SDK step.
 - How the CLI reads installed npm content is
-  [CLI ADR 0047](../../../cli/doc/adr/0047-extension-owned-agent-content.md).
+  CLI ADR 0047.

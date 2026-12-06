@@ -62,7 +62,7 @@ orchestration report reached `main` in `1475337f`, on a 4-core Linux container
 (Intel Xeon @ 2.10 GHz, no cgroup quota). Its numbers are read from
 `run.orchestration` of the session's `session.json` (session
 `20261124-165832-efacce`, the run that
-[CLI ADR 0101](../../../../tooling/cli/doc/adr/0101-the-engine-materializes-a-native-registry-credential-once-per-origin.md)
+CLI ADR 0101
 cites): 1,747 job and 58 batch processes, 1,805 runtime starts. The run spent
 4,250,872 ms of CPU, 859,166 ms of it orchestration, over 1,293,843 ms of wall
 time.

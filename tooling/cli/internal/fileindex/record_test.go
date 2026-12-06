@@ -355,8 +355,7 @@ func TestForgetAllDropsEveryHeldStat(t *testing.T) {
 
 // TestADirectoryStatMovesWithItsListing checks, on each filesystem the
 // machine offers here (the test's temporary directory, and tmpfs at /dev/shm
-// where it exists), what the input record relies on (tooling/cli ADR 0113
-// §2): a directory's stat moves when an entry is created, removed, renamed in
+// where it exists), what the input record relies on: a directory's stat moves when an entry is created, removed, renamed in
 // or out, replaced by a rename or linked.
 func TestADirectoryStatMovesWithItsListing(t *testing.T) {
 	roots := []string{t.TempDir()}

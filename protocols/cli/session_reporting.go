@@ -176,7 +176,7 @@ type SessionReportingAck struct {
 	// SessionReportingFramingEnv sends it, and only true.
 	Packages bool `json:"packages,omitempty"`
 	// PackagesRebuilt says that the destination also accepts task packages
-	// whose header names rebuilt records (CLI ADR 0137): the engine may send
+	// whose header names rebuilt records: the engine may send
 	// a session recorded by reference as packages. Only a reporter whose
 	// engine named SessionReportingRebuiltPackagesVersion in
 	// SessionReportingFramingEnv sends it, only with Packages, and only true:

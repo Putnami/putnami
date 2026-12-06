@@ -96,7 +96,7 @@ func contractHasNoDurableHome(rel string, commitSchemas, deferToDescribe bool) b
 //
 // Mode stays out of the file: a build and a serve or run generate of one
 // project write the same .gen tree, and a manifest that differs by mode alone
-// makes each restore of one rewrite the tree the other left (CLI ADR 0121).
+// makes each restore of one rewrite the tree the other left.
 // Nothing reads the mode back from the file.
 type GenerateResult struct {
 	Hash    string            `json:"hash"`

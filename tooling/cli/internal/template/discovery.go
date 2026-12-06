@@ -16,7 +16,7 @@ var warnedLocks sync.Map
 
 // ForgetProcessMemos drops the notices this package printed: a machine
 // worker serves many runs, and each run warns as a run in its own process
-// does (CLI ADR 0116 §4).
+// does.
 func ForgetProcessMemos() {
 	warnedLocks.Clear()
 }

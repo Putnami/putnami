@@ -193,7 +193,7 @@ func busyWorker(t *testing.T) int {
 // TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee runs a command
 // at a pseudo-terminal through a worker: the run renders for a terminal, its
 // jobs read a controlling terminal of the person's size, and a resize during
-// the run reaches them (CLI ADR 0116 §4).
+// the run reaches them.
 func TestACommandAtATerminalRunsInAWorkerWithTheTerminalItsJobsSee(t *testing.T) {
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)

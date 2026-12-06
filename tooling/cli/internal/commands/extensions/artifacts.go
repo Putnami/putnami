@@ -1299,7 +1299,7 @@ type artifactActionEntry struct {
 	// that Version moves away from. That file is not edited, so the pin
 	// disagrees with the lock until someone updates it.
 	GlobalPin string `json:"globalPin,omitempty"`
-	// RequiredBy is the dependent a dependency resolved for (ADR 0066).
+	// RequiredBy is the dependent a dependency resolved for.
 	RequiredBy string `json:"requiredBy,omitempty"`
 	// Channel and ChannelVersion name the channel whose answer did not
 	// replace the pin, and the build it serves (holdPin). Version is then the

@@ -14,7 +14,7 @@ import (
 )
 
 // servesThroughMachine reports whether a parsed invocation may run in a
-// worker of the machine process (CLI ADR 0116 §4): a job command, read after
+// worker of the machine process: a job command, read after
 // its aliases resolved, that is not a hosted run, does not watch (--watch,
 // -w, or a serve workload, which watches by default), is no structured or
 // extension command, and is not publish, deploy or release, which a lost
@@ -151,7 +151,7 @@ func shortBuild(build string) string {
 }
 
 // heldSteps names what an answered run took from the held run besides its
-// load, plan and tasks (CLI ADR 0116 §6a), or "".
+// load, plan and tasks, or "".
 func heldSteps(m *machineproc.MemoryDecision) string {
 	var held []string
 	for _, step := range []struct {

@@ -228,5 +228,4 @@ under `typescript/cli-machine-output`.
 
 Durable decisions (both scope `protocols/cli` explicitly):
 
-- [ADR 0001 — CLI foundation boundaries: catalog, result, engine](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md)
 - [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)

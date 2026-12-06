@@ -170,7 +170,7 @@ func TestARestoreThatHoldsItsOutputKeepsTheDirectoryOfAKeptPath(t *testing.T) {
 // scheduler owns alone (commit, build time, capability inventory) is held: the scheduler writes this run's identity over
 // them after the restore anyway, so an entry reused across commits rewrites
 // nothing. Any other field of it is compared, and a stamp the scheduler does
-// not write again, nested in another output, is compared whole (ADR 0121).
+// not write again, nested in another output, is compared whole.
 func TestARestoreHoldsTheProjectStampThatDiffersInTheSchedulerFieldsAlone(t *testing.T) {
 	stamp := func(sha, buildTime, contentHash string) string {
 		return `{"name":"lib","sha":"` + sha + `","suffix":"20261127-` + sha + `","version":"0.0.0-20261127-` + sha +

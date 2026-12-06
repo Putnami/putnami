@@ -178,7 +178,7 @@ const remoteDeadline = 4 * time.Hour
 // side, so declared effects are not refused.
 //
 // Between the unsupported-shape refusal and the request projection sits the
-// input admission (ADR 0037): on the plan's declared inputs it binds every
+// input admission: on the plan's declared inputs it binds every
 // required git-ignored file into the request, reports the ignored files a
 // task with no declaration keys on without binding them, or refuses an
 // env-keyed task before anything is captured. The executing side re-derives

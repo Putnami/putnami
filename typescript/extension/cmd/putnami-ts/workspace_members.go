@@ -201,8 +201,7 @@ func templateMember(root, rel string) bool {
 }
 
 // adoptionModeOption is the member of an extension's workspace options in
-// which putnami init --from records how the workspace adopts the repository
-// (D-064).
+// which putnami init --from records how the workspace adopts the repository.
 const adoptionModeOption = "mode"
 
 // adoptedRepository reports whether the workspace at root adopts a repository

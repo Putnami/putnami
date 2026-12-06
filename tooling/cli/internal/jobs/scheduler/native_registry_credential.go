@@ -41,7 +41,7 @@ func HoldNativeCredentialsForTest(window time.Duration) (restore func()) {
 var materializeNativeCredential = registrycred.MaterializeNativeCredential
 
 // nativeCredentials holds the run's answer for each host whose native registry
-// credential a job declared (CLI ADR 0101). The engine calls the seam once per
+// credential a job declared. The engine calls the seam once per
 // host and per validity window, before the first job that needs it; the jobs
 // that need the host while a call runs wait for it and share its answer.
 type nativeCredentials struct {

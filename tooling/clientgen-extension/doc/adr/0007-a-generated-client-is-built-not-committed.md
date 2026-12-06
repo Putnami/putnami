@@ -70,7 +70,7 @@ change moves their keys.
 
 **6. The cache keeps today's reuse.** `client-generate` is cacheable. The
 client's identity folds its provider's contract digest
-([CLI ADR 0054](../../../cli/doc/adr/0054-the-contract-edge-fires-on-the-committed-contract.md),
+(CLI ADR 0054,
 as amended), so a provider change that leaves its contract alone reuses every
 client entry, and a contract change moves every client key.
 
@@ -87,8 +87,7 @@ nothing to update, and `clientgen-adopt` has no manifest pair to prove a move.
 ## Consequences
 
 - A fresh worktree has no client until a Putnami command plans it. The core
-  restores clients on the first-run pass and from a SessionStart hook
-  ([CLI ADR 0087](../../../cli/doc/adr/0087-a-fresh-worktree-restores-its-generated-clients.md)).
+  restores clients on the first-run pass and from a SessionStart hook.
 - A program the CLI builds before it plans any job cannot wait for
   `client-generate`. The `@putnami/cloud` runtime is one: the workspace probe
   needs it first. Its `prepare-runtime` emits the clients of its replaced

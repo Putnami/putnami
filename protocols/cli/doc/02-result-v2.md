@@ -39,7 +39,6 @@ them apart.
 Two version-1 dualities are also settled here. Both were left in place
 deliberately by the CLI foundation work, because collapsing them changes a
 shipped wire — see
-[ADR 0001](../../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md) and
 [ADR 0002](../../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md).
 
 ## Decision 1 — unified success is STRICT
@@ -404,7 +403,7 @@ addition is not invisible everywhere:
 
 #### A reused task's records by reference
 
-A session whose readers all resolve cache references (CLI ADR 0137) does not
+A session whose readers all resolve cache references does not
 copy the records a reused task replays from its cache entry: the task's
 `task:end` carries `cacheReference`, and the stream holds no `task:event` that
 the entry's events yield and no `test:case` of the task. The task's other

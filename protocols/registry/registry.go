@@ -82,7 +82,7 @@ const (
 // `--materialize --for-run` writes stays valid, at least. The cloud reuses a
 // stored token for that shape only when it stays valid that long and 30
 // seconds more, and mints a fresh one otherwise. The engine materializes a host once for this
-// window, from the start of the call, and tells its jobs so (CLI ADR 0101): the
+// window, from the start of the call, and tells its jobs so: the
 // seam itself states no expiry.
 const NativeCredentialValidity = 4 * time.Minute
 

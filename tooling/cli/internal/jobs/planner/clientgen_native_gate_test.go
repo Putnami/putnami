@@ -35,7 +35,7 @@ import (
 //  3. NO NESTED SESSION. The guard reads committed inputs and spawns no
 //     Putnami. The pre-session artifact baseline it used to earn through a
 //     workspace-scoped, uncacheable declaration is gone with the render it
-//     served (ADR 0034); the workspace-scoped read stays, because the guard
+//     served; the workspace-scoped read stays, because the guard
 //     still answers about the whole workspace. Its key is `git:**`, the
 //     candidate cut the guard reads and nothing else (clientgen ADR 0006).
 //
@@ -46,7 +46,7 @@ import (
 // They prove the planner rule, cli/job-planning-execution, and not the
 // clientgen requirement: this project is neither a dependency nor a direct
 // dependent of tooling/clientgen-extension, so the spec gate never reads its
-// evidence for that project (ADR 0026). The extension proves its declaration
+// evidence for that project. The extension proves its declaration
 // half in manifest_contract_test.go.
 
 const clientgenExtensionName = "@putnami/clientgen"

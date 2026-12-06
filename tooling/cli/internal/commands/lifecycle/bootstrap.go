@@ -37,8 +37,7 @@ var bootstrappedWorkspaces sync.Map // wsRoot -> struct{}
 // ForgetProcessMemos drops the workspaces this process bootstrapped and
 // materialized the lock-pinned artifacts of. A CLI process serves one run; a
 // machine worker serves many, and each of its runs evaluates the first-use
-// bootstrap and the pinned artifacts as a run in its own process does (CLI
-// ADR 0116 §4).
+// bootstrap and the pinned artifacts as a run in its own process does.
 func ForgetProcessMemos() {
 	bootstrappedWorkspaces.Clear()
 	ensuredWorkspaces.Clear()
@@ -189,7 +188,7 @@ func EnsureWorkspaceBootstrap(ctx context.Context, wsRoot string, cfg *wsproto.C
 	return nil
 }
 
-// restoreGeneratedClients is the first-run pass's client restore (ADR 0087).
+// restoreGeneratedClients is the first-run pass's client restore.
 // A generated client is built, not committed, so the worktree the install
 // just prepared holds none. It runs client-generate once, after the implicit
 // install, as an ordinary cached engine run.

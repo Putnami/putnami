@@ -5,7 +5,7 @@
 - **Scope**: `go.putnami.dev/protocol/workspace` (`protocols/workspace`): the
   toolchain-resolve answer; the install provisioning of `@putnami/cli`
 - **Amends**: [ADR 0003](0003-extensions-answer-toolchain-pins.md), decision 2;
-  [CLI ADR 0077](../../../../tooling/cli/doc/adr/0077-the-core-provisions-the-toolchains-extensions-pin.md),
+  CLI ADR 0077,
   decision 4
 
 ## Context

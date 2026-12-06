@@ -152,7 +152,7 @@ extension without its instructions. See [validation](04-validation.md).
 
 Installing an extension never activates its content. A workspace opts in with
 an `extension:<name>` entry in `agentArtifacts`; see the CLI's
-[agent-workflow lifecycle](../../../tooling/cli/doc/adr/0047-extension-owned-agent-content.md).
+agent-workflow lifecycle.
 
 ### Skills without a workspace
 

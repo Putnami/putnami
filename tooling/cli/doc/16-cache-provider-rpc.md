@@ -278,8 +278,7 @@ as an upload error.
 ## Marker scope
 
 A run at a commit whose marker the provider already settled has nothing to
-publish, but core cannot know that without starting the provider
-([ADR 0138](adr/0138-a-run-marker-the-provider-settled-is-not-published-again-under-its-scope.md)).
+publish, but core cannot know that without starting the provider.
 
 **Negotiation.** Core lists `marker-scope` (`CapabilityMarkerScope`) in
 `InitializeParams.Capabilities` of every session. A provider that can say

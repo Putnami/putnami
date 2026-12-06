@@ -14,9 +14,9 @@
   navigations
 - **Amends**: [ADR 0003](0003-the-dev-executable-serves-compose-and-qualify.md)
   §1, whose `compose` command group is removed;
-  [ADR 0080](../../../cli/doc/adr/0080-compose-requests-each-member-as-a-serve-run.md)
+  ADR 0080
   of `@putnami/cli`, whose members started one after another (§5);
-  [ADR 0067](../../../cli/doc/adr/0067-putnami-dev-declares-the-development-verbs.md)
+  ADR 0067
   §1 of `@putnami/cli` and the verbs reference
   (`protocols/extension/doc/06-verbs.md`), where a vocabulary runs nothing: a
   verb may now name the command that runs it (§9); the non-goal "Inferring
@@ -269,7 +269,7 @@ becomes `serve.*`.
 
 The records, the member listeners and the front proxy live in the serve
 process. The machine process of
-[ADR 0116](../../../cli/doc/adr/0116-one-machine-process-keeps-every-worktree-warm.md)
+ADR 0116
 of `@putnami/cli` accelerates and never decides: it is off in CI, in hosted
 runs and in nested runs, stops on its own, and a run never fails because of
 it. A proxy there would still need its twin in serve for each of those cases.

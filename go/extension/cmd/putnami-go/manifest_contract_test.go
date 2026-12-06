@@ -353,7 +353,7 @@ type ownerRow struct {
 	drift string
 	// emptied asks the engine to empty an optional directory output before its
 	// task executes and on a restore of an entry that records it empty
-	// (protocols/extension ADR 0009, CLI ADR 0068). Only the describe tree a
+	// (protocols/extension ADR 0009). Only the describe tree a
 	// later key leaves out carries it: .gen/schema holds no byte describe's key
 	// does not fix, so the clientgen keys fold that key instead of hashing the
 	// bytes describe writes during the run.
@@ -411,7 +411,7 @@ func (r ownerRow) String() string {
 //     produces feature evidence. Describe declares the file, not the
 //     directory, because other frameworks' evidence files may share the
 //     directory. A hit then restores the evidence of the binding its store
-//     key binds (cache.sourceBound, CLI ADR 0069).
+//     key binds (cache.sourceBound).
 //   - The committed `schema/http-routes.json` has ONE writer too, build-describe:
 //     only an app's describe binary produces a route inventory, and
 //     build-generate never commits one. Describe is therefore its first writer
@@ -610,7 +610,7 @@ var cededGenOwner = map[string][]cededClaim{
 	// describe job folds into schema/config.json before it finishes.
 	".gen/config-deps.json": nil,
 	// The workload's deployment declaration, written by a package step that
-	// runs after generate. It is optionalEmpty and emptied (CLI ADR 0107): a
+	// runs after generate. It is optionalEmpty and emptied: a
 	// library and an aggregate with an error finding write none, and the
 	// engine removes an earlier declaration before the task executes and on a
 	// hit of their absent record, so the skip caches without leaving one.
@@ -1730,7 +1730,7 @@ func TestOnlyTheGolangciFixTaskMutatesSources(t *testing.T) {
 //     build-generate cedes (cededGenOwner): the manifest, absent for a library
 //     and a workload that declares nothing (infraagg.Job reports SKIP), and
 //     the runtime defaults sidecar, absent for a workload that authors
-//     infra/runtime.json. Both are optionalEmpty and emptied (CLI ADR 0107),
+//     infra/runtime.json. Both are optionalEmpty and emptied,
 //     so a skip is cached as the files' absence and a hit removes files an
 //     earlier run left; a failed write fails the task and caches nothing.
 //     The paths are the SDK's, so a hit restores

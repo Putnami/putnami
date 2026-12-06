@@ -3,7 +3,7 @@
 - **Status**: accepted. Decision 3 is amended in place twice: the executing
   engine refuses an extension command by its declared workload or
   `rewritesSources`, and since `compose` and `qualify` moved to
-  `@putnami/dev` ([CLI ADR 0079](../../../../tooling/cli/doc/adr/0079-compose-and-qualify-move-to-putnami-dev.md))
+  `@putnami/dev`
   the protocol refuses no command by name
 - **Scope**: `go.putnami.dev/protocol/runner` execution request and the
   bound-request channel

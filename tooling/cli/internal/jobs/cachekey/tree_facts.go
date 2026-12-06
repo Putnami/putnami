@@ -72,8 +72,7 @@ type TreeFacts struct {
 	excluded     map[string]bool
 	// rulesMoved records that a write of the run named a .gitignore, a path
 	// under .git, or a directory above an output: Git's answer about the
-	// outputs then no longer holds for any but .putnami, as tooling/cli
-	// ADR 0106 settles for it.
+	// outputs then no longer holds for any but .putnami.
 	rulesMoved bool
 	// ancestors maps every strict ancestor of an output but .putnami, as
 	// written and with links followed, to those outputs, built again when
@@ -181,7 +180,7 @@ func RunTreeFacts(cache *store.CacheManager, root string) *TreeFacts {
 		// read (protocols/job ADR 0003).
 		cache.SetCandidateSource(facts.CandidateSource())
 		// A write under an excluded .putnami keeps the digests of Git
-		// candidates (tooling/cli ADR 0106).
+		// candidates.
 		cache.SetCandidateExclusion(facts.ExcludesFromCandidates)
 		return facts
 	}).(*TreeFacts)
@@ -303,8 +302,7 @@ func (t *TreeFacts) currentCutFor(directories []string) *cutRead {
 // changed the cut at or below one of directories: it lies at, below or above
 // one of them. A write under an output directory Git excludes as a whole,
 // below which the current read lists nothing, changes nothing (excludedWrite);
-// Git is asked only when such writes alone reach the directories (tooling/cli
-// ADR 0109). Outside every repository, the read stays the answer until a
+// Git is asked only when such writes alone reach the directories. Outside every repository, the read stays the answer until a
 // write reaches the workspace root as a whole: the root, its .gitignore, its
 // .git or a path under it (protocols/job ADR 0003 point 1). The caller holds
 // cutMu.
@@ -543,8 +541,7 @@ func parentOf(segments []string) string {
 }
 
 // atTopLevel reports whether the workspace root is the top of its work tree,
-// where its own repository lies. A `git:**` digest covers the repository
-// (tooling/cli ADR 0041) and the cut covers the workspace: the two agree only
+// where its own repository lies. A `git:**` digest covers the repository and the cut covers the workspace: the two agree only
 // there. A .git that is no repository, such as an empty directory, leaves Git
 // the repository above the root, and the key keeps the Git listing.
 // GIT_INDEX_FILE, which Git sets for a pre-commit hook, needs no check: every
@@ -559,7 +556,7 @@ func (t *TreeFacts) atTopLevel() bool {
 
 // excludable reports whether excludedWrite may answer for a write without
 // asking Git more than the run did before: Git's answer is known, or the write
-// lands under .putnami, the directory tooling/cli ADR 0106 asks about, and the
+// lands under .putnami, the directory the cache asks about, and the
 // one question asks about every output directory at once. The caller holds
 // cutMu.
 func (t *TreeFacts) excludable(write pendingWrite) bool {
@@ -592,7 +589,7 @@ func (t *TreeFacts) excludedWrite(write pendingWrite) bool {
 
 // excludedOutputs asks Git once, in one call, which output directories its
 // rules exclude as a whole. A run whose plan declares no output asks about
-// .putnami alone, as tooling/cli ADR 0106 did.
+// .putnami alone.
 func (t *TreeFacts) excludedOutputs() map[string]bool {
 	t.excludedOnce.Do(func() {
 		putnami := filepath.Join(t.root, ".putnami")
@@ -629,7 +626,7 @@ func (t *TreeFacts) excludedOutputs() map[string]bool {
 		t.rulesMu.Unlock()
 		ignored, err := ignoresDirectories(t.root, rels)
 		if err != nil && len(rels) > 1 {
-			// The one question tooling/cli ADR 0106 asks still holds.
+			// The one question about .putnami still holds.
 			ignored, err = ignoresDirectories(t.root, []string{".putnami"})
 		}
 		t.excluded = map[string]bool{}
@@ -697,8 +694,7 @@ func (r *cutRead) lists(root, output string) bool {
 // while a write there leaves the cut as it is (InvalidateCut): Git's rules
 // exclude the directory as a whole and the cut lists nothing below it. Such a
 // write adds no Git candidate, removes none and changes the bytes of none, so
-// it moves no digest of Git candidates (store.CandidateExclusion, tooling/cli
-// ADR 0106). The cache asks it only for a write that reaches such a digest; a
+// it moves no digest of Git candidates (store.CandidateExclusion). The cache asks it only for a write that reaches such a digest; a
 // run that has not read the cut yet reads it then, and Git is asked about
 // .putnami once per run, as for InvalidateCut. A read a write of the run made
 // stale is read again first, so the answer holds the candidates after that
@@ -942,7 +938,7 @@ func (t *TreeFacts) ReleaseBaseline(dir, pattern string) (putnamigit.ReleaseBase
 }
 
 // releaseReader is the run's one reader of release baselines, which asks git
-// once for the repository's state, HEAD and tags (tooling/cli ADR 0110).
+// once for the repository's state, HEAD and tags.
 func (t *TreeFacts) releaseReader() *putnamigit.ReleaseBaselineReader {
 	t.releaseOnce.Do(func() { t.releases = putnamigit.NewReleaseBaselineReader(t.root) })
 	return t.releases
@@ -1230,7 +1226,7 @@ func (t *TreeFacts) TrackedUnder(directory string) ([]string, error) {
 // treeFactIdentity resolves the tree-fact runtime inputs job declares into
 // their `name=value` cache-key pairs, sorted by name. A listing is keyed by
 // the digest of its paths, the repository by its state. A Git failure is the
-// key's error, so the task runs uncached (ADR 0062 point 2).
+// key's error, so the task runs uncached.
 // facts is the run's read, or nil for the one RunTreeFacts gives cache.
 func treeFactIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob, cache *store.CacheManager, facts *TreeFacts) ([]string, error) {
 	var identity []string

@@ -1,6 +1,6 @@
 // Package userskills writes the skills an extension pinned in the user scope
 // names for repositories without a workspace (agentContent.userScope) under
-// the user's home, and removes them (CLI ADR 0085). The ownership rules are
+// the user's home, and removes them. The ownership rules are
 // internal/agentartifacts'.
 package userskills
 
@@ -28,8 +28,7 @@ var userScopeSkillHosts = []string{".claude/skills/", ".agents/skills/"}
 var ErrCollide = errors.New("user-scope skills not written: files under the home directory would be overwritten")
 
 // InstallUserScopeSkills writes, under home, the skills the extension that the
-// user scope at userRoot pins names in agentContent.userScope, and only them
-// (CLI ADR 0085). The content is read through the user-scope pin and verified
+// user scope at userRoot pins names in agentContent.userScope, and only them. The content is read through the user-scope pin and verified
 // like a workspace's; the files are planned and applied by
 // internal/agentartifacts, rooted at home, with the ownership record in the
 // user scope. One collision writes nothing. A pin whose skills are already in

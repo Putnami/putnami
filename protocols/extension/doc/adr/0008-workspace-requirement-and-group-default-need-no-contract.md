@@ -16,7 +16,7 @@ workspace:
 - `commandGroups.<group>.subcommands.<sub>.workspace` is `required` (the
   meaning of an absent value) or `optional`. An `optional` subcommand is
   interactive and runs outside any workspace from an extension pinned in the
-  user scope ([CLI ADR 0051](../../../../tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md)).
+  user scope.
 
 [ADR 0006](0006-agent-content-is-an-additive-contract.md) gives a member that
 an older reader must not silently drop a new additive contract.

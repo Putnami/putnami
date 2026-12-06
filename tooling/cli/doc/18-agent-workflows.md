@@ -17,12 +17,8 @@ them and writes nothing. See
 [Replacing separate artifacts](#replacing-separate-artifacts-with-an-extensions-content).
 
 The materializer lives in `internal/agentartifacts`, and `init`, `install`,
-`upgrade` and `context generate` drive it. Two documents split the
-responsibility: [ADR 0004](adr/0004-agent-artifact-ownership.md) decides what
-happens to a file that already exists, and
-[ADR 0047](adr/0047-extension-owned-agent-content.md) decides who asks, where
-the version comes from, and that an extension is the only way agent content is
-installed.
+`upgrade` and `context generate` drive it. An extension is the only way agent
+content is installed.
 
 ## The two onboarding layers
 
@@ -162,7 +158,7 @@ CLI never installs a separately declared artifact: every command refuses the
 declaration with nothing written. Every command also refuses an `extension:`
 opt-in while this clone still records an artifact the content supersedes,
 because two ownership records would claim the same files. No command moves
-them for you: `putnami migrate agent-content` is deleted ([ADR 0047](adr/0047-extension-owned-agent-content.md)).
+them for you: `putnami migrate agent-content` is deleted.
 
 To replace them:
 
@@ -311,9 +307,7 @@ moments that reconcile them. No session start does.
 Errors name the owner and every conflicting path with its reason, and nothing
 else: no file contents, no credentials, no registry URL, no store location.
 
-There is no force-overwrite flag on any command. See
-[ADR 0004](adr/0004-agent-artifact-ownership.md) §2 for why that is a rejected
-design rather than a missing feature.
+There is no force-overwrite flag on any command, by design.
 
 ## Host and integration matrix
 
@@ -377,9 +371,7 @@ regular file, is also a collision: a symlink is never followed for a write.
 
 **Any collision aborts the whole run before the first write.** Nothing is
 partially applied, and no ownership state is recorded. There is deliberately no
-force-overwrite flag — see
-[ADR 0004](adr/0004-agent-artifact-ownership.md) for why that is a rejected
-design rather than a missing feature.
+force-overwrite flag.
 
 "The whole run" means every opted-in extension's content, not just the one that
 collided. If your workspace opts into two extensions and the second one's

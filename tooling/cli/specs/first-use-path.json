@@ -118,7 +118,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0012-install-trust-and-release-smoke.md",
-    "tooling/cli/doc/adr/0087-a-fresh-worktree-restores-its-generated-clients.md"
+    "tooling/cli/doc/adr/0012-install-trust-and-release-smoke.md"
   ]
 }

@@ -11,7 +11,7 @@ import (
 // TestTheEvidenceFileIsAPostRunReport pins that a task declaring the evidence
 // fragment file never takes a status-only hit: the evidence verdict reads the
 // file from the command output directory after the scheduler finishes, so a
-// hit that placed no bytes would read as a refused file (CLI ADR 0134).
+// hit that placed no bytes would read as a refused file.
 func TestTheEvidenceFileIsAPostRunReport(t *testing.T) {
 	job := declaredJob("validate~features", "features-validate", &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{

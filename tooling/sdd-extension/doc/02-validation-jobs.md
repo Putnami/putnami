@@ -460,15 +460,13 @@ contract describes — and that relationship lives exactly one hop up. Beyond on
 hop a consumer exercises the contract only through the layer between, which is
 already a candidate, so transitive dependents stay out of scope. The direct set
 is bounded by fan-in: 31 projects for the widest spec owner in this workspace of
-147. See [ADR 0026](../../cli/doc/adr/0026-spec-gate-evidence-scope.md) for the
-measurements.
+147.
 
 A feature-authority project can attest because its own manifest declares that its
 user-facing feature is one the owner declares. It is a test-only project split out
 of the owner so that only the files its tests read key it, so it shares no
 dependency edge with the owner on purpose. A declaration that names another
-feature admits nothing. See
-[ADR 0095](../../cli/doc/adr/0095-a-feature-authority-project-attests-for-the-spec-owner.md).
+feature admits nothing.
 
 ## When nothing could be consulted
 
@@ -515,8 +513,7 @@ set is empty and a still-missing check blocks exactly as it did before.
 
 Under `--no-cache` with a narrowed selection no stored byte may be served, so
 every unresolved check falls to this path and warns. That is the accepted
-outcome; the reasoning is in
-[ADR 0026](../../cli/doc/adr/0026-spec-gate-evidence-scope.md).
+outcome.
 
 **An exhausted scope blocks, and says so.** When every project that could attest
 a check was already in the run and none reported it, the requirement stays
@@ -789,7 +786,7 @@ holds that cut:
 - A binding records each bound file's bytes or link text and its executable
   bit. The `git:` key holds the bit too, read where the binding reads it: from
   the file's mode, or on Windows, which stores none, from the mode the index
-  records (ADR 0063 of the CLI). A `chmod +x` of a bound file moves the key.
+  records. A `chmod +x` of a bound file moves the key.
 - A binding records a submodule's checked-out commit and refuses an unmerged
   path. The `git:` key holds neither and produces no key for either, so the
   task then runs uncached instead of replaying a verdict about another commit.
@@ -797,7 +794,7 @@ holds that cut:
   are neither read nor keyed, and staging changes nothing.
 - Package-root evidence matches a project by name and version. Every project
   is read at the tree base version `0.0.0`, the version the CLI gives a task
-  the cache can serve (ADR 0060 of the CLI) and every build stamp records, so
+  the cache can serve and every build stamp records, so
   no Git tag and no missing commit changes a verdict the key cannot see.
 - Nothing the task writes names a commit or a baseline ref, so a replayed
   entry is true of the run that replays it.
@@ -865,8 +862,7 @@ cache entry serves `--all`, `--impacted` and `--projects`. After the session,
 the CLI fails the run once per selected project with an error finding in its
 files, as `<project>:evidence~verdict`, counts a finding in a file no project
 owns under every selection, prints on stderr one line per counted project and
-rule with the count of its warnings, and records each warning in the session
-(ADR 0134 of the CLI).
+rule with the count of its warnings, and records each warning in the session.
 
 A finding counts for the project that owns the file it names. Some checks of
 one project's evaluation name another project's file: a manifest of any
@@ -938,8 +934,7 @@ differently before and after a build.
 
 The verdict reads an environment variable and the commits of the range, and
 the candidate cut holds neither. A key would need those commits, and a key
-describes the tree, never the commit
-([ADR 0059 of the CLI](../../cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md)).
+describes the tree, never the commit.
 So the task runs every time, and costs one `git log` of the range. The `env`
 port names the variable the step reads, and keys nothing.
 
@@ -1023,7 +1018,7 @@ needs a fact the context does not carry, the fix is an additive member in
 
 One fact is still missing on the job wire, documented in
 `internal/wsview`'s package doc and in
-[ADR 0013](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#3-the-extension-gets-workspace-knowledge-from-the-wire-never-from-a-loader):
+[ADR 0013](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md):
 
 | Missing | Consequence today |
 |---|---|

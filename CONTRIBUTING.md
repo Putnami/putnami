@@ -21,8 +21,7 @@ only a CLI built from this tree may run against it. A globally installed
 instead, and `PUTNAMI_NO_RELAUNCH=1` does not bypass that. `./putnamiw` builds
 the CLI from your checkout, caches it by tree content, and reuses it until you
 change a source file — so the engine that gates a commit is always the engine
-that commit contains. See
-[ADR 0028](tooling/cli/doc/adr/0028-self-hosted-cli-source-workspace.md).
+that commit contains.
 
 **Prerequisites**: `git` and network access. You do not need Go on your `PATH`:
 `./putnamiw` resolves a toolchain for you, downloading a managed one from
@@ -275,8 +274,7 @@ against the pull request's own head. The channel is retracted when the pull
 request closes or merges, and no environment follows it, so nothing is
 deployed from a pull request. After the merge, the `main` run can release into
 `canary` the artifacts the pull request's reviewed final head published,
-instead of building them again
-([ADR 0094](tooling/cli/doc/adr/0094-a-main-publication-releases-what-its-pull-request-published.md)).
+instead of building them again.
 `putnami cloud ci explain --event pull_request --pr <number> --branch <branch>`
 shows what a pull request run would publish. The generated agent guidance
 derives its gate line from the same document.

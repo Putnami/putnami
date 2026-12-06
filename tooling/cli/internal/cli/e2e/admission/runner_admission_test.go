@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runnerprovider"
 )
 
-// The T2 admission vertical (ADR 0037): the same real engine, real
+// The T2 admission vertical: the same real engine, real
 // out-of-process fixture provider, real materialized snapshot and real child
 // engine as the T3 scenarios, on a workspace whose tasks declare inputs the
 // plain snapshot does not carry — a git-ignored configuration file and an

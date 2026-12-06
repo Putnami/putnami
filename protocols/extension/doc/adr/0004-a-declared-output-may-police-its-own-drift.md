@@ -6,7 +6,7 @@
   restore paths
 
 An output with no bytes before the run no longer fails outside CI: see
-[`@putnami/cli` ADR 0084](../../../../tooling/cli/doc/adr/0084-a-first-generation-warns-outside-ci.md).
+`@putnami/cli` ADR 0084.
 
 ## Context
 

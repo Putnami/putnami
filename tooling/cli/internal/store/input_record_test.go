@@ -15,7 +15,7 @@ import (
 	gitutil "go.putnami.dev/tooling/cli/internal/git"
 )
 
-// The input record's digests (tooling/cli ADR 0113). These tests set the
+// The input record's digests. These tests set the
 // process's current record, so none of them runs in parallel.
 
 // useRecordAt makes a record of the workspace at root current, with a clock an
@@ -165,7 +165,7 @@ var recordPatternSets = [][]string{
 // TestTheInputRecordServesNoFalseHit writes the tree at random between runs
 // and compares each digest a run answers or collects with a collection made
 // with no record and no memo. A difference is a false hit. Git candidate
-// patterns are not recorded yet (ADR 0113 §3), so the writes are of the work
+// patterns are not recorded yet, so the writes are of the work
 // tree alone.
 func TestTheInputRecordServesNoFalseHit(t *testing.T) {
 	answered := int64(0)
@@ -412,7 +412,7 @@ var gitRecordPatternSets = [][]string{
 // TestTheInputRecordServesNoFalseHitOfGitCandidates is the randomized test of
 // digests of Git candidates read in-process: it stages, unstages and removes
 // paths, rewrites ignore rules and the index, and writes the work tree between
-// runs (ADR 0113 §3).
+// runs.
 func TestTheInputRecordServesNoFalseHitOfGitCandidates(t *testing.T) {
 	answered := int64(0)
 	for seed := int64(1); seed <= 4; seed++ {
@@ -534,7 +534,7 @@ func mutateGitTree(t *testing.T, rng *rand.Rand, root string) {
 // TestASampledAnswerThatDiffersDiscardsTheRecord plants a wrong value in the
 // record under a witness that holds, as an unknown false-hit class would: the
 // run checks the answer, returns the collected digest, discards the record,
-// and its save leaves no entry (ADR 0113 §1).
+// and its save leaves no entry.
 func TestASampledAnswerThatDiffersDiscardsTheRecord(t *testing.T) {
 	root := t.TempDir()
 	project := filepath.Join(root, "p")
@@ -580,7 +580,7 @@ func TestASampledAnswerThatDiffersDiscardsTheRecord(t *testing.T) {
 }
 
 // TestAWriteInsideTheMarginIsNotAnsweredLater runs the racy rule end to end
-// with the filesystem's clock (ADR 0113 §2): a digest of files written just
+// with the filesystem's clock: a digest of files written just
 // now is collected but not recorded, so a rewrite in the same tick of the
 // clock, which can keep the file's stat, is read by the next run.
 func TestAWriteInsideTheMarginIsNotAnsweredLater(t *testing.T) {

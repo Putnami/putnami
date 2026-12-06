@@ -151,8 +151,7 @@ func matchJobs(
 
 // withProjectCommandDeps returns the job definitions a project plans for a
 // command, each carrying, after the dependsOn its manifest declares, the
-// commands the project's putnami.json names under commands.<command>.dependsOn
-// (CLI ADR 0097). A definition is copied, never edited, since every project
+// commands the project's putnami.json names under commands.<command>.dependsOn. A definition is copied, never edited, since every project
 // shares the manifest's; without such entries the definitions are returned as
 // they are.
 func withProjectCommandDeps(defs []*extension.JobDefinition, proj *workspace.Project, cmdName string) []*extension.JobDefinition {

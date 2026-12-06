@@ -144,7 +144,7 @@ func TestNarrowToTaskScopes_KeepsTheScopedExtensionsJobsAndTheirPredecessors(t *
 	}
 }
 
-// A task-level scope (ADR 0044) keeps the jobs it names and their predecessors,
+// A task-level scope keeps the jobs it names and their predecessors,
 // whichever extension owns them. An entry qualified by an extension project id
 // additionally requires the job to be that extension's, so a rebuilt tool does
 // not keep another extension's job of the same command and step.

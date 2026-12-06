@@ -17,7 +17,7 @@ const (
 )
 
 // DefaultOn is the machine process's default where neither PUTNAMI_MACHINE
-// nor the user's setting says: on, on Linux and macOS (CLI ADR 0116 §12).
+// nor the user's setting says: on, on Linux and macOS.
 // `putnami machine off` or PUTNAMI_MACHINE=off turns it off; a run in CI, a
 // hosted run and a nested run run in their own process whatever it says
 // (Decide).
@@ -34,8 +34,7 @@ type settingDoc struct {
 
 // The CPU share's values: with "fair", the supervisor shares the machine's
 // CPU between the concurrent runs of its workers; with "off", the default,
-// each run admits its jobs on its own, as in its own process (CLI ADR 0116
-// §5).
+// each run admits its jobs on its own, as in its own process.
 const (
 	CPUShareFair = "fair"
 	CPUShareOff  = "off"
@@ -134,8 +133,7 @@ const (
 	logName         = "supervisor.log"
 )
 
-// candidateDirs are the supervisor's directories, in order (CLI ADR 0116
-// §2): the per-user runtime directory on Linux, the private temporary
+// candidateDirs are the supervisor's directories, in order: the per-user runtime directory on Linux, the private temporary
 // directory on macOS, then the Putnami home.
 func candidateDirs(getenv func(string) string, goos string, uid int) []string {
 	var dirs []string

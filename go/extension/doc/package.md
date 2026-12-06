@@ -397,8 +397,7 @@ nothing in this extension declares one.
    has errors either: report the findings as warnings. In both cases the
    engine removes a declaration an earlier run left, and the skip is cached as
    the file's absence: the output declares `emptied`, so a cache hit of that
-   skip removes the file too
-   ([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)).
+   skip removes the file too.
    A publication that needs the file finds none, never an old one. A failed
    write or removal fails the step.
 

@@ -11,8 +11,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/machineproc"
 )
 
-// An unchanged run that a machine worker serves is answered from memory (CLI
-// ADR 0116 §6a). The worker decides whether a request is answerable
+// An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable
 // (internal/machineproc), the engine answers its runs and the scheduler its
 // plans from what the held run computed; this file is App.Run's half. Before
 // it dispatches a job command, App.Run loads the workspace configuration

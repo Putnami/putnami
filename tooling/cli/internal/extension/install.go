@@ -274,7 +274,7 @@ func (inst *Installer) ResolveIntegrityForPlatform(ctx context.Context, name, ve
 // AdmitLocked admits the archive lockEntry pins for this platform into the
 // artifact store and returns its directory, without repointing the
 // workspace's link to the extension: a selection reads the base pin's tree
-// beside the installed one (CLI ADR 0140). Only bytes verified against the
+// beside the installed one. Only bytes verified against the
 // lock's digest for this platform are admitted; an archive the store already
 // holds is not downloaded again.
 func (inst *Installer) AdmitLocked(ctx context.Context, name string, lockEntry lockfile.LockEntry) (string, error) {

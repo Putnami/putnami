@@ -8,7 +8,7 @@ import (
 )
 
 // admissionProtocol is the first supervisor protocol that grants CPU to the
-// runs of its workers (CLI ADR 0116 §5).
+// runs of its workers.
 const admissionProtocol = 2
 
 // AcquireCPU waits until the supervisor grants cpuMilli thousandths of a CPU
@@ -122,7 +122,7 @@ func (a *cpuAdmitter) close() {
 }
 
 // cpuLedger is the supervisor's CPU admission across the concurrent runs of
-// its workers, in thousandths of a CPU (CLI ADR 0116 §5). A run alone is
+// its workers, in thousandths of a CPU. A run alone is
 // granted every request at once. With several runs that hold or wait, each
 // run's share is the capacity divided by their number, and a request is
 // granted, in the order its run sent them, when its run holds nothing, or when

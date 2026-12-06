@@ -143,7 +143,7 @@ func assertSameAnswers(t *testing.T, step string, got, want map[string]string) {
 // TestAnUnchangedRepositoryAnswersItsGitReadsFromTheRecord holds that a
 // second run in an unchanged repository starts no git process for the held
 // calls and answers as Git does, and that each change Git would see gives
-// Git's new answer on the next run (tooling/cli ADR 0136).
+// Git's new answer on the next run.
 func TestAnUnchangedRepositoryAnswersItsGitReadsFromTheRecord(t *testing.T) {
 	dir := initGitRepo(t)
 	write(t, filepath.Join(dir, ".gitignore"), "build/\n")

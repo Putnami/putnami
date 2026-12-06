@@ -13,7 +13,7 @@ import (
 // select: a command output under .putnami, which the recursive walk skips, a
 // generated tree its exclusion removes, and a file whose name no include
 // matches. It is dropped by a write that adds, changes or removes a file it
-// selects (tooling/cli ADR 0109).
+// selects.
 func TestAWriteDropsAWitnessedDigestOnlyWhenItCanSelectTheWrite(t *testing.T) {
 	patterns := []string{"**/putnami.json", "**/features/*.json", "putnami.workspace.json", "!**/.gen/**"}
 	cases := []struct {
@@ -366,7 +366,7 @@ func TestAPendingCandidateDigestIsTheFreshDigest(t *testing.T) {
 	}
 }
 
-// The shapes the review of ADR 0109 found a witness kept a digest a write
+// The shapes where a witness once kept a digest a write
 // moved: each write here moves the digest, and the memo answers the digest a
 // fresh read gives.
 func TestAWitnessMovesWithTheShapesItOnceMissed(t *testing.T) {

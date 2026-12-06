@@ -31,8 +31,7 @@ Only the host sees the events of a session: its start, each tool call, each
 turn end. So a host hook has to call `missions.sync`. The README of this
 extension kept host files out of its authority: `.claude/settings.json` and
 `.codex/config.toml` stay with the workspace. The core now writes the hooks an
-extension declares, under rules the CLI owns
-([CLI ADR 0081](../../../cli/doc/adr/0081-the-core-writes-declared-host-hooks.md)).
+extension declares, under rules the CLI owns.
 
 ## Decision
 

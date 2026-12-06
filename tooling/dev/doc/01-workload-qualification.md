@@ -14,13 +14,8 @@ depends on `@putnami/dev`, so a workspace that declares one has both commands.
 `putnami compose` is removed: `putnami serve <project>` replaces it.
 
 The wire documents live in [`protocols/qualify`](../../../protocols/qualify/README.md);
-[ADR 0039](../../cli/doc/adr/0039-derived-smoke-contracts-and-fail-closed-verdicts.md) records
-why the smoke is derived and the verdict fails closed,
-[ADR 0080](../../cli/doc/adr/0080-compose-requests-each-member-as-a-serve-run.md) why each
-member is an ordinary serve run,
-[ADR 0005](adr/0005-putnami-serve-starts-the-whole-system.md) why `putnami serve`
-starts the whole system, and
-[ADR 0079](../../cli/doc/adr/0079-compose-and-qualify-move-to-putnami-dev.md) and
+[ADR 0005](adr/0005-putnami-serve-starts-the-whole-system.md) records why
+`putnami serve` starts the whole system, and
 [ADR 0003](adr/0003-the-dev-executable-serves-compose-and-qualify.md) why the
 commands run in the `@putnami/dev` executable.
 
@@ -308,7 +303,7 @@ member's serve run, writes them on stderr again.
 
 Each member is a serve run of the CLI that loads the workspace and prepares
 its own pipeline, so the time from `putnami serve` to every member ready or
-failed grows with the members over the machine's CPUs (ADR 0005 §10).
+failed grows with the members over the machine's CPUs.
 Measured on 2026-12-01 on a 4-CPU Linux machine, from the command to the
 start document, each series after one run that warms the cache, both
 versions in worktrees of the same machine:
@@ -334,7 +329,7 @@ took 71.65 s, warm, with a load average of 5.9 at start.
 The §10 trigger, 30 s warm on 4 CPUs, is formally met. The first remedies are
 to stop serving the projects that are not services and to bound a member that
 stays silent, before the remedy §10 names, member runs on the machine process
-worker of their worktree, which amends ADR 0116 of `@putnami/cli`. These
+worker of their worktree. These
 remedies follow in their own changes.
 
 ### Recovery

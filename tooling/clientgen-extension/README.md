@@ -20,7 +20,7 @@ cannot represent.
 `.gen/clientgen` or `.gen/schema` is no longer supported, a breaking change
 that ships in a minor release. The Go `build-describe` owns both directories
 whole, so it fails while Git tracks a file there: the engine never empties an
-emptied output that holds a tracked file (CLI ADR 0068). The TypeScript
+emptied output that holds a tracked file. The TypeScript
 `build-generate` owns `.gen` whole and deletes such a file. Migrate each
 provider in three steps:
 
@@ -153,7 +153,7 @@ derives that edge itself, so a client is selected when its provider's committed
 contract changes even though neither language's module graph contains the
 other. The client's identity folds the contract's digest and the generation
 options, so they reach every cache key of the client's tasks. The edge orders
-no job (CLI ADR 0087): generation reads a committed file, so it waits for no
+no job: generation reads a committed file, so it waits for no
 provider task. Under `--impacted`, a provider change that leaves
 `schema/openapi.json` alone selects no client. See
 `tooling/cli/doc/06-workspace-and-projects.md`.

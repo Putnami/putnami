@@ -255,8 +255,7 @@ sooner.
 
 A generated client is a project of its own. It generates itself with its own
 `client-generate` task, from its provider's committed contract. The contract
-edge between the client and its provider orders no job
-([ADR 0087](adr/0087-a-fresh-worktree-restores-its-generated-clients.md)): no
+edge between the client and its provider orders no job: no
 job rewrites the committed contract, and the client's identity already folds
 its digest.
 
@@ -410,11 +409,7 @@ tracks no file under the output's root; otherwise under `fail` it only warns,
 unless the run is hosted or in CI. A `pathFrom` output is
 judged inside a digest of its project root, taken before the run. Nothing about
 drift reaches a cache key, an entry or the failure cache. See
-[10-caching.md](10-caching.md#declared-output-drift-committed-generated-bytes)
-and ADRs [0034](adr/0034-a-declared-output-polices-its-own-drift.md),
-[0084](adr/0084-a-first-generation-warns-outside-ci.md),
-[0143](adr/0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md) and
-[0144](adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md).
+[10-caching.md](10-caching.md#declared-output-drift-committed-generated-bytes).
 
 Outside CI and a hosted run, a terminal job run in text output of a command
 without side effects or workload (not `publish`, `deploy` or `serve`) that failed
@@ -429,8 +424,7 @@ those clients and checks their consumers; its result is the command's. So one
 contract and builds its consumers. In CI, in a hosted run, with
 `--fail-on-drift`, in machine-readable output, or when another task failed too,
 the run fails on the drift as before. The refreshed files stay uncommitted:
-commit them. See ADR
-[0142](adr/0142-a-run-that-stops-only-on-drift-runs-again-outside-ci.md).
+commit them.
 
 ## Scheduling
 
@@ -596,13 +590,6 @@ fractional charge never leaves a CPU idle behind it:
   *derived* is a policy — see below.
 - **Memory**: the learned or first-cold envelope described below.
 
-[ADR 0100](adr/0100-admission-charges-the-cpu-it-grants.md) records why a
-history-backed task is charged its measured occupancy and granted the CPUs
-left free, and why a cold task keeps the first-cold rule: every cold rule
-measured to hold the load under 1.5 times the CPUs lengthened the run, so the
-one-minute load of a no-cache run is reported in `run.orchestration.capacity`,
-not bounded.
-
 CPU capacity is the machine's logical CPUs clamped to its captured cgroup
 bandwidth quota. At the opening environment sample, memory capacity captures
 physical RAM and any finite cgroup limit with their provenance; its effective
@@ -678,7 +665,7 @@ The bootstrap distinguishes two kinds of cache miss:
   for a declared-heavy task, clamped to the machine. Charging a cold task its
   whole ceiling, or a seed of it, left CPUs idle on a fresh checkout: measured
   again once every tool a job starts honored its grant, the seed charged whole
-  lengthened the no-cache gate by about a quarter (ADR 0100). The grant is
+  lengthened the no-cache gate by about a quarter. The grant is
   never persisted as proven CPU demand; the execution still records its
   measured RSS and actual observation ceiling so the next regular-cold run has
   contextual evidence.
@@ -868,7 +855,7 @@ environment: the directory the user typed the command in. A task runs in its
 own `cwd`, often the workspace root, so a relative path argument resolves
 against `invocationDir` (the SDK's `context.ResolvePath` does it). Unlike
 `userScope` it does not say whether a workspace exists, and a planned job never
-carries it. See [ADR 0075](adr/0075-an-interactive-command-knows-the-directory-it-was-typed-in.md).
+carries it.
 
 `userScope` is run state, like `selection`: nothing derived from it reaches a
 cache key or a session record.
@@ -1110,8 +1097,7 @@ the private path), because bytes it did not read cannot be redacted.
 **Cache identity.** A consumer's cache key folds in the producing action's
 digest — derived from the producer's declared inputs, never from what it
 produced. The producer starts when its first consumer misses the cache, at the
-key that consumer computes when it starts, after every task that can move it
-(ADR 0129): when every consumer in the frontier is served from the cache, the
+key that consumer computes when it starts, after every task that can move it: when every consumer in the frontier is served from the cache, the
 producer and its finalizer are both skipped, and a consumer that misses runs
 after the producer finished. A false or invalid `finalizes.pruneIf`, read under
 the params the producer receives and its command's flag defaults, starts the

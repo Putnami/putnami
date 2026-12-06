@@ -10,7 +10,7 @@ import (
 // ClientGenerateCommand is the command that renders the generated client of
 // every project that declares one. The @putnami/clientgen extension provides
 // it. The first-run pass of the lifecycle vertical runs it, and the agentctx
-// vertical writes the host hook that runs it (ADR 0087).
+// vertical writes the host hook that runs it.
 const ClientGenerateCommand = "client-generate"
 
 // clientGeneratorConfigFile is the file a provider commits to generate its

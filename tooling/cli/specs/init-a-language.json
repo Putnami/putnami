@@ -70,9 +70,5 @@
         "It skips .git, .putnami, directories git ignores and every directory a language of the walk excludes, and reports for each language the first directory that holds one of its markers."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0086-init-declares-the-languages-a-repository-holds.md",
-    "tooling/cli/doc/adr/0056-init-resolves-on-one-channel.md"
   ]
 }

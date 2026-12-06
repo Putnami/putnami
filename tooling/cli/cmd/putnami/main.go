@@ -55,7 +55,7 @@ const gcPercent = 200
 
 func main() {
 	// The client sends the environment as the process started: the CLI takes
-	// variables out of it as it runs (CLI ADR 0116 §4).
+	// variables out of it as it runs.
 	machineproc.SaveProcessContext()
 	applyGCTarget(os.Getenv)
 	if code, ok := runMachine(os.Args[1:]); ok {
@@ -78,7 +78,7 @@ func runMachine(args []string) (int, bool) {
 	case "work":
 		// A worker answers an unchanged run from what it holds, through the
 		// engine, which skips loading and planning, and the scheduler, which
-		// skips the tasks (CLI ADR 0116 §6a); no other process holds anything.
+		// skips the tasks; no other process holds anything.
 		engine.ServeHeldRuns(machineproc.RunMemory{})
 		scheduler.ServeHeldRuns(machineproc.RunMemory{})
 		// The runs a worker serves admit their CPU across the machine's

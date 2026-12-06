@@ -76,7 +76,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0028-self-hosted-cli-source-workspace.md",
     "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
   ]
 }

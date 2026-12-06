@@ -6,7 +6,7 @@ package hometest
 import "testing"
 
 // Set makes dir the user home for the rest of t. os.UserHomeDir reads HOME on
-// Unix and USERPROFILE on Windows (decision D-W7), so a test that sets only
+// Unix and USERPROFILE on Windows, so a test that sets only
 // HOME reads and writes the real user's files on Windows.
 func Set(t testing.TB, dir string) {
 	t.Helper()

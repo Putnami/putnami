@@ -70,8 +70,7 @@ and it governs real imports — what `dependencySources` attributes to a go.mod 
 a package.json — never a `dependencies` entry a `putnami.json` declares. An
 unknown value is a validation error rather than a fallback: a typo must not
 widen a boundary. `ResolveVisibility` applies the default, `DefaultVisibility`
-names it, and `@putnami/cli` owns what a violation means
-([ADR 0045](../../tooling/cli/doc/adr/0045-a-project-declares-who-may-import-it.md)).
+names it, and `@putnami/cli` owns what a violation means.
 
 #### `generatedFrom` — the provider a generated client comes from
 

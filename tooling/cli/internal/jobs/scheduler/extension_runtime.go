@@ -636,7 +636,7 @@ func synchronizeDeclaredExtensionRuntimeWithEnv(
 // An extension this run has not synchronized yet is named by
 // runtimeInputDigest. In a hosted run of a source workspace, a source-built
 // runtime is so named by the digest from the workspace lock, the one it
-// carries once loaded (tooling/cli ADR 0126). Otherwise it is the digest of
+// carries once loaded. Otherwise it is the digest of
 // its inputs with the toolchains resolved so far, which synchronization may
 // change once it resolves them.
 func ExtensionImplementationIdentity(workspaceRoot string, ext *extension.ExtensionDescription) string {

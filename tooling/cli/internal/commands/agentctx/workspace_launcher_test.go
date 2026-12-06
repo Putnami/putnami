@@ -31,7 +31,7 @@ func writePutnamiw(t *testing.T, dir string, mode os.FileMode) {
 	}
 }
 
-// A source workspace refuses the global putnami (ADR 0028), so it launches
+// A source workspace refuses the global putnami, so it launches
 // through its own ./putnamiw. Every other workspace keeps the bare putnami that
 // resolves from PATH. Only committed content decides: a putnamiw without an
 // executable bit still counts, so every platform agrees on the launcher.

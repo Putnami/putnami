@@ -10,7 +10,7 @@ import (
 // memoized digest that reads only Git candidates where it lies, so a key after
 // it lists no candidate again. A digest whose other patterns select the written
 // file is dropped, and so is every digest that can select it when the
-// exclusion answers no (tooling/cli ADR 0106, ADR 0109).
+// exclusion answers no.
 func TestAWriteWhereGitListsNoCandidateKeepsTheCandidateDigests(t *testing.T) {
 	for _, excluded := range []bool{true, false} {
 		dir := realTempDir(t)

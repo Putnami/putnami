@@ -280,8 +280,7 @@ environment variable. Test for `-` (standard input) and for flags before you
 call it.
 
 `InvocationDir` does not say whether a workspace exists. `UserScope` and
-`PUTNAMI_CALLER_DIR` keep that meaning. See ADR 0075 of the CLI
-(`tooling/cli/doc/adr`).
+`PUTNAMI_CALLER_DIR` keep that meaning.
 
 ### The whole workspace membership
 

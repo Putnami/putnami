@@ -327,7 +327,7 @@ type ImpactTraceRecord struct {
 	Edges            []ImpactTraceEdge  `json:"edges"`
 	Scopes           []ImpactTraceScope `json:"scopes"`
 	// RuntimeComparisons are the extensions the selection compared with the
-	// runtime the diff's base prepares, and what it found (ADR 0103).
+	// runtime the diff's base prepares, and what it found.
 	RuntimeComparisons []ImpactTraceRuntime `json:"runtimeComparisons,omitempty"`
 }
 
@@ -547,7 +547,7 @@ func ImpactedSelectionForBaseline(ws *Workspace, baseline string) (ImpactedSelec
 type ImpactedSelectionOptions struct {
 	// Tasks resolves the selection onto tasks: each changed file selects the
 	// tasks that read it, and propagation carries tasks instead of whole
-	// projects (ADR 0044). Nil keeps the project-level mapping, which is what a
+	// projects. Nil keeps the project-level mapping, which is what a
 	// caller that could not load the workspace's extensions gets.
 	Tasks TaskImpactIndex
 	// RunStart is the tree state the process recorded before it wrote anything
@@ -567,7 +567,7 @@ type ImpactedSelectionOptions struct {
 	CompareRuntimes func(candidates []string, diffBase string) []RuntimeComparison
 	// ComparePins, when set and the diff changes the workspace lock, compares
 	// each installed extension whose pin moved between the diff's base and the
-	// tree with its base pin (CLI ADR 0140). The tasks of each answer's moved
+	// tree with its base pin. The tasks of each answer's moved
 	// runtime entries, or all of its tasks when the answer is Every, seed the
 	// projects that may run them. Unset, a pin move seeds nothing.
 	ComparePins func(diffBase string) []PinComparison
@@ -711,7 +711,7 @@ func ImpactedSelectionWithOptions(
 		}, nil
 	}
 	// A moved extension pin re-keys the tasks whose implementation digest
-	// moved with it, though no file they read changed (CLI ADR 0140).
+	// moved with it, though no file they read changed.
 	var pins []PinComparison
 	var seeds []model.PinSeed
 	if opts.ComparePins != nil && slices.Contains(diff.Files, lockfile.LockFilename) {

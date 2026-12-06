@@ -79,8 +79,5 @@
         "A refused or failed call, no GitLab API URL, an API URL that is not https, no commit to set the status on, or a run past one minute gives the warning observe.publish_failed. putnami observe still exits 0."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md"
   ]
 }

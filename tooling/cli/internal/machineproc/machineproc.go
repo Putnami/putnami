@@ -1,4 +1,4 @@
-// Package machineproc is the machine process of CLI ADR 0116: one supervisor per
+// Package machineproc is the machine process: one supervisor per
 // machine and user, and behind it one engine worker per CLI build in use. A
 // run that a worker serves is the same code as a run in its own process; the
 // worker only keeps the process warm between runs. A run never depends on the
@@ -15,7 +15,7 @@ import (
 )
 
 // ProtocolVersion is the version of the client ↔ supervisor and supervisor ↔
-// worker protocols. It changes by addition only (CLI ADR 0116 §3): a
+// worker protocols. It changes by addition only: a
 // supervisor serves every version from 1 to its own. Version 2 adds the CPU
 // admission of section 5.
 const ProtocolVersion = 2
@@ -26,7 +26,7 @@ const Env = "PUTNAMI_MACHINE"
 
 // inWorker is set in a worker: the commands it runs never go through the
 // machine process again. It is no environment variable, which an env-input
-// glob of a key could read (CLI ADR 0116 §8).
+// glob of a key could read.
 var inWorker bool
 
 // ReleaseDetached lets go of cmd, a process started detached from the run
@@ -34,7 +34,7 @@ var inWorker bool
 // process releases it: the process exits soon after, and the child's new
 // parent reaps it when it ends. A worker outlives its runs, and a child it
 // never waits stays a zombie until the worker exits, so a worker waits that
-// child in the background instead (CLI ADR 0116 §4). It waits that child
+// child in the background instead. It waits that child
 // alone, never any child, so no other wait of the process loses the status it
 // expects.
 func ReleaseDetached(cmd *exec.Cmd) error {
@@ -112,26 +112,25 @@ type MemoryDecision struct {
 	Answered bool `json:"answered"`
 	// PlanSkipped says the engine answered every run of the request from
 	// what the held run loaded and planned: no workspace load, runtime
-	// synchronization, probe, selection or plan (CLI ADR 0116 §6a).
+	// synchronization, probe, selection or plan.
 	PlanSkipped bool `json:"planSkipped"`
 	// VersionsHeld says every engine run of the request that would read the
-	// version snapshot from Git took the one the held run read instead (CLI
-	// ADR 0116 §6a).
+	// version snapshot from Git took the one the held run read instead.
 	VersionsHeld bool `json:"versionsHeld"`
 	// FinalizersHeld says every engine run of the request that reached its
 	// finalizers replayed what the held run's did, the spec gate's record
-	// included, instead of running them (CLI ADR 0116 §6a).
+	// included, instead of running them.
 	FinalizersHeld bool `json:"finalizersHeld"`
 	// DispatchHeld says App.Run took what the held run's App.Run loaded
 	// before it dispatched, the workspace configuration and the extensions
-	// its dispatch discovered, instead of loading them (CLI ADR 0116 §6a).
+	// its dispatch discovered, instead of loading them.
 	DispatchHeld bool `json:"dispatchHeld"`
 	// Kept says the run that followed is held for the next request, or why
 	// not.
 	Kept string `json:"kept"`
 	// Sampled is how many of the input record's sampled answers the run used
 	// the worker collected again once the run returned, and SampledMillis
-	// how long the checks took (tooling/cli ADR 0113 §1).
+	// how long the checks took.
 	Sampled       int   `json:"sampled,omitempty"`
 	SampledMillis int64 `json:"sampledMillis,omitempty"`
 	// Withdrawn names the sampled answer that differed from its collection
@@ -213,7 +212,7 @@ type WorkerStatus struct {
 var platform = runtime.GOOS
 
 // supported reports whether this platform has a machine process: Linux and
-// macOS (CLI ADR 0116 §12; Windows support is suspended).
+// macOS (Windows support is suspended).
 func supported() bool {
 	return platform == "linux" || platform == "darwin"
 }

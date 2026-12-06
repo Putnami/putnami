@@ -40,8 +40,5 @@
         "What a dry run measures never sizes the CPU grant of the real execution, nor the reverse."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0093-a-publish-dry-run-asks-each-registry.md"
   ]
 }

@@ -8,8 +8,7 @@ import (
 )
 
 // errNoWatcher says this platform has no watcher: macOS's FSEvents needs cgo,
-// which the CLI is built without, so every path is taken by stat there
-// (CLI ADR 0116 §7).
+// which the CLI is built without, so every path is taken by stat there.
 var errNoWatcher = errors.New("machine: no file watcher on this platform")
 
 // Watcher is absent on this platform.

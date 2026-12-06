@@ -491,7 +491,7 @@ func (r *Resolver) ask(name string, inputs []wsproto.InputResolveQuery) ([]wspro
 // The matcher resolves each query once (ResolveInput) and answers every later
 // path from that expansion. Change impact asks the same query for each changed
 // path of a project and each task that declares the selector, and each
-// ResolveInput digests the answer's basis again (tooling/cli ADR 0125). A
+// ResolveInput digests the answer's basis again. A
 // selection writes nothing in the work tree, so the expansion one resolution checked
 // is the one each later resolution would check again; keys, which the run
 // computes after the selection, read the resolver directly and check their
@@ -554,7 +554,7 @@ func (m *matcher) PrimeInputs(queries []workspace.InputSelectorQuery) {
 // and the workspace's probe digest, the identity its kept answers are
 // recorded under (records). It is "" when answers are not kept: no records,
 // or an extension with no implementation identity. The input record keys a
-// selector's digest with it (tooling/cli ADR 0113 §1).
+// selector's digest with it.
 func (r *Resolver) AnswerIdentity(extensionName string) string {
 	if r == nil || r.records == nil {
 		return ""

@@ -143,7 +143,7 @@ func notesCheck() *ScheduledJob {
 // A write under the workspace's .putnami keeps the memoized digest of Git
 // candidates only when Git excludes the directory as a whole and lists nothing
 // below it. Otherwise the next key lists the candidates again and holds what
-// Git's listing gives, the written file included (tooling/cli ADR 0106).
+// Git's listing gives, the written file included.
 func TestAWriteUnderAnExcludedPutnamiKeepsTheCandidateDigests(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
 	for _, tc := range []struct {
@@ -270,7 +270,7 @@ func workspaceTarCheck(patterns ...string) *ScheduledJob {
 // A restore that writes a file a workspace pattern selects moves the key of a
 // job that reads it, and the key is the one a fresh read of the tree gives. A
 // restore its exclusions remove keeps the memoized digest, and the key is
-// still the fresh one (tooling/cli ADR 0109).
+// still the fresh one.
 func TestARestoreMovesAWorkspaceKeyOnlyWhenItsPatternsSelectTheRestoredFile(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -305,7 +305,7 @@ func TestARestoreMovesAWorkspaceKeyOnlyWhenItsPatternsSelectTheRestoredFile(t *t
 
 // A restore drops the memoized digests of the outputs it wrote, and only
 // those: a second hit over a destination that already holds the output writes
-// nothing and invalidates nothing (ADR 0119).
+// nothing and invalidates nothing.
 func TestRestoreInvalidatesOnlyTheOutputsItWrote(t *testing.T) {
 	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{
@@ -361,7 +361,7 @@ func TestRestoreInvalidatesOnlyTheOutputsItWrote(t *testing.T) {
 }
 
 // A restore that fails may have rewritten any of its outputs, so it drops the
-// digests of every one, the outputs it never reached included (ADR 0119).
+// digests of every one, the outputs it never reached included.
 func TestFailedRestoreInvalidatesEveryRecordedOutput(t *testing.T) {
 	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{
@@ -412,7 +412,7 @@ func TestFailedRestoreInvalidatesEveryRecordedOutput(t *testing.T) {
 
 // A destination that holds the output but changed after this run began to
 // read the tree may hold bytes another session wrote after a digest this run
-// memoized: the restore counts it as written and drops that digest (ADR 0119).
+// memoized: the restore counts it as written and drops that digest.
 func TestRestoreOverARecentlyChangedHeldOutputInvalidatesIt(t *testing.T) {
 	job := declaredJob("build~emit", "emit", &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{
@@ -453,7 +453,7 @@ func TestRestoreOverARecentlyChangedHeldOutputInvalidatesIt(t *testing.T) {
 
 // A restore whose .gen was already on disk, unchanged since the run began to
 // read the tree, writes no output, but its re-stamp can still rewrite the
-// stamp: the digests of the stamp it replaced are dropped (ADR 0119).
+// stamp: the digests of the stamp it replaced are dropped.
 func TestHeldRestoreThatReStampsDropsTheStampDigest(t *testing.T) {
 	job := declaredJob("build~generate", "generate", &extension.TaskDeclaration{
 		Outputs: map[string]extension.DeclaredOutput{"gen": dirDeclaration(extension.OutputRootProject, ".gen", false)},
@@ -492,7 +492,7 @@ func TestHeldRestoreThatReStampsDropsTheStampDigest(t *testing.T) {
 
 // A completed restore keeps the project's memoized source binding when the
 // output the binding covers was already on disk, and drops it when the
-// restore wrote it (ADR 0119).
+// restore wrote it.
 func TestRestoreThatWroteNothingKeepsTheSourceBinding(t *testing.T) {
 	ws := makeExecutorTestWorkspace(t)
 	runVersionsGit(t, ws.Root, "init")

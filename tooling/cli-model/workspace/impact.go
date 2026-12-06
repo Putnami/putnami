@@ -45,7 +45,7 @@ type ChangeImpactOptions struct {
 
 	// PinSeeds are the tasks a moved extension pin re-keys, by project: the
 	// tasks of an installed extension whose implementation digest differs
-	// between the diff's base pin and the tree's (CLI ADR 0140). Each seeds its
+	// between the diff's base pin and the tree's. Each seeds its
 	// project with those tasks, under ImpactSeedExtensionPin, and propagates as
 	// a changed file's claim on them does. A whole seed, or one with no tasks,
 	// makes its project full: a caller without a task index cannot name them.

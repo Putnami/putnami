@@ -36,7 +36,7 @@ const (
 	sessionPackagesVersion = "1"
 	// sessionPackagesRebuiltHeader names, beside sessionPackagesHeader, on
 	// every answer of a receiver that also stores the task packages whose
-	// header names rebuilt records (CLI ADR 0137), the version of that
+	// header names rebuilt records, the version of that
 	// support. sessionPackagesHeader keeps its value, so a reporter that
 	// predates it still gets packages.
 	sessionPackagesRebuiltHeader  = "X-Putnami-Session-Packages-Rebuilt"
@@ -74,7 +74,7 @@ func advertisesPackages(header http.Header) bool {
 
 // advertisesRebuiltPackages reports whether header advertises packages and
 // names version 1 of rebuilt records: its receiver stores the task packages
-// whose header names rebuilt records too (CLI ADR 0137).
+// whose header names rebuilt records too.
 func advertisesRebuiltPackages(header http.Header) bool {
 	return advertisesPackages(header) && strings.TrimSpace(header.Get(sessionPackagesRebuiltHeader)) == sessionPackagesRebuiltVersion
 }

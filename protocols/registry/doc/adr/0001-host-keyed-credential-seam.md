@@ -43,8 +43,7 @@ putnami cloud registry-token --host <host> [--materialize [--for-run]]
   the shape, exit 3 means the user is not signed in. With `--for-run`, the
   credential it writes stays valid for at least `NativeCredentialValidity`
   (4 minutes): the engine materializes it once per host for that window and
-  tells its jobs so
-  ([CLI ADR 0101](../../../../tooling/cli/doc/adr/0101-the-engine-materializes-a-native-registry-credential-once-per-origin.md)).
+  tells its jobs so.
 - **Absence is a supported answer.** No cloud, an unmanaged host and a
   signed-out user all yield "no token"; the caller uses the standard floor
   (explicit token, `.npmrc`, platform keychain). The cloud's stderr is relayed

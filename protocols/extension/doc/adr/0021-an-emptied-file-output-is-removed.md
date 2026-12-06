@@ -4,7 +4,6 @@
 - **Scope**: `go.putnami.dev/protocol/extension` (`protocols/extension`), the
   `emptied` member of a declared file output, CLI contract 27, and the CLI's
   emptying and restore paths
-  ([CLI ADR 0107](../../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md))
 - **Amends**: [ADR 0009](0009-an-optional-project-output-may-ask-to-be-emptied.md)
   decisions 2 and 4
 
@@ -84,7 +83,5 @@ that writes the file, not for one that writes none.
   for a newer putnami. `putnami extensions update` without a name moves every
   extension and clears it.
 - An emptied file the Git index tracks is never removed, as a tracked file in
-  an emptied directory is not
-  ([CLI ADR 0068](../../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)
-  decision 6). The engine asks the index only while a file is at the path, so
+  an emptied directory is not. The engine asks the index only while a file is at the path, so
   an absent file costs no git call.

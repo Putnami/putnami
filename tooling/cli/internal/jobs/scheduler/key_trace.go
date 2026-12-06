@@ -68,7 +68,7 @@ type KeyTrace struct {
 
 // PruneTrace is what one traced run decided about its finalizes relations:
 // how many it holds, and how many have a producer that waits for a consumer
-// that misses the cache (CLI ADR 0129). Err names why the run traced no key.
+// that misses the cache. Err names why the run traced no key.
 type PruneTrace struct {
 	Relations int
 	Lazy      int

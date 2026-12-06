@@ -14,7 +14,7 @@ import (
 // of the final DAG, and the scheduler still requires successful gate results.
 // Repository-owned environment and serialization edges supply no authority.
 //
-// A release-set member publication is not gated here (ADR 0023): it flows from
+// A release-set member publication is not gated here: it flows from
 // its own package chain, and the release-set stamp — the finalizer, or the
 // same-session barrier — is what waits for every gate command and every
 // publication. The barrier itself, a deploy, and any protected job outside a
@@ -58,7 +58,7 @@ func PlanProcessCapabilityGates(ctx context.Context, planned []*ScheduledJob) er
 // publication (PublishesToRegistry) of a release-set member:
 // attachReleaseSetContext bound the immutable plan to it.
 // Such a job is admitted on its own functional ancestors; the AFTER gate
-// applies to the release-set stamp instead (ADR 0023).
+// applies to the release-set stamp instead.
 //
 // Presence of the key is not enough: a manifest's session-prerequisite params
 // can bind any name into BoundParams, and a literal decodes as a map. Only the

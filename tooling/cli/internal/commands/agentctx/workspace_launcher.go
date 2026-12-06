@@ -12,7 +12,7 @@ import (
 // file the workspace commits. It is the bare binary name, which resolves from
 // PATH on each machine, so the file is portable across the team and safe to
 // commit. A source workspace (the lock records cli.source "workspace") refuses
-// that global binary (ADR 0028), so when its root holds a putnamiw file the
+// that global binary, so when its root holds a putnamiw file the
 // command is `./putnamiw`, which builds the CLI from the tree. Only committed
 // content decides: the file mode is not read, because Windows reports no
 // executable bit and the same commit would then have two canonical commands.

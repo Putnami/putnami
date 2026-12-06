@@ -1,7 +1,7 @@
 # ADR 0004 — A write of the run reads the cut again only for the keys it reaches
 
 - **Status**: accepted, point 4 amended by `tooling/cli`
-  [ADR 0109](../../../../tooling/cli/doc/adr/0109-a-write-drops-a-memoized-digest-only-when-it-can-move-it.md)
+  ADR 0109
   (a write under an output Git ignores as a whole)
 - **Status, 2026-11-26**: the Context's clause that the decision
   `exact-orchestration-counts-are-tests-of-this-repository` lets an engine
@@ -13,7 +13,7 @@
   reads the tracked paths through it)
 - **Amends**: [ADR 0003](0003-a-job-reads-the-candidate-cut-and-the-change-history-from-its-context.md)
   point 2; [ADR 0002](0002-a-job-reads-the-tree-facts-its-key-holds.md) point 4
-  and `tooling/cli` [ADR 0068](../../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)
+  and `tooling/cli` ADR 0068
   point 6, for the read that gives the tracked paths (point 5); keeps ADR 0003
   points 1 and 3 and ADR 0002 point 2
 

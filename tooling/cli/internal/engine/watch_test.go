@@ -113,7 +113,7 @@ func TestWatchIteration_NeverRecordsASuccessfulRunMarker(t *testing.T) {
 }
 
 // Watch reports session:start exactly once, from the outer terminal run's
-// initial plan (ADR 0001 §4). A per-iteration observer turns one `putnami serve`
+// initial plan. A per-iteration observer turns one `putnami serve`
 // into a session report per file save.
 func TestWatchIteration_CarriesNoObserverNoHooksNoValidation(t *testing.T) {
 	t.Parallel()
@@ -125,7 +125,7 @@ func TestWatchIteration_CarriesNoObserverNoHooksNoValidation(t *testing.T) {
 	iteration := watchIterationRequest(outer, nil, watchTestProjects(), false)
 
 	if iteration.Observer != nil {
-		t.Error("watch iteration carries a telemetry observer; ADR 0001 §4 requires nil")
+		t.Error("watch iteration carries a telemetry observer; the seam requires nil")
 	}
 	if iteration.Hooks != nil {
 		t.Error("watch iteration carries lifecycle hooks; the OUTER run brackets the whole session")

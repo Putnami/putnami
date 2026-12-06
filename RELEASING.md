@@ -348,8 +348,7 @@ minus the embedded version — differs from the head's record, plus their
 dependents; every unchanged member inherits its head record. `--all` republishes
 every member. Both release the new snapshot with one compare-and-swap from the
 resolved head; an empty channel resolves to a null head and needs no special
-mode (see
-[ADR 0021](tooling/cli/doc/adr/0021-publish-version-and-deploy-follow-distribution-v2.md)).
+mode.
 
 `--channel a,b` advances several channels to the same snapshot in one
 transaction: impact is measured against the first, and a conflict on any one of

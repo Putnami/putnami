@@ -21,10 +21,8 @@ Support status: **experimental** — no compatibility promise yet. See
 | [doc/03-commands.md](doc/03-commands.md) | The sixteen interactive subcommands |
 | [doc/05-parity.md](doc/05-parity.md) | How parity with the replaced surface is proven |
 
-The decisions behind all of it are in
-[ADR 0013 — SDD is a standalone extension](../cli/doc/adr/0013-sdd-as-a-standalone-extension.md),
-[ADR 0007 — the spec surface](../cli/doc/adr/0007-read-mostly-spec-surface.md), and
-[ADR 0008 — the architecture boundary](../cli/doc/adr/0008-executable-architecture-command-boundary.md).
+Why SDD is a standalone extension is in
+[ADR 0013](../cli/doc/adr/0013-sdd-as-a-standalone-extension.md).
 This README stays the implementer's map of the tree; the pages above are the
 user's.
 
@@ -322,7 +320,7 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   0063 of the CLI). A submodule or an unmerged path produces no key, so the
   task then runs uncached rather than replay a verdict about another commit.
   Every project is read at the tree base version `0.0.0`, the version the CLI
-  gives a task the cache can serve (ADR 0060 of the CLI), and nothing it
+  gives a task the cache can serve, and nothing it
   writes names a commit or a baseline ref. Two runs on one tree share one
   entry, whatever the commit, the ref or the checkout. The key on the whole cut
   is an interim, until the collector of ADR 0006 of `protocols/evidence` keys
@@ -377,8 +375,7 @@ rather than enforcing the entries that happened to parse. There is **no
 verification-mode knob**: `architecture` has one because a workspace adopts a
 graph gradually, while a decision a repository wrote down and dated is either
 held or re-decided. The wire and the check semantics live in
-`protocols/features`; see
-[ADR 0030](../cli/doc/adr/0030-settled-decisions-are-a-registry-validate-reads.md).
+`protocols/features`.
 
 ### The recipe gate
 

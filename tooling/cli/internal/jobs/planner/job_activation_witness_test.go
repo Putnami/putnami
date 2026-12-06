@@ -11,7 +11,7 @@ import (
 
 // TestAJobThatGainsItsActivationFileIsPlannedInTheNextRun is the guard of
 // the activation files a job declares, which a plan answers from the
-// witnesses an earlier plan kept (CLI ADR 0132 §2): an unchanged tree reads
+// witnesses an earlier plan kept: an unchanged tree reads
 // the answer from its witnesses, and a file the plan read that changes gives
 // the new plan on the next run.
 func TestAJobThatGainsItsActivationFileIsPlannedInTheNextRun(t *testing.T) {

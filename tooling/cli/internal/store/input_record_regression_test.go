@@ -1,6 +1,6 @@
 package store
 
-// Regressions of the first review of the input record (tooling/cli ADR 0113):
+// Regressions of the first review of the input record:
 // each records a digest, changes the tree, and compares what the next run
 // answers with a fresh collection.
 

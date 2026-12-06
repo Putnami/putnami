@@ -66,8 +66,7 @@ func removeCLI() {
 // PUTNAMI_ variable is dropped but the store and artifact roots a TestMain
 // points at its scratch directory, so the run a test starts never joins the
 // session, job or host channel of a putnami run that started the test,
-// telemetry is off, and the run never reaches the user's machine process (CLI
-// ADR 0116), which is on by default.
+// telemetry is off, and the run never reaches the user's machine process, which is on by default.
 func CLIEnv() []string {
 	var env []string
 	for _, entry := range os.Environ() {

@@ -4,8 +4,7 @@
 - **Date**: 2026-10-22
 - **Amended**: 2026-11-25, consequences: a consumer may keep an answer between
   runs, so an answer depends on the tree its basis selects, the request and
-  the extension's implementation, never on the environment
-  ([CLI ADR 0102](../../../../tooling/cli/doc/adr/0102-planning-reads-recorded-facts.md)).
+  the extension's implementation, never on the environment.
 - **Scope**: `go.putnami.dev/protocol/workspace` (`protocols/workspace`): the
   input-resolve exchange and `InputBasisDigest`; `runtime.inputSelectors` in
   `go.putnami.dev/protocol/extension`

@@ -304,7 +304,7 @@ so it records both. `projects` stays what the run planned and executed, and
 `releaseSetProjects` is the subset whose publish and package steps the
 release-set plan owned — the members the channel head decided. `mode`, and the
 baseline in the `git` block, describe how the OTHER half was chosen, because
-that is the half a selection flag decides (ADR 0017 §2):
+that is the half a selection flag decides:
 
 ```json
 {
@@ -331,7 +331,7 @@ outcome: a dry run, or a release that fails, records the same block and
 releases nothing. It is unrelated to `run.reuse`, which counts the tasks a
 cache served. A reused member is neither built nor uploaded by the session, so
 its project is not in `releaseSetProjects`; below, the session verified
-`/libs/widget` and its plan takes the package from `pr-7` (ADR 0066):
+`/libs/widget` and its plan takes the package from `pr-7`:
 
 ```json
 {
@@ -441,7 +441,7 @@ that fail on the same code failed the same check.
 | Feature decisions | `decisions-validate` | `features.decision_violated`, `features.invalid_decision_registry`, `features.decisions_unreadable` |
 | Architecture rules | `architecture-validate` | the `architecture.*` codes of the rule that failed |
 | Protocol fixtures | the protocol's `test` (Go conformance tests) | `GO_TEST_ASSERTION` per failed assertion line, `GO_TEST_FAILURE` when no assertion explains the failure |
-| Evidence verdict | `<project>:evidence~verdict`, or `workspace:evidence~verdict` for findings no project owns ([ADR 0134](adr/0134-a-run-fails-on-the-findings-of-the-projects-it-selected.md)) | the rule each finding names, as its producer names it, which is not a code of the CLI; `evidence.*` and `features.*` read errors for a refused fragment file |
+| Evidence verdict | `<project>:evidence~verdict`, or `workspace:evidence~verdict` for findings no project owns | the rule each finding names, as its producer names it, which is not a code of the CLI; `evidence.*` and `features.*` read errors for a refused fragment file |
 
 The SDD extension's codes are documented with its jobs in
 [Validation jobs](../../sdd-extension/doc/02-validation-jobs.md).
@@ -628,7 +628,7 @@ Session-wide `scheduler:parallel`, `selection:impacted`,
 signals use a stable workspace-scoped `@putnami/cli` system identity because
 the v2 stream has no free-standing event variant. The evidence verdict records
 one `evidence:warning` after the session for each warning finding it counts,
-with its project, task, severity, code, message and position (CLI ADR 0134). Their original type
+with its project, task, severity, code, message and position. Their original type
 and data remain in the normalized event object; the legacy `job:end` projection
 is not duplicated.
 

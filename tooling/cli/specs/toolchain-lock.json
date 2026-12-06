@@ -57,8 +57,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0019-toolchain-lock-follows-provisioned-runtimes.md",
-    "tooling/cli/doc/adr/0077-the-core-provisions-the-toolchains-extensions-pin.md",
     "protocols/workspace/doc/adr/0003-extensions-answer-toolchain-pins.md"
   ]
 }

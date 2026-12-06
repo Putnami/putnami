@@ -40,7 +40,7 @@ const PhaseName = "infra"
 // because the files it leaves on disk need not describe the inputs. A SKIP
 // then always stands for the manifest's absence, so a language that caches
 // the task declares the manifest an optionalEmpty output that the engine
-// empties (CLI ADR 0107): the skip is cached, and a hit removes a manifest an
+// empties: the skip is cached, and a hit removes a manifest an
 // earlier run left.
 func Job(opts Options) cli.JobFunc {
 	return func(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {

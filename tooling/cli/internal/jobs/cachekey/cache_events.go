@@ -220,8 +220,7 @@ const (
 // Most artifacts cannot be reconstructed from a filesystem declaration alone:
 // its output id, display name and kind are runtime result data. The evidence
 // fragment file is different because protocols/evidence reserves its identity
-// and filename, and the evidence verdict reads it after the scheduler finishes
-// (CLI ADR 0134). The other two are different because protocols/features
+// and filename, and the evidence verdict reads it after the scheduler finishes. The other two are different because protocols/features
 // reserves their identity and filename,
 // and the producer rule (jobmodel.ProducesVerificationReport,
 // jobmodel.ProducesSpecCriteriaProjection) names the task that writes each: a
@@ -249,7 +248,7 @@ func RestoreReservedDeclaredArtifactEvents(job *jobmodel.ScheduledJob, entry *st
 			name = "Executable criteria projection"
 		case output.Path == EvidenceFragmentFilename:
 			// Any task may state evidence: the file's reserved name is the
-			// producer rule (CLI ADR 0134).
+			// producer rule.
 			id = EvidenceFragmentArtifactID
 			name = "Evidence fragments"
 		default:

@@ -76,7 +76,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md",
     "tooling/observe/doc/adr/0003-the-gitlab-component-releases-by-copy.md"
   ]
 }

@@ -178,8 +178,7 @@ declarations, baselines, or waivers. The authoring commands `architecture init`,
 model.
 
 The commands live in the SDD extension,
-[`tooling/sdd-extension`](../../tooling/sdd-extension/README.md). The rationale is
-recorded in [ADR 0008](../../tooling/cli/doc/adr/0008-executable-architecture-command-boundary.md).
+[`tooling/sdd-extension`](../../tooling/sdd-extension/README.md).
 
 ## Strictness and determinism
 

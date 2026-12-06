@@ -4,7 +4,7 @@
 - **Date**: 2026-11-11
 - **Decision**: `one-file-per-decision` in the root `decisions/` directory
 - **Amends**:
-  [CLI ADR 0030](../../../../tooling/cli/doc/adr/0030-settled-decisions-are-a-registry-validate-reads.md),
+  CLI ADR 0030,
   which rejected one file per decision
 - **Scope**: `go.putnami.dev/protocol/features` (`protocols/features`: the
   decision file wire and the scope reader), `@putnami/sdd`

@@ -334,8 +334,7 @@ func refusingClient(t *testing.T) *http.Client {
 	})}
 }
 
-// The framework packages the Windows CLI as compiled/putnami.exe (decision
-// D-W2). The publisher uploads those exact bytes under windows-x64, and keeps
+// The framework packages the Windows CLI as compiled/putnami.exe. The publisher uploads those exact bytes under windows-x64, and keeps
 // reading compiled/putnami from the Unix archive of the same set. The file
 // names are the ones `package --archives` writes for @putnami/cli, published
 // with --binary-name putnami.

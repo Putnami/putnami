@@ -12,8 +12,7 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// The telemetry seam is an ACCEPTANCE CRITERION, recorded
-// as binding in ADR 0001 §4: the engine owns an injected observer, never
+// The telemetry seam is an ACCEPTANCE CRITERION: the engine owns an injected observer, never
 // telemetry. If a later slice moves reporting into the engine body, every
 // adapter that routes through Engine.Run (watch, lifecycle) starts
 // synthesizing user sessions — a consent incident against the rule "never
@@ -96,7 +95,7 @@ func TestRun_UnplannedRunIsNeverObserved(t *testing.T) {
 	}
 }
 
-// TestEngineNeverImportsTelemetry is the structural half of ADR 0001 §4: the
+// TestEngineNeverImportsTelemetry is the structural half of the seam: the
 // engine cannot report telemetry because it cannot reach the package. A slice
 // that "just adds a TrackSessionStart here" fails here first.
 func TestEngineNeverImportsTelemetry(t *testing.T) {
@@ -119,7 +118,7 @@ func TestEngineNeverImportsTelemetry(t *testing.T) {
 		}
 		if strings.Contains(string(data), banned) {
 			t.Errorf("%s references %s: the engine owns the observer SEAM, not telemetry "+
-				"(ADR 0001 §4). Report through Request.Observer, which only the terminal "+
+				". Report through Request.Observer, which only the terminal "+
 				"adapter supplies.", name, banned)
 		}
 	}
@@ -171,7 +170,7 @@ func TestOnlyTheTerminalAdapterSuppliesAnObserver(t *testing.T) {
 
 	if len(sites) != 1 || !strings.HasPrefix(sites[0], wantSite+":") {
 		t.Fatalf("engine.Request observer injection sites = %v, want exactly one in %s.\n"+
-			"  ADR 0001 §4: only the terminal adapter supplies an observer; every other "+
+			"  Only the terminal adapter supplies an observer; every other "+
 			"adapter passes nil so routing it through the engine cannot start reporting "+
 			"sessions.", sites, wantSite)
 	}

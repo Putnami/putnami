@@ -3,7 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-12-02
 - **Amends**: the consequences of CLI
-  [ADR 0102](../../../../tooling/cli/doc/adr/0102-planning-reads-recorded-facts.md):
+  ADR 0102:
   planning an unchanged workspace also starts the settings command of each
   toolchain that declares one
 - **Scope**: `go.putnami.dev/protocol/extension` (`protocols/extension`), the

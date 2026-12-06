@@ -65,7 +65,7 @@ func lifecycleEnv(env *CommandEnv) lifecycle.LifecycleEnv {
 // second workspace load, a second (non-Detailed) extension discovery, a direct
 // planner call, a hand-rolled dedup-by-extension filter, a fixed SchedulerConfig
 // and a scheduler of its own. That was the third of the five hand-assembled
-// lifecycles ADR 0001 §3 collapses; all of it is gone.
+// lifecycles the engine collapses; all of it is gone.
 //
 // It lives in internal/cli, beside the terminal and extension-alias adapters,
 // because internal/engine imports internal/commands for the production doctor
@@ -74,7 +74,7 @@ func lifecycleEnv(env *CommandEnv) lifecycle.LifecycleEnv {
 //
 // Four seams are deliberately NOT the terminal path's:
 //
-//   - The telemetry observer stays nil (ADR 0001 §4). `putnami install` reported
+//   - The telemetry observer stays nil. `putnami install` reported
 //     no telemetry before this slice and must not start: routing a surface
 //     through the engine must never synthesize a user session. The
 //     Request literal below therefore never names the field, which is also what
@@ -186,7 +186,7 @@ func RunWorkspaceJob(ctx context.Context, req lifecycle.WorkspaceJobRequest) (li
 	return lifecycle.WorkspaceJobResult{Outcome: lifecycle.WorkspaceJobOK}, nil
 }
 
-// RestoreGeneratedClients is the first-run pass's client restore (ADR 0087),
+// RestoreGeneratedClients is the first-run pass's client restore,
 // bound to lifecycle.BootstrapOptions.RestoreClients. It runs client-generate
 // over every project as an ordinary cached engine run: the action cache is on,
 // so a hit restores a client and a miss renders it.

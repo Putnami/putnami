@@ -4,7 +4,7 @@
 - **Date**: 2026-11-14
 - **Scope**: `@putnami/go` (`go/extension`): the answer to
   `__putnami toolchain-resolve` for the lock identity `go`
-- **Amends**: [CLI ADR 0077](../../../../tooling/cli/doc/adr/0077-the-core-provisions-the-toolchains-extensions-pin.md),
+- **Amends**: CLI ADR 0077,
   decision 6
 
 ## Context

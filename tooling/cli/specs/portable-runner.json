@@ -75,9 +75,5 @@
         "The local exit code follows the remote gate, a failing task keeps its message, and a completed attempt without a session never reads as success."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0032-portable-runner-foundation.md",
-    "tooling/cli/doc/adr/0037-ignored-input-admission.md"
   ]
 }

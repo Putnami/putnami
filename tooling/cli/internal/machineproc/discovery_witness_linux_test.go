@@ -13,7 +13,7 @@ import (
 )
 
 // TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead pins the
-// witnesses of what a held run's discovery read (CLI ADR 0116 §6a), as the
+// witnesses of what a held run's discovery read, as the
 // worker decides the next request with them: each is taken before
 // discovery read its path, so a manifest written after discovery read it,
 // while discovery still ran, refuses the next request, and so does an
@@ -94,7 +94,7 @@ func TestAHeldRunIsRefusedOnceWhatItsDiscoveryReadMovedAfterTheRead(t *testing.T
 }
 
 // TestAGitConfigurationThatMovesWhileGitListsItIsNotTrusted pins the list of
-// Git's configuration files the decision witnesses (CLI ADR 0116 §6a): it is
+// Git's configuration files the decision witnesses: it is
 // made under stats taken before Git reads the files, and a file that moved
 // while Git listed them leaves a witness that holds nothing, so no run is
 // answered from memory under it; the next decision lists them again.

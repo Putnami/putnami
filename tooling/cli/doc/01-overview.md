@@ -121,8 +121,7 @@ modules — `go.putnami.dev/protocol/*` and `go.putnami.dev/cli/model` — all
 
 `tooling/cli-model` requires **only `go.putnami.dev/protocol/*`**, and that
 restriction is the boundary itself: the model cannot import the CLI, so a symbol
-split onto the wrong side does not compile. See
-[ADR 0006](adr/0006-cli-model-and-command-verticals.md).
+split onto the wrong side does not compile.
 
 ## Exit Codes
 
@@ -139,18 +138,20 @@ The taxonomy is owned by `go.putnami.dev/protocol/cli` — the single source of 
 
 ## Design Records
 
-Architecture decisions live under [`adr/`](adr/), one decision per file, never
-rewritten in place — a reversal gets a new ADR that supersedes the old one.
+A record under [`adr/`](adr/) explains a one-way door: why the choice was made,
+and what would reopen it. A record binds nothing; a check does. A change that
+does better edits the record in place, with its evidence.
 
-| Record | Covers |
-|--------|--------|
-| [ADR 0001 — CLI foundation boundaries](adr/0001-cli-foundation-boundaries.md) | One command catalog, one canonical result model, one engine; the telemetry seam; the deliberate self-execs |
-| [ADR 0002 — CLI vNext contracts](adr/0002-cli-vnext-contracts.md) | Extension contract 3 and the three wire versions that move with it; typed identity; task-owned cache entries; machine output v2; the ratchets that enforce all of it |
-| [ADR 0004 — Agent-artifact ownership](adr/0004-agent-artifact-ownership.md) | Materializing agent content: ownership is proof, one collision aborts everything, no force overwrite, undecidable resolves to preserve |
-| [ADR 0047 — Extension-owned agent content](adr/0047-extension-owned-agent-content.md) | Why `extension:<name>` is the only agent-content opt-in, why the extension's pin is the content's pin, the run-wide ordering, retirement, and the refusal of separately declared artifacts |
-| [ADR 0006 — cli-model and command verticals](adr/0006-cli-model-and-command-verticals.md) | The two boundaries: a model module that cannot import the CLI, and one package per command surface with `shared`/`sharedtest`; the seven rules for a mechanical move; the two ratchets that hold both |
-| [ADR 0010 — The compatibility budget](adr/0010-compatibility-budget.md) | A stated version window per artifact format, what migrates, what is rejected on purpose, and prior-release bytes as the evidence |
-| [ADR 0011 — Release governance and the neutral contributor path](adr/0011-release-governance-and-neutral-ci.md) | The release owner as a role bound to the license; exceptions that expire in the register that owns the rule; the contributor path proved by executing its own documentation |
-| [ADR 0012 — Install trust and the release smoke](adr/0012-install-trust-and-release-smoke.md) | Why the public installer refuses what it cannot verify, never escalates, and enforces the platform matrix; why the smoke's install leg is `install.sh` itself |
-| [ADR 0028 — The `putnami` repository is the source of its own CLI](adr/0028-self-hosted-cli-source-workspace.md) | Why a published CLI pin is exact and fails closed; why a producer declares `cli.source: "workspace"` instead; why plain removal fails open; how `./putnamiw` keys its build on tree content |
-| [ADR 0091 — Nearest ownership and ordering-only scope edges](adr/0091-nearest-ownership-and-ordering-only-scope-edges.md) | Two ownership relations (holds, reads) and two edge families (ordering, impact): why a nested path has one directory owner, why an activated scope's implicit edge never carries `--impacted`, and the scope-config gap accepted with its follow-up |
+- [ADR 0002](adr/0002-cli-vnext-contracts.md): One contract stamp, and a migration or a refusal for every format change
+- [ADR 0010](adr/0010-compatibility-budget.md): The compatibility budget
+- [ADR 0012](adr/0012-install-trust-and-release-smoke.md): The installer refuses what it cannot verify
+- [ADR 0013](adr/0013-sdd-as-a-standalone-extension.md): SDD is a standalone extension, not part of the CLI
+- [ADR 0018](adr/0018-ordered-prerelease-versions.md): Pre-release versions order by commit time
+- [ADR 0055](adr/0055-run-credentials-stay-out-of-repository-processes.md): Run credentials stay out of repository processes
+- [ADR 0071](adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md): An extension command calls the core over a host RPC channel
+- [ADR 0073](adr/0073-the-core-declares-no-development-verb.md): The core declares no development verb
+- [ADR 0076](adr/0076-publication-uploads-leave-the-engine.md): Publication uploads leave the engine
+- [ADR 0082](adr/0082-putnami-serves-no-mcp-server.md): Putnami serves no MCP server
+- [ADR 0092](adr/0092-repository-rules-live-in-agents-constraints.md): Repository rules live in `.agents/constraints.md`
+- [ADR 0098](adr/0098-host-hooks-reach-every-session.md): Host hooks reach every session
+- [ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md): Telemetry counts CI and agent runs and sends no identifier

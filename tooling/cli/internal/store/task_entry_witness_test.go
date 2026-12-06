@@ -31,8 +31,8 @@ func resultOnlyWitnessOf(t *testing.T, root, key string) EntryWitness {
 	return entry.Witness
 }
 
-// TestServeWitnessedServesOnlyTheEntriesTheHeldRunWasServed pins CLI ADR 0116
-// §6a's store half: an answer reports a task served from the local cache only
+// TestServeWitnessedServesOnlyTheEntriesTheHeldRunWasServed pins the held
+// answer's store half: an answer reports a task served from the local cache only
 // while the store holds the very entry the held run's hit read. An untouched
 // entry is served again and its last use stamped as a hit's lookup stamps it;
 // an entry evicted (renamed aside as a collection does, or wiped by a clean),

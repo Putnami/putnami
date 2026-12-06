@@ -264,7 +264,7 @@ func TestDiscoverExtensionsDetailed_SkipWarningDedupedPerProcess(t *testing.T) {
 
 // A machine worker forgets the warnings discovery printed before each run
 // (ForgetProcessMemos): each of its runs warns of a skipped extension, as a
-// run in its own process does (CLI ADR 0116 §4).
+// run in its own process does.
 func TestDiscoverExtensionsDetailed_AWorkerRunWarnsAgain(t *testing.T) {
 	dir := t.TempDir()
 	writeExtensionManifest(t, filepath.Join(dir, "ext"), "{not json")

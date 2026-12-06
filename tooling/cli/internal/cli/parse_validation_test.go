@@ -20,7 +20,7 @@ import (
 
 // What the single validation pass rejects and what it must keep accepting.
 //
-// An earlier test deliberately left invalid input unpinned (ADR 0001); this change
+// An earlier test deliberately left invalid input unpinned; this change
 // alters that. These are the rows that replace it. The complementary guarantee —
 // that a VALID invocation still parses to the same tokens, and therefore to the
 // same cache keys — lives in parse_acceptance_test.go and

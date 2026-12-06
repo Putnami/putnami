@@ -429,7 +429,7 @@ func (c rushCommandLine) waitsForUpstream(name string) bool {
 	return false
 }
 
-// commandOrder is the order of the tasks of one project (CLI ADR 0097): in
+// commandOrder is the order of the tasks of one project: in
 // import mode its build waits for the build of each project it depends on,
 // as rush build orders them, and in both modes a test or lint whose phased
 // command reaches an upstream phase waits for the project's build, and in

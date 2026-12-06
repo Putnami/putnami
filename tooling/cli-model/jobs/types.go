@@ -109,7 +109,7 @@ type JobResult struct {
 	// EntryRecords, set on a result a task-owned entry of the local store
 	// served, names that entry and how many leading Events it supplied. A
 	// session recorder may record those events, and the test cases of Data, as
-	// a reference to the entry rather than as records (tooling/cli ADR 0137).
+	// a reference to the entry rather than as records.
 	// It is nil on every other result.
 	EntryRecords *EntryRecords `json:"-"`
 }

@@ -113,7 +113,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0066-an-extension-installs-and-loads-its-extension-dependencies.md",
     "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
   ]
 }

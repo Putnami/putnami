@@ -159,7 +159,7 @@ func parseUpgradeFlags(args []string) (lifecycle.UpgradeFlags, error) {
 // handler treats "" like a subcommand answers exactly as that subcommand does.
 // Before slice A1b this was a second hand-maintained table plus a hand-keyed
 // switch, and they disagreed: `putnami scopes list --json` worked while
-// `putnami scopes --json` exited 2 (ADR 0001).
+// `putnami scopes --json` exited 2.
 func rejectStructuredIfUnsupported(outputFormat, cmd, sub string) (int, bool) {
 	if !protocolcli.OutputMode(outputFormat).IsStructured() {
 		return ExitSuccess, false

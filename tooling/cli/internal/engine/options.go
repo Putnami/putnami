@@ -43,7 +43,7 @@ type GlobalFlags struct {
 	RetryFailed bool
 	// FailOnDrift is --fail-on-drift: a terminal run whose only failures are
 	// generated-output drift fails, as it does in CI, instead of running again
-	// on the outputs it refreshed (tooling/cli ADR 0142). It is read by the
+	// on the outputs it refreshed. It is read by the
 	// terminal adapter alone and never reaches a task param or a cache key.
 	FailOnDrift     bool
 	CacheTrust      string

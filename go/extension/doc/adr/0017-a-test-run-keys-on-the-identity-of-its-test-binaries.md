@@ -5,7 +5,7 @@
 - **Scope**: `@putnami/go` (`go/extension`): the `test-identity` step of
   `test`, the `test-identity-exec` task, the inputs of `test-exec` and
   `test-env-up`, and the output ports of `build-generate` and `build-describe`
-- **Applies**: CLI [ADR 0043](../../../../tooling/cli/doc/adr/0043-a-cross-project-carrier-task-keys-only-on-what-it-reads.md)
+- **Applies**: CLI ADR 0043
   (artifact inputs, CLI contract 32)
 
 ## Context

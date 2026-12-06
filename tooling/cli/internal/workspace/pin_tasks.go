@@ -29,7 +29,7 @@ func (idx *taskIndex) recordRuntimeEntries(ext *extension.ExtensionDescription, 
 // extensionName that the planner may run in the project and that run one of
 // entries ("" for the main executable), or every one of its task scopes the
 // project may run when every is true, closed under the tasks of the project
-// that depend on them (CLI ADR 0140). A command the
+// that depend on them. A command the
 // workspace-once activation plans answers for no project, as in
 // TasksPlannedIn.
 func (idx *taskIndex) PinnedTasksIn(projectID, extensionName string, every bool, entries map[string]bool) []string {

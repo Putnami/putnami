@@ -14,7 +14,7 @@
   migration; `O_EXCL` and the flag list of point 8 are this ADR's detail.
   D-047 now also says how a project's list resolves over the workspace's
 - **Amends**:
-  [ADR 0007](../../../cli/doc/adr/0007-read-mostly-spec-surface.md), §1 and
+  ADR 0007, §1 and
   §2: `specs init --from` drafts a native spec from an external one
 - **Scope**: `@putnami/sdd` (`tooling/sdd-extension`), the spec contract of
   `protocols/features`, and every workspace that sets
@@ -144,7 +144,7 @@ interpretation of each format, as ADR 0007 §4 requires. `tasks.md` and
   `**/specs/*.json` and `**/putnami.features.json`, so a changed Markdown
   spec would serve a stale verdict. The readers must declare the external
   files their opted-in formats read as task inputs, and
-  [ADR 0015](../../../cli/doc/adr/0015-specs-ratchet-keeps-its-own-discovery.md) follows
+  ADR 0015 follows
   that change.
 - Each reader must keep pace with its upstream format. A format change
   upstream can turn a passing spec into a warning or an error.

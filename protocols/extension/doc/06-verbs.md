@@ -191,7 +191,7 @@ manifests cannot represent. Every `registry` or `cloud` job must have **all
 planned leaf jobs of every listed command** as transitive `dependsOn`
 predecessors — except a **release-set member publication**, which flows from
 its own `package` chain; for it, the AFTER leaves gate the release-set stamp
-(the same-session barrier, or the finalizer) instead (CLI ADR 0023). `runOn:
+(the same-session barrier, or the finalizer) instead. `runOn:
 finally` steps are coordinator work, so they are excluded from the leaf set and
 can neither prove nor block a gate. `serializeAfter` ordering does not count.
 The scheduler grants the token only after those leaves **and every other

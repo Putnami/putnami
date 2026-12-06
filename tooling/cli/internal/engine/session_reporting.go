@@ -113,7 +113,7 @@ func (h *HostedReporters) holders() *sessionreporter.Holders {
 // that may detach its reporting (Request.DetachedReporting,
 // sessionreporter.Detaches) stops each worker at its durable
 // checkpoint and hands what remains to a detached replay, then starts one for
-// each of the newest other sessions a replay still owes (ADR 0115). Any other
+// each of the newest other sessions a replay still owes. Any other
 // run drains before it returns.
 func finishSessionReporting(ctx context.Context, req *Request, reporters *sessionreporter.Runs, session *workspace_state.Session, finalizeErr error) {
 	if finalizeErr != nil {

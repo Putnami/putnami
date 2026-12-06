@@ -137,7 +137,7 @@ func (a *App) runBoundRequest(ctx context.Context, wsRoot string, cfg *wsproto.C
 		Hooks:             cfg.Hooks,
 		HostedRemoteCache: hostedCache,
 		HostedReporters:   hostedReporters,
-		// No observer (ADR 0001 §4): the submitter's placement is the user's
+		// No observer: the submitter's placement is the user's
 		// run, and the executing side must not report a second session for it.
 		Preflight:       doctor.DoctorPreflight,
 		VersionSnapshot: boundVersionSnapshot(request),

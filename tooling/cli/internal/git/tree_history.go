@@ -28,7 +28,7 @@ import (
 // repository the error is an *gitread.UnmanagedError.
 //
 // The cut is read in-process (inprocess_*.go) when the repository's state is one
-// the reader supports, and from Git otherwise (tooling/cli ADR 0112).
+// the reader supports, and from Git otherwise.
 func CandidateFiles(root string) ([]protocoljob.CandidateFile, error) {
 	if files, err := candidateFilesInProcess(root); !inProcessUnsupported(err) {
 		return files, err
@@ -37,7 +37,7 @@ func CandidateFiles(root string) ([]protocoljob.CandidateFile, error) {
 }
 
 // CandidateFilesWitnessed is CandidateFiles with the paths whose stats witness
-// the listing (tooling/cli ADR 0113 §3), when the reader read it in-process:
+// the listing, when the reader read it in-process:
 // the index, each directory the untracked walk read, each untracked nested
 // repository it listed, each ignore file it read or could have read, and the
 // files Git's configuration was read from. The witness is nil when Git listed
@@ -205,7 +205,7 @@ func IgnoresDirectories(root string, rels []string) (map[string]bool, error) {
 		input.WriteByte(0)
 	}
 	// Exit status 1 says none of them is ignored: an empty answer, which the
-	// process's held answers keep like any other (tooling/cli ADR 0136).
+	// process's held answers keep like any other.
 	data, _, err := gitread.RunHeld(root, input.String(), gitread.RepositoryEnvironment(os.Environ()), checkIgnoreArgs, func() (string, string, error) {
 		cmd := exec.Command(gitread.Executable(), checkIgnoreArgs...)
 		cmd.Dir = root

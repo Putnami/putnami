@@ -165,7 +165,7 @@ type sessionReporterConfig struct {
 	packages bool
 	// rebuilt records that the engine named framing version 5: an
 	// acknowledgement that offers packages also says packagesRebuilt: true
-	// once the destination advertised them (CLI ADR 0137). An engine of
+	// once the destination advertised them. An engine of
 	// version 4 refuses the member, so it never gets it.
 	rebuilt bool
 }

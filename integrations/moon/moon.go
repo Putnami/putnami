@@ -67,7 +67,7 @@ func Stack() (stacks.Stack, error) {
 
 // Mode reads the adoption mode of the workspace at root, from its
 // options["@putnami/moon"].mode: import when it states none, as putnami init
-// --from imports without a terminal (D-064), and an error for a value that is
+// --from imports without a terminal, and an error for a value that is
 // no mode.
 func Mode(root string) (string, error) {
 	return stacks.AdoptionMode(root, ExtensionName)

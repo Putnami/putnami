@@ -697,7 +697,7 @@ function defaultTypeRoots(dir: string): string[] {
   }
 }
 
-/** Links `target` at `path`: a directory symlink, or a junction on Windows (D-W6). */
+/** Links `target` at `path`: a directory symlink, or a junction on Windows. */
 /**
  * Links the dependency `name` this proof project installed into the project's
  * node_modules, and each bin its package.json declares into node_modules/.bin,

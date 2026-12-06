@@ -59,8 +59,5 @@
       "id": "release-smokes-hand-the-channel-to-init",
       "text": "smoke-check-release.sh and smoke-check-release.ps1 export the channel they are started on as PUTNAMI_CHANNEL, after they clear every PUTNAMI_ variable and before the init leg, so the init command line stays the public one and a value the caller exported never reaches it."
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0056-init-resolves-on-one-channel.md"
   ]
 }

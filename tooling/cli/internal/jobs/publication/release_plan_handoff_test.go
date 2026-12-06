@@ -99,7 +99,7 @@ func TestReleaseCapabilityHandoffCanonicalSelection(t *testing.T) {
 }
 
 // TestReleaseCapabilityHandoffArmsAPlanThatSelectsNothing pins the no-impact
-// publication: the finalizer still releases the head set unchanged (ADR 0017),
+// publication: the finalizer still releases the head set unchanged,
 // so the broker must be armed for that one release. The handoff carries an
 // empty member list under the run's own source revision, and a member the run
 // did not select never appears in it.

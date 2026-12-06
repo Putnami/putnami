@@ -20,7 +20,7 @@ because it read files no cache key could hold:
   ignores both unless a project commits them.
 
 A key over those files would describe whichever build last ran, not the tree.
-The input `git:**` ([CLI ADR 0041](../../../cli/doc/adr/0041-git-candidate-file-inputs.md))
+The input `git:**`
 holds the repository's candidate cut: the tracked files and the untracked files
 no ignore rule excludes. A task keyed on it is sound only when it reads nothing
 else.
@@ -52,7 +52,7 @@ the verdict depends on comes only from an ignored file: discovery already
 preferred the sidecar and the manifests, so that a cold clone and a built tree
 reach one verdict. A provider that commits its generation contract keeps it at
 `clientgen.json` in its root, outside the `.gen/clientgen` tree the Go
-`build-describe` empties ([CLI ADR 0068](../../../cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)). It is a candidate, so the
+`build-describe` empties. It is a candidate, so the
 check reads it, and its targets win over the manifests.
 
 **4. The task is keyed on `git:**`.** It declares the project-scoped input
@@ -89,8 +89,7 @@ on another branch or in another directory is a hit.
 A file committed under `.gen/clientgen` or `.gen/schema` is no longer
 supported. The Go `build-describe` owns both trees whole and fails while Git
 tracks a file there, and the TypeScript `build-generate` owns `.gen` whole and
-deletes such a file
-([CLI ADR 0068](../../../cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)).
+deletes such a file.
 This is a breaking change, and under D-004 it ships in a minor release.
 Decision 3 still reads such a file when the cut holds it, and the check now
 also reports each one as `clientgen.committed-generated-contract`, naming its

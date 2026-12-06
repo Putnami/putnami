@@ -26,7 +26,7 @@ import (
 // which the orchestrator hands a deploy job its workload contract. It is not a
 // user flag and no manifest declares it: the environment, the set, and the
 // members are decided by the CLI from the repository's CI document and the
-// release-set provider (ADR 0021 §13, §14).
+// release-set provider (§14).
 const DeployTargetParamName = "deployTarget"
 
 // DeployTarget is what ONE deploy job receives: the environment being
@@ -59,7 +59,7 @@ type DeployTarget struct {
 // The member list is the workload's own slice of the set — its `oci` image,
 // its `put` configuration, and its `put` migration members — because a
 // workload is a project with an image plus the artifacts published beside it
-// from the same set (ADR 0021 §14). The CLI executes no migration order: the
+// from the same set. The CLI executes no migration order: the
 // backend applies migrations forward, then the configuration, then the image,
 // and refuses a rollback behind migrations that are neither reversible nor
 // compatible.
@@ -91,7 +91,7 @@ type DeployWorkloadTarget struct {
 
 // DeployOptions is the typed run input the engine extracts from the command
 // line for a deploy. It exists for the same reason ReleaseSetOptions does: the
-// engine assembles runs and owns no environment policy (ADR 0001 §3).
+// engine assembles runs and owns no environment policy.
 type DeployOptions struct {
 	// ConsumesReleaseSet reports that the run names a command whose loaded
 	// jobs declare the consumesReleaseSet trait
@@ -284,7 +284,7 @@ func workloadRuleMatches(ws *workspace.Workspace, name string, environment cipro
 // releasing marks a session that publishes in the same DAG. Its set does not
 // exist yet: the contract is bound without one and the release-set barrier
 // completes it from the set it just released, which is what keeps a publish
-// and the deploy that follows it on exactly one snapshot (ADR 0021 §13).
+// and the deploy that follows it on exactly one snapshot.
 func PrepareDeployTargets(
 	ctx context.Context,
 	options DeployOptions,

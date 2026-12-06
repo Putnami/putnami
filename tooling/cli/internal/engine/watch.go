@@ -109,7 +109,7 @@ func forcesServeWatch(req *Request, isServeMode bool) bool {
 // otherwise (A4 and A5a both learned this), so every field below is either
 // forwarded deliberately or withheld deliberately:
 //
-//   - Observer is NEVER set (ADR 0001 §4). Watch reports session:start exactly
+//   - Observer is NEVER set. Watch reports session:start exactly
 //     once, from the outer terminal run's initial plan, and nothing per
 //     iteration. A per-iteration observer would turn one `putnami serve` into a
 //     session report per file save — a consent incident arriving as a refactor

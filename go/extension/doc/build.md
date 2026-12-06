@@ -397,8 +397,7 @@ those bytes.
 
 ## Execution Flow
 
-A step that the project gives no work is not planned
-([CLI ADR 0132](../../../tooling/cli/doc/adr/0132-a-plan-holds-only-the-steps-a-project-context-gives-work-to.md)): its gate is decided once per plan, from
+A step that the project gives no work is not planned: its gate is decided once per plan, from
 the project's files, and kept until one of them changes.
 
 - **Config merge** is planned when the project or a member of its dependency
@@ -513,8 +512,7 @@ the project's files, and kept until one of them changes.
      project that joins or leaves the closure, moves the key. The key also
      moves with the project type and with the extension's code, which holds the
      runtime defaults. No commit, ref or checkout path reaches the key
-   - Both files declare `emptied`
-     ([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)):
+   - Both files declare `emptied`:
      the engine removes them before the step executes and on a cache hit of
      an entry that records them absent. A library and a workload that declares
      nothing report a skip, which is cached as the manifest's absence, so an
@@ -690,8 +688,7 @@ routes therefore do not conflict on the file. The task fails on drift: when the 
 the committed `schema/http-routes.json`, the build fails with
 `generated-output-drift`. The worktree then holds the regenerated inventory:
 commit it. Outside CI, and without `--fail-on-drift`, a build, test or lint
-that stops only on that drift runs once more on the refreshed inventory (CLI
-ADR 0142). A stale inventory never lands silently. When two pull requests that
+that stops only on that drift runs once more on the refreshed inventory. A stale inventory never lands silently. When two pull requests that
 change the same route conflict on the file, rebuild the project rather than
 merging the file by hand.
 
@@ -853,8 +850,7 @@ nothing to merge writes no merged config file, a workload that authors
 and a library's `bin/` is empty because its build evidence is a compile check.
 
 `build-describe`'s `.gen/schema/` also declares `emptied`
-([protocol ADR 0009](../../../protocols/extension/doc/adr/0009-an-optional-project-output-may-ask-to-be-emptied.md),
-[CLI ADR 0068](../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)).
+([protocol ADR 0009](../../../protocols/extension/doc/adr/0009-an-optional-project-output-may-ask-to-be-emptied.md)).
 The engine empties it before the task executes, including a describe that
 skips because the project has no main package, and on a restore of an entry
 that records it empty. Nothing committed lives under it. The task itself

@@ -25,7 +25,7 @@ import (
 
 // Host hooks: the hooks an extension declares (the manifest's `hostHooks`
 // member), and the core's client restore hook, written into the agent hosts'
-// own hook files (ADR 0081, ADR 0087).
+// own hook files.
 //
 // Only an explicit `putnami install`, `init` or `upgrade` writes them. An
 // extension's hooks are written when the workspace opts into its agent

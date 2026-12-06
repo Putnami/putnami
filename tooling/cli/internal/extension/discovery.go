@@ -31,7 +31,7 @@ type DiscoveryResult struct {
 	// provider is absent.
 	RemovedCapabilities []RemovedCapability
 	// Dependencies are the extensions of the workspace's graph that
-	// putnami.workspace.json does not declare (ADR 0066), loaded or not. A
+	// putnami.workspace.json does not declare, loaded or not. A
 	// dependency that did not load is also in Skipped, naming its dependent.
 	Dependencies []GraphDependency
 }

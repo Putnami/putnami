@@ -6,7 +6,7 @@ import (
 )
 
 // shellNotFound is the error a workspace hook returns when `sh` is not on
-// PATH. Hooks run with `sh -c` on every platform (decision D-W3); on Windows
+// PATH. Hooks run with `sh -c` on every platform; on Windows
 // that shell comes from Git for Windows, so the error names it as the
 // prerequisite.
 func shellNotFound(err error) error {

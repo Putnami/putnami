@@ -195,7 +195,7 @@ const ledgerSubscriber = "ledger"
 // subscribes to the recorded session's event stream from its first byte and
 // visits every record in order, torn trailing bytes included.
 //
-// A task:end that names a cache entry (ADR 0137) is visited as the records the
+// A task:end that names a cache entry is visited as the records the
 // entry holds, then the task:end without its reference, each at the task:end's
 // position. One whose records this CLI cannot rebuild is visited as it is,
 // after note, when set, receives why (sessionrefs.Resolve).

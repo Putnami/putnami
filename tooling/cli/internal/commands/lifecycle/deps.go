@@ -430,7 +430,7 @@ func depsEditTarget(ws *workspace.Workspace, editors map[string]string, action, 
 // Before slice A5a this function WAS a private lifecycle: its own
 // workspace load, its own extension discovery, its own planner call, its own
 // dedup-by-extension filter, its own SchedulerConfig and its own
-// scheduler — the third of the five hand-assembled copies ADR 0001 §3
+// scheduler — the third of the five hand-assembled copies the engine
 // collapses. All of it now lives behind LifecycleEnv.RunJob, over Engine.Run.
 func runWorkspaceJob(ctx context.Context, env LifecycleEnv, req WorkspaceJobRequest) (WorkspaceJobResult, error) {
 	// Structured commands (deps install, upgrade) skip App.Run's pre-discovery

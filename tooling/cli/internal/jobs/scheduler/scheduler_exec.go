@@ -367,7 +367,7 @@ func (s *Scheduler) prepareTask(
 	}
 
 	// A task that executes starts from an empty owned directory, so its entry
-	// holds only what this run wrote (ADR 0064). The emptying comes after the
+	// holds only what this run wrote. The emptying comes after the
 	// drift reference, which must see what the worktree held before the run,
 	// and after the detach above, so no rename reaches through a link into the
 	// store. It comes before everything that writes for this task: the stamp
@@ -384,7 +384,7 @@ func (s *Scheduler) prepareTask(
 	// This project is about to execute rather than reuse an existing artifact.
 	// Bring its version metadata to this run's identity once. A stamp whose
 	// identity already matches keeps its build time, as an all-hit project's
-	// does, so a task that executes on every run rewrites no stamp (ADR 0121).
+	// does, so a task that executes on every run rewrites no stamp.
 	// A follower executes nothing, and its keys admit no write to the project
 	// tree (lockFollowerOutputs): its leader refreshed the stamp and ran the
 	// hook in this project.
@@ -1186,7 +1186,7 @@ func (s *Scheduler) replayResultEvents(job *ScheduledJob, result *JobResult) {
 // identity, once per project and session, before the first task of the
 // project that executes. It writes only when the stamp's identity differs
 // from the run's: its source binding moved since prepareRun, or no stamp is
-// there. A matching stamp keeps its bytes, build time included (ADR 0121).
+// there. A matching stamp keeps its bytes, build time included.
 // buildTime is read only as information, by a workload's /version answer and
 // the TypeScript getBuildInfo(). No key over a plain file pattern or a generate
 // asset holds it (store.versionStampInvocationFields); a raw git: input over a
@@ -1247,8 +1247,7 @@ func (s *Scheduler) refreshVersionFile(job *ScheduledJob) {
 // paid on every task to close a window nothing reaches.
 //
 // It returns the stamp's path when it rewrote the stamp, so the restore drops
-// the digests of the stamp it replaced even when the restore wrote no output
-// (ADR 0119).
+// the digests of the stamp it replaced even when the restore wrote no output.
 func (s *Scheduler) restampRestoredVersionStamp(job *ScheduledJob, entry *store.TaskEntry) string {
 	if job == nil || job.Project == nil || !restoreReplacesVersionStamp(entry) {
 		return ""

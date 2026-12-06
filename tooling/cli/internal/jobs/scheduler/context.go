@@ -206,12 +206,10 @@ type JobContextJob struct {
 	Name string `json:"name"`
 }
 
-// treeBaseVersion is the base version of every line in what a cached task reads
-// (ADR 0060): its job context and the capability packages of the build stamp.
+// treeBaseVersion is the base version of every line in what a cached task reads: its job context and the capability packages of the build stamp.
 const treeBaseVersion = "0.0.0"
 
-// versionsSeenBy returns the version of each line that a job's context carries
-// (ADR 0060).
+// versionsSeenBy returns the version of each line that a job's context carries.
 //
 // Git resolves a line's version from the tags and commit messages a checkout
 // holds, not from the tree, so two lanes that build one tree resolve two

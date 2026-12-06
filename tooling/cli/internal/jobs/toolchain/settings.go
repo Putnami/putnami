@@ -165,7 +165,7 @@ func RuntimeToolchainSettingsForRefs(ext *model.ExtensionDescription, refs []str
 // RefreshRuntimeToolchainSettings runs again the settings command of every
 // available toolchain of exts that declares one, and of every extension a job
 // of planned binds, and stores its new answer on the resolution. A run the
-// machine worker answers from memory (CLI ADR 0116) reuses the resolutions of
+// machine worker answers from memory reuses the resolutions of
 // an earlier run, which keep the answer of that run: Go's environment file
 // may have changed since, and no witness of the held run sees it (extension
 // protocol ADR 0024). It runs each command once, as a resolution does.

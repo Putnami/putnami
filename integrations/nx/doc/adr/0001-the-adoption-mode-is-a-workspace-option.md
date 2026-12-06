@@ -5,20 +5,18 @@
   and by
   [ADR 0017 of `tooling/stacks`](../../../../tooling/stacks/doc/adr/0017-an-import-never-changes-the-tool-that-checks-the-code.md):
   the sync declares `@putnami/typescript`, only when a target moves to it.
-  Amended on 2026-11-26: decision D-064 moved to `tooling/cli/decisions/` and
-  now reads that `init --from` adopts in import or delegate mode, import by
-  default where the tool's extension supports it, else delegate, and that
-  `--mode` chooses and skips the question. Bazel and Pants, which only
-  delegate, adopt in delegate mode without a terminal
+  `init --from` adopts in import or delegate mode, import by default where
+  the tool's extension supports it, else delegate, and `--mode` chooses and
+  skips the question. Bazel and Pants, which only delegate, adopt in delegate
+  mode without a terminal
 - **Date**: 2026-11-09
 - **Scope**: `integrations/nx` (`@putnami/nx`) and `tooling/cli`
   (`putnami init --from`); builds on
   [ADR 0008 of `tooling/stacks`](../../../../tooling/stacks/doc/adr/0008-a-delegated-stack-keeps-its-tool-cache.md)
-  and D-064
 
 ## Context
 
-`putnami init --from nx` adopts a Nx repository in one of two modes (D-064).
+`putnami init --from nx` adopts a Nx repository in one of two modes.
 In delegate mode every build, test and lint target runs through `nx run`,
 and Nx keeps its cache. In import mode Putnami's runner and cache take over
 the targets it can map. The CLI must not read Nx's configuration: the

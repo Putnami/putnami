@@ -137,7 +137,7 @@ func TestCatalog_StructuredOutputGatesEveryCapablePath(t *testing.T) {
 // exists for: a bare `putnami <root>` whose handler runs a structured-output
 // subcommand must accept --output=json|jsonl, because it produces exactly that
 // subcommand's bytes. `putnami scopes --json` exited 2 while
-// `putnami scopes list --json` worked (ADR 0001), and only the capability
+// `putnami scopes list --json` worked, and only the capability
 // lookup differed.
 func TestCatalog_StructuredOutputReachesBareRoots(t *testing.T) {
 	t.Parallel()

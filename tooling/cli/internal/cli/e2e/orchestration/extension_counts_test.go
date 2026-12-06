@@ -76,7 +76,7 @@ type extensionCase struct {
 	// settings is how many settings commands the case's runtime toolchains
 	// declare: each runs once per run, planning an unchanged workspace
 	// included, as an engine process of kind other (extension protocol ADR
-	// 0024, CLI ADR 0102 amended).
+	// 0024).
 	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
@@ -159,7 +159,7 @@ var clientgenFiles = map[string]string{
 
 // The engine reads the index and the work tree in-process: the one config
 // call of a cold ceiling reads Git's configuration for it, and the listings it
-// replaced leave ls-files (tooling/cli ADR 0112).
+// replaced leave ls-files.
 var extensionCases = []extensionCase{
 	{
 		name:        "go",
@@ -398,7 +398,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		// config 1: the witness of the Git answers the run keeps reads the
-		// configuration, which no other read of this run opens (ADR 0136).
+		// configuration, which no other read of this run opens.
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold:    "engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:    "engine none | engine git none | jobs none | jobs git none",

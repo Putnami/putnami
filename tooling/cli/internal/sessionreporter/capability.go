@@ -52,16 +52,15 @@ type Capability struct {
 	// session. Session retention knows both names.
 	StateFile, LockFile string
 	// View: its events.jsonl frames carry the trimmed view of the stream, not
-	// its raw bytes, from checkpoint version 2 on (ADR 0083).
+	// its raw bytes, from checkpoint version 2 on.
 	View bool
 	// LargeFrames: the engine names framing version 3 in its provider's
-	// environment and cuts frames at the cap the provider acknowledges
-	// (ADR 0131).
+	// environment and cuts frames at the cap the provider acknowledges.
 	LargeFrames bool
 	// Packages: the engine names framing version 4 in its provider's
 	// environment, and the session switches to packages at the first
 	// acknowledgement that offers them before any events.jsonl or
-	// session.json frame left (ADR 0135).
+	// session.json frame left.
 	Packages bool
 }
 
@@ -103,13 +102,13 @@ func (c Capability) sends(artifact string) bool {
 // and records beside the view cursor the raw offset the subscription
 // acknowledges. A CLI that predates the view refuses version 2.
 // packagesCheckpointVersion, for a Packages capability only, is a session that
-// switched to packages (ADR 0135): it frames no events.jsonl, session.json or
+// switched to packages: it frames no events.jsonl, session.json or
 // spec-verification.json, records the packages acknowledged and the raw offset
 // the subscription acknowledges, and a CLI that predates packages refuses it
 // rather than frame a stream its receiver holds as packages.
 //
 // The three others are those of a session that records reused tasks by
-// reference to their cache entry (ADR 0137): their framing puts back, before
+// reference to their cache entry: their framing puts back, before
 // a task:end that names an entry, the records the entry holds.
 // resolvedViewCheckpointVersion and resolvedPackagesCheckpointVersion are the
 // view and the packages of such a session; resolvedRawCheckpointVersion frames

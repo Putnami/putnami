@@ -54,8 +54,7 @@ GET  {base}/{namespace}/{package}/versions/{version}/manifest
 | `deployment` | `application/vnd.putnami.infra.deployment.v2+json` | none |
 
 An `archive` blob is `application/gzip`, except the CLI's own release, whose
-platform assets may be raw executables (`application/octet-stream`, CLI
-decision D-W2). A release archive is a member of ecosystem `archive`; a config, migration,
+platform assets may be raw executables (`application/octet-stream`). A release archive is a member of ecosystem `archive`; a config, migration,
 doc or deployment member is a member of ecosystem `put`. Both live on the Put registry.
 
 A `deployment` manifest is a workload's deployment declaration: the canonical

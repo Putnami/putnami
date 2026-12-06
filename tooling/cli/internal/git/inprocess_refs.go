@@ -11,7 +11,7 @@ import (
 
 // HeadSHA is what `git rev-parse HEAD` answers in root: the object HEAD
 // names. It is read in-process when root is the work tree's root of a
-// repository the reader opens and HEAD is a plain ref (tooling/cli ADR 0112),
+// repository the reader opens and HEAD is a plain ref,
 // and from Git otherwise.
 func HeadSHA(root string) (string, error) {
 	if repo, err := openLocal(root); err == nil {

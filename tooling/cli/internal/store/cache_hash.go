@@ -86,7 +86,7 @@ type fileEntry struct {
 //
 // It also reports whether a match is a symbolic link, and the directories
 // the walk listed, its search root first (absent when the root does not
-// exist), for the input record's witness (tooling/cli ADR 0113).
+// exist), for the input record's witness.
 func globDoubleStar(dir, pattern string) ([]string, bool, []string) {
 	pattern = filepath.ToSlash(pattern)
 	parts := strings.SplitN(pattern, "**", 2)
@@ -271,7 +271,7 @@ type collectionFacts struct {
 	// unlisted says a pattern's listing could not be named (listedGlob).
 	unlisted bool
 	// cutWitness holds the paths whose stats witness the listing the Git
-	// candidates came from, nil when Git listed it (ADR 0113 §3).
+	// candidates came from, nil when Git listed it.
 	cutWitness []string
 	// bases holds the basis of each input selector's answer, relative to
 	// the collection's directory: what the extension read to list its files.
@@ -279,7 +279,7 @@ type collectionFacts struct {
 	// listed holds the paths an ordinary pattern's selection depends on
 	// besides the files it selected: each directory a walk or a glob
 	// listed, and each path a pattern without a glob looked up. A missing
-	// one is witnessed by its nearest existing directory (ADR 0113).
+	// one is witnessed by its nearest existing directory.
 	listed []string
 }
 
@@ -417,7 +417,7 @@ func collectOrdinaryFiles(dir string, patterns, excludes []string) ([]fileEntry,
 			matches, _ = filepath.Glob(full)
 			// What Glob read, for the input record's witness: a listing that
 			// does not select what Glob selected leaves the digest
-			// unrecorded (ADR 0113 §1).
+			// unrecorded.
 			if seen, read := listedGlob(full); slices.Equal(seen, matches) {
 				listed = append(listed, read...)
 			} else {
@@ -464,7 +464,7 @@ const missingPrefix = "\x00missing\x00"
 
 // listedGlob is filepath.Glob that also returns the paths it read: each
 // directory it listed and each path without a glob it looked up. Their
-// stats witness its selection in the input record (ADR 0113 §1). Its matches
+// stats witness its selection in the input record. Its matches
 // are Glob's for every pattern Glob accepts; a caller records nothing when
 // they differ.
 func listedGlob(pattern string) (matches, read []string) {
@@ -739,7 +739,7 @@ type CandidateCut struct {
 	Modes    map[string]string
 	Unmerged map[string]bool
 	// Witness holds the absolute paths whose stats witness the listing when
-	// it was read in-process, nil when Git listed it (ADR 0113 §3).
+	// it was read in-process, nil when Git listed it.
 	Witness []string
 }
 
@@ -796,7 +796,7 @@ func gitInputPrefixes(root, dir string, includes []string) []string {
 // (sourcebinding.HostStatsExecBit). The mode marker differs from the bare
 // "git-file" marker earlier keys used, so every key over a regular candidate
 // moved to an address no earlier entry occupies, and no cacheKeyVersion bump
-// was needed (ADR 0063).
+// was needed.
 func gitCandidateDigest(file fileEntry, buf []byte, statsExecBit bool) []byte {
 	h := sha256.New()
 	if file.info.Mode()&os.ModeSymlink != 0 {
@@ -1401,7 +1401,7 @@ func witnessedHashFiles(cut CandidateSource, dir string, patterns []string, expa
 		return "", nil, err
 	}
 	// What the input record witnesses: every file the collection selected
-	// and every path it read to select them (ADR 0113 §1). An input selector
+	// and every path it read to select them. An input selector
 	// leaves none: its files come from an answer.
 	record := &recordWitness{
 		dir: collected.dir, listed: collected.facts.listed, unlisted: collected.facts.unlisted,
@@ -1442,7 +1442,7 @@ func witnessedHashFiles(cut CandidateSource, dir string, patterns []string, expa
 }
 
 // recordWitness is what the input record keeps beside a collected digest:
-// the files it selected and the paths it read to select them (ADR 0113 §1).
+// the files it selected and the paths it read to select them.
 type recordWitness struct {
 	// dir is the directory the collection read; keyDir the one the digest
 	// is keyed by, the same but where a link leads elsewhere.

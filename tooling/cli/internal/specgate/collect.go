@@ -63,7 +63,7 @@ func Collect(ws *workspace.Workspace, planned []*jobs.ScheduledJob, results map[
 // the workspace and the recovery: Clock says one depends on the instant of
 // the evaluation, because a group it evaluated holds a threshold check over a
 // rolling window, whose observation goes stale with time. A machine worker
-// replays a held gate only when it reads no clock (CLI ADR 0116 §6a).
+// replays a held gate only when it reads no clock.
 type Reads struct {
 	Clock bool
 }

@@ -64,8 +64,7 @@ putnami extensions install --user @putnami/cloud
 ```
 
 The first command writes those skills to `~/.claude/skills` and
-`~/.agents/skills` (`agentContent.userScope`,
-[CLI ADR 0085](../cli/doc/adr/0085-a-user-scope-install-writes-the-skills-its-extension-names.md)).
+`~/.agents/skills` (`agentContent.userScope`).
 In such a repository, `context` answers what a change touches from
 `putnami observe --output=json`, and `spec` writes the Spec Kit, OpenSpec,
 Kiro or Gherkin spec the repository keeps, which `putnami observe` then reads.
@@ -311,8 +310,7 @@ resolves serves it, `putnami extensions install @putnami/contributor` and
 `putnami install` fail, declared or not; the
 [compatibility window](doc/03-entry-point-migration.md#publication-and-compatibility-window)
 states what works before publication and which CLI reads the content. The two
-superseded artifacts are deleted, and no CLI from this release on installs them
-([CLI ADR 0047](../cli/doc/adr/0047-extension-owned-agent-content.md)).
+superseded artifacts are deleted, and no CLI from this release on installs them.
 
 Hosted finalization naming a parent without `--workflow-file` writes its own
 delivery record: the stages the session recorded, and the final gate and the

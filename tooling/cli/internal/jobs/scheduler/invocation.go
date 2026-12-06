@@ -41,7 +41,7 @@
 //
 // THIS file owns the runtime relation. Whether the resource needs to exist at
 // all is decided at run time, by the first consumer that misses the cache
-// (invocation_lazy.go, CLI ADR 0129). The plan-time half of the relation lives in
+// (invocation_lazy.go). The plan-time half of the relation lives in
 // internal/jobs/planner/invocation.go: resolving `finalizes` onto plan nodes
 // (which is also where the producing-action stamp the cache identity needs is
 // attached) and the one-invocation-per-step rule that keeps ownership of a step

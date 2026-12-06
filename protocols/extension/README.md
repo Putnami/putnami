@@ -316,8 +316,7 @@ protocol v2, and lock format v2. Adaptation of contract ≤ 2 manifests is
 own source and fails if an adaptation function reappears, so the middle tier
 cannot come back by accident. The reasoning is recorded in
 [ADR 0002 of `@putnami/cli`](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md),
-whose scope explicitly covers this module; the boundaries it extends are in
-[ADR 0001](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md).
+whose scope explicitly covers this module.
 
 Contract 4 adds `sessionPrerequisites`. Their selection, projected parameters
 and functional verification gates are part of the command's execution meaning,
@@ -402,5 +401,4 @@ Putnami".
 The spec lists every ADR under [`doc/adr`](doc/adr). Two more decisions scope
 `protocols/extension` explicitly:
 
-- [ADR 0001 — CLI foundation boundaries: catalog, result, engine](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md)
 - [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)

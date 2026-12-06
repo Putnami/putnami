@@ -65,7 +65,7 @@ const extensionName = "@putnami/sdd"
 
 // runtimeVersion returns the version of the manifest this runtime is installed
 // under, read at run time so the executable links no version of its own and
-// its bytes move only with its code (CLI ADR 0139). A runtime outside an
+// its bytes move only with its code. A runtime outside an
 // installed tree answers "".
 var runtimeVersion = sync.OnceValue(func() string { return runtimeinfo.ExecutableVersion(extensionName) })
 

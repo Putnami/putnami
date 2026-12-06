@@ -242,7 +242,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0001-cli-foundation-boundaries.md",
     "tooling/cli/doc/adr/0002-cli-vnext-contracts.md",
     "protocols/extension/doc/adr/0001-ecosystem-profiles-declared-by-extensions.md",
     "protocols/extension/doc/adr/0002-runtime-toolchains-are-lock-pinned-under-the-current-contract.md",
@@ -259,7 +258,6 @@
     "protocols/extension/doc/adr/0013-a-default-that-takes-positionals-requires-contract-15.md",
     "protocols/extension/doc/adr/0014-a-declared-output-may-be-read-by-dependents.md",
     "protocols/extension/doc/adr/0020-a-host-hook-may-run-at-the-prompt-in-the-background.md",
-    "tooling/cli/doc/adr/0105-a-toolchain-that-names-its-own-executable-is-recorded.md",
     "protocols/collaboration/doc/adr/0004-a-provider-is-declared-under-providers-and-speaks-its-own-wire.md",
     "protocols/collaboration/doc/adr/0007-a-declared-result-member-may-join-version-1.md"
   ]

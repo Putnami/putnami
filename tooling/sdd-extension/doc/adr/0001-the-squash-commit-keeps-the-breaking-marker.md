@@ -66,7 +66,7 @@ is too late.
 8. **The step is never served from cache.** Its verdict reads an environment
    variable and Git history, and the candidate cut holds neither. A key would
    need the commits of the range, and
-   [ADR 0059 of the CLI](../../../cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md)
+   ADR 0059 of the CLI
    keeps commits out of every key. The task declares the variable as an `env`
    input to state the contract, and declares its cache disabled.
 9. **A shallow clone is refused.** It holds part of the range, so the step

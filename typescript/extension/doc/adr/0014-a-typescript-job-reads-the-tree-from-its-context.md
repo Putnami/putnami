@@ -4,7 +4,7 @@
 - **Scope**: `@putnami/typescript` (`typescript/extension`): the `build-tsc`,
   `lint-all`, `lint-check` and `validate-api` tasks
 - **Applies**: [protocols/job ADR 0002](../../../../protocols/job/doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md);
-  keeps [tooling/cli ADR 0062](../../../../tooling/cli/doc/adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md)
+  keeps tooling/cli ADR 0062
 
 ## Context
 

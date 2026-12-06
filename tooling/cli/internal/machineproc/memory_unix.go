@@ -20,7 +20,7 @@ import (
 )
 
 // The worker's memory of the last run it served per worktree, and whether a
-// request could be answered from it (CLI ADR 0116 §6a). The worker decides;
+// request could be answered from it. The worker decides;
 // the engine answers each of its runs of a request decided answerable from
 // what the held run's engine run at the same position loaded and planned
 // (RunMemory, engine.HeldRuns), and the scheduler each plan from the record
@@ -208,7 +208,7 @@ func (RunMemory) Keep(root string, record any, answered bool) {
 
 // Refused records why the record Take returned answered no plan of the run:
 // the scheduler found that an entry a task of the held run was served from
-// moved since (CLI ADR 0116 §6a). The decision records the first reason.
+// moved since. The decision records the first reason.
 func (RunMemory) Refused(root, reason string) {
 	memory.Lock()
 	defer memory.Unlock()
@@ -226,7 +226,7 @@ func (RunMemory) Refused(root, reason string) {
 // and when anything the decision witnessed moved since it was taken. What ran
 // in this process before the engine, a first-use bootstrap or a before-hook,
 // can write the worktree or move Git, and the engine then loads and plans what
-// is there (CLI ADR 0116 §6a).
+// is there.
 func (RunMemory) TakeRun(root string) any {
 	return offerRun(root, true)
 }
@@ -235,7 +235,7 @@ func (RunMemory) TakeRun(root string) any {
 // run in root, under the same conditions and after the same check of what the
 // decision witnessed, without taking it: the engine run that asks it before
 // its hooks, for the version snapshot the held run read, still takes once its
-// hooks ran (CLI ADR 0116 §6a).
+// hooks ran.
 func (RunMemory) PeekRun(root string) any {
 	return offerRun(root, false)
 }
@@ -370,8 +370,7 @@ func movedSince(w *Watcher, check *memoryCheck) string {
 // taken. When something did (a first-use bootstrap or a before-hook wrote the
 // worktree, Git moved), it withdraws everything the held run offers the run in
 // root, the engine runs, the dispatch and the plans' records alike, and
-// records why: what the run computes from then on was never the held run's
-// (CLI ADR 0116 §6a).
+// records why: what the run computes from then on was never the held run's.
 func recheck(root string, w *Watcher, check *memoryCheck) bool {
 	moved := movedSince(w, check)
 	if moved == "" {
@@ -385,7 +384,7 @@ func recheck(root string, w *Watcher, check *memoryCheck) bool {
 // dispatched (the workspace configuration and the extensions its dispatch
 // discovered), for the App.Run of a run in root the worker decided
 // answerable, before any engine run or plan of it, once the worker checked
-// again what the decision witnessed; nil otherwise (CLI ADR 0116 §6a). What
+// again what the decision witnessed; nil otherwise. What
 // moved since the decision withdraws everything the held run offers the run
 // (recheck).
 func TakeDispatch(root string) any {
@@ -683,7 +682,7 @@ func worktreeChanges(j Journal, root string) string {
 // toolchains, and of its global configuration, which every load of the
 // workspace's configuration merges.
 //
-// The version snapshot a held run read is reused under it (CLI ADR 0116 §6a),
+// The version snapshot a held run read is reused under it,
 // so it also takes what Git's status, diff and abbreviated names read besides
 // the worktree, the index and the refs: the repository's exclude and
 // attributes files, its grafts and alternates, the directory of its packs,

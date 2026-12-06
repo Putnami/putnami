@@ -55,7 +55,7 @@ func answers(path, key string) bool {
 // runs once the run returned, and an answer that differs under a witness
 // that held throughout discards the record on disk, as a sampled answer that
 // differs within a run discards it: the next run starts from an empty record,
-// and is told why once (tooling/cli ADR 0113 §1).
+// and is told why once.
 func TestADeferredSampleThatDiffersDiscardsTheRecordOnDisk(t *testing.T) {
 	deferSamplesInTest(t)
 	next, path, _, parts := twoRecordedValues(t)

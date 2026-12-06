@@ -358,7 +358,7 @@ func TestImportModeMapsAProjectToItsLanguageExtension(t *testing.T) {
 		t.Errorf("a delegated api keeps the TypeScript options: %v", options)
 	}
 	// A workspace that records no mode imports, as putnami init does without
-	// a terminal (D-064).
+	// a terminal.
 	if mode, err := Mode(t.TempDir()); err != nil || mode != ModeImport {
 		t.Errorf("a workspace without a mode: %s %v", mode, err)
 	}

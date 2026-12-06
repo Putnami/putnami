@@ -70,7 +70,7 @@ func TestPlanProcessCapabilityGatesIgnoreAManifestSpelledReleaseSetKey(t *testin
 }
 
 // TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp
-// pins ADR 0023: a release-set member publish flows from its own package
+// pins that a release-set member publish flows from its own package
 // chain, and the AFTER leaves gate the release-set stamp (here the
 // same-session barrier) instead.
 func TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp(t *testing.T) {
@@ -115,7 +115,7 @@ func TestPlanProcessCapabilityGatesLeaveMemberPublicationToTheReleaseSetStamp(t 
 }
 
 // TestScheduler_MemberPublicationRunsWhileAnotherProjectFails pins the flow
-// ADR 0023 asks for: one project's failed test neither delays nor blocks
+// a release set needs: one project's failed test neither delays nor blocks
 // another project's member publication, which still receives its capability
 // once its own package chain succeeded. The release-set finalizer, not the
 // publish, is what a failed result withholds.

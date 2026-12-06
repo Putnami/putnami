@@ -16,12 +16,11 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// A run that stops only on generated-output drift runs again outside CI
-// (tooling/cli ADR 0142).
+// A run that stops only on generated-output drift runs again outside CI.
 //
 // A task whose committed generated output drifted fails with the refreshed
 // bytes written. A provider's committed contract is such an output, and a
-// generated client reads it as the workspace load found it (ADR 0087), so the
+// generated client reads it as the workspace load found it, so the
 // run that refreshed it cannot regenerate the client: the next run does. On a
 // developer's machine the terminal adapter runs that next run itself, once.
 
@@ -35,7 +34,7 @@ type driftRefresh struct {
 
 // ciOrHosted reports CI or a hosted run, which keep the drift failure: there,
 // the checkout is what the repository holds, and a first generation fails in a
-// hosted run or in a root Git tracks (ADR 0084, ADR 0143).
+// hosted run or in a root Git tracks.
 func ciOrHosted() bool {
 	return cachekey.InCI() || runcredential.Hosted()
 }

@@ -16,7 +16,7 @@ import (
 type MachineCPU func(ctx context.Context, cpuMilli, capacityMilli int) (func(), int, bool)
 
 // machineCPU is the machine-wide admission an execution that charges CPU asks
-// once the run's own admission granted it (CLI ADR 0116 §5). Unset, it grants
+// once the run's own admission granted it. Unset, it grants
 // at once, as for a run in its own process.
 var machineCPU MachineCPU = func(context.Context, int, int) (func(), int, bool) { return func() {}, 0, true }
 
@@ -454,7 +454,7 @@ func (p *resourcePool) takeMachineLocked(id uint64) func() {
 // machine: it may be the run's long pole, and a ceiling never grows once its
 // subprocess started. Admission still charges what planChargeMilli says.
 // Under the machine process's admission, the run's share of the machine takes
-// the place of the machine in both rules (CLI ADR 0116 §5).
+// the place of the machine in both rules.
 // releaseCeiling returns what grantCeiling answered.
 func (p *resourcePool) grantCeiling(ceiling int, cold bool) int {
 	if p == nil {
@@ -546,8 +546,7 @@ func usableMemoryBytes(capacity uint64) uint64 {
 // with no measured wall time, is charged whole: the lift's cores come from the
 // work admission holds back. A task with none is charged one CPU, scaled by
 // its configured weight: charging a cold task more than it fills left CPUs
-// idle and lengthened a no-cache gate, as ADR 0100's amendment of 2026-11-27
-// measured.
+// idle and lengthened a no-cache gate.
 func planChargeMilli(job *ScheduledJob, recommendation cpuRecommendation, ceiling, totalCPU int) int {
 	if !recommendation.fromHistory {
 		return bootstrapCPUCharge(job, totalCPU) * milliCPU

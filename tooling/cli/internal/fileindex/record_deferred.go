@@ -5,8 +5,7 @@ import (
 	"sync"
 )
 
-// A sample of the record's answers is collected again (Sample, tooling/cli
-// ADR 0113 §1). A process that serves one run checks a sampled answer before
+// A sample of the record's answers is collected again (Sample). A process that serves one run checks a sampled answer before
 // the run uses it. A machine worker defers the checks (DeferSamples): its run
 // uses a sampled answer as it uses any other, and the worker checks it once
 // the run returned and before it takes its next request, in the time it would

@@ -80,12 +80,11 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 
 	if req.Global.Impacted {
 		// The task index is built from the extensions this run loaded, so the
-		// selection reads the same task input declarations the cache keys on
-		// (ADR 0044). A run that loaded none keeps the project-level mapping.
+		// selection reads the same task input declarations the cache keys on. A run that loaded none keeps the project-level mapping.
 		// The run's resolver answers the input selectors of the changed
 		// projects; a nil resolver's matcher selects every path.
 		// An extension whose runtime is byte for byte the one the diff's base
-		// prepares moved nothing its consumers run (ADR 0103): the selection
+		// prepares moved nothing its consumers run: the selection
 		// compares the runtimes the first walk reached and walks again with the
 		// proof.
 		selection, err := workspace.ImpactedSelectionWithOptions(ws, req.Global.Baseline, workspace.ImpactedSelectionOptions{
@@ -105,7 +104,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				return scheduler.CompareExtensionRuntimes(ctx, ws, extensions, candidates, diffBase)
 			},
 			// A moved extension pin re-keys the tasks whose implementation
-			// digest moved with it (CLI ADR 0140). A request a runner provider
+			// digest moved with it. A request a runner provider
 			// executes runs on the runner's platform, whose archives this
 			// machine does not compare: each moved pin selects every task.
 			ComparePins: func(diffBase string) []workspace.PinComparison {
@@ -324,7 +323,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 // The verification half is nil for a session the coordinator does not decide,
 // for a publish-only session and for a session that consumes the release set:
 // the second verifies nothing beside its members, and the third keeps its own
-// selection and WIDENS to the members instead (ADR 0017 §2). An empty
+// selection and WIDENS to the members instead. An empty
 // selection is not nil: `--impacted` over a tree where nothing changed
 // verifies nothing and still publishes what the head requires.
 func resolveReleaseSetSelections(

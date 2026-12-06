@@ -281,7 +281,7 @@ func TestRefreshModuleOriginCredential_PrefersTheEnvironmentDeclaration(t *testi
 // TestTheEngineMaterializesTheOriginOfEveryModuleFetchingTask pins the
 // manifest to the dispatch table: a task whose job refreshes the module
 // origin's credential declares it, so the engine materializes it once per run
-// and the job starts no CLI (CLI ADR 0101); a task whose job does not declares
+// and the job starts no CLI; a task whose job does not declares
 // nothing, so the engine starts no CLI for it.
 func TestTheEngineMaterializesTheOriginOfEveryModuleFetchingTask(t *testing.T) {
 	manifest := loadExtensionManifest(t)

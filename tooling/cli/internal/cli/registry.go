@@ -97,7 +97,7 @@ type command struct {
 // commandRegistry binds each structured command NAME to its handler. It is a
 // dispatch table, not a command table: the vocabulary — which names exist, what
 // they do, their subcommands, flags and workspace requirements — is the command
-// catalog (internal/commandmeta, ADR 0001 §1), and isStructuredCommand reads the
+// catalog (internal/commandmeta), and isStructuredCommand reads the
 // catalog. This map exists only because a handler is a Go function value the
 // catalog package cannot reference without importing this one.
 //
@@ -112,7 +112,7 @@ var commandRegistry = map[string]*command{}
 //   - a duplicate name would shadow an already-bound handler;
 //   - a name the catalog does not declare as a structured root would be a
 //     command with no help, no completion and no declared workspace
-//     requirement — the drift class ADR 0001 §1 closes. Registering it here
+//     requirement — the drift class the catalog closes. Registering it here
 //     instead of adding it to the catalog is how a second, hand-maintained
 //     command vocabulary grows back.
 func registerCommand(name string, run CommandFunc) {

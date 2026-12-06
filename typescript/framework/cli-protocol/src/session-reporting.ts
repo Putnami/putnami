@@ -25,7 +25,7 @@ export const SESSION_REPORTING_CODE_FRAME_UNSUPPORTED = 'frame_unsupported';
  * The framing version an engine names when it reads packages in
  * acknowledgements and then sends packages (ADR 0135), and the one it names
  * when it also reads packagesRebuilt and then sends task packages whose header
- * names rebuilt records (CLI ADR 0137). Twins of the Go constants.
+ * names rebuilt records. Twins of the Go constants.
  */
 export const SESSION_REPORTING_PACKAGES_VERSION = 4;
 export const SESSION_REPORTING_REBUILT_PACKAGES_VERSION = 5;
@@ -123,7 +123,7 @@ export interface SessionReportingAck extends ReportingIdentity {
   packages?: true;
   /**
    * The destination also accepts task packages whose header names rebuilt
-   * records (CLI ADR 0137). Only a reporter whose engine named framing
+   * records. Only a reporter whose engine named framing
    * version 5 sends it, only with `packages`, and only true.
    */
   packagesRebuilt?: true;

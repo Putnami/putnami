@@ -418,7 +418,7 @@ func globInput(root, pattern string) SnapshotInput {
 
 // globWitnesses holds, for the life of the process, each recursive glob
 // input's digest with its witness: the directories its walk listed and the
-// files it read, by their stats (the directory rule of CLI ADR 0113 §2). An
+// files it read, by their stats (the directory rule). An
 // unchanged probe is answered from it with a stat per path instead of a walk
 // and a digest per file; a stat that differs collects the input again.
 var globWitnesses sync.Map // root NUL pattern → *globWitness
@@ -892,7 +892,7 @@ func RefreshSnapshot(ws *Workspace, policy SnapshotWritePolicy) (*Snapshot, erro
 
 // ForgetProcessMemos drops what this package memoizes for the life of the
 // process. A CLI process serves one run; a machine worker serves many, and
-// a run must not read what an earlier one saw (CLI ADR 0116 §8).
+// a run must not read what an earlier one saw.
 func ForgetProcessMemos() {
 	// Load keeps a workspace under the index file's identity alone, and an
 	// edit of a configuration file moves no index: a run loads the one on disk.

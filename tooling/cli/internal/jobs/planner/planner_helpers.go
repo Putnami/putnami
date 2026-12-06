@@ -101,7 +101,7 @@ func hasActivationFiles(projRoot string, patterns []string, cache *planCache) bo
 			return v
 		}
 		// The answer a run kept with the stats of what its walk read answers
-		// while they hold (CLI ADR 0132 §2, the witness of a step gate,
+		// while they hold (the witness of a step gate,
 		// applied to a job's activation files). Its key holds what the files
 		// do not: the project, the patterns and the project roots a walk does
 		// not enter.

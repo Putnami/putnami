@@ -75,7 +75,7 @@ func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wspro
 }
 
 // runAgainOnDrift runs the command line once more when the first run stopped
-// only on generated-output drift and refreshesOnDrift allows it (ADR 0142).
+// only on generated-output drift and refreshesOnDrift allows it.
 // The second run is the same terminal request, which Run takes by value: it
 // loads the workspace again, so it reads the refreshed contract, and its
 // result is the command's. It records no second telemetry session start. ok
@@ -135,7 +135,7 @@ func terminalRequest(parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc 
 		// a nil gate fails a production run closed.
 		Preflight: doctor.DoctorPreflight,
 		// A terminal run returns once its result is durable locally; a
-		// detached replay delivers its session reporting (ADR 0115).
+		// detached replay delivers its session reporting.
 		DetachedReporting: true,
 	}
 	applyPublishDryRun(&req, parsed, extensions)
@@ -232,7 +232,7 @@ func commandParamRenames(parsed *ParsedArgs) func(*extension.DiscoveryResult) ma
 }
 
 // sessionObserver is the terminal adapter's implementation of the engine's
-// telemetry seam (ADR 0001 §4). It is the ONLY observer in the tree: watch and
+// telemetry seam. It is the ONLY observer in the tree: watch and
 // lifecycle adapters pass nil, so routing them through the engine can never
 // start reporting sessions from a surface that never reported before (the
 // "never send before notice" rule).

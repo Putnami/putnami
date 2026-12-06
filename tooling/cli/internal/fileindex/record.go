@@ -19,7 +19,7 @@ import (
 
 // The input record is the machine-local record of values a run computed
 // from the work tree, each kept with its witness: the stats of the paths the
-// computation read (tooling/cli ADR 0113). The next run answers a value from
+// computation read. The next run answers a value from
 // the record when every part of its witness holds, and computes it otherwise.
 //
 // The record follows the rule of the file index (internal/fileindex,

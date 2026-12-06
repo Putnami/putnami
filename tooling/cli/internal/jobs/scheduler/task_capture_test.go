@@ -956,7 +956,7 @@ func TestDeclaredCaptureOfASkipNeverAdoptsAnEarlierRunsBytes(t *testing.T) {
 		t.Fatalf("a skip captured %+v, want an explicit empty state", recorded)
 	}
 	// Restoring that entry leaves lib as an execution leaves it: an optional
-	// command-output directory is emptied (ADR 0065), so the earlier run's
+	// command-output directory is emptied, so the earlier run's
 	// bytes do not survive beside the skip's status.
 	f.hitOrFail(t, job, captureHashA)
 	if got := filesIn(t, lib); len(got) != 0 {

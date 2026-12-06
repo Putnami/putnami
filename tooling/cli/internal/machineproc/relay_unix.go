@@ -18,7 +18,7 @@ import (
 // pseudo-terminal, in raw mode, so the run's terminal acts as the client's
 // would: Ctrl-C reaches the run through the pseudo-terminal's line
 // discipline, a prompt reads what the person types and turns echo off as it
-// would, and the size follows the client's (CLI ADR 0116 §4). The suspend
+// would, and the size follows the client's. The suspend
 // key stops the client alone: the relay pauses, the run goes on, and its
 // output waits in the pseudo-terminal until the client resumes.
 type terminalRelay struct {

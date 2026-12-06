@@ -1,7 +1,7 @@
 # ADR 0010 — The API check compares source declarations, not type-checked packages
 
 - **Status**: accepted, amended by CLI
-  [ADR 0062](../../../../tooling/cli/doc/adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md):
+  ADR 0062:
   the task is now cached, keyed on the release baseline the CLI reads from git;
   amended by job protocol
   [ADR 0002](../../../../protocols/job/doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md):

@@ -14,7 +14,7 @@ import (
 )
 
 // runInteractive runs cmd, an interactive job that shares the CLI's console,
-// as the root of a process tree (decision D-W9), and returns what cmd.Run
+// as the root of a process tree, and returns what cmd.Run
 // would return. The tree's Job Object holds every process the job starts, so
 // none outlives the job.
 //

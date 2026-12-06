@@ -7,9 +7,9 @@
   (`treefacts`)
 - **Applies**: `tooling/cli` [ADR 0071](../../../../tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md)
   point 1 to the job context; keeps
-  [ADR 0059](../../../../tooling/cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md),
-  [ADR 0060](../../../../tooling/cli/doc/adr/0060-the-base-version-is-not-a-cache-key-input.md) and
-  [ADR 0062](../../../../tooling/cli/doc/adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md)
+  ADR 0059,
+  ADR 0060 and
+  ADR 0062
 
 ## Context
 

@@ -17,7 +17,7 @@ func (rs *Runs) Empty() bool {
 }
 
 // Stop ends every run's delivery at its durable checkpoint instead of
-// draining it (ADR 0115), and records each run's evidence. A run keeps its
+// draining it, and records each run's evidence. A run keeps its
 // acknowledged cursors and its exact pending frame, so a later replay
 // (ReplaySelected) resumes where it stopped and resends that frame with the
 // same identity and bytes. It reports whether any run left its delivery

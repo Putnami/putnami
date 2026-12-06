@@ -91,7 +91,7 @@ func loadWorkspaceAndExtensions(req *Request) (*workspace.Workspace, *extension.
 }
 
 // reportWorkspaceWarnings reports the warnings of the workspace ws the run
-// loaded, or a machine worker held (CLI ADR 0116 §6a). They go to the
+// loaded, or a machine worker held. They go to the
 // caller's report when it passes one (e.g., name divergence, malformed
 // package.json/go.mod). Otherwise they go to stderr unless the run is quiet or
 // supervised: a supervised serve run's stderr is its serve log, and its

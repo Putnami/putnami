@@ -9,8 +9,7 @@
 ## Context
 
 A repository with no `putnami.workspace.json` can still run extension
-commands from the user scope
-([CLI ADR 0051](../../../../tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md)):
+commands from the user scope:
 `putnami observe` reads its components, impact and reports. Its agents get
 none of an extension's skills, because only a workspace opts into agent
 content ([ADR 0006](0006-agent-content-is-an-additive-contract.md)).
@@ -55,8 +54,7 @@ agent content. Every other manifest keeps its stamp.
 
 ### 3. What the list means
 
-Only `putnami extensions install --user` reads the list
-([CLI ADR 0085](../../../../tooling/cli/doc/adr/0085-a-user-scope-install-writes-the-skills-its-extension-names.md)).
+Only `putnami extensions install --user` reads the list.
 A workspace opt-in still installs the whole contribution and ignores it. A
 listed skill therefore runs in two places: from a workspace that pins it, and
 from the user's home in any repository. The author writes it to work in both.

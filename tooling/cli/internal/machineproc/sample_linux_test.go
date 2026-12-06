@@ -67,8 +67,7 @@ func serveOnce(t *testing.T, req request, run RunFunc) (int, <-chan struct{}) {
 }
 
 // TestASampleThatDiffersOnceTheRunReturnedWithdrawsWhatTheWorkerHolds pins
-// the sampled check of the input record in a worker (tooling/cli ADR 0113 §1,
-// CLI ADR 0116 §6a): the run uses a sampled answer, the client gets its exit
+// the sampled check of the input record in a worker: the run uses a sampled answer, the client gets its exit
 // before the answer is collected again, and the worker takes no next request
 // before the check ended. A check that finds no difference leaves the run
 // held; one that differs empties the record on disk, withdraws every run the

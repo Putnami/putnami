@@ -88,7 +88,7 @@ var errKeptConflict = errors.New("the restored entry holds bytes at a ceded path
 
 // MaterializeTaskOutput places one of an entry's recorded outputs at dest and
 // reports whether it wrote dest: false when dest already held the output and
-// was left untouched (ADR 0108).
+// was left untouched.
 //
 // An output recorded TaskOutputEmpty returns (false, nil) WITHOUT touching dest.
 // That is the binding invariant of the explicit empty state: an empty output is
@@ -143,7 +143,7 @@ func (s *LocalStore) MaterializeTaskOutput(entry *TaskEntry, id, dest, stagingRo
 // is also reported as written when quietBefore is not zero and something in
 // dest changed at or after it, in Unix nanoseconds, or when the platform
 // gives no change time: some process may have written those bytes after a
-// read of this run, which the caller then invalidates as a write (ADR 0119).
+// read of this run, which the caller then invalidates as a write.
 func (s *LocalStore) materializeTaskOutput(entry *TaskEntry, id, dest, stagingRoot string, quietBefore int64, keep []string) (bool, error) {
 	if entry == nil {
 		return false, fmt.Errorf("materialize %q: nil entry", id)
@@ -1051,7 +1051,7 @@ func destinationFileStats(path string, file cache.FileEntry, stamp bool, changes
 // (restoreReplacesVersionStamp), holds the content when it differs from the
 // payload only in the fields that re-stamp writes
 // (VersionStampRestampedFields): the restore would write the producing run's
-// values, and the scheduler would then write this run's over them (ADR 0121). Every other field of it is compared, and any
+// values, and the scheduler would then write this run's over them. Every other field of it is compared, and any
 // other stamp is compared whole.
 func destinationFileDigest(path, src string, file cache.FileEntry, stamp bool) bool {
 	if stamp {

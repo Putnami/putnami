@@ -6,7 +6,7 @@ import (
 	wsproto "go.putnami.dev/protocol/workspace"
 )
 
-// The adoption modes of a monorepo tool integration (D-064): import hands its
+// The adoption modes of a monorepo tool integration: import hands its
 // projects to Putnami's runner and cache, delegate keeps the tool running them.
 const (
 	AdoptionImport   = "import"
@@ -19,8 +19,8 @@ const CodeAdoptionModeInvalid = "stacks.adoption_mode_invalid"
 
 // AdoptionMode is the adoption mode the workspace at root records for
 // extension, in options[extension].mode of its putnami.workspace.json: import
-// when it records none, as putnami init --from does without a terminal
-// (D-064), and an error for a value that names no mode.
+// when it records none, as putnami init --from does without a terminal,
+// and an error for a value that names no mode.
 func AdoptionMode(root, extension string) (string, error) {
 	cfg := wsproto.Load(root)
 	if cfg == nil {

@@ -298,9 +298,9 @@ func TestDriftOnAFirstGenerationCountsARootOutsideGitAsUntracked(t *testing.T) {
 // TestDriftOnAFirstGenerationKeepsFailingOnAnUnreadableIndex pins that an
 // error of the read other than "outside Git" or "no git program", such as a
 // corrupt index, a refused owner or a gitfile that names a missing directory,
-// is no proof that Git tracks nothing: a first generation in CI fails as ADR
-// 0084 says, and the diagnostic names the error on one bounded line. On a
-// developer's machine the first generation warns, as before ADR 0144.
+// is no proof that Git tracks nothing: a first generation in CI fails, and the
+// diagnostic names the error on one bounded line. On a developer's machine the
+// first generation warns.
 func TestDriftOnAFirstGenerationKeepsFailingOnAnUnreadableIndex(t *testing.T) {
 	spectest.Proves(t, "cli/job-planning-execution", driftRequirement, "an-unreadable-index-keeps-a-first-generation-failing")
 	long := strings.Repeat("x", driftReadCauseMax+10)

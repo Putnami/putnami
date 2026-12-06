@@ -10,7 +10,7 @@
 ## Context
 
 The scheduler grants each job a CPU ceiling and exports it as
-`PUTNAMI_CPU_BUDGET` ([ADR 0100 of tooling/cli](../../../cli/doc/adr/0100-admission-charges-the-cpu-it-grants.md)).
+`PUTNAMI_CPU_BUDGET`.
 The tools a stack's steps start ignored it: cargo, Gradle, dotnet, dart test
 and the delegated tools each started as many threads or processes as the host
 has cores. ADR 0100 measured the no-cache gate of this repository on 4 cores at

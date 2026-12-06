@@ -108,7 +108,7 @@ func TestPlan_GoLibraryCompileUsesInvocationAndProjectFacts(t *testing.T) {
 			}
 			// Infra survives compile pruning for a workload and keeps a valid
 			// dependency set; Plan's DAG validator has already rejected any
-			// dangling edge. A library gives infra no work (CLI ADR 0132).
+			// dangling edge. A library gives infra no work.
 			if got, want := planKeySet(planned)["/subject:build~infra"], tt.typ != "library"; got != want {
 				t.Errorf("build~infra planned = %t, want %t", got, want)
 			}

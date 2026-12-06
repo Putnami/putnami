@@ -1001,7 +1001,7 @@ var onLocalFilesystem = func(dir string) bool {
 // whatever its path and stat: the SHA-256 of its build information and its
 // Go build ID, in hex. It is "" when the file cannot be read or carries no
 // usable build ID. Two files of one build have one identity; a CLI and a
-// machine worker compare it (CLI ADR 0116).
+// machine worker compare it.
 func BuildIdentity(path string) string {
 	head, err := readHead(path)
 	if err != nil {

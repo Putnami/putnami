@@ -1,5 +1,5 @@
 // Package rush is @putnami/rush, the extension that adopts a Rush repository
-// in the mode its workspace chose (D-064). In delegate mode it is a delegated
+// in the mode its workspace chose. In delegate mode it is a delegated
 // stack on go.putnami.dev/tooling/stacks: each Rush project is a Putnami
 // project whose tasks run rush on that project at the workspace root, and
 // Rush keeps its build cache. In import mode the sync writes each Rush
@@ -56,7 +56,7 @@ func Stack() (stacks.Stack, error) {
 
 // Mode answers the adoption mode of the workspace at root: the mode
 // options.@putnami/rush.mode of putnami.workspace.json names, and import
-// without one, as putnami init --from imports without a terminal (D-064). A
+// without one, as putnami init --from imports without a terminal. A
 // value that names no mode is an error.
 func Mode(root string) (string, error) {
 	return stacks.AdoptionMode(root, ExtensionName)

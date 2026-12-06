@@ -20,8 +20,7 @@ them lived side by side. That coupling had three costs:
   `newScheduler`.
 
 Splitting the model out made each of those cheap without changing a single
-behaviour. [ADR 0006](../../cli/doc/adr/0006-cli-model-and-command-verticals.md)
-records the decision, the rules the move followed, and the ratchets that hold it.
+behaviour.
 
 ## What lives here
 

@@ -133,11 +133,9 @@ and a task may run one of them:
   run time is not compiled and must not be listed. It requires `prepare`.
   Declaring it also states that a task runs its own executable and no other
   entry's: a task of an installed runtime that declares it keys on the
-  executable it runs, and leaves the other entries' executables out of its key
-  ([ADR 0139](../../../tooling/cli/doc/adr/0139-an-installed-task-keys-on-the-runtime-entry-it-runs-without-its-version.md)).
+  executable it runs, and leaves the other entries' executables out of its key.
 
-Any of the three requires CLI contract 29. See the CLI's
-[ADR 0133](../../../tooling/cli/doc/adr/0133-a-task-keys-on-the-runtime-entry-it-runs.md).
+Any of the three requires CLI contract 29.
 
 ### Lock-resolved toolchains
 

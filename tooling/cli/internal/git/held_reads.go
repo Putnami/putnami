@@ -22,12 +22,10 @@ import (
 )
 
 // A run answers the Git reads whose answer is a function of files it can
-// witness from its input record, as the run before it read them (tooling/cli
-// ADR 0136): HEAD, the branch, the commit time, the tags, the abbreviated
+// witness from its input record, as the run before it read them: HEAD, the branch, the commit time, the tags, the abbreviated
 // name and the work tree's status. Each answer is kept with the stats of what
 // Git read to give it, and a run whose stats all hold starts no Git process
-// for it. A stat that moved, a state the in-process reader does not read
-// (ADR 0112 §5), or a call outside the table runs Git as before.
+// for it. A stat that moved, a state the in-process reader does not read, or a call outside the table runs Git as before.
 
 // GitReadTable is the table of the input record that holds the Git answers.
 const GitReadTable = "git-read"

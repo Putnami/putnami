@@ -66,8 +66,7 @@ number of entries and has no hard time budget. Deletion errors warn and leave
 the generation expired for retry; an unavailable consumer lock fails execution
 closed. Reaping is disabled on platforms without cross-process file locks.
 The shared CAS, machine-global extension caches, and per-project pre-build hook
-caches outside this root keep their existing lifetimes. See
-[ADR 0031](adr/0031-scratch-generations-expire-between-consumers.md).
+caches outside this root keep their existing lifetimes.
 
 ## Cache Key Computation
 
@@ -106,9 +105,7 @@ only through the publish version, for a task that opts in (see
 [Version-Aware Tasks](#version-aware-tasks)). A task the cache can serve reads
 a line's version only when its key carries it. Every other cached task reads
 base version `0.0.0` and no commit in its job context, and the build stamp's
-`capabilityPackages` name every package at `0.0.0`. See
-[ADR 0059](adr/0059-a-cache-key-describes-the-tree-not-the-commit.md) and
-[ADR 0060](adr/0060-the-base-version-is-not-a-cache-key-input.md).
+`capabilityPackages` name every package at `0.0.0`.
 
 ### Release Baseline
 
@@ -135,8 +132,7 @@ so does a squash title that adds or drops the breaking marker (`!` or a
 the task without a key, so it runs uncached. One run reads each project's
 baseline once, so a tag created during the run is seen by the next run.
 What does not depend on the project, the repository's state, HEAD and its
-tags, is read once per run for every project its work tree holds
-([ADR 0110](adr/0110-a-run-reads-the-release-state-of-its-repository-once.md)).
+tags, is read once per run for every project its work tree holds.
 
 A run records each tagged or untagged baseline it reads in the input record's
 `release-baseline` table, keyed by the project directory, the tag pattern and
@@ -155,10 +151,9 @@ record nothing, and neither does a history that `GIT_REPLACE_REF_BASE`,
 `GIT_NO_REPLACE_OBJECTS` or `GIT_GRAFT_FILE` may rewrite. The record has the
 file index's envelope: another CLI executable, or a damaged file, starts with
 an empty record, concurrent runs merge into it under a lock, and an entry no
-run used in its last 32 saves is dropped (ADR 0113, section 4).
+run used in its last 32 saves is dropped.
 
-Declaring the input requires CLI contract 7. See
-[ADR 0062](adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md).
+Declaring the input requires CLI contract 7.
 
 ### Tree Facts
 
@@ -219,7 +214,7 @@ runs `build-generate` and `build-describe` from a codegen entry, so an edit of
 its code generator re-keys them, and the tasks that fold their keys through a
 dependency edge, but leaves tidy, config merge, lint and the API check alone. A key
 computed before the runtime is synchronized keys on the prepared-runtime
-digest. See [ADR 0133](adr/0133-a-task-keys-on-the-runtime-entry-it-runs.md).
+digest.
 
 When the key carries a digest, it does not carry the version, so two builds of
 an extension that differ only in the version they stamp share their entries.
@@ -236,8 +231,7 @@ key only when the runtime declares `compiledInputs`; otherwise every task keys
 on every executable. A task whose executable is missing from the tree keys on
 every executable the tree holds. A release that only stamps a new version
 keeps every key; any other change to the tree, such as a configuration file
-or a document, re-keys every task of the extension. See
-[ADR 0139](adr/0139-an-installed-task-keys-on-the-runtime-entry-it-runs-without-its-version.md).
+or a document, re-keys every task of the extension.
 
 The installed-tree digest reads every regular file (path, executable bit and
 bytes), every symbolic link (path and target), and every other file, such as a
@@ -357,8 +351,6 @@ every run and does not change. A digest with no complete witness (one that
 reads through a symbolic link, the empty pattern set, a glob before the last
 segment, a cut Git listed, a selector whose extension names no answer
 identity) is collected every run.
-[ADR 0113](adr/0113-an-input-digest-whose-witness-holds-is-not-collected-again.md)
-states the rule.
 
 When no patterns are specified, all non-hidden, non-ignored files in the project are hashed (excluding `node_modules/`, `.putnami/`, `out/`, and dotfiles).
 
@@ -487,8 +479,7 @@ the command layers (`options.<command>`, `options.<extension>:<command>`), only
 from the extension layer. The TypeScript and Go `test` steps that prepare the
 project — `generate`, `tsc` and `tsc-auto`, and `config-merge`, `generate` and
 `describe` — declare it, so a test fixture keys and selects the steps that run
-the tests, and no dependent's tests through `^generate`
-([ADR 0089](adr/0089-a-step-may-read-no-command-option-layer.md)). That is why the gates reading this repository's own
+the tests, and no dependent's tests through `^generate`. That is why the gates reading this repository's own
 documents — the public-cut scan, the release plan and its recorded verdict, and
 the governance record in
 [`tooling/repository-checks`](../../repository-checks/README.md), and the
@@ -514,7 +505,7 @@ spelling.
 A `git:` pattern enumerates what `git ls-files -z --cached --others
 --exclude-standard` lists in the containing repository (the engine reads the
 index and the untracked files itself and asks Git only for a state its reader
-does not read, [ADR 0112](adr/0112-the-engine-reads-the-git-index-and-the-work-tree-itself.md)),
+does not read),
 then applies the same
 project-relative matching and exclusions. `git:**` covers every candidate,
 including files outside the project's directory. It never walks ignored local
@@ -530,7 +521,7 @@ can move it. A write under the workspace's `.putnami`, where command outputs
 live, keeps it when Git excludes that directory as a whole and lists nothing
 below it: the write adds no candidate and changes none. Where Git does not
 exclude `.putnami`, a file written there is a candidate, and the digest is
-computed again. See [ADR 0106](adr/0106-a-write-under-an-excluded-putnami-keeps-the-candidate-digests.md).
+computed again.
 
 A write drops a memoized input digest only when it can move it: when a file
 the digest read lies at or under a written path, or when a file the write left
@@ -539,8 +530,7 @@ directories a recursive walk skips included. A digest that lists its
 candidates from the run's cut, such as a workspace `git:**`, waits for the next
 read of the cut instead, and stays when that read lists the same candidates.
 A digest whose selection the names alone do not decide, an input selector or a
-file read through a link, is dropped by every write its region reaches. See
-[ADR 0109](adr/0109-a-write-drops-a-memoized-digest-only-when-it-can-move-it.md).
+file read through a link, is dropped by every write its region reaches.
 
 Candidate inputs hash raw file bytes and symlink target text, with separate
 file-type markers, and each regular file's executable bit as a source binding
@@ -571,8 +561,6 @@ verdict across a `chmod` or a membership change.
 
 The document gates declare `git:**` instead of a fixed list of repository
 documents, so the public-cut scanner and its cache key cover the same tree.
-See [ADR 0041](adr/0041-git-candidate-file-inputs.md) and
-[ADR 0063](adr/0063-a-git-input-keys-the-executable-bit.md).
 
 ### Environment Variable Hashing
 
@@ -601,10 +589,9 @@ so while it declared `**/*.go`, one edited `_test.go` in a library re-ran 12
 cacheable tasks across four projects on a warm cache. It
 declares `["**/*.go", "!**/*_test.go"]`, like `build-compile` and
 `build-generate`; the same edit now re-runs the owning project's `test` alone.
-`test-exec` keeps the test sources, because it runs them. See
-[ADR 0043](adr/0043-a-cross-project-carrier-task-keys-only-on-what-it-reads.md)
-for why the folded value stays the upstream *key* rather than an output digest
-or a closure digest, except on an edge that declares an artifact input.
+`test-exec` keeps the test sources, because it runs them. The folded value
+stays the upstream *key* rather than an output digest or a closure digest,
+except on an edge that declares an artifact input.
 
 A file wrongly excluded from a key serves a stale result; a file wrongly
 included costs a rebuild. Narrow a declaration only against the action's own
@@ -626,7 +613,7 @@ declares its trees `emptied`.
 
 A task input port that declares `fold: "artifact"` folds, on the edge to the
 producer its step binds, the digest of the bound output instead of the
-producer's key (ADR 0043, CLI contract 32). The step names the producer with
+producer's key (CLI contract 32). The step names the producer with
 `fromStep` (a step of the same command and project, or `^step` for that step in
 every direct dependency that runs it) and the output port with `output`, which
 names the producer's declared output whose id is the port or whose `pathFrom`
@@ -663,7 +650,7 @@ before.
   shares, so its consumer's key matches no stored entry.
 - **A consumer whose cache is off.** It publishes no key, and a dependent
   folds what it stands for instead: an invocation producer's action, or what
-  reaches a keyless step of the dependent's own project (ADR 0097). On an
+  reaches a keyless step of the dependent's own project. On an
   edge where it binds an artifact, that is the digest too, and the producer's
   key only while the digest is not published. Go's `test-env` binds the
   outputs of `describe` the test step binds, so no key of `describe` reaches
@@ -731,7 +718,7 @@ planned task may write a file a task reads — an output whose path a port
 reports counts as its whole root — that precomputed key is only an estimate:
 the provider may warm it, but the task is never looked up or stored under it.
 An invocation-scoped resource is provisioned when its first consumer misses at
-the key it computes when it starts, never on a precomputed key (ADR 0129).
+the key it computes when it starts, never on a precomputed key.
 
 ## Cache Lifecycle
 
@@ -740,8 +727,8 @@ the key it computes when it starts, never on a precomputed key (ADR 0129).
 1. Compute the cache key hash.
 2. Check if the task-owned entry exists under `blobs/`, at the address the key and the entry format give (see [Task-owned entries](#task-owned-entries-declared-outputs)).
 3. Read `result.json` to restore the job result (status, data, error, and compact summary events).
-4. Materialize each declared output from the entry's `files/` to its real location. A destination that already holds the output (the same files, bytes, permission bits and directories, outside the subtrees it cedes) is left untouched: its bytes are compared with the manifest's digests through the file index, so an unchanged run neither reads the entry's files nor rewrites the output, and the output keeps the stat the index recorded ([ADR 0108](adr/0108-a-cache-hit-reads-its-entry-and-writes-only-what-differs.md)).
-   Only the outputs the restore wrote, or found holding the output but changed since the run began to read the tree, are then invalidated: the memoized input digests, the run's candidate cut and the source bindings they can move. The stamp is invalidated too when the restore's re-stamp rewrote it. A restore where nothing counts invalidates nothing; one that failed invalidates every recorded output ([ADR 0119](adr/0119-a-restore-invalidates-only-what-it-wrote.md)).
+4. Materialize each declared output from the entry's `files/` to its real location. A destination that already holds the output (the same files, bytes, permission bits and directories, outside the subtrees it cedes) is left untouched: its bytes are compared with the manifest's digests through the file index, so an unchanged run neither reads the entry's files nor rewrites the output, and the output keeps the stat the index recorded.
+   Only the outputs the restore wrote, or found holding the output but changed since the run began to read the tree, are then invalidated: the memoized input digests, the run's candidate cut and the source bindings they can move. The stamp is invalidated too when the restore's re-stamp rewrote it. A restore where nothing counts invalidates nothing; one that failed invalidates every recorded output.
 5. Skip subprocess execution.
 
 The skipped task process does not make the hit free: the CLI still computes
@@ -769,7 +756,7 @@ even while 131 tasks were restored locally. The measured binding cost was
 2,326–3,993 ms total, or about 51–87 ms per project binding.
 
 The scheduler now reads that enumeration once for the repository, in-process
-(ADR 0112) or with those two `ls-files` commands where the reader steps aside,
+or with those two `ls-files` commands where the reader steps aside,
 and selects each exact project's entries in memory. The shared snapshot holds
 only file enumeration: working bytes, deletions, executable/symlink modes and
 visible gitlink commits are still read when deriving a binding. Git's ignore
@@ -834,8 +821,7 @@ never appears in the cached count of the run summary.
 | `cache clean` / `cache gc` | The record is reclaimed like any other entry |
 
 There is **no expiry clock**. A failure that the inputs cannot explain is a
-determinism bug, and an expiry would hide exactly the signal worth seeing. See
-[ADR 0090](adr/0090-a-failed-task-is-cached-until-its-inputs-change.md).
+determinism bug, and an expiry would hide exactly the signal worth seeing.
 
 **A green run clears the record, however you ran it.** A success at a key is
 proof that the failure recorded there is stale, so it is deleted whatever the
@@ -865,8 +851,7 @@ because both used to surprise:
   selection gets its own entry. A task that declares `selection: none` is
   handed no `selection` and no `selectedProjects`, so it cannot read them,
   and its key holds none: one entry serves `--all`, `--impacted` and
-  `--projects`
-  ([ADR 0134](adr/0134-a-run-fails-on-the-findings-of-the-projects-it-selected.md)).
+  `--projects`.
 
 **What is never recorded.** A verdict is recorded only when the cache key
 explains it, so these are always re-executed:
@@ -1066,8 +1051,7 @@ and a provider commits its contract as `schema/openapi.json` outside it.
 
 An `optionalEmpty` project or workspace file that declares `emptied` is
 removed before its task executes and on a restore of an entry that records it
-absent
-([ADR 0107](adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)).
+absent.
 A run that writes no file, a deterministic skip included, is then cached as the
 file's absence, and a hit never leaves a file an earlier run wrote. A
 directory at the path is refused, not removed: the execution fails, and a
@@ -1089,11 +1073,7 @@ after the upgrade, and so does each task that depends on one. A task with no
 emptied output, including one whose directory outputs are all optional project
 or workspace outputs that do not declare `emptied`, keeps its address. The selection fingerprint carries the
 marker too, so the next publication republishes each release-set member whose
-key moved. See
-[ADR 0064](adr/0064-an-executing-task-starts-from-an-empty-owned-directory.md),
-[ADR 0065](adr/0065-an-optional-command-output-directory-is-emptied-on-execution-and-on-an-empty-restore.md)
-and
-[ADR 0068](adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md).
+key moved.
 
 **`--no-cache` never replaces a stored entry.** A bypassed run neither reads
 nor publishes at its key (see
@@ -1137,8 +1117,7 @@ DERIVED over those records, so the record is captured and restored by the same
 declaration as the artifact it describes. `<command-output>/metadata.json`
 survives with a single owner — the archive packager — as the archive publication
 manifest an archive uploader reads; it is a declared output like any other.
-`cache.restoreMode` is accepted and ignored (see
-[ADR 0038](adr/0038-package-tasks-use-ordinary-declared-capture.md)).
+`cache.restoreMode` is accepted and ignored.
 
 A selected `publish-docker` step reads the typed Docker candidate directly;
 a sibling packager's record cannot suppress it, and publish-owned registry
@@ -1178,15 +1157,12 @@ project has nothing to drift from. Outside a hosted run, when the Git index
 tracks no file under the output's root, the project directory or the
 workspace root for a `workspace` output, it reports nothing, under `fail` and
 `warn`: the project is one nobody committed yet, as after `putnami init` on a
-developer's machine or in a release smoke
-([ADR 0144](adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md)).
+developer's machine or in a release smoke.
 When the index tracks one, under `fail` it is a warning that says to commit
 the output, and the task keeps its status; in a run with the `CI` environment
-variable set, it fails
-([ADR 0143](adr/0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md)).
+variable set, it fails.
 In a hosted run, the checkout is what the repository holds, so the output is
-one nobody committed and the task fails under `fail`
-([ADR 0084](adr/0084-a-first-generation-warns-outside-ci.md)).
+one nobody committed and the task fails under `fail`.
 The answer comes from the run's one read of the index, shared with the emptied
 outputs. A workspace outside a Git work tree, or a host without `git`, counts
 as untracked. Any other error of the read proves nothing: the first
@@ -1514,8 +1490,7 @@ does not prove that the whole requested target passed together at one commit.
 The CLI publishes the marker only after a fully successful all-project run or a
 successful smart-selected full-target run, and publish failures are best-effort.
 A run at a commit whose marker the provider settled, under a scope that still
-holds, publishes nothing and starts no provider for it
-([ADR 0138](adr/0138-a-run-marker-the-provider-settled-is-not-published-again-under-its-scope.md)).
+holds, publishes nothing and starts no provider for it.
 
 ### Enabling and configuration
 
@@ -1635,8 +1610,7 @@ file.
 A post-run report is the feature verification report or the executable
 criteria projection, which the spec gate reads from the command output
 directory after the run, the evidence fragment file `putnami-evidence.jsonl`,
-which the evidence verdict reads there
-([ADR 0134](adr/0134-a-run-fails-on-the-findings-of-the-projects-it-selected.md)),
+which the evidence verdict reads there,
 or a command-output file whose path the task reports at run time. A task that
 polices drift compares the restored bytes with the committed ones, which needs
 the bytes.
@@ -1679,8 +1653,7 @@ files no job of the run reads, as a local hit, and does not ask the provider
 for it. A run that holds such a key still starts the provider, because whether
 a task's files are needed depends on the provider's echo, which arrives at
 `initialize`. Garbage collection evicts result-only entries like any other
-entry. [ADR 0058](adr/0058-a-hit-no-job-reads-is-restored-without-its-files.md)
-records the design.
+entry.
 
 ### What is and isn't cached remotely
 
@@ -1962,8 +1935,7 @@ values therefore travel on the scheduler's execution-only channel
 context. The engine's own per-run references never reach a task at all: the
 drift reference of "Declared-output drift" is taken and compared on the
 engine's side of the task boundary (the session artifact baseline that used to
-be handed to an uncacheable workspace verifier as a per-run path is gone, ADR
-[0034](adr/0034-a-declared-output-polices-its-own-drift.md)).
+be handed to an uncacheable workspace verifier as a per-run path is gone).
 
 **An input the task itself produces.** A cache key is computed immediately
 before the job runs. A task that builds or generates one of its own inputs
@@ -1976,8 +1948,8 @@ sources that derive the input, or nothing.
 sources. A hand-written pattern list over a whole workspace cannot be shown
 complete, and the first file it misses is a silently stale verdict. Such a task
 reads the Git candidate cut instead, the tracked files and the untracked files
-no ignore rule excludes, and keys on `git:**`, which hashes exactly that set
-(ADR [0041](adr/0041-git-candidate-file-inputs.md)): its read set and its key
+no ignore rule excludes, and keys on `git:**`, which hashes exactly that set:
+its read set and its key
 are then one list. `lint-docs`, the `validate-workspace` checks,
 `@putnami/sdd`'s `features-validate` (the `features` step of `putnami
 validate-workspace`) and `@putnami/clientgen`'s `clientgen-workspace-check` (the
@@ -2071,8 +2043,6 @@ an earlier run left.
 A manifest with a task that declares `sourceBound` requires CLI contract 10
 (`SourceBoundCacheContract`), so an older CLI refuses the manifest instead of
 storing outputs that embed a binding at the cache key alone. ADR
-[0069](adr/0069-a-source-bound-entry-is-stored-at-its-binding.md) records the
-decision.
 
 ### Version-Aware Tasks
 
@@ -2189,7 +2159,7 @@ writers merged into it survive, as they survive a re-stamp.
 
 That write, too, is skipped when every identity field already matches: an
 executing task keeps the stamp's bytes, `buildTime` included, as a cache hit
-does (ADR 0121). A task that runs on every run of an unchanged workspace
+does. A task that runs on every run of an unchanged workspace
 therefore rewrites no stamp. `buildTime` names the invocation that first
 stamped the identity; its readers, a workload's `/version` answer and the
 TypeScript `getBuildInfo()`, take it as information.
@@ -2239,7 +2209,7 @@ A pass during a run reclaims only entries the run has not touched. On a fresh di
 
 These three GC settings are also configurable in the `store` section of `~/.putnami/config.json` / `putnami.workspace.json` (precedence: env > workspace > global > default) — see [Configuration → Build store settings](05-configuration.md#build-store-settings). The store **location** is env-only (`PUTNAMI_STORE_DIR`).
 
-A `lastused` stamp is written on every cache hit (local or remote), and on every entry a machine worker's answer from memory serves again (CLI ADR 0116 §6a), so frequently-used entries naturally outlive idle ones.
+A `lastused` stamp is written on every cache hit (local or remote), and on every entry a machine worker's answer from memory serves again, so frequently-used entries naturally outlive idle ones.
 
 ## Extension-owned machine caches
 

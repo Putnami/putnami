@@ -11,7 +11,7 @@
 >
 > Every command surface — help, man, Markdown, shell completion, structured
 > help — is derived from a single command catalog
-> ([ADR 0001](adr/0001-cli-foundation-boundaries.md) §1). A hand-maintained
+>. A hand-maintained
 > table restating it in this file would be a second vocabulary that drifts, and
 > the ones that used to live here did. This document covers what the catalog
 > cannot carry: the concepts, and the behavior behind each command.
@@ -198,8 +198,7 @@ The report also prints warnings, which do not fail the run:
 A dry run without a credential reads anonymously. A private registry that
 refuses the read fails the dry run as `unverified`.
 
-`--quiet` keeps the failures and the warnings. The design is recorded in
-[ADR 0093](adr/0093-a-publish-dry-run-asks-each-registry.md).
+`--quiet` keeps the failures and the warnings.
 
 ### Publish to a release-set channel
 
@@ -215,7 +214,7 @@ the provider still checks publication authority.
 
 `putnami publish --inherit-channel <channel>` names one channel the publication **reads, never advances, and inherits from** whatever the advanced channels hold. It serves a publication stacked on another one that is not released yet: commit C2 is built on C1, C1's set sits on a staging channel `stage-1`, and `canary` still holds the set of C1's parent. `--impacted --channel canary --inherit-channel stage-1` measures impact against `stage-1`'s head and inherits every unchanged member from it, so the set carries C1's artifacts for what C1 changed, and releasing C2 after C1 keeps them. Each advanced channel still moves by compare-and-swap from its own resolved head. The inherit channel comes before the first channel's own head and before `--baseline-channel`; when both are named, the baseline channel is resolved but never used. When the inherit channel has no head the publication fails with a usage error, because the set it asks to stack on does not exist. The name is portable, must not be one of the channels `--channel` advances or the `--reuse-channel`, counts toward the same bound of 16 resolved channels, and requires a channel to publish and `--impacted`: `--all` and a tagged publish are refused, like `--baseline-channel`. The session reports `selection.baselineSource` `release-set-inherit-channel`, and the plan handed to extensions names the channel as `inheritChannel`.
 
-`putnami publish --reuse-channel <channel> --reuse-source-revision <commit>` names one more channel the publication **reads and never advances**: one whose head may already carry the artifact of a member this run selected. When it does, with the same selection fingerprint and built at that commit, the run releases that artifact instead of building and uploading it again: after a pull request publishes `pr-7`, the `main` publication of the merged tree runs `--channel canary --reuse-channel pr-7 --reuse-source-revision <final head>` and releases the pull request's artifacts into `canary`. The runner states the commit: the source revision the run of the pull request's reviewed final head recorded, which is the merge commit when the pull-request run builds one. Any other value matches no record and reuses nothing. A pull-request channel also carries records it inherited from earlier pushes, so a member is reused only when its record on the reuse head has exactly that source revision, and a record an earlier push published is built instead: only artifacts the run of the reviewed final head built are reused. The two flags go together: a reuse channel without `--reuse-source-revision`, a revision without `--reuse-channel`, or a value that is not a full 40-hex commit is a usage error before anything is packaged; the value is trimmed and lowercased like `PUTNAMI_SOURCE_REVISION`. The reuse channel never selects a member and is never the baseline: the run measures impact against `canary` exactly as without the flag, and only then looks in the reuse head for each member it selected. A member is reused when the reuse head's record has this run's fingerprint, when its version sorts strictly above the member's version in the baseline head and in every advanced channel's head, so no channel moves backwards, and when its version is this run's candidate version except for the commit-derived ordered suffix. A reused member whose recorded dependency versions are not the versions the set ends up with is built after all, and so are its dependents in turn. A reused member keeps the reuse head's version, digest, dependencies, fingerprint, platforms and frameworks, records this commit as its source revision and the tree a member this run builds records (none on a dirty checkout or without `distribution.memberSourceTree`), and plans no package or publish job. Its artifact is trusted as far as an inherited member's is, so name a reuse channel only when its writers are trusted like those of the channel you advance. The name is portable, differs from every `--channel` and from `--baseline-channel`, counts toward the same bound of 16 resolved channels, and requires a channel to publish and `--impacted`; `--all` is refused. A tagged publish checks the pair, then ignores it and prints one notice line, because the tag republishes its version line at the tag's version, which no other channel carries; a runner may pass the flag on a branch that also gets tagged. The session reports what the plan reuses under `selection.reuse`, with the reuse source revision as `sourceRevision`, which a dry run or a failed release records too ([ADR 0094](adr/0094-a-main-publication-releases-what-its-pull-request-published.md), [Distribution ADR 0007](../../../protocols/distribution/doc/adr/0007-a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
+`putnami publish --reuse-channel <channel> --reuse-source-revision <commit>` names one more channel the publication **reads and never advances**: one whose head may already carry the artifact of a member this run selected. When it does, with the same selection fingerprint and built at that commit, the run releases that artifact instead of building and uploading it again: after a pull request publishes `pr-7`, the `main` publication of the merged tree runs `--channel canary --reuse-channel pr-7 --reuse-source-revision <final head>` and releases the pull request's artifacts into `canary`. The runner states the commit: the source revision the run of the pull request's reviewed final head recorded, which is the merge commit when the pull-request run builds one. Any other value matches no record and reuses nothing. A pull-request channel also carries records it inherited from earlier pushes, so a member is reused only when its record on the reuse head has exactly that source revision, and a record an earlier push published is built instead: only artifacts the run of the reviewed final head built are reused. The two flags go together: a reuse channel without `--reuse-source-revision`, a revision without `--reuse-channel`, or a value that is not a full 40-hex commit is a usage error before anything is packaged; the value is trimmed and lowercased like `PUTNAMI_SOURCE_REVISION`. The reuse channel never selects a member and is never the baseline: the run measures impact against `canary` exactly as without the flag, and only then looks in the reuse head for each member it selected. A member is reused when the reuse head's record has this run's fingerprint, when its version sorts strictly above the member's version in the baseline head and in every advanced channel's head, so no channel moves backwards, and when its version is this run's candidate version except for the commit-derived ordered suffix. A reused member whose recorded dependency versions are not the versions the set ends up with is built after all, and so are its dependents in turn. A reused member keeps the reuse head's version, digest, dependencies, fingerprint, platforms and frameworks, records this commit as its source revision and the tree a member this run builds records (none on a dirty checkout or without `distribution.memberSourceTree`), and plans no package or publish job. Its artifact is trusted as far as an inherited member's is, so name a reuse channel only when its writers are trusted like those of the channel you advance. The name is portable, differs from every `--channel` and from `--baseline-channel`, counts toward the same bound of 16 resolved channels, and requires a channel to publish and `--impacted`; `--all` is refused. A tagged publish checks the pair, then ignores it and prints one notice line, because the tag republishes its version line at the tag's version, which no other channel carries; a runner may pass the flag on a branch that also gets tagged. The session reports what the plan reuses under `selection.reuse`, with the reuse source revision as `sourceRevision`, which a dry run or a failed release records too ([Distribution ADR 0007](../../../protocols/distribution/doc/adr/0007-a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
 
 Every selection is accepted. The coordinator, not the flag, decides which members are republished:
 
@@ -233,7 +232,7 @@ Members are keyed by `(ecosystem, coordinate)`, not by project: one project yiel
 
 `putnami publish --visibility <internal|private|public>` fills the per-publication level of the inheritance chain. Every other level — the repository level, the level of each registry, the level a stable or pre-release version takes, and the level a member selector confers — is read from `distribution` in `putnami.ci.json` and carried to the provider as declared. A project may also state its member level in its own `putnami.json`, or inherit it from its scope, with `"distribution": {"visibility": "public"}`; that declaration wins over the `members[]` rules, and `publish` refuses a rule that disagrees with it (see [Distribution visibility](05-configuration.md#distribution-visibility)). The CLI computes no visibility; the provider resolves the chain per member and never narrows a level already resolved.
 
-`distribution.registries.<ecosystem>.mirror.to` requests a copy to an external registry, for example `https://registry.npmjs.org` or `docker.io/putnami`. `publish` captures these destinations with the visibility policy and carries them in its single release request, even when the set is already current, but only for an ecosystem whose every member in the released set carries a release version (no prerelease part): a `canary` or pull-request publication, whose members carry prerelease versions, requests no copy, releases its channels and prints which member withheld the destination. A release of one line therefore copies nothing while another line of the same ecosystem sits at an untagged version ([ADR 0114](adr/0114-a-mirror-copies-released-versions-only.md)). The provider authorizes the destinations and durably records copies of members whose stored visibility is public. Credentials belong to the provider's registry configuration; destinations cannot include credentials, a query or a fragment. Release success confirms acceptance, while external copy completion is asynchronous. Removing a destination from the policy creates no further copy intent and does not cancel work already accepted.
+`distribution.registries.<ecosystem>.mirror.to` requests a copy to an external registry, for example `https://registry.npmjs.org` or `docker.io/putnami`. `publish` captures these destinations with the visibility policy and carries them in its single release request, even when the set is already current, but only for an ecosystem whose every member in the released set carries a release version (no prerelease part): a `canary` or pull-request publication, whose members carry prerelease versions, requests no copy, releases its channels and prints which member withheld the destination. A release of one line therefore copies nothing while another line of the same ecosystem sits at an untagged version. The provider authorizes the destinations and durably records copies of members whose stored visibility is public. Credentials belong to the provider's registry configuration; destinations cannot include credentials, a query or a fragment. Release success confirms acceptance, while external copy completion is asynchronous. Removing a destination from the policy creates no further copy intent and does not cancel work already accepted.
 
 The channels are resolved exactly once and never again. The run's `data.releaseSet` outcome carries the exact `{id, digest}` and the head each channel now points at, with its generation. A compare-and-swap conflict on **any** channel writes nothing on any of them: the publication fails naming every head whose observed ref differs from the expectation, and re-running the publish plans against the current heads. A plan that selects nothing still releases: the provider answers `already-current` and the outcome names the unchanged heads.
 
@@ -271,7 +270,7 @@ A deploy that shares a session with a publish keeps the release barrier: every p
 
 An environment is a state a channel is followed into, so `deploy --env` needs a release-set provider. Without one it is refused rather than deploying whatever the last build left behind.
 
-The command's declared traits decide all of this, not its name. A command binds the release set when its loaded jobs declare the `consumesReleaseSet` trait, which `@putnami/dev` gives to `deploy`. Only such a command takes the environment, narrows strictly under `--impacted` with a `--channel`, and waits for the release barrier beside a publish. A `deploy` whose traits do not declare it runs as an ordinary command, and warns that `--env` and `--release` are undeclared unless one of its tasks declares them ([ADR 0074](adr/0074-deployment-follows-the-declared-release-set-trait.md)).
+The command's declared traits decide all of this, not its name. A command binds the release set when its loaded jobs declare the `consumesReleaseSet` trait, which `@putnami/dev` gives to `deploy`. Only such a command takes the environment, narrows strictly under `--impacted` with a `--channel`, and waits for the release barrier beside a publish. A `deploy` whose traits do not declare it runs as an ordinary command, and warns that `--env` and `--release` are undeclared unless one of its tasks declares them.
 
 ## Structured Commands
 
@@ -499,7 +498,7 @@ putnami workspace describe      # Show workspace details
 
 When the directory holds a marker of a declared language, such as a `Cargo.toml` for `rust` or a `*.csproj` for `dotnet`, `init` adopts the repository: after the install it runs `putnami projects sync`, which records each project the extension's probe answers, then installs the extensions the sync declared, as `init --from` does. A declared language whose markers are absent is installed, and nothing is synchronized: run `putnami projects sync` once the repository holds its projects. A sync failure stops `init` and names `putnami projects sync`.
 
-Without `--extension`, `--from` or `--project`, `init` looks for the markers of every language (D-067):
+Without `--extension`, `--from` or `--project`, `init` looks for the markers of every language:
 
 | The directory holds | `init` |
 |---|---|
@@ -508,7 +507,7 @@ Without `--extension`, `--from` or `--project`, `init` looks for the markers of 
 | The markers of one or more languages, without a terminal | Writes nothing and fails with a usage error that names the languages and the command to run, `putnami init --extension <languages>` |
 | No marker | Declares `typescript`, as before |
 
-Without a terminal `init` declares nothing rather than guess: declaring TypeScript in another language's repository, or running sync tasks that rewrite tracked manifests unasked, is worse than a failure that writes nothing and names the command. Detection matches file names and reads no file. It skips `.git`, `.putnami`, the directories git ignores and the directories a language's extension excludes, such as `node_modules` and `target`. The languages, their markers and their excludes come from the workspace adapter of each language extension: the CLI carries a copy generated from those manifests, so a new language extension reaches `init` with the CLI release that ships it. See [ADR 0086](adr/0086-init-declares-the-languages-a-repository-holds.md).
+Without a terminal `init` declares nothing rather than guess: declaring TypeScript in another language's repository, or running sync tasks that rewrite tracked manifests unasked, is worse than a failure that writes nothing and names the command. Detection matches file names and reads no file. It skips `.git`, `.putnami`, the directories git ignores and the directories a language's extension excludes, such as `node_modules` and `target`. The languages, their markers and their excludes come from the workspace adapter of each language extension: the CLI carries a copy generated from those manifests, so a new language extension reaches `init` with the CLI release that ships it.
 
 `init` can also scaffold a starter project, named by its argument (`putnami init web`) or by `--project <name>`, from the starter of the first `--extension` language: `typescript-web`, `go-server` or `python-server`. `--template <name>` renders another template of that language instead, by its full name or a short name, such as `server` for `typescript-server`, `web-database` for `typescript-web-database` (a web app with one Postgres table and no examples) or `go-library`; a full name such as `go-server` declares its language without `--extension`; `putnami init --help` lists each language's templates, and a template the language does not ship is refused before anything is written. Without `--extension` it takes the TypeScript starter and looks for no language. A first language that ships no starter, such as `rust`, refuses `--project` before anything is written, and the error names the languages that have one. Use `--project-path <path>` to place that project somewhere other than the default `<project-name>` (at workspace root).
 
@@ -543,7 +542,7 @@ none of them is installed, it names `putnami install` instead.
 | `turbo` | `turbo.json` | `@putnami/turbo`, and in import mode `@putnami/typescript` when the sync declares it | Each package's edges from its `package.json`; in import mode, a TypeScript package's task moves to `@putnami/typescript` when that extension runs the tool its script runs, and every other task stays on Turborepo. See [Run a Turborepo repository with Putnami](../../../integrations/turbo/doc/01-turbo.md) |
 | `rush` | `rush.json` | `@putnami/rush`, and in import mode `@putnami/typescript` when the sync declares it | Each Rush project's edges from `rush.json` and its `package.json`; in import mode, a script moves to `@putnami/typescript` when that extension runs its tool, and every other script keeps running with `rushx`. See [Adopt a Rush repository](../../../integrations/rush/doc/01-rush.md) |
 
-A tool whose extension offers two modes, Nx, moon, Turborepo or Rush, adopts in the one the team picks (D-064): `import`, where Putnami's runner and cache take over each target a Putnami extension runs with the same tool and every other target keeps running through the tool (D-070), or `delegate`, where the tool keeps running each target with its cache. In a terminal `init` asks, with `import` preselected; without one it imports. `--mode import|delegate` skips the question. `init` records the mode in the workspace options of the tool's extension, `options["@putnami/nx"].mode`, which its sync task reads. Bazel and Pants adopt in `delegate` alone. An import sync declares a language extension only when a target moves to it, `@putnami/typescript` for Nx, Turborepo and Rush or the language extensions moon's projects map to, and `init` installs them after the sync. An import that moves no target installs nothing beside the tool's extension, leaves the lockfile as it was, and says that `--mode delegate` gives the same result.
+A tool whose extension offers two modes, Nx, moon, Turborepo or Rush, adopts in the one the team picks: `import`, where Putnami's runner and cache take over each target a Putnami extension runs with the same tool and every other target keeps running through the tool (D-070), or `delegate`, where the tool keeps running each target with its cache. In a terminal `init` asks, with `import` preselected; without one it imports. `--mode import|delegate` skips the question. `init` records the mode in the workspace options of the tool's extension, `options["@putnami/nx"].mode`, which its sync task reads. Bazel and Pants adopt in `delegate` alone. An import sync declares a language extension only when a target moves to it, `@putnami/typescript` for Nx, Turborepo and Rush or the language extensions moon's projects map to, and `init` installs them after the sync. An import that moves no target installs nothing beside the tool's extension, leaves the lockfile as it was, and says that `--mode delegate` gives the same result.
 
 Rerun in a workspace that exists, `init --from <tool>` runs the workspace sync tasks as a dry run in the mode it resolves (`--mode`, else the recorded one), with the extensions `--apply` would declare in their `declaredExtensions` parameter, shows what each would change and the mode change, and writes nothing. A sync task that reads what the workspace declares, such as Nx's, reads those extensions as declared, so the preview shows what `--apply` writes. `--apply` records the mode, declares and installs the tool's extension when the workspace lacks it, runs `putnami projects sync`, and installs the extensions the sync declared. A switch from import to delegate, with no import list, previews and then removes each extension the import's sync declared that no `putnami.json` names after the sync.
 
@@ -585,7 +584,7 @@ On a channel other than `latest`, `init` prints the channel and what chose it, a
 
 A channel that names no release for one of them fails the run; `init` does not fall back to `latest`. The Go starter requires five framework modules (`go.putnami.dev/app`, `config`, `http`, `logger` and `platform`), and the job resolves each one on the channel on its own, so a channel must name a release of all five.
 
-The channel is a target of that run only. `putnami.workspace.json` keeps bare extension and template names, `putnami.lock.json` records the exact versions, and the TypeScript workspace catalog gets the exact versions the channel names, never the channel name. `putnami install` reads the lock afterwards, and `putnami upgrade` still follows `latest` by default. See [ADR 0056](adr/0056-init-resolves-on-one-channel.md).
+The channel is a target of that run only. `putnami.workspace.json` keeps bare extension and template names, `putnami.lock.json` records the exact versions, and the TypeScript workspace catalog gets the exact versions the channel names, never the channel name. `putnami install` reads the lock afterwards, and `putnami upgrade` still follows `latest` by default.
 
 The TypeScript starter opts into the app skills of `@putnami/typescript` when `init` renders a `typescript-web`, `typescript-web-database` or `typescript-server` project: after its extension phase, once the release is pinned, `init` adds `extension:@putnami/typescript` to `agentArtifacts` and writes the skills, and only when that release ships agent content. A workspace with no project, a library, or another language's project gets none. No starter opts into `@putnami/contributor`, so `init` does not install it. To ask for it, run `putnami extensions install @putnami/contributor`: it declares the extension in `extensions`, opts into its content with `extension:@putnami/contributor` in `agentArtifacts`, and materializes the content. The declaration in `putnami.workspace.json` is the only opt-in, `init` has no flag for it, and only the extension the command names gets one: an extension without agent content, or installed only as a dependency of another, gets none. A second run, or `putnami install` afterwards, changes nothing. A starter that names an agent-content extension has `init` declare it in `extensions`, opt into its content with `extension:<name>` in `agentArtifacts`, install it, and materialize its content; when the install fails, both declarations stay and `init` names `putnami install` as the next step. `init --force` on a workspace that already opted in keeps those declarations rather than rewriting them away. See [Agent Workflows](18-agent-workflows.md#lifecycle-init-install-upgrade).
 
@@ -656,8 +655,7 @@ command writes these files, and each run keeps every entry it did not write.
 - **Extension hooks.** An extension declares its hooks in its manifest. They are
   written when the workspace opts into the extension's agent content and binds
   the collaboration contract the hooks need. They never run the first-use
-  install. See
-  [ADR 0081](adr/0081-the-core-writes-declared-host-hooks.md).
+  install.
 - **The relay.** Every extension hook runs its command through
   `putnami host-hook`, for example
   `PUTNAMI_NO_AUTO_INSTALL=1 putnami host-hook agent hook --engine claude-code || true`.
@@ -706,8 +704,7 @@ command writes these files, and each run keeps every entry it did not write.
   ```
 
   Codex names the wrapper `"$(git rev-parse --show-toplevel)"/putnamiw`, and a
-  workspace that runs a published CLI names `putnami`. See
-  [ADR 0087](adr/0087-a-fresh-worktree-restores-its-generated-clients.md).
+  workspace that runs a published CLI names `putnami`.
 
 #### Private registries: credentials at install time
 
@@ -722,8 +719,7 @@ writes the native credential itself — the `//<host>/:_authToken=` line in
 In a run, a task that declares `nativeRegistryCredential` does not start that
 command itself: the engine runs it once per host with `--for-run` before the
 first such job, again every 4 minutes while jobs need it, and tells each job
-so; the Go tasks that fetch modules declare the module origin
-([ADR 0101](adr/0101-the-engine-materializes-a-native-registry-credential-once-per-origin.md)).
+so; the Go tasks that fetch modules declare the module origin.
 
 No token passes through the framework, and the host is the whole request. The
 refresh never blocks an install: with no cloud extension, no session
@@ -816,8 +812,7 @@ for `putnami client-generate` itself, on a hosted run
 ([`--credential-fd`](#run-credential---credential-fd)), or after a failed
 install. A failed generation prints
 `Generated clients were not restored: <reason>` on stderr, and your command
-still runs. See
-[ADR 0087](adr/0087-a-fresh-worktree-restores-its-generated-clients.md).
+still runs.
 
 ### `upgrade`
 
@@ -907,8 +902,7 @@ putnami upgrade --release rs_<64-hex> --namespace putnami
 
 `--namespace` is rejected with any other selector. `--release` needs the
 `cloud-release-set` provider installed and fails closed without it; a channel
-needs no provider at all. See
-[ADR 0020](adr/0020-upgrade-resolves-channels-natively.md).
+needs no provider at all.
 
 The dependency phase pins root workspace selectors before installing: Go
 modules are written as `go.work` `replace` directives, and TypeScript packages
@@ -1008,8 +1002,7 @@ putnami extensions remove --user @acme/audit           # Drop a pin and its user
   (Codex), under the same ownership rules as a workspace's agent content. A
   file it did not write, or one you edited, is kept: the install prints the
   collision, writes no skill, and exits 1, with the pin installed. A re-run
-  of an unchanged pin writes nothing. See
-  [ADR 0085](adr/0085-a-user-scope-install-writes-the-skills-its-extension-names.md).
+  of an unchanged pin writes nothing.
 - `remove --user` first removes the skills its install wrote, keeps a file you
   edited and names it, then drops the pin.
 - A local path, `--platform` and `--dest` are usage errors with `--user`.
@@ -1023,8 +1016,7 @@ Once pinned, an extension's subcommands declared `interactive: true` and
 `workspace: "optional"` run in any directory that is not inside a workspace;
 every other command still prints `putnami: no workspace found (looking for
 putnami.workspace.json)`. Inside a workspace only the workspace's own pins
-count. See [The User Scope](07-extensions.md#the-user-scope) and
-[ADR 0051](adr/0051-user-scope-extensions-run-without-a-workspace.md).
+count. See [The User Scope](07-extensions.md#the-user-scope).
 
 #### Materializing artifacts for another platform
 
@@ -1061,14 +1053,13 @@ result's `data`. In any other
 workspace it prepares nothing.
 
 In that workspace it also prepares the runtimes an `--impacted` hosted run
-compares with the diff's base (ADR 0103): it resolves the baseline that run
+compares with the diff's base: it resolves the baseline that run
 resolves and, unless nothing changed since the merge base, for every path
 extension whose `runtime.prepare` builds its runtime, exists at the
 merge base and has other runtime inputs there, it admits the runtime of this
 tree and the runtime of the merge base, each under the digest its own lock
 gives. That part is best effort: an extension it cannot prepare is named on
-stderr, keeps its consumers in that run, and never fails the command
-([ADR 0104](adr/0104-a-hosted-run-compares-runtimes-prepared-before-it.md)).
+stderr, keeps its consumers in that run, and never fails the command.
 
 The command resolves each prepare toolchain to exactly the release the lock
 pins, and installs none. It fails when that release is missing, when a provider
@@ -1466,7 +1457,7 @@ Show, stop, or turn on or off the machine process: one supervisor per machine
 and user, and behind it one engine worker per CLI executable and worktree in
 use. A run that a worker serves is the same run as one in its own process,
 with the same keys, results and exit code; the worker only keeps the process
-warm. See [ADR 0116](adr/0116-one-machine-process-keeps-every-worktree-warm.md).
+warm.
 
 ```bash
 putnami machine status              # The supervisor, its workers and why runs do or do not use it
@@ -1486,7 +1477,7 @@ entry. Each run admits its jobs on its own, as in its own process; with
 `"cpuShare": "fair"` in `~/.putnami/machine.json` (or `machine.json` under
 `PUTNAMI_HOME`), the supervisor shares the CPU between concurrent runs
 instead, so that they progress evenly, at the cost of a later finish for the
-last one (ADR 0116 §5). A run always runs in its own process in CI (`CI`, or a CI
+last one. A run always runs in its own process in CI (`CI`, or a CI
 service's own variable), in a hosted run (`--credential-fd`), when a job of a
 run starts it, in watch mode (`--watch`, `-w`, or a serve workload), for
 `publish`, `deploy` and `release`, from a terminal whose input or output is
@@ -1637,8 +1628,7 @@ a provider that started before any repository code.
 
 When the provider also echoes the `publication-v1` and `uploader-v1`
 capabilities, a release-set publish runs through that one session
-([ADR 0057](adr/0057-publication-authority-stays-in-the-engine.md),
-[ADR 0076](adr/0076-publication-uploads-leave-the-engine.md)):
+([ADR 0076](adr/0076-publication-uploads-leave-the-engine.md)):
 
 1. The provider resolves the channels. No release-set provider process starts.
 2. The engine opens the plan once, after every task that neither publishes nor
@@ -1658,8 +1648,7 @@ capabilities, a release-set publish runs through that one session
    upload node reports one `published-member` event in the session. A put or
    archive member whose version names the plan's commit may be answered
    `adopted`: an earlier attempt of that commit published the version, and
-   the engine releases the stored digest the answer names
-   ([ADR 0099](adr/0099-a-retry-adopts-its-commits-stored-version.md)). An
+   the engine releases the stored digest the answer names. An
    upload is sent once, bounded by 10 minutes plus 1 minute per 256 MiB of
    the member's files; an upload the provider does not answer in time ends
    the session, and the run fails.

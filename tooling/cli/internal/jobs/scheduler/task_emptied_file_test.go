@@ -31,7 +31,7 @@ func emptiedFileFixture(t *testing.T) (*emptyingFixture, string) {
 }
 
 // An optionalEmpty file that declares emptied is the outcome of its task's
-// last execution or restore, its absence included (ADR 0107). The scheduler
+// last execution or restore, its absence included. The scheduler
 // removes it before the task executes and when it restores an entry that
 // records it absent, so a file an earlier run left survives neither an
 // execution that writes none nor the restore of its record. A restore of a
@@ -83,8 +83,7 @@ func TestEmptiedFileOutputIsRemovedOnExecutionAndOnAnAbsentRestore(t *testing.T)
 // tree, so it invalidates nothing: no memoized digest and no read of the
 // candidate cut. One that removes a file an earlier run left wrote that path,
 // and so does one that finds the destination removed since the run's reads
-// began, which another session may have done after a read this run memoized
-// (ADR 0119).
+// began, which another session may have done after a read this run memoized.
 func TestARestoreThatEmptiesAnAbsentOutputInvalidatesNothing(t *testing.T) {
 	f, index := emptiedFileFixture(t)
 	f.setPages(t, "")
@@ -189,7 +188,7 @@ func assertNoFile(t *testing.T, leg, path string) {
 }
 
 // An emptied file the Git index tracks is never removed, as a tracked file in
-// an emptied directory is not (ADR 0068 point 6). The scheduler reads the
+// an emptied directory is not. The scheduler reads the
 // index for an emptied file only while a file is at its path: an absent file
 // has nothing to remove, so a run whose skip writes none starts no git (ADR
 // 0107).
@@ -254,7 +253,7 @@ func skippingScript(logPath string) string {
 }
 
 // A deterministic SKIP that writes no emptied file is cached as the file's
-// absence (ADR 0107): the execution removes a file an earlier run left, the
+// absence: the execution removes a file an earlier run left, the
 // entry records it absent, and the next run is served from that entry and
 // removes a file left again, without running the tool.
 func TestASkipThatWritesNoEmptiedFileIsCachedAsItsAbsence(t *testing.T) {

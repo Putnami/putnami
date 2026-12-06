@@ -8,7 +8,7 @@ import (
 )
 
 // TestSessionReportingPackagesCarryRebuiltRecords pins the rebuilt member of a
-// task package header (CLI ADR 0137): records events.jsonl does not hold sit
+// task package header: records events.jsonl does not hold sit
 // at the offset of the task:end that follows them, so a package's offsets do
 // not decrease, and two are equal only after a rebuilt record.
 func TestSessionReportingPackagesCarryRebuiltRecords(t *testing.T) {
@@ -47,7 +47,7 @@ func TestSessionReportingPackagesCarryRebuiltRecords(t *testing.T) {
 }
 
 // TestSessionReportingAckOffersRebuiltPackages pins the acknowledgement member
-// that gates rebuilt records (CLI ADR 0137): packagesRebuilt is true only,
+// that gates rebuilt records: packagesRebuilt is true only,
 // and only beside packages, and an engine that reads it names framing
 // version 5, past the packages version 4, whose engines refuse it.
 func TestSessionReportingAckOffersRebuiltPackages(t *testing.T) {

@@ -14,8 +14,7 @@ import (
 )
 
 // An input port that declares `fold: "artifact"` keys its consumer on the
-// digest of the producer output its step binds instead of the producer's key
-// (CLI ADR 0043). When the producer's result is published, the scheduler
+// digest of the producer output its step binds instead of the producer's key. When the producer's result is published, the scheduler
 // publishes that digest in the run's hash map at ArtifactDigestKey, beside the
 // producer's key. A consumer's key folds, for each such port:
 //

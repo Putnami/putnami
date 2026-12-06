@@ -22,7 +22,7 @@ import (
 // LoadDistributionPolicy reads the distribution section of the repository's CI
 // document. It is the ONLY place a publish learns a visibility level or a
 // protected channel: the CLI computes neither and carries what the repository
-// declared (D5, ADR 0021 §6).
+// declared (D5).
 //
 // A workspace without a putnami.ci.json declares no policy, which is not a
 // failure: publish then carries the neutral chain and protects no channel. An

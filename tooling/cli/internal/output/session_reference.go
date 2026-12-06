@@ -21,7 +21,7 @@ import (
 const CachedRecordsProjection = 1
 
 // cacheReferences is a session recorder's state while it records reused tasks
-// by reference to their cache entry (ADR 0137). Its recorder's lock guards it.
+// by reference to their cache entry. Its recorder's lock guards it.
 type cacheReferences struct {
 	// held is, per task key, the events a cache entry supplied that the task
 	// replayed, kept as they are until the task ends.

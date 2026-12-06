@@ -74,7 +74,7 @@ func repositoryExtensionDirs(t *testing.T, root string) map[string]string {
 }
 
 // TestInitLanguagesFollowTheExtensionManifests is the drift gate of the
-// embedded language index (ADR 0086): it rebuilds the index from the manifest
+// embedded language index: it rebuilds the index from the manifest
 // of every extension the root declares by path and fails when the committed
 // file differs. PUTNAMI_UPDATE_INIT_LANGUAGES=1 rewrites the file.
 func TestInitLanguagesFollowTheExtensionManifests(t *testing.T) {

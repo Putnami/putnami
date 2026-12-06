@@ -24,8 +24,7 @@
 // only what it can PROVE it wrote. A file it did not record, or recorded and
 // then found changed, is the user's — it is preserved and reported as a
 // collision, and one collision aborts the entire mutation before the first
-// write. There is deliberately no force-overwrite lever; see
-// doc/adr/0004-agent-artifact-ownership.md.
+// write. There is deliberately no force-overwrite lever.
 //
 // Command lifecycle wiring (install/upgrade/context generate) is NOT here: this
 // package is a library with no command surface, so its guarantees can be

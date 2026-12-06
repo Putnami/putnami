@@ -77,8 +77,7 @@ of the same evaluation. Relationship direction follows fact flow
 (`producer → consumer`): inbound means the selected domain consumes the facts;
 outbound means it produces facts consumed by another domain. This is not the
 dependency-graph arrow convention. See the
-[protocol README](../../../protocols/architecture/README.md) and
-[ADR 0008](../../cli/doc/adr/0008-executable-architecture-command-boundary.md).
+[protocol README](../../../protocols/architecture/README.md).
 
 ### `init` and `sync` — the authoring half
 
@@ -135,7 +134,7 @@ authorization moment** for every binding sync proposes — the write is not.
 Sync succeeds even when it refuses: it is an authoring aid, and the verdict
 belongs to `architecture validate`. Like `contracts generate`, neither
 subcommand is a step of `validate`
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#5-contracts-stays-interactive-only)):
+([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)):
 a gate does not write into the source tree.
 
 `init`, `sync` and `import` are additions made after the extraction, so none has a recorded parity oracle — see
@@ -453,9 +452,8 @@ document and report keep the complete `billing/invoice-export` identity.
 Existing specs are never renamed. If another feature already occupies the same
 leaf path, init refuses that path instead of inventing a different filename.
 `--dry-run` prints the same target path and exact canonical bytes without
-writing. There is no batch or `--all` mode; see
-[ADR 0007](../../cli/doc/adr/0007-read-mostly-spec-surface.md) for why this
-surface stays read-mostly and non-destructive.
+writing. There is no batch or `--all` mode: this surface stays read-mostly
+and non-destructive.
 
 `init <feature-id> --from <format>:<path>` drafts the native spec of a feature
 whose `putnami.features.json` entry names an external spec, such as
@@ -493,7 +491,7 @@ generic failure, and flattening the two would lose the distinction exactly where
 it matters. `generate` writes into the source tree, which a gate should not do.
 Both take a per-project positional target rather than the selection vocabulary.
 Revisit after the validation jobs have adoption
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#5-contracts-stays-interactive-only)).
+([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)).
 
 ## Where the dispatcher answers instead of the extension
 

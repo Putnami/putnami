@@ -702,8 +702,7 @@ build moves the key of the test that waits for it.
 
 The adoption syncs of `@putnami/rush`, `@putnami/turbo` and `@putnami/moon`
 write these entries for `build`, `test` and `lint` from the order the tool
-declares, and rewrite them on each sync. See
-[ADR 0097](adr/0097-a-project-names-what-a-command-waits-for.md).
+declares, and rewrite them on each sync.
 
 ### Project `jobs` is not implemented
 

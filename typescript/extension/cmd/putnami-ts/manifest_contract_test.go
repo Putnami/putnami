@@ -747,7 +747,7 @@ const siteContentDir = ".gen/site-content"
 //     cedes: the manifest, absent for a library and a workload that declares
 //     nothing (infraagg.Job reports SKIP), and the runtime defaults sidecar,
 //     absent for a workload that authors infra/runtime.json. Both are
-//     optionalEmpty and emptied (CLI ADR 0107), so a skip is cached as the
+//     optionalEmpty and emptied, so a skip is cached as the
 //     files' absence and a hit removes files an earlier run left; a failed
 //     write fails the task and caches nothing. The paths are the SDK's, so a hit restores exactly what
 //     infraagg.Aggregate writes (infraagg.TestAggregate_WritesOnlyTheDeclaredFiles).
@@ -1371,7 +1371,7 @@ func TestThePortConfigKeysTheImageThroughTheCompileStep(t *testing.T) {
 // its outputs' tracked and unignored paths from the candidate cut (doc/adr/0015).
 // build-emit lists its own project's files from the same cut (doc/adr/0016).
 // validate-api keeps the release
-// baseline of tooling/cli ADR 0062: releaseBaselineFiles adds nothing to a
+// baseline: releaseBaselineFiles adds nothing to a
 // key, and candidateFiles adds the working tree's candidate cut.
 func TestTasksDeclareTheTreeFactsTheyRead(t *testing.T) {
 	facts := map[string]bool{

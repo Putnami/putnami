@@ -19,7 +19,7 @@ import (
 // count the reads of the index the scheduler makes.
 var trackedPaths = putnamigit.TrackedPaths
 
-// trackedIndex is the run's read of the Git index (ADR 0068 point 6): the
+// trackedIndex is the run's read of the Git index: the
 // paths it tracks under the workspace root, and the stamp of the index file
 // taken before that read. The first read is the run's tree facts'
 // (cachekey.TreeFacts), so the emptied outputs, the drift verdict of a first
@@ -69,7 +69,7 @@ func (s *Scheduler) trackedIndexPaths(root string) ([]string, error) {
 }
 
 // refuseTrackedEmptiedOutputs fails when an output of job that declares
-// emptied holds a file the Git index tracks (ADR 0068). Such an output owns
+// emptied holds a file the Git index tracks. Such an output owns
 // its path whole: an execution empties it, and a restore empties or replaces
 // it, so either would delete a committed file. The scheduler asks before it
 // empties or writes anything for job, once per such output, and answers from
@@ -82,13 +82,11 @@ func (s *Scheduler) trackedIndexPaths(root string) ([]string, error) {
 // of the output: git mv for a file in the worktree, and git rm --cached for one
 // the index still tracks after it left the worktree.
 //
-// An emptied file output is asked about only while a file is at its path
-// (ADR 0107): removing an absent file removes nothing, and a restore that
+// An emptied file output is asked about only while a file is at its path: removing an absent file removes nothing, and a restore that
 // writes one overwrites nothing. A tracked file already deleted from the
 // worktree there is therefore not reported, as it is in an emptied directory.
 //
-// A required or command-output directory is emptied without the flag (ADR
-// 0064, ADR 0065), and the scheduler asks nothing about it. Outside a Git work
+// A required or command-output directory is emptied without the flag, and the scheduler asks nothing about it. Outside a Git work
 // tree there is no index, and the outputs are emptied as before. A workspace
 // with a Git entry at or above its root but no git program to read the index
 // fails instead: the engine cannot tell whether the output holds a tracked
@@ -114,7 +112,7 @@ func (s *Scheduler) refuseTrackedEmptiedOutputs(job *ScheduledJob) error {
 		rel = filepath.ToSlash(rel)
 		// An emptied file absent from the worktree leaves nothing to remove,
 		// and a restore that writes it overwrites nothing, so the index is not
-		// read for it (ADR 0107): a library whose skip writes no manifest
+		// read for it: a library whose skip writes no manifest
 		// starts no git.
 		if declared.Output.Kind == extension.OutputKindFile {
 			if _, statErr := os.Lstat(filepath.Join(roots.Root, filepath.FromSlash(rel))); errors.Is(statErr, fs.ErrNotExist) {

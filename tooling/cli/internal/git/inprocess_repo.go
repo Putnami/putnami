@@ -3,7 +3,7 @@
 // split index) and the candidate cut it lists with the work tree's untracked
 // files and the ignore rules. It reads what Git 2.43 reads, as Git reads it,
 // and refuses as unsupported every state it does not read, so the caller asks
-// Git instead (tooling/cli ADR 0112).
+// Git instead.
 
 package git
 
@@ -402,7 +402,7 @@ func readConfig(repo *localRepo) (*localConfig, int, error) {
 	}
 	known := slices.Concat(repo.configCandidates(), []string{filepath.Join(repo.gitDir, "HEAD")})
 	// A reading an earlier run kept in the input record, whose files all have
-	// the stats they had then, is Git's reading (tooling/cli ADR 0136).
+	// the stats they had then, is Git's reading.
 	if config, files, ok := heldConfig(repo, known); ok {
 		configCache.Store(key, &cachedConfig{files: files, stamp: stampFiles(files), config: config})
 		return config, 0, nil

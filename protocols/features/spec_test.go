@@ -148,7 +148,7 @@ func TestSpecCanonicalSerializationIsDeterministicAndNonMutating(t *testing.T) {
 		t.Fatalf("the parsed golden does not serialize back to its committed bytes: %v", err)
 	}
 	spec.Requirements = append([]SpecRequirement{spec.Requirements[1]}, spec.Requirements[0])
-	spec.Decisions = append(spec.Decisions, "tooling/cli/doc/adr/0001-cli-foundation-boundaries.md")
+	spec.Decisions = append(spec.Decisions, "tooling/cli/doc/adr/0002-cli-vnext-contracts.md")
 	slices.Reverse(spec.Decisions)
 	beforeRequirements := append([]SpecRequirement(nil), spec.Requirements...)
 	beforeDecisions := append([]string(nil), spec.Decisions...)

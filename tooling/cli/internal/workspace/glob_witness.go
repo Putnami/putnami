@@ -15,8 +15,8 @@ import (
 // GlobWitnessFilename is the file, under a workspace's `.putnami/`, that keeps
 // the probe's recursive glob inputs with their witnesses between runs: a run
 // whose witnesses hold validates those inputs with a stat per path instead of
-// a walk and a digest per match (the directory rule of CLI ADR 0113 §2, under
-// ADR 0009 §2 and §3 of protocols/workspace).
+// a walk and a digest per match (the directory rule, under ADR 0009 §2 and §3
+// of protocols/workspace).
 const GlobWitnessFilename = "probe-witness.json"
 
 // globWitnessVersion is the file's format.

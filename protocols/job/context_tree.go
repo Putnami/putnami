@@ -47,8 +47,7 @@ var RepositoryStates = []string{
 }
 
 // Release baseline states: the closed vocabulary of ReleaseBaseline.State.
-// They are the states the orchestrator's release-baseline runtime input keys
-// (tooling/cli ADR 0062), read in this order: outside a work tree, without a
+// They are the states the orchestrator's release-baseline runtime input keys, read in this order: outside a work tree, without a
 // commit, in a shallow clone, without a release of the line, tagged.
 const (
 	ReleaseBaselineUnmanaged = RepositoryUnmanaged
@@ -191,7 +190,7 @@ type TreeRepository struct {
 }
 
 // ReleaseBaseline is what Git says about the project's last release: the
-// value the task's cache key holds (tooling/cli ADR 0062), plus the directory
+// value the task's cache key holds, plus the directory
 // that holds the project as the release tag holds it.
 type ReleaseBaseline struct {
 	// State is one of ReleaseBaselineStates.

@@ -297,7 +297,7 @@ func TestReachedPath(t *testing.T) {
 // reads the cut again, and so does a write under any output but .putnami once
 // a write of the run named a .gitignore. An output in a nested repository,
 // which Git refuses to answer for, is not asked about and costs .putnami
-// nothing (tooling/cli ADR 0109).
+// nothing.
 func TestAWriteUnderAnIgnoredOutputLeavesTheCutAsItIs(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
 	root := treeFactsRepo(t)

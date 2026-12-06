@@ -263,7 +263,7 @@ func AuthorizeProcessCapabilities(
 	// gated is the subset the AFTER leaves must dominate. A release-set member
 	// publication is protected (the scheduler still delivers its capability only
 	// once its own functional ancestors succeeded) but not gated: the release-set
-	// stamp waits for the gate commands on its behalf (ADR 0023).
+	// stamp waits for the gate commands on its behalf.
 	gated := make([]*ScheduledJob, 0)
 	for _, job := range planned {
 		if HasExternalEffects(job) {

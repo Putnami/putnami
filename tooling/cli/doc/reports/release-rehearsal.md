@@ -139,6 +139,5 @@ or change repository visibility.
 
 ## Related decisions
 
-- [ADR 0009 — the release rehearsal is a recorded verdict, not a release step](../adr/0009-release-rehearsal-recorded-verdict.md)
 - [`tooling/repository-checks/specs/release-rehearsal.json`](../../../repository-checks/specs/release-rehearsal.json)
 - [`RELEASE.md`](../../../../RELEASE.md)

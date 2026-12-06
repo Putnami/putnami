@@ -176,9 +176,8 @@ rule. See [Source-Bound Tasks](../../../tooling/cli/doc/10-caching.md#source-bou
 `build-generate` also rewrites committed files the binding covers:
 `schema/openapi.json`, `schema/http-routes.json` and `infra/requirements.json`.
 An execution that changes one of them moves its own project's
-binding after the hook wrote the evidence. ADR
-[0069](../../../tooling/cli/doc/adr/0069-a-source-bound-entry-is-stored-at-its-binding.md)
-states how the CLI settles that entry.
+binding after the hook wrote the evidence, and the CLI settles that entry
+([caching](../../../tooling/cli/doc/10-caching.md)).
 
 #### Pre-build hook order
 
@@ -288,8 +287,7 @@ differs from the committed one, the task fails with `generated-output-drift`,
 and the worktree holds the new inventory to commit. The first build of a
 project nobody committed yet, such as the first `putnami serve` after
 `putnami init`, reports nothing. Once Git tracks the project, a missing
-inventory warns and asks for the commit, and fails in CI
-([CLI ADR 0144](../../../tooling/cli/doc/adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md)).
+inventory warns and asks for the commit, and fails in CI.
 
 The committed contract `schema/openapi.json` follows the same rule. On a
 developer's machine, a `putnami build`, `test` or `lint` in text output that
@@ -774,8 +772,7 @@ Emits the workload's deployability manifest at `<project>/.gen/requirements.json
 
 Findings (a malformed contribution, a merge conflict, an unused override) are
 reported as task warnings and never fail the build. A failed write or removal
-fails it. The phase is not planned for a library
-([CLI ADR 0132](../../../tooling/cli/doc/adr/0132-a-plan-holds-only-the-steps-a-project-context-gives-work-to.md)), unless the library holds a `.gen/requirements.json` or a
+fails it. The phase is not planned for a library, unless the library holds a `.gen/requirements.json` or a
 `.gen/infra/runtime.json` an earlier workload build left, which its run clears.
 Generate stays planned for every project: it stamps the sources' content hash
 into `.gen/version.json`, which `getBuildInfo()` reads, and its result feeds
@@ -787,8 +784,7 @@ path, and the workload's `infra/runtime.json` and `infra/overrides.json`. A
 change to a dependency's requirements, or a project that joins or leaves the
 closure, moves the key. The key also moves with the project type and with the
 extension's code, which holds the runtime defaults and the HTTP/2 rule. No
-commit, ref or checkout path reaches the key. Both files declare `emptied`
-([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)):
+commit, ref or checkout path reaches the key. Both files declare `emptied`:
 the engine removes them before the phase executes and on a cache hit of an
 entry that records them absent. A library and a workload that declares nothing
 report a skip, which is cached as the manifest's absence, so an unchanged
@@ -922,8 +918,7 @@ after generate.
 
 Every packaging task declares everything it writes, including the channel record
 it leaves inside its own output directory, which is what keeps `package` under
-ordinary declared capture
-([ADR 0038](../../../tooling/cli/doc/adr/0038-package-tasks-use-ordinary-declared-capture.md)).
+ordinary declared capture.
 
 ## API Reference
 

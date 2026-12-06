@@ -174,9 +174,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0039-derived-smoke-contracts-and-fail-closed-verdicts.md",
-    "tooling/cli/doc/adr/0080-compose-requests-each-member-as-a-serve-run.md",
-    "tooling/cli/doc/adr/0079-compose-and-qualify-move-to-putnami-dev.md",
     "tooling/dev/doc/adr/0003-the-dev-executable-serves-compose-and-qualify.md",
     "tooling/dev/doc/adr/0005-putnami-serve-starts-the-whole-system.md"
   ]

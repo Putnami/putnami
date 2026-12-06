@@ -760,9 +760,7 @@ registry as the `decisions-validate` step of `validate-workspace`.
 workspace's `AGENTS.md` guidance block and lists no decision. The registries
 hold the decisions in full.
 
-The reasoning is recorded in
-[`tooling/cli/doc/adr/0030-settled-decisions-are-a-registry-validate-reads.md`](../../tooling/cli/doc/adr/0030-settled-decisions-are-a-registry-validate-reads.md),
-and the move to one file per decision in
+The move to one file per decision is recorded in
 [`doc/adr/0007-one-file-per-decision.md`](doc/adr/0007-one-file-per-decision.md).
 
 ## Agent and review consumption

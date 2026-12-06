@@ -27,7 +27,7 @@ import (
 // rules name, and hands each deploy task the exact set and the members that
 // workload owns. Nothing here talks to a hosting provider: the traffic split,
 // the migration order, and the skip-per-member rule are the backend's, and the
-// CLI only carries the contract (ADR 0021 §13, §14).
+// CLI only carries the contract (§14).
 
 const deployEnvironmentDocument = `{
   "version": 3,

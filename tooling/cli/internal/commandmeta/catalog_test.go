@@ -8,7 +8,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// The catalog is the single command vocabulary (ADR 0001), so its internal
+// The catalog is the single command vocabulary, so its internal
 // consistency is what every derived surface inherits. These assertions are the
 // ones a hand-maintained table could not make: they fail on the drift that used
 // to be invisible until a user hit it.

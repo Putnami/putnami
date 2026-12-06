@@ -134,7 +134,7 @@ func TestMaterializeDirSymlinkReportsAPathThatStaysIrregular(t *testing.T) {
 	}
 }
 
-// On Windows a junction is the directory link (D-W6), and Lstat reports it as
+// On Windows a junction is the directory link, and Lstat reports it as
 // irregular: an irregular answer that os.Readlink confirms is the link itself,
 // which is detached however often it is read. Elsewhere an irregular answer
 // is never a link, and the path is reported as above.

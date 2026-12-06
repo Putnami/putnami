@@ -38,7 +38,7 @@ func newRebuiltPackageReceiver(t *testing.T, receiver *packageReceiver, headers 
 
 // A receiver whose latest decisive answer carries X-Putnami-Session-Packages:
 // 1 and X-Putnami-Session-Packages-Rebuilt: 1 stores the task packages that
-// name rebuilt records (CLI ADR 0137): every acknowledgement of an engine that
+// name rebuilt records: every acknowledgement of an engine that
 // named framing version 5 offers packages and packagesRebuilt. An engine of
 // version 4, which refuses packagesRebuilt, gets packages alone, as does an
 // engine of version 5 whose receiver advertises packages only. The rebuilt

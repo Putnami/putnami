@@ -25,7 +25,7 @@ import (
 
 // requireSh skips a test whose hooks need sh where the product finds none:
 // workspace hooks run through the sh on PATH, which Windows has only with Git
-// for Windows (decision D-W3).
+// for Windows.
 func requireSh(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("sh"); err != nil {

@@ -57,14 +57,13 @@ func TestTheRuntimesStartupVariablesAreComparedAndNoOthers(t *testing.T) {
 	}
 }
 
-// The machine process is on by default on Linux and macOS (CLI ADR 0116
-// §12): a command that neither PUTNAMI_MACHINE nor the user's setting turns
+// The machine process is on by default on Linux and macOS: a command that neither PUTNAMI_MACHINE nor the user's setting turns
 // off goes through it. It stays off on a platform without one, in a nested
 // run, in a hosted run and in CI, whatever the variable or the setting says,
 // and the variable or the setting turns it off.
 func TestTheMachineProcessIsOnByDefaultAndOffWhereARunMustBeItsOwn(t *testing.T) {
 	if !DefaultOn {
-		t.Fatal("DefaultOn is false: the machine process is on by default on Linux and macOS (CLI ADR 0116 §12)")
+		t.Fatal("DefaultOn is false: the machine process is on by default on Linux and macOS")
 	}
 	env := func(vars map[string]string) func(string) string {
 		return func(name string) string { return vars[name] }
@@ -104,7 +103,7 @@ func TestTheMachineProcessIsOnByDefaultAndOffWhereARunMustBeItsOwn(t *testing.T)
 
 // A hosted run is the process that captured a run credential: Decide reads
 // runcredential's own answer, so the credential a hosted runner hands the CLI
-// keeps it in its own process (CLI ADR 0116 §12).
+// keeps it in its own process.
 func TestAHostedRunIsTheOneThatHoldsARunCredential(t *testing.T) {
 	if !supported() {
 		t.Skip("no machine process on this platform")

@@ -13,7 +13,7 @@ import (
 )
 
 // TestADispatchIsHeldWithTheWitnessesOfTheManifestsItRead pins what App.Run
-// leaves a machine worker (CLI ADR 0116 §6a): what it loaded, for its
+// leaves a machine worker: what it loaded, for its
 // workspace and arguments, with the witness of each extension manifest its
 // discovery read, taken before it read them; a later run takes it only while
 // every one of them holds.

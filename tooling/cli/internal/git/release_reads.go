@@ -16,7 +16,7 @@ import (
 // ReleaseBaselineReader reads the release baselines of the projects of one
 // work tree, asking git once for what does not depend on the project
 // directory: the repository's state, its HEAD, its tags and each line's last
-// release (tooling/cli ADR 0110). The lines read HEAD, the tag names, their
+// release. The lines read HEAD, the tag names, their
 // peeled objects and the tags HEAD reaches once between them (linetag.Tags).
 // A directory it cannot place in the work tree of its root, below a .git of
 // its own, through a symbolic link, or outside the root, is read as
@@ -44,7 +44,7 @@ type ReleaseBaselineReader struct {
 	tags         *linetag.Tags
 
 	// record answers and keeps the baselines of the root's work tree under
-	// their witness (tooling/cli ADR 0113 §4); nil records nothing.
+	// their witness; nil records nothing.
 	record      *fileindex.Record
 	witnessOnce sync.Once
 	witness     baselineWitness
@@ -67,7 +67,7 @@ func NewReleaseBaselineReader(root string) *ReleaseBaselineReader {
 
 // ReleaseBaselineTable is the table of the input record that holds the
 // release baselines, keyed by the project directory, the tag pattern and the
-// witness of the commits they name (tooling/cli ADR 0113 §4).
+// witness of the commits they name.
 const ReleaseBaselineTable = "release-baseline"
 
 // baselineKey is the key of dir's baseline under pattern and witness.
@@ -77,7 +77,7 @@ func baselineKey(dir, pattern string, witness baselineWitness) string {
 
 // NewRecordedReleaseBaselineReader returns a reader for the work tree at root
 // that answers a baseline from record when its witness holds, and records the
-// baselines it reads (tooling/cli ADR 0113 §4). A nil record records nothing.
+// baselines it reads. A nil record records nothing.
 func NewRecordedReleaseBaselineReader(root string, record *fileindex.Record) *ReleaseBaselineReader {
 	return &ReleaseBaselineReader{root: root, releases: map[string]*onceRelease{}, record: record}
 }

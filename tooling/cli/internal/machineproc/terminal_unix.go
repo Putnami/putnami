@@ -16,8 +16,7 @@ func isTerminal(f *os.File) bool {
 
 // mirrorTerminal gives the pseudo-terminal of master the settings and the
 // size of the terminal from, with suspend disabled: a worker's terminal never
-// stops its process group, the client suspends itself instead (CLI ADR 0116
-// §4). It returns the characters from had for suspend, interrupt and quit,
+// stops its process group, the client suspends itself instead. It returns the characters from had for suspend, interrupt and quit,
 // 0 for one it had not.
 func mirrorTerminal(master, from *os.File) (suspend, intr, quit byte, err error) {
 	t, err := unix.IoctlGetTermios(int(from.Fd()), ioctlGetTermios)

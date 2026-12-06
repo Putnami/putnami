@@ -31,9 +31,6 @@ The CLI is two modules:
   import the CLI** — the dependency runs one way, and the module boundary is what
   enforces it.
 
-[ADR 0006](doc/adr/0006-cli-model-and-command-verticals.md) records both
-boundaries, the rules used to move the code, and the ratchets that hold them.
-
 ## Installation
 
 ```bash
@@ -116,8 +113,7 @@ verification and does not rerun the gate.
 
 ## Command Reference
 
-The command list is **generated from the command catalog**, never hand-written
-([ADR 0001](doc/adr/0001-cli-foundation-boundaries.md) §1) — a table in a README
+The command list is **generated from the command catalog**, never hand-written — a table in a README
 is one more copy that drifts:
 
 ```bash

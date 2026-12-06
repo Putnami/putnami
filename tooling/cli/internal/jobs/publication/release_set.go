@@ -329,7 +329,7 @@ type ReleaseSetOptions struct {
 	// BaselineChannel is the channel impact is measured against when the first
 	// advanced channel has no head yet. It is READ and never advanced, so a
 	// pull-request channel's first publish inherits the head `main` already
-	// produced instead of republishing every member (D14, ADR 0006). "" names
+	// produced instead of republishing every member (D14). "" names
 	// none, which is the unchanged behavior.
 	BaselineChannel string
 	// InheritChannel is the channel impact is measured against, and unchanged
@@ -398,8 +398,7 @@ type ReleaseSetOptions struct {
 // selects a single project: the commands, the flags a release-set publish
 // reads, and the run's version per line. It exists so the whole "what does this
 // run publish, and under which policy" question is answered in ONE call from
-// the engine, which assembles runs and owns no distribution policy (ADR 0001
-// §3).
+// the engine, which assembles runs and owns no distribution policy.
 type ReleaseSetRequest struct {
 	// Commands is the run's command list.
 	Commands []string
@@ -740,8 +739,7 @@ func releaseSetResolveChannels(options ReleaseSetOptions, channels []string) []s
 	return resolved
 }
 
-// releaseSetBaselineHead applies the precedence of D14 as amended by ADR 0006
-// and reports which channel the head came from ("" for an empty baseline):
+// releaseSetBaselineHead applies the baseline precedence and reports which channel the head came from ("" for an empty baseline):
 //
 //  0. the named inherit channel's head, whatever the advanced channels hold;
 //  1. otherwise the first advanced channel's own head, when it exists;
@@ -831,7 +829,7 @@ func ValidateReleaseSetSelection(options ReleaseSetOptions) error {
 // publication: it falls to the legacy per-package path, where nothing reads a
 // head and the flag would be a silent no-op. The document half refuses the
 // same shape — a `baseline` on a rule that publishes nothing is
-// `ci.invalid_baseline` (ADR 0004) — on the same grounds, that it is an
+// `ci.invalid_baseline` — on the same grounds, that it is an
 // authoring mistake rather than a no-op. Only a hand-typed invocation reaches
 // this: `Explain` sets `Baseline` only when the rule publishes something, so a
 // runner cannot render the combination.
@@ -1062,7 +1060,7 @@ func PlannedCommandProjects(planned []*jobmodel.ScheduledJob, include func(*jobm
 // republish. A deploy that names an environment takes its workload contract
 // from the set that environment follows, and only the planned deploy nodes say
 // which workloads this session synchronizes. Both are plan-shaped answers, so
-// both are answered after planning and neither is run assembly (ADR 0001 §3).
+// both are answered after planning and neither is run assembly.
 func PrepareDependentRun(
 	ctx context.Context,
 	prepared *ReleaseSetRun,
@@ -1114,7 +1112,7 @@ func prepareDependentReleaseSet(
 // The barrier is also where a same-session deploy receives its workload
 // contract: the set it synchronizes on is the one this release just stored, so
 // its ref and the member digests each workload owns are handed forward between
-// the commit and the first deploy task (T13, ADR 0021 §13).
+// the commit and the first deploy task.
 //
 // A run that publishes through a publication-v1 provider first gains its open
 // and upload nodes (attachPublication), and the barrier then waits for every
@@ -1496,7 +1494,7 @@ type ReleaseSetVerification struct {
 // every step of it is release-set policy — which ecosystems exist, which
 // members they yield, what identity decides a republication, which head each
 // channel is compared against, and which projects and extensions the planner is
-// left with — and none of it is run assembly (ADR 0001 §3).
+// left with — and none of it is run assembly.
 //
 // keying is the plan built over the session's own selection. It is read only to
 // derive one selection fingerprint per member: the execution key of the
@@ -1865,7 +1863,7 @@ func (run *ReleaseSetRun) ScopePlanning(
 		// finalizer releases the plan's set: the head unchanged, or a new set
 		// carrying the members the plan reuses. It runs over the selection that
 		// asked for the verification: the gate's when one exists, and otherwise
-		// the original selection ADR 0017 names.
+		// the original selection.
 		//
 		// A gate that selected nothing plans nothing. The original
 		// selection is the whole workspace the coordinator keyed its members
@@ -2177,7 +2175,7 @@ func releaseSetPlanChannels(options ReleaseSetOptions) ([]string, error) {
 // The baseline is the head of the inherit channel when the publication named
 // one; otherwise the head of the FIRST listed channel, or — when that channel
 // is still empty and the publication named one — the head of the baseline
-// channel. Both are read and never advanced (D14, ADR 0006). Every other
+// channel. Both are read and never advanced. Every other
 // resolved head is carried in the plan for its own compare-and-swap expectation
 // and never contributes anything to inherit.
 func buildReleaseSetPlan(
