@@ -39,7 +39,7 @@ each `/` replaced by `-`, in place of the issue.
 ## Check the intent
 
 Load the declarations of the projects the intent touches: features, specs and
-the checks they expect, architecture, decisions and ADRs. Check the intent
+the checks they expect, architecture and decisions. Check the intent
 against them, the open tasks and the existing code. On a conflict, stop and
 ask the owner.
 

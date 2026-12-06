@@ -40,15 +40,16 @@ Code starts without the owner's approval. It waits only for a change that
 takes a one-way door or touches a sensitive zone: the owner then approves the
 study, the plan and the estimate first. The plan names the sensitive zones it
 touches, and data migrations and the public API are always sensitive. After
-an approval, build stops only when it must change the approved design or
-contradicts an ADR.
+an approval, build stops only when it must change the approved design or a
+settled decision. A record never defends worse code: a change that does
+better updates the spec, decision or ADR it contradicts, with the evidence.
 
 The main session runs every stage. A workflow profile in the
 [repository policy](02-repository-policy.md) can move a stage to a separate
 agent, with its worker profile, model and effort. The default profile runs
 only review in a separate agent, the `reviewer` worker. `spec` and `design`
-stay callable on their own; `design` also records an ADR and runs a bounded
-prototype when the choice needs one.
+stay callable on their own; `design` runs a bounded prototype when the choice
+needs one, and records a decision only where a check holds it.
 `spec` edits the spec that `putnami specs inspect` resolves for the feature.
 When the feature's manifest entry names an external spec, such as an OpenSpec
 or Spec Kit file, `spec` edits that file in its own format and anchors each

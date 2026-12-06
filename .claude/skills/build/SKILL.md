@@ -104,7 +104,7 @@ A decision the owner settled in talk or in the task counts as approved, and
 so does a child of an approved [epic](../epic/SKILL.md): its envelope is the
 share its mandate names, and it also stops past 150 % of that share or at a
 sensitive zone its plan did not name. After approval, stop only when the work
-must change the approved design, contradicts an ADR, or, for an epic child,
+must change the approved design or a settled decision, or, for an epic child,
 exceeds its envelope. Slice reports inform; they do not ask.
 
 ## Who runs each stage

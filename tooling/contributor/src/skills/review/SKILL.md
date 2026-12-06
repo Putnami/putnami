@@ -62,8 +62,12 @@ the final impacted gate and dossier. In a candidate report, give each changed
 file or justified excluded surface, stable finding ID, severity, location,
 reproducible scenario, consequence, correction and current resolution.
 Severity is P1 for correctness, security, data loss or a broken required
-check, P2 for a substantiated design, edge-case or performance defect, or a
-contradiction with an ADR, and P3 for polish. P1 and P2 block; P3 does not.
+check, P2 for a substantiated design, edge-case or performance defect, and
+P3 for polish. P1 and P2 block; P3 does not. A record is no defense: that a
+spec, a decision, an ADR or a comment says so never resolves a finding. The
+code improves, or the record changes in the same change, with the evidence.
+Report as P2 worse code kept because a record says so, a new rule no check
+holds, such as a review-only decision, and an ADR for a reversible choice.
 Approval requires complete relevant coverage, valid required checks and no
 unresolved P1 or P2 finding or reservation. Missing coverage or proof remains
 explicit. The native verifier, rather than a free-form opinion, computes

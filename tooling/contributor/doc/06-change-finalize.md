@@ -196,7 +196,7 @@ proposal still publishes with the non-closing task reference, with no ready
 unit and no receipt.
 
 With a workflow record, a complete delivery of a change that carries no
-feature requirement, such as an ADR with a `decisions/<id>.json` file, passes
+feature requirement, such as a `decisions/<id>.json` file, passes
 a workflow record that names no source and
 one unit with no requirement, at `candidate`. The hosted checks complete that
 unit, and the command closes the task. A change whose files no project owns,

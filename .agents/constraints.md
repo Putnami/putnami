@@ -69,18 +69,27 @@ Docs live next to the thing they describe, in each package's `doc/` folder; `sit
 - Keep Python features at `modeled` until a build or test producer emits exact
   Feature Evidence. Never write evidence by hand to promote them.
 
+## Specs, decisions and ADRs
+
+- Only a check carries authority. A rule is recorded only where a check holds it, in the project that owns it: a declared value in a `decisions/<id>.json` file with a `json-value` check, a boundary in `putnami.architecture.json`, a behavior in a spec requirement a test proves, a measured objective in a `threshold` requirement. A rule no check can hold is not recorded: no new review-only decision.
+- A check runs where its fact exists and costs only what changed: a declared value or a boundary in `validate`, a behavior in its project's tests, a measured objective in a benchmark run or an environment's telemetry.
+- A spec states what the system does now. Edit a requirement in place, remove one the system no longer holds, and never append an amendment, a history or a rationale.
+- An ADR is written only for a one-way door: a public wire contract, a data format, a security model or a cost commitment. It says briefly why, and what would reopen the choice. It explains; it binds nothing, and no other record restates it.
+- The past explains; it never justifies. No spec, decision, ADR or comment defends worse code: a change that does better updates the record it contradicts in the same pull request, with the evidence. A one-way door also needs its owner; a reversible choice needs only a better change.
+- The why of a routine choice lives in the pull request body, which the squash commit keeps.
+
 ## Repository Conventions
 
 - Put persistent project-specific instructions in this file. Nothing regenerates it.
 - Keep product-code changes inside the owning domain (tooling/, integrations/, intelligence/, cloud/, protocols/, go/, typescript/, python/, rust/, java/, swift/, dart/, dotnet/, ruby/, php/, sites/). Agent guidance and host configuration belong in the established .agents/, .claude/, and .codex/ roots.
 - Do not add tracked files under retired roots such as apps/, core/, extensions/, framework/, packages/, web/, samples/, scripts/, or docs/.
 - For user-facing changes, update adjacent docs in the same owning domain, in the same PR.
-- A change that adds or alters user-visible behavior also carries its product intent: a feature declaration in the owning project's `putnami.features.json` or `features/<feature>.json`, one spec under `specs/`, and — when the change rests on a durable choice — a decision record under `<project>/doc/adr/`. Never hand-write feature evidence; build and test producers emit it.
+- A change that adds or alters user-visible behavior also carries its product intent: a feature declaration in the owning project's `putnami.features.json` or `features/<feature>.json` and its spec under `specs/`, edited in place. Never hand-write feature evidence; build and test producers emit it.
 - Every project carries a feature of its own, a spec, or a reviewed `featureAuthority` in its `putnami.json` (D-025). `validate` fails a project that carries none. `options.sdd.featureCoverage.debt` in `putnami.workspace.json` stays empty: never add an entry to pass the gate. A protocol owns the feature of its contract, and each implementation proves its requirements in its own tests, under a check of its own (D-026).
 - A public support status is a separate, reviewed decision recorded only in `putnami.support.json` (rules in `protocols/support`). Do not claim one in prose, and do not add an entry without that review.
 - A domain is a top-level scope: a root directory whose `putnami.json` is a scope manifest (`tooling/`, `integrations/`, `intelligence/`, `cloud/`, `protocols/`, `go/`, `typescript/`, `python/`, `rust/`, `java/`, `swift/`, `dart/`, `dotnet/`, `ruby/`, `php/`, `sites/`). Its projects are that scope's `includes`.
 - Write every GitHub artifact (issue, pull request, comment, commit message) and every code comment and doc in English, whatever the language of the conversation. The only exceptions are UTF-8 test fixtures and proper nouns such as RGPD or CNIL. `./putnamiw change language text|files|commits|tasks` is the shared detector: `change finalize` refuses a non-English PR, `/check` runs it on the branch, and `/audit` files the remaining debt under `prop/language`. The active audit integration keeps `check/scripts/english-only.sh` only as a thin relay to that native command.
-- A code comment states the contract of the code next to it, never its history. Do not write why a guard exists, which incident motivated it, which issue or PR introduced it, or what would break without it: state the rule in the present tense, or say nothing. A lint escape (`//nolint`, `as any`, `@ts-ignore`, `biome-ignore`) is a change to the code or to the lint rule, not a comment to justify; `/audit --prune` removes both classes.
+- A code comment states the contract of the code next to it, never its history. Do not write why a guard exists, which incident motivated it, which issue, PR or record introduced it, or what would break without it: state the rule in the present tense, or say nothing. A lint escape (`//nolint`, `as any`, `@ts-ignore`, `biome-ignore`) is a change to the code or to the lint rule, not a comment to justify; `/audit --prune` removes both classes.
 - Use Conventional Commit style for both commit messages and PR titles: `type(scope): summary` when a useful scope exists, otherwise `type: summary`.
 - Pick the type from what the diff changes, never from the workflow that produced it, the task label, or the word "fix" in a finding. Ask in this order and take the first yes:
   - `test` — every changed path is a test, a fixture or test data, including a flaky test made deterministic. Native `change finalize` refuses `fix` and `feat` here.

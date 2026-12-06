@@ -467,7 +467,7 @@ func TestContributorBuildLoopPushesDeclarationsBeforeCode(t *testing.T) {
 	section := strings.Join(strings.Fields(markdownSection(t, read("references/show.md"), "Intent first")), " ")
 	for _, want := range []string{
 		"`putnami.features.json`", "`specs/*.json`", "`specs.baseline.json`",
-		"`putnami.architecture.json`", "`decisions/<id>.json`", "decision record (ADR)",
+		"`putnami.architecture.json`", "`decisions/<id>.json`", "An ADR is not a declaration",
 		"commit them alone", "before any implementation commit",
 		"without waiting for an approval",
 		"`proposals status`", "`proposals comments`", "`proposals review`",
@@ -536,7 +536,7 @@ func TestContributorEpicLaunchesChildrenAndNeverCodes(t *testing.T) {
 		"`\"$PUTNAMI_CLI\" epic status --epic <epic>`",
 		"`local`, a local workspace the owner opens, or `cloud`, a cloud session. Another value stops the run with a clear message.",
 		"One approval covers every child",
-		"passes 150 % of its share, touches a sensitive zone its plan did not name, must change the approved design, or contradicts an ADR",
+		"passes 150 % of its share, touches a sensitive zone its plan did not name, or must change the approved design or a settled decision",
 		"exactly one dependency is not merged, that parent's proposal is ready for review, and the parent started from the epic's base",
 		"A stack is never two levels deep.",
 		"With two or more unmerged dependencies, the issue waits for their merges.",
@@ -555,7 +555,7 @@ func TestContributorEpicLaunchesChildrenAndNeverCodes(t *testing.T) {
 	for _, want := range []string{
 		"a child of an approved [epic]",
 		"it also stops past 150 % of that share or at a sensitive zone its plan did not name",
-		"stop only when the work must change the approved design, contradicts an ADR, or, for an epic child, exceeds its envelope",
+		"stop only when the work must change the approved design or a settled decision, or, for an epic child, exceeds its envelope",
 	} {
 		if !strings.Contains(build, want) {
 			t.Errorf("build SKILL.md lacks %q", want)
@@ -720,7 +720,8 @@ func TestContributorReviewCycleBlocksOnP1AndP2(t *testing.T) {
 		"| P1 | Correctness, security, data loss or a broken required check | yes |",
 		"| P2 | A substantiated design, edge-case or performance defect | yes |",
 		"| P3 | Polish | no: name it in the proposal body |",
-		"A contradiction with an ADR blocks",
+		"A failed check blocks, whatever record holds it.",
+		"A record never defends worse code",
 		"A fresh reviewer checks only the P1 and P2 fixes",
 		"After two rounds, a disagreement goes to the owner with both positions.",
 	} {
@@ -731,6 +732,9 @@ func TestContributorReviewCycleBlocksOnP1AndP2(t *testing.T) {
 	review := strings.Join(strings.Fields(string(result.Files[".agents/skills/review/SKILL.md"])), " ")
 	if !strings.Contains(review, "P1 and P2 block; P3 does not.") {
 		t.Error("the review skill does not block on P1 and P2 only")
+	}
+	if !strings.Contains(review, "A record is no defense") {
+		t.Error("the review skill lets a record defend worse code")
 	}
 }
 

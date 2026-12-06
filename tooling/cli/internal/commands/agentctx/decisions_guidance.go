@@ -100,13 +100,13 @@ func projectDecisions(wsRoot, projectPath string) *ProjectDecisions {
 // The block line for each set of registry forms a workspace holds.
 const (
 	decisionsFilesLine = "- Settled decisions are recorded one per file in `decisions/<id>.json`: the root `decisions/` binds every project, a project's own binds that project. " +
-		"Read the decision before you change a settled choice, and never re-decide one: to change a settled value, change its file in the same pull request. " +
-		"Record a new decision in a new file named by a slug id.\n"
+		"Read the decision before you change a settled choice. A decision binds through its check: a change that does better changes its file in the same pull request, with the evidence. " +
+		"Record a new decision in a new file named by a slug id, only with a check that holds it.\n"
 	decisionsRegistryLine = "- Settled decisions are recorded in `decisions.json` files: the root one binds every project, a project's own binds that project. " +
-		"Read the file before you change a settled choice, and never re-decide one: to change a settled value, change the decision in its file in the same pull request.\n"
+		"Read the file before you change a settled choice. A decision binds through its check: a change that does better changes the decision in its file in the same pull request, with the evidence.\n"
 	decisionsMixedLine = "- Settled decisions are recorded in `decisions/<id>.json` files or in a `decisions.json` file: the root ones bind every project, a project's own bind that project. " +
-		"Read the decision before you change a settled choice, and never re-decide one: to change a settled value, change the decision in its file in the same pull request. " +
-		"Record a new decision in the form its directory already uses.\n"
+		"Read the decision before you change a settled choice. A decision binds through its check: a change that does better changes the decision in its file in the same pull request, with the evidence. " +
+		"Record a new decision in the form its directory already uses, only with a check that holds it.\n"
 )
 
 // decisionsGuidanceForWorkspace renders the one block line that names where
