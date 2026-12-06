@@ -820,10 +820,28 @@ func TestIssuanceOffIsPolledQuietly(t *testing.T) {
 			t.Errorf("HTTP %d: asked again in %s, want %s", tc.status, clock.lastDelay(), tc.delay)
 		}
 	}
+	// Each status writes exactly one record, at INFO. The 404 names no retry,
+	// since nothing asks the route again; the 503 names the one it schedules.
+	var records []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
 		var record map[string]any
-		if json.Unmarshal([]byte(line), &record) == nil && record["severity"] != "INFO" {
-			t.Errorf("issuance off logged at %v: %s", record["severity"], line)
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("a record is not JSON: %v: %s", err, line)
 		}
+		records = append(records, record)
+	}
+	if len(records) != 2 {
+		t.Fatalf("issuance off wrote %d records, want one for the 404 and one for the 503:\n%s", len(records), logs.String())
+	}
+	for i, status := range []int{http.StatusNotFound, http.StatusServiceUnavailable} {
+		if records[i]["severity"] != "INFO" {
+			t.Errorf("HTTP %d logged at %v, want INFO", status, records[i]["severity"])
+		}
+	}
+	if retry, named := records[0]["retry"]; named {
+		t.Errorf("HTTP 404 names a retry of %v, but nothing asks the route again", retry)
+	}
+	if _, named := records[1]["retry"]; !named {
+		t.Errorf("HTTP 503 names no retry, but the route is asked again in %s", workloadTokenRetryMax)
 	}
 }

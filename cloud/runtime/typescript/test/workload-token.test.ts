@@ -9,7 +9,13 @@ import {
 import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger, resetTelemetryHeaderSourceForTest } from '@putnami/runtime/testing';
 import { cloudConfigLoaderResetHooks, register } from '../src/runtime/register';
-import { discoverRemoteSource, resetRemoteConfigSourceCacheForTest } from '../src/runtime/remote-config-source';
+import {
+  discoverRemoteSource,
+  RemoteConfigSource,
+  remoteConfigRefreshSettledForTest,
+  resetRemoteConfigSourceCacheForTest,
+} from '../src/runtime/remote-config-source';
+import { setRemoteRefreshClockForTest } from '../src/runtime/remote-refresh';
 import {
   discoverRemoteSecretsSource,
   resetRemoteSecretsSourceCacheForTest,
@@ -735,6 +741,85 @@ describe('workload token', () => {
       // A refusal of an older token, answered after a newer one arrived, withholds nothing.
       holder.tokens.refuse('sync-500', 403, 'first.token.value');
       expect(holder.tokens.presentSync('sync-500')).toBe('second.token.value');
+    },
+  );
+
+  specTest(
+    "a source's periodic refresh that is refused the token sends it again without it, and presents none until the next token",
+    {
+      feature: FEATURE,
+      requirement: 'workload-token-refusal',
+      check: 'a-refused-token-is-dropped-until-the-next-token',
+    },
+    async () => {
+      let now = START;
+      setRemoteRefreshClockForTest(() => now);
+      try {
+        let token = 'first.token.value';
+        const holder = fakeHolder(() => ({ status: 200, body: tokenBody(token, START + 15 * MINUTE) }));
+        expect(holder.tokens.ensureSync()).toBe('first.token.value');
+        let refusing = false;
+        let port = 8080;
+        const resolves: SyncFetchRequest[] = [];
+        setSyncFetchForTest((request) => {
+          resolves.push(request);
+          if (refusing && request.headers?.[WORKLOAD_TOKEN_HEADER]) return { status: 403, body: '' };
+          return { status: 200, body: JSON.stringify({ config: { port }, resolved: true, schemaMatch: true }) };
+        });
+        const source = new RemoteConfigSource({
+          serverUrl: 'https://config.example.test',
+          appName: 'orders',
+          token: 'google-id-token',
+          refreshPeriod: MINUTE,
+          workloadTokens: holder.tokens,
+        });
+        // Once the period has passed, a load starts one refresh; the next load returns what it answered.
+        const refreshed = async (answer: number) => {
+          port = answer;
+          now += MINUTE;
+          source.load();
+          await remoteConfigRefreshSettledForTest();
+          expect(source.load()).toEqual({ port: answer });
+        };
+
+        // The first load presents the token, which Config accepts.
+        expect(source.load()).toEqual({ port: 8080 });
+        expect(resolves.map((request) => request.headers?.[WORKLOAD_TOKEN_HEADER])).toEqual(['first.token.value']);
+
+        // The refresh that Config refuses is sent again at once without the token, and its answer is kept.
+        refusing = true;
+        await refreshed(8081);
+        expect(resolves.slice(1).map((request) => request.headers?.[WORKLOAD_TOKEN_HEADER])).toEqual([
+          'first.token.value',
+          undefined,
+        ]);
+        expect(holder.tokens.presentSync('config-server')).toBeUndefined();
+        expect(
+          logs.entries
+            .filter((entry) => entry.message.includes('config-server refused the workload token'))
+            .map((entry) => entry.level),
+        ).toEqual(['warn']);
+
+        // While the refused token is the held one, the next refresh presents none.
+        await refreshed(8082);
+        expect(resolves.slice(3).map((request) => request.headers?.[WORKLOAD_TOKEN_HEADER])).toEqual([undefined]);
+
+        // A newer token is presented again by the next refresh.
+        token = 'second.token.value';
+        refusing = false;
+        await holder.fire();
+        await refreshed(8083);
+        expect(resolves.slice(4).map((request) => request.headers?.[WORKLOAD_TOKEN_HEADER])).toEqual([
+          'second.token.value',
+        ]);
+        // Every resolve keeps the Google ID token, the retry without the workload token included.
+        for (const request of resolves) {
+          expect(request.headers?.['Authorization']).toBe('Bearer google-id-token');
+        }
+      } finally {
+        await remoteConfigRefreshSettledForTest();
+        setRemoteRefreshClockForTest(undefined);
+      }
     },
   );
 });
