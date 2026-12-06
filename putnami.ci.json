@@ -98,6 +98,18 @@
           ]
         }
       ]
+    },
+    "staging": {
+      "channel": "canary",
+      "access": "members",
+      "workloads": [
+        {
+          "select": [
+            "sites/putnami.dev"
+          ],
+          "domains": []
+        }
+      ]
     }
   }
 }

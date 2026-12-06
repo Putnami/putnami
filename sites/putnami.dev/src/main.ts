@@ -21,6 +21,7 @@ import { publicDocumentationAccess } from './lib/darc/public-docs';
 import { contentBundles } from './plugins/content-bundle.plugin';
 import { contentOverlay } from './plugins/content-overlay.plugin';
 import { prerenderDocs } from './plugins/docs-prerender.plugin';
+import { indexPolicy } from './plugins/index-policy.plugin';
 import { installerRun } from './plugins/installer-run.plugin';
 import { publicSurface } from './plugins/public-surface.plugin';
 import { schemas } from './plugins/schemas.plugin';
@@ -98,5 +99,12 @@ export const app = () => {
       // .gen/schema/http-routes.json is a complete putnami.http-routes.v1
       // artifact. Contributes no runtime behavior.
       .use(publicSurface())
+      // `app.indexable: false` (the `staging` environment): X-Robots-Tag on
+      // every response the site answers and a disallow-all /robots.txt.
+      // Composed last: its warmup prepends its middleware after every other
+      // plugin's, so it runs first inside the server's own compression and
+      // security headers, ahead of the platform probes, the trace middleware
+      // and the routes of every plugin above, the static files included.
+      .use(indexPolicy())
   );
 };

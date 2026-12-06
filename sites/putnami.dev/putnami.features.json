@@ -264,6 +264,20 @@
             "kind": "acceptance",
             "checks": ["moved-pages-answer-a-permanent-redirect"]
           }
+        },
+        {
+          "id": "staging-stays-off-the-index",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "off-index-responses-carry-noindex",
+              "off-index-robots-disallow-every-path",
+              "indexable-environment-is-unchanged",
+              "staging-config-is-off-index-and-unmeasured"
+            ]
+          }
         }
       ]
     },

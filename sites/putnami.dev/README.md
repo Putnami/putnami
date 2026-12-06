@@ -313,6 +313,21 @@ into the response instead, carrying that request's own page-view id — see
 of it in plain language, and `test/privacy.test.ts` fails if the two drift or
 if the site tracks a name it never declared.
 
+## Environments
+
+`prod` and `staging` run one artifact: the build is the same, and the
+environment's `conf/env.<name>.yaml` is the only difference between them.
+
+- **prod** follows the `latest` channel, claims `putnami.dev`, and is unchanged:
+  `app.indexable` keeps its default `true`, so pages carry no `X-Robots-Tag`
+  and `/robots.txt` is `public/robots.txt`; audience measurement is on.
+- **staging** follows the `canary` channel and admits workspace members only
+  (`putnami.ci.json`: `access: members`). It claims no custom domain
+  (`domains: []`). `conf/env.staging.yaml` sets `app.indexable: false` and
+  `analytics.enabled: false`: every response the site answers carries
+  `X-Robots-Tag: noindex, nofollow`, `/robots.txt` disallows every path
+  (`src/plugins/index-policy.plugin.ts`), and no page view is counted.
+
 ## Structure
 
 ```

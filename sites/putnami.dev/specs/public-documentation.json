@@ -101,6 +101,13 @@
     {
       "id": "moved-pages-redirect",
       "text": "A page that moved into Labs answers its old URL with a permanent redirect to its Labs URL, so a link published before the move keeps working."
+    },
+    {
+      "id": "staging-stays-off-the-index",
+      "text": [
+        "An environment whose configuration sets `app.indexable` to false sends `X-Robots-Tag: noindex, nofollow` on every response the site answers, its pages, static files, redirects and not-found page included, and serves a `/robots.txt` that disallows every path;",
+        "`app.indexable` is true by default, so prod serves its pages and its `/robots.txt` as before, and the `staging` configuration sets it to false and keeps audience measurement off."
+      ]
     }
   ],
   "decisions": [

@@ -4,7 +4,12 @@
   "properties": {
     "app": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "indexable": {
+          "type": "boolean",
+          "default": true
+        }
+      },
       "additionalProperties": false
     },
     "analytics": {
@@ -22,6 +27,9 @@
         "datasource": {
           "type": "string",
           "default": "analytics"
+        },
+        "schema": {
+          "type": "string"
         },
         "secret": {
           "type": "string",

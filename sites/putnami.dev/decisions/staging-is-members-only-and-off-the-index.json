@@ -1,0 +1,9 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "staging-is-members-only-and-off-the-index",
+  "statement": "putnami.dev runs in staging from prod's artifact, never a second project: staging follows canary, admits workspace members only, claims no custom domain, and turns indexing and measurement off in its config",
+  "settled": "2026-12-03",
+  "settledBy": "fdumay",
+  "reviewOnly": true
+}
