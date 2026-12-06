@@ -178,6 +178,13 @@
         "A header the answer or an application middleware set is kept unless an option sets it; \"-\" omits one; Disabled sets none.",
         "Guard, 404 and 405 refusals carry them."
       ]
+    },
+    {
+      "id": "response-encoding",
+      "text": [
+        "The compression middleware gzips a body above its threshold only for a request whose Accept-Encoding accepts gzip, as RFC 9110 reads it: no header or an empty one accepts no coding, a coding the request weights q=0 is refused, x-gzip names gzip, and identity wins when the request weights it higher.",
+        "Any other request gets the plain body. Both answers add Accept-Encoding to Vary and keep the fields already named."
+      ]
     }
   ],
   "decisions": [

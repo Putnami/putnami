@@ -40,25 +40,26 @@ func Compression(opts CompressionOptions) Middleware {
 	}
 
 	return func(ctx *Context, next Handler) *Response {
-		// Check if client accepts gzip
-		acceptEncoding := ctx.Header("Accept-Encoding")
-		if !strings.Contains(acceptEncoding, "gzip") {
-			return next(ctx)
-		}
-
 		resp := next(ctx)
 		if resp == nil {
 			return nil
 		}
 
-		// Skip if already encoded
-		if resp.headerValue("Content-Encoding") != "" {
+		// Skip if already encoded, or streamed: a stream is never buffered.
+		if resp.headerValue("Content-Encoding") != "" || resp.stream != nil {
 			return resp
 		}
 
 		// Check content type is compressible
 		ct := resp.headerValue("Content-Type")
 		if !isCompressible(ct) {
+			return resp
+		}
+
+		// Compress only for a client whose Accept-Encoding accepts gzip. Another
+		// client would get gzip, so a cache keeps one answer per coding.
+		if NegotiateContentEncoding(strings.Join(ctx.Request.Header.Values("Accept-Encoding"), ","), "gzip") == "" {
+			addVary(resp.Header(), "Accept-Encoding")
 			return resp
 		}
 
@@ -106,7 +107,7 @@ func Compression(opts CompressionOptions) Middleware {
 			}
 		}
 		header.Set("Content-Encoding", "gzip")
-		header.Set("Vary", "Accept-Encoding")
+		addVary(header, "Accept-Encoding")
 		header.Del("Content-Length")
 		return compressed
 	}

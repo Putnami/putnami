@@ -7,9 +7,11 @@ The browser half of `@putnami/analytics`: a dependency-free tracker of under
 
 The pre-build hook bundles the tracker entry (`src/client/entry.ts` in this
 repository, the published `src/client/entry.js` in an installed package) into
-`.gen/<publicFolder>/analytics/analytics.<hash>.js.gz`. The page-view
-middleware adds the `<script type="module">` tag that loads it, and the page
-renderer writes `window.__putnamiBootstrap.analytics` next to it.
+`.gen/<publicFolder>/analytics/analytics.<hash>.js.gz`. The tracker route
+answers it as it is only to a request whose `Accept-Encoding` accepts gzip,
+and decompressed to any other, both with `Vary: Accept-Encoding`. The page-view middleware adds the
+`<script type="module">` tag that loads it, and the page renderer writes
+`window.__putnamiBootstrap.analytics` next to it.
 
 The tracker installs only when that bootstrap is present:
 

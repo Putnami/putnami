@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { specTest } from '@putnami/runtime/spectest';
 import { application, api, Email, endpoint, grpc, http, Optional, proto, Stream, Uuid } from '@putnami/application';
 import {
   fileExists,
@@ -437,31 +438,61 @@ describe('OpenApiPlugin', () => {
       await app.stop();
     });
 
-    it('should expose endpoint when exposeRoute is true', async () => {
-      const httpPlugin = http({ port: 3457 });
-      const apiPlugin = api({ scanPath: FIXTURES_API_PATH, autoScan: false });
-      const openapiPlugin = openapi({
-        title: 'Public API',
-        version: '1.0.0',
-        exposeRoute: true,
-        output: false,
-      });
+    specTest(
+      'should expose endpoint when exposeRoute is true, gzipped only for a request that accepts gzip',
+      {
+        feature: 'typescript/api-contracts',
+        requirement: 'exposed-document-encoding',
+        check: 'the-exposed-document-answers-gzip-only-to-a-request-that-accepts-it',
+      },
+      async () => {
+        const httpPlugin = http({ port: 3457 });
+        const apiPlugin = api({ scanPath: FIXTURES_API_PATH, autoScan: false });
+        const openapiPlugin = openapi({
+          title: 'Public API',
+          version: '1.0.0',
+          exposeRoute: true,
+          output: false,
+        });
 
-      const app = application().use(httpPlugin).use(apiPlugin).use(openapiPlugin);
-      await app.build();
-      await app.start();
+        const app = application().use(httpPlugin).use(apiPlugin).use(openapiPlugin);
+        await app.build();
+        await app.start();
 
-      const response = await fetch('http://localhost:3457/_/openapi.json');
-      expect(response.status).toBe(200);
-      expect(response.headers.get('content-type')).toBe('application/json');
-      expect(response.headers.get('content-encoding')).toBe('gzip');
+        const response = await fetch('http://localhost:3457/_/openapi.json');
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toBe('application/json');
+        expect(response.headers.get('content-encoding')).toBe('gzip');
 
-      const spec = await response.json();
-      expect(spec.openapi).toBe('3.0.3');
-      expect(spec.info.title).toBe('Public API');
+        const spec = await response.json();
+        expect(spec.openapi).toBe('3.0.3');
+        expect(spec.info.title).toBe('Public API');
 
-      await app.stop();
-    });
+        const cases: [string | undefined, boolean][] = [
+          [undefined, false],
+          ['identity', false],
+          ['gzip', true],
+          ['gzip;q=0', false],
+          ['br, gzip', true],
+        ];
+        for (const [acceptEncoding, gzipped] of cases) {
+          const res = await fetch('http://localhost:3457/_/openapi.json', {
+            headers: acceptEncoding === undefined ? {} : { 'Accept-Encoding': acceptEncoding },
+            decompress: false,
+          });
+          const body = Buffer.from(await res.arrayBuffer());
+          expect([acceptEncoding, res.headers.get('content-encoding')]).toEqual([
+            acceptEncoding,
+            gzipped ? 'gzip' : null,
+          ]);
+          expect([acceptEncoding, res.headers.get('vary')]).toEqual([acceptEncoding, 'Accept-Encoding']);
+          const document = JSON.parse((gzipped ? gunzipSync(body) : body).toString('utf8'));
+          expect(document.info.title).toBe('Public API');
+        }
+
+        await app.stop();
+      },
+    );
 
     it('should expose endpoint at custom path when publicRoute is set', async () => {
       const httpPlugin = http({ port: 3458 });

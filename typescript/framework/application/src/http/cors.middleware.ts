@@ -1,5 +1,6 @@
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
+import { appendVary } from './vary';
 
 export interface CorsOptions {
   /** Allowed origins. Use `'*'` to allow all, or provide specific origins. Default: `'*'` */
@@ -82,7 +83,7 @@ export const CorsMiddleware = (options: CorsOptions = {}): HttpMiddleware => {
       res = res.setHeader('Access-Control-Expose-Headers', options.exposedHeaders.join(', '));
     }
     if (allowedOrigin && allowedOrigin !== '*') {
-      res = res.setHeader('Vary', 'Origin');
+      res = appendVary(res, 'Origin');
     }
     return res;
   };

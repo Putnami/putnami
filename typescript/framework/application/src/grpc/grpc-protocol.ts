@@ -3,6 +3,7 @@ import { HttpException } from '@putnami/runtime';
 import type { ResponseDeclarations } from '../api/route/response-meta';
 import type { StreamEndpointDefinition } from '../api/route/stream-endpoint';
 import { projectStreamError } from '../api/stream/stream-error';
+import { negotiateContentEncoding } from '../http/content-coding';
 import { HttpResponse } from '../http/http-response';
 import {
   type ConnectCode,
@@ -161,13 +162,15 @@ export function parseGrpcTimeout(headers: Headers): { timeoutMs: number; control
 // gRPC compression (gzip) — synchronous node:zlib, no stream overhead
 // ---------------------------------------------------------------------------
 
-/** Check if the client advertises gzip support. */
+const GZIP = ['gzip'] as const;
+
+/**
+ * Check if the client accepts gzip: `grpc-accept-encoding` when present, else
+ * `accept-encoding`, read as RFC 9110 reads Accept-Encoding, so `gzip;q=0` refuses it.
+ */
 export function clientAcceptsGzip(headers: Headers): boolean {
-  const grpcAccept = headers.get('grpc-accept-encoding');
-  if (grpcAccept) return grpcAccept.includes('gzip');
-  const httpAccept = headers.get('accept-encoding');
-  if (httpAccept) return httpAccept.includes('gzip');
-  return false;
+  const accepted = headers.get('grpc-accept-encoding') || headers.get('accept-encoding');
+  return negotiateContentEncoding(accepted, GZIP) !== undefined;
 }
 
 /** Compress bytes with node:zlib synchronous gzip (no stream overhead). */

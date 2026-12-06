@@ -193,6 +193,8 @@ server.Use(http.Compression(http.CompressionOptions{
 
 Compresses text, JSON, XML, JavaScript, YAML, and SVG content types. Adds `Content-Encoding: gzip` and `Vary: Accept-Encoding` headers.
 
+The client supports gzip when its `Accept-Encoding` accepts it, as RFC 9110 reads the header: no header accepts no coding, and `gzip;q=0` refuses gzip. `http.NegotiateContentEncoding(header, offered...)` applies the same rule for your own handlers.
+
 #### Secure defaults
 
 Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR 0006](doc/adr/0006-a-server-is-secure-by-default.md)):

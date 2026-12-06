@@ -303,7 +303,7 @@ func (b *ApiBridge) serveConnectServerStream(ctx *phttp.Context, route connectRo
 	armWrite := b.streamWriteArmer(controller)
 	armWrite()
 
-	compress := acceptsConnectGzip(ctx.Request.Header.Get(connectwire.AcceptEncoding))
+	compress := acceptsConnectGzip(ctx.Request.Header.Values(connectwire.AcceptEncoding))
 	header := ctx.Writer.Header()
 	header.Set("Content-Type", encoding.contentType())
 	if compress {
@@ -455,7 +455,7 @@ func connectErrorResponse(status int, document connectwire.ErrorEnvelope) *phttp
 // connectRawResponse returns a pre-encoded body under an explicit content type,
 // compressing it when the caller offered gzip and compression actually helps.
 func connectRawResponse(status int, contentType string, body []byte, ctx *phttp.Context, allowCompression bool) *phttp.Response {
-	if allowCompression && acceptsConnectGzip(ctx.Request.Header.Get("Accept-Encoding")) {
+	if allowCompression && acceptsConnectGzip(ctx.Request.Header.Values("Accept-Encoding")) {
 		if compressed, err := connectwire.CompressGzip(body); err == nil && len(compressed) < len(body) {
 			response := phttp.Bytes(status, contentType, compressed)
 			response.Header().Set("Content-Encoding", connectwire.EncodingGzip)
@@ -519,13 +519,8 @@ func connectStatusForHTTP(status int) connectwire.Status {
 	return connectwire.Status{Name: "unknown", Number: 2, Status: 500}
 }
 
-// acceptsConnectGzip reports whether a comma-separated encoding list names gzip.
-func acceptsConnectGzip(header string) bool {
-	for _, part := range strings.Split(header, ",") {
-		token := strings.TrimSpace(strings.Split(part, ";")[0])
-		if strings.EqualFold(token, connectwire.EncodingGzip) {
-			return true
-		}
-	}
-	return false
+// acceptsConnectGzip reports whether an encoding list, sent on one line or
+// several, accepts gzip, as Accept-Encoding reads: "gzip;q=0" refuses it.
+func acceptsConnectGzip(lines []string) bool {
+	return phttp.NegotiateContentEncoding(strings.Join(lines, ","), connectwire.EncodingGzip) != ""
 }

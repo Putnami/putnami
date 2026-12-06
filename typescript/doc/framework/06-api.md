@@ -842,7 +842,7 @@ export const app = () =>
 
 ### Runtime access
 
-After warmup, the plugin instance holds the generated document, and `exposeRoute: true` serves it at `/_/openapi.json`:
+After warmup, the plugin instance holds the generated document, and `exposeRoute: true` serves it at `/_/openapi.json`. A request whose `Accept-Encoding` accepts gzip gets the build's gzip copy, with `Content-Encoding: gzip`; any other request gets the JSON. Both answers carry `Vary: Accept-Encoding`:
 
 ```ts
 import { openapi } from '@putnami/application';

@@ -17,6 +17,7 @@
     "go/http-services#refusal-envelope",
     "go/http-services#request-log-status",
     "go/http-services#request-scope",
+    "go/http-services#response-encoding",
     "go/http-services#route-write-timeout",
     "go/http-services#routing",
     "go/http-services#secure-headers",

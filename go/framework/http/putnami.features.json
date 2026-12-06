@@ -321,6 +321,18 @@
               "secure-headers-keep-inner-headers-and-turn-off"
             ]
           }
+        },
+        {
+          "id": "response-encoding",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-coding-weighted-zero-is-refused",
+              "a-large-body-is-gzipped-only-for-a-request-that-accepts-gzip"
+            ]
+          }
         }
       ]
     }

@@ -134,6 +134,10 @@
       ]
     },
     {
+      "id": "exposed-document-encoding",
+      "text": "With exposeRoute, the document route answers the gzip copy of the document, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip, and the JSON document to any other; both answers carry Vary: Accept-Encoding."
+    },
+    {
       "id": "declared-sse-continuation",
       "text": [
         "An operation declares how its SSE transport continues: a cursor naming a required plain-string output field and a declared plain-string query parameter, or best effort.",

@@ -209,6 +209,10 @@
       "text": "React route generation warns once, without failing, with every misnamed file, its fix and the page, on a route file the router skips that exports `default`, `page`, `layout`, `notFound`, `loader` or `action`: another extension where that file is missing (a loader or action only beside a `page.tsx`), or a parameter as a file; exports are parsed, never run. A page without default or `page` export fails generation, and its first render on the server, with the same fix."
     },
     {
+      "id": "client-file-encoding",
+      "text": "The client build writes each script and stylesheet gzipped. The server answers those bytes, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip with a quality above 0, and the decompressed bytes to any other request, one without the header included; both answers carry Vary: Accept-Encoding. A file the build does not compress, such as a font, is answered as it is."
+    },
+    {
       "id": "stylesheets-compile-at-build-time",
       "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript. The package installed from npm compiles them the same way outside any workspace, and its type declarations type .css and CSS Module imports."
     }

@@ -147,6 +147,15 @@
           }
         },
         {
+          "id": "the-tracker-answers-the-coding-the-request-accepts",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-tracker-answers-gzip-only-to-a-request-that-accepts-it"]
+          }
+        },
+        {
           "id": "the-tables-follow-the-datasource-schema",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

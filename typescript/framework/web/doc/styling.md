@@ -91,7 +91,10 @@ the stylesheet; `source(none)` turns it off; `@source "<path>"` adds a path.
   appears in the stylesheet of each route that uses it.
 - Stylesheets are written under `.gen/<public>/react/` with a content hash in
   their name, gzipped, and served with
-  `Cache-Control: public, max-age=31536000, immutable`.
+  `Cache-Control: public, max-age=31536000, immutable`. A request whose
+  `Accept-Encoding` accepts gzip gets the gzip bytes; a request with no header,
+  `identity` or `gzip;q=0` gets them decompressed. Both answers carry
+  `Vary: Accept-Encoding`. Client scripts are served the same way.
 - A full page load links, in `<head>`, the stylesheets of the routes the URL
   matches, root layout first: the page never shows unstyled. CSS an error or
   a not-found page imports gets a stylesheet of its own, which every page

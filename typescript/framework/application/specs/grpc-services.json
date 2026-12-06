@@ -73,7 +73,7 @@
       "id": "transport-negotiation",
       "text": [
         "Accept matching honours lists, quality factors and wildcards, and a response with no descriptor falls back to JSON.",
-        "A response is gzipped only when the caller accepts gzip through grpc-accept-encoding or accept-encoding and the body is not tiny, and a compressed request that inflates past its bound is refused as resource_exhausted.",
+        "A unary response is gzipped only when grpc-accept-encoding or accept-encoding accepts gzip, a stream message only when Connect-Accept-Encoding does (q=0 refuses), never a tiny body; a compressed request inflating past its bound is refused as resource_exhausted.",
         "A grpc-timeout in any unit becomes a deadline of at least one millisecond, and a malformed one sets none."
       ]
     },

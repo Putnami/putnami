@@ -1,5 +1,7 @@
+import { negotiateContentEncoding } from './content-coding';
 import type { HttpMiddleware } from './http-middleware.type';
 import { HttpResponse } from './http-response';
+import { appendVary } from './vary';
 import type { HttpRequestContextInternal } from './http-context.type';
 
 /** Configuration for the compression middleware. */
@@ -27,18 +29,6 @@ function isCompressibleType(contentType: string | undefined): boolean {
   if (!contentType) return false;
   const baseType = contentType.split(';')[0]?.trim();
   return COMPRESSIBLE_TYPES.has(baseType ?? '');
-}
-
-function negotiateEncoding(
-  acceptEncoding: string | null,
-  preferred: SupportedEncoding[],
-): SupportedEncoding | undefined {
-  if (!acceptEncoding) return undefined;
-  const accepted = acceptEncoding.toLowerCase();
-  for (const encoding of preferred) {
-    if (accepted.includes(encoding)) return encoding;
-  }
-  return undefined;
 }
 
 async function compressBody(body: ArrayBuffer, encoding: SupportedEncoding): Promise<Uint8Array> {
@@ -86,15 +76,16 @@ export const CompressionMiddleware = (options: CompressionOptions = {}): HttpMid
     // Already encoded
     if (res.getHeader('Content-Encoding')) return res;
 
-    const acceptEncoding = ctx.req.headers.get('Accept-Encoding');
-    const encoding = negotiateEncoding(acceptEncoding, encodings);
-    if (!encoding) return res;
-
     // Fast path: if Content-Length is known and below threshold, skip entirely
     const knownLength = res.getHeader('Content-Length');
     if (knownLength && Number.parseInt(knownLength, 10) < threshold) {
       return res;
     }
+
+    const acceptEncoding = ctx.req.headers.get('Accept-Encoding');
+    const encoding = negotiateContentEncoding(acceptEncoding, encodings);
+    // The body would be compressed for another Accept-Encoding: a cache keeps one answer per coding.
+    if (!encoding) return appendVary(res, 'Accept-Encoding');
 
     // Consume the HttpResponse to read body bytes
     const raw = res.get();

@@ -59,7 +59,7 @@
     {
       "id": "connect-protocol",
       "text": [
-        "The bridge serves Connect protocol version 1 for a provider that publishes a protobuf descriptor: JSON and protobuf unary bodies, the caller's Connect-Timeout-Ms, gzip bounded in the decompressed direction, the Connect error document carrying the gRPC code beside the stable first-party code in google.rpc.ErrorInfo, and a declared server stream as 5-byte-prefixed envelopes ended by exactly one EndStreamResponse.",
+        "The bridge serves Connect protocol version 1 for a provider that publishes a protobuf descriptor: JSON and protobuf unary bodies, the caller's Connect-Timeout-Ms, gzip only for a caller that accepts it above q=0 and bounded when decompressed, the Connect error document carrying the gRPC code beside the stable first-party code in google.rpc.ErrorInfo, and a declared server stream as 5-byte-prefixed envelopes ended by exactly one EndStreamResponse.",
         "A codec it does not serve is refused, never guessed at."
       ]
     },

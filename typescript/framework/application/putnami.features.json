@@ -645,6 +645,15 @@
           }
         },
         {
+          "id": "exposed-document-encoding",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["the-exposed-document-answers-gzip-only-to-a-request-that-accepts-it"]
+          }
+        },
+        {
           "id": "declared-sse-continuation",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -1180,7 +1189,8 @@
               "a-sub-millisecond-grpc-timeout-rounds-up-to-one-millisecond",
               "a-tiny-response-is-not-compressed",
               "accept-matching-honours-quality-factors-and-wildcards",
-              "gzip-is-negotiated-from-grpc-accept-encoding-then-accept-encoding"
+              "gzip-is-negotiated-from-grpc-accept-encoding-then-accept-encoding",
+              "a-connect-stream-compresses-only-for-connect-accept-encoding"
             ]
           }
         },
@@ -1468,6 +1478,15 @@
           }
         },
         {
+          "id": "content-coding-negotiation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["a-coding-weighted-zero-is-refused"]
+          }
+        },
+        {
           "id": "request-log-and-trace",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
@@ -1509,6 +1528,19 @@
               "a-static-response-carries-cache-control-and-an-etag",
               "a-matching-if-none-match-answers-304",
               "an-unknown-extension-is-served-as-octet-stream"
+            ]
+          }
+        },
+        {
+          "id": "precompressed-files",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-compressed-static-file-answers-gzip-only-to-a-request-that-accepts-it",
+              "each-body-of-a-compressed-static-file-has-its-own-etag",
+              "precompressed-file-answers-gzip-only-to-a-request-that-accepts-it"
             ]
           }
         },

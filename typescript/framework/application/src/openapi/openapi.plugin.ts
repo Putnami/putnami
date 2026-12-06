@@ -19,7 +19,7 @@ import {
 } from '../api';
 import type { GenerateResult, Module, Plugin } from '../application';
 import type { HttpMethod } from '../http';
-import { HttpPlugin, HttpResponse } from '../http';
+import { HttpPlugin, HttpResponse, negotiateContentEncoding } from '../http';
 import { GrpcPlugin } from '../grpc';
 import { ProtoPlugin } from '../proto';
 import { generateOpenApiSpec, type OpenApiDocument, type OpenApiOptions } from './openapi';
@@ -93,6 +93,7 @@ const DEFAULT_OUTPUT_PATH = 'schema/openapi.json';
 const FALLBACK_OUTPUT_PATH = '.gen/schema/openapi.json';
 const GZ_PATH = '.gen/schema/openapi.json.gz';
 const DEFAULT_PUBLIC_ROUTE = '/_/openapi.json';
+const GZIP = ['gzip'] as const;
 
 /**
  * The names one document of an application writes and serves under. Slot 0 is
@@ -308,23 +309,22 @@ export class OpenApiPlugin implements Plugin {
       const openapiGzPath = joinPath(getProjectRoot(), names.gzPath);
 
       // Register route with handler that checks file existence at request time
-      httpPlugin.route('GET', publicRoute, () => {
-        // Prefer compressed (.gz from .gen/), fallback to the JSON spec.
-        const useCompressed = fileExists(openapiGzPath);
-        const useUncompressed = fileExists(openapiPath);
-
-        if (!useCompressed && !useUncompressed) {
+      httpPlugin.route('GET', publicRoute, (ctx) => {
+        // The gzip copy (.gz from .gen/) to a request that accepts gzip, the JSON spec to any other.
+        const gzip =
+          negotiateContentEncoding(ctx.headers.get('Accept-Encoding'), GZIP) !== undefined && fileExists(openapiGzPath);
+        const filePath = gzip ? openapiGzPath : openapiPath;
+        if (!gzip && !fileExists(openapiPath)) {
           return new HttpResponse('Not Found', { status: 404 });
         }
-
-        const filePath = useCompressed ? openapiGzPath : openapiPath;
 
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
           'Cache-Control': 'public, max-age=86400',
+          Vary: 'Accept-Encoding',
         };
 
-        if (useCompressed) {
+        if (gzip) {
           headers['Content-Encoding'] = 'gzip';
         }
 
@@ -610,7 +610,8 @@ function extractSingleMethodRoute(mod: any, method: HttpMethod, path: string, ro
  * at build time. By default, the spec is NOT publicly exposed.
  *
  * Set `exposeRoute: true` to register an HTTP route serving the spec at runtime.
- * The compressed version is served automatically with `Content-Encoding: gzip` header.
+ * A request whose `Accept-Encoding` accepts gzip gets the compressed copy, with
+ * `Content-Encoding: gzip`; any other gets the JSON spec. Both carry `Vary: Accept-Encoding`.
  *
  * @example
  * ```typescript

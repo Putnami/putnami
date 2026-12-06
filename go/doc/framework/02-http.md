@@ -387,7 +387,7 @@ server.Use(fhttp.RateLimit(fhttp.RateLimitOptions{
 
 ### Compression
 
-Gzip compression for responses above a size threshold:
+Gzip compression for responses above a size threshold, for a request whose `Accept-Encoding` accepts gzip (`gzip;q=0` refuses it):
 
 ```go
 server.Use(fhttp.Compression(fhttp.CompressionOptions{

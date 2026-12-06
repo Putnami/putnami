@@ -110,8 +110,8 @@ bridge := pgrpc.NewApiBridge(apiPlugin, httpServer,
 ```
 
 `Connect-Timeout-Ms` bounds the context the endpoint runs under; a malformed
-header is refused, never ignored. gzip is negotiated in both directions and
-bounded in the decompressed one. A failure becomes the Connect error document:
+header is refused, never ignored. gzip is negotiated in both directions, as
+Accept-Encoding reads (`gzip;q=0` refuses it), and bounded in the decompressed one. A failure becomes the Connect error document:
 one of the specification's sixteen codes, with the stable first-party code, the
 exact HTTP status and any declared `details` body in a
 `putnami.client.v1.FrameworkError` detail — the message the TypeScript provider

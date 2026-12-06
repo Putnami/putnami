@@ -1,6 +1,5 @@
-import { file } from 'bun';
 import { readdirSync } from 'node:fs';
-import { type HttpPlugin, HttpResponse, PutnamiConfig } from '@putnami/application';
+import { type HttpPlugin, precompressedFile, PutnamiConfig } from '@putnami/application';
 import { useConfig, useLogger } from '@putnami/runtime';
 import { fileExists, getProjectRoot, joinPath } from '@putnami/utils';
 import type { AnalyticsConfigValues } from '../analytics.config';
@@ -9,11 +8,10 @@ const MISSING_BUNDLE_WARNING =
   'analytics: tracker bundle not found; run `putnami build` — collecting server-side page views only';
 
 /**
- * Registers the immutable, gzipped tracker bundle produced by the pre-build
- * hook under `.gen/<publicFolder>/analytics/`.
- *
- * Mirrors the (unexported) script endpoint helper of `@putnami/web`. The
- * warning is logged once at warmup, never per request.
+ * Registers the immutable tracker bundle the pre-build hook writes gzipped under
+ * `.gen/<publicFolder>/analytics/`: as it is to a request whose Accept-Encoding
+ * accepts gzip, decompressed to any other, as `@putnami/web` serves its client
+ * scripts. The warning is logged once at warmup, never per request.
  *
  * @param httpPlugin - The HTTP plugin the route is registered on.
  * @param _config - The resolved analytics configuration (reserved for the plugin seam).
@@ -34,14 +32,13 @@ export function registerTrackerAsset(httpPlugin: HttpPlugin, _config: AnalyticsC
     useLogger('@putnami/analytics').warn(MISSING_BUNDLE_WARNING);
     return undefined;
   }
-  const route = `/analytics/${gz.replace(/\.gz$/, '')}`;
+  const plain = gz.replace(/\.gz$/, '');
+  const route = `/analytics/${plain}`;
   const headers: Record<string, string> = {
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Content-Type': 'application/javascript',
-    'Content-Encoding': 'gzip',
     'Content-Disposition': `filename="${route.substring(1)}"`,
   };
-  const filePath = joinPath(dir, gz);
-  httpPlugin.get(route, () => new HttpResponse(file(filePath), { headers }));
+  httpPlugin.get(route, precompressedFile(joinPath(dir, gz), headers));
   return route;
 }

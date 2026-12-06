@@ -111,7 +111,14 @@ staticFiles({
 
 ## Compression
 
-Files larger than the `compress` threshold are gzipped at build time and served with the `Content-Encoding: gzip` header:
+Files larger than the `compress` threshold get a gzip copy at build time, beside the plain file. The plugin negotiates each request:
+
+| Request `Accept-Encoding` | Answer |
+|---|---|
+| accepts gzip, such as `gzip` or `br, gzip` | the gzip copy, with `Content-Encoding: gzip` |
+| no header, `identity`, or `gzip;q=0` | the plain file |
+
+Both answers carry `Vary: Accept-Encoding`, and each has its own `ETag`.
 
 ```ts
 staticFiles({

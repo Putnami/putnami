@@ -16,6 +16,7 @@ import {
 } from '@putnami/utils';
 import { applyPrefix } from '../api/api.utils';
 import type { GenerateResult, Module, Plugin } from '../application';
+import { negotiateContentEncoding } from '../http/content-coding';
 import { HttpPlugin } from '../http/http.plugin';
 import { HttpResponse } from '../http/http-response';
 import { PutnamiConfig } from '../application/putnami.config';
@@ -71,17 +72,23 @@ function slotLayout(slot: number): { publicSubdir: string; loaderFile: string } 
  */
 type StaticPluginConfig = InferConfig<typeof PutnamiConfig> & InferConfig<typeof StaticConfig>;
 
-interface StaticRoute {
+/** One body of a static file: the file itself, or the gzip copy the build wrote beside it. */
+interface StaticBody {
   filePath: string;
-  gzipFilePath?: string;
+  /** The response headers, its ETag included when it has one. */
   headers: Record<string, string>;
   etag: string;
   size: number;
   lastModified: string;
-  gzipSize?: number;
-  gzipLastModified?: string;
-  gzipHeaders?: Record<string, string>;
 }
+
+/** A static file: its plain body, and its gzip body when the build compressed it. */
+interface StaticRoute {
+  plain: StaticBody;
+  gzip?: StaticBody;
+}
+
+const GZIP = ['gzip'] as const;
 
 export class StaticPlugin implements Plugin {
   config: StaticPluginConfig;
@@ -131,47 +138,48 @@ export class StaticPlugin implements Plugin {
   }
 
   /**
-   * Register a static file route.
+   * Register a static file route. With `gzip`, `staticFile` names the gzip copy
+   * and the plain file sits beside it without `.gz`: the route answers either,
+   * by the request's Accept-Encoding.
    */
   routeStatic(path: string, staticFile: string, options: { gzip: boolean; mime: string }): this {
     const pub = publicFolder();
     const filePath = options.gzip ? joinPath(pub, staticFile.replace(/\.gz$/, '')) : joinPath(pub, staticFile);
-    const gzipFilePath = options.gzip ? joinPath(pub, staticFile) : undefined;
-    const etag = this.generateETag(gzipFilePath ?? filePath);
+    // The ETag names the content: the gzip body, another representation of it, takes another one.
+    const etag = this.generateETag(filePath);
 
     const headers: Record<string, string> = {
       'Cache-Control': `public, max-age=${this.config.cacheMaxAge ?? 86_400}`,
       'Content-Type': options.mime,
     };
-    if (etag) {
-      headers['ETag'] = etag;
+    if (options.gzip) {
+      headers['Vary'] = 'Accept-Encoding';
     }
 
     // Pre-compute file metadata at registration time (not per-request)
-    const fileStat = this.tryStatSync(filePath);
-    const route: StaticRoute = {
-      filePath,
-      gzipFilePath,
-      headers,
-      etag,
-      size: fileStat?.size ?? 0,
-      lastModified: fileStat?.mtime.toUTCString() ?? '',
-    };
-
-    if (gzipFilePath) {
-      const gzipStat = this.tryStatSync(gzipFilePath);
-      route.gzipSize = gzipStat?.size ?? 0;
-      route.gzipLastModified = gzipStat?.mtime.toUTCString() ?? '';
-      route.gzipHeaders = {
+    const route: StaticRoute = { plain: this.staticBody(filePath, headers, etag) };
+    if (options.gzip) {
+      const gzipHeaders = {
         ...headers,
         'Content-Encoding': 'gzip',
         'Content-Disposition': `inline; filename="${basename(filePath)}"`,
-        Vary: 'Accept-Encoding',
       };
+      route.gzip = this.staticBody(joinPath(pub, staticFile), gzipHeaders, etag && `${etag.slice(0, -1)}-gzip"`);
     }
 
     this.staticRoutes.set(path, route);
     return this;
+  }
+
+  private staticBody(filePath: string, headers: Record<string, string>, etag: string): StaticBody {
+    const stat = this.tryStatSync(filePath);
+    return {
+      filePath,
+      headers: etag ? { ...headers, ETag: etag } : headers,
+      etag,
+      size: stat?.size ?? 0,
+      lastModified: stat?.mtime.toUTCString() ?? '',
+    };
   }
 
   private tryStatSync(filePath: string): { size: number; mtime: Date } | undefined {
@@ -655,39 +663,33 @@ export function staticFiles(config: Partial<StaticPluginConfig> & StaticConfigEx
   return new StaticPlugin(config);
 }
 
+/** The body a request gets: the gzip body when its Accept-Encoding accepts gzip, the plain body otherwise. */
+function negotiatedBody(ctx: { headers: Headers }, route: StaticRoute): StaticBody {
+  return route.gzip && negotiateContentEncoding(ctx.headers.get('Accept-Encoding'), GZIP) ? route.gzip : route.plain;
+}
+
+/** A 304 for a request whose If-None-Match names the body's ETag. */
+function notModified(ctx: { headers: Headers }, body: StaticBody): HttpResponse | undefined {
+  if (!body.etag || ctx.headers.get('If-None-Match') !== body.etag) return undefined;
+  const headers: Record<string, string> = { ETag: body.etag };
+  const vary = body.headers['Vary'];
+  if (vary) headers['Vary'] = vary;
+  return new HttpResponse(undefined, { status: 304, headers });
+}
+
 function buildStaticHeadResponse(ctx: { headers: Headers }, route: StaticRoute): HttpResponse | undefined {
-  const { etag } = route;
-
-  // 304 Not Modified
-  if (etag && ctx.headers.get('If-None-Match') === etag) {
-    return new HttpResponse(undefined, { status: 304, headers: { ETag: etag } });
-  }
-
-  const useGzip = route.gzipFilePath && ctx.headers.get('Accept-Encoding')?.includes('gzip');
-
-  const baseHeaders = useGzip && route.gzipHeaders ? route.gzipHeaders : route.headers;
+  const body = negotiatedBody(ctx, route);
   const responseHeaders: Record<string, string> = {
-    ...baseHeaders,
-    'Content-Length': String(useGzip ? route.gzipSize : route.size),
-    'Last-Modified': (useGzip ? route.gzipLastModified : route.lastModified) || '',
+    ...body.headers,
+    'Content-Length': String(body.size),
+    'Last-Modified': body.lastModified,
   };
-
-  return new HttpResponse(undefined, { status: 200, headers: responseHeaders });
+  return notModified(ctx, body) ?? new HttpResponse(undefined, { status: 200, headers: responseHeaders });
 }
 
 function serveStatic(ctx: { headers: Headers }, route: StaticRoute): HttpResponse {
-  const { filePath, gzipFilePath, headers, etag, gzipHeaders } = route;
-
-  if (etag && ctx.headers.get('If-None-Match') === etag) {
-    return new HttpResponse(undefined, { status: 304, headers: { ETag: etag } });
-  }
-
-  // Negotiate encoding: serve gzip only if the client accepts it
-  if (gzipFilePath && gzipHeaders && ctx.headers.get('Accept-Encoding')?.includes('gzip')) {
-    return new HttpResponse(file(gzipFilePath), { headers: gzipHeaders });
-  }
-
-  return new HttpResponse(file(filePath), { headers });
+  const body = negotiatedBody(ctx, route);
+  return notModified(ctx, body) ?? new HttpResponse(file(body.filePath), { headers: body.headers });
 }
 
 function copyDirRecursive(sourceDir: string, destDir: string, destRoot: string = resolve(destDir)): void {

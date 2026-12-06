@@ -190,8 +190,18 @@ staticFiles({
 ```
 
 The plugin:
-1. Compresses files larger than the threshold during generation
-2. Serves compressed files with `Content-Encoding: gzip` header
+1. Writes a gzip copy beside each file larger than the threshold during generation.
+2. Serves the gzip copy, with `Content-Encoding: gzip`, only to a request whose `Accept-Encoding` accepts gzip. A request with no header, `identity` or `gzip;q=0` gets the plain file.
+3. Sends `Vary: Accept-Encoding` on both answers, and gives each body its own `ETag`.
+
+To serve a file your build wrote gzipped from your own route, use `precompressedFile`:
+
+```typescript
+import { precompressedFile } from '@putnami/application';
+
+// Serves dist/app.js.gz as it is to a client that accepts gzip, decompressed to any other.
+server.get('/app.js', precompressedFile('dist/app.js.gz', { 'Content-Type': 'application/javascript' }));
+```
 
 ### Cache Headers
 

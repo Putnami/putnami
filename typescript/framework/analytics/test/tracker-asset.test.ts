@@ -1,4 +1,4 @@
-import { gzipSync } from 'bun';
+import { gunzipSync, gzipSync } from 'bun';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { HttpPlugin } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { resetConfigLoader, useConfig } from '@putnami/runtime';
+import { specTest } from '@putnami/runtime/spectest';
 import { AnalyticsConfig } from '../src/server/analytics.config';
 import { registerTrackerAsset } from '../src/server/http/tracker-asset';
 
 const BUNDLE = 'analytics.abc123.js.gz';
 const ROUTE = '/analytics/analytics.abc123.js';
+const TRACKER = 'console.log("tracker");';
 
 const tempRoots: string[] = [];
 let testApp: TestApp | undefined;
@@ -27,7 +29,7 @@ function useTempProjectRoot(withBundle: boolean): string {
   if (withBundle) {
     const dir = join(root, '.gen', 'public', 'analytics');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, BUNDLE), gzipSync(Buffer.from('console.log("tracker");')));
+    writeFileSync(join(dir, BUNDLE), gzipSync(Buffer.from(TRACKER)));
   }
   process.env.PUTNAMI_PROJECT_ROOT = root;
   resetConfigLoader();
@@ -66,6 +68,45 @@ describe('registerTrackerAsset', () => {
     expect(response.headers.get('content-type')).toContain('application/javascript');
     expect(response.headers.get('content-disposition')).toBe('filename="analytics/analytics.abc123.js"');
   });
+
+  specTest(
+    'answers the gzip file only to a request whose Accept-Encoding accepts gzip, and decompresses it for any other',
+    {
+      feature: 'typescript/web-analytics-collection',
+      requirement: 'the-tracker-answers-the-coding-the-request-accepts',
+      check: 'the-tracker-answers-gzip-only-to-a-request-that-accepts-it',
+    },
+    async () => {
+      useTempProjectRoot(true);
+      testApp = await createTestApp({
+        configure: (app) => {
+          registerTrackerAsset(app.getPlugin(HttpPlugin), useConfig(AnalyticsConfig));
+        },
+      });
+
+      const cases: [string | undefined, boolean][] = [
+        [undefined, false],
+        ['identity', false],
+        ['gzip', true],
+        ['gzip;q=0', false],
+        ['br, gzip', true],
+      ];
+      for (const [acceptEncoding, gzipped] of cases) {
+        const init: BunFetchRequestInit = {
+          headers: acceptEncoding === undefined ? {} : { 'Accept-Encoding': acceptEncoding },
+          decompress: false,
+        };
+        const response = await testApp.fetch(ROUTE, init);
+        const body = new Uint8Array(await response.arrayBuffer());
+        expect([acceptEncoding, response.headers.get('content-encoding')]).toEqual([
+          acceptEncoding,
+          gzipped ? 'gzip' : null,
+        ]);
+        expect([acceptEncoding, response.headers.get('vary')]).toEqual([acceptEncoding, 'Accept-Encoding']);
+        expect(new TextDecoder().decode(gzipped ? gunzipSync(body) : body)).toBe(TRACKER);
+      }
+    },
+  );
 
   it('returns undefined and registers nothing when no bundle was built', async () => {
     useTempProjectRoot(false);

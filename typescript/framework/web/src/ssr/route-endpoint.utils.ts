@@ -3,6 +3,7 @@ import {
   type HttpRequestContext,
   type HttpPlugin,
   HttpResponse,
+  precompressedFile,
   type RouteOptions,
   type RouteHandler,
 } from '@putnami/application';
@@ -82,6 +83,11 @@ function assetContentType(route: string): string {
   return file(route).type;
 }
 
+/**
+ * Serve a built client file at its route. A path that ends in `.gz` names a script or
+ * stylesheet the build wrote gzipped: a request whose Accept-Encoding accepts gzip gets it as
+ * it is, any other request the decompressed bytes (see {@link precompressedFile}).
+ */
 export function registerScriptEndpoint(
   httpPlugin: HttpPlugin,
   route: string,
@@ -94,9 +100,9 @@ export function registerScriptEndpoint(
     'Content-Disposition': `filename="${route.substring(1)}"`,
     'Content-Type': assetContentType(route),
   };
-  if (path.endsWith('.gz')) {
-    headers['Content-Encoding'] = 'gzip';
-  }
   const filePath = joinPath(outdir, path);
-  httpPlugin.get(route, () => new HttpResponse(file(filePath), { headers }), routeOptions);
+  const handler: RouteHandler = filePath.endsWith('.gz')
+    ? precompressedFile(filePath, headers)
+    : () => new HttpResponse(file(filePath), { headers });
+  httpPlugin.get(route, handler, routeOptions);
 }

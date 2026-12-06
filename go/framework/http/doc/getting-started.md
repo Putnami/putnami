@@ -379,7 +379,7 @@ The default key function uses `X-Forwarded-For` (first IP) or falls back to the 
 
 #### Compression
 
-Applies gzip compression when the client sends `Accept-Encoding: gzip` and the response body exceeds the threshold. Only compresses text-based content types (`text/*`, `application/json`, `application/xml`, `application/javascript`, `application/yaml`, `image/svg+xml`):
+Applies gzip compression when the client's `Accept-Encoding` accepts gzip and the response body exceeds the threshold. `gzip;q=0` refuses gzip, and a request with no header gets the plain body. Only compresses text-based content types (`text/*`, `application/json`, `application/xml`, `application/javascript`, `application/yaml`, `image/svg+xml`):
 
 ```go
 server.Use(http.Compression(http.CompressionOptions{

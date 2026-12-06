@@ -135,6 +135,13 @@
       ]
     },
     {
+      "id": "content-coding-negotiation",
+      "text": [
+        "negotiateContentEncoding reads Accept-Encoding as RFC 9110 does: no header or an empty one accepts no coding, a coding the request weights q=0 is refused, x-gzip names gzip, the acceptable coding of highest quality wins, the first offered on a tie, and identity wins when the request weights it higher.",
+        "The compression middleware negotiates by it, and adds Accept-Encoding to Vary, keeping the fields already named, whether it compresses a large body or not."
+      ]
+    },
+    {
       "id": "request-log-and-trace",
       "text": [
         "The logger writes one record per request: message [METHOD] route; status, method, route path, duration, outcome.",
@@ -157,6 +164,14 @@
       "text": [
         "A static file answers GET and HEAD under its prefix, and only there, whatever the Accept header, with the MIME type its extension names, application/octet-stream when unknown, Cache-Control public with the configured max-age, one day by default, and a content ETag.",
         "A request whose If-None-Match matches that ETag answers 304."
+      ]
+    },
+    {
+      "id": "precompressed-files",
+      "text": [
+        "A file generate compressed answers its gzip copy, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip, and the plain file to any other.",
+        "Both answers carry Vary: Accept-Encoding and an ETag of their own, and a 304 answers only the ETag of the body the request gets.",
+        "precompressedFile answers a file the build wrote gzipped by the same rule, decompressing it for a request that refuses gzip."
       ]
     },
     {

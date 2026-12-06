@@ -208,6 +208,27 @@ describe('clientAcceptsGzip', () => {
     },
   );
 
+  specTest(
+    'refuses gzip a header weights q=0',
+    {
+      feature: 'typescript/grpc-services',
+      requirement: 'transport-negotiation',
+      check: 'gzip-is-negotiated-from-grpc-accept-encoding-then-accept-encoding',
+    },
+    () => {
+      const cases: [Record<string, string>, boolean][] = [
+        [{ 'accept-encoding': 'identity' }, false],
+        [{ 'accept-encoding': 'gzip;q=0' }, false],
+        [{ 'accept-encoding': 'br, gzip' }, true],
+        [{ 'grpc-accept-encoding': 'gzip;q=0', 'accept-encoding': 'gzip' }, false],
+        [{ 'grpc-accept-encoding': '', 'accept-encoding': 'gzip' }, true],
+      ];
+      for (const [init, expected] of cases) {
+        expect([init, clientAcceptsGzip(new Headers(init))]).toEqual([init, expected]);
+      }
+    },
+  );
+
   it('returns false when no encoding headers', () => {
     const headers = new Headers();
     expect(clientAcceptsGzip(headers)).toBe(false);

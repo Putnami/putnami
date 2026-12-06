@@ -616,6 +616,29 @@ describe('Connect client and bidirectional streams', () => {
         total: 9,
       });
       expect(bytes[5 + length]).toBe(0x02);
+
+      // A caller that weights gzip q=0 refuses it: the answer goes uncompressed.
+      const refusing = session.request({
+        ':method': 'POST',
+        ':path': CLIENT_PATH,
+        'content-type': 'application/connect+proto',
+        'connect-protocol-version': '1',
+        'connect-accept-encoding': 'gzip;q=0',
+      });
+      const plainChunks: Buffer[] = [];
+      refusing.on('data', (chunk: Buffer) => plainChunks.push(chunk));
+      const plainEnded = new Promise<void>((resolve) => refusing.on('end', () => resolve()));
+      refusing.write(frame(encode({ params: { id: 'q' }, body: { delta: 1 } })));
+      refusing.end();
+      await plainEnded;
+      const plain = new Uint8Array(Buffer.concat(plainChunks));
+      const plainLength = new DataView(plain.buffer, plain.byteOffset).getUint32(1);
+      expect(plain[0]).toBe(0x00);
+      expect(decodeProto(plain.subarray(5, 5 + plainLength), meta['ListTalliesByIdSumResponse'] ?? [], meta)).toEqual({
+        id: 'q',
+        count: 1,
+        total: 1,
+      });
     },
   );
 

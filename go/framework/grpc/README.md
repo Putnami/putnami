@@ -204,7 +204,8 @@ streams stay outside this contract: Connect carries at most one request message
 per call.
 
 `Connect-Timeout-Ms` bounds the context the endpoint runs under, gzip is
-negotiated in both directions and bounded in the decompressed one, and every
+negotiated in both directions (a caller that weights it `q=0` refuses it) and
+bounded in the decompressed one, and every
 decoded message is bounded by `WithMaxMessageBytes` before it is allocated for.
 A failure becomes the Connect error document: one of the specification's sixteen
 codes, with the stable first-party code, the exact HTTP status and any declared

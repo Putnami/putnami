@@ -536,6 +536,18 @@
           }
         },
         {
+          "id": "client-file-encoding",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-client-script-answers-gzip-only-to-a-request-that-accepts-it",
+              "a-built-client-file-is-served-plain-to-a-request-that-refuses-gzip"
+            ]
+          }
+        },
+        {
           "id": "stylesheets-compile-at-build-time",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

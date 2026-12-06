@@ -126,6 +126,32 @@ describe('CorsMiddleware', () => {
       },
     );
 
+    specTest(
+      'keeps the Vary fields the route set',
+      {
+        feature: 'typescript/http-services',
+        requirement: 'cross-origin',
+        check: 'only-an-allowed-origin-is-echoed',
+      },
+      async () => {
+        const httpPlugin = http({ port: 0 });
+        httpPlugin.use(CorsMiddleware({ origin: ['https://allowed.com'] }));
+        httpPlugin.get('/data', () => new HttpResponse('ok', { headers: { Vary: 'Accept-Encoding' } }));
+        httpPlugin.get('/origin', () => new HttpResponse('ok', { headers: { Vary: 'origin' } }));
+
+        const app = application().use(httpPlugin);
+        await app.start();
+        const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+
+        const data = await fetch(`${baseUrl}/data`, { headers: { Origin: 'https://allowed.com' } });
+        expect(data.headers.get('Vary')).toBe('Accept-Encoding, Origin');
+        const origin = await fetch(`${baseUrl}/origin`, { headers: { Origin: 'https://allowed.com' } });
+        expect(origin.headers.get('Vary')).toBe('origin');
+
+        await app.stop();
+      },
+    );
+
     it('should support origin as a function', async () => {
       const httpPlugin = http({ port: 0 });
       httpPlugin.use(CorsMiddleware({ origin: (o) => o.endsWith('.example.com') }));

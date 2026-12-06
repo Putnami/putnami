@@ -295,7 +295,7 @@ A standard `grpc.health.v1.Health/Check` endpoint is registered automatically, r
 
 ### Compression
 
-gzip compression is enabled by default. Responses are compressed when the client advertises gzip support via `grpc-accept-encoding` or `accept-encoding` headers. Compressed requests (`grpc-encoding: gzip`) are decompressed automatically. In streaming RPCs, each message frame is compressed individually. Set `compression: false` to disable.
+gzip compression is enabled by default. Responses are compressed when the client accepts gzip via `grpc-accept-encoding` or `accept-encoding` headers; `gzip;q=0` refuses it. Compressed requests (`grpc-encoding: gzip`) are decompressed automatically. In streaming RPCs, each message frame is compressed individually. Set `compression: false` to disable.
 
 ### Deadline propagation
 

@@ -14,6 +14,7 @@
     "typescript/web-analytics-collection#raw-events-expire",
     "typescript/web-analytics-collection#the-browser-bundle-stays-inside-the-boundary",
     "typescript/web-analytics-collection#the-tables-follow-the-datasource-schema",
+    "typescript/web-analytics-collection#the-tracker-answers-the-coding-the-request-accepts",
     "typescript/web-analytics-collection#undeclared-actions-are-dropped",
     "typescript/web-analytics-collection#without-a-database-events-are-counted-in-metrics"
   ]

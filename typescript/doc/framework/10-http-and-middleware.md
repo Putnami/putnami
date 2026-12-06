@@ -353,6 +353,8 @@ http().use(CompressionMiddleware({
 }));
 ```
 
+The middleware compresses only for a request whose `Accept-Encoding` accepts the coding: `gzip;q=0` refuses gzip. Every compressible answer carries `Vary: Accept-Encoding`.
+
 ## Automatic HTTP methods
 
 The HTTP plugin automatically handles `HEAD`, `OPTIONS`, and (optionally) `TRACE` requests. No explicit route registration is needed.

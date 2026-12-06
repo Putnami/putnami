@@ -77,6 +77,40 @@ describe('build-time stylesheets', () => {
   );
 
   specTest(
+    'serves each built script and stylesheet gzipped only to a request that accepts gzip',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'client-file-encoding',
+      check: 'a-built-client-file-is-served-plain-to-a-request-that-refuses-gzip',
+    },
+    async () => {
+      // The build ships each script and stylesheet gzipped alone: no plain file for another route to serve.
+      const files = bundleFiles(projectRoot);
+      expect(files.some((name) => name.endsWith('.js.gz'))).toBe(true);
+      expect(files.some((name) => name.endsWith('.css.gz'))).toBe(true);
+      expect(files.filter((name) => name.endsWith('.js') || name.endsWith('.css'))).toEqual([]);
+
+      const html = await (await fetch(`${served.origin}/`)).text();
+      const script = html.match(/<script[^>]+src="(\/react\/[^"]+\.js)"/)?.[1] ?? '';
+      expect(script).not.toBe('');
+      for (const href of [script, ...allLinkedHrefs(html)]) {
+        const built = readFileSync(join(projectRoot, '.gen', 'public', `${href.slice(1)}.gz`));
+        const plain = await fetch(`${served.origin}${href}`, { decompress: false });
+        expect(plain.headers.get('content-encoding')).toBeNull();
+        expect(plain.headers.get('vary')).toBe('Accept-Encoding');
+        expect(new Uint8Array(await plain.arrayBuffer())).toEqual(new Uint8Array(gunzipSync(built)));
+        const gzip = await fetch(`${served.origin}${href}`, {
+          headers: { 'Accept-Encoding': 'gzip' },
+          decompress: false,
+        });
+        expect(gzip.headers.get('content-encoding')).toBe('gzip');
+        expect(gzip.headers.get('vary')).toBe('Accept-Encoding');
+        expect(new Uint8Array(await gzip.arrayBuffer())).toEqual(new Uint8Array(built));
+      }
+    },
+  );
+
+  specTest(
     "links in the head the stylesheets of the matched routes' modules, root first, each once",
     { ...feature, check: 'a-route-links-the-stylesheets-its-modules-import' },
     async () => {

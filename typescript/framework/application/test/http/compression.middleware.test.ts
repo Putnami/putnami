@@ -89,6 +89,42 @@ describe('CompressionMiddleware', () => {
   );
 
   specTest(
+    'should not compress with a coding the request weights zero',
+    {
+      feature: 'typescript/http-services',
+      requirement: 'content-coding-negotiation',
+      check: 'a-coding-weighted-zero-is-refused',
+    },
+    async () => {
+      const largeData = { items: Array.from({ length: 100 }, (_, i) => ({ id: i, name: `item-${i}` })) };
+      const httpPlugin = http({ port: 0 });
+      httpPlugin.use(CompressionMiddleware({ threshold: 10 }));
+      httpPlugin.get('/data', () => HttpResponse.json(largeData));
+
+      const app = application().use(httpPlugin);
+      await app.start();
+
+      const baseUrl = `http://localhost:${httpPlugin.getServer()?.port}`;
+      const refused = await fetch(`${baseUrl}/data`, {
+        headers: { 'Accept-Encoding': 'gzip;q=0' },
+        decompress: false,
+      });
+      expect(refused.headers.get('Content-Encoding')).toBeNull();
+      // The answer varies by Accept-Encoding even when it goes uncompressed.
+      expect(refused.headers.get('Vary')).toBe('Accept-Encoding');
+      expect(await refused.json()).toEqual(largeData);
+
+      const deflate = await fetch(`${baseUrl}/data`, {
+        headers: { 'Accept-Encoding': 'gzip;q=0, deflate' },
+        decompress: false,
+      });
+      expect(deflate.headers.get('Content-Encoding')).toBe('deflate');
+
+      await app.stop();
+    },
+  );
+
+  specTest(
     'should use deflate when gzip is not accepted',
     {
       feature: 'typescript/http-services',

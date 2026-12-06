@@ -4,6 +4,7 @@
   "executableRequirements": [
     "typescript/web-application-delivery#browser-security-hint",
     "typescript/web-application-delivery#cache-isolation",
+    "typescript/web-application-delivery#client-file-encoding",
     "typescript/web-application-delivery#csrf-and-csp",
     "typescript/web-application-delivery#dev-aids-stay-out-of-production",
     "typescript/web-application-delivery#dev-hot-update",

@@ -1,3 +1,4 @@
+import { gunzipSync, gzipSync } from 'bun';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,15 +42,15 @@ describe('StaticPlugin', () => {
       expect(result).toBe(plugin);
     });
 
-    it('should store gzip file path when compressed', () => {
+    it('should store the plain file and the gzip copy when compressed', () => {
       const plugin = new StaticPlugin({ skipLoading: true });
       plugin.routeStatic('compressed.js', 'compressed.js.gz', { gzip: true, mime: 'application/javascript' });
 
       const routes = (plugin as unknown as { staticRoutes: Map<string, unknown> }).staticRoutes;
-      const route = routes.get('compressed.js') as { gzipFilePath?: string };
+      const route = routes.get('compressed.js') as { plain: { filePath: string }; gzip?: { filePath: string } };
 
-      expect(route.gzipFilePath).toBeDefined();
-      expect(route.gzipFilePath).toContain('compressed.js.gz');
+      expect(route.plain.filePath).toEndWith('compressed.js');
+      expect(route.gzip?.filePath).toEndWith('compressed.js.gz');
     });
 
     it('should set cache control header with configured max-age', () => {
@@ -57,9 +58,9 @@ describe('StaticPlugin', () => {
       plugin.routeStatic('styles.css', 'styles.css', { gzip: false, mime: 'text/css' });
 
       const routes = (plugin as unknown as { staticRoutes: Map<string, unknown> }).staticRoutes;
-      const route = routes.get('styles.css') as { headers: Record<string, string> };
+      const route = routes.get('styles.css') as { plain: { headers: Record<string, string> } };
 
-      expect(route.headers['Cache-Control']).toBe('public, max-age=3600');
+      expect(route.plain.headers['Cache-Control']).toBe('public, max-age=3600');
     });
   });
 
@@ -226,9 +227,9 @@ describe('StaticPlugin', () => {
       plugin.routeStatic('test.js', 'test.js', { gzip: false, mime: 'application/javascript' });
 
       const routes = (plugin as unknown as { staticRoutes: Map<string, unknown> }).staticRoutes;
-      const route = routes.get('test.js') as { headers: Record<string, string> };
+      const route = routes.get('test.js') as { plain: { headers: Record<string, string> } };
 
-      expect(route.headers['Cache-Control']).toBe('public, max-age=86400');
+      expect(route.plain.headers['Cache-Control']).toBe('public, max-age=86400');
     });
 
     it('should use custom cache duration', () => {
@@ -236,9 +237,9 @@ describe('StaticPlugin', () => {
       plugin.routeStatic('test.js', 'test.js', { gzip: false, mime: 'application/javascript' });
 
       const routes = (plugin as unknown as { staticRoutes: Map<string, unknown> }).staticRoutes;
-      const route = routes.get('test.js') as { headers: Record<string, string> };
+      const route = routes.get('test.js') as { plain: { headers: Record<string, string> } };
 
-      expect(route.headers['Cache-Control']).toBe('public, max-age=604800');
+      expect(route.plain.headers['Cache-Control']).toBe('public, max-age=604800');
     });
   });
 
@@ -254,10 +255,10 @@ describe('StaticPlugin', () => {
       plugin.routeStatic('script.js', 'script.js', { gzip: false, mime: 'application/javascript' });
 
       const routes = (plugin as unknown as { staticRoutes: Map<string, unknown> }).staticRoutes;
-      const route = routes.get('script.js') as { headers: Record<string, string> };
+      const route = routes.get('script.js') as { plain: { headers: Record<string, string> } };
 
-      expect(route.headers['ETag']).toBeDefined();
-      expect(route.headers['ETag']).toMatch(/^"[a-f0-9]+"$/);
+      expect(route.plain.headers['ETag']).toBeDefined();
+      expect(route.plain.headers['ETag']).toMatch(/^"[a-f0-9]+"$/);
 
       // Cleanup
       rmSync(`${pubFolder}/script.js`, { force: true });
@@ -367,6 +368,107 @@ describe('StaticPlugin', () => {
         // Cleanup
         rmSync(`${pubFolder}/header-test.css`, { force: true });
         await app.stop();
+      },
+    );
+  });
+
+  describe('Accept-Encoding negotiation', () => {
+    const PLAIN = 'console.log("negotiated");'.repeat(20);
+    const encodingSpec = {
+      feature: 'typescript/http-services',
+      requirement: 'precompressed-files',
+    } as const;
+
+    /** Serve `negotiated.js` and its gzip copy, as generate stages a compressed file. */
+    async function serveCompressed(): Promise<string> {
+      const pubFolder = publicFolder();
+      mkdirSync(pubFolder, { recursive: true });
+      writeFileSync(`${pubFolder}/negotiated.js`, PLAIN);
+      writeFileSync(`${pubFolder}/negotiated.js.gz`, gzipSync(Buffer.from(PLAIN)));
+      const plugin = new StaticPlugin({ skipLoading: true });
+      plugin.routeStatic('negotiated.js', 'negotiated.js.gz', { gzip: true, mime: 'application/javascript' });
+      app.use(plugin);
+      await app.start();
+      return `http://localhost:${httpPlugin.getServer()?.port}/negotiated.js`;
+    }
+
+    afterEach(() => {
+      const pubFolder = publicFolder();
+      rmSync(`${pubFolder}/negotiated.js`, { force: true });
+      rmSync(`${pubFolder}/negotiated.js.gz`, { force: true });
+    });
+
+    specTest(
+      'answers the gzip copy only to a request whose Accept-Encoding accepts gzip',
+      { ...encodingSpec, check: 'a-compressed-static-file-answers-gzip-only-to-a-request-that-accepts-it' },
+      async () => {
+        const url = await serveCompressed();
+        const cases: [string | undefined, boolean][] = [
+          [undefined, false],
+          ['identity', false],
+          ['gzip', true],
+          ['gzip;q=0', false],
+          ['br, gzip', true],
+        ];
+        for (const [acceptEncoding, gzipped] of cases) {
+          const res = await fetch(url, {
+            headers: acceptEncoding === undefined ? {} : { 'Accept-Encoding': acceptEncoding },
+            decompress: false,
+          });
+          const body = new Uint8Array(await res.arrayBuffer());
+          expect([acceptEncoding, res.status]).toEqual([acceptEncoding, 200]);
+          expect([acceptEncoding, res.headers.get('Content-Encoding')]).toEqual([
+            acceptEncoding,
+            gzipped ? 'gzip' : null,
+          ]);
+          expect([acceptEncoding, res.headers.get('Vary')]).toEqual([acceptEncoding, 'Accept-Encoding']);
+          expect(new TextDecoder().decode(gzipped ? gunzipSync(body) : body)).toBe(PLAIN);
+
+          const head = await fetch(url, {
+            method: 'HEAD',
+            headers: acceptEncoding === undefined ? {} : { 'Accept-Encoding': acceptEncoding },
+            decompress: false,
+          });
+          expect([acceptEncoding, head.headers.get('Content-Encoding')]).toEqual([
+            acceptEncoding,
+            gzipped ? 'gzip' : null,
+          ]);
+          expect([acceptEncoding, head.headers.get('Content-Length')]).toEqual([acceptEncoding, String(body.length)]);
+        }
+      },
+    );
+
+    specTest(
+      'gives each body its own ETag and answers 304 only for the body the request gets',
+      { ...encodingSpec, check: 'each-body-of-a-compressed-static-file-has-its-own-etag' },
+      async () => {
+        const url = await serveCompressed();
+        const plain = await fetch(url, { decompress: false });
+        const gzip = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' }, decompress: false });
+        const plainTag = plain.headers.get('ETag') ?? '';
+        const gzipTag = gzip.headers.get('ETag') ?? '';
+        expect(plainTag).toMatch(/^"[a-f0-9]+"$/);
+        expect(gzipTag).toBe(`${plainTag.slice(0, -1)}-gzip"`);
+
+        const notModified = await fetch(url, {
+          headers: { 'Accept-Encoding': 'gzip', 'If-None-Match': gzipTag },
+          decompress: false,
+        });
+        expect(notModified.status).toBe(304);
+        expect(notModified.headers.get('ETag')).toBe(gzipTag);
+        expect(notModified.headers.get('Vary')).toBe('Accept-Encoding');
+
+        // The gzip ETag does not name the plain body: a client that refuses gzip gets the file.
+        const refused = await fetch(url, { headers: { 'If-None-Match': gzipTag }, decompress: false });
+        expect(refused.status).toBe(200);
+        expect(await refused.text()).toBe(PLAIN);
+
+        const headNotModified = await fetch(url, {
+          method: 'HEAD',
+          headers: { 'If-None-Match': plainTag },
+          decompress: false,
+        });
+        expect(headNotModified.status).toBe(304);
       },
     );
   });

@@ -612,7 +612,7 @@ Facts to rely on, each held by that corpus:
 - The deadline header is `Connect-Timeout-Ms` (whole milliseconds). `grpc-timeout` is still read,
   because gRPC-Web shares the route.
 - Per-message compression on a stream is declared with `Connect-Content-Encoding`, and a stream
-  compresses only for a caller that names gzip in `Connect-Accept-Encoding`.
+  compresses only for a caller whose `Connect-Accept-Encoding` accepts gzip: `gzip;q=0` refuses it.
 - Client and bidirectional streams ride Connect over **HTTP/2** only. The server accepts cleartext
   HTTP/2 with prior knowledge on its one port (`http({ http2: false })` turns it off). A request is
   read as HTTP/1.1 when it has no body or carries `Content-Length`, `Transfer-Encoding` or a
@@ -670,7 +670,7 @@ Semantic mappings from Putnami schema types to `google.protobuf` equivalents:
 
 The gRPC plugin supports **gzip compression** for both requests and responses. Compression is enabled by default and negotiated via standard gRPC headers.
 
-**Response compression** — when the client advertises gzip support via `grpc-accept-encoding: gzip` (gRPC standard) or `accept-encoding: gzip` (HTTP standard), the server compresses the response body. Small payloads (< 64 bytes) are skipped since gzip overhead exceeds savings.
+**Response compression** — when the client advertises gzip support via `grpc-accept-encoding: gzip` (gRPC standard) or `accept-encoding: gzip` (HTTP standard), the server compresses the response body. A header that weights gzip `q=0` refuses it. Small payloads (< 64 bytes) are skipped since gzip overhead exceeds savings.
 
 **Request decompression** — when the client sends a compressed request body with `grpc-encoding: gzip` or `content-encoding: gzip`, the server automatically decompresses before decoding.
 

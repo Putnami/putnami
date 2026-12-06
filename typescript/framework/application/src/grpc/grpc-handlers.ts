@@ -4,6 +4,7 @@ import type { StreamEndpointDefinition } from '../api/route/stream-endpoint';
 import type { HttpRequestContext } from '../http/http-context.type';
 import { isRequestStop } from '../http/http-dispatcher';
 import { isEmptyEndpointAnswer } from '../api/route/endpoint-helpers';
+import { negotiateContentEncoding } from '../http/content-coding';
 import { HttpResponse } from '../http/http-response';
 import type { RouteHandler } from '../http/route.type';
 import type { ProtoFieldMeta } from '../proto';
@@ -52,6 +53,7 @@ import {
 import { formatResult } from './grpc-response';
 import { SignalLink } from '../http/signal-link';
 
+const GZIP = ['gzip'] as const;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -276,7 +278,11 @@ export function buildStreamRpcHandler(
       });
       const { params, query } = readRequestEnvelope(requestData);
 
-      const useGzip = compressionEnabled && clientAcceptsGzip(ctx.headers);
+      // A stream compresses per message, and only for a caller that accepts gzip in
+      // Connect-Accept-Encoding, as the duplex handler and the Go bridge read it.
+      const useGzip =
+        compressionEnabled &&
+        negotiateContentEncoding(ctx.headers.get(CONNECT_ACCEPT_ENCODING_HEADER), GZIP) !== undefined;
 
       // The endpoint's own chain — its `.secure()` guard above all — decides
       // admission before the first frame. Calling the stream handler directly
@@ -494,10 +500,12 @@ export function buildDuplexRpcHandler(
     const useBinaryRequest = streamMediaType === CT_CONNECT_STREAM_PROTO;
     const acceptHeader = ctx.headers.get('accept') ?? contentType;
     const useBinaryResponse = acceptContains(acceptHeader, CT_PROTO, CT_CONNECT_STREAM_PROTO);
-    // A stream compresses per message, and only for a caller that names gzip
+    // A stream compresses per message, and only for a caller that accepts gzip
     // in Connect-Accept-Encoding: Accept-Encoding speaks for the whole body,
     // which a stream never compresses.
-    const useGzip = compressionEnabled && /\bgzip\b/.test(ctx.headers.get(CONNECT_ACCEPT_ENCODING_HEADER) ?? '');
+    const useGzip =
+      compressionEnabled &&
+      negotiateContentEncoding(ctx.headers.get(CONNECT_ACCEPT_ENCODING_HEADER), GZIP) !== undefined;
     const responseHeaders: Record<string, string> = {
       'Content-Type': useBinaryResponse ? CT_CONNECT_STREAM_PROTO : CT_CONNECT_STREAM_JSON,
       ...connectResponseHeaders(),

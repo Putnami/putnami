@@ -313,6 +313,28 @@ func TestConnectBridge_CompressesWithinItsBudget(t *testing.T) {
 	}
 }
 
+// A caller that weights gzip q=0 refuses it: the bridge answers uncompressed.
+func TestConnectBridge_CompressesOnlyForACallerThatAcceptsGzip(t *testing.T) {
+	spectest.Proves(t, "go/grpc-services", "connect-protocol", "connect-compression-is-negotiated-and-bounded")
+	cases := []struct {
+		lines []string
+		want  bool
+	}{
+		{nil, false},
+		{[]string{"identity"}, false},
+		{[]string{"gzip"}, true},
+		{[]string{"gzip;q=0"}, false},
+		{[]string{"br, gzip"}, true},
+		{[]string{"gzip, identity"}, true},
+		{[]string{"br", "gzip"}, true},
+	}
+	for _, c := range cases {
+		if got := acceptsConnectGzip(c.lines); got != c.want {
+			t.Errorf("acceptsConnectGzip(%q) = %v, want %v", c.lines, got, c.want)
+		}
+	}
+}
+
 // A declared server stream is enveloped messages ended by exactly one
 // EndStreamResponse, and nothing follows it.
 func TestConnectBridge_ServesAServerStreamWithOneTerminalEnvelope(t *testing.T) {

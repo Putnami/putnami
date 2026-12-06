@@ -67,6 +67,10 @@
       "text": "The published browser graph reaches no server-only runtime import and no server implementation symbol, and the tracker it ships stays under 4 KiB gzipped."
     },
     {
+      "id": "the-tracker-answers-the-coding-the-request-accepts",
+      "text": "The build writes the tracker gzipped; the tracker route answers it as it is, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip, and decompressed to any other, both with Vary: Accept-Encoding."
+    },
+    {
       "id": "the-tables-follow-the-datasource-schema",
       "text": [
         "The four tables live in the schema their datasource already has: analytics.schema when set, otherwise the schema another SQL migration source or sql() declares for that datasource, otherwise public.",
