@@ -1,5 +1,18 @@
 # Changelog — tooling
 
+## 0.6.1 — 2026-12-06
+
+### Features
+
+- feat(application): the TypeScript framework traces every outbound fetch, storage operation and event publish (70dee02)
+- feat(telemetry): the Go framework traces every outbound HTTP call, storage operation and event publish (db62672)
+- feat(database): the TypeScript framework emits a span per SQL query and transaction (448e13e)
+- feat(database): record a span per query, batch, copy and transaction (dcd0af8)
+
+### Fixes
+
+- fix(release): the first-use smoke stops the machine process, and RELEASING.md names the GitHub Release (f0b8bd4)
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking

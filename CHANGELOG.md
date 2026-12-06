@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.1 — 2026-12-06
+
+Every version line moves to 0.6.1: the `putnami` CLI and its extensions, the Go,
+TypeScript and Python frameworks, the protocols, the sites, the `cloud` and
+`intelligence` lines, the integrations and the seven language stacks. Each
+line's own changelog lists its commits. This release breaks nothing: run
+`putnami upgrade`, then `putnami install`.
+
+### Security
+
+- **A page no longer hands one visitor's CSRF token to another.** A page served
+  from the page cache (`page().cache({ ttl })`) carries the token of its own
+  visitor. A page that renders the token, with `<CsrfInput />`, is sent
+  `Cache-Control: private` whatever its `maxAge` or `sMaxAge`, so no CDN or
+  proxy stores it. Until 0.6.1, every visitor of such a page could read the
+  token of the visitor whose request filled the cache, and a form posted
+  without JavaScript got a 403.
+
+### What changes for you
+
+- A page with a form and `maxAge` or `sMaxAge` is no longer stored by a CDN. It
+  is sent `private`, with `no-cache` when it sets no `maxAge`. Keep forms out of
+  the pages a CDN should store.
+- `@putnami/web`, the compression middleware of the Go and TypeScript servers,
+  and their gRPC and Connect handlers send gzip only to a client whose
+  `Accept-Encoding` accepts it, and each negotiated answer carries
+  `Vary: Accept-Encoding`.
+
+### Also in this release
+
+- The Go and TypeScript frameworks trace every SQL query and transaction,
+  outbound HTTP call, storage operation and event publish, under span
+  conventions both languages share. A span is recorded only inside a sampled
+  trace.
+- `putnami cloud packages mirrors add` and `rotate-credential` take
+  `--credential-expires-at` and `--trigger`.
+- The workload token logs a retry only when it schedules one.
+
+Rollback: `putnami pin 0.6.0` in a workspace, or
+`putnami upgrade --version 0.6.0` for the machine-wide CLI.
+
 ## 0.6.0 — 2026-12-04
 
 Every version line moves to 0.6.0: the `putnami` CLI and its extensions, the Go,

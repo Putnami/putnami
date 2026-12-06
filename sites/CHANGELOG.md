@@ -1,5 +1,12 @@
 # Changelog — sites
 
+## 0.6.1 — 2026-12-06
+
+### Features
+
+- feat(sites): putnami.dev runs in staging from its one artifact (ea35b4c)
+- feat(telemetry): the Go framework traces every outbound HTTP call, storage operation and event publish (db62672)
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking

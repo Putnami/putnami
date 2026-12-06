@@ -1,5 +1,17 @@
 # Changelog — cloud
 
+## 0.6.1 — 2026-12-06
+
+### Features
+
+- feat(telemetry): the Go framework traces every outbound HTTP call, storage operation and event publish (db62672)
+- feat(cloud): mirrors add and rotate-credential take --credential-expires-at and --trigger (e20c160)
+
+### Fixes
+
+- fix(go,typescript): a workload token refresh that fails after Stop() logs no retry (0357f35)
+- fix(go,typescript): the workload token logs no retry it does not schedule, and its tests cover a source's refresh (1257232)
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking

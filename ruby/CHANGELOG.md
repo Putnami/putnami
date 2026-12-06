@@ -1,5 +1,9 @@
 # Changelog — ruby
 
+## 0.6.1 — 2026-12-06
+
+No conventional commits since the previous release of ruby.
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking

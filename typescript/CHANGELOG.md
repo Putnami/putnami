@@ -1,5 +1,19 @@
 # Changelog — typescript
 
+## 0.6.1 — 2026-12-06
+
+### Features
+
+- feat(application): the TypeScript framework traces every outbound fetch, storage operation and event publish (70dee02)
+- feat(telemetry): the Go framework traces every outbound HTTP call, storage operation and event publish (db62672)
+- feat(database): the TypeScript framework emits a span per SQL query and transaction (448e13e)
+
+### Fixes
+
+- fix(web,application): a page that renders its visitor's CSRF token is never stored by a shared cache (42d2b6b)
+- fix(web): a page served from the page cache carries the CSRF token of its own visitor (bffe34c)
+- fix(web): serve gzip only to a client whose Accept-Encoding accepts it (df42de5)
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking

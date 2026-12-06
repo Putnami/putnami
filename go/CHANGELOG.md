@@ -1,5 +1,16 @@
 # Changelog — go
 
+## 0.6.1 — 2026-12-06
+
+### Features
+
+- feat(telemetry): the Go framework traces every outbound HTTP call, storage operation and event publish (db62672)
+- feat(database): record a span per query, batch, copy and transaction (dcd0af8)
+
+### Fixes
+
+- fix(web): serve gzip only to a client whose Accept-Encoding accepts it (df42de5)
+
 ## 0.6.0 — 2026-12-04
 
 ### Breaking
