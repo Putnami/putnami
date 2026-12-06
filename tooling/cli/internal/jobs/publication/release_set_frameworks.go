@@ -16,8 +16,8 @@ import (
 	"go.putnami.dev/sdk/extension/releaseset"
 )
 
-// The framework versions an image member records (protocols/distribution ADR
-// 0008): what the project's module graph resolved for each Go module under
+// The framework versions an image member records: what the project's module
+// graph resolved for each Go module under
 // goFrameworkPrefix and each npm package under packageFrameworkScope. A control
 // plane compares them against a framework floor before it runs the image.
 const (

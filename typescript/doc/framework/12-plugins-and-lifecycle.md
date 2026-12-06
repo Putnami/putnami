@@ -587,12 +587,12 @@ export function requestLoggerPlugin(): Plugin {
 ## Support and compatibility
 
 `@putnami/application` is a public, documented, maintained package classified
-`stable`. Its application-lifecycle specification and its accepted
-build/runtime phase ADR live next to the package source. The promise is that
-the two phases stay disjoint — `build()` generates artifacts and never opens a
-runtime resource, `start()` opens resources and never generates a file — and
-that a failed startup stops only the plugins that started, closes the container,
-and re-throws to its caller instead of ending the host process.
+`stable`. Its application-lifecycle specification lives next to the package
+source. The promise is that the two phases stay disjoint — `build()` generates
+artifacts and never opens a runtime resource, `start()` opens resources and
+never generates a file — and that a failed startup stops only the plugins that
+started, closes the container, and re-throws to its caller instead of ending the
+host process.
 
 Before v1.0.0, minor `0.x` releases may still contain documented breaking
 changes; strict compatibility across every pre-1.0 minor is not promised.

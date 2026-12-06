@@ -16,9 +16,8 @@ import (
 
 // contextFact is the release baseline the job context would carry for the
 // fixture project: the baseline Git gives, and a directory that holds the
-// regular files the tag holds at the project, as the CLI extracts them
-// (go.putnami.dev/protocol/job ADR 0002). It reads Git, so the caller builds
-// it before it takes git off PATH.
+// regular files the tag holds at the project, as the CLI extracts them. It
+// reads Git, so the caller builds it before it takes git off PATH.
 func (f *fixture) contextFact(project string) *job.ReleaseBaseline {
 	f.t.Helper()
 	base, err := gitBaseline(f.root, project)

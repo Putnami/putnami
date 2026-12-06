@@ -13,14 +13,13 @@ executable serves `putnami version get`, `putnami version notes`,
 The Go, TypeScript and Python extensions name `@putnami/dev` in their
 `extensionDependencies`, so installing any of them installs this extension
 too.
-What this extension declares is [ADR 0001](doc/adr/0001-the-dev-extension-declares-the-development-verbs.md).
-How it serves the version commands is
-[ADR 0002](doc/adr/0002-the-dev-extension-serves-version-get-and-tag.md) and
-[ADR 0004](doc/adr/0004-version-notes-writes-every-line-in-one-commit.md), and
-how it serves qualify is
-[ADR 0003](doc/adr/0003-the-dev-executable-serves-compose-and-qualify.md), and
-how `putnami serve` starts the whole system is
-[ADR 0005](doc/adr/0005-putnami-serve-starts-the-whole-system.md).
+The [development-verbs specification](specs/development-verbs.json) states what
+this extension declares, the
+[version-commands specification](specs/version-commands.json) how it serves the
+version commands, the
+[workload-qualification specification](specs/workload-qualification.json) how
+it serves qualify, and the [local-system specification](specs/local-system.json)
+how `putnami serve` starts the whole system.
 
 ## The verbs
 

@@ -668,9 +668,9 @@ func readBoundedSSELine(reader *bufio.Reader, remaining int64, touch func()) ([]
 // envelope plus `status`, `{status, code, error, message, details?}`, written
 // identically by both providers — onto the same typed RemoteError a unary
 // non-2xx answer produces. The declared schema is validated against `details`
-// alone (ADR 0006), and the free-text `message` is carried under the same
-// consumer opt-in and the same redaction as decodeRemoteError; carryMessage is
-// stated by the caller, never defaulted.
+// alone (clientcontract ADR 0006), and the free-text `message` is carried
+// under the same consumer opt-in and the same redaction as decodeRemoteError;
+// carryMessage is stated by the caller, never defaulted.
 func decodeSSEError(body []byte, operation Operation, schemas map[string]clientcontract.Schema, secrets []string, carryMessage bool) error {
 	var envelope struct {
 		Code    string          `json:"code"`

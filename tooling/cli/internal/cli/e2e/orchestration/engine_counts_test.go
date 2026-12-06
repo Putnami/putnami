@@ -78,8 +78,8 @@ func total(counts map[string]int64) int64 {
 // report under the workspace's .putnami, which Git ignores: each project's
 // candidates are listed once, by its first task, whatever the tasks after it
 // wrote. The run asks Git once whether .putnami is excluded, and reads the
-// workspace's cut once to see that it lists nothing below it (tooling/cli ADR
-// 0106). The listings are read in-process, and counted so.
+// workspace's cut once to see that it lists nothing below it. The listings
+// are read in-process, and counted so.
 func TestAWriteUnderAnIgnoredPutnamiListsNoCandidateAgain(t *testing.T) {
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)

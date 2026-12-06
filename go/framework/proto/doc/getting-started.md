@@ -259,7 +259,7 @@ fmt.Println(doc.Content) // the rendered .proto source
 ## Contract and compatibility
 
 See the [API contracts specification](../../api/specs/api-contracts.json), the
-[build-output ADR](adr/0001-contract-artifacts-are-build-outputs.md), and [support
+[descriptor ADR](adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md), and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

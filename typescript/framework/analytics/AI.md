@@ -138,11 +138,8 @@ export function SignupButton() {
 
 `@putnami/analytics` owns the modeled
 [`typescript/web-analytics-collection`](putnami.features.json) feature. Its
-[specification](specs/web-analytics-collection.json),
-[identity decision](doc/adr/0001-cookieless-by-default.md),
-[sink decision](doc/adr/0002-app-owned-sink-and-daily-fold.md),
-[metrics-sink decision](doc/adr/0006-without-a-database-the-sink-counts-in-metrics.md), and
-[protocol-scope decision](doc/adr/0003-shared-protocol-typescript-only-runtime.md)
+[specification](specs/web-analytics-collection.json) and
+[identity decision](doc/adr/0001-cookieless-by-default.md)
 are canonical. The wire contract itself belongs to
 `go.putnami.dev/protocol/analytics`; visualisation and any read API belong to
 Putnami Cloud. The project verifies its spec under `enforce`, so a requirement

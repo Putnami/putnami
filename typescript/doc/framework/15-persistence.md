@@ -751,8 +751,8 @@ await app.start();
 ## Support and compatibility
 
 `@putnami/database` and `@putnami/migration` are public, documented, maintained
-packages classified `stable`. Their specifications and accepted decision records
-live next to the package sources.
+packages classified `stable`. Their specifications, and the migration-order
+decision record of `@putnami/database`, live next to the package sources.
 
 `@putnami/database` promises two things. The request is the transaction
 boundary, and it opens lazily: transactional mode reserves no connection and

@@ -652,7 +652,7 @@ function renderMethod(method: MethodIR, spec: SpecIR): string[] {
   return lines;
 }
 
-/** The operation's provider-owned WebSocket wire (ADR 0010), if it declares one. */
+/** The operation's provider-owned WebSocket wire, if it declares one. */
 function providerWireOf(method: MethodIR): ClientTransportContract | undefined {
   return method.client?.transports.find(
     (transport) => transport.protocol === 'websocket' && transport.websocket?.wire === 'provider',
@@ -797,7 +797,7 @@ function schemaType(schema: ClientSchema, spec: SpecIR, field: string): string {
     assertSafeIdentifier(name, field);
     return `${name}${nullable}`;
   }
-  // An opaque value is carried without interpretation (clientcontract ADR 0008).
+  // An opaque value is carried without interpretation.
   if (isOpaqueJson(schema)) return 'unknown';
   if (schema.oneOf) return `${schema.oneOf.map((branch) => schemaType(branch, spec, field)).join(' | ')}${nullable}`;
   if (schema.enum) {

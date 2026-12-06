@@ -77,8 +77,8 @@ of the dependent command wait for that project's `build` leaf steps.
 the whole command, as for a bare name. The root steps of the dependent command
 depend on that step, in each extension that runs it for the project, and read
 its files. They also run after every other leaf step of the command, through
-order-only edges. An order-only edge keeps a leaf's files only in the cases
-CLI ADR 0082 lists, such as a dependent whose cache key reads a file the leaf
+order-only edges. An order-only edge keeps a leaf's files only when the
+dependent reads them, such as a dependent whose cache key reads a file the leaf
 writes. A step the plan does not hold adds no dependency: a step the command
 does not declare for the project, or one that an `if`, an activation gate or
 `disable` removes. The order-only edges remain.
@@ -177,7 +177,7 @@ Step IDs only need to be unique inside one extension command. When two active co
 
 Flags with the same name across active contributors must have identical definitions. Identical shared flags are accepted; conflicting definitions fail validation before execution. Unique extension-specific flags remain available in `params`.
 
-A flag may declare `ciDefault` next to `default`. When the `CI` environment variable is set to a non-blank value, the CLI uses `ciDefault` in its place; options and an explicit flag still win. Every flag of a command keys every task of the command, except a flag with a `ciDefault`: it keys only the tasks that declare it as an input, so CI and local runs share the entries of the other tasks ([ADR 0016](adr/0016-a-flag-may-declare-a-ci-default.md)).
+A flag may declare `ciDefault` next to `default`. When the `CI` environment variable is set to a non-blank value, the CLI uses `ciDefault` in its place; options and an explicit flag still win. Every flag of a command keys every task of the command, except a flag with a `ciDefault`: it keys only the tasks that declare it as an input, so CI and local runs share the entries of the other tasks.
 
 Command groups can act as aliases by pointing a subcommand at the same flat command:
 
@@ -359,15 +359,12 @@ channel, so it does not move the `cliContract`.
 Neither `workspace` nor `default` moves the manifest's `cliContract`. A CLI
 that predates them ignores both: it prints the group help where a newer CLI
 runs the default, and it never runs a subcommand outside a workspace. Both
-readings fail safe, so no contract increment is needed (see
-[ADR 0008](adr/0008-workspace-requirement-and-group-default-need-no-contract.md)).
+readings fail safe, so no contract increment is needed.
 `workspaceState` does not move it either: a CLI that drops the member runs
-the bootstrap, which is the behavior before the member (see
-[ADR 0019](adr/0019-a-subcommand-may-declare-it-reads-no-workspace-state.md)).
+the bootstrap, which is the behavior before the member.
 A default that declares positionals is different: an older CLI answers
 "unknown subcommand" for the word the default takes, so that manifest requires
-contract 15 (see
-[ADR 0013](adr/0013-a-default-that-takes-positionals-requires-contract-15.md)).
+contract 15.
 
 ### Workspace Membership
 
@@ -509,8 +506,7 @@ the planner counts it as a write to its whole root: every key that reads a file
 of the project moves. When the path always lands in one subtree, set `within`
 to that subtree. The planner then moves only the keys that read a file under
 it, and the engine caches no entry for a run whose port reports a path
-outside it
-([ADR 0010](adr/0010-a-path-from-output-may-bound-its-path.md)).
+outside it.
 
 A generated client is often a project of its own, and the projects that depend
 on it compile it. A resource conflicts only within one project, so no resource
@@ -519,8 +515,7 @@ those projects read. The planner then runs every job of every project that
 depends on the owning project, directly or transitively, after the task. The
 edge orders execution only: it never enters a cache key. The output must be
 durable and lie under the `project` root, because the `workspace` and
-`command-output` roots and the invocation scratch lie outside the project
-([ADR 0014](adr/0014-a-declared-output-may-be-read-by-dependents.md)).
+`command-output` roots and the invocation scratch lie outside the project.
 
 A `path` is canonical and concrete: slash-separated, cleaned, relative to its
 root, never the root itself, and never a glob or a template variable. The root
@@ -564,8 +559,7 @@ file no task writes, such as a committed configuration, so the engine leaves it
 as it stands unless the output sets `emptied`. Set `emptied` when only the task
 writes the path. The output then holds what the task's last execution or
 restore wrote and nothing else, so a later task that reads it can fold the
-task's key instead of hashing its bytes
-([ADR 0009](adr/0009-an-optional-project-output-may-ask-to-be-emptied.md)). An
+task's key instead of hashing its bytes. An
 `optionalEmpty` `command-output` directory and a required directory are emptied
 without the flag, and declaring it there is an error.
 
@@ -574,8 +568,7 @@ absence: the engine removes the file before the task executes and on a restore
 of an entry that records it absent, so a hit never leaves a file an earlier run
 wrote. A task whose skip writes no manifest declares the manifest this way
 instead of as a required output, which would cache nothing for the skip. The
-flag on a file raises the manifest's contract to 27
-([ADR 0021](adr/0021-an-emptied-file-output-is-removed.md)). A required file is
+flag on a file raises the manifest's contract to 27. A required file is
 present in every stored entry, and declaring the flag on one is an error.
 
 #### Ceding a Subpath (`excludes`)
@@ -631,7 +624,7 @@ Two consequences are worth stating:
   captured by nobody — which is what the declaration says.
 - The ceding task's restore leaves the ceded subtree exactly as it finds it,
   the way its execution would: the directory swap carries whatever sits there
-  over into the restored tree (ADR 0003, 2026-09-14 amendment). Restore order
+  over into the restored tree. Restore order
   still matters for a different reason: the owning task must run **after** the
   ceding task in every command that schedules both, because its restore (or
   execution) is what makes the ceded path reflect the current sources.
@@ -666,8 +659,7 @@ client that is a package of its own. A preserved path is not captured, a restore
 whatever the destination holds there (or its absence) exactly as it is, and a
 `drift` comparison judges it on neither side. Nothing owns a preserved path,
 so it takes no part in ownership. Only a durable `directory` output may
-preserve anything. See
-[ADR 0005](adr/0005-a-declared-directory-output-may-preserve-workspace-files.md).
+preserve anything.
 
 #### Policing Committed Generated Bytes (`drift`)
 
@@ -730,8 +722,7 @@ the task contract, so declaring it moves the task's cache key once.
 The policy requires a durable, non-sensitive `file` or `directory` output under
 the `project` or `workspace` root. The `command-output` root is never
 committed, and a runtime file or an invocation-scoped output is never in the
-tree after the run, so none of them has a committed state to drift from. See
-[ADR 0004](adr/0004-a-declared-output-may-police-its-own-drift.md).
+tree after the run, so none of them has a committed state to drift from.
 
 #### Effects
 
@@ -784,8 +775,7 @@ order, and a duplicate is a validation error. A task that declares channels also
 declares the `registry` effect, because only a task that publishes to a
 registry serves a channel. A task that publishes something no project declares
 as a channel, such as a configuration or a migration, declares none. A manifest
-with a task that declares the field requires CLI contract 12. See
-[ADR 0011](adr/0011-a-publish-task-declares-the-channels-it-serves.md).
+with a task that declares the field requires CLI contract 12.
 
 #### Source Mutation
 
@@ -900,8 +890,7 @@ nothing in flight they run at once. A task of that verb that waits for another
 one's result joins a later command. Its batch key leaves out the project's own
 `options["<extension>"]` and `options["<extension>:<command>"]` layers: the
 stack reads each member's own from the project. Each member still returns its
-own result in `batchResults`, and nothing is cached
-([stacks ADR 0019](../../../tooling/stacks/doc/adr/0019-a-delegated-verb-runs-as-one-tool-command.md)).
+own result in `batchResults`, and nothing is cached.
 
 `configFiles` should list only **shared** candidates (workspace- or
 extension-scoped). Listing a per-project file that always exists at a distinct

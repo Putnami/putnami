@@ -162,7 +162,7 @@ type ProviderReport struct {
 	// service identity and no first-party operation: every route is owned by an
 	// external authority, or none is served. It is the report's half of the
 	// declaration the committed contract sidecar carries, and the reason such a
-	// provider needs no client (ADR 0004).
+	// provider needs no client.
 	//
 	// A consumer that reaches such a service has no generated binding to switch
 	// to and never will, so bindingAdvice says to classify the callsite instead

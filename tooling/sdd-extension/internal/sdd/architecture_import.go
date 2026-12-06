@@ -22,7 +22,7 @@ import (
 )
 
 // `architecture import` turns an authored architecture model into domain
-// manifests (ADR 0005).
+// manifests.
 //
 // A Structurizr relationship is a declaration a person wrote and reviewed in
 // the model, not an observation, so the command writes exports and imports

@@ -89,8 +89,7 @@ corpus test here fails until this binding follows.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the
-[CLI machine-output specification](specs/cli-machine-output.json) and the
-[shared-corpus ADR](doc/adr/0001-binding-validates-against-the-shared-corpus.md).
+[CLI machine-output specification](specs/cli-machine-output.json).
 Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md); do not infer strict
 compatibility between every `0.x` minor.

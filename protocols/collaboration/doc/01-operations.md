@@ -108,8 +108,8 @@ A proposal is `ref`, `revision`, `url`, `pageUrl`, `change` (`repository`,
 `merged`, `closed`), `providerState`, `labels`, `assignees`, `updatedAt`.
 `url` links the proposal on its code host; `pageUrl` links its change in the
 provider's own console. Both are display links, never an identity. `pageUrl`
-is a declared member of `find`, `upsert`, `status`, `merge` and `automerge`
-(ADR 0007): only a provider whose manifest names it under the operation's
+is a declared member of `find`, `upsert`, `status`, `merge` and `automerge`:
+only a provider whose manifest names it under the operation's
 `members` answers it, `capabilities` reports it, and a provider with no
 console declares nothing and leaves it absent. A request may
 omit `repository`; the provider applies its configured one, and every
@@ -265,10 +265,9 @@ mission it left once nothing else holds it: no other session's last applied
 sync names it, and it holds no decision and no message. A provider that also
 serves memory keeps a mission whose memory holds a record. A retired mission
 reads as one the provider does not hold, and a later sync that names it holds
-it again ([ADR 0008](adr/0008-a-session-leaves-no-empty-mission-behind.md)).
+it again.
 
-`missedSyncs` is a declared member
-([ADR 0009](adr/0009-a-declared-request-member-may-join-version-1.md)): the
+`missedSyncs` is a declared member: the
 syncs of the session that failed since the last one that succeeded,
 `{count, reason, lastAt}`, with `count` from 1 to 10^6, `reason` one line of
 at most 256 characters, and `lastAt` the RFC 3339 UTC time of the last one.
@@ -277,16 +276,14 @@ The CLI sends it only to a provider whose `sync` operation names it under
 declares it keeps the `missedSyncs` of the last applied sync that carried
 one: an absent one keeps what it holds.
 
-`sessionUrl` is a declared member of `sync` only
-([ADR 0012](adr/0012-a-sync-carries-the-sessions-web-address.md)): the
+`sessionUrl` is a declared member of `sync` only: the
 address where the owner opens the session on its host's web interface, an
 absolute `https` address of at most 512 characters with no credentials. An
 absent one keeps the address the provider holds, and an empty string clears
 it. The CLI sends it, empty included, only to a provider whose `sync`
 operation names it under `members`.
 
-`lastPrompt` is a declared member of `sync` only
-([ADR 0013](adr/0013-a-sync-carries-the-persons-last-request.md)): the last
+`lastPrompt` is a declared member of `sync` only: the last
 request the person sent the session, at most 4096 characters, so a reader
 sees the question next to the agent's `lastMessage`. An absent one keeps the
 request the provider holds. The CLI sends it only to a provider whose `sync`
@@ -381,8 +378,7 @@ A rate limit is `unavailable` and retryable. An unresolved `sync`, `ask` or
 
 ## missions v2
 
-Version 2 holds every v1 operation with the same documents, and adds runs
-([ADR 0010](adr/0010-missions-version-2-adds-typed-runs.md)). `start`,
+Version 2 holds every v1 operation with the same documents, and adds runs. `start`,
 `report` and `runs` are required. A provider that declares v2 also serves the
 workspaces bound to v1, with the v1 operations; it answers each call under
 the version the call names.

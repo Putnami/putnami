@@ -11,7 +11,7 @@ import type { Module, Plugin } from '../application';
  * `import.meta.dir` names the bundle. The slot comes from composition alone (see
  * {@link generatedLoaderSlot}), which the build and the binary share. The first
  * slot keeps the historical single key, so a workload with one plugin of a
- * family exports what it always did (ADR 0006).
+ * family exports what it always did.
  */
 export function generatedLoaderKey(family: string, slot: number): string {
   return slot === 0 ? `${family}-loader` : `${family}-${slot}-loader`;

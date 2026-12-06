@@ -44,8 +44,7 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [bounded
-request contexts specification](specs/bounded-request-contexts.json) and
-[detached context ADR](doc/adr/0001-detached-work-must-be-rebounded.md). Before
+request contexts specification](specs/bounded-request-contexts.json). Before
 v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

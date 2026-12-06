@@ -239,10 +239,7 @@ release notes and migration documentation rather than strict compatibility betwe
 every pre-1.0 minor.
 
 The [platform endpoints specification](specs/platform-endpoints.json) defines what
-the plugin adds, backed by [discover probes on the request path, validate their
-names at start](doc/adr/0001-probe-discovery-happens-on-the-request-path.md) and [a
-route plugin mounts itself on the application's single
-server](../http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md).
+the plugin adds.
 The endpoint set, the envelope, the status mapping and the probe rules belong to
 the feature of the [platform protocol](../../../protocols/platform/README.md),
 `platform/operational-endpoints`; the endpoint, profiling, envelope and probe

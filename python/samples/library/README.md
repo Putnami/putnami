@@ -72,4 +72,4 @@ protecting tests bind themselves with the `putnami_proves` pytest marker —
 plain metadata for bare `pytest`, recorded by the Putnami test adapter's
 injected plugin. The project deliberately stays on the inherited workspace
 `report` mode; `putnami specs verify py_example_library` replays the recorded
-verdict. See `doc/adr/0001-executable-spec-fixture.md`.
+verdict.

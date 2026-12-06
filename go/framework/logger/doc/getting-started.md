@@ -243,9 +243,7 @@ log.Flush()
 
 ## Contract and compatibility
 
-See the [structured logging specification](../specs/structured-logging.json),
-[record precedence ADR](adr/0001-record-precedence-and-failure-isolation.md),
-[live level ADR](adr/0002-the-log-level-is-live.md),
+See the [structured logging specification](../specs/structured-logging.json)
 and [support evidence](../README.md#support-and-contract). The package is stable
 and maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

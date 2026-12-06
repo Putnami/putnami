@@ -297,7 +297,7 @@ stream.
   `upload` and no `marker-write` for the session, and prints one line that the
   remote cache is read-only for this credential; reads are unchanged. An
   `upload` answered `accepted: false` with no error, by any provider, is a
-  decline, not an upload error. The capability adds no field (ADR 0003).
+  decline, not an upload error. The capability adds no field.
 - **Object cache (socket).** `object-get` / `object-put` are a generic,
   language-neutral object cache: small opaque payloads addressed by
   `(namespace, id)`, batched, with bytes travelling through the blob-exchange

@@ -11,8 +11,7 @@ Kind-agnostic migrate command-line driver. `cmd/migrate/main.go` calls
 - Adjusting exit codes: keep the contract documented in the package
   doc-comment and README in sync (1=user, 2=operational, 3=drift).
 - Changing the `inspect` JSON shape: bump it deliberately — external
-  CI scripts parse this with `jq`. `specs/migration-cli.json` and
-  `doc/adr/0001-prepare-production-graph-without-runtime-start.md` are the
+  CI scripts parse this with `jq`. `specs/migration-cli.json` is the
   durable source of truth.
 
 ## When NOT to touch
@@ -52,5 +51,4 @@ and a fake `app.MigrationContributor`. The seam is intentionally small:
   application never became running.
 
 Support is **stable** in `../../../../putnami.support.json`; the normative
-feature contract is `specs/migration-cli.json`, with the decision in
-`doc/adr/0001-prepare-production-graph-without-runtime-start.md`.
+feature contract is `specs/migration-cli.json`.

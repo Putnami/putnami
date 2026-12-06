@@ -66,8 +66,7 @@ func (r *RemoteCache) LookupRunMarker(ctx context.Context, workspaceID, branch s
 // the provider settled the marker of sha: it published it, answered that the
 // marker in effect is sha's, or refused it as read-only. Any other answer, a
 // provider that names no scope (cache.CapabilityMarkerScope) included, returns
-// nil, and the next run at the same commit publishes again (tooling/cli ADR
-// 0138).
+// nil, and the next run at the same commit publishes again.
 func (r *RemoteCache) PublishRunMarker(ctx context.Context, workspaceID, branch string, commands []string, paramsHash, sha, observedSHA string) *cacheprovider.ScopeWitness {
 	if r == nil || strings.TrimSpace(workspaceID) == "" {
 		return nil

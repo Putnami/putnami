@@ -726,7 +726,7 @@ const (
 	// below the task's directory: its project's directory, or the workspace
 	// root for a workspace task. The CLI reads the index once per run, keys the
 	// list and writes it to the job context's `tree.trackedFiles`
-	// (go.putnami.dev/protocol/job, doc/adr/0002). An older CLI resolves
+	// (go.putnami.dev/protocol/job). An older CLI resolves
 	// nothing for it, and the SDK accessor then asks Git, so declaring it
 	// needs no contract rung.
 	RuntimeInputTrackedFiles = "trackedFiles"
@@ -751,7 +751,7 @@ const (
 	// directory and, when a closure input holds a `git:` pattern, each member
 	// of its dependency closure. The CLI reads the workspace's cut once per
 	// run, keys the listing and writes it to the job context's
-	// `tree.candidateFiles` (go.putnami.dev/protocol/job, doc/adr/0003). An
+	// `tree.candidateFiles` (go.putnami.dev/protocol/job). An
 	// older CLI resolves nothing for it, and the SDK then asks Git.
 	RuntimeInputCandidateFiles = "candidateFiles"
 	// RuntimeInputWorkspaceCandidateFiles is the workspace's candidate cut,

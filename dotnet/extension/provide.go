@@ -105,7 +105,7 @@ func hostRuntimeIdentifier() (string, bool) {
 // scripts/sdk-releases.sh writes from Microsoft's: the newest SDK of each
 // feature band and the newest ASP.NET Core runtime of every channel from 8.0,
 // with the SHA-512 of each platform's archive. A pin moves only when a release
-// of the extension ships a regenerated file (ADR 0002).
+// of the extension ships a regenerated file.
 //
 //go:embed sdkreleases.json
 var sdkReleasesJSON []byte

@@ -70,7 +70,7 @@ func TestCheckedInProtocolProjectsCarryProtocolTag(t *testing.T) {
 
 // TestCheckedInWorkspaceClassifiesEveryPublicSubject holds this repository to
 // the completeness the SDD spec surface only reports. Promotion criteria live
-// in protocols/support ADR 0002.
+// in the promotion section of protocols/support/README.md.
 func TestCheckedInWorkspaceClassifiesEveryPublicSubject(t *testing.T) {
 	repotest.Require(t)
 	ws := loadCheckedInWorkspace(t)
@@ -114,7 +114,8 @@ func TestCheckedInWorkspaceClassifiesEveryPublicSubject(t *testing.T) {
 	sort.Strings(unclassified)
 	if len(unclassified) != 0 {
 		t.Errorf("public projects carry no reviewed support status: %v\n"+
-			"classify each in %s, per protocols/support/doc/adr/0002-promotion-and-demotion-criteria.md",
+			"classify each in %s, per the promotion criteria of protocols/support/README.md "+
+			"(protocols/support/specs/support-catalog.json, requirement promotion-ladder-is-documented)",
 			unclassified, supportproto.CatalogFilename)
 	}
 }

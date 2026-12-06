@@ -124,7 +124,7 @@
             "path": "client.gen.go",
             "optionalEmpty": true,
             "readByDependents": true,
-            "description": "The generated Go client, the only file the emitter writes. It is built, not committed, so no drift policy judges it. The provider's contract reaches the key through the project's identity, which folds the contract's digest and the generation options. A contract with no first-party operation generates nothing. The projects that depend on the client project compile it, so the planner orders their jobs after this task (protocols/extension ADR 0014)."
+            "description": "The generated Go client, the only file the emitter writes. It is built, not committed, so no drift policy judges it. The provider's contract reaches the key through the project's identity, which folds the contract's digest and the generation options. A contract with no first-party operation generates nothing. The projects that depend on the client project compile it, so the planner orders their jobs after this task."
           }
         }
       }
@@ -173,7 +173,7 @@
             "optionalEmpty": true,
             "emptied": true,
             "readByDependents": true,
-            "description": "The generated TypeScript sources, the only tree the emitter writes. The engine empties it before the task runs, so it holds what the last generation wrote and nothing else. It is built, not committed, so no drift policy judges it. The provider's contract reaches the key through the project's identity, which folds the contract's digest and the generation options. The projects that depend on the client project compile it, so the planner orders their jobs after this task (protocols/extension ADR 0014)."
+            "description": "The generated TypeScript sources, the only tree the emitter writes. The engine empties it before the task runs, so it holds what the last generation wrote and nothing else. It is built, not committed, so no drift policy judges it. The provider's contract reaches the key through the project's identity, which folds the contract's digest and the generation options. The projects that depend on the client project compile it, so the planner orders their jobs after this task."
           }
         },
         "effects": ["toolchain-cache"]
@@ -207,7 +207,7 @@
             "pathFrom": "moduleClientOutput",
             "optionalEmpty": true,
             "readByDependents": true,
-            "description": "The generated in-module Go client, the only file the emitter writes, at the go.output directory of clientgen.json inside the provider. It is built, not committed, so no drift policy judges it. A contract with no first-party operation generates nothing. The projects that depend on the provider compile it, so the planner orders their jobs after this task (protocols/extension ADR 0014)."
+            "description": "The generated in-module Go client, the only file the emitter writes, at the go.output directory of clientgen.json inside the provider. It is built, not committed, so no drift policy judges it. A contract with no first-party operation generates nothing. The projects that depend on the provider compile it, so the planner orders their jobs after this task."
           }
         }
       }

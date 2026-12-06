@@ -18,7 +18,7 @@ for the SDK library.
 - Structured log forwarding from child processes
 - Manifest authoring with v3 task declarations and command groups, validated at build time
 - The distribution matrix (`pkgmeta.ArchivePlatforms`): the registry platform keys every archive packager publishes under
-- Agent-content packaging (`agentartifact`): one builder for extension content, `PackageExtension` for a content-only extension, and `StageExtensionContent`/`VerifyStagedExtensionContent` for a packager that ships an executable beside the content ([ADR 0003](doc/adr/0003-every-packager-ships-agent-content-through-one-step.md))
+- Agent-content packaging (`agentartifact`): one builder for extension content, `PackageExtension` for a content-only extension, and `StageExtensionContent`/`VerifyStagedExtensionContent` for a packager that ships an executable beside the content
 - ARC/DARC domain-manifest authoring, with the permission half left declarative and a pin that holds a committed manifest to its Go authoring
 - Result envelopes byte-identical to the CLI's for interactive subcommands
 - Runtime executable handshake helper for `__putnami runtime-info`
@@ -251,10 +251,9 @@ func testJob(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 `putnami-extension-sdk` is a public, documented, maintained package classified
 `stable` in the workspace [support catalog](../../putnami.support.json). The
 [extension-authoring specification](specs/extension-authoring.json) states the
-observable promise, and two accepted decisions explain the durable choices
+observable promise, and an accepted decision explains the durable choice
 behind it:
 
-- [the SDK owns the neutral half of every shared lifecycle](doc/adr/0001-the-sdk-owns-the-neutral-half-of-a-lifecycle.md);
 - [a provisioned secret lives in exactly one artifact](doc/adr/0002-a-secret-lives-in-one-artifact.md).
 
 The contract covers the emitter's log forwarding, build-time manifest validation

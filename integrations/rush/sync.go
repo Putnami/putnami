@@ -185,8 +185,7 @@ func synchronizeIn(_ context.Context, root string, _ io.Writer, mode string, dry
 	return result, nil
 }
 
-// importPlan is what an import writes for one Rush project (ADR 0017 of
-// tooling/stacks).
+// importPlan is what an import writes for one Rush project.
 type importPlan struct {
 	// extension and also are the extensions the project runs: the
 	// TypeScript extension alone, the Rush extension beside it when a
@@ -267,8 +266,8 @@ func planImport(root string, p detect.Project, scripts map[string]string, publis
 	}
 	switch {
 	case len(moved) == 0:
-		// A project none of whose scripts moves runs on Rush alone (ADR 0017
-		// of tooling/stacks): it names no TypeScript extension.
+		// A project none of whose scripts moves runs on Rush alone: it names
+		// no TypeScript extension.
 		plan.extension = ExtensionName
 		return plan
 	case len(plan.kept) == 0:
@@ -295,7 +294,7 @@ const rushxStep = "rushx"
 
 // rushSteps writes, in an imported project's putnami.json, the steps of each
 // task whose script stays on Rush: rushx <task> in the project's directory,
-// where rush install, which the import's workspace install runs (D-068),
+// where rush install, which the import's workspace install runs,
 // linked the project's dependencies.
 type rushSteps struct{ stacks.StepsOverride }
 
@@ -630,7 +629,7 @@ func RunCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, ma
 
 // publishedProjects answers the folders of the projects rush.json publishes:
 // shouldPublish, or a version policy. Their main stays the entry their
-// consumers read (D-066).
+// consumers read.
 func publishedProjects(root string) (map[string]bool, error) {
 	data, err := os.ReadFile(filepath.Join(root, detect.Config)) //nolint:gosec // rush.json at the workspace root
 	if err != nil {

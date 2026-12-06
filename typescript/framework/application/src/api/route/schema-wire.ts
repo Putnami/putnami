@@ -14,10 +14,10 @@ import {
  * reject nothing that the underlying type already accepts.
  */
 
-/** The closed set of integer widths a first-party contract can declare (ADR 0004). */
+/** The closed set of integer widths a first-party contract can declare. */
 export type IntegerWidth = 'int32' | 'int64' | 'uint32' | 'uint64';
 
-/** The width an integer field carries when none is declared (ADR 0004). */
+/** The width an integer field carries when none is declared. */
 export const DEFAULT_INTEGER_WIDTH: IntegerWidth = 'int64';
 
 const INTEGER_WIDTHS: ReadonlySet<string> = new Set<IntegerWidth>(['int32', 'int64', 'uint32', 'uint64']);
@@ -35,7 +35,7 @@ export const NULLABLE_CONSTRAINT = 'nullable';
  * { sequence: Constrained(Int, IntWidth('uint64')) }
  * ```
  *
- * An `Int` without a declared width is `int64` (ADR 0004): the width is
+ * An `Int` without a declared width is `int64`: the width is
  * declared or defaulted, never inferred from the transport. `int64` and
  * `uint64` reach a generated TypeScript client as `bigint`, `int32` and
  * `uint32` as `number`.

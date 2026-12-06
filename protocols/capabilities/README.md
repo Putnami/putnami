@@ -146,9 +146,7 @@ It is **evidence, never authority**. The contract itself is declared and reviewe
 in a `putnami.architecture.json`; `putnami architecture validate` reads these rows
 beside the declared imports so it can tell a declared active contract nothing
 implements from an implemented one nobody declared. Emitting a row cannot create
-a cross-domain permission — that is the anti-pattern
-[`protocols/architecture` ADR 0001](../architecture/doc/adr/0001-declarations-are-authority-observations-are-evidence.md)
-exists to forbid.
+a cross-domain permission: only a reviewed declaration authorizes one.
 
 The vocabulary — `mode`, `status`, transport kinds and availabilities, and every
 member of `enforced` — is carried **verbatim** from the architecture contract and
@@ -321,7 +319,7 @@ the v1 compatibility path.
 - **Status**: `preview` — recorded in the workspace-root
   [`putnami.support.json`](../../putnami.support.json) under the classification
   contract in
-  [`protocols/support`](../support/doc/adr/0001-support-entry-ownership-and-evidence.md).
+  `protocols/support`.
 - **Evidence**: producers in both languages, in-repo consumers listed above, two
   fixture corpora with Go/TypeScript byte-parity goldens, canonical-bytes
   determinism tests, and both schemas pinned to their constants by

@@ -657,8 +657,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 // destination was not absent since before the run's reads of the tree, every
 // one the store wrote, and, when it detached the command's output directory
 // from a link or created it, every output under it. An output whose
-// destination already held it, or already lacked it, is not among them (ADR
-// 0108).
+// destination already held it, or already lacked it, is not among them.
 func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.TaskEntry) (map[string]bool, error) {
 	if err := s.refuseTrackedEmptiedOutputs(job); err != nil {
 		return nil, err
@@ -730,7 +729,7 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 // cededSubpathsOf returns the subpaths a recorded directory output cedes or
 // preserves (cachekey.OutputSkippedSubpaths), output-relative and in slash form, so its
 // restore leaves them alone the way its capture skipped them. They come from the job's CURRENT declaration, not
-// from the entry: the entry never records them (protocol ADR 0003), and it does
+// from the entry: the entry never records them, and it does
 // not need to, because cache key v5 folds the task-contract digest — an entry
 // is only ever served to the exact declaration it was captured under, so the
 // carve-outs at restore are the carve-outs at capture.

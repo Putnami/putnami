@@ -283,8 +283,7 @@ tuning — declare it identically on every datasource of that database
 Because the pool is per database, a request that opens transactions on `k`
 datasources of one database holds `k` connections of that ONE pool (it used
 to hold one connection of each of `k` pools): size `poolSize` for the
-database, not per datasource. See
-[ADR 0003](./adr/0003-shared-physical-pool-per-database.md).
+database, not per datasource.
 
 ### Connection Registry
 

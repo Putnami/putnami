@@ -219,8 +219,7 @@ the manifest nor the evidence. `Proves` is inert: it is read only during
 describe and never reaches configure, start, stop, DI, or request handling.
 
 A contribution nobody proves stays `unclassified` in `putnami features validate`,
-which is the intended visible state — see
-[ADR 0003](../../../protocols/features/doc/adr/0003-generated-feature-evidence.md).
+which is the intended visible state.
 Never hand-write an evidence fragment to clear one.
 
 The graph is disposable and atomically republished; Capability Manifest v2
@@ -541,7 +540,6 @@ stays valid, but its Go types may change, and this sub-package moves with them. 
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the
-[application lifecycle specification](specs/application-lifecycle.json) and
-[phase-major lifecycle ADR](doc/adr/0001-phase-major-lifecycle.md). Before v1.0,
+[application lifecycle specification](specs/application-lifecycle.json). Before v1.0,
 follow the workspace [migration-based compatibility policy](../../../RELEASE.md);
 do not infer strict compatibility between every `0.x` minor.

@@ -86,8 +86,7 @@ const (
 	// replace alone, which a module-mode build needs to resolve a transitive
 	// workspace module and `go mod tidy` restores. It backs the edge as an
 	// import does, it is no import, and the project's code reads none of it,
-	// so the architecture contract does not count it as a project dependency
-	// (ADR 0010).
+	// so the architecture contract does not count it as a project dependency.
 	DependencySourceModuleGraph DependencySource = "module-graph"
 )
 

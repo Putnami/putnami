@@ -613,8 +613,7 @@ trace := itemsclient.ItemsClientDesign.Trace("getItems")
 
 `go.putnami.dev/client` is `stable` in the workspace support catalog. Its
 behavior, together with the client generator in `go.putnami.dev/api`, is defined
-by the typed service clients specification and its accepted decision records
-(`go/framework/client/specs/`, `go/framework/client/doc/adr/`, and
-`go/framework/api/doc/adr/`). Before v1.0.0 a minor `0.x` release may still
+by the typed service clients specification (`go/framework/client/specs/`).
+Before v1.0.0 a minor `0.x` release may still
 contain a documented breaking change; strict compatibility between every pre-1.0
 minor is not promised.

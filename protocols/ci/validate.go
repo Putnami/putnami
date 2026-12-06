@@ -201,7 +201,7 @@ func validateRulePublish(add func(diag.Diagnostic), field string, rule Rule, eve
 // publishes. A lifetime with no channel to apply to is an authoring mistake,
 // not a silent no-op; `while-open` needs a pull request to be open and a
 // channel that belongs to exactly one; and a duration is authored in whole
-// days, the single accepted spelling (ADR 0003).
+// days, the single accepted spelling.
 func validateRuleRetain(add func(diag.Diagnostic), field string, rule Rule, event Event) {
 	if rule.Retain == "" {
 		return

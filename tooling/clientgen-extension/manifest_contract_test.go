@@ -398,9 +398,9 @@ func TestLanguageCommandsWaitForClientGenerate(t *testing.T) {
 // generated client lies in the client project, or in the provider for an
 // in-module target, and a project that depends on it compiles it. A resource
 // conflicts only within one project, so only readByDependents on the client
-// output makes the planner sequence the generator against those projects' jobs
-// (protocols/extension ADR 0014). The planning half is asserted against the
-// real planner in tooling/cli/internal/jobs/planner/clientgen_dependents_test.go.
+// output makes the planner sequence the generator against those projects' jobs.
+// The planning half is asserted against the real planner in
+// tooling/cli/internal/jobs/planner/clientgen_dependents_test.go.
 func TestProjectGeneratorsAreReadByTheClientProjectsDependents(t *testing.T) {
 	spectest.Proves(t, clientgenFeature, "dynamic-output-ownership", "generated-outputs-are-read-by-the-client-projects-dependents")
 	manifest := loadExtensionManifest(t)

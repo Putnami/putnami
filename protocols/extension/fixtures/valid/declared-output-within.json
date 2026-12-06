@@ -27,7 +27,7 @@
             "pathFrom": "mergedConfig",
             "within": ".gen/conf",
             "optionalEmpty": true,
-            "description": "The merged file at the path the port reports, which lies under .gen/conf (protocol ADR 0010)."
+            "description": "The merged file at the path the port reports, which lies under .gen/conf."
           }
         }
       }

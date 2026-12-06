@@ -224,7 +224,7 @@ func turboTests(t *testing.T, root, base, log string) ([]string, string) {
 		if real, _ := filepath.EvalSymlinks(dir); real != rootReal {
 			t.Errorf("turbo run test ran in %s, want the workspace root", dir)
 		}
-		// One command over the verb's packages (stacks ADR 0019).
+		// One command over the verb's packages.
 		for _, arg := range strings.Fields(args) {
 			if pkg, ok := strings.CutPrefix(arg, "--filter="); ok {
 				tested = append(tested, pkg)

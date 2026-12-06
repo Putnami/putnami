@@ -187,9 +187,7 @@ never reads a fact its key does not hold: adding a tracked file or an ignored
 directory under the project moves the key, a change elsewhere does not. A task
 that declares no fact gets none. The files of a version line's last tag are
 extracted once per tag commit for the projects that declare
-`releaseBaselineFiles`, and removed when the run ends. See the job protocol's
-[ADR 0002](../../../protocols/job/doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md)
-and [ADR 0003](../../../protocols/job/doc/adr/0003-a-job-reads-the-candidate-cut-and-the-change-history-from-its-context.md).
+`releaseBaselineFiles`, and removed when the run ends.
 
 ### Extension Implementation
 
@@ -335,8 +333,6 @@ each file an activation gate searches, at most 64 KiB each, under the same
 rule, so an unchanged run opens none of them. The CLI reads them through the
 index read-only before it knows whether its run may write, and a run that
 records reads those again to record them.
-[ADR 0009](../../../protocols/workspace/doc/adr/0009-a-files-stat-decides-that-it-is-unchanged.md)
-states the rule.
 
 A whole input digest survives the run the same way, in the machine-local
 input record (`.putnami/input-record`): a digest is kept with the stats of
@@ -1132,8 +1128,7 @@ generate. Only the writer can answer it, and only at the moment it writes —
 anything that runs later in the session reads a tree the generator, or a cache
 restore of its entry, has already rewritten.
 
-A declared output may therefore carry `drift: "warn" | "fail"`
-([protocols/extension ADR 0004](../../../protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md)).
+A declared output may therefore carry `drift: "warn" | "fail"`.
 The scheduler takes a digest of the output path **immediately before the task
 writes it** and compares it with the bytes present afterwards, on both paths
 that write:
@@ -1602,7 +1597,7 @@ A planned job reads a task's files when it depends on it. A job the plan only
 orders after the task, through write serialization or a contract client edge,
 reads them when its cache key reads a file the task writes, when the task
 declares an output its dependents read (`readByDependents`), when both belong
-to one shared execution, or when the task is not planned (ADR 0082). The later
+to one shared execution, or when the task is not planned. The later
 job may execute and read those files, and even a later hit computes its own
 cache key from the workspace, so the files must be there. An edge that only
 orders the two jobs, such as the Go `infra` step after `compile`, keeps no
@@ -2042,7 +2037,7 @@ an earlier run left.
 
 A manifest with a task that declares `sourceBound` requires CLI contract 10
 (`SourceBoundCacheContract`), so an older CLI refuses the manifest instead of
-storing outputs that embed a binding at the cache key alone. ADR
+storing outputs that embed a binding at the cache key alone.
 
 ### Version-Aware Tasks
 

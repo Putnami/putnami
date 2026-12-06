@@ -11,8 +11,7 @@
  *
  * Both admit on the upgrade request: the endpoint's middleware and validation
  * run on it, exactly as they do for SSE, and the provider's own protocol owns
- * everything after the handshake. `protocols/clientcontract` ADR 0010 records
- * the decision.
+ * everything after the handshake.
  */
 
 /** The marker `.body()` and `.returns()` accept for a byte stream. */

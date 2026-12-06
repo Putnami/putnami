@@ -15,7 +15,7 @@ import (
 // An agent host may send one event twice: the workspace and the user's hook
 // files both declare the hook, and Codex, or a handler written
 // with another launcher, runs both. The first hook claims the event, and the
-// second does nothing (ADR 0016).
+// second does nothing.
 
 // duplicateEventWindow is how long a claim holds: identical events from two
 // hook sources start together, and a later identical event is a new one.

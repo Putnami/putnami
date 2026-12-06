@@ -154,9 +154,7 @@ is no TypeScript protocol package to host them, and the shared conformance
 corpus, not the location, is what holds the two implementations together. Each
 takes a declared import as its configuration and enforces it at run time;
 describe emits the row this comparison reads. A row therefore still requires an
-application to describe itself, which is the boundary
-[ADR 0002](doc/adr/0002-runtime-evidence-needs-an-application-carrier.md)
-records.
+application to describe itself.
 
 ## Putnami CLI
 
@@ -301,9 +299,7 @@ of them is a Putnami application: a capability manifest is written by
 `Application.Describe`, and a CLI binary started under `PUTNAMI_DESCRIBE`
 dispatches a subcommand and exits. Taking `go.putnami.dev/app/darc` to obtain a
 carrier would also link a dependency-injection container, a config loader and a
-migration engine into the tooling that builds framework applications. The verdict,
-the dependency path, and the smallest change that would unblock it are recorded in
-[ADR 0002](doc/adr/0002-runtime-evidence-needs-an-application-carrier.md).
+migration engine into the tooling that builds framework applications.
 
 The Cloud pilot documents under [`fixtures/valid/cloud-pilot`](fixtures/valid/cloud-pilot)
 remain conformance fixtures with non-authority filenames. They are not part of
@@ -403,7 +399,5 @@ these files fails the test: open protocol version 2 instead.
 - **Cloud boundary:** Putnami Cloud authors domain manifests and debt records; it
   does not fork the parser, graph, finding IDs, or ratchet
 
-The main format decision and rejected alternatives are recorded in
-[`doc/adr/0001-declarations-are-authority-observations-are-evidence.md`](doc/adr/0001-declarations-are-authority-observations-are-evidence.md).
 The compatibility promise and the `preview` status are recorded in
 [`doc/adr/0003-authored-documents-are-promised-findings-are-not.md`](doc/adr/0003-authored-documents-are-promised-findings-are-not.md).

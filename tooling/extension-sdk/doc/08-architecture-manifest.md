@@ -25,7 +25,7 @@ The rules live in `protocols/architecture` and are the same ones `architecture v
 
 The **permission** half of a manifest stays declarative and human-reviewed.
 
-`Bind` states that a named project dependency is an allowed implementation of a declared import. It takes two exact project IDs from its caller and reads nothing — no workspace, no project graph, no detector. There is deliberately no constructor that turns an observed edge into an authorization: that is the "debt becomes permission" anti-pattern [ADR 0001](../../../protocols/architecture/doc/adr/0001-declarations-are-authority-observations-are-evidence.md) exists to forbid. `putnami architecture sync` mechanizes the *mechanical* half (the project list, stale-binding removal) and refuses to create an import for the same reason.
+`Bind` states that a named project dependency is an allowed implementation of a declared import. It takes two exact project IDs from its caller and reads nothing — no workspace, no project graph, no detector. There is deliberately no constructor that turns an observed edge into an authorization: that is the "debt becomes permission" anti-pattern. `putnami architecture sync` mechanizes the *mechanical* half (the project list, stale-binding removal) and refuses to create an import for the same reason.
 
 ## Usage
 

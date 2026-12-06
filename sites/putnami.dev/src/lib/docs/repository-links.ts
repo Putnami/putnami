@@ -2,7 +2,7 @@
  * Relative links of a page copied from the repository.
  *
  * A document under a project's `doc/` folder links its neighbours by their
- * repository path (`./03-commands.md`, `../../cli/doc/adr/0007-….md`): the
+ * repository path (`./03-commands.md`, `../../cli/doc/adr/0013-….md`): the
  * links the repository's own `lint-docs` check holds valid. The site serves the
  * same document at another path, so a browser would resolve such a link
  * against the page URL and land on a 404.

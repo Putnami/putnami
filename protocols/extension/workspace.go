@@ -79,7 +79,8 @@ type WorkspaceAdapter struct {
 	// compiler configuration. They are the bounded set core digests on ordinary
 	// loads to decide whether the stored snapshot is still valid, so the content
 	// digest, never a size or an mtime alone, is the validity oracle. Core may
-	// answer a digest from its machine-local file index under workspace ADR 0009.
+	// answer a digest from its machine-local file index when a file's whole
+	// stat equals the one it recorded.
 	// Every marker must appear here.
 	Inputs []string `json:"inputs"`
 	// Excludes are directory patterns this extension's scan must not descend

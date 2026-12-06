@@ -171,8 +171,7 @@ step refuses a name the built content does not ship as `skills/<name>/SKILL.md`.
 `putnami extensions install --user <name>` writes those skills, and only them,
 under the user's home; a workspace opt-in ignores the list. A listed skill runs
 from a workspace and from the user's home, so it is written to work in both.
-A non-empty list requires `cliContract` 20 (`UserScopeSkillsContract`). See
-[ADR 0018](adr/0018-an-extension-names-the-skills-that-work-without-a-workspace.md).
+A non-empty list requires `cliContract` 20 (`UserScopeSkillsContract`).
 
 ### Superseded artifacts
 

@@ -49,7 +49,8 @@ Checked in this order, each one before the next can cost anything:
 3. **Otherwise the local server** — Docker when its daemon answers, the
    native install otherwise — under the unchanged fail-closed gate.
 
-`DATABASE_URL` is not a step (decision `putnami-test-reads-no-database-url`).
+`DATABASE_URL` is not a step (requirement `test-environment-policy` of the
+[extension-authoring specification](../specs/extension-authoring.json)).
 It names the application's database, often one a developer must not have a
 test run write schemas into, and an ambient fallback would make which server a
 run writes to a property of the shell rather than of the command. A developer

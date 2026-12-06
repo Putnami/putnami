@@ -146,8 +146,7 @@ error keeps the driver's code, such as `ERR_POSTGRES_CONNECTION_REFUSED`.
 
 **Not available.** `cursor()`, `forEach()`, `describe()`, COPY streams,
 `sql.typed`, `sql.subscribe` and `sql.largeObject` were postgres.js members
-and are not part of `SqlClient` (see
-[ADR 0005](adr/0005-bun-sql-is-the-driver.md)). Page through a large result
+and are not part of `SqlClient`. Page through a large result
 with `LIMIT` and a keyset condition instead of a cursor. `unsafe()` and
 `file()` take no options argument: call `.simple()` on the query for the
 simple protocol. A builder does not read the keyword before it: `sql([...])`
@@ -518,7 +517,7 @@ async function heavyReport(filters: ReportFilters) {
 }
 ```
 
-If the client disconnects or the request passes its timeout while this query runs, `abortableQuery` sends a PostgreSQL cancel request and throws `QueryAbortError`, even when the connection never answers: at once on the timeout; on a disconnect, within one 5 ms sweep interval (later while the event loop is saturated) until the query has run for 5 to 10 ms, and at once afterwards ([ADR 0008](./adr/0008-a-client-that-leaves-is-swept-before-it-is-listened-to.md)). Without it, the query runs to completion on the server even though nobody is waiting for the result.
+If the client disconnects or the request passes its timeout while this query runs, `abortableQuery` sends a PostgreSQL cancel request and throws `QueryAbortError`, even when the connection never answers: at once on the timeout; on a disconnect, within one 5 ms sweep interval (later while the event loop is saturated) until the query has run for 5 to 10 ms, and at once afterwards. Without it, the query runs to completion on the server even though nobody is waiting for the result.
 
 Repository methods already use `abortableQuery` internally — you only need it for raw queries.
 

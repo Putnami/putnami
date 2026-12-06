@@ -561,10 +561,10 @@ func TestAttributionSurvivesTheJobContextRoundTrip(t *testing.T) {
 	}
 }
 
-// D14, amended by protocols/distribution ADR 0006: a plan may measure against a
-// channel it does not advance. The named baseline's head rides in Heads beside
-// the advanced channels, because the publication resolved all of them in ONE
-// exchange, and it is never a channel this plan releases.
+// D14 extended: a plan may measure against a channel it does not advance. The
+// named baseline's head rides in Heads beside the advanced channels, because the
+// publication resolved all of them in ONE exchange, and it is never a channel
+// this plan releases.
 func TestValidatePlanMeasuresAgainstANamedBaselineChannel(t *testing.T) {
 	plan := testPlan(t)
 	canary := plan.Heads["canary"]
@@ -633,8 +633,8 @@ func TestValidatePlanRefusesABaselineChannelItAdvances(t *testing.T) {
 
 // The plan's heads replay the publication's ONE resolve, so the baseline's head
 // is a REQUESTED channel: an extension built before this member existed refuses
-// the same plan with "which was not requested", which is the SDK floor ADR 0006
-// records.
+// the same plan with "which was not requested", which sets the SDK floor of a
+// plan that names a baseline.
 func TestPlanHeadsReplayTheResolveThatIncludedTheBaseline(t *testing.T) {
 	plan := testPlan(t)
 	canary := plan.Heads["canary"]

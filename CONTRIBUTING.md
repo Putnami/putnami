@@ -426,9 +426,10 @@ gate, at its document and line.
   examples import, or a file such a package embeds, is not a declared input.
 
 A user-visible change also carries its product intent: a feature declaration in
-`putnami.features.json` or `features/<feature>.json`, one spec under `specs/`,
-and — when the change rests on
-a durable choice — a decision record under `<project>/doc/adr/`. The workflow is
+`putnami.features.json` or `features/<feature>.json`, and one spec under
+`specs/` whose requirements tests prove. A one-way door, such as a public wire
+or data format, a trust model or a licensing commitment, also gets a short
+record under `<project>/doc/adr/`. The workflow is
 [Write a feature spec](https://putnami.dev/docs/labs/spec-driven-development/write-a-feature-spec).
 Never hand-write feature evidence; it is emitted by build and test producers.
 
@@ -437,7 +438,7 @@ A public support status is a separate, reviewed decision recorded only in
 do not add an entry without the review that `protocols/support` describes.
 
 What earns each status, and what forces it back down, is
-[`protocols/support/doc/adr/0002-promotion-and-demotion-criteria.md`](protocols/support/doc/adr/0002-promotion-and-demotion-criteria.md).
+[`protocols/support`](protocols/support/README.md#promotion-and-demotion).
 Promoting a subject to `stable` or withdrawing that promise also edits
 `reviewedStableSubjects` in `protocols/support/conformance_test.go`, so the
 change is reviewed for what it is rather than arriving inside an unrelated one.

@@ -31,8 +31,7 @@ The `config-merge`, `generate`, `describe` and `test-identity` steps of `test` d
 ### Test identity
 
 The `test` step keys on the identity of the binaries it tests, not on the keys
-of the steps before it
-([ADR 0017](adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md)).
+of the steps before it.
 Those keys move with every Go source of the dependency closure, so without the
 identity an end-of-line comment in a library re-ran the tests of every project
 that depends on it.
@@ -62,7 +61,7 @@ that depends on it.
 | A change of a body or a signature | Changes | Run |
 
 An end-of-line comment in `go/framework/errors` re-runs 1 of the 24
-`go/framework` test runs, its own, against 21 before (measured in ADR 0017).
+`go/framework` test runs, its own, against 21 before.
 
 The listing compiles a trimmed variant of each package into the Go build
 cache: about 2 s cold and 0.15 s warm for `go/framework/app`. `-trimpath` keeps
@@ -406,8 +405,7 @@ tests to keep its threshold.
 
 The scope keys the test task's cache entry, and projects with different scopes
 never share a batch. Any value other than `batch` or `project` fails the test
-job before `go test` starts. See
-[ADR 0008](adr/0008-coverage-scope-decides-whose-tests-count.md).
+job before `go test` starts.
 
 ### Test process environment
 

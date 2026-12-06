@@ -81,8 +81,7 @@ type supervisor struct {
 	started  time.Time
 	listener *net.UnixListener
 
-	// cpu shares the machine's CPU between the runs of the workers (CLI ADR
-	// 0116 §5).
+	// cpu shares the machine's CPU between the runs of the workers.
 	cpu *cpuLedger
 
 	mu      sync.Mutex
@@ -239,8 +238,7 @@ func (s *supervisor) route(c *conn, req request, files []*os.File) {
 // none runs, and marks it busy; or nil and the refusal's code. A request for a
 // worktree whose worker is busy waits for it, up to queueTimeout: two runs of
 // one worktree share its files and its held state, so they take turns, while
-// two worktrees each have a worker of their own and progress at once (CLI ADR
-// 0116 §1).
+// two worktrees each have a worker of their own and progress at once.
 func (s *supervisor) claim(req request) (*worker, string) {
 	// A worker serves one executable file: two files of one build can stand
 	// for different engines (a source workspace pins the file, not the build).

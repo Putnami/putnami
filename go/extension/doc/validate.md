@@ -347,5 +347,5 @@ CLI refuses this extension.
     as completion candidates, so a value removed from a global flag such as
     `--output` is not caught.
 
-The choice of a source-level comparison over `apidiff` or `gorelease` is
-recorded in [ADR 0010](adr/0010-the-api-check-compares-source-not-types.md).
+The check compares source rather than calling `apidiff` or `gorelease`: both
+type-check the API at the tag, which needs every module that revision selects.

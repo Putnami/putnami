@@ -58,8 +58,7 @@ evidence; describe reads its stage from there, computes the whole record —
 ID, issuer, source binding, provenance, subject — and writes it under
 `.gen/schema/feature-evidence/`. A contribution nobody proves stays
 `unclassified` in `putnami features validate`; never hand-write an evidence
-fragment to clear one. See
-[ADR 0003](../../../../protocols/features/doc/adr/0003-generated-feature-evidence.md).
+fragment to clear one.
 
 Only plugins reachable from the module tree receive a builder, so a plugin that
 composes another plugin privately — a controller holding `events()` or `sql()`

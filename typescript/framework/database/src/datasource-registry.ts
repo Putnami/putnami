@@ -28,7 +28,7 @@ const keyOf = new WeakMap<object, string>();
  * logical; physical pools are per database. Two datasources whose effective
  * connections are byte-identical (several owned schemas of one database) get
  * two distinct logical clients over ONE physical pool (see
- * postgres/physical-pool.ts and doc/adr/0003); what differs between them —
+ * postgres/physical-pool.ts); what differs between them —
  * `search_path` — is set per operation by the client, never as a startup
  * parameter of the shared pool.
  */

@@ -212,7 +212,7 @@ func checkTask(t testing.TB, doc manifest, s stacks.Stack, task string) {
 	}
 	// A task runs over several projects of its verb exactly when its profile
 	// task states a batch: then the manifest declares it batchable under the
-	// stack's id, with no cap, so the verb runs as one command (ADR 0019).
+	// stack's id, with no cap, so the verb runs as one command.
 	if batches := s.Profile.HasTask(task) && s.Profile.Tasks[task].Batch != nil; batches != (decl.Batchable != nil) {
 		t.Errorf("task %s: batchable = %v, want %v for a profile task whose batch is set: %v", step.Task, decl.Batchable != nil, batches, batches)
 	} else if b := decl.Batchable; b != nil && (b.Tool != s.Profile.ID || b.MaxProjects != 0 || b.MaxWorkers != 0) {

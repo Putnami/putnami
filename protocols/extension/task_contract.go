@@ -138,7 +138,7 @@ const (
 // staged one.
 const OutputRootInvocation = "invocation"
 
-// Declared-output drift policies (protocol ADR 0004).
+// Declared-output drift policies.
 //
 // A generator that writes into the worktree — a client, a schema, a migration,
 // a document — produces bytes the repository COMMITS. Whether the committed
@@ -333,7 +333,7 @@ type DeclaredOutput struct {
 	PathFrom string `json:"pathFrom,omitempty"`
 	// Within bounds a PathFrom output to one subtree of its root: the reported
 	// path must equal Within or lie under it, or capture records no entry for
-	// the run (ADR 0010).
+	// the run.
 	// Before the task runs, the planner takes the output's write to be Within
 	// instead of the whole root, so a key that reads nothing under it does not
 	// move. It is a canonical concrete path (NormalizeOutputPath), and only a
@@ -348,7 +348,7 @@ type DeclaredOutput struct {
 	OptionalEmpty bool `json:"optionalEmpty,omitempty"`
 	// Emptied asks the engine to empty an optionalEmpty output under the
 	// project or workspace root before its task executes, and on a restore of
-	// an entry that records the output empty (ADR 0009, ADR 0021): a directory
+	// an entry that records the output empty: a directory
 	// loses what the task owns in it, and a file is removed. The engine already
 	// empties a required directory output and an optionalEmpty directory under
 	// the command-output root, so the flag is valid only on a durable directory
@@ -360,7 +360,7 @@ type DeclaredOutput struct {
 	Emptied bool `json:"emptied,omitempty"`
 	// ReadByDependents states that the projects which depend on the owning
 	// project read this output as part of that project: a generated client
-	// they compile (ADR 0014). The planner then orders every job of those
+	// they compile. The planner then orders every job of those
 	// projects, direct and transitive, after the task, as an ordering edge that
 	// never reaches a cache key. Only a durable output under the project root
 	// may carry it: the workspace and command-output roots and the invocation
@@ -398,7 +398,7 @@ type DeclaredOutput struct {
 	// directory can be a workspace project of its own. The task may scaffold
 	// one when it is absent, but the bytes are never the task's: they are not
 	// captured with the output, a restore never replaces or deletes them, and a
-	// drift comparison never judges them (ADR 0005).
+	// drift comparison never judges them.
 	//
 	// Unlike Excludes, an entry is relative to the OUTPUT, not to the root, so
 	// it is decidable from the declaration alone on a pathFrom output too:
@@ -918,8 +918,8 @@ func validateOutputEmptied(field string, output DeclaredOutput) []diag.Diagnosti
 	}
 	var diags []diag.Diagnostic
 	emptiedField := field + ".emptied"
-	// A directory loses what its task owns in it, and a file is removed (ADR
-	// 0021). A runtime file is never captured.
+	// A directory loses what its task owns in it, and a file is removed. A
+	// runtime file is never captured.
 	if output.Kind != OutputKindDirectory && output.Kind != OutputKindFile {
 		diags = append(diags, diag.Errorf("invalid-output-emptied", emptiedField,
 			"only a %q or %q output is emptied; this output declares kind %q", OutputKindDirectory, OutputKindFile, output.Kind))

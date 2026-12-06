@@ -10,7 +10,7 @@ import { generateTypeScriptClient } from '../../src/generator/ts/ts-generator';
 
 /**
  * TypeScript provider → generated TypeScript consumer, for a provider that
- * serves a standard protocol beside its own routes (clientcontract ADR 0011).
+ * serves a standard protocol beside its own routes.
  *
  * The registry below serves an OCI Distribution Specification leg and a
  * Putnami route on one API. The document it publishes keeps both; the client

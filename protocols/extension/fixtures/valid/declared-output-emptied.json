@@ -26,7 +26,7 @@
             "path": ".gen/schema",
             "optionalEmpty": true,
             "emptied": true,
-            "description": "The described contract, absent for a project that emits none. Only this task writes the path, so the engine empties it before the task executes and on a restore of an entry that records it empty (protocol ADR 0009)."
+            "description": "The described contract, absent for a project that emits none. Only this task writes the path, so the engine empties it before the task executes and on a restore of an entry that records it empty."
           },
           "contracts": {
             "kind": "directory",

@@ -124,9 +124,7 @@ same task of the packages it depends on.
 When the `dart` or `flutter` on `PATH` is missing, or it or the Dart a Flutter
 SDK bundles is outside the constraints its package states, a task installs the
 newest release the extension pins that the constraints admit, under
-`tools/dart` of the Putnami home, and runs it
-([ADR 0001](https://github.com/Putnami/putnami/blob/main/dart/extension/doc/adr/0001-the-sdk-installs-from-the-publishers-archives.md),
-[ADR 0003](https://github.com/Putnami/putnami/blob/main/dart/extension/doc/adr/0003-the-extension-pins-the-sdk-releases-it-installs.md)):
+`tools/dart` of the Putnami home, and runs it:
 
 | SDK | Pinned releases | Archive |
 |---|---|---|
@@ -291,7 +289,7 @@ that registry for one push. A library and a Flutter package package and
 publish nothing: a Flutter app ships through a store.
 
 The image holds one executable, compiled ahead of time for Linux from any
-machine ([ADR 0002](https://github.com/Putnami/putnami/blob/main/dart/extension/doc/adr/0002-an-application-image-holds-an-aot-executable-on-a-glibc-base.md)):
+machine:
 
 1. The entrypoint is the one `options.package.entrypoint` or `--entrypoint`
    names, a Dart file of the package such as `bin/api.dart`, or the name of a

@@ -192,7 +192,7 @@ rewrite or to go stale.
 - **Status**: `preview`, `parity: unsupported` — recorded in the workspace-root
   [`putnami.support.json`](../../putnami.support.json) under the classification
   contract in
-  [`protocols/support`](../support/doc/adr/0001-support-entry-ownership-and-evidence.md).
+  `protocols/support`.
 - **Evidence**: two shipped producers sharing one builder, strict parse and
   validation for both shapes, a fail-closed publish-safety gate with its codes
   exercised directly, one invalid fixture per structural diagnostic code,

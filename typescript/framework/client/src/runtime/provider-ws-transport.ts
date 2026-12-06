@@ -73,8 +73,7 @@ const CLOSE = Object.freeze({
 const HANDSHAKE_HEADERS = new Set(['upgrade', 'connection', 'host', 'content-length', 'transfer-encoding']);
 
 /**
- * Transport for provider-owned WebSocket wires (ADR 0010 in
- * `protocols/clientcontract`).
+ * Transport for provider-owned WebSocket wires.
  *
  * The admission is the upgrade request, so the socket is opened with the
  * request's own headers — something a browser's `WebSocket` cannot do. A

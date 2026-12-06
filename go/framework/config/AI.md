@@ -133,7 +133,6 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [typed
-configuration specification](specs/typed-configuration.json) and [precedence
-ADR](doc/adr/0001-precedence-and-fail-loud-mapping.md). Before v1.0, follow the
+configuration specification](specs/typed-configuration.json). Before v1.0, follow the
 workspace [migration-based compatibility policy](../../../RELEASE.md); do not
 infer strict compatibility between every `0.x` minor.

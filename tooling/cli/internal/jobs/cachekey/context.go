@@ -331,8 +331,8 @@ func NewWorkspaceMembership(ws *workspace.Workspace) *WorkspaceMembership {
 			// none, because a producer that publishes the membership has already
 			// resolved the graph.
 			Dependencies: DirectDependencyIDs(ws, project),
-			// The direct edges no source of the project reads (protocols/
-			// workspace ADR 0010). They stay in Dependencies above.
+			// The direct edges no source of the project reads. They stay
+			// in Dependencies above.
 			ModuleGraphDependencies: moduleGraphDependencyIDs(ws, project, moduleGraph[project.ID]),
 			// The provider the contract edge binds a generated client to,
 			// never the client itself, so a supervisor reads it rather than

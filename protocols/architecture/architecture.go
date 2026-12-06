@@ -488,7 +488,7 @@ type EvidenceTransport struct {
 // It is derived repository fact, exactly like ObservedEdge: tooling supplies it,
 // this package compares it, and NEITHER creates a permission. A record cannot
 // authorize a cross-domain dependency — only a reviewed declaration can — which
-// is the same rule that keeps an observed edge from declaring itself (ADR 0001).
+// is the same rule that keeps an observed edge from declaring itself.
 type EvidenceRecord struct {
 	// Kind identifies how the implementation was observed.
 	Kind EvidenceKind `json:"kind"`

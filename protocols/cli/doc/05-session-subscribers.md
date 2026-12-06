@@ -83,5 +83,4 @@ Evidence is written after delivery ends, so it cannot live inside the
 `session.json` the reporter delivers. The telemetry observer is not a
 subscriber: it reports runs that record no session, such as `--dry-run` and the
 outer `--watch` loop. The failed-task record is not
-one either: it is written and forgotten with task finalization (`tooling/cli`
-ADR 0030).
+one either: it is written and forgotten with task finalization.

@@ -113,7 +113,7 @@ func ApplyRatchet(current []Finding, baseline *Baseline, waivers *WaiverFile, op
 }
 
 // Observations are the derived repository facts a detector supplies for one
-// evaluation. They are EVIDENCE in the ADR 0001 sense: tooling observes them,
+// evaluation. They are EVIDENCE, not authority: tooling observes them,
 // this package compares them with the declarations, and neither can authorize
 // anything the declarations do not.
 type Observations struct {

@@ -97,9 +97,7 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the
-[structured logging specification](specs/structured-logging.json) and [record
-precedence ADR](doc/adr/0001-record-precedence-and-failure-isolation.md) and
-[live level ADR](doc/adr/0002-the-log-level-is-live.md). Before
+[structured logging specification](specs/structured-logging.json). Before
 v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor or blanket cross-runtime parity.

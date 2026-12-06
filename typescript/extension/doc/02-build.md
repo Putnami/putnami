@@ -232,7 +232,7 @@ the path the Go extension commits, so a consumer reads what a TypeScript
 application serves from the repository without running a build. The hooks are
 its only authors: the task commits the aggregate without its `digest`, which
 stays in `.gen/schema/http-routes.json` for package and deploy and which a
-reader derives from the routes (protocols/http-routes ADR 0003), so two pull
+reader derives from the routes, so two pull
 requests that change different routes do not conflict on the file. It runs
 after bundled serve, so a generate that fails changes no committed inventory.
 
@@ -246,8 +246,7 @@ the hook runner adds no default, so a hook that omits it fails the run. The
 first-party hooks set it with `completeHttpRoutesEvaluation()` and
 `unavailableHttpRoutesEvaluation(reason)` from
 `@putnami/application/http-routes`. Other hook kinds, such as `configExtract`,
-do not report it. See
-[ADR 0005](./adr/0005-a-hook-certifies-its-route-evaluation-before-facts-are-committed.md).
+do not report it.
 
 | The run | The committed `schema/http-routes.json` |
 |---------|-----------------------------------------|
@@ -494,8 +493,7 @@ runs `@nx/js:node`.
 A library whose `package.json` `build` script runs `tsc` alone keeps that
 `tsc` and gains Putnami's cache: Putnami runs the script's command into the
 `outDir` its `tsconfig` names, where the packages that depend on it resolve
-its `main` and `exports`, instead of transpiling with Bun
-([ADR 0010](adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md)).
+its `main` and `exports`, instead of transpiling with Bun.
 
 The `compiler` parameter chooses, in `options["@putnami/typescript"].compiler`
 of the project's `putnami.json` or with `--compiler`:
@@ -583,8 +581,7 @@ the project to the index, or removing one, moves the key. A project inside a
 repository nested in the workspace's, such as a submodule, and a CLI that
 writes no cut, are checked with Git: the tracked files listed and one
 `git check-ignore` for every output, which also tells a work tree from a
-directory outside every repository
-([ADR 0015](adr/0015-the-tsc-output-check-reads-the-candidate-cut-its-key-holds.md)).
+directory outside every repository.
 
 ### Phase 3: Types
 
@@ -822,7 +819,7 @@ The value reaches `.gen/requirements.json` and the deployment declaration as
 written; `"http2": false` is kept the same way.
 
 The server must accept HTTP/2: the workload runs an `@putnami/application`
-release whose `http()` accepts cleartext HTTP/2 (its ADR 0008), and does not
+release whose `http()` accepts cleartext HTTP/2, and does not
 call `http({ http2: false })`. Otherwise the deploy target sends HTTP/2 with
 prior knowledge to a server that speaks HTTP/1.1 only, and every request fails.
 
@@ -837,7 +834,7 @@ client and bidirectional streams over WebSocket with no Connect fallback, so
 those streams then fail too.
 
 The default stays off until a deployment test shows the WebSocket transport
-survives ([ADR 0013](./adr/0013-a-workload-states-http2-in-its-own-runtime-file.md)).
+survives.
 To run that test:
 
 1. Take a sample workload that serves a unary RPC, a bidirectional Connect

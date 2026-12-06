@@ -32,8 +32,8 @@ A template is deliberately the smallest project that already works, not a
 demonstration of the framework — that is what the samples are for. Each of these
 seven is classified in the workspace support catalog (`putnami.support.json`):
 the Go and TypeScript templates are `stable`, the Python ones `experimental` and
-non-default. The reasoning behind what a default template promises is recorded
-in `tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md`.
+non-default. The checks that hold every template to that promise are the
+requirements of `tooling/scaffold/specs/project-scaffolding.json`.
 
 ```bash
 # TypeScript

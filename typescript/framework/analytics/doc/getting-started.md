@@ -82,8 +82,7 @@ Pre-rendered pages get the tracker too. A `page().static()` route answers with
 HTML rendered at build time, which no request touched, so the middleware
 injects the script tag and this request's page-view id into the response on the
 way out. A fully pre-rendered site therefore collects the same sessions,
-engagement, and declared actions as a server-rendered one — see
-[ADR 0005](adr/0005-pre-rendered-pages-get-the-tracker-at-serve-time.md).
+engagement, and declared actions as a server-rendered one.
 
 ## 5. Track an action from the browser
 

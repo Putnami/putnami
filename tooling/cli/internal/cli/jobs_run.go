@@ -39,7 +39,7 @@ var drainTelemetry = telemetry.DrainContext
 func (a *App) runJobCommands(ctx context.Context, parsed *ParsedArgs, cfg *wsproto.Config, wsRoot string, tc *telemetry.Client, interactive bool, hostedCache *engine.HostedRemoteCache, hostedReporters *engine.HostedReporters, extensions ...*extension.ExtensionDescription) int {
 	// A verb typed alone whose declarer names a supervisor runs that
 	// supervisor, which starts each member as a run of the verb through the
-	// engine (extension protocol ADR 0023).
+	// engine.
 	if supervisor := supervisorOf(parsed, cfg, extensions); supervisor != nil {
 		return a.runVerbSupervisor(ctx, parsed, cfg, wsRoot, supervisor, tc, interactive, extensions,
 			os.Stdin, os.Stdout, os.Stderr)

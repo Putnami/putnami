@@ -291,8 +291,7 @@ the core alone, as before.
 ### A verb's supervisor
 
 A verb may name its `supervisor`: a command of the extension that declares the
-verb, which runs the verb's invocation
-([ADR 0023](adr/0023-a-verb-may-name-its-supervisor.md)). `@putnami/dev`'s
+verb, which runs the verb's invocation. `@putnami/dev`'s
 `serve` verb names `serve-up`, which starts the whole system.
 
 ```json

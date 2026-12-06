@@ -54,7 +54,7 @@ a mismatch, like a native `returns` schema; production runs no check.
 The OpenAPI document and the generated client read the validator's JSON
 Schema through the [Standard JSON Schema](https://standardschema.dev/json-schema)
 interface, where the document is built: at build time, and when the
-`openapi()` plugin builds its document at startup ([ADR 0010](adr/0010-a-standard-schema-validator-publishes-the-json-schema-it-declares.md)):
+`openapi()` plugin builds its document at startup:
 the `input` schema for params, query, headers and body, the `output` schema for
 `returns`. Zod 4 implements it on every schema. A Valibot schema is wrapped
 once:

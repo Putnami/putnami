@@ -161,8 +161,7 @@ which reads both report directories, would count it twice. A filtered run
 skips Failsafe instead, so the filter narrows the run as on Gradle, whose test
 step runs no integration test task. A filter that names an integration test
 runs it in Surefire's test phase, without Failsafe's pre- and
-post-integration-test phases. The choices are in
-[ADR 0003](https://github.com/Putnami/putnami/blob/main/java/extension/doc/adr/0003-a-test-filter-reaches-gradle-through-an-init-script.md).
+post-integration-test phases.
 
 A step override keeps the filter when its last step runs `gradlew`, `gradle`,
 `mvn`, `mvnw` or `mvnd`; a last step that runs any other program gets none.
@@ -278,8 +277,6 @@ installed the same way.
 Offline, a task installs nothing: it runs what an earlier task or
 `putnami install` installed, leaves out a toolchain JDK that is not installed,
 and fails when the JDK, Gradle or Maven it runs is missing.
-[ADR 0004](https://github.com/Putnami/putnami/blob/main/java/extension/doc/adr/0004-a-blank-machine-builds-after-putnami-install.md) records
-these choices.
 
 ### An Android build
 
@@ -325,7 +322,8 @@ installed. A build that applies the Android plugin only through a convention
 plugin of `build-logic` or `buildSrc`, with no `android` block in a project's
 build file, is not seen as Android: it needs `ANDROID_HOME` or `sdk.dir`.
 [ADR 0005](https://github.com/Putnami/putnami/blob/main/java/extension/doc/adr/0005-an-android-build-gets-the-sdk-the-workspace-accepts.md)
-records these choices.
+records why the extension accepts the licenses only when the workspace's owner
+opts in.
 
 ## Prepare a machine
 

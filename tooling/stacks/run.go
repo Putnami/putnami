@@ -66,9 +66,9 @@ func (s Stack) RunFiltered(task string, filter func(ctx *pctx.Context, root Root
 
 func (s Stack) runWith(task string, extra func(ctx *pctx.Context, root RootStep, lastStep []string) []string, filters bool) func(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
 	return func(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[string]any, error) {
-		// The scheduler hands a batch's leader every project of the verb
-		// (ADR 0019). A task whose last step takes extra arguments runs
-		// one component at a time.
+		// The scheduler hands a batch's leader every project of the verb. A
+		// task whose last step takes extra arguments runs one component at a
+		// time.
 		if extra == nil && len(ctx.SelectedProjects) > 0 && s.batches(task) {
 			return s.runBatch(ctx, emit, task)
 		}

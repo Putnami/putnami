@@ -154,7 +154,7 @@ export class Application extends Module {
   private _removeExceptionHandler?: () => void;
   private _logSink?: LogSinkHold;
   private _removeSignalHandlers?: () => void;
-  /** Stops the logger.level watcher start() runs; see ADR 0002 of go.putnami.dev/logger. */
+  /** Stops the logger.level watcher start() runs. */
   private _stopLevelWatch?: () => void;
   private _migrationRegistry = new MigrationRegistry();
   private _scheduler?: Scheduler;
@@ -421,8 +421,8 @@ export class Application extends Module {
   }
 
   /**
-   * Add the telemetry the environment asks for (`OTEL_EXPORTER_OTLP_ENDPOINT`,
-   * see ADR 0007) unless the composition already holds a telemetry plugin,
+   * Add the telemetry the environment asks for (`OTEL_EXPORTER_OTLP_ENDPOINT`)
+   * unless the composition already holds a telemetry plugin,
    * which then owns telemetry, so a request is counted once.
    */
   private useTelemetryFromEnvironment(): void {
@@ -454,7 +454,7 @@ export class Application extends Module {
     }
 
     // A server another plugin created in its own warmup exists only now:
-    // instrument it, whatever the composition order (ADR 0007).
+    // instrument it, whatever the composition order.
     for (const { plugin, owner } of this.collectPlugins()) {
       if (plugin instanceof TelemetryPlugin) plugin.instrument(owner);
     }
@@ -478,8 +478,8 @@ export class Application extends Module {
 
   /**
    * Start the application lifecycle:
-   * 0. Hold the OTLP log sink the environment routes the root logger to
-   *    (ADR 0007); stop() and a failed start release it, a failed start
+   * 0. Hold the OTLP log sink the environment routes the root logger to;
+   *    stop() and a failed start release it, a failed start
    *    before it logs its error
    * 1. Prepare (warmup + collect migration sources + build DI context)
    * 2. Migrate phase: invoke plugin.migrate hooks, then registry.applyAll

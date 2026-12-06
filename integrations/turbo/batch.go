@@ -37,7 +37,7 @@ type runSummary struct {
 }
 
 // ReadBatch reads the run summary a turbo run --summarize over several
-// packages wrote (ADR 0019 of tooling/stacks), and removes it: a task
+// packages wrote, and removes it: a task
 // <package>#<task> of the command whose execution exited 0 passes; one that
 // exited otherwise, or carries an error, fails with turbo's error and the end
 // of its log. A task turbo stopped or never started is not listed, and the

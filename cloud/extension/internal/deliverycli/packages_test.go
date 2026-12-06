@@ -35,12 +35,13 @@ const (
 	packageQuiet = 200 * time.Millisecond
 )
 
-// packageReceiver is a Delivery session receiver of ADR 0135 section 4 on the
-// hosted route /ingest/sessions (or on route): every answer names contract
-// and the ADR 0131 cap when contract is set, the package routes when packages
-// is set, and reads gzip. A frame POST is stored as ADR 0131's receiver does;
-// a POST of <route>/packages is a bundle, 413 when its decoded bytes, its
-// lines included, pass 8 MiB, else parsed (protocolcli.ParseSessionReportingBundle)
+// packageReceiver is a Delivery session receiver of the package routes on
+// the hosted route /ingest/sessions (or on route): every answer names
+// contract and the large-frame cap when contract is set, the package routes
+// when packages is set, and reads gzip. A frame POST is stored as a
+// large-frame receiver does; a POST of <route>/packages is a bundle, 413
+// when its decoded bytes, its lines included, pass 8 MiB, else parsed
+// (protocolcli.ParseSessionReportingBundle)
 // and its packages stored when each one's SHA-256 is its address, 400
 // otherwise; a manifest POST answers 409 with the missing addresses, or 200.
 type packageReceiver struct {
@@ -526,8 +527,8 @@ func requireResult(t *testing.T, result protocolcli.SessionReportingResult, op, 
 // latest decisive answer carries X-Putnami-Session-Packages: 1: every
 // acknowledgement, a refusal included, offers packages. An engine of version
 // 3, a receiver without the header, or an answer a gateway may have given
-// (503) offers nothing. The packages header and the contract header of ADR
-// 0131 are read apart: contract 2 alone gives the cap and no offer, packages
+// (503) offers nothing. The packages header and the session contract header
+// are read apart: contract 2 alone gives the cap and no offer, packages
 // alone the offer and no large frames, and contract 3 neither.
 func TestAcksOfferPackagesOnlyToAPackageEngineAndReceiver(t *testing.T) {
 	spectest.Proves(t, largeFramesFeature, packagesRequirement, "acks-offer-packages-only-to-a-package-engine-and-receiver")
@@ -782,7 +783,7 @@ func bundleOf(t *testing.T, n int) protocolcli.SessionReportingPackage {
 }
 
 // The receiver bounds a bundle's decoded bytes, its lines included, at
-// 8 MiB, as ADR 0135 states: a put whose bundle is exactly 8 MiB is stored,
+// 8 MiB: a put whose bundle is exactly 8 MiB is stored,
 // and one a byte larger is refused chunk_too_large without retry.
 func TestABundlePastEightMiBIsTooLarge(t *testing.T) {
 	spectest.Proves(t, largeFramesFeature, packagesRequirement, "puts-go-concurrently-and-answer-by-address")

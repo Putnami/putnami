@@ -1979,6 +1979,7 @@ func TestComputeContentHash_FileOrderIndependent(t *testing.T) {
 // and `--compile-target all` the distribution matrix. An image carries one
 // executable, and a local production build starts one.
 func TestResolveCompileTargets(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-local-compile-targets-the-host", "an-unbound-compile-targets-the-host")
 	tests := []struct {
 		name string
 		req  CompileTargetRequest

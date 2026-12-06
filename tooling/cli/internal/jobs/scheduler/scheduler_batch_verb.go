@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// A delegated verb runs as one tool command (ADR 0019 of tooling/stacks).
+// A delegated verb runs as one tool command.
 //
 // A batchable task whose cache is off is a delegated tool's task: the tool
 // keeps its own cache, and one call of the tool over every project of the verb

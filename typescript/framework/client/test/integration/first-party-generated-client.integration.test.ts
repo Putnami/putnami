@@ -437,7 +437,7 @@ describe('first-party provider to generated consumer', () => {
       check: 'an-integer-without-a-declared-width-is-refused',
     },
     async () => {
-      // ADR 0004: an integer's width is declared, never inferred. The TypeScript
+      // An integer's width is declared, never inferred. The TypeScript
       // provider now declares one — `Int` projects `format: "int64"` — so a
       // first-party TypeScript provider that exposes an integer field generates,
       // and its 64-bit field arrives as `bigint`. The refusal is still what

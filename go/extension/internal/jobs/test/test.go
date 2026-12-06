@@ -75,7 +75,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	}
 
 	// A solo run already instruments only this project's packages, so both
-	// scopes measure the same thing here (ADR 0008). The value is still
+	// scopes measure the same thing here. The value is still
 	// validated: a typo must fail the same way whichever path dispatches it.
 	if _, err := resolveCoverageScope(ctx.Params); err != nil {
 		emit.Diagnostic("error", err.Error(), "", 0)

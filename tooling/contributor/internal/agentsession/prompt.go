@@ -18,7 +18,7 @@ const promptLockWait = 5 * time.Second
 var deliveredMessagePattern = regexp.MustCompile(`\(message id ([A-Za-z0-9_-]{1,64})\)`)
 
 // hookUserPromptSubmit records the person's request, so the next sync carries
-// it as lastPrompt (collaboration ADR 0013). Claude Code runs it in the
+// it as lastPrompt. Claude Code runs it in the
 // background, before the turn starts. It replaces the request recorded
 // before, and runs no git and no sync. The request recorded already changes
 // nothing, so a second hook source that sends it again never sends it twice.

@@ -91,8 +91,7 @@ mechanical shape to verify.
 ## Contract and compatibility
 
 See the [bounded request contexts
-specification](../specs/bounded-request-contexts.json), [detached context
-ADR](adr/0001-detached-work-must-be-rebounded.md), and [support
+specification](../specs/bounded-request-contexts.json) and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

@@ -29,7 +29,7 @@ export interface SweptClient {
  * that is seen at once. Under the bench's saturating load a request is in
  * flight for about 1.7 ms, the wait for a pooled connection included, and 58
  * of 251 359 point reads held their statement until their second tick: 5 ms
- * keeps them off the listener. See `@putnami/database`'s ADR 0008.
+ * keeps them off the listener.
  */
 export const CLIENT_SWEEP_INTERVAL_MS = 5;
 

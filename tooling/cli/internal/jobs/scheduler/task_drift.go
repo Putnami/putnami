@@ -1,4 +1,4 @@
-// Declared-output drift: protocol/extension ADR 0004.
+// Declared-output drift.
 //
 // A declared output carrying `drift` is bytes the repository COMMITS — a
 // generated client, a schema sidecar — and the question it asks is whether the

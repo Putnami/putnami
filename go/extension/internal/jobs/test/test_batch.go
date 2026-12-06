@@ -54,7 +54,7 @@ type batchOptions struct {
 	members int
 }
 
-// Coverage scopes of a batched run (ADR 0008). The scope decides which
+// Coverage scopes of a batched run. The scope decides which
 // packages one project's profile instruments, and so whose tests it counts.
 const (
 	// coverageScopeBatch keeps one `go test` invocation for the whole group
@@ -149,7 +149,7 @@ var runGoCommand = func(binary string, args []string, dir string, env []string) 
 }
 
 // runBatch executes one go test process per compatible governing Go workspace,
-// or one per member when coverage-scope project measures coverage (ADR 0008),
+// or one per member when coverage-scope project measures coverage,
 // and returns ordinary per-project results for the scheduler to split. A
 // one-project group still uses this protocol: mixed cache hit/miss batches can
 // leave only one project to execute after the scheduler restores the hits.
@@ -507,7 +507,7 @@ type batchInvocation struct {
 // invocation. Project scope with coverage runs one invocation per member whose
 // -coverpkg names only that member's packages: its profile counts its own
 // tests, and the instrumentation that shapes the compiled objects depends on
-// the member alone, never on its batch mates (ADR 0008).
+// the member alone, never on its batch mates.
 func planBatchInvocations(options batchOptions, group *batchGroup, tempDir string) ([]batchInvocation, error) {
 	patterns := make([]string, 0, len(group.projects))
 	for _, project := range group.projects {

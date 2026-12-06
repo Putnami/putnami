@@ -83,8 +83,7 @@ A workload that relied on the previous behavior — `Configure` writing the file
 into the process working directory at every application start — regenerates the
 artifact with `putnami build`, or calls `WriteTo("")` after `Configure`. This is
 a documented pre-1.0 breaking change under the
-[release policy](../../../RELEASE.md); the reasoning is in
-[ADR 0001](doc/adr/0001-contract-artifacts-are-build-outputs.md).
+[release policy](../../../RELEASE.md).
 
 ## Support and contract
 
@@ -98,8 +97,9 @@ every pre-1.0 minor.
 This package does not own a feature of its own: it renders one half of the
 [`go/api-contracts`](../api/putnami.features.json) outcome, whose
 [specification](../api/specs/api-contracts.json) lives with
-[`go.putnami.dev/api`](../api). Its own durable decision is [a contract artifact
-is a build output](doc/adr/0001-contract-artifacts-are-build-outputs.md).
+[`go.putnami.dev/api`](../api). Its own durable decision is [the descriptor
+states the wire shape the JSON schema
+states](doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md).
 
 Regression evidence covers [RPC naming, message derivation, type mapping, and
 name disambiguation](proto_test.go), [discovery through the api

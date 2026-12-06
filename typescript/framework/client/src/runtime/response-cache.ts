@@ -348,13 +348,12 @@ function resolvePolicy(declared: ClientCachePolicy): ResolvedCachePolicy {
 export type ResponseFieldValue = string | number | bigint | boolean;
 
 /**
- * Render one invalidation value canonically (ADR 0007 of
- * protocols/clientcontract): a string as JSON.stringify quotes it, a boolean as
- * `true` or `false`, an integer — a safe integer number, a bigint, or a raw
- * JSON integer lexeme — as its decimal digits with no sign on zero. Every
- * other value, null and fractions included, has no tag. The Go runtime renders
- * the same bytes; protocols/clientcontract/fixtures/cache/invalidation.json
- * pins both.
+ * Render one invalidation value canonically: a string as JSON.stringify quotes
+ * it, a boolean as `true` or `false`, an integer — a safe integer number, a
+ * bigint, or a raw JSON integer lexeme — as its decimal digits with no sign on
+ * zero. Every other value, null and fractions included, has no tag. The Go
+ * runtime renders the same bytes;
+ * protocols/clientcontract/fixtures/cache/invalidation.json pins both.
  */
 export function cacheFieldValue(value: unknown): string | undefined {
   switch (typeof value) {
@@ -611,9 +610,8 @@ function waitForFlight(promise: Promise<ClientResponse>, caller: CacheCaller): P
 }
 
 /**
- * Render the canonical key of one call (ADR 0007 of protocols/clientcontract),
- * or undefined when its body cannot be rendered — the call then bypasses the
- * cache rather than guess.
+ * Render the canonical key of one call, or undefined when its body cannot be
+ * rendered — the call then bypasses the cache rather than guess.
  */
 export function responseCacheKey(operationId: string, request: ClientRequest): string | undefined {
   const body = canonicalRequestBody(request);

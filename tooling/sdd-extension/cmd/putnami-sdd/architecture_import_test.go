@@ -14,7 +14,7 @@ import (
 )
 
 // `architecture import` end to end, on the Structurizr "Big Bank plc" example
-// adapted to a fixture repository (ADR 0005).
+// adapted to a fixture repository.
 //
 // The code graph of the fixture:
 //

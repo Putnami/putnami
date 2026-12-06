@@ -123,7 +123,7 @@ var DetailBase64 = base64.StdEncoding.WithPadding(base64.NoPadding)
 // which is the protocol's own mechanism for exactly that.
 //
 // The message and its field numbers are the ones the TypeScript provider
-// publishes (ADR 0003 of @putnami/application), so one Putnami consumer reads one
+// publishes (ADR 0004 of @putnami/application), so one Putnami consumer reads one
 // encoding whichever provider answered:
 //
 //	message FrameworkError {

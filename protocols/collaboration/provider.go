@@ -124,8 +124,8 @@ func ReadProviderOffer(providers map[string]extension.ProviderDeclaration) (Prov
 // includedOperations returns the offer of the version spec includes: the
 // operations of that version a provider of spec declares, each resolved to
 // the included version's specification. A version repeats the operations
-// and documents of the version it includes, so its provider serves both
-// (ADR 0010). It reports false when spec includes no version, or when the
+// and documents of the version it includes, so its provider serves both.
+// It reports false when spec includes no version, or when the
 // provider leaves out a required operation of the included version.
 func includedOperations(spec ContractSpec, operations map[string]ProvidedOperation) (map[string]ProvidedOperation, bool) {
 	if spec.Includes == 0 {

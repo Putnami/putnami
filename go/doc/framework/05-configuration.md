@@ -197,7 +197,7 @@ var appDef = config.Config[AppConfig]("app")
 ## Support and compatibility
 
 `go.putnami.dev/config` is a public, documented, maintained package classified
-`stable`. Its typed-configuration specification and accepted precedence ADR
-live next to the package source. Before v1.0.0, minor `0.x` releases may still
+`stable`. Its typed-configuration specification lives next to the package
+source. Before v1.0.0, minor `0.x` releases may still
 contain documented breaking changes; strict compatibility across every pre-1.0
 minor is not promised.

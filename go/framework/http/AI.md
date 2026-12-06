@@ -319,9 +319,7 @@ See `go.putnami.dev/api` (and its `AI.md`) for the full builder reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [HTTP
-services specification](specs/http-services.json), the [request-scope
-ADR](doc/adr/0001-request-scope-follows-the-response.md), the [bounded-resource
-ADR](doc/adr/0002-framework-owned-bounds.md), and the [route-plugin
-ADR](doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md). Before v1.0, follow the workspace
+services specification](specs/http-services.json) and the [secure-by-default
+ADR](doc/adr/0006-a-server-is-secure-by-default.md). Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md); do not infer strict
 compatibility between every `0.x` minor.

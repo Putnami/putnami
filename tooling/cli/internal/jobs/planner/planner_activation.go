@@ -110,8 +110,8 @@ func pipelineExpansionOptions(
 // gate (the common case) is always active.
 //
 // The answer of a gate that reads the tree is decided once per plan for a
-// project, and kept between runs with the witnesses of what it read (CLI ADR
-// 0132): while every recorded stat holds, the next run answers it with a stat
+// project, and kept between runs with the witnesses of what it read: while
+// every recorded stat holds, the next run answers it with a stat
 // per path instead of a walk and a read per file.
 func stepIsActive(act *extension.StepActivation, scope activationScope) bool {
 	if act == nil {

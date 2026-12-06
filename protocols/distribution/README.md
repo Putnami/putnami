@@ -94,7 +94,7 @@ run in the loop:
   in the `put` ecosystem and written by the package step `deployment`. A publisher that
   cannot classify an artifact records no kind; the protocol never invents one.
   A new token is appended, readers learn it before any publisher emits it, and
-  the addition is one-way (ADR 0005, rule 7).
+  the addition is one-way (ADR 0005).
 
 Both are optional, so a set accepted before they existed keeps validating and
 keeps deriving the same `rs_` reference: `omitempty` omits them, and an
@@ -108,12 +108,12 @@ states more about the same artifacts, and its reference must say so. An
 opted-in publisher records both on every member of the set it releases,
 carried-over members included: attribution is the plan's statement about a
 member, while the rest of an unchanged member's record is inherited from the
-head verbatim (ADR 0005, rule 3).
+head verbatim (ADR 0005).
 
 A publisher emits them only when the repository opts in with
 `distribution.memberAttribution: true` in `putnami.ci.json`: every consumer
 decodes strictly, so the extensions the workspace pins and its release-set
-provider must know the fields before they appear (ADR 0005, rule 7).
+provider must know the fields before they appear (ADR 0005).
 
 ### Source tree: the content a member was built from
 
@@ -161,8 +161,7 @@ omitted when empty so an older set keeps its `rs_` reference, part of the
 canonical bytes after `sourceTree` when present, and inherited verbatim by an
 unchanged or reused member. The CLI records it on a republished image member
 only when the repository opts in with `distribution.memberFrameworks: true` in
-`putnami.ci.json`, for the same reason as attribution
-([ADR 0008](doc/adr/0008-a-member-records-the-framework-versions-its-artifact-was-built-with.md)).
+`putnami.ci.json`, for the same reason as attribution.
 
 ### Identity
 
@@ -248,8 +247,7 @@ never resolves to nothing. Every present head carries its full snapshot, and its
 names, the requested id, the requested namespace.
 
 A publication resolves in one call every channel it advances AND the one channel
-it only reads: the head a first publish into an empty channel measures against
-(D14 as amended by [ADR 0006](doc/adr/0006-a-publication-measures-against-a-channel-it-does-not-advance.md)).
+it only reads: the head a first publish into an empty channel measures against.
 That baseline channel is a requested name here and nowhere else — it is never a
 `release` channel, so nothing advances it — and the bound of 16 names covers the
 whole list, advanced and read together.

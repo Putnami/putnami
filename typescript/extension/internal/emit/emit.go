@@ -6,8 +6,7 @@
 // TypeScript module on the JavaScript Bun's transpiler emits for it, under the
 // compiler options of the tsconfig that governs it, and every other file on its
 // bytes. A test-run that folds the manifest's digest instead of its
-// dependencies' cache keys reruns when what it executes moves, and only then
-// (ADR 0016).
+// dependencies' cache keys reruns when what it executes moves, and only then.
 //
 // Every narrowing falls back to bytes. A module that does not transpile, or
 // whose tsconfig chain cannot be read, keys on its bytes; a closure in which a
@@ -211,7 +210,7 @@ func Build(opts Options) (Manifest, error) {
 			if manifest.Mode == ModeEmit {
 				// Bun reads the bunfig.toml of the directory it starts in, the
 				// project's, and no other: a dependency's preload never runs in
-				// this project's tests (ADR 0016, decision 2). A plugin it would
+				// this project's tests. A plugin it would
 				// register from a TypeScript module is still found below, in any
 				// closure member.
 				if own && path.Base(rel) == "bunfig.toml" && preloadPattern.Match(data) {
@@ -287,7 +286,7 @@ func Build(opts Options) (Manifest, error) {
 	// that imports it, through its whole extends chain. Only a held module
 	// runs, so only a held module's config can name a file this way: when the
 	// config Bun reads for one declares either, or cannot be read within the
-	// key, every file of the closure is held (ADR 0016, decision 5).
+	// key, every file of the closure is held.
 	//
 	// A BUN_OPTIONS argument other than a kept flag can name a file or change
 	// how Bun resolves one: a preload, a --tsconfig-override whose paths the

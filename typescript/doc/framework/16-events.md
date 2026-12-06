@@ -488,8 +488,7 @@ See the [`@putnami/events` package documentation](https://github.com/putnami/put
 ## Support and compatibility
 
 `@putnami/events` is a public, documented, maintained package classified
-`stable`. Its event-messaging specification and its accepted at-least-once
-delivery decision record live next to the package source.
+`stable`. Its event-messaging specification lives next to the package source.
 
 The promise is that delivery is at-least-once and every loss is accounted for:
 handlers must be idempotent, a failed delivery retries with bounded exponential

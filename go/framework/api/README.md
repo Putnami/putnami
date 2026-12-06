@@ -149,7 +149,6 @@ stream keeps the raw transport. The other routes of the API stay first-party.
 `External` stands alone. `Configure` fails, before any route is bound, when the
 authority is blank, when `External` is combined with any other field of
 `ClientOperationOptions`, or when the API has no `api.WithClientService(...)`.
-ADR 0011 of `protocols/clientcontract` records the decision.
 
 ### The generated Go surface
 
@@ -173,8 +172,7 @@ func (c *ItemsClient) GetItems(ctx context.Context, in GetItemsInput) (*Item, er
   status that carries a body declares the same schema, one `Body` field serves
   them all and is nil on a status that declares none — `200`/`201` "existing or
   created", `200`/`204` "a body or nothing". When the schemas differ, each status
-  gets its own `Body<status>` field, non-nil only on that status. See [ADR
-  0008](doc/adr/0008-an-operation-with-several-success-statuses-returns-the-status.md).
+  gets its own `Body<status>` field, non-nil only on that status.
 
 ```go
 res, err := c.DeployWorkspace(ctx, in) // declares 200 Deployment, 202 Job
@@ -240,8 +238,7 @@ is re-read after that chain, so a slow credential check never admits a caller
 that cancelled or whose deadline elapsed.
 
 `resilience.stream` supplies the handshake, idle, heartbeat, frame and queue
-bounds; a heartbeat that is not declared is not sent. `ADR 0004` records the
-decision.
+bounds; a heartbeat that is not declared is not sent.
 
 ### Producer attribution
 
@@ -288,9 +285,9 @@ This package owns two user-facing features:
   is built on.
 
 Durable decisions: [one declaration, many consumers](doc/adr/0001-one-declaration-many-consumers.md),
-[per-operation producer lineage](doc/adr/0002-generated-clients-carry-producer-lineage.md),
-and [the generated Go symbol versus the operation
-identity](doc/adr/0003-the-generated-go-symbol-is-idiomatic-the-operation-id-is-the-identity.md).
+[a raw octet payload is declared and bounded](doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md),
+and [streamed octets carry their own media
+type](doc/adr/0011-streamed-octets-carry-their-own-media-type.md).
 
 Regression evidence covers the [endpoint builder and validation
 pipeline](endpoint_test.go), [transport dispatch, prefixes, and document-only

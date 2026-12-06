@@ -190,8 +190,7 @@ func assertNoFile(t *testing.T, leg, path string) {
 // An emptied file the Git index tracks is never removed, as a tracked file in
 // an emptied directory is not. The scheduler reads the
 // index for an emptied file only while a file is at its path: an absent file
-// has nothing to remove, so a run whose skip writes none starts no git (ADR
-// 0107).
+// has nothing to remove, so a run whose skip writes none starts no git.
 func TestEmptiedFileOutputKeepsATrackedFileAndReadsNoIndexWhenAbsent(t *testing.T) {
 	spectest.Proves(t, emptyingFeature, "emptied-output-keeps-tracked-files", "an-emptied-output-that-holds-a-tracked-file-is-never-emptied")
 	isolateTreeKeyedGit(t)

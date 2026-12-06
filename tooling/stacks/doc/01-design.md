@@ -57,8 +57,7 @@ A project names its stack's extension like any other:
 `"extensions": ["/rust/extension"]`, or the probe assigns it. A stack whose
 extension later needs more than a profile (a framework, a `serve`, a
 `publish`) grows inside its own extension; no project changes. `@putnami/rust`
-adds `run`, `serve`, `package` and `publish` this way
-([ADR 0011](adr/0011-rust-runs-on-the-core-helpers-and-owns-its-packaging.md)).
+adds `run`, `serve`, `package` and `publish` this way.
 
 ### Projects come from the workspace probe
 
@@ -152,18 +151,18 @@ The Rust reference profile:
 | `markers` | The files that make a directory a candidate. |
 | `toolchain.command`, `toolchain.pattern` | How to read the version on the machine: the command's output, standard output first, matched by the pattern's `version` group. |
 | `toolchain.fallback` | A command that lists the installed versions, run when `toolchain.command` fails: when none of them satisfies the expected version, the check is a mismatch that names them, so a provided toolchain may take its place. |
-| `toolchain.stated` | Says the tool runs only the version its files state, or the one the variable `stated.env` names when set, and refuses any other, as the Pants launcher does. When that version is exact, the check of the toolchain on `PATH` takes it, looks the command up and starts nothing; otherwise it runs the command. A provisioned toolchain and `toolchain.also` still run theirs ([ADR 0021](adr/0021-a-tool-that-runs-only-its-stated-version-is-not-probed.md)). |
+| `toolchain.stated` | Says the tool runs only the version its files state, or the one the variable `stated.env` names when set, and refuses any other, as the Pants launcher does. When that version is exact, the check of the toolchain on `PATH` takes it, looks the command up and starts nothing; otherwise it runs the command. A provisioned toolchain and `toolchain.also` still run theirs. |
 | `toolchain.provisioned` | The environment variable that holds the toolchain the workspace lock pins, for a stack extension that pins one. |
-| `toolchain.path` | Directories, relative to the stack root, put first on `PATH`, in order, for the toolchain check and every step, offline too: the tools the repository installs for itself, such as `node_modules/.bin`. A directory that does not exist is left out; a pinned toolchain still comes before them ([ADR 0018](adr/0018-a-profile-puts-the-repository-tools-first-on-path.md)). |
+| `toolchain.path` | Directories, relative to the stack root, put first on `PATH`, in order, for the toolchain check and every step, offline too: the tools the repository installs for itself, such as `node_modules/.bin`. A directory that does not exist is left out; a pinned toolchain still comes before them. |
 | `tasks.<task>.withoutCoverage` | How the task runs on a toolchain with no coverage support: a `probe` that exits non-zero there, and the `steps` that replace the task's. Its coverage reports are not read, and the task warns with `stacks.coverage_unavailable`. |
 | `toolchain.files` | The files that state the expected version or range, read in the project directory, then at the stack root. `key` reads one string value of a TOML table, a JSON object or, in a `.yaml` or `.yml` file, a YAML block or flow mapping; `pattern`, a regular expression matched against the file's content, reads its `version` group, such as `^(?:ruby-)?(?<version>\S+)` for `ruby-3.3.6`; without either, the file's first non-empty line. |
-| `toolchain.ranges` | How a range a file states reads: Composer's syntax, or `pub-sdk` and `pub-flutter`, as pub reads a Dart or Flutter SDK constraint ([ADR 0013](adr/0013-task-targets-exclusions-and-pub-ranges.md)). `toolchain.version` reads plain. |
+| `toolchain.ranges` | How a range a file states reads: Composer's syntax, or `pub-sdk` and `pub-flutter`, as pub reads a Dart or Flutter SDK constraint. `toolchain.version` reads plain. |
 | `toolchain.also` | Further checks with the same members but `also` and `path`, such as the Dart SDK a Flutter SDK bundles or the Bundler beside Ruby, run with the selected toolchain. An entry without `check` takes the first check's. |
 | `inputs.<set>` | Named sets of file patterns. A plain pattern is relative to the project directory; `{root}/` makes it relative to the stack root, the directory of the build that holds the component (the Cargo workspace, the Gradle settings); a pattern that starts with `!` leaves its files out of the task's inputs, such as a file the build tool writes under a directory the task reads or `!vendor/**` beside `**/*.rb`, never `putnami.json` or a toolchain file. A stack-root exclusion, such as `!{root}/**/obj/**`, reaches the manifest's workspace input with the other stack-root patterns. |
 | `tasks.<task>.steps` | The commands the task runs in order, each an argument vector run in the directory `dir` names, with no shell. `{root}` is the stack root, `{component}` the build's name for the component (`Component.Ref`, or its name), `{manifest}` the absolute path of the manifest the detector read it from, `{output}` the task's output directory under the project, `{target}` one of the task's targets. |
 | `tasks.<task>.inputs` | The input sets the task reads. `lint` reads fewer than `test`: a lockfile change does not rerun it. |
 | `tasks.<task>.reportSteps` | Steps that run after the task's steps whatever their outcome, such as a converter that writes the JUnit report a failing test runner leaves to it, so the failed cases name the failure. They name no `{target}`, and may name `{runtime}`. |
-| `tasks.<task>.batch` | How a delegated task runs over the projects of one verb as one command ([ADR 0019](adr/0019-a-delegated-verb-runs-as-one-tool-command.md)): `steps` run at the stack root, an argument that names `{component}` repeated once per component and `{components}` the components joined with commas, and `{batch}` a directory the core creates empty for the command; `reportSteps` run once per component after it, with that component's `{component}` and `{output}`. A task with report steps batches only when its batch states its own. |
+| `tasks.<task>.batch` | How a delegated task runs over the projects of one verb as one command: `steps` run at the stack root, an argument that names `{component}` repeated once per component and `{components}` the components joined with commas, and `{batch}` a directory the core creates empty for the command; `reportSteps` run once per component after it, with that component's `{component}` and `{output}`. A task with report steps batches only when its batch states its own. |
 | `tasks.<task>.reports` | The JUnit (`junit`) and TRX (`trx`) test reports and the coverage reports the task reads back, with the coverage format. The core copies each into `{output}` as soon as the task ends. `when`, `optional` and `warnWhenMissing` say when a report is expected. |
 | `tasks.<task>.targets` | What a step that names `{target}` runs on, listed in the project directory when the task runs: a `name`, or one target per file an `each` pattern matches, named by its base name without extension; `when` lists paths that must all exist, `hosts` the systems (`linux`, `darwin`, `windows`) that build it. A step that names `{target}` runs once per target, and not at all when there is none; it needs the task to declare targets, and each target's paths are in the task's inputs. |
 | `tasks.<task>.artifacts` | The files the task copies into `{output}/artifacts` after its steps, so a cache hit restores them: patterns under the project or the stack root that may name `{component}`. The file a pattern with no wildcard names is removed before the steps, unless its path leads outside the project or the stack root or the inputs of one of the component's tasks select it, so only what the steps write is copied. A pattern with a wildcard is only copied, and copies whatever it matches, a file an earlier build left included. A component name that is no single path segment keeps no artifact. A pattern that matches nothing copies nothing. |
@@ -182,8 +181,7 @@ task names at least one input set.
 A Ruby component tests with RSpec, with Minitest, or not at all: the Ruby
 detector names its variant, `rspec`, `minitest` or `untested`, as Java's
 names a build. In a variant or an override, `null` removes a member, such as
-a task, which then passes with nothing to run
-([ADR 0009](adr/0009-a-profile-adapts-to-each-component.md)).
+a task, which then passes with nothing to run.
 
 A task with `dir` set to `root` runs its steps at the stack root: a packwerk
 pack's specs load the application's `.rspec` and `spec_helper`, and run from
@@ -207,13 +205,11 @@ are task inputs, so a target that appears or disappears changes the key. A
 task whose targets name `hosts` declares the `hostPlatform` runtime input, so
 the host system reaches its key; the conformance kit holds it, and an
 override cannot add `hosts` to another task.
-([ADR 0013](adr/0013-task-targets-exclusions-and-pub-ranges.md)).
 
 ### What a stack shapes beyond its profile
 
 A stack whose components differ in kind, or whose toolchain has its own
-version rule, says so in its extension's Go code
-([ADR 0010](adr/0010-a-stack-shapes-its-components-tasks-and-versions.md)):
+version rule, says so in its extension's Go code:
 
 - the detector names the tasks each component runs (`Component.Tasks`): a
   task outside the list passes with no step and no toolchain check. A .NET
@@ -248,7 +244,7 @@ lock costs little.
 A stack whose components run on different builds, such as Java on Gradle,
 Android and Maven, declares `variants` in its profile: named parts of the
 profile, with its shape and every member optional, merged into it like an
-override ([ADR 0005](adr/0005-profile-variants-for-a-stack-with-several-builds.md)).
+override.
 The detector names each component's variant; the probe records it in the
 metadata, and the job and the selectors resolve the profile, then the
 variant, then the project's override. With variants, the profile may declare
@@ -265,12 +261,11 @@ expects no report, so a module without tests passes. A coverage report marked
 `optional` is read when it exists and fails nothing when it does not, and the
 summary carries no coverage. One that only the project's own setup produces,
 such as Coverlet's or SimpleCov's, also declares `warnWhenMissing`, and its
-absence warns with `stacks.coverage_unavailable`
-([ADR 0015](adr/0015-the-stack-extensions-share-one-command-surface.md)).
+absence warns with `stacks.coverage_unavailable`.
 
 ### Nested markers, excluded directories and runtime commands
 
-[ADR 0007](adr/0007-nested-markers-excludes-and-runtime-commands.md) adds
+The profile has
 three members a stack needs when its components have no fixed layout or its
 tools write to standard output:
 
@@ -296,8 +291,7 @@ workspace job, such as an install, a package's compile or `dotnet publish`.
 Neither reaches the cache key, and neither reaches a selected toolchain, whose
 environment starts the application a serve or run job built, nor a locked
 step, which may hand its environment to the application it starts, as Java's
-run does
-([ADR 0020](adr/0020-a-stack-tool-takes-the-cpu-budget-unless-the-project-sets-its-width.md)).
+run does.
 
 A component's own configuration wins over the budget: when a file named in
 `cpuConfig` holds its setting, such as `concurrency:` in `dart_test.yaml`, the
@@ -389,8 +383,7 @@ A selector answers files under the project only, never under a `.git` or
 `.gen` directory, at any depth and whatever its patterns name: a delegated
 task feeds no Putnami cache and `.gen` is never an impact seed, so a file
 there is state the run writes, and the build stamp a finished task writes in
-`.gen/version.json` would otherwise move the selector's basis
-([ADR 0008](adr/0008-a-delegated-stack-keeps-its-tool-cache.md)). A language
+`.gen/version.json` would otherwise move the selector's basis. A language
 stack keeps `.gen`, since a generated client there is an input. The
 stack-root files (`{root}/…`, and the toolchain files at the root) reach the
 key through a second, static input of each task, `from: "workspace"`, which
@@ -402,8 +395,7 @@ one.
 
 A component whose stack root is neither the workspace root nor its own
 directory, such as a crate of a Cargo workspace under `services/billing`,
-reads the root's files through an edge
-([ADR 0012](adr/0012-a-nested-stack-root-is-an-input-only-project.md)). The
+reads the root's files through an edge. The
 detector answers that root as a component with no name when it holds none, a
 virtual Cargo workspace: an **input-only project**, whose tasks run no step
 and whose selector answers the stack-root files of each task in its own
@@ -459,8 +451,7 @@ The key carries the **expected** version: the value the toolchain file
 states, or `toolchain.version` when a project sets one. Before its first step,
 the task reads the version on the machine with `toolchain.command`, or, for a
 profile that declares `toolchain.stated`, takes the exact version its variable
-or its files state and only looks the command up
-([ADR 0021](adr/0021-a-tool-that-runs-only-its-stated-version-is-not-probed.md)):
+or its files state and only looks the command up:
 
 - the versions match, or nothing states an expected version: the task runs.
   An expected version with fewer components names the stable releases it
@@ -475,8 +466,7 @@ or its files state and only looks the command up
   own `putnami.json` outranks it;
 - the command is missing: the task fails with `stacks.toolchain_missing`.
 
-An extension may pin its toolchain, as `@putnami/php` and `@putnami/ruby` do
-([ADR 0003](adr/0003-a-stack-extension-may-provide-its-toolchain.md)). The
+An extension may pin its toolchain, as `@putnami/php` and `@putnami/ruby` do. The
 profile's `toolchain.provisioned` names the environment variable that holds
 the pinned toolchain. When the toolchain on `PATH` is missing, or fails the
 check, the task puts the pinned one first on `PATH` and checks it. A toolchain
@@ -485,8 +475,7 @@ that runs at the stack root with the same toolchain and under the same lock,
 such as an install step.
 
 An extension may instead install its toolchain when a task needs it, as
-`@putnami/rust` and `@putnami/swift` do
-([ADR 0004](adr/0004-a-stack-extension-may-install-its-toolchain-at-task-time.md)).
+`@putnami/rust` and `@putnami/swift` do.
 `Stack.Provide` runs when the toolchain on `PATH` is missing or fails the check,
 for a resolved profile that names `toolchain.provisioned`: a variant that names
 none, such as Swift's Xcode project, keeps its check only, and a workspace job
@@ -507,16 +496,14 @@ runs, with its placeholders expanded and the toolchain selected, offline too:
 it may name another program, such as the release of a build tool the build
 states, and add arguments; its error fails the task with
 `stacks.toolchain_missing`, and `RunWith` and `RunFiltered` read the adapted
-last step
-([ADR 0014](adr/0014-a-stack-adapts-each-step-of-a-task.md)). `Stack.Env`
+last step. `Stack.Env`
 answers `NAME=VALUE` entries for the steps of a task and of the extension's
 jobs that select the component's toolchain, offline too, such as the home of
 an SDK the build reads from the environment. It reads an `EnvRequest`: the
 task, the workspace root, the component's metadata, the task's environment,
 the extension's block of the workspace's options and whether the run is
 offline. Its error, or an entry that names no variable, fails the task with
-`stacks.toolchain_missing`
-([ADR 0016](adr/0016-a-stack-sets-the-environment-of-a-task.md)). `Stack.Selected`,
+`stacks.toolchain_missing`. `Stack.Selected`,
 `RunForeground`, `AnnounceReady` and `FreePort` serve a stack's `run` and
 `serve` commands. `ImageName`, `ImageMember` and `ImagePort` serve a stack
 that packages an image: the image is the project's name as one lowercase path segment, the
@@ -530,8 +517,7 @@ only the stacks that package an image import it.
 `Choose` serve a stack that installs its toolchain, and
 `ServeToolchainResolve` one that pins it in the workspace lock. The test kit
 `stackstest` gives every stack extension `CheckManifest`, `CheckSurface`, which
-holds a language stack's manifest to the command surface the stacks share
-([ADR 0015](adr/0015-the-stack-extensions-share-one-command-surface.md)), with
+holds a language stack's manifest to the command surface the stacks share, with
 a named exemption for each stated reason, and `WriteFile`, and
 its `imagetest` package `Registry`, an in-memory registry that serves a
 two-platform base image. A test binary that calls `Registry` first calls
@@ -539,16 +525,14 @@ two-platform base image. A test binary that calls `Registry` first calls
 fails the test otherwise.
 
 A file may state a range instead, in Composer's constraint syntax: the PHP
-profile reads `require.php` of `composer.json`, such as `>=8.4` or `^8.2`
-([ADR 0002](adr/0002-a-stated-version-range-is-checked.md)). The task runs
+profile reads `require.php` of `composer.json`, such as `>=8.4` or `^8.2`. The task runs
 when the machine's numeric release is in the range and fails with
 `stacks.toolchain_mismatch` otherwise, unless `toolchain.check` is `warn`. The
 key carries the range, so two machines in it share entries; a profile lists
 an exact file first, such as `.php-version`, so an exact statement wins. A
 Dart or Flutter SDK constraint in `pubspec.yaml` reads as pub reads it, under
 `toolchain.ranges`, and `toolchain.also` adds a further check, such as the
-Dart SDK a Flutter SDK bundles
-([ADR 0013](adr/0013-task-targets-exclusions-and-pub-ranges.md)).
+Dart SDK a Flutter SDK bundles.
 
 So a stored result was produced by the versions, or versions of the ranges,
 its key names, unless a project chose `warn`. A project that states no
@@ -605,8 +589,7 @@ restores them and reads the same totals.
 
 A build system with its own hermetic cache, Pants or Bazel, is delegated to:
 its profile sets `"delegated": true`, and Putnami runs the tool on each
-affected component instead of importing its targets
-([ADR 0008](adr/0008-a-delegated-stack-keeps-its-tool-cache.md)).
+affected component instead of importing its targets.
 
 - Every task of the extension's manifest sets `cache.enabled` to `false`, and
   the conformance kit holds the manifest to it: Putnami stores no entry and
@@ -654,8 +637,7 @@ tool, so no Putnami cache sits over the tool's.
   connections, so `putnami qualify` and compose can wait on it. Rust, Java,
   Swift, .NET, Ruby and PHP package an application's image and publish it
   through the shared Docker publisher, and Rust also packages release
-  archives and publishes its crates
-  ([ADR 0011](adr/0011-rust-runs-on-the-core-helpers-and-owns-its-packaging.md)).
+  archives and publishes its crates.
   Dart packages nothing, and a library of the other stacks reaches its
   registry through its own tool, such as Packagist or Maven Central.
 - **Go, TypeScript and Python.** They keep their full extensions and do not

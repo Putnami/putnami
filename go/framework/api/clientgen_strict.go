@@ -1042,9 +1042,10 @@ func (generator *strictClientGen) declareTypedErrors(methodName string, method M
 		}
 		needsJSON = true
 		var definition strings.Builder
-		// ADR 0006: errors[].schema describes the envelope's `details` member, so
-		// the generated payload type is that details body. The envelope's own
-		// fields reach the caller through Remote and are never duplicated here.
+		// clientcontract ADR 0006: errors[].schema describes the envelope's
+		// `details` member, so the generated payload type is that details body.
+		// The envelope's own fields reach the caller through Remote and are
+		// never duplicated here.
 		fmt.Fprintf(&definition, "// %s is the %q error declared by %s. Payload is the\n", typeName, declared.Code, method.OperationID)
 		definition.WriteString("// provider-declared details body; the stable code and the HTTP status are\n")
 		definition.WriteString("// read from Remote.\n")
@@ -1090,7 +1091,7 @@ func lowerFirst(value string) string {
 // strictMethodSymbols is the single source of the Go symbol every first-party
 // operation gets, keyed by operationId. The emitter calls it once on the
 // post-omission contract, so every generated method takes its symbol from one
-// derivation (ADR 0003).
+// derivation.
 //
 // Each operation starts from strictMethodSymbol. That derivation drops path
 // parameters, so routes that differ only by one — GET /x/{a}/deploy and

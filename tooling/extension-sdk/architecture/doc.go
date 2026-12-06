@@ -32,9 +32,8 @@
 // The PERMISSION half of a manifest stays a human decision. Bind states that a
 // named project dependency is an allowed implementation of a declared import,
 // and it exists so a reviewer reads that permission in a diff — not so a
-// generator can mint one from an observed edge. ADR 0001 forbids the second
-// (`protocols/architecture/doc/adr/0001-…`): debt must never become permission
-// by machine. Nothing here reads a workspace, a graph, or a detector.
+// generator can mint one from an observed edge: debt must never become
+// permission by machine. Nothing here reads a workspace, a graph, or a detector.
 //
 // # Pin
 //

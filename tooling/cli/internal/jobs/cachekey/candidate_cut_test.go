@@ -385,7 +385,7 @@ func TestAWriteUnderAnIgnoredOutputLeavesTheCutAsItIs(t *testing.T) {
 // Outside every repository the cut is read once per run: a write under
 // .putnami or a project keeps that answer, and only a write that may start a
 // repository at the root, under its .git or of the root as a whole, reads it
-// again (protocols/job ADR 0003 point 1).
+// again.
 func TestOutsideARepositoryTheCutIsReadOnce(t *testing.T) {
 	spectest.Proves(t, treeFactsFeature, "candidate-cut-and-history-follow-the-key", "a-write-of-the-run-reads-the-cut-again")
 	root := t.TempDir()

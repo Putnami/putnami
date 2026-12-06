@@ -75,7 +75,7 @@ var starterNPMRegistries = map[string]json.RawMessage{
 // lives here. TypeScript greets with its web application, which a new user
 // sees answer in a browser; Go and Python with their server.
 // typescript-web-database is the web application with one table and no
-// examples (decision a-web-app-starter-may-ship-its-database). The TypeScript
+// examples, as its template's spec requires. The TypeScript
 // starter of an app opts into the app skills its extension ships.
 // TestInitStartersNameTheirExtension holds each one to its language's extension
 // and templates.

@@ -165,9 +165,9 @@ type OperationSpec struct {
 	HostOnly bool
 	// Members are the optional members a provider may declare under the
 	// operation's members, in canonical order. A result member is returned
-	// only by a provider that declares it (ADR 0007); a request member is
+	// only by a provider that declares it; a request member is
 	// sent only to a provider that declares it, since the CLI removes it
-	// from a request to any other (ADR 0009). A member that joins version 1
+	// from a request to any other. A member that joins version 1
 	// this way keeps every version 1 document valid.
 	Members []string
 	// Summary is the provider-neutral, agent-facing description.
@@ -194,7 +194,7 @@ type ContractSpec struct {
 	// Includes is the earlier version of the contract this one repeats: every
 	// operation of that version belongs to this one, with the same request
 	// and result documents. A provider that declares this version is also
-	// offered the included one (ADR 0010). Zero includes none.
+	// offered the included one. Zero includes none.
 	Includes int
 	// Operations lists the contract's operations in canonical (sorted) order.
 	// OperationCapabilities is not listed: the orchestrator answers it.
@@ -424,7 +424,7 @@ var catalog = []ContractSpec{
 }
 
 // missionsV1Operations are the operations of missions version 1. Version 2
-// repeats them, with the same documents (ADR 0010).
+// repeats them, with the same documents.
 var missionsV1Operations = []OperationSpec{
 	{
 		Name: OperationAsk, Access: AccessMutating, Required: true,
@@ -461,7 +461,7 @@ var missionsV1Operations = []OperationSpec{
 }
 
 // missionsRunOperations are the run operations missions version 2 adds to
-// version 1 (ADR 0010).
+// version 1.
 var missionsRunOperations = []OperationSpec{
 	{
 		Name: OperationReport, Access: AccessMutating, Required: true, Destructive: true,

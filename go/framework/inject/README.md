@@ -202,8 +202,7 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 [release policy](../../../RELEASE.md) requires release notes and migration
 documentation rather than strict compatibility between every pre-1.0 minor.
 
-The [dependency injection specification](specs/dependency-injection.json) and
-[lifetime ADR](doc/adr/0001-lifetimes-own-construction-and-cleanup.md) define the
-contract. Regression evidence covers [lifetimes and transactional
+The [dependency injection specification](specs/dependency-injection.json)
+defines the contract. Regression evidence covers [lifetimes and transactional
 startup](lifetime_test.go), [concurrent resolution](concurrent_test.go), [scoped
 cleanup](scope_finalizer_test.go), and [field wiring](wire_test.go).

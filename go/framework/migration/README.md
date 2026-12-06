@@ -89,7 +89,6 @@ may still require documented migrations; see the repository
 
 The durable cross-kind execution contract is
 [`go/migration-execution`](specs/migration-execution.json). Deterministic order
-and backend-owned atomicity are recorded in
-[ADR 0001](doc/adr/0001-deterministic-per-migration-atomicity.md) and protected by
+and backend-owned atomicity are protected by
 [`registry_test.go`](registry_test.go) and the SQL runner tests in
 [`../database/migration_test.go`](../database/migration_test.go).

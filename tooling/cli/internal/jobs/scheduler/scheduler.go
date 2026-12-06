@@ -197,7 +197,7 @@ type Scheduler struct {
 	keylessMemo map[string]string
 	renderer    Renderer
 	cache       *store.CacheManager
-	// tree is the run's one read of the tree facts (protocols/job ADR 0002):
+	// tree is the run's one read of the tree facts:
 	// every key and every job context of the run answer from it, and the
 	// emptied outputs (refuseTrackedEmptiedOutputs) start from its read. It
 	// is the cache manager's, so the key computation reads the same object.

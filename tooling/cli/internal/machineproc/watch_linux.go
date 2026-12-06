@@ -235,7 +235,7 @@ func (w *Watcher) Sync(root string, timeout time.Duration) error {
 	}
 }
 
-// FileSig is what a stat says of a path: the fields ADR 0009 compares.
+// FileSig is what a stat says of a path: the fields the file index compares.
 type FileSig struct {
 	Dev, Ino, Mode, Uid, Gid uint64
 	Size, ModNano, CtimeNano int64

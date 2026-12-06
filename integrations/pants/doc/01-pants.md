@@ -111,9 +111,8 @@ packages of one repository run one command at a time, so a package never
 reads a report of an earlier run. A failed case, a command that exits
 non-zero, or a missing report fails the task.
 
-The packages of one verb run as one command
-(ADR 0019 of `tooling/stacks`): `putnami test` over `src/python/pricing` and
-`src/python/web` runs one `pants … test src/python/pricing: src/python/web:`.
+The packages of one verb run as one command: `putnami test` over
+`src/python/pricing` and `src/python/web` runs one `pants … test src/python/pricing: src/python/web:`.
 Each package reads the JUnit reports Pants names after the addresses of its
 own test targets, such as `src.python.pricing.pricing_test.py.tests.xml` for
 `src/python/pricing/pricing_test.py:tests`, or

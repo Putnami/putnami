@@ -311,8 +311,8 @@ Three rules make the wire usable as a cache-key input:
 - **Content decides validity.** The protocol carries no modification times
   and no file sizes, and validity is decided by content digests, so a
   same-size, same-second rewrite still invalidates. Core may answer a content
-  digest from its machine-local file index, by the file's whole stat, under the
-  rule of [ADR 0009](doc/adr/0009-a-files-stat-decides-that-it-is-unchanged.md).
+  digest from its machine-local file index when the file's whole stat equals
+  the one it recorded.
 
 Merge rules, in force order (`MergeProbeResults`):
 
@@ -341,12 +341,10 @@ derived from: `go-module` for a go.mod `require` or `replace` a source of the
 project imports, `module-graph` for an edge a module graph needs and no source
 imports, such as a Go `// indirect` require or a replace alone, which backs
 the edge as an import does, crosses no visibility boundary and is no
-architecture project dependency
-([ADR 0010](doc/adr/0010-a-module-graph-edge-is-no-import.md)), `package-json`
+architecture project dependency, `package-json`
 for a package.json dependency on a workspace package, `build-graph` for an edge
 the build tool of a delegated stack states in its own graph, which backs the edge
-as an import does but crosses no visibility boundary
-([ADR 0007](doc/adr/0007-a-delegated-build-graph-backs-its-edges.md)),
+as an import does but crosses no visibility boundary,
 `declared` for an edge a declaration states. It never changes WHICH edges a provider reports — a provider
 whose answer folds a declared list into the same list as its real imports
 reports both here, so a consumer that must act on imports alone can tell them
@@ -498,9 +496,6 @@ project or file that is not clean or leaves its root, `invalid-order` and
 `conflicting-field` for an error with files or a basis, and `invalid-value`
 for a selector, a pattern, or an answer that does not match its request.
 
-The reasoning is in
-[ADR 0004](doc/adr/0004-extensions-expand-their-input-selectors.md).
-
 ### `featureAuthority` — why a project declares no feature
 
 Every project says which outcome its code serves: with a feature in its own
@@ -547,8 +542,7 @@ sets `options.sdd.featureCoverage`, the `feature-coverage-validate` step of
 `validate-workspace` fails every project that gives none, unless the committed
 debt list names it, and its `feature-coverage-ratchet-validate` step fails a
 debt entry the list at the merge base with the run's impacted baseline does not
-hold
-([ADR 0003 of `@putnami/sdd`](../../tooling/sdd-extension/doc/adr/0003-every-project-carries-a-feature-a-spec-or-a-feature-authority.md)).
+hold.
 
 The field is optional: a project that omits it answers with its own feature or
 spec, or not at all.
@@ -701,5 +695,3 @@ Durable decisions:
 - [ADR 0001 — Core owns identity, providers own language knowledge](doc/adr/0001-core-owns-identity-providers-own-language.md)
 - [ADR 0002 — Lines are scopes, registries are keyed by ecosystem, versions come from git](doc/adr/0002-lines-are-scopes-registries-by-ecosystem.md)
 - [ADR 0003 — Extensions answer toolchain pins](doc/adr/0003-extensions-answer-toolchain-pins.md)
-- [ADR 0004 — Extensions expand their input selectors](doc/adr/0004-extensions-expand-their-input-selectors.md)
-- [ADR 0005 — The docker-registry flag overrides the OCI registry](doc/adr/0005-the-docker-registry-flag-overrides-the-oci-registry.md)

@@ -39,11 +39,11 @@ import (
 // the rendered DSN of the effective PoolConfig — never by datasource name, so
 // those datasources share ONE physical pool (one set of idle backends, one
 // ceiling) and differ only in the search_path each acquire sets (see
-// search_path.go and doc/adr/0003). Two datasources of one database must
-// declare the same tuning and identity hooks: a shared pool takes one, and a
-// disagreement is a declaration error, never a silently larger ceiling or a
-// silent second pool. Each datasource's identity is computed from its own
-// config alone, so the sharing is deterministic whatever the open order.
+// search_path.go). Two datasources of one database must declare the same
+// tuning and identity hooks: a shared pool takes one, and a disagreement is a
+// declaration error, never a silently larger ceiling or a silent second pool.
+// Each datasource's identity is computed from its own config alone, so the
+// sharing is deterministic whatever the open order.
 //
 // Pools is safe for concurrent use.
 type Pools struct {

@@ -25,7 +25,7 @@ var (
 )
 
 // ReadBatch reads the test results a failed pants test over several package
-// directories printed (ADR 0019 of tooling/stacks): one line per test target,
+// directories printed: one line per test target,
 // and the command --test-show-rerun-command prints, which names every target
 // whose test failed, those Pants prints no line for included. A package with
 // a failed target fails with its lines; one whose own lines all succeeded,

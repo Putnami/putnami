@@ -3067,7 +3067,7 @@ func TestReleaseMemberProjectRecordsTheLogicalIdentity(t *testing.T) {
 	}
 }
 
-// D14, amended by protocols/distribution ADR 0006: a publication may measure
+// D14: a publication may measure
 // impact against a channel it does NOT advance. The first push of a pull
 // request advances an empty `pr-7` and reads `canary`, so it republishes what
 // the branch changed instead of the whole workspace — and `canary`, which

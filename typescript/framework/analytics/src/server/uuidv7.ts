@@ -24,7 +24,7 @@ export function uuidv7(now: number = Date.now()): string {
 }
 
 /**
- * Generates the id of a page view the server records (ADR 0006).
+ * Generates the id of a page view the server records.
  *
  * A UUID v7 whose last 32 bits are an HMAC of its first 96 bits under the
  * analytics secret, so any instance holding the secret tells an id the server

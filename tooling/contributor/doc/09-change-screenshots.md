@@ -5,9 +5,7 @@ serves, captures the pages a change touches in a web project: the pages that
 prove a requirement the change adds or modifies, and the pages whose own file
 it changes, before and after, desktop and mobile, light and dark. The captures are the proof of a
 web change: the agent reads them before it finalizes, the reviewer receives
-them with the diff, and `putnami change finalize` asks for them
-([ADR 0014](adr/0014-screenshots-are-the-proof-of-a-web-change.md),
-[ADR 0017](adr/0017-screenshots-select-the-pages-that-prove-a-touched-requirement.md)).
+them with the diff, and `putnami change finalize` asks for them.
 
 ```bash
 putnami change screenshots --project apps/web --base main \

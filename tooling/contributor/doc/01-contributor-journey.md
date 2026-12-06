@@ -1,15 +1,13 @@
 # Contributor journey
 
 `build <intention|task|proposal>` carries an authorized outcome through one
-loop of eight stages, from talk to merge
-([ADR 0009](adr/0009-one-contribution-loop-from-talk-to-merge.md)). It does
+loop of eight stages, from talk to merge. It does
 not select backlog work. A named task may be claimed only when that action is
 explicitly authorized. By default, build publishes its own proposal: a draft
 once the plan is settled, a pushed checkpoint at each slice, and ready for
 review once the final gate passes. When the outcome changes a declaration, the
 first checkpoint holds the declarations only, so a reviewer can correct the
-intent while the code is written
-([ADR 0008](adr/0008-build-pushes-its-intent-before-its-code.md)). Once
+intent while the code is written. Once
 `change finalize` prints the proposal URL, build binds it to the host session
 so the session's pull request pane shows it: it writes the pull-request tag
 `<pr-created><url></pr-created>` in its message, which Claude Code reads with
@@ -17,8 +15,7 @@ no tool permission, and on any other host that offers a bind tool also calls
 that tool.
 `--local` or a mandate that says to stay local keeps the run local. `--push-only`
 pushes the branch and opens no proposal, for a cloud child whose epic
-session publishes it
-([ADR 0011](adr/0011-the-epic-session-publishes-a-cloud-child.md)). A request alone
+session publishes it. A request alone
 grants no task claim, merge or deployment.
 
 The skill's core is short. On entering a stage, build runs

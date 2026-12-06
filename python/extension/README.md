@@ -69,8 +69,7 @@ putnami test api-server
 The SDD owner is `python`. `@putnami/python` is classified `experimental`,
 `default: false`, and `parity: unsupported` in the workspace
 [support catalog](../../putnami.support.json). Its user-facing behavior is
-defined by the [experimental workspace integration specification](specs/experimental-workspace-integration.json)
-and the [experimental Python surface ADR](doc/adr/0001-experimental-python-surface.md).
+defined by the [experimental workspace integration specification](specs/experimental-workspace-integration.json).
 The extension stays `modeled` because its current build and test jobs do not
 produce exact Feature Evidence; tests protect behavior but are not manually
 promoted to evidence.

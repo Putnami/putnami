@@ -20,7 +20,7 @@ import (
 	"go.putnami.dev/sdk/extension/procstat"
 )
 
-// A delegated verb runs as one tool command (ADR 0019): the scheduler hands
+// A delegated verb runs as one tool command: the scheduler hands
 // the leader of a batch every project of the verb in ctx.SelectedProjects, the
 // command runs once per stack root over their components, and each project's
 // result is read from the tool's report.

@@ -361,8 +361,8 @@ func (r *Resolver) exact(key, dir string) (store.InputExpansion, bool) {
 
 // basisDigest is wsproto.InputBasisDigest of the tree under dir as basis
 // selects it, with each selected file's bytes answered through the
-// machine-local file index (internal/fileindex, protocols/workspace ADR 0009):
-// a file whose stat is the one recorded with its raw SHA-256 is not read
+// machine-local file index (internal/fileindex): a file whose stat is the
+// one recorded with its raw SHA-256 is not read
 // again. The digest is the protocol's, so a kept answer holds exactly while
 // the protocol's digest does.
 func basisDigest(dir string, basis wsproto.InputBasis) (string, error) {

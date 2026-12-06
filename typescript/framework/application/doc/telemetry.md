@@ -6,7 +6,7 @@ Putnami is serverless-first, so telemetry is *pushed* (not scraped): metrics are
 
 ## From the environment
 
-When the environment sets `OTEL_EXPORTER_OTLP_ENDPOINT`, every `application()` adds the telemetry plugin by itself and pushes to that collector ([ADR 0007](./adr/0007-telemetry-is-on-by-default-from-the-environment.md)). Putnami Cloud sets this variable on every workload.
+When the environment sets `OTEL_EXPORTER_OTLP_ENDPOINT`, every `application()` adds the telemetry plugin by itself and pushes to that collector. Putnami Cloud sets this variable on every workload.
 
 | Variable | Effect |
 |---|---|

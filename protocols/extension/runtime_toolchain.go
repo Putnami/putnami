@@ -53,7 +53,7 @@ type RuntimeToolchain struct {
 // environment it runs in, such as `go env GOFLAGS GOOS GOARCH`. The CLI runs
 // Args on the resolved executable once per run, with the environment the
 // toolchain's jobs receive, and keys every task that uses the toolchain on the
-// answer, never the toolchain's identity (ADR 0024). Declaring it requires
+// answer, never the toolchain's identity. Declaring it requires
 // protocol/cli.RuntimeToolchainSettingsContract.
 type RuntimeToolchainSettings struct {
 	Args []string `json:"args"`

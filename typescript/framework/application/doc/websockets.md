@@ -141,8 +141,7 @@ request does: the endpoint's `.use()`, `.secure()` and `.rateLimit()`
 middlewares run on it in builder order, and a refusal made before `next()`
 answers the upgrade with its status (401 or 403 from `.secure()`, 429 from
 `.rateLimit()`, or the status a `.use()` middleware chose) before any socket
-opens. `.cors()` and `.cache()` do not run on an upgrade
-([ADR 0013](adr/0013-a-raw-websocket-upgrade-runs-the-endpoint-admission-middleware.md)).
+opens. `.cors()` and `.cache()` do not run on an upgrade.
 
 ## Manual Registration
 
@@ -363,8 +362,9 @@ export const events = endpoint()
   shutdown with `1001`.
 - **The contract says so.** The operation publishes one `websocket` transport
   with `wire: "provider"` and encoding `binary` or `json`. Generated clients
-  return a `ByteStream` or a `FrameStream` (see `@putnami/client`). The rules
-  are `protocols/clientcontract` ADR 0010 and this package's ADR 0005.
+  return a `ByteStream` or a `FrameStream` (see `@putnami/client`). The
+  `provider-owned-websocket-wires` requirement of the api-contracts
+  specification holds these rules.
 
 ## Best Practices
 

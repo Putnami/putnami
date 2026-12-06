@@ -201,8 +201,8 @@ func (a *App) Run(ctx context.Context, args []string) int {
 
 	// A machine worker answers a run of a request it decided answerable with
 	// what the held run's App.Run loaded before it dispatched: it then opens
-	// no index, loads no configuration and discovers no extension (CLI ADR
-	// 0116 §6a, takeHeldDispatch).
+	// no index, loads no configuration and discovers no extension
+	// (takeHeldDispatch).
 	held := takeHeldDispatch(wsRoot, args)
 
 	// The configuration this process loads before a run (the workspace

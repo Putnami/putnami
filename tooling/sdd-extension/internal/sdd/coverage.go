@@ -14,7 +14,7 @@ import (
 	workspace "go.putnami.dev/tooling/sdd/extension/internal/wsview"
 )
 
-// The feature-coverage gate of `validate-workspace` (ADR 0003).
+// The feature-coverage gate of `validate-workspace`.
 //
 // Every project of the workspace answers one question: which product outcome
 // does its code serve? It answers with a feature authored in its own

@@ -48,8 +48,7 @@ func removeInfraRequirements(projectPath string) error {
 // collectSecretNames walks every config block, gathers the config key of each
 // sensitive field (nested objects, array elements, and map values included),
 // and returns them sorted and deduplicated. A secret is named by the key the
-// application reads it at, even when an env binding also sets the field
-// (protocols/infra ADR 0004).
+// application reads it at, even when an env binding also sets the field.
 func collectSecretNames(blocks []protocfg.Block) []string {
 	seen := make(map[string]bool)
 	var names []string

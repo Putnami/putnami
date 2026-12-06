@@ -238,9 +238,7 @@ manifest, the build removes any file at `schema/capabilities.json`, so a copy
 an earlier build left there is neither kept nor cached.
 
 A row is **evidence, never authority**. Emitting one cannot create a cross-domain
-permission; only a reviewed manifest edit can. That is the anti-pattern
-[ADR 0001](../../../protocols/architecture/doc/adr/0001-declarations-are-authority-observations-are-evidence.md)
-exists to forbid.
+permission; only a reviewed manifest edit can.
 
 ## What this module does not do
 

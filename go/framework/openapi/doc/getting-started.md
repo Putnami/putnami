@@ -239,7 +239,7 @@ ErrorCodes: []errors.Code{errors.CodeNotFound, errors.CodeConflict},
 `ErrorDetails` (`api.Endpoint(...).MayThrowDetails(code, api.Type[T]())`) names
 the type of a declared code's `details` member. It becomes that error's
 `x-putnami-client` schema, which describes `details` and never the envelope
-(ADR 0006), and the error response at that status documents `details` as `T`.
+(clientcontract ADR 0006), and the error response at that status documents `details` as `T`.
 When several codes share the status, it documents `anyOf` their types, in the
 byte order of the codes and each type once. `anyOf` admits a body that more than
 one type describes, which `oneOf` would refuse, and the envelope's `code` tells
@@ -352,8 +352,8 @@ Call `AddRoute` before the configure phase runs. When using `From(apiPlugin)`, r
 
 ## Contract and compatibility
 
-See the [API contracts specification](../../api/specs/api-contracts.json), the
-[final-route-set ADR](adr/0001-publish-the-final-route-set.md), and [support
+See the [API contracts specification](../../api/specs/api-contracts.json) and
+[support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

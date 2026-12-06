@@ -145,8 +145,7 @@ This package used to declare an unversioned envelope of its own (`job:start` /
 JSONL renderer — its last producer — was removed, the envelope, its
 `schemas/stream.json` and its `fixtures/stream/` corpus were deleted with it: a
 protocol with no producer and no consumer is a liability, not a compatibility
-promise. The decision and the alternatives are recorded in
-[`adr/0002-delete-the-producerless-stream-envelopes.md`](adr/0002-delete-the-producerless-stream-envelopes.md).
+promise.
 Consumers still reading those lines must pin a CLI build published before the
 removal.
 

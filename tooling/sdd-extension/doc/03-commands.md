@@ -133,8 +133,7 @@ authorization moment** for every binding sync proposes — the write is not.
 
 Sync succeeds even when it refuses: it is an authoring aid, and the verdict
 belongs to `architecture validate`. Like `contracts generate`, neither
-subcommand is a step of `validate`
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)):
+subcommand is a step of `validate`:
 a gate does not write into the source tree.
 
 `init`, `sync` and `import` are additions made after the extraction, so none has a recorded parity oracle — see
@@ -150,8 +149,7 @@ A team that already describes its architecture in
 [Structurizr](https://structurizr.com) gets its manifests from the model
 instead of writing them. A Structurizr relationship is a declaration a person
 wrote and reviewed in the model, not an observed dependency, so `import` writes
-exports and imports where `sync` refuses to
-([ADR 0005](adr/0005-a-structurizr-model-is-an-authored-architecture.md)).
+exports and imports where `sync` refuses to.
 
 | Model element | Becomes |
 |---|---|
@@ -466,8 +464,7 @@ refuse: a positional requirement such as `FR-001` with no anchor, because the
 native ID must not depend on order, and a text over the bound. It also refuses
 a feature that already has a native spec. It edits neither the external file
 nor the manifest: until you remove both in the same change, `specs validate`
-fails on two specs for one feature, so a half-done migration cannot merge. See
-[ADR 0004](adr/0004-a-spec-may-live-in-an-external-market-format.md).
+fails on two specs for one feature, so a half-done migration cannot merge.
 
 ## `contracts`
 
@@ -490,8 +487,7 @@ Both accept `--output=jsonl`.
 generic failure, and flattening the two would lose the distinction exactly where
 it matters. `generate` writes into the source tree, which a gate should not do.
 Both take a per-project positional target rather than the selection vocabulary.
-Revisit after the validation jobs have adoption
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)).
+Revisit after the validation jobs have adoption.
 
 ## Where the dispatcher answers instead of the extension
 

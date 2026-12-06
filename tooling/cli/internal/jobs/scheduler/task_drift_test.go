@@ -786,8 +786,8 @@ func TestDriftWalkHonorsCededSubpaths(t *testing.T) {
 	}
 }
 
-// TestPreservedSubpathsAreNeitherCapturedRestoredNorJudged is protocol ADR
-// 0005 on the engine's three paths, on the pathFrom shape the generated-client
+// TestPreservedSubpathsAreNeitherCapturedRestoredNorJudged holds preserved
+// subpaths on the engine's three paths, on the pathFrom shape the generated-client
 // directories use: the project document and the module files a
 // workspace commits inside a generated directory belong to the workspace. The
 // capture leaves them out of the entry, a restore neither replaces nor deletes

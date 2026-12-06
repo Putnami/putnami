@@ -16,8 +16,7 @@ execute the framework's sources, so their key holds those sources. In
 library, a comment included, run every test that reads this repository: 167 s
 of tests on a 4 vCPU machine, 131 s of them in extension cases that execute no
 framework source. Here, such an edit runs these tests alone: 11 s of tests, a
-35 s step with the compilation of their packages
-([ADR 0002](../cli-repository/doc/adr/0002-a-test-that-executes-the-framework-runs-from-its-own-project.md)).
+35 s step with the compilation of their packages.
 
 A test of this project marks itself with `repotest.RequireFramework(t)` as its
 first statement, where a test of `@putnami/cli-repository` calls
@@ -32,8 +31,7 @@ It also holds every Go file the marked tests compile outside the runner this
 project links: the CLI's closure with its tests, and the closure of each
 extension they build from source, with `go.work` and every `go.mod` and
 `go.sum` it uses. `TestTheKeyHoldsEveryGoFileTheMarkedTestsCompile` lists
-those closures with `keyclosure` and fails on a file the key does not hold
-([ADR 0003](../cli-repository/doc/adr/0003-the-key-holds-every-go-file-the-marked-tests-compile.md)).
+those closures with `keyclosure` and fails on a file the key does not hold.
 
 ## The tests it runs
 

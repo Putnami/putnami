@@ -23,8 +23,7 @@ on it and the contract compiler generates the language twins.
 
 Issuer-side vocabulary (application scopes, grants) lives with the issuer, not
 here: this contract deliberately declares no scopes and no grants because the
-framework hard-codes none. The reasoning, and the alternatives that lost, is in
-[`doc/adr/0001-consumer-side-vocabulary-compiled-from-one-manifest.md`](doc/adr/0001-consumer-side-vocabulary-compiled-from-one-manifest.md).
+framework hard-codes none.
 
 ## What
 
@@ -103,13 +102,6 @@ no strict parser of its own: the wire shapes it describes are validated by
 `go.putnami.dev/protocol/contracts`, and the committed generated artifacts are
 the conformance surface — drift is detected by regenerating and comparing bytes.
 
-## Durable decisions
-
-- [`doc/adr/0001-consumer-side-vocabulary-compiled-from-one-manifest.md`](doc/adr/0001-consumer-side-vocabulary-compiled-from-one-manifest.md)
-  — why the vocabulary is authored once as a contract manifest, why every other
-  artifact is generated and committed, and why no issuer-side vocabulary lives
-  here.
-
 ## Feature and spec
 
 The module owns the feature of its contract, `identity/consumer-side-vocabulary`,
@@ -118,11 +110,8 @@ specified in
 The Go tests here prove the manifest, its vocabulary and the freshness of its
 generated twins. `go/framework/security` and `typescript/framework/application`
 prove `adopted-constants-mirror-the-enums` in their own tests. Authentication
-and authorization stay features of the framework packages. The durable
-decisions behind this module live in [`doc/adr/`](doc/adr/), linked from the
-spec the way
-[`protocols/features`](../features/README.md#specs-and-durable-decisions)
-defines.
+and authorization stay features of the framework packages. The module records
+no ADR of its own.
 
 ## Support
 

@@ -226,6 +226,6 @@ schemas and the same conformance corpus, in its `the-typescript-...` checks.
 keeps its exports, its violation order and, until the `qualify` slice, `qualify-verdict-wire`
 under `typescript/cli-machine-output`.
 
-Durable decisions (both scope `protocols/cli` explicitly):
+Durable decision, which scopes `protocols/cli` explicitly:
 
 - [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)

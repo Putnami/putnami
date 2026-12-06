@@ -191,7 +191,3 @@ writes no file. Outside a workspace, the command runs when
 not a signed review or an access boundary. For a flag the manifest does not
 declare, putnami warns on stderr and still launches the executable, which
 prints a not-verified verdict that names the argument.
-
-[ADR 0005](adr/0005-the-contributor-executable-serves-the-change-noun.md)
-records how the executable serves the command and where it differs from the
-core command it replaces.

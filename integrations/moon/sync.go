@@ -177,7 +177,7 @@ func synchronize(ctx context.Context, root string, dry bool, given string) (Sync
 			continue
 		}
 		// An imported project: each task its extension runs moves, every
-		// other one keeps running through moon (ADR 0017 of tooling/stacks).
+		// other one keeps running through moon.
 		// The workspace declares a language extension only when a task moves
 		// to it.
 		plan := planImport(root, p, mapped)

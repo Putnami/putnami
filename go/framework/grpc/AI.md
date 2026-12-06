@@ -141,11 +141,8 @@ describe asks for writes the services of all three. Compose them with `Use`:
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [gRPC
-services specification](specs/grpc-services.json), the [bridge
-ADR](doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md), the
-[bounded-server ADR](doc/adr/0002-bounded-by-default-mounted-explicitly.md),
-and the [service-inventory
-ADR](doc/adr/0003-the-service-inventory-lists-registrations.md).
+services specification](specs/grpc-services.json) and the [bridge
+ADR](doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

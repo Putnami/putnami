@@ -11,8 +11,8 @@ import (
 
 // TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild runs the
 // TypeScript counts workspace with a .gitignore that ignores neither dist nor
-// the .tsbuildinfo. The build-tsc check reads the candidate cut its key holds
-// (typescript/extension ADR 0015): a fresh checkout holds no output, so the
+// the .tsbuildinfo. The build-tsc check reads the candidate cut its key
+// holds: a fresh checkout holds no output, so the
 // first gate passes; the next one finds the emitted files in the cut, which
 // move the build's key, and refuses the build before tsc runs.
 func TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild(t *testing.T) {

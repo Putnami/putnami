@@ -53,7 +53,7 @@ CLI's module path, so this module may import
 When this project's tests run under the race detector, the run passes
 `-race` to the marked tests: in its own race step, when its own Go files
 change, or in a run with `--race`. A CLI change alone does not race them, and
-the CLI's `race-changed` step no longer does either (ADR 0001).
+the CLI's `race-changed` step no longer does either.
 
 ## What its key holds
 
@@ -73,7 +73,7 @@ Other projects whose tests compile a module at run time run the same check.
 A published module cannot require this one, so it runs
 `keyclosure/cmd/keyclosure` with `GOWORK=off go run` from this directory,
 names the roots its tests compile as JSON, and declares the command's own
-closure (ADR 0004).
+closure.
 
 ## The tests it runs
 
@@ -304,13 +304,6 @@ tests.
 - `internal/workspace.TestCheckedInProtocolProjectsCarryProtocolTag`
 - `internal/workspace.TestCheckedInWorkspaceClassifiesEveryPublicSubject`
 <!-- marked-tests:end -->
-
-## Decisions
-
-[ADR 0001](doc/adr/0001-the-cli-tests-of-this-repository-run-from-a-dependent.md) records the marker, the root helpers that fail, and the proofs this project declares for the marked tests.
-[ADR 0002](doc/adr/0002-a-test-that-executes-the-framework-runs-from-its-own-project.md) records why the tests that execute the TypeScript framework run in `@putnami/cli-repository-framework`.
-[ADR 0003](doc/adr/0003-the-key-holds-every-go-file-the-marked-tests-compile.md) records why the key declares every Go file the marked tests compile, and the check that keeps it whole.
-[ADR 0004](doc/adr/0004-a-run-time-closure-is-declared-and-checked-with-keyclosure.md) extends the check to every project whose tests compile a module at run time.
 
 ## Coverage
 

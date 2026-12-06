@@ -169,8 +169,7 @@ a.Use(server).Use(platformPlugin)
 ## Support and contract
 
 `go.putnami.dev/platform` is `stable` in the workspace support catalog. Its
-behavior is defined by the platform endpoints specification and its accepted
-decision record next to the package source (`go/framework/platform/specs/` and
-`go/framework/platform/doc/adr/`). Before v1.0.0 a minor `0.x` release may still
+behavior is defined by the platform endpoints specification next to the package
+source (`go/framework/platform/specs/`). Before v1.0.0 a minor `0.x` release may still
 contain a documented breaking change; strict compatibility between every pre-1.0
 minor is not promised.

@@ -382,7 +382,8 @@ describe('generateOpenApiSpec', () => {
 
   // Parity with the Go projection: the implicit 400 and 500 codes are declared
   // wire codes, so a .throws() at those statuses has a stable code. They carry
-  // the envelope and never details (ADR 0006), so they never take its schema.
+  // the envelope and never details (ADR 0006 of protocols/clientcontract), so
+  // they never take its schema.
   it('accepts a .throws(500) with no .mayThrow() and keeps the implicit code schema-free', () => {
     const spec = generateOpenApiSpec(
       [
@@ -748,7 +749,7 @@ describe('generateOpenApiSpec', () => {
       const props = spec.paths['/test']['post'].requestBody?.content['application/json'].schema.properties;
       expect(props?.['id']).toEqual({ type: 'string', format: 'uuid' });
       expect(props?.['email']).toEqual({ type: 'string', format: 'email' });
-      // ADR 0004: an integer carries its declared width, not the JavaScript
+      // An integer carries its declared width, not the JavaScript
       // runtime's safe-integer range.
       expect(props?.['count']).toEqual({ type: 'integer', format: 'int64' });
     });

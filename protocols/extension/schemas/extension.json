@@ -1930,7 +1930,7 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Candidate-directory-relative patterns whose content determines the probe's answer. Core digests this bounded set on ordinary loads; the content digest is the snapshot's validity oracle, never a size or an mtime alone. Core may answer a digest from its machine-local file index under workspace ADR 0009."
+          "description": "Candidate-directory-relative patterns whose content determines the probe's answer. Core digests this bounded set on ordinary loads; the content digest is the snapshot's validity oracle, never a size or an mtime alone. Core may answer a digest from its machine-local file index when a file's whole stat equals the one it recorded."
         },
         "excludes": {
           "type": "array",

@@ -285,8 +285,6 @@ export default endpoint()
 - Every `.inject()` of the request gets the same instance; the next request computes its own.
 - Application middleware does not add typed members to `ctx`; `ctx.user` is the framework's own, set by its identity resolver. A value the handler reads is a provider, typed where it is declared. Options several routes share are an [endpoint preset](/docs/frameworks/typescript/api#endpoint-presets).
 
-[ADR 0012](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md) of `@putnami/application` settles both ways of extending an endpoint.
-
 ## Modules
 
 Group related providers into modules with explicit requirements:
@@ -782,12 +780,12 @@ import { useContainer } from '@putnami/runtime/inject';
 ## Support and compatibility
 
 `@putnami/runtime` is a public, documented, maintained package classified
-`stable`. Its dependency-injection specification and its accepted
-composition-time lifetimes ADR live next to the package source. The promise is
-that lifetimes, visibility, and correctness are decided when the container is
-composed: starting a context validates the whole graph before constructing
-anything, a `private` provider never leaks past the container that declared it,
-and `close()` disposes in reverse construction order.
+`stable`. Its dependency-injection specification lives next to the package
+source. The promise is that lifetimes, visibility, and correctness are decided
+when the container is composed: starting a context validates the whole graph
+before constructing anything, a `private` provider never leaks past the
+container that declared it, and `close()` disposes in reverse construction
+order.
 
 Before v1.0.0, minor `0.x` releases may still contain documented breaking
 changes; strict compatibility across every pre-1.0 minor is not promised.

@@ -75,8 +75,7 @@ type extensionCase struct {
 	settles bool
 	// settings is how many settings commands the case's runtime toolchains
 	// declare: each runs once per run, planning an unchanged workspace
-	// included, as an engine process of kind other (extension protocol ADR
-	// 0024).
+	// included, as an engine process of kind other.
 	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
@@ -207,10 +206,9 @@ var extensionCases = []extensionCase{
 		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The breaking-marker and coverage-ratchet checks read Git history,
-		// which no key holds (sdd ADR 0001, protocols/job ADR 0003 point 4), so
-		// they are uncached. The agent-attribution check reads the squash
-		// message and one workspace option, which its key holds (sdd ADR 0002
-		// point 7), so it is served from the cache.
+		// which no key holds, so they are uncached. The agent-attribution
+		// check reads the squash message and one workspace option, which its
+		// key holds, so it is served from the cache.
 		everyRun: []string{"counts:validate-workspace~breaking-marker",
 			"counts:validate-workspace~feature-coverage-ratchet"},
 	},

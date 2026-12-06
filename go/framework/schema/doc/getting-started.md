@@ -202,8 +202,7 @@ The `Result.Data` map contains only fields that passed validation. Missing optio
 
 ## Contract and compatibility
 
-See the [struct validation specification](../specs/struct-validation.json), the
-[declaration-faults ADR](adr/0001-declaration-faults-are-not-validation-results.md),
+See the [struct validation specification](../specs/struct-validation.json)
 and [support evidence](../README.md#support-and-contract). The package is stable
 and maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

@@ -13,7 +13,7 @@ import (
 )
 
 // runPackageArchives packages the project's extension manifest as the
-// archive the CLI installs from the registry (ADR 0012), and records the
+// archive the CLI installs from the registry, and records the
 // archives channel and the publication metadata the archive uploader reads.
 // A project without an extension manifest that declares tasks, commands or
 // hooks has nothing to package and skips.
@@ -44,7 +44,7 @@ func runPackageArchives(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (str
 		return "FAILED", nil, nil
 	}
 	if len(result.LeftOutHooks) > 0 {
-		emit.Log("info", fmt.Sprintf("The archive leaves out the %s hook(s): the TypeScript extension runs them from the npm package each project installs (ADR 0012)", strings.Join(result.LeftOutHooks, ", ")))
+		emit.Log("info", fmt.Sprintf("The archive leaves out the %s hook(s): the TypeScript extension runs them from the npm package each project installs", strings.Join(result.LeftOutHooks, ", ")))
 	}
 	data := map[string]any{
 		"name":         result.Name,

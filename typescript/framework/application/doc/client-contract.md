@@ -101,8 +101,7 @@ endpoint()
   owns those schemas — and never become a shared component; contract components stay first-party.
   `external` stands alone: blank, beside a non-zero policy field, or declared without
   `api({ client })`, it is refused before the route is bound and again at spec-generation time. A
-  zero value such as `resume: false` is not a declaration, exactly as in Go. See
-  `protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md`.
+  zero value such as `resume: false` is not a declaration, exactly as in Go.
 
 ```ts nocheck
 endpoint()

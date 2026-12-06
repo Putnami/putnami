@@ -78,8 +78,8 @@ type initSource struct {
 	// projects a delegated workspace imports, which --import adds to.
 	importList bool
 	// syncExtensions are the extensions the tool's sync declares for the
-	// projects it imports, each only when a target moves to it (ADR 0017
-	// of tooling/stacks): init installs them after the sync, so an import
+	// projects it imports, each only when a target moves to it: init
+	// installs them after the sync, so an import
 	// that moves no target installs nothing.
 	syncExtensions []string
 }

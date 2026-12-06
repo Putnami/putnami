@@ -15,7 +15,7 @@ import (
 // never authority — `putnami architecture validate` reads it beside the declared
 // imports and reports a declared active contract nothing implements, or an
 // implemented one nobody declared. Emitting a row cannot create a cross-domain
-// permission; only a reviewed manifest edit can (ADR 0001).
+// permission; only a reviewed manifest edit can.
 //
 // Describe stays the sole committer of the sidecar: nothing here writes
 // a file, invents an artifact kind, or opens a second channel. A component hands

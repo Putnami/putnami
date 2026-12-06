@@ -548,7 +548,7 @@ func runtimeReplacementFields(label, root string) ([]treeField, error) {
 
 // runtimeFileDigest is the raw SHA-256 of the file at full, read through the
 // machine-local file index (internal/fileindex): a file whose stat is the one
-// recorded with its digest is not read again (protocols/workspace ADR 0009).
+// recorded with its digest is not read again.
 // The runtime digest folds this per-file digest rather than the bytes, so an
 // unchanged run answers it with one stat per file.
 func runtimeFileDigest(full string) ([]byte, error) {

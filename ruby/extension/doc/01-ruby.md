@@ -223,8 +223,6 @@ the target, `linux/amd64` by default. Any other machine, such as a Mac, fails
 with `ruby.package_host_mismatch`, which names the machine and the target:
 package on a Linux runner of the target architecture. A CI runner such as
 `ubuntu-latest` with the application's Ruby is one.
-[ADR 0001](https://github.com/Putnami/putnami/blob/main/ruby/extension/doc/adr/0001-an-application-image-copies-onto-the-official-ruby-image.md)
-records why.
 
 Packaging the same tree twice on the same machine gives the same image
 digest. Native extensions compile with `-ffile-prefix-map`, a compiler flag
@@ -342,7 +340,7 @@ design of the stack core is in
   and its own specs do not run. Its files still reach every pack's test key.
 - An application below the workspace root, such as `apps/shop`, is a
   component, and each of its packs depends on it, so its files reach every
-  pack's key through that edge (ADR 0012 of the stack core). A local gem the
+  pack's key through that edge. A local gem the
   application's `Gemfile` names and whose stack root is the application is
   left out with `stacks.stack_root_unsupported`: the edge would close a
   cycle.

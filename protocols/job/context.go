@@ -455,7 +455,7 @@ type ProjectRef struct {
 	// runs with nothing. v2 only, for the reason Config is.
 	RunsWith []string `json:"runsWith,omitempty"`
 	// ModuleGraphDependencies are the ids among Dependencies whose provider
-	// attributed the edge to module-graph (protocols/workspace ADR 0010): a
+	// attributed the edge to module-graph: a
 	// module graph needs them, such as a Go `// indirect` require or a replace
 	// alone, and no source of the project imports them. Sorted and unique.
 	//

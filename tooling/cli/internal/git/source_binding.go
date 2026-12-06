@@ -215,8 +215,8 @@ func SourceBindingExcludes(path string) bool {
 }
 
 // indexedSourceDigest answers a source file's raw SHA-256 through the
-// machine-local file index (internal/fileindex), under protocols/workspace ADR
-// 0009: a file whose stat is the one recorded with its digest is not read
+// machine-local file index (internal/fileindex): a file whose stat is the
+// one recorded with its digest is not read
 // again. The record is the one a read would produce.
 func indexedSourceDigest(absPath string, read func() ([]byte, error)) ([]byte, error) {
 	return fileindex.Digest(absPath, fileindex.RawContent, read)

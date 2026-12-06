@@ -12,7 +12,7 @@ import (
 // input. The test step folds test-env's action and what reaches it, so the
 // edge to describe binds describe's declared outputs as artifacts: the engine
 // then relays their digests on that edge, not describe's key, which moves with
-// every non-test Go source of the closure (ADR 0017).
+// every non-test Go source of the closure.
 func TestTestEnvStepFoldsWhatDescribeWroteNotItsKey(t *testing.T) {
 	m := loadExtensionManifest(t)
 	steps := testSteps(t, m)

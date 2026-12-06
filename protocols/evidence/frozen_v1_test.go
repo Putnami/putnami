@@ -17,7 +17,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// frozenV1Schema is the schema version 1 was promised with (ADR 0005).
+// frozenV1Schema is the schema version 1 was promised with (ADR 0001).
 const frozenV1Schema = "schema.json"
 
 // frozenV1Digests pins every file of fixtures/v1: the frozen schema and the
@@ -77,7 +77,7 @@ func TestFrozenV1_FilesKeepTheirDigests(t *testing.T) {
 	}
 	sort.Strings(pinned)
 	if !slices.Equal(files, pinned) {
-		t.Fatalf("fixtures/v1 holds %v, the pins list %v: a frozen version 1 file is never added, removed or renamed (ADR 0005)", files, pinned)
+		t.Fatalf("fixtures/v1 holds %v, the pins list %v: a frozen version 1 file is never added, removed or renamed (ADR 0001)", files, pinned)
 	}
 	if !slices.Contains(files, frozenV1Schema) || len(files) < 2 {
 		t.Fatalf("fixtures/v1 must hold %s and at least one frozen document: %v", frozenV1Schema, files)
@@ -85,7 +85,7 @@ func TestFrozenV1_FilesKeepTheirDigests(t *testing.T) {
 	for _, name := range files {
 		sum := sha256.Sum256(readFrozenV1(t, name))
 		if got := hex.EncodeToString(sum[:]); got != frozenV1Digests[name] {
-			t.Errorf("fixtures/v1/%s changed (sha256 %s): version 1 changes only by addition; a break opens version 2 instead (ADR 0005)", name, got)
+			t.Errorf("fixtures/v1/%s changed (sha256 %s): version 1 changes only by addition; a break opens version 2 instead (ADR 0001)", name, got)
 		}
 	}
 }
@@ -121,7 +121,7 @@ func TestFrozenV1_TheReaderBoundsOnlyGrow(t *testing.T) {
 	spectest.Proves(t, feature, "version-1-changes-only-by-addition", "the-reader-bounds-only-grow")
 	for _, name := range sortedKeys(frozenV1ReaderBounds) {
 		if bound := frozenV1ReaderBounds[name]; bound[0] < bound[1] {
-			t.Errorf("%s is %d, below the %d version 1 was promised with: version 1 changes only by addition (ADR 0005)", name, bound[0], bound[1])
+			t.Errorf("%s is %d, below the %d version 1 was promised with: version 1 changes only by addition (ADR 0001)", name, bound[0], bound[1])
 		}
 	}
 }
@@ -133,7 +133,7 @@ func TestFrozenV1_EveryDocumentValidates(t *testing.T) {
 			continue
 		}
 		if _, diagnostics := ParseAndValidate(readFrozenV1(t, name)); diag.HasErrors(diagnostics) {
-			t.Errorf("frozen version 1 document %s is refused: %v; version 1 changes only by addition (ADR 0005)", name, diagnostics)
+			t.Errorf("frozen version 1 document %s is refused: %v; version 1 changes only by addition (ADR 0001)", name, diagnostics)
 		}
 	}
 }
@@ -145,7 +145,7 @@ func TestFrozenV1_TheSchemaExtendsTheFrozenSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, found := range schemaBreaks(decodeSchema(t, readFrozenV1(t, frozenV1Schema)), decodeSchema(t, current)) {
-		t.Errorf("schemas/evidence.json breaks version 1: %s; version 1 changes only by addition, a break opens version 2 (ADR 0005)", found)
+		t.Errorf("schemas/evidence.json breaks version 1: %s; version 1 changes only by addition, a break opens version 2 (ADR 0001)", found)
 	}
 }
 

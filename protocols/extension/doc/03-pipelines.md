@@ -100,7 +100,7 @@ as sorted, unique, project-relative slash paths. On a step with an
 globs select. A run that measured no diff (`--all`, `--projects`) binds no
 value, and the task receives no parameter. A manifest that binds
 `selection.changedFiles` or declares `activation.changedFiles` requires
-`cliContract` 16 ([ADR 0015](adr/0015-a-step-reads-the-changed-files-from-contract-16.md)).
+`cliContract` 16.
 Strict validation refuses any other `from` or `path` (`unresolvable-binding`),
 and so does loading a manifest stamped 16. Below 16, such a binding loads and
 binds nothing.

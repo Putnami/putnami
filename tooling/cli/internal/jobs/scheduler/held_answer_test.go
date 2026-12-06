@@ -589,7 +589,7 @@ func TestAWorkersRunWitnessesTheEntriesItsHitsRead(t *testing.T) {
 func init() { stampLastUse = func(stamp func()) { stamp() } }
 
 // TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved pins the hold against a
-// toolchain's settings (extension protocol ADR 0024): the engine asks them
+// toolchain's settings: the engine asks them
 // again before it answers from memory, and a plan whose toolchain field moved,
 // as after `go env -w GOFLAGS=...`, is refused and runs, while one whose
 // settings answer the same is answered.

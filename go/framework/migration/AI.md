@@ -71,5 +71,4 @@ for any new test that needs a fake kind/runner.
   limited to migrations that declare a reverse operation.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
-contract is `specs/migration-execution.json`, with the decision in
-`doc/adr/0001-deterministic-per-migration-atomicity.md`.
+contract is `specs/migration-execution.json`.

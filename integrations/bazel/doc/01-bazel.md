@@ -112,9 +112,8 @@ in the task's output. The copy of a `coverage.dat` keeps the records of the
 package's own sources: a package it depends on is a project of its own, with
 its own coverage.
 
-The packages of one verb run as one command
-(ADR 0019 of `tooling/stacks`): `putnami test` over `api` and `pricing` runs
-one `bazel test --instrumentation_filter=^// --build_event_json_file=<dir>/build-events.json //api:all //pricing:all`,
+The packages of one verb run as one command: `putnami test` over `api` and
+`pricing` runs one `bazel test --instrumentation_filter=^// --build_event_json_file=<dir>/build-events.json //api:all //pricing:all`,
 and `putnami build` one `bazel build` with the same filter and its own
 build-event file, in a directory Putnami removes afterwards. After the
 command, whatever its outcome, each package collects the reports of its own

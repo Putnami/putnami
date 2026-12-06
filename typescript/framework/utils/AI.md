@@ -40,14 +40,12 @@ See `doc/` folder:
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the schema vocabulary the rest
 of the framework re-exports; its behavior is defined by the
-[declarative-schema specification](specs/declarative-schema.json) and the
-[one-vocabulary ADR](doc/adr/0001-one-schema-vocabulary-browser-safe-by-construction.md).
+[declarative-schema specification](specs/declarative-schema.json).
 Two rules govern every change here: a module under `src/shared` may not import a
 Node built-in, because that import reaches every browser consumer; and the
 compiled validator delegates any case it cannot reproduce exactly rather than
 approximating it. On a server runtime, `compileAcceptedInput` generates its check
 with `new Function`; the closure tree in `validate.ts` stays the reference form,
-and a change to one needs the same change in the other
-([ADR 0002](doc/adr/0002-a-server-runtime-generates-the-accepted-input-check.md)). Before v1.0, follow the workspace
+and a change to one needs the same change in the other. Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md); do not infer strict
 compatibility between every `0.x` minor.

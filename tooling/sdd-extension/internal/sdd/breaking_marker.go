@@ -80,7 +80,7 @@ func BuildBreakingMarkerResult(root, message, baseline string) (BreakingMarkerRe
 
 // BuildBreakingMarkerResultFrom is BuildBreakingMarkerResult reading the
 // commits from history, the change history the job context carries for the
-// same baseline (go.putnami.dev/protocol/job, doc/adr/0003), and from Git when
+// same baseline (go.putnami.dev/protocol/job), and from Git when
 // history is nil or names another baseline.
 func BuildBreakingMarkerResultFrom(history *job.ChangeHistory, root, message, baseline string) (BreakingMarkerReport, error) {
 	var report BreakingMarkerReport

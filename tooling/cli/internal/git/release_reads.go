@@ -23,7 +23,7 @@ import (
 // ReadReleaseBaseline reads it.
 //
 // The reads describe the repository when they were first made. A run holds
-// one reader, as it holds one read of the tree facts (protocols/job ADR 0002).
+// one reader, as it holds one read of the tree facts.
 type ReleaseBaselineReader struct {
 	root string
 

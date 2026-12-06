@@ -16,7 +16,7 @@ import (
 
 // SourceEntry is the entry an import gives a project whose package.json
 // names a build output that its build no longer writes: the TypeScript
-// extension's Bun build resolves a project from its sources (D-066).
+// extension's Bun build resolves a project from its sources.
 const SourceEntry = "./src/index.ts"
 
 // rootTSConfig is the TypeScript configuration of the workspace root, which
@@ -24,7 +24,7 @@ const SourceEntry = "./src/index.ts"
 const rootTSConfig = "tsconfig.json"
 
 // ConventionProject is a project an import hands to the TypeScript
-// extension, with what D-066 reads of it.
+// extension, with what the import reads of it.
 type ConventionProject struct {
 	// Dir is the workspace-relative project directory.
 	Dir string
@@ -54,13 +54,13 @@ type ConventionWrite struct {
 	What string
 }
 
-// ImportConventions answers the files an import writes for the projects
-// (D-066), and a warning for each manifest it does not edit: the exports of
+// ImportConventions answers the files an import writes for the projects,
+// and a warning for each manifest it does not edit: the exports of
 // a package.json whose main or types names a file outside src/, when the
 // project's build moves to the Bun build and nothing publishes it, and a
 // tsconfig.json that extends the root's where a project holds no
 // tsconfig*.json. A project that holds another tsconfig*.json keeps its
-// configuration, which its test runner or its linter may read (ADR 0017).
+// configuration, which its test runner or its linter may read.
 // It also answers a root biome.json that sets nothing when a Biome lint
 // moves in a project that holds no Biome configuration and the root holds
 // none: the lint then keeps Biome's defaults, which its script ran with,

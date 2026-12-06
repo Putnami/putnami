@@ -35,7 +35,7 @@ const (
 	SessionReportingSpecVerificationBytes = 8 << 20
 )
 
-// Larger frames (ADR 0131). The engine names SessionReportingLargeFrameVersion
+// Larger frames. The engine names SessionReportingLargeFrameVersion
 // in the session reporter's environment (SessionReportingFramingEnv); a
 // reporter that reads it puts ChunkBytes, the cap its receiver advertised, on
 // every acknowledgement, and the engine cuts each new frame at that cap. A
@@ -170,8 +170,8 @@ type SessionReportingAck struct {
 	// SessionReportingLargeFrameVersion in SessionReportingFramingEnv sends it;
 	// absent, the cap is SessionReportingChunkBytes.
 	ChunkBytes int `json:"chunkBytes,omitempty"`
-	// Packages says that the reporter's destination accepts packages
-	// (ADR 0135): the engine may send SessionReportingPut lines from now on.
+	// Packages says that the reporter's destination accepts packages: the
+	// engine may send SessionReportingPut lines from now on.
 	// Only a reporter whose engine named SessionReportingPackagesVersion in
 	// SessionReportingFramingEnv sends it, and only true.
 	Packages bool `json:"packages,omitempty"`

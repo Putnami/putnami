@@ -264,11 +264,9 @@ runs without a workspace:
   Inside a workspace the member changes nothing.
 
 Neither `default` nor `workspace` raises the manifest's `cliContract`: a CLI
-that predates them reads the group as it read it before, which is safe. See
-the extension protocol's [ADR 0008](../../../protocols/extension/doc/adr/0008-workspace-requirement-and-group-default-need-no-contract.md).
+that predates them reads the group as it read it before, which is safe.
 A `default` that declares positionals requires contract 15, because an older
-CLI answers "unknown subcommand" for the word it takes; see
-[ADR 0013](../../../protocols/extension/doc/adr/0013-a-default-that-takes-positionals-requires-contract-15.md).
+CLI answers "unknown subcommand" for the word it takes.
 
 ## Collaboration Providers
 

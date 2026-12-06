@@ -176,7 +176,7 @@ func moonRuns(t *testing.T, root, verb, base, log string) ([]string, int, string
 		if real, _ := filepath.EvalSymlinks(dir); real != rootReal {
 			t.Errorf("moon run ran in %s, want the workspace root", dir)
 		}
-		// The projects of one verb run as one moon run (stacks ADR 0019).
+		// The projects of one verb run as one moon run.
 		ran = append(ran, strings.Fields(target)...)
 		commands++
 	}

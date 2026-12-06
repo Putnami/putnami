@@ -541,8 +541,8 @@ func usableMemoryBytes(capacity uint64) uint64 {
 // measured, scaled by its weight, at least one CPU and at most its ceiling:
 // rounding a task that fills 1.1 CPUs up to the 2 it is granted would hold
 // back work for CPU it leaves idle, while a task measured below one CPU still
-// holds a worker, and the one-CPU floor is what the measurements behind ADR
-// 0100's amendment ran with. A ceiling the critical-path lift raised, or one
+// holds a worker, and the one-CPU floor is what the admission measurements
+// ran with. A ceiling the critical-path lift raised, or one
 // with no measured wall time, is charged whole: the lift's cores come from the
 // work admission holds back. A task with none is charged one CPU, scaled by
 // its configured weight: charging a cold task more than it fills left CPUs

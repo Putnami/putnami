@@ -51,8 +51,9 @@ export interface MetricsSinkDeps {
  *
  * It stores nothing and never reaches `database()`: each accepted row adds to
  * the OTel counters and histograms of `@putnami/application`, which leave the
- * process only when the application exports telemetry. See
- * `doc/adr/0006-without-a-database-the-sink-counts-in-metrics.md`.
+ * process only when the application exports telemetry (the
+ * without-a-database-events-are-counted-in-metrics requirement of
+ * specs/web-analytics-collection.json).
  *
  * One view reaches a sink up to three times, and the browser's sends can reach
  * any instance, so each row is counted from what it carries alone:

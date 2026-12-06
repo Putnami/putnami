@@ -435,8 +435,7 @@ import path is the client's `go.mod` module.
 ## Support and compatibility
 
 `@putnami/client` is a public, documented, maintained package classified
-`stable`. Its service-clients specification and its accepted decision records
-live next to the package source.
+`stable`. Its service-clients specification lives next to the package source.
 
 The promise is that a call has one latency budget. `timeoutMs` bounds the whole
 call rather than a single attempt: each attempt's timeout is clamped to the

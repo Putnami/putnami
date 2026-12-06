@@ -18,9 +18,7 @@ table there describes what an emitter STAMPS.
 
 ## Who owns what
 
-A `--output=jsonl` line used to blur two layers. They are now split, and the
-split is recorded in
-[`adr/0002-delete-the-producerless-stream-envelopes.md`](adr/0002-delete-the-producerless-stream-envelopes.md):
+A `--output=jsonl` line used to blur two layers. They are now split:
 
 | Layer | Owner | Version |
 |-------|-------|---------|

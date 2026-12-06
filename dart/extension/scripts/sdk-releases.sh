@@ -4,7 +4,7 @@
 # SHA-256 the dart-archive publishes for each platform's archive, and the
 # newest stable Flutter release of each minor from 3.10 on each platform, with
 # the SHA-256 its release manifest states. A pin moves only when a release of
-# the extension ships a regenerated file (ADR 0003 of @putnami/dart).
+# the extension ships a regenerated file.
 #
 #   dart/extension/scripts/sdk-releases.sh
 #

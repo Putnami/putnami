@@ -282,8 +282,7 @@ This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It carries two public
 promises:
 
-- **[Relational persistence](specs/relational-persistence.json)**, with the
-  [request-is-the-transaction-boundary ADR](doc/adr/0001-the-request-is-the-transaction-boundary.md).
+- **[Relational persistence](specs/relational-persistence.json)**.
   Transactional mode reserves nothing until the first write; the request-scoped
   `UnitOfWork` is the sole committer and finalizes at most once; a unit spanning
   several datasources is best-effort and reports a partial commit as an error,

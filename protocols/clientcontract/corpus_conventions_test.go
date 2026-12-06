@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// closedIntegerFormats is the set ADR 0004 fixes. An integer schema outside it,
-// or without a format at all, is a declaration this contract cannot emit a
-// lossless client for.
+// closedIntegerFormats is the closed set of integer widths. An integer schema
+// outside it, or without a format at all, is a declaration this contract cannot
+// emit a lossless client for.
 var closedIntegerFormats = map[string]bool{"int32": true, "int64": true, "uint32": true, "uint64": true}
 
 // TestCorpusUsesTheFrameworkErrorVocabulary guards ADR 0003 from the corpus
@@ -39,9 +39,9 @@ func TestCorpusUsesTheFrameworkErrorVocabulary(t *testing.T) {
 	}
 }
 
-// TestCorpusDeclaresIntegerWidthExactly guards ADR 0004 from the corpus side:
-// every integer schema names its width and carries exact bounds, so no reader
-// has to guess and no emitter has to default.
+// TestCorpusDeclaresIntegerWidthExactly guards the declared integer width from
+// the corpus side: every integer schema names its width and carries exact
+// bounds, so no reader has to guess and no emitter has to default.
 func TestCorpusDeclaresIntegerWidthExactly(t *testing.T) {
 	integers := 0
 	forEachCorpusFile(t, func(t *testing.T, path string, raw []byte) {
@@ -56,7 +56,7 @@ func TestCorpusDeclaresIntegerWidthExactly(t *testing.T) {
 			integers++
 			format, _ := node["format"].(string)
 			if !closedIntegerFormats[format] {
-				t.Errorf("%s declares an integer with format %q; ADR 0004 requires int32, int64, uint32 or uint64", path, format)
+				t.Errorf("%s declares an integer with format %q; an integer must declare int32, int64, uint32 or uint64", path, format)
 			}
 			if _, ok := node["minimum"]; !ok {
 				t.Errorf("%s declares an integer without an exact minimum", path)
@@ -71,7 +71,7 @@ func TestCorpusDeclaresIntegerWidthExactly(t *testing.T) {
 	}
 }
 
-// TestCorpusDeclaresAHandshakeBudget pins the field ADR 0005 adds: the corpus
+// TestCorpusDeclaresAHandshakeBudget pins the handshake budget field: the corpus
 // exercises it, so a reader that drops it fails here rather than silently
 // folding the handshake back into the attempt budget.
 func TestCorpusDeclaresAHandshakeBudget(t *testing.T) {

@@ -37,7 +37,7 @@ import (
 //     workspace-scoped, uncacheable declaration is gone with the render it
 //     served; the workspace-scoped read stays, because the guard
 //     still answers about the whole workspace. Its key is `git:**`, the
-//     candidate cut the guard reads and nothing else (clientgen ADR 0006).
+//     candidate cut the guard reads and nothing else.
 //
 // These assertions read the REAL manifest. A guard that stops being planned,
 // gains a dependency, or loses its key would keep passing its own unit tests
@@ -164,7 +164,7 @@ func TestNativeValidatePlansNoGeneration(t *testing.T) {
 		t.Fatalf("guard reads = %+v; the guard answers about the whole workspace and must say so", guard.JobDef.Reads)
 	}
 	if !guard.JobDef.Cache {
-		t.Fatal("the guard is not cacheable; it reads the Git candidate cut its git:** key hashes (clientgen ADR 0006)")
+		t.Fatal("the guard is not cacheable; it reads the Git candidate cut its git:** key hashes")
 	}
 
 	// A provider with an in-module target and a client project: still the

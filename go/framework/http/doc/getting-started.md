@@ -617,10 +617,7 @@ The package defines typed error codes for structured error handling:
 ## Contract and compatibility
 
 See the [HTTP services specification](../specs/http-services.json), the
-[request-scope ADR](adr/0001-request-scope-follows-the-response.md), the
-[bounded-resource ADR](adr/0002-framework-owned-bounds.md), the
-[route-plugin ADR](adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md),
-and [support
+[secure-by-default ADR](adr/0006-a-server-is-secure-by-default.md), and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

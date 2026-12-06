@@ -11,10 +11,10 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// These tests pin the wiring of ADR 0017: the test step keys on the identity
-// of the binaries it tests, on what its own generate and describe steps
-// wrote, and on its project's files, and on no key of a step that moves with
-// the Go sources of the dependency closure.
+// These tests pin the wiring of the test identity: the test step keys on the
+// identity of the binaries it tests, on what its own generate and describe
+// steps wrote, and on its project's files, and on no key of a step that moves
+// with the Go sources of the dependency closure.
 
 // testSteps indexes the test command's steps by id.
 func testSteps(t *testing.T, m *proto.Manifest) map[string]proto.PipelineStep {

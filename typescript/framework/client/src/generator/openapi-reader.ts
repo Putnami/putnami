@@ -32,7 +32,7 @@ export interface ReadOpenApiOptions {
 
 /**
  * Operation-scope extension naming the external authority that owns an
- * operation of a first-party document (clientcontract ADR 0011).
+ * operation of a first-party document.
  */
 const EXTERNAL_CONTRACT_KEY = 'x-putnami-external-contract';
 
@@ -849,7 +849,7 @@ function compareStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-/** The schema keyword that declares an opaque JSON value (clientcontract ADR 0008). */
+/** The schema keyword that declares an opaque JSON value. */
 const OPAQUE_JSON_KEY = 'x-putnami-json';
 /** The keywords that may stand beside it: they document the value and change nothing a client decodes. */
 const OPAQUE_JSON_SIBLINGS = new Set([OPAQUE_JSON_KEY, 'title', 'description']);
@@ -1459,7 +1459,7 @@ const RESERVED_SUBPROTOCOL_PREFIX = 'putnami.service.';
 const SUBPROTOCOL_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 /**
- * Check one provider-owned websocket wire (ADR 0010): JSON values under a
+ * Check one provider-owned websocket wire: JSON values under a
  * declared token or raw octets, on a bidirectional stream, outside the
  * first-party namespace, with no framework resume. The rules and their codes
  * are the Go reader's, in the Go reader's order.
@@ -2112,11 +2112,11 @@ function validateCacheInvalidationFields(
 /**
  * The top-level properties of an operation's JSON success bodies, each mapped
  * to whether every body that declares it declares a comparable value. The rule
- * is the Go reader's (`CacheResponseProperties` in protocols/clientcontract,
- * ADR 0007): one local component reference is followed for a body and for each
- * property; a string, an integer or a boolean is comparable, but a string
- * declared `format: byte` or `binary` is not — this runtime decodes it to a byte
- * array no invalidation value can equal. The shared vectors in
+ * is the Go reader's (`CacheResponseProperties` in protocols/clientcontract):
+ * one local component reference is followed for a body and for each property;
+ * a string, an integer or a boolean is comparable, but a string declared
+ * `format: byte` or `binary` is not — this runtime decodes it to a byte array
+ * no invalidation value can equal. The shared vectors in
  * protocols/clientcontract/fixtures/cache/invalidation.json pin the rule.
  */
 export function cacheResponseProperties(

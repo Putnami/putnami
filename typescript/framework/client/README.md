@@ -168,9 +168,7 @@ needs to admit the call travels in the first frame. See
 This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It owns one public promise:
 
-- **[Service clients](specs/service-clients.json)**, with the
-  [one-latency-budget ADR](doc/adr/0001-one-latency-budget-per-call.md) and its
-  [stream-session ADR](doc/adr/0003-one-stream-session-owns-every-transport-lifecycle.md).
+- **[Service clients](specs/service-clients.json)**.
   `timeoutMs` bounds the whole call, not one attempt: each attempt's budget is
   clamped to what remains and a backoff sleep that would overrun the deadline is
   skipped. Only network errors, per-attempt timeouts, and the statuses you

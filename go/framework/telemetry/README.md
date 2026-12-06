@@ -124,8 +124,7 @@ application, so a request that an inner middleware refuses is still counted. It
 builds the tracer and meter providers that push to the collector, unless the
 application installs its own `NewPlugin`: that plugin then owns the providers.
 A server that also adds `HTTPMiddleware` itself counts each request once. The
-plugin registers nothing in the DI container. See [ADR
-0003](doc/adr/0003-telemetry-is-on-by-default-from-the-environment.md).
+plugin registers nothing in the DI container.
 
 ## Push telemetry (OTLP/JSON over HTTP)
 
@@ -157,7 +156,7 @@ timeout; `OTLPConfig.Timeout` only configures the built-in client.
 
 ### Logs
 
-When the environment names a collector, the plugin `FromEnvironment` returns routes, once the application starts, the default logger, and every logger derived from it before or after, to an OTLP log sink instead of stdout, with `logger.RouteDefault` ([ADR 0004](doc/adr/0004-logs-go-to-the-collector-from-the-environment.md)). An explicit `NewPlugin` exports no logs, so it does not stop that route; `OTEL_SDK_DISABLED=true` does. Applications in one process share the sink, and the last one to stop, even after a failed start, flushes and closes it. The sink pushes every 10 seconds, or at once when 512 records wait; records its bounded queue drops are counted in a warning on stderr.
+When the environment names a collector, the plugin `FromEnvironment` returns routes, once the application starts, the default logger, and every logger derived from it before or after, to an OTLP log sink instead of stdout, with `logger.RouteDefault`. An explicit `NewPlugin` exports no logs, so it does not stop that route; `OTEL_SDK_DISABLED=true` does. Applications in one process share the sink, and the last one to stop, even after a failed start, flushes and closes it. The sink pushes every 10 seconds, or at once when 512 records wait; records its bounded queue drops are counted in a warning on stderr.
 
 Once the exporter runs, stdout keeps only the records that carry the `putnami.ready` readiness marker, which `putnami serve` reads there; a record written before the exporter starts or after the last application stops, such as a final fatal error, reaches stdout too. The exporter's own diagnostics, such as a dropped batch, go as JSON lines to stderr, never to the logger it exports. A batch the collector refuses or never answers is dropped: nothing falls back to stdout and nothing is retried.
 
@@ -304,11 +303,7 @@ release notes and migration documentation rather than strict compatibility betwe
 every pre-1.0 minor.
 
 The [service telemetry specification](specs/service-telemetry.json) defines what
-the framework adds, backed by two durable decisions: [push OTLP/JSON without an
-exporter SDK](doc/adr/0001-push-otlp-json-without-an-exporter-sdk.md), [the
-middleware owns the span](doc/adr/0002-the-middleware-owns-the-span.md), and
-[telemetry is on by default from the
-environment](doc/adr/0003-telemetry-is-on-by-default-from-the-environment.md). The
+the framework adds. The
 export defaults, the final flush and the dropped collector error belong to the
 feature of the [telemetry protocol](../../../protocols/telemetry/README.md),
 `telemetry/otlp-push-contract`; the exporter, log sink and mapping tests here

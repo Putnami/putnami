@@ -41,7 +41,7 @@ type GraphPackage struct {
 	Extension string
 	// Also are the other extensions of the sync's Extension and Extensions
 	// the package runs beside Extension, such as the tool's extension for an
-	// imported project that keeps a target on the tool (ADR 0017).
+	// imported project that keeps a target on the tool.
 	Also []string
 	// Disabled are the jobs, among the sync's Jobs, the package runs none
 	// of, such as a command its tool has no task for, and the jobs qualified
@@ -54,7 +54,7 @@ type GraphPackage struct {
 }
 
 // GraphSync writes the package graph a delegated tool's export states into
-// each package's putnami.json (ADR 0008): the extension, the edges as project
+// each package's putnami.json: the extension, the edges as project
 // IDs, the inputs as the filePatterns of the extension's option layer, and
 // test in disable.jobs without a test target. It owns those members and keeps
 // every other one.

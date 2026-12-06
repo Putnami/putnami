@@ -10,7 +10,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// TestSessionReportingFrameVersionFollowsSize pins ADR 0131's rule: a frame
+// TestSessionReportingFrameVersionFollowsSize pins the frame rule: a frame
 // of more than 64 KiB is version 3 and carries at most 4 MiB, every other
 // frame is version 1, and each version keeps its own line bound.
 func TestSessionReportingFrameVersionFollowsSize(t *testing.T) {

@@ -659,8 +659,8 @@ func gitInputDirectory(dir string, patterns []string) (string, error) {
 // When every include lists the whole
 // cut, as `git:**` does, and cut reads the cut of dir, it lists the paths and
 // their index modes from that read, which starts no Git: the run's one read of
-// the workspace's cut, read again after a write of the run
-// (go.putnami.dev/protocol/job, doc/adr/0003). The paths are then relative to
+// the workspace's cut, read again after a write of the run. The paths are
+// then relative to
 // dir; the selection, the refusals and the digest are the ones the Git
 // listing gives.
 //

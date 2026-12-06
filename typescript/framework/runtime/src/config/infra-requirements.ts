@@ -15,7 +15,7 @@ const INFRA_SCHEMA_URL = 'https://putnami.dev/schemas/putnami-infra.json';
 
 // Infra secret-name grammar, from schemas/infra.json: letters, digits, '-',
 // '_', '.', '/'; 1–64 chars. A secret is named by the config key the
-// application reads it at (protocols/infra ADR 0004).
+// application reads it at.
 const SECRET_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_./-]{0,63}$/;
 
 /**

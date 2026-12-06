@@ -526,8 +526,7 @@ file Delivery lists as missing to `.../screenshots/captures/{sha256}` as
 
 A CLI that predates the operation does not know it, and withdraws this
 provider's whole proposals contract: move a workspace's CLI pin with, or
-before, the pin of a `@putnami/cloud` that declares `screenshots`
-([ADR 0015](../../tooling/contributor/doc/adr/0015-finalize-uploads-its-screenshots-through-the-proposals-contract.md)).
+before, the pin of a `@putnami/cloud` that declares `screenshots`.
 
 One call uploads one manifest within the provider's 100 second budget. The
 two routes are hand-written until the published Cloud schema declares them
@@ -920,8 +919,7 @@ registry (put-server). It does nothing when no bundle was built; pass
 `--skip-publish-migration` to skip it. Migrations run only through the
 continuous deploy, where Data's migration job applies them.
 
-`publish` depends on `build~generate`, `build~describe` and `package`
-([ADR 0017 of the extension protocol](../../protocols/extension/doc/adr/0017-a-command-may-depend-on-one-step-of-another-command.md)).
+`publish` depends on `build~generate`, `build~describe` and `package`.
 Its steps read the config schema that `generate` or `describe` writes, the
 migration bundle that `describe` stages, and the deployment declaration,
 archives and site-content bundles that `package` assembles. No step reads the

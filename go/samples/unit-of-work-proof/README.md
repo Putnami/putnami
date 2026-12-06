@@ -6,9 +6,7 @@ real Postgres, the two safety properties those primitives exist to guarantee and
 doubles as their acceptance proof.
 
 The owner contract is
-[`go/persistence-transactions`](../../framework/database/specs/persistence-transactions.json),
-with the pool-scoped atomicity decision in its
-[ADR](../../framework/database/doc/adr/0001-pool-scoped-transaction-boundaries.md).
+[`go/persistence-transactions`](../../framework/database/specs/persistence-transactions.json).
 
 | Property | Primitive | What the proof asserts |
 | --- | --- | --- |

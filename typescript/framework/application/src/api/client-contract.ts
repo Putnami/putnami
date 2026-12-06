@@ -94,7 +94,7 @@ export interface ClientSseCursor {
  * WebSocket negotiation metadata. The first-party conversation negotiates
  * `putnami.service.v1` and omits `wire`; a provider-owned wire declares
  * `wire: 'provider'`, its own token (optional on a byte stream only) and no
- * resume. Mirrors `WebSocketTransport` in `protocols/clientcontract` (ADR 0010).
+ * resume. Mirrors `WebSocketTransport` in `protocols/clientcontract`.
  */
 export interface ClientWebSocketTransport {
   readonly subprotocol?: string;
@@ -252,7 +252,7 @@ export interface ClientStreamPolicy {
 
 /**
  * Per-operation response cache a generated client honors. Mirrors
- * `resilience.cache` in `protocols/clientcontract` (ADR 0007): only a unary
+ * `resilience.cache` in `protocols/clientcontract`: only a unary
  * operation whose idempotency is `safe` or `idempotent` may declare it, and
  * never in document defaults. Entries are always partitioned by service
  * binding and forwarded user identity, whatever `keyFields` says — and only by
@@ -281,8 +281,7 @@ export interface ClientCachePolicy {
    * `invalidateResponsesByField(field, value)` — a principal id the answer
    * names while the request named something else. Each names a string, integer
    * or boolean property, never a `byte` or `binary` string, which the runtime
-   * decodes to octets; absent, answers are dropped by key prefix only
-   * (ADR 0011 of protocols/clientcontract).
+   * decodes to octets; absent, answers are dropped by key prefix only.
    */
   readonly invalidationFields?: readonly string[];
 }

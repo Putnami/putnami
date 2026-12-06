@@ -14,7 +14,7 @@ import (
 	"go.putnami.dev/tooling/sdd/extension/internal/gitread"
 )
 
-// The feature-coverage ratchet of `validate-workspace` (ADR 0003).
+// The feature-coverage ratchet of `validate-workspace`.
 //
 // The debt list only shrinks. feature-coverage-validate judges the list as it
 // stands and reads no history, so this step compares it with the list the
@@ -72,7 +72,7 @@ func BuildFeatureCoverageRatchetResult(root string, workspaceOptions map[string]
 // BuildFeatureCoverageRatchetResultFrom is BuildFeatureCoverageRatchetResult
 // reading the merge base and the debt list there from history, the change
 // history the job context carries for the same baseline
-// (go.putnami.dev/protocol/job, doc/adr/0003), and from Git when history is nil
+// (go.putnami.dev/protocol/job), and from Git when history is nil
 // or names another baseline.
 func BuildFeatureCoverageRatchetResultFrom(history *job.ChangeHistory, root string, workspaceOptions map[string]map[string]any, baseline string) (FeatureCoverageRatchetReport, error) {
 	report := FeatureCoverageRatchetReport{Debt: []string{}, BaselineDebt: []string{}, Grown: []string{}}

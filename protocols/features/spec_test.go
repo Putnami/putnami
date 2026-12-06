@@ -366,6 +366,7 @@ func TestSpecDecisionLinkLengthMatchesSchema(t *testing.T) {
 }
 
 func TestSpecRepositoryResolvesFeaturesDuplicatesAndDiscoveryPaths(t *testing.T) {
+	spectest.Proves(t, "features/feature-contracts", "a-spec-never-mints-a-feature", "a-spec-of-an-undeclared-feature-is-refused")
 	billing := basicManifest("billing", "billing/invoicing")
 	checkout := basicManifest("checkout", "checkout/purchase")
 	manifests := []ManifestSource{

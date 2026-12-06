@@ -82,7 +82,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// The features of every project are a step of validate-workspace:
 			// their key is the whole candidate cut, so one task answers for
 			// every project, and the CLI fails a run only on the findings of
-			// the projects it selected (ADR 0006 of this extension).
+			// the projects it selected.
 			Run: []proto.PipelineStep{
 				{ID: "specs", Task: "specs-validate"},
 			},
@@ -117,8 +117,8 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 				"The task declares selection none: it reads no selection and is given none, so it writes the same file under every selection and one cache entry serves every selection. " +
 				"Its findings read the workspace's Git candidate cut and nothing else: " +
 				"the tracked files and the untracked files no ignore rule excludes, which the input `git:**` holds, so editing, adding, deleting or renaming any file it reads moves the key, and an ignored file is neither read nor keyed. " +
-				"That key is an interim: " +
-				"the collector of ADR 0006 of protocols/evidence keys each check on the files it reads. " +
+				"That key is an interim, " +
+				"until an evidence collector keys each check on the files it reads. " +
 				"Across runs the task keeps each project's evaluation in a memo under the job's cacheRoot, with a digest of the answer to every read the evaluation made, and evaluates again only the projects whose reads answer otherwise; " +
 				"the memo is never an input, so a hit, a miss and a refused memo write the same bytes. " +
 				"An evidence source binding records each bound file's bytes or link text and its executable bit, and the key holds the bit too; " +
@@ -155,11 +155,11 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			},
 			// What the task writes is the same under every selection, so it
 			// declares it reads none: its job context carries no selection and
-			// its key holds no selected project (ADR 0134 of the CLI).
+			// its key holds no selected project.
 			Selection: proto.TaskSelectionNone,
 			// Required, never optionalEmpty: the task writes the file on every
 			// run, empty when it finds nothing, so the CLI never reads an
-			// earlier run's file (ADR 0134 of the CLI).
+			// earlier run's file.
 			Declares: sdkmanifest.Declares(
 				sdkmanifest.Output("evidence", sdkmanifest.File("putnami-evidence.jsonl",
 					sdkmanifest.InCommandOutput(),
@@ -212,8 +212,7 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 			// tree whose files the formatter has since rewritten.
 			Reads: []proto.ResourceRef{{ID: proto.ResourceIDSources}},
 			// Cache captures the declared projection (no noOutput): losing the
-			// projection on a hit would silently disarm the spec gate, which is
-			// the one defect ADR 0002 names for run-scoped artifacts.
+			// projection on a hit would silently disarm the spec gate.
 			Cache: cacheEnabled(),
 			Outputs: map[string]proto.TaskOutputPort{
 				"data": {Description: "Spec validation report: counts, completeness gaps and sorted diagnostics."},
@@ -924,7 +923,7 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 
 	// features-validate reads the workspace's Git candidate cut: manifests,
 	// evidence, capability manifests and every file a source binding hashes,
-	// the executable bit included, which `git:**` holds (ADR 0063 of the CLI).
+	// the executable bit included, which `git:**` holds.
 	// The project port keeps the project side, the workspace root, off ignored
 	// build output. Its cache keeps the evidence fragment file it declares, so
 	// it is enabled without noOutput.
@@ -1159,7 +1158,7 @@ func TestEveryTaskCarriesAV3Declaration(t *testing.T) {
 // exactly what makes a cache hit restore it instead of silently disarming the
 // spec gate. features-validate states its findings in the required evidence
 // fragment file the CLI's verdict reads after the session, from a run or a
-// cache hit alike (ADR 0134 of the CLI).
+// cache hit alike.
 //
 // Some tasks nevertheless WRITE into the source tree: the authoring
 // subcommands (`specs init`, `contracts generate` and the others
@@ -1319,9 +1318,9 @@ func TestCodeownersSyncDeclaresItWritesSources(t *testing.T) {
 	}
 }
 
-// TestSpecTasksKeyEveryExtensionAReaderReads pins features ADR 0006 §9: a task input cannot
-// depend on a manifest's path, so each extension a format's reader sees has a
-// static input on both cached spec tasks.
+// TestSpecTasksKeyEveryExtensionAReaderReads: a task input cannot depend on a
+// manifest's path, so each extension a format's reader sees has a static input
+// on both cached spec tasks.
 func TestSpecTasksKeyEveryExtensionAReaderReads(t *testing.T) {
 	spectest.Proves(t, "tooling/specification-driven-development", "external-spec-files-key-the-spec-tasks", "the-spec-tasks-key-every-extension-a-reader-reads")
 	data, err := os.ReadFile("putnami.extension.json")

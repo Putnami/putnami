@@ -97,7 +97,7 @@ plugin := database.NewPlugin(database.PluginConfig{
 
 **One physical pool per database.** Datasources whose resolved connections are
 identical (same host, database, user, password — the usual shape: one login,
-many schemas) share ONE physical `pgxpool` (see `doc/adr/0003`). A workload
+many schemas) share ONE physical `pgxpool`. A workload
 reading 21 schemas of one database holds one pool, not 21: one set of idle
 backends, one `MaxConns` ceiling. What differs between those datasources is
 `search_path`, and the framework sets it **per acquire**: every connection a
@@ -822,5 +822,4 @@ step starts nothing, and the job must provide the database.
   credentials, or bound values.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
-contract is `specs/persistence-transactions.json`, with the decision in
-`doc/adr/0001-pool-scoped-transaction-boundaries.md`.
+contract is `specs/persistence-transactions.json`.

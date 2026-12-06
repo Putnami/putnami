@@ -82,7 +82,7 @@ func TestTheManifestPassesBothGates(t *testing.T) {
 	}
 	for _, absent := range []string{collab.OperationAssign, collab.OperationLink, collab.OperationClaim} {
 		if _, offered := operations[absent]; offered {
-			t.Errorf("%s is offered; ADR 0001 leaves it out", absent)
+			t.Errorf("%s is offered; the spec names it a non-goal", absent)
 		}
 	}
 }

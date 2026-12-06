@@ -46,7 +46,7 @@ var bundledSourceExtensions = []string{".tsx", ".jsx", ".mts", ".ts", ".cts"}
 // node_modules of each project that depends on a framework package, and runs
 // from the npm package that project installed. An archive leaves them out:
 // the CLI would otherwise run the archived copy before each of the
-// extension's own jobs, a second generator at another version (ADR 0012).
+// extension's own jobs, a second generator at another version.
 var languageRunHooks = []string{"preBuild", "configExtract"}
 
 // ExtensionArchiveResult describes the archives one packaging wrote.
@@ -115,7 +115,7 @@ type archiveCommand struct {
 }
 
 // PackageExtensionArchives packages a TypeScript extension as the archive the
-// CLI installs from the registry (ADR 0012).
+// CLI installs from the registry.
 //
 // The stage holds the manifest with the version stamped and without the hooks
 // the TypeScript extension runs from node_modules (ArchivedManifest), the

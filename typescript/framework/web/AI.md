@@ -297,8 +297,7 @@ translation. The full guide is
 
 `@putnami/web` is classified `stable` and owns the modeled
 [`typescript/web-application-delivery`](putnami.features.json) feature. Its
-[specification](specs/web-application-delivery.json),
-[render-boundary decision](doc/adr/0001-rendering-is-explicit-across-separate-runtime-graphs.md),
+[specification](specs/web-application-delivery.json)
 and [server-authority decision](doc/adr/0002-data-and-request-security-remain-server-authoritative.md)
 are canonical. OAuth identity, WebSocket/SSE endpoint transport, UI styling, and
 persistence are owned by other packages; do not invent parallel web feature

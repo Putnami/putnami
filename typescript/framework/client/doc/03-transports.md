@@ -220,7 +220,7 @@ const blob = await client.getBlob({ path: { id: '1' } });
 - **Only `rest-json` carries octets.** A contract that dispatches them on
   Connect is refused at generation.
 
-See [ADR 0005](../../../../go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
+See [ADR 0007](../../../../go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
 
 ### Raw HTTP streams
 
@@ -270,8 +270,6 @@ const item = await items.getItems_id({ path: { id: '123' } }, { successBody: raw
   operation declares nothing to deliver.
 - **A cached answer delivers the stored bytes**, copied, so the sink never
   aliases the cache. A failed call leaves the sink empty.
-
-See [ADR 0007](adr/0007-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
 
 ## Provider-owned WebSocket wires
 
@@ -478,8 +476,7 @@ If the provider does not echo the subprotocol, the client refuses with
 
 ### One session for every transport
 
-SSE and WebSocket streams both run through `StreamSession`
-([ADR 0003](adr/0003-one-stream-session-owns-every-transport-lifecycle.md)):
+SSE and WebSocket streams both run through `StreamSession`:
 
 - five phases — `connecting → admitted → active → terminal → closed` — always
   reaching `closed`;

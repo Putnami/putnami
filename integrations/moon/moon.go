@@ -2,8 +2,8 @@
 // runs the projects of a moon workspace as Putnami projects, with the stack
 // core of go.putnami.dev/tooling/stacks and the moon detector of putnami
 // observe, in the mode the workspace adopted it in. In delegate mode a task
-// runs moon on its project, the projects of one verb run as one moon run
-// (ADR 0019 of tooling/stacks), and moon keeps its own cache: the manifest
+// runs moon on its project, the projects of one verb run as one moon run,
+// and moon keeps its own cache: the manifest
 // disables Putnami's. In import mode a project whose language has a Putnami
 // extension runs that extension instead, for each task it runs with the same
 // tool, and every other task and project stays delegated to moon.
@@ -89,7 +89,7 @@ func ExtensionFor(mode string, p detect.Project) string {
 // with the workspace root for stack root and moon's edges. A project the mode
 // imports into a language extension is bare, a member whose tasks that
 // extension runs, unless its putnami.json names @putnami/moon too: it keeps a
-// task on moon (ADR 0017 of tooling/stacks). A bare project keeps moon's
+// task on moon. A bare project keeps moon's
 // edges, which the sync writes into its putnami.json, attributed to moon's
 // graph. A project the TypeScript extension names carries no name of its
 // own: the package name wins, and moon run still receives the moon project

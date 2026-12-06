@@ -233,7 +233,7 @@ func Generate(routes []api.DiscoveredRoute, opts Options) Document {
 		// google.protobuf.Value holds every number as a double. It keeps its
 		// REST, SSE and WebSocket transports and is left out of the descriptor,
 		// so neither the bridge nor the contract offers a Connect wire for it —
-		// the rule a raw octet payload follows (clientcontract ADR 0008).
+		// the rule a raw octet payload follows.
 		if routeCarriesOpaqueJSON(r) {
 			continue
 		}

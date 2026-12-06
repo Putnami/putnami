@@ -26,7 +26,7 @@ const Param = "docs-links"
 // target, renaming it or editing a heading an anchor names moves the key, and
 // an ignored file does not. The task also declares the runtime input
 // `workspaceCandidateFiles`, so the job reads that cut from its context and
-// starts no Git (go.putnami.dev/protocol/job, doc/adr/0003).
+// starts no Git (go.putnami.dev/protocol/job).
 func Job(markers ...string) cli.JobFunc {
 	return func(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 		if !ctx.Params.Bool(Param, true) {

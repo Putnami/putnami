@@ -165,7 +165,7 @@ directories it already knows, and merges the answers.
   When they still match, **no extension process starts** and the recorded
   answer is replayed. The current digest is read through the file index
   (`.putnami/file-index`): a file whose stat is the one recorded with its digest
-  is not read again ([ADR 0009](../../../protocols/workspace/doc/adr/0009-a-files-stat-decides-that-it-is-unchanged.md)).
+  is not read again.
   A recursive input (`**/*.go`) is answered the same way without a walk:
   `.putnami/probe-witness.json` keeps its digest with the stat of every
   directory its walk listed and every file it read, and while each stat holds

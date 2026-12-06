@@ -564,7 +564,7 @@ server := fhttp.NewServerPlugin(fhttp.ServerConfig{Port: 8080})
 ## Support and contract
 
 `go.putnami.dev/http` is `stable` in the workspace support catalog. Its behavior
-is defined by the HTTP services specification and two accepted decision records
+is defined by the HTTP services specification and an accepted decision record
 next to the package source (`go/framework/http/specs/` and
 `go/framework/http/doc/adr/`). Before v1.0.0 a minor `0.x` release may still
 contain a documented breaking change; strict compatibility between every pre-1.0

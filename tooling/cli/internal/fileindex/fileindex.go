@@ -1,7 +1,7 @@
 // Package fileindex is the machine-local index that maps a file's stat to the
 // content digest read from it, so an unchanged file is not read again.
 //
-// The rule is git's (protocols/workspace ADR 0009): a file whose stat equals
+// The rule is git's: a file whose stat equals
 // the stat recorded beside a digest is unchanged, and the digest answers for
 // its content. The rule holds only for a file that could not have changed
 // within the timestamp tick it was recorded in, so an entry is recorded only
@@ -1046,8 +1046,7 @@ func StatAny(path string) (Stat, bool) {
 }
 
 // TrustsStats reports whether a stat answers for what lies below dir: dir is
-// on a listed local file system and this platform's stat is decoded (ADR 0009
-// §3 of protocols/workspace).
+// on a listed local file system and this platform's stat is decoded.
 func TrustsStats(dir string) bool {
 	return statDecoded && localFilesystem(dir)
 }

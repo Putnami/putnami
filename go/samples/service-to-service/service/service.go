@@ -79,7 +79,7 @@ type BodyFidelity struct {
 }
 
 // AuditRecord carries values the provider stores without interpreting them.
-// Each Go form publishes one closed declaration (clientcontract ADR 0008):
+// Each Go form publishes one closed declaration:
 // json.RawMessage and the empty interface are `x-putnami-json: any`, and a map
 // of the empty interface is an object with free-form values. Payload and Note
 // keep the caller's exact bytes; Value and Attributes go through Go's own

@@ -1282,8 +1282,8 @@ func TestRegistriesParamIsNotACacheKeyInput(t *testing.T) {
 }
 
 // Two lanes that build one tree resolve two versions of its line, so a task the
-// cache can serve reads the line's version only when its key carries it (ADR
-// 0060). Every other cached task reads the tree's version, 0.0.0, and no
+// cache can serve reads the line's version only when its key carries it.
+// Every other cached task reads the tree's version, 0.0.0, and no
 // commit, in its own version and in every project reference.
 func TestBuildJobContextGivesTheLineVersionOnlyToATaskWhoseKeyCarriesIt(t *testing.T) {
 	t.Parallel()

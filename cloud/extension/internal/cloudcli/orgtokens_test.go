@@ -385,8 +385,8 @@ func TestTokenHelpNamesTheOrganizationCommands(t *testing.T) {
 }
 
 // putnami cloud login, logout and token are interactive and
-// workspace-optional, so the CLI runs them outside any workspace (CLI ADR
-// 0051): a person with no workspace signs in, then creates the token.
+// workspace-optional, so the CLI runs them outside any workspace: a person
+// with no workspace signs in, then creates the token.
 func TestSignInAndTokenCommandsRunWithoutAWorkspace(t *testing.T) {
 	spectest.Proves(t, ingestTokenFeature, "signs-in-outside-a-workspace", "sign-in-and-token-commands-run-without-a-workspace")
 	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.extension.json"))

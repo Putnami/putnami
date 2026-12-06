@@ -733,8 +733,7 @@ func machineLastMemory(t *testing.T) string {
 
 // TestEachWorktreeIsServedByAWorkerOfItsOwn serves two worktrees in turn:
 // each gets a worker of its own, which serves it again on its next request,
-// so the two can progress at once instead of one refusing the other (CLI ADR
-// 0116 §1).
+// so the two can progress at once instead of one refusing the other.
 func TestEachWorktreeIsServedByAWorkerOfItsOwn(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")

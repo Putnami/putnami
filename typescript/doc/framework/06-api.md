@@ -529,8 +529,6 @@ export default adminOnly({ users: UserStore })
 - A second `.inject()` replaces the first one's tokens: a preset that injects takes the route's own tokens as its argument, as `adminOnly` does. A preset that injects nothing is just `() => endpoint().secure()`.
 - Data computed from the request, such as the tenant or the caller's feature set, is not a preset's job, and no application middleware adds typed members to `ctx` beyond the framework's `ctx.user`, which its identity resolver sets: declare it as a [request-scoped provider](/docs/frameworks/typescript/dependency-injection#request-scoped-context) and read it with `.inject()`.
 
-[ADR 0012](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/adr/0012-presets-extend-an-endpoint-and-request-scoped-di-carries-per-request-data.md) of `@putnami/application` settles both ways of extending an endpoint.
-
 ## Schema validation
 
 ### Primitive types

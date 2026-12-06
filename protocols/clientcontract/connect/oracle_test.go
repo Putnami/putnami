@@ -418,7 +418,7 @@ func TestConnectTimeoutHeaderFollowsTheSpecification(t *testing.T) {
 }
 
 // The first-party error detail is the message the TypeScript provider publishes
-// (ADR 0003 of @putnami/application): code = 1 string, http_status = 2 int32,
+// (ADR 0004 of @putnami/application): code = 1 string, http_status = 2 int32,
 // details_json = 3 string. Pinning its bytes here, in both packages, is what
 // makes a Go client and a TypeScript client read one encoding — and what would
 // catch either side drifting from the other.

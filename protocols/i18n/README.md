@@ -35,8 +35,7 @@ yet carrying a stable cross-implementation commitment.
 - The Go test checks every fixture against its schema, and the `@putnami/web`
   test reads the same fixtures: both accept the valid ones and refuse the
   invalid ones.
-- What is *missing* for `stable`, against the protocol rows of
-  [ADR 0002](../support/doc/adr/0002-promotion-and-demotion-criteria.md):
+- What is *missing* for `stable`:
   a consumer across a boundary this repository does not control (every
   reader today is `@putnami/web`), and a pinned version anchor asserted by a
   test (the schemas carry no version, and `i18n.go` names none), and an N-1

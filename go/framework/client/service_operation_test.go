@@ -423,8 +423,9 @@ func TestRemoteErrorProjectsDeclaredBodyAndNeverLeaksSecretsOrRawResponse(t *tes
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
 		writer.WriteHeader(http.StatusNotFound)
-		// ADR 0006: the declared schema describes `details`; `code`, `error` and
-		// `message` are the envelope ADR 0003 fixed and are never re-declared.
+		// clientcontract ADR 0006: the declared schema describes `details`;
+		// `code`, `error` and `message` are the envelope its ADR 0003 fixed and
+		// are never re-declared.
 		_, _ = writer.Write([]byte(`{"code":"errors.not_found","error":"Not Found","message":"no such item",` +
 			`"details":{"reason":"contains active-service-token","token":"body-secret","active-service-token":"key-secret"}}`))
 	}))

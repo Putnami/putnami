@@ -67,7 +67,7 @@ A version 3 document declares CI intent and optional review guidance:
   `memberFrameworks: true` opts the repository into recording, on each image
   member it republishes, the `frameworks` its project resolved: each
   `go.putnami.dev/` module of its `go.mod` and each installed `@putnami/`
-  package (`protocols/distribution` ADR 0008). It is off by default for the
+  package (`protocols/distribution` ADR 0005). It is off by default for the
   same reason.
 - `rules` is an ordered first-match list. A rule selects exactly one trigger —
   `branches`, `tags`, or `pullRequests: true` — and lists in `publish` the
@@ -346,16 +346,14 @@ Every refusal carries the stable code `ci.invalid_baseline` on the field path
 `rules[i].baseline`. `Explain` reports the baseline with the rule it matched,
 and resolves nothing: which head that channel holds, and whether the
 publication is authorized to read it, are remote decisions this report labels
-unresolved. See [ADR 0004](doc/adr/0004-a-rule-names-its-baseline-channel.md)
-and `protocols/distribution` ADR 0006.
+unresolved.
 
 Retraction and expiry name a **head**, never a release set: the sets a channel
 pointed at are immutable and content-addressed, and other channels or
 deployments may still reference them. Whether, when, and how a provider
 retracts is the provider's part of the contract; this module validates the
 declaration, carries it through canonicalization, and reports it in
-`Explain`, which resolves no authority. See
-[ADR 0003](doc/adr/0003-published-channel-lifetime.md).
+`Explain`, which resolves no authority.
 
 ## The change plan
 
@@ -503,9 +501,7 @@ The verdict of a change, identified by its repository and reference, at its
 head can be computed more than once, for example when a late answer arrives or
 another run folds new evidence. `revision` counts those computations from 1,
 whatever run they fold, and a higher `revision` replaces every lower one. See
-[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md),
-[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md)
-and [ADR 0009](doc/adr/0009-a-verdict-revision-counts-per-change.md).
+[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md).
 
 ## The verdict policy
 
@@ -720,15 +716,12 @@ agent guidance and cache verify read the document's commands.
 This module records its shape in
 [ADR 0001](doc/adr/0001-commands-rules-environments-distribution.md), which
 replaced `gate` with `commands`, moved deploy off the branch rule, and gave
-`distribution` a home, the lifetime of a published channel in
-[ADR 0003](doc/adr/0003-published-channel-lifetime.md), and the ImpactPlan as
+`distribution` a home, the ImpactPlan as
 the document a ChangePlan projects in
 [ADR 0005](doc/adr/0005-a-change-plan-projects-an-impact-plan.md), and the
 one verdict of a run in
-[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md), amended by
-[ADR 0007](doc/adr/0007-a-verdict-names-the-tested-tree-and-what-it-does-not-know.md)
-and by [ADR 0009](doc/adr/0009-a-verdict-revision-counts-per-change.md),
-which counts a verdict's revisions per change at its head.
+[ADR 0006](doc/adr/0006-a-run-carries-one-verdict.md),
+which also counts a verdict's revisions per change at its head.
 Anything not settled there is enforced by the schema and
 the tests rather than by a separate record. When a further decision becomes
 contested — the first candidate is whether the canonical digest is part of the

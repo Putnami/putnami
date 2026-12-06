@@ -190,8 +190,7 @@ function instantiateBoundClient<T extends BaseClient>(
       interceptors: [
         ...bindingHeaders,
         // Next: a fresh answer costs no deadline, credential, breaker or
-        // retry, and a stale one masks their failure (ADR 0007 of
-        // protocols/clientcontract).
+        // retry, and a stale one masks their failure.
         serviceResponseCacheInterceptor(descriptor.contract.service.id, lease.responses, selected.url),
         serviceCallTelemetryInterceptor(descriptor.contract.service.id),
         telemetryInterceptor(descriptor.contract.service.id),

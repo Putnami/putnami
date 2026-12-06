@@ -205,9 +205,7 @@ every pre-1.0 minor.
 This package does not own a feature of its own: it renders one half of the
 [`go/api-contracts`](../api/putnami.features.json) outcome, whose
 [specification](../api/specs/api-contracts.json) lives with
-[`go.putnami.dev/api`](../api). Its own durable decision is [publish the final
-route set, and do not let caches keep
-it](doc/adr/0001-publish-the-final-route-set.md).
+[`go.putnami.dev/api`](../api).
 
 Regression evidence covers [spec generation, schema mapping, and security
 schemes](openapi_test.go), [auto-discovery and late route

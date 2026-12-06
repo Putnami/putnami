@@ -19,7 +19,7 @@ import (
 // ExtensionName is the extension's name.
 const ExtensionName = "@putnami/dart"
 
-// Profile variants. Every component names one (stacks ADR 0005).
+// Profile variants. Every component names one.
 const (
 	// VariantDart is the variant of a pure Dart package outside a Flutter
 	// workspace: the profile itself.

@@ -368,8 +368,8 @@ Only a manifest with such a gate is stamped 28.
 Contract `29` (`RuntimeEntriesContract`) is additive for runtime `entries`,
 `compiledInputs` and a task that names a `runtimeEntry`. From 29 on, a task
 runs its entry where its command says `{extensionRuntime}`, and a
-workspace-local runtime that declares compiled inputs keys each task on the executable it runs (CLI ADR
-0133). A reader below 29 would run the main executable, so the floor binds a
+workspace-local runtime that declares compiled inputs keys each task on the executable it runs.
+A reader below 29 would run the main executable, so the floor binds a
 manifest wherever it loads from. Only a manifest with such a runtime or task
 is stamped 29.
 
@@ -386,8 +386,8 @@ that declares `moduleGraphEdges`: its probe attributes edges to
 the project imports, such as a Go `// indirect` require or a replace alone.
 From 31 on, the CLI accepts that source in a probe answer, names those edges in
 the job context's `workspaceProjects[].moduleGraphDependencies`, and the
-architecture contract does not count them as project dependencies
-(workspace protocol ADR 0010). A reader below 31 would reject every probe
+architecture contract does not count them as project dependencies.
+A reader below 31 would reject every probe
 answer that names the source, so it refuses the stamp instead. The floor binds
 a manifest wherever it loads from. Only a manifest whose adapter declares the
 member is stamped 31.
@@ -403,8 +403,8 @@ wherever it loads from. Only a manifest with such a port is stamped 32. A
 `^step` binding of a port that folds no artifact stays inert, as contracts
 below 32 read it, and raises no stamp.
 Contract `33` (`VerbSupervisorContract`) is additive for a verb vocabulary
-whose verb names a `supervisor`, a command of the same manifest
-(extension protocol ADR 0023). From 33 on, the verb typed alone, outside a
+whose verb names a `supervisor`, a command of the same manifest.
+From 33 on, the verb typed alone, outside a
 `--serve-env` run, runs that command once as an interactive command whose job
 context names the projects it supervises; the verb combined with other
 commands plans as before. A reader below 33 would plan the verb's steps
@@ -412,8 +412,8 @@ itself, so the floor binds a manifest wherever it loads from. Only a manifest
 whose verb names a supervisor is stamped 33.
 Contract `34` (`RuntimeToolchainSettingsContract`) is additive for a runtime
 toolchain that declares `settings`, a command whose answer describes the
-settings that change what the toolchain produces (extension protocol ADR
-0024). From 34 on, the CLI runs it once per run with the environment the
+settings that change what the toolchain produces.
+From 34 on, the CLI runs it once per run with the environment the
 toolchain's jobs receive and keys every task that uses the toolchain on the
 answer. A reader below 34 would key those tasks without it and serve a result
 built under other settings, so the floor binds a manifest wherever it loads

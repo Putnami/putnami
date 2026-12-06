@@ -44,5 +44,4 @@ See [Templates](./05-templates.md) for generated structure and workspace library
 - `putnami workspace-install` regenerates `uv.lock` when the workspace changes.
 
 The [support catalog](../../../putnami.support.json) is the canonical status
-authority. See the [experimental Python surface ADR](adr/0001-experimental-python-surface.md)
-for the boundary and durable consequences.
+authority.

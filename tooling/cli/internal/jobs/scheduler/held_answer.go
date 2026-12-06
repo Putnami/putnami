@@ -109,7 +109,7 @@ type heldPlan struct {
 	// toolchains are the toolchain fields of the jobs' keys, in plan order:
 	// the settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees, so a refreshed
-	// answer that moved one refuses the record (extension protocol ADR 0024).
+	// answer that moved one refuses the record.
 	toolchains []string
 	result     SchedulerResult
 	// entries are the witnesses of the entries the tasks served from the

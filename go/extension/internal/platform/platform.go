@@ -209,7 +209,7 @@ const (
 
 // DefaultServicePort is the port a Go service gets when nothing names one:
 // `putnami serve` exports it as PORT, and the image sets and
-// exposes it, so the service listens on the same port in both (decision D-G3).
+// exposes it, so the service listens on the same port in both.
 const DefaultServicePort = 8080
 
 // DefaultDockerPlatform is the image platform assumed when none is named. It

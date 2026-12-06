@@ -76,7 +76,7 @@ type Result struct {
 	// Unmatched are the entries of the import list that select no package.
 	Unmatched []string
 	// Conventions list each file an import rewrote to adopt Putnami's
-	// TypeScript conventions, and each manifest it did not (D-066).
+	// TypeScript conventions, and each manifest it did not.
 	Conventions []string
 	// Notes say how Putnami runs a task that moved differently from
 	// Turborepo, such as the projects --impacted lints.
@@ -219,7 +219,7 @@ func Sync(root string, opts Options) (Result, error) {
 			}
 		}
 		// An imported package names @putnami/typescript only when one of its
-		// tasks moves (ADR 0017 of tooling/stacks): one that moves none runs
+		// tasks moves: one that moves none runs
 		// on Turborepo alone, as a delegated package does.
 		if moved {
 			m.extensions = append(m.extensions, TypeScriptExtension)
@@ -497,8 +497,8 @@ func (m member) delegates() bool {
 	})
 }
 
-// turboReachable reports whether a delegated task finds turbo where it looks
-// (ADR 0018 of the stack core): in the directories the profile's
+// turboReachable reports whether a delegated task finds turbo where it
+// looks: in the directories the profile's
 // toolchain.path names under the workspace root, then on PATH.
 func turboReachable(root string) bool {
 	profile, err := stacks.Decode(profileJSON)

@@ -1,5 +1,5 @@
 // Command keyclosure fails when the test key of a project does not hold every
-// file of the Go closures its tests compile at run time (ADR 0004). A project
+// file of the Go closures its tests compile at run time. A project
 // whose module cannot require go.putnami.dev/tooling/cli/repository, a
 // published framework module, runs it from a test:
 //

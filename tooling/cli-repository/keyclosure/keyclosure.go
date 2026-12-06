@@ -2,17 +2,17 @@
 // CLI's module keys every Go file those tests compile.
 //
 // Such a project links only its own runner: the identity of its test binaries
-// (go/extension ADR 0017) names none of the packages go test compiles when the
-// runner starts it over tooling/cli, nor those of an extension a marked test
-// builds from source. ADR 0017, decision 5, keys a source compiled at run time
-// only when the project declares it in options.test.filePatterns. Missing
-// lists what the declaration does not hold, so a test fails as soon as the
-// closure grows past it: any growth edits a file the key already holds (an
-// import in a keyed source, a go.mod), so the key moves and the check runs.
+// names none of the packages go test compiles when the runner starts it over
+// tooling/cli, nor those of an extension a marked test builds from source. A Go
+// test run keys a source compiled at run time only when the project declares it
+// in options.test.filePatterns. Missing lists what the declaration does not
+// hold, so a test fails as soon as the closure grows past it: any growth edits
+// a file the key already holds (an import in a keyed source, a go.mod), so the
+// key moves and the check runs.
 //
 // It is test support: _test.go files import it, and its command
-// (cmd/keyclosure) runs it for a module that cannot require this one (ADR
-// 0004). Nothing publishes it.
+// (cmd/keyclosure) runs it for a module that cannot require this one. Nothing
+// publishes it.
 package keyclosure
 
 import (
@@ -235,7 +235,7 @@ func Missing(repoRoot, projectDir string, patterns []string, roots []Root) ([]st
 
 // MissingExcept is Missing without the files linked holds, absolute paths:
 // the files of the packages the project's own test binaries link, which the
-// identity of those binaries keys (go/extension ADR 0017). A module's go.mod
+// identity of those binaries keys. A module's go.mod
 // is never exempt: a root listed with GOWORK=off chooses its build list from
 // it, which the identity of a workspace build does not name. Its go.sum is
 // held with it, a superset of what the build verifies.

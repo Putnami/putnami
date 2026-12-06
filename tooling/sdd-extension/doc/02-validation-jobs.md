@@ -16,8 +16,7 @@ question; the architecture graph is a property of the whole workspace and
 answering it 82 times would be 82 identical answers. A project's features are
 a per-project question too, but their read set is the whole workspace, so one
 `features-validate` task answers it for every project and states its findings
-as evidence fragments the CLI judges per selected project
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+as evidence fragments the CLI judges per selected project.
 
 That split is scheduling reality, not a user-facing concept — nobody thinks
 "validate my work, per activation model". So `validate` declares
@@ -268,8 +267,9 @@ the verdict.
   and a breaking commit reverted later on the branch still declares its break.
   Rebase the branch onto the base and drop those commits. The step does not
   run when `--impacted` selects no project, because the run then plans no job. It is never cached (see
-  [below](#breaking-marker-validate--never-cached)). The decision is
-  [ADR 0001](adr/0001-the-squash-commit-keeps-the-breaking-marker.md).
+  [below](#breaking-marker-validate--never-cached)). The rule is the
+  requirement `squash-keeps-the-breaking-marker` of the
+  [specification](../specs/specification-driven-development.json).
 - **`agent-attribution-validate`** — the agent-attribution step. The squash
   commit is the only commit of a pull request that reaches the base branch,
   and a coding agent, or the service that hosts it, can sign its message.
@@ -312,8 +312,8 @@ the verdict.
   is never checked. It is cached under a key that holds the message and the
   workspace option (see
   [below](#agent-attribution-validate--keyed-by-the-message-and-the-option)).
-  The decision is
-  [ADR 0002](adr/0002-the-squash-commit-names-no-agent.md).
+  The rule is the requirement `squash-names-no-agent` of the
+  [specification](../specs/specification-driven-development.json).
 
 - **`feature-coverage-validate`** — the feature-coverage gate. Every project
   answers one question: which outcome does its code serve? A project answers
@@ -354,8 +354,9 @@ the verdict.
   `feature-coverage-ratchet-validate` refuses a new entry. This step reads no
   history. A manifest or a spec covers its project when it is a tracked or
   unignored file, and the step is cached on the input `git:**` (see
-  [Caching](#the-steps-cached-on-the-git-candidate-cut)). The decision is
-  [ADR 0003](adr/0003-every-project-carries-a-feature-a-spec-or-a-feature-authority.md).
+  [Caching](#the-steps-cached-on-the-git-candidate-cut)). The rule is the
+  requirement `every-project-carries-feature-coverage` of the
+  [specification](../specs/specification-driven-development.json).
 
 - **`feature-coverage-ratchet-validate`** — the shrink-only rule of the debt
   list. It reads `options.sdd.featureCoverage.debt` in `putnami.workspace.json`
@@ -726,8 +727,7 @@ implements one import, partial adoption inside it is exactly what this catches. 
 `planned` import is never expected to be implemented — it is a target.
 
 Neither finding can create a permission: evidence is derived fact, like an
-observed edge, and only a reviewed declaration authorizes anything
-([ADR 0001](../../../protocols/architecture/doc/adr/0001-declarations-are-authority-observations-are-evidence.md)).
+observed edge, and only a reviewed declaration authorizes anything.
 
 The coverage report says exactly what happened. `coverage.domainAccess` moves
 from `not-detected` to **`framework-evidence`**, and a transport category moves
@@ -768,7 +768,7 @@ The task is workspace-once, so its project is rooted at the workspace root.
 The project port names the root's own manifest only so that the project side
 of the key is not empty: the CLI keys an empty project side on every file under
 the project root, ignored build output included. The key on the whole cut is
-an interim: the collector of ADR 0006 of `protocols/evidence` keys each check
+an interim, until an evidence collector keys each check
 on the files it reads.
 
 The extension manifest that resolves a surface is a file of the cut, so
@@ -833,8 +833,7 @@ reads moves none. The memo never changes what the task writes: a memo that is
 absent, over 64 MiB, damaged, or written by another executable or for another
 view is ignored, and the task writes the bytes of a fresh evaluation. A run
 replaces the memo whole through a rename, and leaves it as it is when it
-reused every entry
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+reused every entry.
 
 It states every diagnostic of every evaluation as a `finding` fragment of
 source format `putnami-sdd` in `putnami-evidence.jsonl`, a required file of its
@@ -870,8 +869,7 @@ project that does not parse, and a record followed across a project boundary.
 A run narrowed to the first project does not fail on those; a run that selects
 the owner does. A duplicate feature id and an unresolved contribution are
 stated at every file they concern, so a run that selects any project involved
-fails on them
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+fails on them.
 
 `putnami features validate`, the interactive command, still reads the disk,
 the version Git resolved, and the HEAD commit it reports.
@@ -956,8 +954,7 @@ runs the step again and an unchanged one is served from the cache. The
 again. The key holds the whole of `putnami.workspace.json`, not only the
 `sdd` options layer, so an edit of any other member of the file runs the step
 again too. The step reads no other file and no history, so the key needs
-nothing more. The decision is
-[ADR 0002](adr/0002-the-squash-commit-names-no-agent.md).
+nothing more.
 
 ### `feature-coverage-ratchet-validate` — never cached
 
@@ -1017,8 +1014,7 @@ needs a fact the context does not carry, the fix is an additive member in
 `protocols/job` — not a private read.
 
 One fact is still missing on the job wire, documented in
-`internal/wsview`'s package doc and in
-[ADR 0013](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md):
+`internal/wsview`'s package doc:
 
 | Missing | Consequence today |
 |---|---|

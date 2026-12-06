@@ -223,9 +223,8 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 [release policy](../../../RELEASE.md) requires release notes and migration
 documentation rather than strict compatibility between every pre-1.0 minor.
 
-The [typed configuration specification](specs/typed-configuration.json) and
-[precedence ADR](doc/adr/0001-precedence-and-fail-loud-mapping.md) define the
-contract. Regression evidence covers [source precedence and typed
+The [typed configuration specification](specs/typed-configuration.json)
+defines the contract. Regression evidence covers [source precedence and typed
 mapping](config_test.go), [strict conversions](config_extra_test.go), [source
 discovery](discover_test.go), [sensitive values](sensitive_test.go), and [YAML
 sources](yaml_test.go).

@@ -44,23 +44,23 @@ import (
 
 // runFeaturesValidate is the features step of the workspace-scoped
 // `validate-workspace` command: the durable feature manifests of every project
-// and the evidence that backs them (ADR 0006 of this extension).
+// and the evidence that backs them.
 //
 // It validates each project `validate` activates on as a per-project task
 // would, and states what each evaluation reports as finding fragments in
 // putnami-evidence.jsonl, its declared command-output file, which it writes on
 // every run, empty when nothing is found. It publishes no diagnostic and
 // succeeds whatever the findings say: the CLI reads the fragments after the
-// session and fails the run on the error findings of the projects it selected
-// (ADR 0134 of the CLI). The task reads no selection, so it writes the same
-// file under every selection.
+// session and fails the run on the error findings of the projects it selected.
+// The task reads no selection, so it writes the same file under every
+// selection.
 //
 // The task is cached (D8) on the input `git:**`, the workspace's Git candidate
 // cut, an interim until the evidence collector keys each check on what it
 // reads, and its findings read that cut and nothing else
 // (sdd.BuildFeatureFindingsResult). An evidence source binding records
 // each bound file's bytes or link text and its executable bit, which the key
-// holds too (ADR 0063 of the CLI); a submodule or an unmerged path produces no
+// holds too; a submodule or an unmerged path produces no
 // key, so a run that meets one is never served. Every project carries the
 // tree base version, and nothing it writes names a commit, so two runs on one
 // tree write the same bytes whatever the commit, the ref or the checkout.
@@ -551,9 +551,9 @@ func runAgentAttributionValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []str
 // `validate-workspace` command. Every member of the workspace carries a
 // feature of its own, a spec, or a reviewed featureAuthority, unless the
 // committed debt list in options.sdd.featureCoverage.debt names it; the list
-// is exact, so an entry whose project is covered fails until it is removed
-// (ADR 0003 of this extension). A workspace that declares no list has not
-// adopted the gate and passes with a note.
+// is exact, so an entry whose project is covered fails until it is removed. A
+// workspace that declares no list has not adopted the gate and passes with a
+// note.
 //
 // Like decisions-validate it reads the candidate cut and is cached on the input
 // `git:**`, which holds every manifest and spec it reads and the debt list.
@@ -587,7 +587,7 @@ func runFeatureCoverageValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []stri
 // `validate-workspace` command. It reads options.sdd.featureCoverage.debt in
 // putnami.workspace.json at the merge base of the run's impacted baseline and
 // HEAD, and fails naming each current entry that list does not hold: the debt
-// list only shrinks (ADR 0003 of this extension). A run that selected its
+// list only shrinks. A run that selected its
 // projects another way names no baseline and passes with a note.
 //
 // The step reads Git history, which the candidate cut does not hold, so it is

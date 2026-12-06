@@ -212,8 +212,6 @@ form carries; a present digest must match, and an empty one is
 `http_routes.invalid_digest`. A consumer built before this rule refuses a
 committed inventory as a whole, which fails safe toward deny: upgrade every
 reader of committed inventories before its producers write the committed form.
-[ADR 0003](doc/adr/0003-the-committed-inventory-derives-its-digest.md)
-records this choice.
 
 The golden under `fixtures/equivalence/` pins the exact cross-language byte
 form, and `http-routes.committed.golden.json` beside it pins the committed
@@ -244,8 +242,6 @@ A consumer that predates it rejects a manifest carrying it as
 `http_routes.unknown_field` and refuses the whole inventory, which fails safe
 toward deny. Upgrade every consumer of an inventory before a producer writes
 `proves` into it.
-[ADR 0002](doc/adr/0002-optional-members-fail-closed-on-old-consumers.md)
-records this choice.
 
 `digest` became optional under the same rule, so a project commits its
 inventory without it (see [the committed form](#the-committed-form)). Its

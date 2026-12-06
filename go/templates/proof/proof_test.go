@@ -166,12 +166,11 @@ func TestEveryModuleARenderedProjectCompilesIsADeclaredInput(t *testing.T) {
 }
 
 // TestTheKeyHoldsEveryGoFileARenderedProjectCompiles pins the cache key from
-// the rendered side (tooling/cli-repository ADR 0004): keyclosure lists what
-// each rendered template compiles and tests, in the rendered workspace whose
-// go.work copies this repository's, and fails on any file inside the
-// repository that options.test.filePatterns does not hold, so a change to it
-// reruns the proof. This module cannot require keyclosure's, so the test
-// runs its command.
+// the rendered side: keyclosure lists what each rendered template compiles and
+// tests, in the rendered workspace whose go.work copies this repository's, and
+// fails on any file inside the repository that options.test.filePatterns does
+// not hold, so a change to it reruns the proof. This module cannot require
+// keyclosure's, so the test runs its command.
 func TestTheKeyHoldsEveryGoFileARenderedProjectCompiles(t *testing.T) {
 	proofDir := workingDirectory(t)
 	root := workspaceRoot(t, proofDir)
@@ -208,9 +207,9 @@ func TestTheKeyHoldsEveryGoFileARenderedProjectCompiles(t *testing.T) {
 	}
 }
 
-// TestEveryGoTemplateDeclaresOneFeatureUnderProjectScaffolding pins ADR 0003 of
-// tooling/scaffold: each template declares one feature of its own, whose
-// parent is tooling/project-scaffolding.
+// TestEveryGoTemplateDeclaresOneFeatureUnderProjectScaffolding pins that each
+// template declares one feature of its own, whose parent is
+// tooling/project-scaffolding.
 func TestEveryGoTemplateDeclaresOneFeatureUnderProjectScaffolding(t *testing.T) {
 	for _, tpl := range discoverTemplates(t, filepath.Dir(workingDirectory(t))) {
 		features := templateFeatures(t, tpl)

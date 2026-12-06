@@ -101,7 +101,7 @@ var errKeptConflict = errors.New("the restored entry holds bytes at a ceded path
 // (which needs the exclusive lock) cannot reclaim the blob mid-copy, as it
 // cannot during an ingest.
 //
-// keep is for a directory output that CEDES subpaths (protocol ADR 0003): it
+// keep is for a directory output that CEDES subpaths: it
 // lists them, output-relative and in slash form, and whatever the destination
 // already holds at each of them is left exactly as it is.
 //
@@ -856,8 +856,8 @@ func randomSuffix() string {
 // src, every directory with src's mode and every regular file with the
 // manifest's mode, size and digest, and nothing else outside the kept
 // subtrees. A file's digest is read through the file index, so an unchanged
-// destination is answered without reading it, under the index's rule
-// (protocols/workspace ADR 0009). src is walked for its directories and
+// destination is answered without reading it, under the index's rule. src
+// is walked for its directories and
 // stated; only its project build stamp is read, because a stamp that differs
 // from it in the fields the scheduler owns alone is held
 // (destinationFileDigest). A file the manifest does not list, a link or any
@@ -1067,9 +1067,9 @@ func destinationFileDigest(path, src string, file cache.FileEntry, stamp bool) b
 }
 
 // RemoveTaskOutputFile removes the file or symlink at dest without following
-// a link, as the emptying of a file output that declares emptied does (CLI ADR
-// 0107). On Windows it waits out a handle another process briefly holds. An
-// absent dest is not an error.
+// a link, as the emptying of a file output that declares emptied does. On
+// Windows it waits out a handle another process briefly holds. An absent dest
+// is not an error.
 func RemoveTaskOutputFile(dest string) error {
 	if err := robustio.Remove(dest); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

@@ -100,7 +100,7 @@ semantic scope coverage and material decisions. A local checkpoint that was
 not transferred cannot promise another workspace a working asset.
 
 Hosted publication with a parent task and no `--workflow-file` writes its own
-delivery record ([ADR 0019](adr/0019-the-hosted-gate-writes-its-delivery-record.md)):
+delivery record:
 the stages the session recorded, and the final gate and the merge as owed to
 the hosted checks, the merge queue or auto-merge, never as passed. It advances
 no unit and produces no workflow receipt. Pass the exact `--workflow-file` to

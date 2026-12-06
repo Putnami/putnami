@@ -58,8 +58,7 @@ operational error, `3` drift detected.
 This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It owns one public promise:
 
-- **[Migration orchestration](specs/migration-orchestration.json)**, with the
-  [kinds-are-contracts ADR](doc/adr/0001-kinds-are-contracts-not-backends.md).
+- **[Migration orchestration](specs/migration-orchestration.json)**.
   The package stays backend-free; exactly one runner may register per kind;
   sources contributed for a kind with no runner fail explicit operations by
   name; cross-kind iteration is lexicographic so aggregated output is

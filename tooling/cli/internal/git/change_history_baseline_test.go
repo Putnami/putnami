@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// The change history reads the baseline the impacted selection diffs against
-// (protocols/job ADR 0003 point 4): a local branch that shares no commit with
+// The change history reads the baseline the impacted selection diffs
+// against: a local branch that shares no commit with
 // HEAD gives way to its remote-tracking ref, and a refs/heads/ name with no
 // local branch reads origin/<branch>, as diffBase does.
 func TestTheChangeHistoryReadsTheBaselineTheSelectionReads(t *testing.T) {

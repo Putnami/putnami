@@ -11,8 +11,8 @@ import (
 )
 
 // secureDefaultsMeasured holds the allocations per request the secure
-// defaults add, client and server together, through each real transport,
-// that ADR 0006 records: a JSON answer and an HTML page.
+// defaults add, client and server together, through each real transport, for
+// a JSON answer and an HTML page.
 var secureDefaultsMeasured = map[string]float64{
 	"http1-plain /tasks": 4, "http1-plain /page": 13,
 	"http1-tls /tasks": 6, "http1-tls /page": 20,
@@ -25,7 +25,8 @@ var secureDefaultsMeasured = map[string]float64{
 // against the same server with both turned off: net/http copies every
 // response header, so each one costs on the wire. It runs only with
 // PUTNAMI_HTTP_MEASURE=1, since the figures depend on the Go toolchain, and
-// fails when one moves from the figures ADR 0006 records, naming them all.
+// fails when one moves from the figures secureDefaultsMeasured holds, naming
+// them all.
 func TestSecureDefaultsAllocationsThroughRealTransports(t *testing.T) {
 	if os.Getenv("PUTNAMI_HTTP_MEASURE") != "1" {
 		t.Skip("set PUTNAMI_HTTP_MEASURE=1 to measure the secure defaults through real transports")
@@ -107,6 +108,6 @@ func TestSecureDefaultsAllocationsThroughRealTransports(t *testing.T) {
 		}
 	}
 	if moved {
-		t.Errorf("the measured allocations moved from ADR 0006: %s", out)
+		t.Errorf("the measured allocations moved from secureDefaultsMeasured: %s", out)
 	}
 }

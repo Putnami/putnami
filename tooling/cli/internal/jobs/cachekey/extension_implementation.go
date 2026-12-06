@@ -66,8 +66,8 @@ const implementationRecordLockWait = 2 * time.Second
 //     identity.
 //   - An installed extension yields the content digest of its installed tree
 //     without version metadata and without its runtime's executables, and the
-//     SHA-256 of the executable the task runs (installedEntryDigest, CLI ADR
-//     0139), so two builds that differ only in the version they stamp share
+//     SHA-256 of the executable the task runs (installedEntryDigest), so two
+//     builds that differ only in the version they stamp share
 //     their entries, a build that changes another runtime entry keeps the
 //     task's entries, and a build whose executable, configuration or any other
 //     file differs does not.

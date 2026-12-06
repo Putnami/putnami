@@ -130,8 +130,8 @@ func ResultOnlyTaskEntryAddress(key string) string {
 // store lock, so a concurrent GC cannot evict it between the read and the use.
 //
 // The entry carries the stat of its record as its witness when the record was
-// a margin older than the clock and kept its stat while it was read (CLI ADR
-// 0116 §6a, EntryWitness).
+// a margin older than the clock and kept its stat while it was read
+// (EntryWitness).
 func (s *LocalStore) LookupResultOnlyTaskEntry(key string) *ResultOnlyTaskEntry {
 	if key == "" {
 		return nil

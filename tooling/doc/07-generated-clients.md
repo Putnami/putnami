@@ -200,8 +200,6 @@ client is generated for it; classify this callsite in
 consumer/clientgen.external.json under the authority that owns the wire
 ```
 
-See `tooling/clientgen-extension/doc/adr/0004-an-empty-first-party-contract-is-a-declaration.md`.
-
 ## Migrating a handwritten client
 
 1. **Get the provider contract first.** Nothing can be generated until the
@@ -251,7 +249,7 @@ loses it. Both emitters raise `clientgen_unsupported_semantic`; the Go code is
 | `declares websocket resume, which only a server stream can honor` | `resume` on a client or bidirectional stream would replay the caller's own messages | Remove `resume`, or make the operation a server stream |
 | `stream reconnect without a provider-declared resume transport` | `resilience.stream.reconnect` asks for a continuation the provider cannot serve | Declare `resume: true` on the WebSocket transport, or drop `reconnect` |
 | `connect encoding <x>` | The Connect transport declares an encoding neither runtime carries | Declare `json` or `proto` |
-| `client_contract.invalid_transport` on a `wire: "provider"` transport | A provider-owned wire beside another transport, on a stream that is not bidirectional, or under a token that is malformed or in the `putnami.service.` namespace | Keep the provider wire as the operation's only transport, on a bidirectional stream, under the provider's own token (ADR 0010) |
+| `client_contract.invalid_transport` on a `wire: "provider"` transport | A provider-owned wire beside another transport, on a stream that is not bidirectional, or under a token that is malformed or in the `putnami.service.` namespace | Keep the provider wire as the operation's only transport, on a bidirectional stream, under the provider's own token |
 | `a connect transport without a fully-qualified protobuf method path` | The descriptor does not name the RPC | Mount the Connect bridge so the provider publishes the method path |
 | `connect encoding "proto" without a published protobuf descriptor` | Nothing describes the messages on the wire | Add the `proto` plugin so the descriptor travels in the contract |
 | `a connect transport with more than one declared success status` | A Connect response envelope carries one success | Declare one primary success status |

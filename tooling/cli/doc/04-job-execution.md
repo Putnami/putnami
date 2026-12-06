@@ -146,7 +146,7 @@ every extension that runs it, and run after the other `build` leaf steps
 through order-only edges (`SerializeAfter`). A step the plan does not hold adds
 no dependency, and the order-only edges remain. A dependency counts as a read
 of the producer's files, and an order-only edge counts only when the waiter's
-key reads a file the leaf writes (ADR 0082), so naming the step lets a
+key reads a file the leaf writes, so naming the step lets a
 `minimal` cache session serve the other `build` leaves, such as a compile, from
 their result alone. The form requires extension contract 18.
 
@@ -531,8 +531,7 @@ whole-batch timeout or crash fails peers together, which the bound and the
 scheduler's one-shot batch retry contain.
 
 A batchable task whose cache is off is a delegated tool's, such as moon's or
-Nx's, and runs a verb as one tool command
-([stacks ADR 0019](../../stacks/doc/adr/0019-a-delegated-verb-runs-as-one-tool-command.md)).
+Nx's, and runs a verb as one tool command.
 Its group has no project cap unless the policy states one, and it waits for
 its peers: while a task of the same extension, task and tool is not ready yet,
 and depends on no task of that verb, the ready ones wait, as long as other

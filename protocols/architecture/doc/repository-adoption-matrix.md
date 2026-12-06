@@ -521,8 +521,7 @@ sources, then builds the result and runs the tests the template ships. It holds
 a template to the framework's public API, the same thing a sample proves for
 hand-written code. It declares no export, and nothing depends on it. It does not
 make a template an authority either: the proof checks that the copied starting
-state works, and no other project reads what it decides. The design is recorded
-in `tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md`.
+state works, and no other project reads what it decides.
 
 **What would change it:** a proof that other projects start to read — for
 example, one that publishes the rendered output as a contract — has acquired an
@@ -719,5 +718,4 @@ change one without the owning team's review.
 
 ## Related
 
-- [ADR 0001 — declarations are authority, observations are evidence](adr/0001-declarations-are-authority-observations-are-evidence.md)
 - [`protocols/architecture/README.md`](../README.md) — the wire contracts and the finding vocabulary

@@ -31,7 +31,7 @@ func errClosedRegistry() error {
 //     that carries an explicit Provider stays caller-owned: the registry stops
 //     calling it at Close but never closes it.
 //   - Responses. The registry owns the response cache of every generated
-//     operation that declares one (ADR 0007 of the client contract), keyed by
+//     operation that declares one, keyed by
 //     service, operation, forwarded identity and request, and every upstream
 //     call in flight for it. Closing the registry drops both.
 //   - Stream sessions. A stream transport registers its session with

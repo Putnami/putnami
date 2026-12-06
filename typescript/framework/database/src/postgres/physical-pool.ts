@@ -14,7 +14,7 @@ import type { ConnectionOptions } from './options';
  * schemas instead of databases. This module keys the physical pool by the
  * connection identity — never by datasource name — and hands each datasource a
  * reference-counted handle on it; `search_path` is set per operation by the
- * datasource-bound client (see datasource-client.ts and doc/adr/0003).
+ * datasource-bound client (see datasource-client.ts).
  *
  * The identity carries the password, so it never appears in a log or an
  * error: every diagnostic names datasources only.

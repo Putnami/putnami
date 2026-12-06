@@ -192,7 +192,7 @@ func pantsTests(t *testing.T, root, base, log string) ([]string, string) {
 		if real, _ := filepath.EvalSymlinks(dir); real != rootReal {
 			t.Errorf("pants test ran in %s, want the workspace root", dir)
 		}
-		// One command over the verb's packages (stacks ADR 0019).
+		// One command over the verb's packages.
 		_, packages, _ := strings.Cut(call, " test ")
 		tested = append(tested, strings.Fields(packages)...)
 	}

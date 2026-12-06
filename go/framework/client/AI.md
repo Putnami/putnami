@@ -105,8 +105,8 @@ bindings.InvalidateResponses("identity", "effectiveAccess?")           // one op
 bindings.InvalidateResponses("identity", `effectiveAccess?body.principal=%22p1%22`)
 ```
 
-The key is `<operationId>?<field>=<value>&…` (ADR 0007 of the client contract),
-the same bytes the TypeScript runtime renders.
+The key is `<operationId>?<field>=<value>&…`, the same bytes the TypeScript
+runtime renders.
 
 A revocation often names a value the request never carried: an access answer
 names its `principalId` while the request named an issuer and a subject. When
@@ -133,8 +133,7 @@ access, err := identity.EffectiveAccess(client.WithoutResponseCache(ctx), input)
 ```
 
 A bypassed call neither reads nor stores an entry and never waits on a shared
-call in flight. No stored answer masks its failure. See ADR 0007 of the client
-contract.
+call in flight. No stored answer masks its failure.
 
 ## Typed remote errors
 
@@ -255,8 +254,6 @@ and a Connect transport, whose response carries one status.
   generation — a nullable member over `connect+proto`, because proto3 has one
   absence and a caller reading `Optional.IsNull()` can tell null from absent.
 
-See [ADR 0004](doc/adr/0004-the-connect-transport-is-a-projection-of-one-declaration.md).
-
 ### Declared preference and fallback
 
 The provider declares the order (`api.ClientOperationOptions.Transports`), and
@@ -348,7 +345,7 @@ blob, err := c.GetBlob(ctx, GetBlobInput{Path: GetBlobPath{Id: "1"}})
 - **Only `rest-json` carries octets.** A contract that dispatches them on
   Connect is refused, at generation and at dispatch.
 
-See [ADR 0005](../api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
+See [api ADR 0007](../api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
 
 For an explicitly streamed binary declaration, the generated upload accepts an
 `io.Reader` and caller-supplied concrete Content-Type without reading it first.
@@ -359,7 +356,7 @@ Unary deadlines continue through consumption; EOF, cancellation, Close and
 application stop release the body. Uploads are never replayed, including on a
 credential rejection, and streamed operations cannot use the response cache.
 These are raw HTTP bodies, without stream framing. Bounded `api.Binary` methods
-keep their existing behavior. See [ADR 0010](doc/adr/0010-unframed-binary-bodies-transfer-ownership.md).
+keep their existing behavior.
 
 ## Verbatim success bodies
 
@@ -397,8 +394,6 @@ if err != nil {
   `CallOperationBinary`.
 - **One sink, one call at a time**, and a callback's nested generated call
   neither fills the outer sink nor is refused because of it.
-
-See [ADR 0008](doc/adr/0008-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
 
 ## WebSocket streams
 
@@ -487,11 +482,7 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [typed
-service clients specification](specs/typed-service-clients.json), the
-[resilience-chain ADR](doc/adr/0001-resilience-is-an-ordered-chain.md), the
-[stream-lifecycle ADR](doc/adr/0002-stream-sessions-have-five-phases-and-four-budgets.md),
-and the
-[producer-lineage ADR](../api/doc/adr/0002-generated-clients-carry-producer-lineage.md).
+service clients specification](specs/typed-service-clients.json).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

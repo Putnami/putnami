@@ -203,7 +203,7 @@ func (r providerCacheResult) lacksDownloads() bool {
 // filesMode is the mode a negotiate of a key whose files core reads asks in: the
 // session mode, or full in a minimal session. The session mode tells core which
 // hits it may serve from their result alone; a key core restores with its files
-// still needs the downloads that a minimal answer lacks (ADR 0082).
+// still needs the downloads that a minimal answer lacks.
 func (s *providerSession) filesMode() cache.Mode {
 	if s.mode == cache.ModeMinimal {
 		return cache.ModeFull

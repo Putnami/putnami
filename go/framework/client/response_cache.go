@@ -93,8 +93,7 @@ type cachePolicy struct {
 	stale      time.Duration
 	maxEntries int
 	// invalidationFields are the response properties that tag each stored
-	// answer, so an invalidation by one of them finds it (ADR 0007 of the client
-	// contract).
+	// answer, so an invalidation by one of them finds it.
 	invalidationFields []string
 }
 
@@ -450,10 +449,9 @@ func (caches *responseCaches) close() {
 // callers waiting on it, but its answer is never stored, so the next call goes
 // upstream. An empty prefix drops every answer of the service.
 //
-// The key is "<operationId>?<field>=<value>&…" as ADR 0007 of the client
-// contract defines it, so "effectiveAccess?" drops one operation and
-// "effectiveAccess?body.principal=%22p1%22" one principal's answers when
-// body.principal is the operation's first key field.
+// The key is "<operationId>?<field>=<value>&…", so "effectiveAccess?" drops
+// one operation and "effectiveAccess?body.principal=%22p1%22" one principal's
+// answers when body.principal is the operation's first key field.
 func (bindings *ServiceBindings) InvalidateResponses(serviceID, keyPrefix string) int {
 	if bindings == nil || bindings.responses == nil {
 		return 0
@@ -480,7 +478,7 @@ func (c *Client) InvalidateResponses(keyPrefix string) int {
 // It is how a consumer revokes by a value the request never carried — a
 // principal id the answer names while the request named an issuer and a
 // subject. The provider lists the field in the operation's
-// resilience.cache.invalidationFields (ADR 0007 of the client contract). value
+// resilience.cache.invalidationFields. value
 // is a string, a boolean or an integer of any width, a named type of one of
 // them, or a json.Number holding an integer; it is compared with the stored
 // answer's field in the canonical form both runtimes render, so the string
@@ -570,7 +568,7 @@ func responseTags(response *Response, fields []string) map[string]string {
 	return tags
 }
 
-// cacheFieldValue renders one invalidation value canonically (ADR 0007): a
+// cacheFieldValue renders one invalidation value canonically: a
 // string as JSON.stringify quotes it, a boolean as true or false, an integer as
 // its decimal digits with no sign on zero. A json.Number counts only when it
 // is an integer lexeme. Every other value, null included, has no tag. The
@@ -779,8 +777,8 @@ func cloneResponse(response *Response) *Response {
 	}
 }
 
-// responseCacheKey renders the canonical key of one generated call (ADR 0007
-// of the client contract): "<operationId>?" followed by the declared key
+// responseCacheKey renders the canonical key of one generated call:
+// "<operationId>?" followed by the declared key
 // fields in order, or by every path, query and header parameter and the whole
 // body when none are declared.
 func responseCacheKey(operation Operation, call *OperationCall) (string, error) {

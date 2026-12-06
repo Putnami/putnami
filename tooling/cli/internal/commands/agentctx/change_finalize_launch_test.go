@@ -76,7 +76,7 @@ func TestChangeFinalizeMatchesProposalsFinalize(t *testing.T) {
 		{name: "a hosted partial delivery of a featureless project", change: "lib/source.txt",
 			args: append(publish[:len(publish):len(publish)], "--gate", "ci", "--partial-delivery"),
 			exit: 1, message: "hosted checks unsupported; proposal returned to draft", pushed: true},
-		// Since contributor ADR 0019, a hosted partial delivery without a
+		// A hosted partial delivery without a
 		// workflow writes its delivery record whatever project it changes, so
 		// this golden no longer is the core's: it was edited to the new outcome.
 		{name: "a hosted partial delivery of a feature-authoring project", change: "app/source.txt",

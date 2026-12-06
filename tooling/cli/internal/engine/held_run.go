@@ -73,8 +73,8 @@ type HeldRuns interface {
 // answerable takes the one the held run's engine run at the same position
 // read, when that run read it itself: HEAD, the refs, the index's entries,
 // Git's configuration and the worktree it reads are what the decision
-// witnessed, and the worker checks them again before it offers it (CLI ADR
-// 0116 §6a). Anything missing, and every run outside a worker, reads Git.
+// witnessed, and the worker checks them again before it offers it. Anything
+// missing, and every run outside a worker, reads Git.
 func versionSnapshot(req *Request) (*git.VersionInfo, error) {
 	heldRuns.Lock()
 	memory := heldRuns.memory
@@ -420,7 +420,7 @@ func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, si
 	iox.Fprint(req.stdout(), held.stdout.String())
 	// The settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees: ask them again
-	// before phase 4 keys the held plan (extension protocol ADR 0024).
+	// before phase 4 keys the held plan.
 	toolchain.RefreshRuntimeToolchainSettings(ctx, run.extensions, run.planned, os.Environ())
 	return e.executePlanned(ctx, req, run, newRunCacheManager(req, run.ws), sink), nil
 }

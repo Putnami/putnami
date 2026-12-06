@@ -110,6 +110,3 @@ putnami publish <project> --docker --dry-run   # report what would be pushed
 - A `.pth` file in a dependency is not processed, because `PYTHONPATH` is not a
   site directory.
 - A symbolic link in the application fails packaging.
-
-See [ADR 0002](./adr/0002-an-application-image-installs-wheels-onto-the-official-python-image.md)
-for the decision and the alternatives it rejects.

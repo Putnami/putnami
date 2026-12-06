@@ -76,8 +76,8 @@ type apiThrownNotFound struct {
 	Resource string `json:"resource"`
 }
 
-// TestOpenAPI_DeclaredErrorSchemaDescribesDetailsNotTheEnvelope pins ADR 0006 on
-// the provider side. The projection used to put the `{code, error, message}`
+// TestOpenAPI_DeclaredErrorSchemaDescribesDetailsNotTheEnvelope pins
+// clientcontract ADR 0006 on the provider side. The projection used to put the `{code, error, message}`
 // envelope into `x-putnami-client.errors[].schema`, and to let a `Throws` schema
 // overwrite it. A generated client validates that schema against the envelope's
 // `details` member, so a well-formed error was rejected as a contract violation.
@@ -201,7 +201,8 @@ func TestOpenAPI_SeveralCodesOnOneStatusWithAThrowsKeepEveryCode(t *testing.T) {
 // the Throws rule: the implicit 400 and 500 codes are declared wire codes, so a
 // Throws(500) with no MayThrow has a stable code, exactly as a TypeScript
 // .throws(500) does. The implicit code carries the envelope and never details
-// (ADR 0006), so the Throws schema never becomes its details schema.
+// (clientcontract ADR 0006), so the Throws schema never becomes its details
+// schema.
 func TestOpenAPI_ThrowsOnAnImplicitStatusNeedsNoMayThrow(t *testing.T) {
 	server := &fakeServer{}
 	apiPlugin := api.New(server,
@@ -1680,7 +1681,8 @@ func interopProvider(t *testing.T) (*client.Client, map[string]client.Operation)
 		})))
 	// A unary operation whose declared error the client must recognize. The
 	// provider writes the first-party envelope; the contract declares the code
-	// and, per ADR 0006, no details schema, because this endpoint sends none.
+	// and, per clientcontract ADR 0006, no details schema, because this endpoint
+	// sends none.
 	apiPlugin.Register(api.Endpoint("GET", "/missing").
 		Returns(api.Type[interopSummary]()).
 		MayThrow(perrors.CodeNotFound).
@@ -1749,12 +1751,12 @@ func interopProvider(t *testing.T) (*client.Client, map[string]client.Operation)
 // is scripted — the provider is go.putnami.dev/api on go.putnami.dev/http, and
 // the consumer is go.putnami.dev/client.
 // TestOpenAPI_AGoProviderDeclaredErrorArrivesTypedAtTheGoClient is the end of the
-// ADR 0006 chain, run against a real provider on a real socket: declare with
-// MayThrow, project the contract, read it with the strict reader, bind the real
-// client runtime, and call. The provider used to declare the `{code, error,
-// message}` envelope as the error's details schema, so the client validated the
-// envelope against `details`, found none, and reported client.response instead of
-// the declared code.
+// clientcontract ADR 0006 chain, run against a real provider on a real socket:
+// declare with MayThrow, project the contract, read it with the strict reader,
+// bind the real client runtime, and call. The provider used to declare the
+// `{code, error, message}` envelope as the error's details schema, so the
+// client validated the envelope against `details`, found none, and reported
+// client.response instead of the declared code.
 func TestOpenAPI_AGoProviderDeclaredErrorArrivesTypedAtTheGoClient(t *testing.T) {
 	bound, operations := interopProvider(t)
 	operation, ok := operations["getMissing"]

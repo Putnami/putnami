@@ -3,7 +3,7 @@ package stacks
 // StepsOverride writes the steps a graph sync gives a task of one project,
 // under options[Extension].tasks.<task> of its putnami.json, where they
 // override the profile's steps: such as moon run on the moon task a command
-// maps to, or rushx on the script an import keeps on Rush (ADR 0017).
+// maps to, or rushx on the script an import keeps on Rush.
 type StepsOverride struct {
 	// Extension is the stack extension whose option layer holds the steps.
 	Extension string
@@ -16,7 +16,7 @@ type StepsOverride struct {
 	// the sync never writes over a project's own steps.
 	Synced func(steps any) bool
 	// Batch, when set, answers the batch steps that run a task's written
-	// steps over several components (ADR 0019); the sync writes them beside
+	// steps over several components; the sync writes them beside
 	// the steps, and removes them with them. Without it, a project whose
 	// steps the sync writes runs the task alone.
 	Batch func(task string, steps [][]string) [][]string

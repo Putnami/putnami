@@ -38,7 +38,7 @@ func releaseBaselineIdentity(ws *workspace.Workspace, job *jobmodel.ScheduledJob
 	dir := filepath.Join(ws.Root, job.Project.Path)
 	pattern := LineTagPattern(ws, job.Project.Line)
 	// The run's tree facts read it, so the job context carries the baseline
-	// this key holds (protocols/job ADR 0002).
+	// this key holds.
 	baseline, err := RunTreeFacts(cache, ws.Root).ReleaseBaseline(dir, pattern)
 	if err != nil {
 		return "", fmt.Errorf("read the release baseline of %s: %w", job.Project.Name, err)

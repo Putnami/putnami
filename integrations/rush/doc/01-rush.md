@@ -104,9 +104,9 @@ run on the named project alone, against the upstream outputs already on disk:
 a lint or a test of one project never lints or tests the projects it depends
 on.
 
-The projects of one verb run as one command
-(ADR 0019 of `tooling/stacks`): `putnami build` over `@demo/api` and
-`@demo/pricing` runs `rush build --to=@demo/api --to=@demo/pricing` once,
+The projects of one verb run as one command: `putnami build` over
+`@demo/api` and `@demo/pricing` runs
+`rush build --to=@demo/api --to=@demo/pricing` once,
 and `putnami test` runs `rush test --only=@demo/api --only=@demo/pricing`.
 When the command fails, each project's result is read from the summary Rush
 prints at its end. A project whose operations, `<project>` or
@@ -193,7 +193,7 @@ root holds no `biome.json` or `biome.jsonc`, the sync writes a root
 `biome.json` that sets nothing, so the lint keeps Biome's defaults, and lists
 it.
 
-An import also adopts Putnami's TypeScript conventions (D-066), so each
+An import also adopts Putnami's TypeScript conventions, so each
 project builds and resolves its neighbours from their sources:
 
 - A `package.json` whose `build` script moves to the Bun build, that

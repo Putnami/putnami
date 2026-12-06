@@ -207,7 +207,7 @@ func TestTscKeyReadsWhatTscReads(t *testing.T) {
 		}
 	}
 	// types depends on its dependencies' tsc steps; test binds their outDir,
-	// which plans the same edges (ADR 0016).
+	// which plans the same edges.
 	run := steps(m, "test")
 	if !slices.Contains(run["types"].DependsOn, "^tsc") || !slices.Contains(run["types"].DependsOn, "^tsc-auto") {
 		t.Errorf("test~types depends on %v, want its dependencies' tsc steps", run["types"].DependsOn)

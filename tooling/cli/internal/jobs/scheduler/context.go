@@ -76,8 +76,8 @@ type JobCommandContext struct {
 	// undiscoverable from a context document that has no business knowing it.
 	Invocation *protocoljob.Invocation `json:"invocation,omitempty"`
 	// Tree carries the tree facts the task declares as runtime inputs, each
-	// the value its cache key holds (protocols/job ADR 0002), from the run's
-	// one read. Absent for a task that declares none.
+	// the value its cache key holds, from the run's one read. Absent for a
+	// task that declares none.
 	Tree *protocoljob.Tree `json:"tree,omitempty"`
 	// UserScope is present exactly when the job runs outside any workspace, from
 	// an extension pinned in the user scope. The workspace members then name the
@@ -548,8 +548,8 @@ const CallerDirEnv = "PUTNAMI_CALLER_DIR"
 // a workspace exists.
 const InvocationDirEnv = "PUTNAMI_INVOCATION_DIR"
 
-// SupervisorEnv is set to the verb on the launch of a verb's supervisor
-// (extension protocol ADR 0023), and on no other job: the launch restates it
+// SupervisorEnv is set to the verb on the launch of a verb's supervisor,
+// and on no other job: the launch restates it
 // last, and every other job's environment drops it. A run of that verb that
 // inherits it without --serve-env is refused, so a supervisor never starts
 // itself again.

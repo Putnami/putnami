@@ -174,7 +174,7 @@ type Distribution struct {
 	MemberSourceTree bool `json:"memberSourceTree,omitempty"`
 	// MemberFrameworks opts the repository into recording, on each image member
 	// it republishes, the framework versions the member's project resolved
-	// (protocols/distribution ADR 0008). It is off by default for the same
+	// (protocols/distribution ADR 0005). It is off by default for the same
 	// reason as MemberAttribution. Turn it on only once every extension the
 	// workspace pins and its provider know the field.
 	MemberFrameworks bool `json:"memberFrameworks,omitempty"`
@@ -297,8 +297,7 @@ func (r Rule) RetainDays() (int, bool) {
 
 // retainDaysPattern is the accepted duration spelling: a whole number of days.
 // Days are the unit a channel lifetime is authored in, and the only one, so
-// one intent has exactly one spelling and therefore one canonical digest
-// (ADR 0003).
+// one intent has exactly one spelling and therefore one canonical digest.
 var retainDaysPattern = regexp.MustCompile(`^([1-9][0-9]{0,2})d$`)
 
 // Trigger reports which event the rule selects, and whether it selects one.

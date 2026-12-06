@@ -82,5 +82,4 @@ may still require documented migrations; see the repository
 
 The durable command contract is [`go/migration-cli`](specs/migration-cli.json).
 Production-graph preparation and explicit prepared-container cleanup are
-recorded in [ADR 0001](doc/adr/0001-prepare-production-graph-without-runtime-start.md)
-and protected by [`cli_test.go`](cli_test.go).
+protected by [`cli_test.go`](cli_test.go).

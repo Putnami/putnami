@@ -60,7 +60,7 @@ func serveLogReporter(env map[string]string, in io.Reader, out, logw io.Writer) 
 }
 
 // runLogReporter serves frames until stdin closes, like runSessionReporter.
-// It has no package sender: the run-log route stores no packages (ADR 0135),
+// It has no package sender: the run-log route stores no packages,
 // so every put and manifest line is refused invalid_chunk.
 func runLogReporter(ctx context.Context, in io.Reader, out, logw io.Writer, cfg sessionReporterConfig, client *http.Client) error {
 	sender := &logReporterSender{cfg: &cfg, client: client}
@@ -87,7 +87,7 @@ func (s *logReporterSender) deliver(ctx context.Context, chunk *protocolcli.Sess
 		return nack(chunk, ackCodeSessionMismatch, false)
 	}
 	if chunk.ProtocolVersion == protocolcli.SessionReportingLargeFrameVersion {
-		// The run-log route never agreed to frames above 64 KiB (ADR 0131),
+		// The run-log route never agreed to frames above 64 KiB,
 		// and the engine never sends the log reporter one.
 		return nack(chunk, ackCodeInvalidChunk, false)
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // The evidence fragment: one fact a task observed about a change, one JSON
-// object per line of a JSON Lines file (ADR 0006 of this protocol). The file
+// object per line of a JSON Lines file. The file
 // is a declared output of the task, so the cache keeps it with the task, and
 // a reader that applies a policy decides what the facts mean: a fragment
 // states no project, task, commit or verdict.

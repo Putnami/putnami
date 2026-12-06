@@ -202,11 +202,11 @@ An endpoint slot can also take a Standard Schema validator, such as a Zod or Val
 
 The schema vocabulary is owned by `@putnami/utils` and re-exported by
 `@putnami/runtime`. Both are public, documented, maintained packages classified
-`stable`. The declarative-schema specification and its accepted one-vocabulary
-ADR live next to the `@putnami/utils` source. The promise is that one
-declaration serves configuration, request and response validation, and generated
-documentation; that coercion stays opt-in; and that the compiled validator used
-on the request path agrees with the reference validator or delegates to it.
+`stable`. The declarative-schema specification lives next to the
+`@putnami/utils` source. The promise is that one declaration serves
+configuration, request and response validation, and generated documentation;
+that coercion stays opt-in; and that the compiled validator used on the request
+path agrees with the reference validator or delegates to it.
 
 Before v1.0.0, minor `0.x` releases may still contain documented breaking
 changes; strict compatibility across every pre-1.0 minor is not promised.

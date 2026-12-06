@@ -137,8 +137,7 @@ joins once the sync has written its `putnami.json`.
 project with no such task has that command in `disable.jobs`. Every other
 task is listed by the sync and keeps running through moon.
 
-The projects of one verb run as one command
-(ADR 0019 of `tooling/stacks`):
+The projects of one verb run as one command:
 `putnami lint` over `api` and `web` runs `moon run api:lint web:lint` once at
 the workspace root, each project with its own task, such as `pricing:unit`
 for a tagged one. Each project's result is read from the run report moon
@@ -187,8 +186,8 @@ claims. The sync names it and the tasks that keep running through
   rewrites no file. When a Biome lint moves and the repository root holds no
   `biome.json` or `biome.jsonc`, the sync writes a root `biome.json` that
   sets nothing, so the lint keeps Biome's defaults, and lists it;
-- for a TypeScript project, the conventions of D-066: a `tsconfig.json` that
-  extends the root's when it holds no `tsconfig*.json`, and
+- for a TypeScript project, Putnami's TypeScript conventions: a
+  `tsconfig.json` that extends the root's when it holds no `tsconfig*.json`, and
   `"exports": { ".": "./src/index.ts" }` when its build moves to the Bun
   build, its `package.json` is private and its `main` names a build output.
   A `bun build` task whose entry the sync does not rewrite stays on moon.

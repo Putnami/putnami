@@ -430,7 +430,7 @@ func serveHome(home string, ws *Workspace) string {
 // resolvePort is the --port value for the one selected serveable project,
 // nil when the invocation names none: the member then takes its derived port
 // on a primary run and an ephemeral one on a secondary run. options.serve.port
-// places no member of a system (ADR 0005 §7). With several selected projects
+// places no member of a system. With several selected projects
 // --port is a usage error.
 func resolvePort(raw string, ws *Workspace, sel Selection) (*int, error) {
 	serveable := make(map[string]bool, len(sel.Serveable))

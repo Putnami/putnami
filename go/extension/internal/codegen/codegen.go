@@ -35,7 +35,7 @@ import (
 
 // schemaSubdir is the one subtree of .gen a generated contract is published
 // under. build-generate CEDES it to build-describe, which declares and captures
-// it (ADR 0005), so it is also the boundary this package mirrors across.
+// it, so it is also the boundary this package mirrors across.
 const schemaSubdir = "schema"
 
 // generateStagingDir holds build-generate's own copy of everything it writes
@@ -50,8 +50,7 @@ const schemaSubdir = "schema"
 // to have a copy somewhere generate still owns. This is that place.
 //
 // It is an INTERNAL hand-off between two tasks of this extension and nothing
-// else ever reads it: .gen/<rel> stays the single path every consumer resolves
-// (protocol ADR 0003).
+// else ever reads it: .gen/<rel> stays the single path every consumer resolves.
 const generateStagingDir = "generate-staging"
 
 // generateStagingRoot is the generate-owned mirror of the ceded .gen/schema

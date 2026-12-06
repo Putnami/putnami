@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Session reporting packages (ADR 0135). Once a session reporter acknowledges
+// Session reporting packages. Once a session reporter acknowledges
 // a frame with Packages, the engine stops sending frames and sends its
 // sealed packages in SessionReportingPut lines, several at once; the
 // reporter answers each with a SessionReportingResult of the same address, in

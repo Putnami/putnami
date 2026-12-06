@@ -10,8 +10,7 @@ The registry credential seams between the framework and the credential issuer:
   [ADR 0003](doc/adr/0003-publication-ops-behind-a-negotiated-capability.md).
 - `uploader-v1`: a capability beside `publication-v1`. A session that
   negotiates it also uploads each member of the opened plan, so no publish
-  credential crosses the session. See
-  [ADR 0004](doc/adr/0004-an-uploader-capability-on-the-provider-session.md).
+  credential crosses the session.
 - `registry-token/v1`: publishers and installs run
   `putnami cloud registry-token --host <host>` and read a bare bearer. See
   [ADR 0001](doc/adr/0001-host-keyed-credential-seam.md).
@@ -489,4 +488,3 @@ Durable decisions:
 - [ADR 0001 — Registry credentials come from a host-keyed cloud command](doc/adr/0001-host-keyed-credential-seam.md)
 - [ADR 0002 — One credential call per purpose, from the workspace's credential provider](doc/adr/0002-one-credential-call-per-purpose.md)
 - [ADR 0003 — Publication ops behind a negotiated capability](doc/adr/0003-publication-ops-behind-a-negotiated-capability.md)
-- [ADR 0004 — An uploader capability on the provider session](doc/adr/0004-an-uploader-capability-on-the-provider-session.md)

@@ -27,7 +27,7 @@ accepts, the same bytes before any of them can gate on one. It also pins what an
 observation may *not* say — no issuer, project, source binding, threshold, or
 objective verdict.
 
-`requirement-ids.golden.json` pins the ID each name maps to under D-042 and ADR 0006 §5, or
+`requirement-ids.golden.json` pins the ID each name maps to under ADR 0006, or
 none. Go reads it in `TestGoldenNamesMapToGoldenIDs`, through the committed
 NFKD table `unicode/ascii-fold.json`. The TypeScript test of
 `@putnami/application` maps the same names with the runtime's NFKD, and derives

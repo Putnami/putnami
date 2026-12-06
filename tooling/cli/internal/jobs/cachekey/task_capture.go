@@ -241,10 +241,10 @@ func declaredExcludesOf(output extension.DeclaredOutput) []string {
 
 // OutputSkippedSubpaths returns every output-relative subpath the engine
 // leaves alone for one declared output at rel: the subpaths it CEDES to another
-// task (protocol ADR 0003) and the ones it PRESERVES for the workspace (protocol
-// ADR 0005). Capture skips them, a restore keeps whatever the destination
-// holds at them, and a drift comparison judges neither side of them. Every one
-// of those three paths resolves the set here, so they cannot disagree.
+// task and the ones it PRESERVES for the workspace. Capture skips them, a
+// restore keeps whatever the destination holds at them, and a drift
+// comparison judges neither side of them. Every one of those three paths
+// resolves the set here, so they cannot disagree.
 func OutputSkippedSubpaths(rel string, output extension.DeclaredOutput) []string {
 	skipped := outputRelativeExcludes(rel, declaredExcludesOf(output))
 	preserved := extension.DecidablePreserves(output)

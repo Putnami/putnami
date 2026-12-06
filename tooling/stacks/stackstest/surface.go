@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// Conventions of the command surface every stack extension shares (ADR 0015
-// of tooling/stacks) that an extension may leave out, with its reason.
+// Conventions of the command surface every stack extension shares that an
+// extension may leave out, with its reason.
 const (
 	// ConventionTestFilter is the test command's test flag, short -t.
 	ConventionTestFilter = "test-filter"

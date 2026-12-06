@@ -12,7 +12,7 @@ import (
 	"go.putnami.dev/tooling/dev/internal/proxy"
 )
 
-// Run kinds a composition reports (ADR 0005 §7).
+// Run kinds a composition reports.
 const (
 	// RunPrimary: the run holds its worktree's serve lock. Its members keep
 	// the ports the worktree's record remembers, its front proxy routes their

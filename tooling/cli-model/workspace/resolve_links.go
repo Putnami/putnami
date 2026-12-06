@@ -8,7 +8,7 @@ package workspace
 //
 // go.putnami.dev/sdk/extension/dirlink.Resolve is the reference: the CLI
 // resolves every other directory link through it. This module may require only
-// protocol modules (spec cli/workspace-model#model-purity, ADR 0006), so it
+// protocol modules (spec cli/workspace-model#model-purity), so it
 // keeps this standard-library copy, and a CLI test pins the two to the same
 // answer.
 func ResolveLinks(path string) (string, error) {

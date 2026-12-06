@@ -1929,7 +1929,7 @@ arguments of the same invocation without it. Without the flag and without
 ### A verb's supervisor: `putnami serve`
 
 A verb whose declarer names a `supervisor` hands the verb typed alone to that
-command ([extension protocol ADR 0023](../../../protocols/extension/doc/adr/0023-a-verb-may-name-its-supervisor.md)).
+command.
 `@putnami/dev`'s `serve` verb names `serve-up`, so `putnami serve`, with its
 flags and its selection, runs `serve-up` once instead of planning the selected
 projects' serve steps:

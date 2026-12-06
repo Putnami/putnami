@@ -265,7 +265,7 @@ function rpcMethodPrefix(method: string, segments: string[]): string {
  *
  * The sections keep a path parameter, a query parameter and a body member of
  * the same name apart, and they are the shape the Go provider publishes and the
- * Go client sends (go/framework/grpc ADR 0003), so either provider answers
+ * Go client sends, so either provider answers
  * either generated client on the same wire.
  */
 function buildRequestMessage(ctx: GenerationContext, rpcName: string, route: DiscoveredRoute): string {

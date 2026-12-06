@@ -116,7 +116,7 @@ coordinated, so adding a language meant changing the protocol, the CLI and the
 distribution backend at once — and the shape of a registry entry lived in prose
 nobody could validate. An extension already owns the publish job of its
 ecosystem and the metadata it emits, so it owns the definition too
-([ADR 0001](doc/adr/0001-ecosystem-profiles-declared-by-extensions.md), D12/D29).
+([ADR 0001](doc/adr/0001-ecosystem-profiles-declared-by-extensions.md)).
 
 A profile, under `ecosystems`:
 
@@ -204,7 +204,7 @@ into the private directory the engine names in `PUTNAMI_PUBLICATION_OUTBOX`
 the job exits and sends each member to the credential provider, which re-hashes
 every artifact and uploads with a bearer the job never holds
 ([SDK ADR 0004](../../tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md),
-[registry ADR 0004](../registry/doc/adr/0004-an-uploader-capability-on-the-provider-session.md)).
+[registry ADR 0003](../registry/doc/adr/0003-publication-ops-behind-a-negotiated-capability.md)).
 Members that a route does not manage publish themselves and are not listed.
 
 | Field | Meaning |
@@ -398,7 +398,7 @@ first-party tests. They are not implementations of this contract and keep their
 own features, as do the CLI commands that deliver "my language works in
 Putnami".
 
-The spec lists every ADR under [`doc/adr`](doc/adr). Two more decisions scope
+The spec lists every ADR under [`doc/adr`](doc/adr). One more decision scopes
 `protocols/extension` explicitly:
 
 - [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)

@@ -117,8 +117,7 @@ This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
 [dependency-injection](specs/dependency-injection.json) and
 [typed-configuration](specs/typed-configuration.json) specifications, with the
-[composition-time lifetimes](doc/adr/0001-lifetimes-and-visibility-are-composition-time-decisions.md)
-and [precedence and secrets](doc/adr/0002-configuration-precedence-and-name-only-secrets.md)
-ADRs. The schema vocabulary re-exported here is owned by
+[precedence and secrets](doc/adr/0002-configuration-precedence-and-name-only-secrets.md)
+ADR. The schema vocabulary re-exported here is owned by
 [`@putnami/utils`](../utils/README.md). Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md).

@@ -33,7 +33,7 @@ empty input returns successfully without invoking it.
 ## Support and compatibility
 
 `go.putnami.dev/parallel` is a public, documented, maintained package classified
-`stable`. Its bounded-parallel specification and accepted ordered fan-out ADR
-live next to the package source. Before v1.0.0, minor `0.x` releases may still
+`stable`. Its bounded-parallel specification lives next to the package
+source. Before v1.0.0, minor `0.x` releases may still
 contain documented breaking changes; strict compatibility across every pre-1.0
 minor is not promised.

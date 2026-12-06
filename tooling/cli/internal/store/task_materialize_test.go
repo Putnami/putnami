@@ -264,7 +264,7 @@ func TestMaterializeTaskOutput_RejectsUndeclaredOutputs(t *testing.T) {
 }
 
 // TestMaterializeTaskOutput_CededSubtreeSurvivesTheSwap pins the
-// restore half of a carve-out (protocol ADR 0003). A directory output that
+// restore half of a carve-out. A directory output that
 // cedes a subpath never captured it, so its entry has nothing to put there —
 // and the destination may hold, at exactly that path, bytes another task
 // produced while this one was served from cache (a remote-cache recurrence: a

@@ -10,7 +10,7 @@ import (
 )
 
 // A receiver that stores frames larger than 64 KiB names its decoded cap on
-// every answer of its session routes (ADR 0131).
+// every answer of its session routes.
 const (
 	sessionContractHeader   = "X-Putnami-Session-Contract"
 	sessionChunkBytesHeader = "X-Putnami-Session-Chunk-Bytes"

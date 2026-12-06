@@ -39,9 +39,8 @@ import (
 // import, because an import is a contract between two domains: minimized facts,
 // an access mode, consistency guarantees, a justification. A generator that
 // invented one would be turning an observed dependency into a permission, which
-// is exactly the "debt becomes permission" anti-pattern ADR 0001 exists to
-// forbid. The undeclared edge stays a failing finding until somebody declares
-// the contract.
+// is exactly the "debt becomes permission" anti-pattern. The undeclared edge
+// stays a failing finding until somebody declares the contract.
 //
 // Two narrower cases are refused for the same reason: more than one candidate
 // import (sync must not pick which contract authorizes an edge) and a

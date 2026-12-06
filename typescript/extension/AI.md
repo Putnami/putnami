@@ -15,9 +15,6 @@ allowed to move:
 | Artifact | Holds |
 | -------- | ----- |
 | [`specs/typescript-project-toolchain.json`](specs/typescript-project-toolchain.json) | The observable requirements, each protected by named tests |
-| [`doc/adr/0001-…`](doc/adr/0001-batched-phases-must-equal-solo-runs.md) | Why a batched phase must produce exactly what the solo runs produced |
-| [`doc/adr/0002-…`](doc/adr/0002-one-workspace-catalog-owns-shared-versions.md) | Why one workspace catalog owns shared versions, and why install seeds it |
-| [`doc/adr/0003-…`](doc/adr/0003-a-package-must-load-before-it-ships.md) | Why packaging loads the staged package instead of trusting the build |
 
 ## Build pipeline
 
@@ -28,8 +25,7 @@ tsc / tsc-auto              (a library whose build script runs tsc alone)
 ```
 
 `build-tsc` compiles such a library with its own `tsc` into the `outDir` its
-`tsconfig` names, a `pathFrom` output its dependents read
-([ADR 0010](doc/adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md)).
+`tsconfig` names, a `pathFrom` output its dependents read.
 It empties that output itself, since the engine empties no `pathFrom` output,
 and runs `tsc -b` on a config with references as `tsc -p`. The rule of what
 "runs tsc alone" is lives in the SDK's `tscscript` package, which the Nx and

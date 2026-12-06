@@ -23,7 +23,7 @@ import {
  * `search_path`.
  *
  * Several datasources — several owned schemas of one physical database — share
- * one physical pool (see physical-pool.ts and doc/adr/0003), so a connection
+ * one physical pool (see physical-pool.ts), so a connection
  * handed to datasource A may have last served datasource B. `search_path` is
  * therefore not a startup parameter of the pool: it is a session setting this
  * client sets on the connection each operation uses, before the operation's

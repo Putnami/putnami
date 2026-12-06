@@ -28,7 +28,7 @@ var (
 )
 
 // ReadBatch reads the static output of a failed nx run-many over several
-// projects (ADR 0019 of tooling/stacks). A component's target fails when one
+// projects. A component's target fails when one
 // of its own runs failed, with that run's section, or when Nx lists it among
 // the tasks it did not run or stopped; it passes when one of its runs has a
 // section and none failed; it is not named otherwise, and the core fails it

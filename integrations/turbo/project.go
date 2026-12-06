@@ -39,7 +39,7 @@ func readProject(file string) (map[string]any, []byte, error) {
 }
 
 // encodeProject renders doc as the putnami.json at file that holds existing,
-// in the layout of existing (ADR 0008 of the workspace protocol).
+// in the layout of existing.
 func encodeProject(file string, doc map[string]any, existing []byte) ([]byte, error) {
 	return wsproto.RenderConfigFileAt(file, doc, existing)
 }

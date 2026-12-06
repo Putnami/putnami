@@ -69,8 +69,7 @@ is the build, and `source.binding`, provenance, and the subject identity are
 computed from the build's own inventory. A contribution nobody maps stays
 `unclassified`, which is a visible state rather than a defect: the alternative
 is guessing from directory containment, name similarity, or the nearest feature,
-and calling the guess proof. See
-[`doc/adr/0003-generated-feature-evidence.md`](doc/adr/0003-generated-feature-evidence.md).
+and calling the guess proof.
 
 Do not manufacture maturity by repeating one broad artifact or human
 attestation for every feature and stage. Distinct requirements need evidence
@@ -208,7 +207,7 @@ that carry it, for example
 It needs manifest `protocolVersion: 2`; a version 1 document that carries it is
 refused with `features.unknown_field`. The protocol checks the shape and reports
 `features.invalid_surface`; whether a project serves a name is checked by the
-tool that reads the project. See ADR 0005.
+tool that reads the project.
 
 ## Executable requirements
 
@@ -356,8 +355,8 @@ The reasoning, including the alternatives that were rejected, is recorded in
 
 ## The spec gate
 
-An earlier change turns the pieces above into an enforceable loop, split by
-fixed decision 9: the `@putnami/sdd` extension judges what a run is expected
+An earlier change turns the pieces above into an enforceable loop, split in
+two: the `@putnami/sdd` extension judges what a run is expected
 to prove, and core — which holds every job's results — collects observations
 and sanctions, exactly once, in its canonical session reducer.
 
@@ -579,8 +578,7 @@ resolver reports the committed record stale rather than rebinding it.
 A workspace root Git does not manage has no `source-v1` binding. A producer
 there makes no source claim: it emits its capability manifest and no generated
 evidence document, and a reader reports the evidence as unavailable with
-`features.source_binding_unavailable` ([ADR
-0004](doc/adr/0004-an-unavailable-binding-is-no-source-claim.md)).
+`features.source_binding_unavailable`.
 
 ## Specs and durable decisions
 

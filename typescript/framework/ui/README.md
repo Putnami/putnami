@@ -85,8 +85,7 @@ first go through `sanitizeHtml()`.
 ## Support and contract
 
 `@putnami/ui` is a public, documented, maintained package classified `stable`.
-The [UI-system specification](specs/ui-system.json),
-[color-mode ADR](doc/adr/0001-color-mode-is-a-css-state-not-a-render-branch.md),
+The [UI-system specification](specs/ui-system.json)
 and [rich-content ADR](doc/adr/0002-rich-content-crosses-one-allowlist-boundary.md)
 define its SSR, responsive, interaction, and sanitization boundaries.
 

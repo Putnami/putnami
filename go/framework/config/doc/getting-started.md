@@ -292,8 +292,8 @@ overrides only.
 
 ## Contract and compatibility
 
-See the [typed configuration specification](../specs/typed-configuration.json),
-[precedence ADR](adr/0001-precedence-and-fail-loud-mapping.md), and [support
+See the [typed configuration specification](../specs/typed-configuration.json)
+and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

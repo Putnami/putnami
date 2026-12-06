@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SQL } from 'bun';
+import { specTest } from '@putnami/spectest';
 import { CapturedQuery, normalizeError, poolClient, type Releasable } from '../src/postgres/sql-query';
 
 type DriverResult = unknown[] & { count: number; command: string };
@@ -30,23 +31,31 @@ function fakeDriver(answer: unknown) {
 }
 
 describe('client results', () => {
-  it('gives row keys in camelCase and turns typed arrays into plain arrays, keeping count and command', async () => {
-    const { sql } = fakeDriver(
-      result([
-        { user_id: 1, scores: new Int32Array([1, 2]), ratios: new Float32Array([0.5]), blob: new Uint8Array([7]) },
-      ]),
-    );
-    const rows = await sql`SELECT 1`;
-    expect(rows.count).toBe(1);
-    expect(rows.command).toBe('SELECT');
-    const [row] = rows;
-    expect(row?.['userId']).toBe(1);
-    expect(row?.['scores']).toEqual([1, 2]);
-    expect(Array.isArray(row?.['scores'])).toBe(true);
-    expect(row?.['ratios']).toEqual([0.5]);
-    // A byte buffer stays one.
-    expect(row?.['blob']).toBeInstanceOf(Uint8Array);
-  });
+  specTest(
+    'gives row keys in camelCase and turns typed arrays into plain arrays, keeping count and command',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'the-sql-client-is-putnami-owned',
+      check: 'a-row-query-returns-camel-case-keys-and-plain-arrays',
+    },
+    async () => {
+      const { sql } = fakeDriver(
+        result([
+          { user_id: 1, scores: new Int32Array([1, 2]), ratios: new Float32Array([0.5]), blob: new Uint8Array([7]) },
+        ]),
+      );
+      const rows = await sql`SELECT 1`;
+      expect(rows.count).toBe(1);
+      expect(rows.command).toBe('SELECT');
+      const [row] = rows;
+      expect(row?.['userId']).toBe(1);
+      expect(row?.['scores']).toEqual([1, 2]);
+      expect(Array.isArray(row?.['scores'])).toBe(true);
+      expect(row?.['ratios']).toEqual([0.5]);
+      // A byte buffer stays one.
+      expect(row?.['blob']).toBeInstanceOf(Uint8Array);
+    },
+  );
 
   it('converts every row of a result with the column names of the first, and a row that lacks one on its own', async () => {
     const { sql } = fakeDriver(
@@ -289,15 +298,23 @@ describe('awaiting a query run at once', () => {
 });
 
 describe('server errors', () => {
-  it('carry the SQLSTATE in code and keep the driver code', () => {
-    const error = Object.assign(new Error('duplicate key'), { code: 'ERR_POSTGRES_SERVER_ERROR', errno: '23505' });
-    expect(normalizeError(error)).toBe(error);
-    expect(error.code).toBe('23505');
-    expect((error as unknown as { driverCode: string }).driverCode).toBe('ERR_POSTGRES_SERVER_ERROR');
-    // Normalizing twice changes nothing.
-    normalizeError(error);
-    expect((error as unknown as { driverCode: string }).driverCode).toBe('ERR_POSTGRES_SERVER_ERROR');
-  });
+  specTest(
+    'carry the SQLSTATE in code and keep the driver code',
+    {
+      feature: 'typescript/relational-persistence',
+      requirement: 'the-sql-client-is-putnami-owned',
+      check: 'a-server-error-carries-its-sqlstate-in-code',
+    },
+    () => {
+      const error = Object.assign(new Error('duplicate key'), { code: 'ERR_POSTGRES_SERVER_ERROR', errno: '23505' });
+      expect(normalizeError(error)).toBe(error);
+      expect(error.code).toBe('23505');
+      expect((error as unknown as { driverCode: string }).driverCode).toBe('ERR_POSTGRES_SERVER_ERROR');
+      // Normalizing twice changes nothing.
+      normalizeError(error);
+      expect((error as unknown as { driverCode: string }).driverCode).toBe('ERR_POSTGRES_SERVER_ERROR');
+    },
+  );
 
   it('leave a client-side error code alone', () => {
     const error = Object.assign(new Error('refused'), { code: 'ERR_POSTGRES_CONNECTION_REFUSED' });

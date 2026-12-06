@@ -75,7 +75,5 @@
       ]
     }
   ],
-  "decisions": [
-    "typescript/framework/database/doc/adr/0002-migration-order-is-the-name-not-the-clock.md"
-  ]
+  "decisions": ["typescript/framework/database/doc/adr/0002-migration-order-is-the-name-not-the-clock.md"]
 }

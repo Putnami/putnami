@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared cache key vectors (ADR 0007). The Go and TypeScript runtimes must render every key byte for byte. binaryBody is the standard base64 of a raw octet request body; body is the JSON text the runtime sends.",
+  "$comment": "Shared cache key vectors. The Go and TypeScript runtimes must render every key byte for byte. binaryBody is the standard base64 of a raw octet request body; body is the JSON text the runtime sends.",
   "cases": [
     {
       "name": "the default key lists path, query and header parameters sorted within their section, then the canonical body",

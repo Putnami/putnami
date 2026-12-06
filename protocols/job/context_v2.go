@@ -279,7 +279,7 @@ type SelectionReusedMember struct {
 
 // Supervisor is what the launch of a verb's supervisor supervises: the
 // verb, and three sets of project ids the orchestrator resolved for the
-// invocation it handed over (extension protocol ADR 0023). Each set is
+// invocation it handed over. Each set is
 // sorted and free of duplicates, and an empty set is an answer.
 //
 // The sets are resolved here, not by the supervisor, because they read the

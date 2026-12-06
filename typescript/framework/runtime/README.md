@@ -259,8 +259,7 @@ This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It carries two public
 promises:
 
-- **[Dependency injection](specs/dependency-injection.json)**, with the
-  [composition-time lifetimes ADR](doc/adr/0001-lifetimes-and-visibility-are-composition-time-decisions.md).
+- **[Dependency injection](specs/dependency-injection.json)**.
   The whole graph is validated when the container starts — a missing provider,
   a cycle, or an unmet module requirement fails there rather than on the first
   request that needs it — and disposal runs in reverse construction order.

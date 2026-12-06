@@ -18,7 +18,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/agentctx"
 )
 
-// The neutral contributor path (ADR 0004).
+// The neutral contributor path.
 //
 // This repository's workspace installs @putnami/cloud, and a maintainer running
 // the gate has credentials in the environment, a warm machine-global store and a

@@ -9,7 +9,7 @@ import (
 )
 
 // A dependency member's file that no dependent's test can reach leaves the
-// manifest (ADR 0016, decision 5). A dependent's tests reach a dependency by
+// manifest. A dependent's tests reach a dependency by
 // importing its modules, which Bun resolves from specifiers, or by reading a
 // file whose path a module spells. A file of the classes below is neither
 // imported nor read by the code a package ships, by convention, so it is left
@@ -224,7 +224,7 @@ func (r *references) addLiteral(dir, literal string) {
 	// "features/"), is a word, not a path: an import is relative or names a
 	// package, and a read that reaches a file spells it, or a path of two
 	// segments or more, or a glob. A directory a computed join completes
-	// is the case ADR 0016 leaves to the dependent's filePatterns.
+	// is left to the dependent's filePatterns.
 }
 
 // pathTail is a literal's path after its last dot segment, without leading

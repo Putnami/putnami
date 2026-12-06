@@ -294,7 +294,7 @@ type RequiredCapabilityV2 struct {
 // a `putnami.architecture.json`; this row states that a running component was
 // configured with it, so a checker can tell a declared import that nothing
 // implements from an implemented one nobody declared. It never creates a
-// permission (protocols/architecture, ADR 0001).
+// permission.
 //
 // The vocabulary members below — Mode, Status, transport kinds and
 // availabilities, and every enforced parameter — are carried VERBATIM from the

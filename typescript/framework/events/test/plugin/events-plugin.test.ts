@@ -572,7 +572,7 @@ describe('EventsPlugin', () => {
       const owner = new EventsPlugin({ autoScan: false, port });
       // Leaves autoScan on, so it owns the `events-loader` slot and subscribes
       // the loader's handler through the owner's server. A plugin with
-      // `autoScan: false` owns no generated loader and resolves none (@putnami/application ADR 0006).
+      // `autoScan: false` owns no generated loader and resolves none.
       const plugin = new EventsPlugin({ port });
 
       try {

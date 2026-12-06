@@ -236,8 +236,7 @@ func TestReconcileCapabilityManifest_FailsClosedOnLoaderConflicts(t *testing.T) 
 // route-loader list here names only the first-slot keys, so an extension that
 // predates the slots still reconciles a manifest from a framework that emits
 // them. Every slotted loader must reconcile as a source discoverer and be
-// registered by the packaged serve entrypoint under its own key (ADR 0006 of
-// @putnami/application).
+// registered by the packaged serve entrypoint under its own key.
 func TestReconcileCapabilityManifestV2_SlottedLoadersAreSourceDiscoverersAndActivate(t *testing.T) {
 	dir := t.TempDir()
 	writeLoaderModule(t, dir, "src/main.ts")

@@ -73,8 +73,7 @@ maintained, and classified **stable** in the repository
 may still require documented migrations; see the repository
 [release policy](../../../RELEASE.md).
 
-The durable behavior contract is [`go/cache-lifecycle`](specs/cache-lifecycle.json).
-Its expiration and eviction tradeoffs are recorded in
-[ADR 0001](doc/adr/0001-expiration-and-capacity-eviction.md) and protected by
+The durable behavior contract is [`go/cache-lifecycle`](specs/cache-lifecycle.json),
+protected by
 [`cache_test.go`](cache_test.go), [`lifecycle_test.go`](lifecycle_test.go), and
 [`stats_test.go`](stats_test.go).

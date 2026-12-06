@@ -26,12 +26,12 @@ A document (`schemas/evidence.json`) has `protocolVersion: 1` and:
 | `producer`, `generatedAt` | The program that wrote the document and when (RFC 3339 with a zone). |
 | `changedFiles` | The diff: path, status (`added`, `modified`, `deleted`, `renamed` with its `previousPath`), and the component the file belongs to. |
 | `components` | Repository-relative directories (`.` for the whole repository), with an open `ecosystem` slug, the `source` that found them (`orchestrator`, `workspace`, `manifest`, `fallback` for the whole repository, `fallback-codeowners` and `fallback-directories` for the directories a fallback split gives, `declared`), their `impact` and their `dependsOn` edges. |
-| `tests`, `coverage` | One entry per component: passed, failed, skipped, duration and failing cases; covered and total lines. A tests entry may list its `cases`, each test case that ran with its `suite`, its `name` and its `outcome` (`passed`, `failed`, `skipped`), and count in `omittedCases` the cases left out to keep within the bounds or because their report gave their id to another case. A case's suite and name are its stable id, so a reader compares two documents case by case and tells a test that vanished from one that still passes: a case vanished only when the later entry carries `cases` and omits none (`ComponentTests.ListsEveryCase`); an entry without `cases` says nothing of its cases. See `doc/adr/0004-test-cases-are-an-optional-member-of-version-1.md`. |
+| `tests`, `coverage` | One entry per component: passed, failed, skipped, duration and failing cases; covered and total lines. A tests entry may list its `cases`, each test case that ran with its `suite`, its `name` and its `outcome` (`passed`, `failed`, `skipped`), and count in `omittedCases` the cases left out to keep within the bounds or because their report gave their id to another case. A case's suite and name are its stable id, so a reader compares two documents case by case and tells a test that vanished from one that still passes: a case vanished only when the later entry carries `cases` and omits none (`ComponentTests.ListsEveryCase`); an entry without `cases` says nothing of its cases. |
 | `architecture` | The rules an architecture checker evaluated: its `tool` (an open slug: `archunit`, `deptrac`, `import-linter`), the `rule` as the checker names it, its `status` (`kept` or `broken`), the `violationCount` it reported and up to 50 `violations`, each with its message and, when the producer located it, its `file`, `line` and `component`. Absent when the producer read none. |
 | `changedLineCoverage` | The coverage of the lines the change added or modified, per file, with the uncovered line numbers. |
 | `dependencyChanges` | The lockfile difference: ecosystem, lockfile, package, `added`, `removed`, `upgraded`, `downgraded` or `changed`, from and to versions. From a software bill of materials (SBOM), a `before` and an `after` state: the package's licences and known vulnerabilities, each an id and a severity (`critical`, `high`, `medium`, `low`, `info`, `none`, `unknown`). |
 | `sbom` | The SBOMs the states were read from: a `head` and a `base` document, each with its `format` (`cyclonedx` or `spdx`) and `specVersion`. Absent when the producer read none. Without a `base`, every base state is unknown. |
-| `decisions` | The decision records the change concerns: each record's `path`, `title`, `status` (`proposed`, `accepted`, `rejected`, `deprecated`, `superseded`, `unknown`), `date`, the path patterns of its `scope`, the changed files it `governs`, and its own file status as `change` when the change adds, modifies, renames or deletes it. Absent when the producer found none. See `doc/adr/0003-the-decision-records-a-change-concerns.md`. |
+| `decisions` | The decision records the change concerns: each record's `path`, `title`, `status` (`proposed`, `accepted`, `rejected`, `deprecated`, `superseded`, `unknown`), `date`, the path patterns of its `scope`, the changed files it `governs`, and its own file status as `change` when the change adds, modifies, renames or deletes it. Absent when the producer found none. |
 | `declarations` | The declaration files the change adds, modifies, renames or deletes in a Putnami workspace: specs, `specs.baseline.json`, `putnami.features.json`, `features/*.json`, `adr/*.md`, `decisions.json`, `decisions/*.json`, `putnami.architecture.json`, `putnami.ci.json`, `putnami.verdict-policy.json` and `CODEOWNERS`. Each carries its `path`, its `status` as the changed file has it, its `previousPath` when renamed, and its whole text `before` and `after` the change (no `before` when added, no `after` when deleted). An empty list when the change touches none; absent when the repository declares nothing or the whole diff could not be read. |
 | `specVerification` | The spec verification record the workspace's own test run wrote, carried whole as one JSON object. Absent when the producer read none. |
 | `diagnostics` | The producer's own findings (a missing report, an unresolved base). They never make the document invalid. |
@@ -96,8 +96,7 @@ A document (`schemas/evidence.json`) has `protocolVersion: 1` and:
   states, the `decisions`, `architecture`, `declarations` and
   `specVerification` members and the `cases` and `omittedCases` of a tests
   entry are optional
-  members of version 1
-  (`doc/adr/0002-architecture-results-are-an-optional-member-of-version-1.md`):
+  members of version 1:
   a document without them validates as before, and a producer that read no
   SBOM, found no decision record or read no architecture result writes none
   of them. A reader
@@ -115,8 +114,7 @@ every run, empty when it finds nothing, so the cache keeps it with the task and
 a cache hit gives back the same file. The reserved artifact identity
 `putnami-evidence` names it. A fragment states no
 project, task, commit or verdict: the reader stamps the project that owns its
-path and applies its policy (the CLI's evidence verdict, ADR 0134 of
-`@putnami/cli`).
+path and applies its policy (the CLI's evidence verdict).
 
 | Member | Content |
 | --- | --- |
@@ -154,7 +152,7 @@ documents of `fixtures/v1/` to the promise below, and bind each requirement of
 - **Promise**: version 1 changes only by addition, a new optional member of
   a closed object, a new vocabulary value or a looser bound, so a document that validates today
   keeps validating through every release of version 1; anything else opens
-  version 2 (`doc/adr/0005-version-1-changes-only-by-addition.md`, decision
+  version 2 (`doc/adr/0001-one-self-reported-change-evidence-document.md`, decision
   `evidence-version-1-changes-only-by-addition`). A reader still updates
   before its producers write an addition. The Go API of the module may change
   in a minor release whose notes say so.

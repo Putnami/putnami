@@ -117,7 +117,7 @@ const (
 )
 
 // Declared-output drift policies and the diagnostic code the engine reports a
-// difference under (protocol ADR 0004).
+// difference under.
 const (
 	OutputDriftWarn           = model.OutputDriftWarn
 	OutputDriftFail           = model.OutputDriftFail
@@ -163,11 +163,11 @@ var OverlapCandidates = model.OverlapCandidates
 var DecidableExcludes = model.DecidableExcludes
 
 // DecidablePreserves returns the output-relative subpaths a directory output
-// leaves to the workspace (protocol ADR 0005): normalized and sorted.
+// leaves to the workspace: normalized and sorted.
 var DecidablePreserves = model.DecidablePreserves
 
 // LiesWithin reports whether a canonical root-relative path equals a pathFrom
-// output's within bound or lies under it (protocol ADR 0010).
+// output's within bound or lies under it.
 var LiesWithin = model.LiesWithin
 
 // --- Resolved types (the planner's in-memory extension) ---

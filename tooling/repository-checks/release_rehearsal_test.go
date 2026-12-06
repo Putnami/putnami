@@ -31,8 +31,8 @@ import (
 // block, and any change to a release input forces a human to re-record it.
 
 const (
-	// The plan and the recorded report stay in the CLI module: RELEASE.md and
-	// ADR 0009 link them by path. Both are declared cache-key inputs of THIS
+	// The plan and the recorded report stay in the CLI module: RELEASE.md
+	// links them by path. Both are declared cache-key inputs of THIS
 	// project, which is what TestReleaseRehearsalVerdictInputsAreDeclaredCacheKeyInputs
 	// checks.
 	releasePlanModulePath            = "internal/cli/testdata/release-plan.json"

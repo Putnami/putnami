@@ -18,7 +18,7 @@ const EvidenceOptionNamespace = "evidence"
 const DocumentTypeDocs = "docs"
 
 // documentTypes are the types an entry of options.evidence.documents may
-// name (ADR 0006 of protocols/evidence). Only docs entries are read here; the
+// name. Only docs entries are read here; the
 // other types belong to the checks of their documents.
 var documentTypes = []string{"spec", "decision", "architecture", DocumentTypeDocs}
 

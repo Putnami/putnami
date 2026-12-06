@@ -869,8 +869,7 @@ func TestOnlyTheBuildIDNoteIsRead(t *testing.T) {
 
 // A big-endian ELF executable (s390x) writes its note header big-endian, which
 // the reading does not decode, and the Go linker writes no text marker into an
-// ELF file: it has no build ID, and so uses no index (protocols/workspace ADR
-// 0009, Consequences).
+// ELF file: it has no build ID, and so uses no index.
 func TestABigEndianELFNoteIsNotDecoded(t *testing.T) {
 	h := append([]byte("\x7fELF padding"), note(binary.BigEndian, 4, 4, "a/b/c/d")...)
 	if got := buildID(h); got != "" {

@@ -69,8 +69,8 @@
 //
 // This package is deliberately framework-free: it imports the architecture and
 // diagnostic protocols and nothing else, so any Go program can enforce a
-// declared contract — being a Putnami application is not a prerequisite
-// (ADR 0002). What IS application-owned is the evidence channel:
+// declared contract — being a Putnami application is not a prerequisite.
+// What IS application-owned is the evidence channel:
 // `go.putnami.dev/app/darc` re-exports these components unchanged and adds the
 // describe-only plugin that turns a registered component into a `domainAccess`
 // capability row. Applications import that package; the two names are the same

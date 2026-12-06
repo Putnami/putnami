@@ -5,7 +5,7 @@
 // A task declares each fact it reads as a runtime input (`trackedFiles`,
 // `ignoredDirectories`, `repository`, `releaseBaseline`); the orchestrator
 // folds the fact into the task's cache key and writes the same value to the
-// job context's `tree` member (go.putnami.dev/protocol/job, doc/adr/0002).
+// job context's `tree` member (go.putnami.dev/protocol/job).
 // Facts answers from that member, and starts no Git. When the member does not
 // cover the question, because the task did not declare the fact, the
 // orchestrator could not read it, or an older orchestrator wrote no member, it
@@ -162,9 +162,9 @@ func (f *Facts) ReleaseBaseline() (*job.ReleaseBaseline, bool) {
 // ChangeHistory returns the history of the change since the run's impacted
 // baseline the context carries, and false when it carries none: the task did
 // not declare `changeHistory`, its cache is enabled, the run has no impacted
-// baseline, or the orchestrator could not read it (doc/adr/0003 of the job
-// protocol). As for the release baseline there is no fallback here: a job
-// without the member reads history as it did before the member existed.
+// baseline, or the orchestrator could not read it. As for the release baseline
+// there is no fallback here: a job without the member reads history as it did
+// before the member existed.
 func (f *Facts) ChangeHistory() (*job.ChangeHistory, bool) {
 	if f == nil || f.tree == nil || f.tree.ChangeHistory == nil {
 		return nil, false

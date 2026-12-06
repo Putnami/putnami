@@ -146,7 +146,7 @@ type SyncResult struct {
 	// target no project has, sorted.
 	UnmatchedTargets []string
 	// Conventions list each file an import rewrote to adopt Putnami's
-	// TypeScript conventions, and each manifest it did not (D-066).
+	// TypeScript conventions, and each manifest it did not.
 	Conventions []string
 	// Notes say how Putnami runs a target that moved differently from Nx,
 	// such as the projects --impacted lints.
@@ -213,7 +213,7 @@ func Sync(ctx context.Context, root string, opts SyncOptions) (SyncResult, error
 	}
 	// An imported project names @putnami/typescript only when one of its
 	// targets moves, and the sync declares the extension in the workspace
-	// only then (ADR 0017 of tooling/stacks). A declared extension claims
+	// only then. A declared extension claims
 	// every project with a package.json, so the projects plan again once a
 	// move declares it.
 	declared := slices.Contains(opts.Declared, TypeScriptExtension) || stacks.DeclaresExtension(root, TypeScriptExtension)
@@ -408,7 +408,7 @@ type projectPlan struct {
 	runner   string
 	unmapped []Unmapped
 	// compiler reports an @nx/js:tsc build the TypeScript extension compiles
-	// with tsc, for which the sync writes the tsc compiler (ADR 0004).
+	// with tsc, for which the sync writes the tsc compiler.
 	compiler bool
 	// eslint reports a lint target the TypeScript extension takes over that
 	// runs ESLint: the project's putnami.json then names eslint as its linter.
@@ -417,7 +417,7 @@ type projectPlan struct {
 	// its putnami.json declares the node runtime.
 	nodeRuntime bool
 	// bunBuild reports a build the TypeScript extension takes over with its
-	// Bun build, which writes nothing in the project (D-066).
+	// Bun build, which writes nothing in the project.
 	bunBuild bool
 	// lintMoved reports a lint target the TypeScript extension takes over;
 	// testMoved a test target it takes over, which type-checked nothing.
@@ -496,7 +496,7 @@ func planProject(root string, p detect.Project, mode string, declared bool, mapp
 		}
 		if ok && task == "build" && !covered && reason == "" {
 			// A tsc build moves when the TypeScript extension compiles it
-			// with that tsc (ADR 0010 of @putnami/typescript).
+			// with that tsc.
 			var tscCovered, compiler bool
 			tscCovered, compiler, reason = tscBuild(root, p.Path, target)
 			covered = isTS && tscCovered
@@ -665,7 +665,7 @@ func hasManifest(root, dir string) bool {
 }
 
 // typeScriptCommands are the programs the TypeScript extension's task of the
-// same name runs (ADR 0017 of tooling/stacks): a test target that runs
+// same name runs: a test target that runs
 // Vitest or Jest keeps its runner, a lint target that runs ESLint moves only
 // as bare as stacks.ESLintScripts says, and a build that runs tsc alone moves
 // too (tscBuild). Another tsc target, or one another Nx executor runs, stays

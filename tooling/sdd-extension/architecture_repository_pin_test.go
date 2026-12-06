@@ -22,7 +22,7 @@ import (
 // contract that authorizes it. Bind takes two exact project IDs from this file
 // and reads nothing — no workspace, no graph, no detector — because turning an
 // observed dependency into an authorization is the "debt becomes permission"
-// anti-pattern ADR 0001 exists to forbid. `putnami architecture sync` refuses to
+// anti-pattern. `putnami architecture sync` refuses to
 // create an import for the same reason; adding one here is a reviewed diff, and
 // that review IS the authorization.
 //

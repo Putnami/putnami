@@ -1,6 +1,6 @@
 /**
  * Logs from the environment — the OTLP log sink `application()` routes the
- * root logger to when the environment names a collector (ADR 0007).
+ * root logger to when the environment names a collector.
  */
 
 import { type LogEntry, type Logger, type LogSink, useLogger } from '@putnami/runtime';

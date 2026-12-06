@@ -403,7 +403,7 @@ func statTaskEntry(blobDir string) taskEntryStats {
 }
 
 // settled reports whether every file of stats is a tick older than now, by
-// the file index's margin (protocols/workspace ADR 0009): a write after the
+// the file index's margin: a write after the
 // load then moves a recorded time, whatever the filesystem's tick.
 func (stats taskEntryStats) settled(now time.Time) bool {
 	limit := now.Add(-fileindex.Margin).UnixNano()
@@ -435,8 +435,8 @@ type taskEntryMemo struct {
 // again on each lookup. The caller holds the store's shared lock.
 //
 // The entry it returns carries those stats as its witness when they answer
-// for what was read, the condition under which the memo holds it (CLI ADR
-// 0116 §6a, EntryWitness).
+// for what was read, the condition under which the memo holds it
+// (EntryWitness).
 func (s *LocalStore) loadTaskEntryOnce(blobDir, address string) *TaskEntry {
 	now := time.Now()
 	stats := statTaskEntry(blobDir)

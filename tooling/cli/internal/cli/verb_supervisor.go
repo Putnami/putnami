@@ -24,7 +24,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// A verb may name its supervisor (extension protocol ADR 0023): a command of
+// A verb may name its supervisor: a command of
 // the extension that declares the verb, which runs the verb's invocation. The
 // CLI hands it the verb typed alone and runs it once as an interactive
 // command, the way it runs an interactive subcommand of a group, with a job
@@ -174,7 +174,7 @@ func (a *App) runVerbSupervisor(
 	if parsed.Global.All {
 		commandParams["all"] = true
 	}
-	// The deployment profile keeps its meaning (ADR 0005 of @putnami/dev):
+	// The deployment profile keeps its meaning:
 	// the supervisor passes it to the member runs it starts, whose engine
 	// applies it, the production preflight included.
 	if parsed.Global.EnvProfile != "" {
@@ -266,7 +266,7 @@ func refuseSupervisedInvocation(stderr io.Writer, global GlobalFlags, verb strin
 }
 
 // resolveSupervisedSets resolves the serveable, selected and excluded
-// projects of a supervised invocation (extension protocol ADR 0023), and the
+// projects of a supervised invocation, and the
 // selected projects themselves, ordered by id.
 //
 //   - Serveable: every project for which the planner plans a step of the verb

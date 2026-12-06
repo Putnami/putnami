@@ -75,9 +75,7 @@ result codes across languages:
 validator enforces `retryable == Outcome.Retryable()`, so the advisory can never
 contradict the result code. Only `retryable-serialization-failure` is retryable;
 every other outcome is terminal. This keeps the two runtimes from disagreeing on
-whether a given outcome may be retried. The reasoning, and the alternatives that
-lost, is recorded in
-[`doc/adr/0001-closed-outcome-taxonomy.md`](doc/adr/0001-closed-outcome-taxonomy.md).
+whether a given outcome may be retried.
 
 ## Usage
 
@@ -150,12 +148,6 @@ with the Go types by `drift_test.go`; the corpus under [`fixtures/`](fixtures)
 (`valid/`, `invalid/`, `conformance-manifest/`, and
 `equivalence/transaction.golden.json`) is the cross-language surface.
 
-## Durable decisions
-
-- [`doc/adr/0001-closed-outcome-taxonomy.md`](doc/adr/0001-closed-outcome-taxonomy.md)
-  — why `Outcome` is a closed enum and why the `retryable` advisory is validated
-  against it instead of being caller-supplied.
-
 ## Feature and spec
 
 The module owns the feature of its contract, `transaction/unit-of-work-contract`,
@@ -165,9 +157,7 @@ Go database framework (`go/framework/database`), whose compare-and-set,
 consume-once and rotate helpers answer with these outcomes, and
 `@putnami/database`, which exposes the same outcomes, classifies Postgres
 errors the same way and ships a byte-identical copy of the corpus. `WithTx`, `runInTransaction` and the
-framework database packages keep the features of what they deliver. The design
-intent lives in
-[`doc/adr/0001-closed-outcome-taxonomy.md`](doc/adr/0001-closed-outcome-taxonomy.md).
+framework database packages keep the features of what they deliver.
 
 ## Support
 

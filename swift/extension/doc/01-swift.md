@@ -179,8 +179,7 @@ project packages and publishes nothing.
 
 The image holds a static binary, built with the
 [Static Linux SDK](https://www.swift.org/documentation/articles/static-linux-getting-started.html)
-of the selected Swift, so the same command packages from macOS and from Linux
-([ADR 0001](https://github.com/Putnami/putnami/blob/main/swift/extension/doc/adr/0001-an-application-image-holds-a-static-binary.md)):
+of the selected Swift, so the same command packages from macOS and from Linux:
 
 1. `swift --version` names the swift.org release, such as `6.4.2`. The
    extension pins the checksum of the SDK of each release from 6.4.0 to

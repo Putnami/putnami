@@ -70,8 +70,7 @@ first channel the plan advances, or — when that channel is still empty and the
 publication named one — the head of `Plan.BaselineChannel`, a channel the plan
 READS and never releases. `Plan.BaselineChannelName()` reports which of the two
 it was. The baseline channel's head rides in `Heads` beside the advanced ones,
-because the publication resolved all of them in one exchange
-(`protocols/distribution` ADR 0006).
+because the publication resolved all of them in one exchange.
 
 `Plan.InheritChannel` names a channel the plan READS, never releases, and
 inherits from whatever its first channel holds: the publication is stacked on

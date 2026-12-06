@@ -76,7 +76,7 @@ const { data, errors } = validateSchema(DatabaseSchema, input);
 | `Min`, `Max`, `MinLength`, `MaxLength`, `Pattern`, `OneOf` | Constraints |
 | `validateSchema(schema, value, opts?)` | Validate, apply defaults, optionally coerce |
 | `compileSchemaValidator(schema)` | Fast path for hot validation; delegates what it cannot inline |
-| `compileAcceptedInput(schema, opts?)` | A check built once for a schema whose values end in `string`, `number` or `boolean` (arrays, maps and nested objects included): the data `validateSchema` returns for an input it accepts, `undefined` for an input it rejects. A server runtime generates it as one function ([ADR 0002](doc/adr/0002-a-server-runtime-generates-the-accepted-input-check.md)) |
+| `compileAcceptedInput(schema, opts?)` | A check built once for a schema whose values end in `string`, `number` or `boolean` (arrays, maps and nested objects included): the data `validateSchema` returns for an input it accepts, `undefined` for an input it rejects. A server runtime generates it as one function |
 
 Coercion is off by default: a JSON body is checked against its declared type,
 while path and query segments — always strings on the wire — opt in.
@@ -192,8 +192,7 @@ For detailed documentation, examples, and API reference, see:
 This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). What that promises is the
 behavior stated in the
-[declarative-schema specification](specs/declarative-schema.json) and the
-[one-vocabulary ADR](doc/adr/0001-one-schema-vocabulary-browser-safe-by-construction.md):
+[declarative-schema specification](specs/declarative-schema.json):
 one schema declaration serves configuration, validation, and documentation; the
 browser entry point pulls in no server-only module; and the compiled validator
 agrees with the reference validator or defers to it.

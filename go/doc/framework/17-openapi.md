@@ -228,7 +228,6 @@ from disk, so client generation never races the describe output.
 
 `go.putnami.dev/openapi` is `stable` in the workspace support catalog. It renders
 one half of the API contracts specification owned by `go.putnami.dev/api`
-(`go/framework/api/specs/`), with its own accepted decision record under
-`go/framework/openapi/doc/adr/`. Before v1.0.0 a minor `0.x` release may still
+(`go/framework/api/specs/`). Before v1.0.0 a minor `0.x` release may still
 contain a documented breaking change; strict compatibility between every pre-1.0
 minor is not promised.

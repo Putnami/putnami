@@ -799,8 +799,8 @@ func goReplaceTarget(fromDir, toDir string) string {
 //
 // An edge a source file imports is `go-module` — the build really reads it. An
 // `// indirect` require or a replace alone that no source imports is
-// `module-graph`: the module graph needs it and the code reads none of it
-// (protocols/workspace ADR 0010). A direct require no source imports is
+// `module-graph`: the module graph needs it and the code reads none of it.
+// A direct require no source imports is
 // `declared`: the requirement is available to the build and nothing uses it,
 // which is the same standing a putnami.json entry has. The edge SET is unchanged; a require stays an edge until someone removes
 // it from go.mod, and the consumers that act on real imports alone — the

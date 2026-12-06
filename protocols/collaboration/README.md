@@ -179,25 +179,9 @@ implementation proves the rest in its own tests:
   placement, binding location, provider declaration, versioning, routing names,
   outcome semantics, the 4 MiB document bound and shorter pages, proposal
   `labels` and `assignees`, what a revision covers, and the shared scenarios.
-- [ADR 0002 — The contracts are published as preview](doc/adr/0002-the-contracts-are-published-as-preview.md):
-  publication, the `preview` status, the task `key` and `createdAt`, and why the
-  version 1 documents are fixed from the first published module.
-- [ADR 0003 — The missions contract](doc/adr/0003-missions-contract.md): the
-  missions operations, host-only operations, natural keys for `sync` and
-  `reply`, and bare ids. It amends ADR 0001 decisions 5 and 6.
-- [ADR 0005 — `missions.status` reads a mission's sessions](doc/adr/0005-missions-status-reads-a-missions-sessions.md):
-  the optional read of a mission's view and sessions. It amends ADR 0003
-  decisions 1 and 8.
 - [ADR 0006 — Version 1 of the contracts is stable](doc/adr/0006-version-1-is-stable.md):
   the `stable` status from 0.5.0, what never changes within a version, the
-  frozen version 1 corpus and the support window. It amends ADR 0002
-  decision 2.
-- [ADR 0008 — A session leaves no empty mission behind](doc/adr/0008-a-session-leaves-no-empty-mission-behind.md):
-  a missions provider retires the mission a session leaves once nothing else
-  holds it, with no document change.
-- [ADR 0010 — Missions version 2 adds typed runs](doc/adr/0010-missions-version-2-adds-typed-runs.md):
-  v2 includes v1, the run document, its kinds and findings, the `start`,
-  `report` and `runs` semantics and the CLI's identity checks.
+  frozen version 1 corpus and the support window.
 
 ## Stability
 

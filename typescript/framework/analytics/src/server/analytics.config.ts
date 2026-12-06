@@ -23,8 +23,9 @@ import type { Sink } from './sink/sink';
  *
  * The five `flush*`/`queue*` keys size the asynchronous write queue: no
  * response ever waits for the database, and one request every
- * `flushIntervalMs` pays at most `flushWaitMs` to push a batch through. See
- * `doc/adr/0004-writes-are-asynchronous-and-lossy.md`.
+ * `flushIntervalMs` pays at most `flushWaitMs` to push a batch through (the
+ * a-slow-database-never-delays-a-response requirement of
+ * specs/web-analytics-collection.json).
  *
  * `schema` is unset by default: the tables then follow the schema another SQL
  * source, or `sql({ datasource })`, declares for the same datasource, and

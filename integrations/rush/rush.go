@@ -68,7 +68,7 @@ func Mode(root string) (string, error) {
 // a component named by its package name, which rush receives, with the
 // workspace root for stack root and an edge to each Rush project its
 // package.json depends on. In import mode a project whose putnami.json names
-// the extension keeps a target on Rush (ADR 0017 of tooling/stacks) and is a
+// the extension keeps a target on Rush and is a
 // component; every other one is bare, a member whose targets the TypeScript
 // extension runs, with the edges the sync writes into its putnami.json
 // attributed to Rush's graph.

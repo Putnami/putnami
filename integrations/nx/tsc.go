@@ -72,8 +72,8 @@ var nxJsTscOptions = []string{
 }
 
 // nxJsTscDiffers returns how the emit of an @nx/js:tsc target, with its
-// effective options, differs from what @putnami/typescript compiles with tsc
-// (ADR 0004), or "" when it is the same: the executor sets the config's
+// effective options, differs from what @putnami/typescript compiles with
+// tsc, or "" when it is the same: the executor sets the config's
 // outDir to its outputPath and its rootDir to its rootDir option, else the
 // project root, and the tsc build compiles the config as written.
 func nxJsTscDiffers(root, dir string, options map[string]any) string {

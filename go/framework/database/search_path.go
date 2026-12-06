@@ -12,12 +12,12 @@ import (
 
 // search_path is a per-acquire session setting the framework owns, not a
 // startup parameter of the physical pool. Several datasources — several owned
-// schemas of one physical database — share one *pgxpool.Pool (see Pools and
-// doc/adr/0003), so a connection handed to datasource A may have last served
-// datasource B. Every acquire therefore carries the datasource's search_path in
-// its context, and the pool's PrepareConn hook sets it on the connection before
-// the connection is handed out, skipping the round trip when the connection
-// already carries the requested value.
+// schemas of one physical database — share one *pgxpool.Pool (see Pools), so
+// a connection handed to datasource A may have last served datasource B. Every
+// acquire therefore carries the datasource's search_path in its context, and
+// the pool's PrepareConn hook sets it on the connection before the connection
+// is handed out, skipping the round trip when the connection already carries
+// the requested value.
 //
 // The marker that makes the skip safe lives on the connection itself
 // (pgconn's CustomData), never in the pool: it is the last value THIS package

@@ -50,7 +50,7 @@ const ReadingPlain = "plain"
 // workspace at root. toolchain.version outranks the files; the files are read
 // in the project directory first, then at the stack root, in the order the
 // profile lists them. A range does not end the search: an exact version a
-// later file states wins over it (ADR 0002).
+// later file states wins over it.
 func (t Toolchain) ExpectedVersion(root, projectDir, stackRoot string) (Expected, error) {
 	if t.Version != "" {
 		return Expected{Version: t.Version, Source: "profile"}, nil
@@ -483,7 +483,7 @@ func (p *flowParser) plain() string {
 
 // command is the toolchain command, found on the PATH of env, the task's,
 // which may hold directories the process's PATH does not, such as the
-// toolchain.path of the profile (ADR 0018). An env with no PATH, and a command
+// toolchain.path of the profile. An env with no PATH, and a command
 // that names a path, resolve as the process does. A command no PATH holds is
 // ErrToolchainMissing.
 func (t Toolchain) command(ctx context.Context, env []string) (*exec.Cmd, error) {
@@ -585,7 +585,7 @@ func (t Toolchain) MachineVersion(ctx context.Context, dir string, env []string)
 // onPathVersion is the version of the toolchain on PATH. For a tool that runs
 // only its stated version, it is the version its variable names, else the one
 // its files state, when that version is exact: the command is looked up on
-// PATH and not started (ADR 0021). Otherwise it is what the command prints.
+// PATH and not started. Otherwise it is what the command prints.
 func (t Toolchain) onPathVersion(ctx context.Context, dir string, expected Expected, env []string) (string, error) {
 	if t.Stated != nil {
 		// toolchain.version, set by the profile or a project, is not what
@@ -895,7 +895,7 @@ func (t Toolchain) CompareWith(expected Expected, machine string, matches func(e
 		return Verdict{Code: CodeToolchainUnpinned, Message: fmt.Sprintf("no toolchain file states the expected version (machine: %s): the cache key carries no toolchain version", machine)}
 	}
 	// A dialect reads a constraint a file states; toolchain.version, set by
-	// the profile or a project, reads plain (ADR 0013).
+	// the profile or a project, reads plain.
 	dialect := t.Ranges
 	switch {
 	case expected.Source == "profile":
@@ -906,7 +906,7 @@ func (t Toolchain) CompareWith(expected Expected, machine string, matches func(e
 	}
 	if !IsExact(expected.Version) || dialect == RangesPubFlutter {
 		// A stated range, such as composer.json's require.php ">=8.4", is
-		// checked: the machine's release must satisfy it (ADR 0002).
+		// checked: the machine's release must satisfy it.
 		r, ok := t.parseStated(expected.Version, dialect)
 		if !ok {
 			return Verdict{Code: CodeToolchainUnpinned, Message: fmt.Sprintf("%s states %q, which names no exact version and no range (machine: %s): the cache key carries no toolchain version", expected.Source, expected.Version, machine)}

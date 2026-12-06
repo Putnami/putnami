@@ -6,7 +6,7 @@
  * workspace, runs the preBuild hooks, lints it with the Biome check
  * `putnami lint` runs, type-checks it the way `build~types` does and runs the
  * tests the template ships. Each step observes a check of the feature the
- * template declares about itself (tooling/scaffold ADR 0003), so the spec gate
+ * template declares about itself, so the spec gate
  * sees each template keep its promise. The static checks below keep this
  * project's cache key complete: every file a rendered project reads is a
  * declared input, so a change to a template or to the framework reruns it.

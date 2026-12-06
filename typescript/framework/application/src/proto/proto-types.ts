@@ -263,7 +263,7 @@ function mapKeyProtoType(key: SchemaPrimitive): string {
 /**
  * The wire width an integer field declared, or the default.
  *
- * D0.2 / ADR 0004: the width is declared or defaulted, never inferred from the
+ * D0.2: the width is declared or defaulted, never inferred from the
  * transport carrying it. Choosing 32 bits here because protobuf makes it cheap
  * would truncate identifiers that traverse REST intact.
  */
@@ -334,7 +334,7 @@ function constraintProtoType(
   messageName?: string,
 ): string | undefined {
   for (const c of constraints) {
-    // D0.2 / ADR 0004: an integer's width is the one the field declared, and
+    // D0.2: an integer's width is the one the field declared, and
     // `int64` when it declared none. Connect therefore carries exactly the range
     // REST carries.
     if (c.name === 'integer') return declaredIntegerWidth(constraints);

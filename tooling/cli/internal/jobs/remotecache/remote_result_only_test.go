@@ -221,8 +221,8 @@ func TestDependedOnJobsCountsOnlyTheEdgesThatReadFiles(t *testing.T) {
 	})
 }
 
-// TestAStepDependencyLeavesTheCompileResultOnly pins the clientgen half of
-// protocol ADR 0017 in a minimal session. The plan has the shape the planner
+// TestAStepDependencyLeavesTheCompileResultOnly pins the clientgen half of a
+// step dependency in a minimal session. The plan has the shape the planner
 // builds for a Go app whose clientgen depends on build~generate and
 // build~describe (planner
 // TestPlan_StepDependencyReadsOneStepAndRunsAfterTheCommand): each generator

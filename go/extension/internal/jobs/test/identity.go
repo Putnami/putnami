@@ -54,7 +54,7 @@ const unresolvedIdentity = "unresolved"
 // The listing runs with -trimpath, which keeps the checkout path out of every
 // content ID: two machines whose workspace roots differ list the same
 // identity for the same sources. The run itself builds untrimmed binaries,
-// whose only difference is the embedded paths (ADR 0017).
+// whose only difference is the embedded paths.
 //
 // Unresolved is set when an entry could not be resolved, or the listing
 // failed: a random value, so the manifest never equals another and the test

@@ -43,8 +43,7 @@ func TestWriteFilesAtCommitWritesTheCommitsFiles(t *testing.T) {
 // of a committed name that holds `\` or `:`: on Windows either one could place
 // the file outside the target directory, so the extraction fails whole on
 // every platform and writes nothing, and the release baseline of the line
-// that holds it is left out of the job context (protocols/job ADR 0002,
-// point 6).
+// that holds it is left out of the job context.
 func TestWriteFilesAtCommitRefusesANameWithABackslashOrAColon(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -79,8 +78,8 @@ func TestWriteFilesAtCommitRefusesANameWithABackslashOrAColon(t *testing.T) {
 // TestWriteFilesAtCommitRefusesNamesThatDifferOnlyInCase holds the refusal of
 // a commit holding two files whose names differ only in case: on a file
 // system that ignores case the second would overwrite the first, so the
-// extraction fails whole on every platform and writes nothing (protocols/job
-// ADR 0002, point 6). The entries are staged from a blob, so the commit is
+// extraction fails whole on every platform and writes nothing. The entries
+// are staged from a blob, so the commit is
 // made on any volume.
 func TestWriteFilesAtCommitRefusesNamesThatDifferOnlyInCase(t *testing.T) {
 	t.Parallel()
@@ -108,7 +107,7 @@ func TestWriteFilesAtCommitRefusesNamesThatDifferOnlyInCase(t *testing.T) {
 // committed name that is not valid UTF-8, which Windows would write under
 // another name: the extraction fails whole on every platform and writes
 // nothing, and two names that differ only in invalid bytes are not taken for
-// a case collision (protocols/job ADR 0002, point 6).
+// a case collision.
 func TestWriteFilesAtCommitRefusesANameThatIsNotUTF8(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {

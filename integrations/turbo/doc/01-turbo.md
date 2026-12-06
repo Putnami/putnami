@@ -30,8 +30,7 @@ putnami init --from turbo --mode delegate
 extension, and runs `putnami projects sync`. In import mode, the sync
 declares `@putnami/typescript` only when a task moves to it, and `init` then
 installs it. When no task moves, `init` installs nothing more, leaves the
-lockfile as it was, and says that `--mode delegate` gives the same result
-(ADR 0017 of `tooling/stacks`).
+lockfile as it was, and says that `--mode delegate` gives the same result.
 
 Run `init` again with `--mode` to change the mode; without it, a rerun keeps the recorded mode. It prints the change to the workspace
 config and the diff of each `putnami.json`, and writes nothing. Add `--apply`
@@ -115,7 +114,7 @@ whose tasks need no new package keeps its lockfile unchanged. A failed install
 fails `init` with the manager's output. Delegate mode declares only `@putnami/turbo` and changes
 none of them.
 
-An import also adopts Putnami's TypeScript conventions (D-066) on each
+An import also adopts Putnami's TypeScript conventions on each
 TypeScript project it hands to `@putnami/typescript`, so the projects that
 depend on it build against its sources:
 
@@ -202,8 +201,7 @@ and neither holds a `turbo`, the sync, and so `putnami init --from turbo`,
 warns with `stacks.toolchain_missing`. Turborepo's `dependsOn` runs the
 upstream tasks, such as `^build`, and its cache answers them.
 
-The packages of one verb run as one command
-(ADR 0019 of `tooling/stacks`):
+The packages of one verb run as one command:
 `putnami lint` over `@demo/api` and `@demo/pricing` runs
 `turbo run lint --filter=@demo/api --filter=@demo/pricing --summarize` once
 at the workspace root. When the command fails, each package's result is read

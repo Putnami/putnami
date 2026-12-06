@@ -38,7 +38,6 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [bounded
-parallel work specification](specs/bounded-parallel-work.json) and [ordered
-fan-out ADR](doc/adr/0001-ordered-all-or-nothing-fanout.md). Before v1.0, follow
+parallel work specification](specs/bounded-parallel-work.json). Before v1.0, follow
 the workspace [migration-based compatibility policy](../../../RELEASE.md); do
 not infer strict compatibility between every `0.x` minor.

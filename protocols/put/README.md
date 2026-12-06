@@ -5,8 +5,7 @@ The Putnami Put registry **immutable write** protocol: `put-write/v1`.
 ## Why
 
 A release set names Put registry members: release archives, config members,
-migrations and site-content bundles. Under `publication-v1` and `uploader-v1`
-([registry ADR 0004](../registry/doc/adr/0004-an-uploader-capability-on-the-provider-session.md)),
+migrations and site-content bundles. Under `publication-v1` and `uploader-v1`,
 the credential provider uploads every managed member with a bearer no other
 process holds, and only its `release` moves a channel. The credential
 provider, the extension SDK and the Put registry therefore need one

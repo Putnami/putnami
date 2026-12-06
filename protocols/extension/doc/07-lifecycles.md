@@ -320,8 +320,7 @@ may name the `provisioned` candidate. The core unpacks the host platform's
 archive that the answer pins, and the candidate resolves to its executable. A
 manifest that declares the candidate requires CLI contract 13
 (`ProvisionedToolchainContract`), and validation refuses one whose identity
-`runtime.resolves` does not list (`unknown-reference`). The reasoning is in
-[ADR 0012](adr/0012-a-provisioned-candidate-names-the-pinned-archive-executable.md).
+`runtime.resolves` does not list (`unknown-reference`).
 
 Core asks for the pins with the reserved control call
 `<runtime> __putnami toolchain-resolve`, with the working directory set to the
@@ -375,8 +374,7 @@ read. An answer stays exact while the `InputBasisDigest` of its basis holds,
 so a core may keep it until a write changes what the basis selects: the basis
 covers everything the answer read. The wire, its rules, and the
 `ServeInputResolve` and `InputBasisDigest` helpers live in
-`protocol/workspace`; the reasoning is in its
-[ADR 0004](../../workspace/doc/adr/0004-extensions-expand-their-input-selectors.md).
+`protocol/workspace`.
 
 ### Lifecycle states
 
@@ -471,8 +469,7 @@ rejected rather than truncated. The wire and the `ServeProbe` helper live in
   A glob input's digest covers the whole matched set, so creating or deleting a
   matching file invalidates too.
 - Core may answer a content digest from its machine-local file index, by the
-  file's whole stat, under the rule of
-  [workspace ADR 0009](../../workspace/doc/adr/0009-a-files-stat-decides-that-it-is-unchanged.md):
+  file's whole stat:
   an entry is trusted only for a regular file on a local filesystem, recorded
   when its times were more than two seconds older than the filesystem clock read
   before it was read.

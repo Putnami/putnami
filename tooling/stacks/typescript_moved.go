@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// A moved TypeScript task does what the script it replaces did (ADR 0017):
+// A moved TypeScript task does what the script it replaces did:
 // a test runs no type check its script did not run, a lint whose script
 // only checked only checks, and a Bun build moves only when it writes the
 // entries its package.json names.
@@ -81,7 +81,7 @@ const LintDependentsNote = "putnami lint --impacted lints the projects a change 
 // running through the tool, ending with keeps, or "" when it moves. The Bun
 // build writes under Putnami's output, nothing in the project, so it moves
 // only when the package.json of the project in dir names no entry outside
-// src/, or when the import rewrites that entry (D-066): nothing publishes the
+// src/, or when the import rewrites that entry: nothing publishes the
 // project (publishedBy is empty), it declares no exports, and it holds
 // src/index.ts. Otherwise a dependent that reads the entry finds no file.
 func BunBuildKeptReason(root, dir, publishedBy, keeps string) string {
@@ -122,7 +122,7 @@ func BunBuildKeptReason(root, dir, publishedBy, keeps string) string {
 // path its exports name, package.json aside, or, when it declares no
 // exports, its main, types or typings. A resolver that reads exports reads
 // nothing else, so the main an import leaves beside the exports it adds
-// (D-066) names no entry.
+// names no entry.
 func builtEntry(manifest map[string]any) string {
 	entries := exportPaths(manifest["exports"])
 	if manifest["exports"] == nil {

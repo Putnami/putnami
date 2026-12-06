@@ -347,13 +347,8 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 documentation rather than strict compatibility between every pre-1.0 minor.
 
 The [HTTP services specification](specs/http-services.json) defines the contract,
-backed by four durable decisions: [the request scope follows the
-response](doc/adr/0001-request-scope-follows-the-response.md), [every long-lived
-resource carries a framework-owned bound](doc/adr/0002-framework-owned-bounds.md),
-[a route plugin mounts itself on the application's single
-server](doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md),
-and [an idle connection outlives the proxy's idle
-timeout](doc/adr/0004-an-idle-connection-outlives-the-proxy-idle-timeout.md).
+backed by a durable decision: [a server is secure by
+default](doc/adr/0006-a-server-is-secure-by-default.md).
 
 `ServerConfig` resolves its own defaults, so a directly constructed config behaves
 exactly like one loaded through `go.putnami.dev/config`. In particular an unset

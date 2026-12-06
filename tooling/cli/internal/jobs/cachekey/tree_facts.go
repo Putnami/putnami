@@ -22,7 +22,7 @@ import (
 )
 
 // TreeFacts is a run's one read of the tree facts a task can declare
-// (go.putnami.dev/protocol/job, doc/adr/0002): the paths the Git index tracks,
+// (go.putnami.dev/protocol/job): the paths the Git index tracks,
 // the directories Git ignores entirely, the repository state, and each
 // project's release baseline. The key computation and the job context read
 // the same object (RunTreeFacts), so a job receives exactly the value its key
@@ -177,7 +177,7 @@ func RunTreeFacts(cache *store.CacheManager, root string) *TreeFacts {
 	facts, _ := cache.Value("tree-facts\x00"+root, func() any {
 		facts := NewTreeFacts(root)
 		// A key's `git:**` digest of the workspace lists the cut from the same
-		// read (protocols/job ADR 0003).
+		// read.
 		cache.SetCandidateSource(facts.CandidateSource())
 		// A write under an excluded .putnami keeps the digests of Git
 		// candidates.
@@ -304,8 +304,7 @@ func (t *TreeFacts) currentCutFor(directories []string) *cutRead {
 // below which the current read lists nothing, changes nothing (excludedWrite);
 // Git is asked only when such writes alone reach the directories. Outside every repository, the read stays the answer until a
 // write reaches the workspace root as a whole: the root, its .gitignore, its
-// .git or a path under it (protocols/job ADR 0003 point 1). The caller holds
-// cutMu.
+// .git or a path under it. The caller holds cutMu.
 func (t *TreeFacts) stale(directories []string) bool {
 	if t.cut != nil && putnamigit.OutsideRepository(t.cut.err) {
 		// Outside every repository the read is the run's answer: only a
@@ -1147,8 +1146,7 @@ var treeFactInputs = []string{
 // CandidateDirectories are the directories the candidateFiles fact of job
 // covers, relative to the workspace root in slash form, sorted and unique:
 // its own directory (TreeDirectory), and each member of its project's
-// dependency closure when a closure input holds a `git:` pattern
-// (protocols/job ADR 0003).
+// dependency closure when a closure input holds a `git:` pattern.
 func CandidateDirectories(ws *workspace.Workspace, job *jobmodel.ScheduledJob) []string {
 	directories := []string{TreeDirectory(job)}
 	if ws != nil && job != nil && job.Project != nil && slices.ContainsFunc(closureKeyPatterns(job), func(pattern string) bool {

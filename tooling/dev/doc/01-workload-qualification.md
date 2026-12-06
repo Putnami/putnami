@@ -13,11 +13,7 @@ names none of its subcommands, such as a project. Every language extension
 depends on `@putnami/dev`, so a workspace that declares one has both commands.
 `putnami compose` is removed: `putnami serve <project>` replaces it.
 
-The wire documents live in [`protocols/qualify`](../../../protocols/qualify/README.md);
-[ADR 0005](adr/0005-putnami-serve-starts-the-whole-system.md) records why
-`putnami serve` starts the whole system, and
-[ADR 0003](adr/0003-the-dev-executable-serves-compose-and-qualify.md) why the
-commands run in the `@putnami/dev` executable.
+The wire documents live in [`protocols/qualify`](../../../protocols/qualify/README.md).
 
 ## `putnami serve`
 
@@ -313,8 +309,8 @@ versions in worktrees of the same machine:
 | `putnami serve /go/samples/service-to-service/consumer-ts`, Go provider and TypeScript consumer | 5 warm runs: 8.5 to 10.6 s, median 9.1 s; load average 1.58 before, 1.17 after | 5 warm runs: 8.5 to 8.9 s, median 8.7 s; load average 1.17 before, 0.89 after |
 | `putnami serve`, all mode of the Putnami repository, 19 members | not measured | 2 warm runs: 69.8 s and 66.6 s (96.7 s for the warming run); load average 0.82 before, 10.74 after |
 
-The all mode of this repository is not dominated by the per-member cost §10
-assumed. Of its 19 members, 2 are services, `/sites/putnami.dev` and
+The all mode of this repository is not dominated by that per-member
+cost. Of its 19 members, 2 are services, `/sites/putnami.dev` and
 `/sites/telemetry.putnami.dev`, ready about a second after their serve step
 starts. 16 are CLI extensions, the CLI itself and `@putnami/application`,
 whose serve step runs a command-line program that exits; they settle within
@@ -326,11 +322,10 @@ its 60 s ready timeout. A system of the two sites alone starts in about the
 time of the two-member sample. The same all mode on `main` before this change
 took 71.65 s, warm, with a load average of 5.9 at start.
 
-The §10 trigger, 30 s warm on 4 CPUs, is formally met. The first remedies are
-to stop serving the projects that are not services and to bound a member that
-stays silent, before the remedy §10 names, member runs on the machine process
-worker of their worktree. These
-remedies follow in their own changes.
+At more than 30 s warm on 4 CPUs, the all mode calls for a remedy. The first
+remedies are to stop serving the projects that are not services and to bound a
+member that stays silent, before member runs move to the machine process worker
+of their worktree. These remedies follow in their own changes.
 
 ### Recovery
 

@@ -118,12 +118,7 @@ for `putnami serve`. The Go HTTP server listens on `PORT`. See
 `@putnami/go` is a public, documented, maintained package classified `stable` in
 the [support catalog](https://putnami.dev/docs/support). The
 [go-project-toolchain specification](specs/go-project-toolchain.json) states the
-observable promise, and three accepted decisions explain the durable choices
-behind it:
-
-- [the extension owns Go project identity and the workspace replace closure](doc/adr/0001-the-extension-owns-go-project-identity.md);
-- [generated contracts have exactly one committer, and the manifest relocates](doc/adr/0002-generated-contracts-have-one-committer.md);
-- [the compile matrix is declared, never observed](doc/adr/0003-the-compile-matrix-is-declared-never-observed.md).
+observable promise.
 
 The contract covers the managed toolchain and pinned lint tools, the pure
 workspace probe and the append-only replace closure, restoration of module files
