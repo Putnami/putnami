@@ -5,6 +5,8 @@ import {
   buildCacheControl,
   computeETag,
   isSharedCacheControl,
+  PRIVATE_RESPONSE_CONTEXT_KEY,
+  privateCacheControl,
   SHARED_CACHE_CONTEXT_KEY,
 } from '../../src/http/cache.middleware';
 import { http } from '../../src/http/http.plugin';
@@ -270,5 +272,50 @@ describe('shared cache slot', () => {
       await CacheMiddleware(options)(ctx as never, next(ctx) as never);
     }
     expect(seen).toEqual([true, undefined]);
+  });
+});
+
+describe('private response slot', () => {
+  /** The Cache-Control CacheMiddleware sends when the handler does or does not mark its response private. */
+  async function sent(options: Parameters<typeof CacheMiddleware>[0], markPrivate: boolean): Promise<string | null> {
+    const ctx: Record<string, unknown> = { headers: new Headers() };
+    const res = await CacheMiddleware(options)(
+      ctx as never,
+      (async () => {
+        if (markPrivate) ctx[PRIVATE_RESPONSE_CONTEXT_KEY] = true;
+        return new HttpResponse('ok');
+      }) as never,
+    );
+    return (res as HttpResponse).getHeader('Cache-Control') ?? null;
+  }
+
+  specTest(
+    'sends a response its handler marks private with a Cache-Control no shared cache stores',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'http-cache-control',
+      check: 'a-private-response-is-never-stored-by-a-shared-cache',
+    },
+    async () => {
+      const shared = { maxAge: 60, sMaxAge: 600, staleWhileRevalidate: 30 };
+      expect(await sent(shared, true)).toBe('private, max-age=60, stale-while-revalidate=30');
+      expect(await sent({ sMaxAge: 600 }, true)).toBe('private, no-cache');
+      expect(await sent({ cacheControl: 'public, max-age=60, proxy-revalidate' }, true)).toBe('private, max-age=60');
+      expect(await sent(shared, false)).toBe('public, max-age=60, s-maxage=600, stale-while-revalidate=30');
+      expect(await sent({ privateMaxAge: 60 }, true)).toBe('private, max-age=60');
+      expect(await sent({ cacheControl: 'no-store' }, true)).toBe('no-store');
+    },
+  );
+
+  it('keeps every directive a browser cache reads, and adds no-cache when no max-age remains', () => {
+    expect(privateCacheControl('max-age=60')).toBe('private, max-age=60');
+    expect(privateCacheControl('public, max-age=60, must-revalidate, immutable')).toBe(
+      'private, max-age=60, must-revalidate, immutable',
+    );
+    expect(privateCacheControl('Public, S-MaxAge=60, stale-if-error=300')).toBe(
+      'private, stale-if-error=300, no-cache',
+    );
+    expect(privateCacheControl('public, s-maxage=60, no-cache')).toBe('private, no-cache');
+    expect(isSharedCacheControl(privateCacheControl('public, max-age=60, s-maxage=600'))).toBe(false);
   });
 });

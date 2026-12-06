@@ -581,6 +581,10 @@ time, so it never answers with a 304, and an `etag` function that ignores the
 body answers with a 304 whose CSP header names a nonce the stored page does
 not carry, which blocks its scripts.
 
+A page that renders the visitor's CSRF token (`<CsrfInput />`) is sent
+`private`, whatever its `maxAge` or `sMaxAge`: a CDN would serve one visitor's
+token to every other visitor. Keep forms out of pages a CDN should store.
+
 #### Cache Options Reference
 
 | Option                 | Description                                        |

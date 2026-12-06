@@ -54,6 +54,33 @@ export function isSharedCacheControl(cacheControl: string): boolean {
   return /\b(public|s-maxage|max-age)\b/.test(directives);
 }
 
+/**
+ * Request slot a handler sets when its response carries data of its caller,
+ * such as a page that renders the caller's CSRF token. `CacheMiddleware` then
+ * sends the response with a Cache-Control no shared cache stores, whatever its
+ * options say: a CDN would serve that data to every other caller.
+ */
+export const PRIVATE_RESPONSE_CONTEXT_KEY = 'privateResponse';
+
+/**
+ * The Cache-Control value a response that carries data of its caller is sent
+ * with: `public`, `s-maxage` and `proxy-revalidate` are dropped and `private`
+ * is added, so a browser may still keep it and no shared cache stores it.
+ * With no `max-age` left, `no-cache` is added: the browser revalidates.
+ */
+export function privateCacheControl(cacheControl: string): string {
+  const kept = cacheControl
+    .split(',')
+    .map((directive) => directive.trim())
+    .filter((directive) => directive.length > 0)
+    .filter((directive) => !/^(public|private|proxy-revalidate|s-maxage\s*=.*)$/i.test(directive));
+  const directives = ['private', ...kept];
+  if (!kept.some((directive) => /^(max-age\s*=|no-cache\b|no-store\b)/i.test(directive))) {
+    directives.push('no-cache');
+  }
+  return directives.join(', ');
+}
+
 export function computeETag(body: string): string {
   const hash = createHash('md5').update(body).digest('hex').substring(0, 16);
   return `"${hash}"`;
@@ -63,14 +90,20 @@ export const CacheMiddleware =
   (options: HttpCacheOptions = {}): HttpMiddleware =>
   async (ctx, next) => {
     const cacheControl = buildCacheControl(options);
-    if (isSharedCacheControl(cacheControl)) {
-      (ctx as unknown as Record<string, unknown>)[SHARED_CACHE_CONTEXT_KEY] = true;
+    const slots = ctx as unknown as Record<string, unknown>;
+    const shared = isSharedCacheControl(cacheControl);
+    if (shared) {
+      slots[SHARED_CACHE_CONTEXT_KEY] = true;
     }
     let res = await next();
     if (!res) return res;
 
     if (cacheControl) {
-      res = res.setHeader('Cache-Control', cacheControl);
+      // Read once the handler has returned: a page renderer sets the slot
+      // when its HTML carries the caller's CSRF token.
+      const sent =
+        shared && slots[PRIVATE_RESPONSE_CONTEXT_KEY] === true ? privateCacheControl(cacheControl) : cacheControl;
+      res = res.setHeader('Cache-Control', sent);
     }
 
     if (options.etag) {

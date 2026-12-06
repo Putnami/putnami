@@ -9,6 +9,7 @@ import {
   resolveRoles,
   resolveScopes,
   CSP_NONCE_CONTEXT_KEY,
+  PRIVATE_RESPONSE_CONTEXT_KEY,
   type RouteHandler,
   SHARED_CACHE_CONTEXT_KEY,
   startTelemetrySpan,
@@ -26,6 +27,7 @@ import type { DocumentMeta } from '../client/document/document.types';
 import { escapeHtml } from '../client/document/tag.utils';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
 import { CsrfTokenContext } from '../shared/csrf-context';
+import { CsrfTokenRenderedContext } from '../shared/csrf-render-context';
 import { I18nProvider, type I18nState } from '../shared/i18n/messages';
 import { localeRoutes } from '../shared/i18n/route-aliases';
 import { generateCspNonce } from './csp';
@@ -151,8 +153,11 @@ export const pageRenderer = (
     const documentMeta = ensureDocumentMeta(reqContext);
     if (i18nState) seedDocumentLocale(documentMeta, i18nState);
 
-    // The CSRF token for SSR components (<CsrfInput />).
+    // The CSRF token for SSR components (<CsrfInput />). A component that
+    // renders it marks the response private: CacheMiddleware then sends it
+    // with a Cache-Control no shared cache stores.
     const csrfToken = requestCsrfToken(reqContext);
+    const csrfTokenRendered = () => setContextSlot(reqContext, PRIVATE_RESPONSE_CONTEXT_KEY, true);
 
     // Wrap the router with context providers to ensure all components
     // (including lazy-loaded ones) can access shared state during SSR
@@ -160,17 +165,21 @@ export const pageRenderer = (
       CsrfTokenContext.Provider,
       { value: csrfToken },
       React.createElement(
-        DocumentMetaContext.Provider,
-        { value: documentMeta },
-        // hydrate: false — wrapInHtmlDocument emits the hydration data in one
-        // nonced script before #root. React Router's own copy would render
-        // inside #root without the nonce: a strict CSP blocks it, and the
-        // client router does not render it, so hydration mismatches.
-        React.createElement(StaticRouterProvider, {
-          context,
-          router,
-          hydrate: false,
-        }),
+        CsrfTokenRenderedContext.Provider,
+        { value: csrfTokenRendered },
+        React.createElement(
+          DocumentMetaContext.Provider,
+          { value: documentMeta },
+          // hydrate: false — wrapInHtmlDocument emits the hydration data in one
+          // nonced script before #root. React Router's own copy would render
+          // inside #root without the nonce: a strict CSP blocks it, and the
+          // client router does not render it, so hydration mismatches.
+          React.createElement(StaticRouterProvider, {
+            context,
+            router,
+            hydrate: false,
+          }),
+        ),
       ),
     );
     const staticRouter = i18nState ? React.createElement(I18nProvider, { value: i18nState }, routerTree) : routerTree;
@@ -204,6 +213,21 @@ export const pageRenderer = (
       } catch (error) {
         render.finish({ code: failedStepCode(error, reqContext) });
         throw error;
+      }
+
+      // A response a shared cache stores (CacheMiddleware, on the page or a
+      // layout) waits for every boundary before its head anyway. It waits
+      // before this handler returns, so a boundary that renders the CSRF token
+      // late has marked the response private when CacheMiddleware writes its
+      // Cache-Control.
+      const shared = contextSlots(reqContext)[SHARED_CACHE_CONTEXT_KEY] === true;
+      if (shared) {
+        try {
+          await reactStream.allReady;
+        } catch (error) {
+          await reactStream.cancel(error).catch(() => undefined);
+          throw error;
+        }
       }
 
       // Build client-side security context from the authenticated user (if any).
@@ -242,7 +266,7 @@ export const pageRenderer = (
         i18n: i18nOptions && i18nState ? { options: i18nOptions, state: i18nState, documentMeta } : undefined,
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
-        waitForAll: (waitForAll?.(req) ?? false) || contextSlots(reqContext)[SHARED_CACHE_CONTEXT_KEY] === true,
+        waitForAll: (waitForAll?.(req) ?? false) || shared,
         exposeErrors,
       });
 

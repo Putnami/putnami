@@ -34,6 +34,7 @@
               "a-cached-page-carries-the-csrf-token-of-its-visitor",
               "a-loader-cache-key-serializes-its-params-in-a-stable-order",
               "a-loader-is-not-cached-without-a-ttl",
+              "a-page-that-renders-a-csrf-token-is-never-stored-by-a-shared-cache",
               "a-redirect-is-never-cached",
               "a-static-page-carries-no-csrf-token",
               "a-successful-action-evicts-both-static-and-computed-keys",

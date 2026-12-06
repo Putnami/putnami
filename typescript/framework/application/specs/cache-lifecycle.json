@@ -63,7 +63,8 @@
       "id": "http-cache-control",
       "text": [
         "CacheMiddleware sets the Cache-Control header built from its options: a raw cacheControl string wins over every shorthand, privateMaxAge wins over maxAge, and s-maxage and stale-while-revalidate are appended.",
-        "When no option applies, the response carries no Cache-Control header."
+        "When no option applies, the response carries no Cache-Control header.",
+        "A response its handler marks in PRIVATE_RESPONSE_CONTEXT_KEY is sent private: public, s-maxage and proxy-revalidate are dropped, and no-cache is added when no max-age remains."
       ]
     },
     {

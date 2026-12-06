@@ -166,6 +166,7 @@ The CSRF cookie is `Secure` by default. For plain HTTP local development, opt ou
 3. Unsafe methods (`POST`, `PUT`, `DELETE`, `PATCH`) must include the token either in the `X-CSRF-Token` header **or** in a form body field named `_csrf`. The header is checked first; the body field is used as a fallback for plain HTML form submissions.
 4. Mismatched or missing tokens result in `403 Forbidden`.
 5. Form-body token extraction enforces the request's body limit before buffering: the route's own `maxBodySizeBytes` (`endpoint().maxBodySize()`), else the server's (default 1 MiB). An oversized form body is rejected with `413 Payload Too Large` — the same bound every read of the body has. Override per middleware with `csrf: { maxBodySizeBytes }`.
+6. A response that carries the request's token must not reach a shared cache. A handler that writes it into its body sets the request slot `PRIVATE_RESPONSE_CONTEXT_KEY` to `true`, and `CacheMiddleware` then sends the response `private`: `public`, `s-maxage` and `proxy-revalidate` are dropped, and `no-cache` is added when no `max-age` remains. A `@putnami/web` page that renders `<CsrfInput />` does this itself.
 
 ### Client integration
 

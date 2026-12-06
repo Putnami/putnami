@@ -148,6 +148,11 @@ of each visitor: the cache stores a marker in place of the token, and each
 response gets the token of its own cookie. A prerendered static page carries no
 token.
 
+A page that renders the token is sent `private`, whatever its `maxAge` or
+`sMaxAge`, so no CDN or proxy serves one visitor's token to the others: `public`
+and `s-maxage` are dropped, and `no-cache` is added when no `max-age` remains. A
+page that renders no token keeps its shared `Cache-Control`.
+
 Set to `false` only when CSRF is handled elsewhere (e.g. a reverse proxy or your
 own `CsrfMiddleware`).
 

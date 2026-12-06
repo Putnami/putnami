@@ -1055,7 +1055,8 @@
               "private-max-age-wins-over-max-age",
               "shared-and-stale-directives-are-appended",
               "the-middleware-sets-the-built-cache-control",
-              "no-option-sets-no-cache-control"
+              "no-option-sets-no-cache-control",
+              "a-private-response-is-never-stored-by-a-shared-cache"
             ]
           }
         },

@@ -7,6 +7,7 @@ import {
   evictCache,
   type HttpRequestContext,
   HttpResponse,
+  PRIVATE_RESPONSE_CONTEXT_KEY,
   type RouteHandler,
 } from '@putnami/application';
 import { escapeHtml } from '@putnami/utils';
@@ -208,7 +209,8 @@ async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): 
  *
  * Every request, the one that rendered the page included, gets its own CSRF
  * token in place of the marker, escaped as the render escapes it: a token can
- * come from the request's cookie, which its client chooses.
+ * come from the request's cookie, which its client chooses. Its response is
+ * then marked private, so no shared cache stores that token.
  */
 function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string {
   let html = cached.html;
@@ -219,7 +221,9 @@ function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string
     html = html.replaceAll(recorded, nonce);
   }
   if (cached.csrfMarker) {
-    html = html.replaceAll(cached.csrfMarker, escapeHtml(requestCsrfToken(ctx) ?? ''));
+    const token = requestCsrfToken(ctx) ?? '';
+    html = html.replaceAll(cached.csrfMarker, escapeHtml(token));
+    if (token) setContextSlot(ctx, PRIVATE_RESPONSE_CONTEXT_KEY, true);
   }
   return html;
 }

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { CsrfTokenRenderedContext } from './csrf-render-context';
 
 /**
  * React context for the CSRF token during SSR.
@@ -8,11 +9,17 @@ export const CsrfTokenContext = createContext<string | undefined>(undefined);
 
 /**
  * Hook to access the CSRF token in a React component.
- * During SSR, reads from CsrfTokenContext; on the client, reads from document.cookie.
+ * During SSR, reads from CsrfTokenContext and tells the page renderer that its
+ * HTML carries the token, so the page is never stored by a shared cache; on
+ * the client, reads from document.cookie.
  */
 export function useCsrfToken(): string | undefined {
   const ssrToken = useContext(CsrfTokenContext);
-  if (ssrToken) return ssrToken;
+  const rendered = useContext(CsrfTokenRenderedContext);
+  if (ssrToken) {
+    rendered?.();
+    return ssrToken;
+  }
   if (typeof document === 'undefined') return undefined;
   const match = document.cookie.split('; ').find((c) => c.startsWith('_csrf='));
   if (!match) return undefined;

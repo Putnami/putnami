@@ -126,6 +126,10 @@ export default loader()
 | `etag`                 | `true` for auto MD5 ETag, or `(body) => string`     |
 | `cacheControl`         | Raw `Cache-Control` string (overrides shorthands)   |
 
+A page that renders the visitor's CSRF token (`<CsrfInput />`) is sent
+`private`, whatever these options say, so no CDN stores it: `public` and
+`s-maxage` are dropped, and `no-cache` is added when no `max-age` remains.
+
 ## Cache eviction
 
 ### Eviction in actions
