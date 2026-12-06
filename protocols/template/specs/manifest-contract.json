@@ -47,6 +47,6 @@
     }
   ],
   "decisions": [
-    "protocols/template/doc/adr/0001-manifest-declares-identity-only.md"
+    "protocols/template/doc/adr/manifest-declares-identity-only.md"
   ]
 }

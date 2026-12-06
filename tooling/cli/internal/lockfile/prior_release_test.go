@@ -15,7 +15,7 @@ package lockfile
 //
 // The budget these tests certify is documented in
 // ../../doc/21-compatibility-and-migration.md and decided in
-// ../../doc/adr/0010-compatibility-budget.md.
+// ../../doc/adr/compatibility-budget.md.
 
 import (
 	"crypto/sha256"

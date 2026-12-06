@@ -43,7 +43,7 @@ revoked  → ∅   (terminal)
 ```
 
 Design rules the table encodes (recorded in
-[`doc/adr/0001-closed-key-state-machine-and-fail-closed-publication.md`](doc/adr/0001-closed-key-state-machine-and-fail-closed-publication.md)):
+[`doc/adr/closed-key-state-machine-and-fail-closed-publication.md`](doc/adr/closed-key-state-machine-and-fail-closed-publication.md)):
 
 - **Revocation is always reachable** from any non-revoked state — a compromise
   can be discovered at any time, including for an already-expired key
@@ -93,7 +93,7 @@ its canonical vocabulary. A projected JWKS is a plain `{"keys":[...]}` document
 A versioned, self-describing digest string for stored credentials (passwords,
 device codes, keyed MACs); the grammar's rationale, including the two base64
 alphabets, is in
-[`doc/adr/0002-phc-style-versioned-digest-grammar.md`](doc/adr/0002-phc-style-versioned-digest-grammar.md).
+[`doc/adr/phc-style-versioned-digest-grammar.md`](doc/adr/phc-style-versioned-digest-grammar.md).
 Two algorithms:
 
 ```
@@ -206,10 +206,10 @@ diagnostic rather than a silently trusted value.
 
 ## Durable decisions
 
-- [`doc/adr/0001-closed-key-state-machine-and-fail-closed-publication.md`](doc/adr/0001-closed-key-state-machine-and-fail-closed-publication.md)
+- [`doc/adr/closed-key-state-machine-and-fail-closed-publication.md`](doc/adr/closed-key-state-machine-and-fail-closed-publication.md)
   — the four states, the legal-transition table, and why publication is derived
   and fail-closed.
-- [`doc/adr/0002-phc-style-versioned-digest-grammar.md`](doc/adr/0002-phc-style-versioned-digest-grammar.md)
+- [`doc/adr/phc-style-versioned-digest-grammar.md`](doc/adr/phc-style-versioned-digest-grammar.md)
   — why stored credentials use a self-describing PHC-style string, and why two
   base64 alphabets coexist in one module.
 

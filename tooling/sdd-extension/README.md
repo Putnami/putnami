@@ -22,7 +22,7 @@ Support status: **experimental** — no compatibility promise yet. See
 | [doc/05-parity.md](doc/05-parity.md) | How parity with the replaced surface is proven |
 
 Why SDD is a standalone extension is in
-[ADR 0013](../cli/doc/adr/0013-sdd-as-a-standalone-extension.md).
+[ADR sdd-as-a-standalone-extension](../cli/doc/adr/sdd-as-a-standalone-extension.md).
 This README stays the implementer's map of the tree; the pages above are the
 user's.
 
@@ -399,7 +399,7 @@ into the `build` skill's `references/recipes.md`.
 
 A `putnami.verdict-policy.json` file states what a gap and a declaration change
 cost in a verdict
-([ADR 0008 of the ci protocol](../../protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md)).
+([ADR a-verdict-policy-states-what-a-gap-costs of the ci protocol](../../protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md)).
 `verdict-policy-validate` checks every such file of the workspace:
 
 - The ci protocol's strict parser checks the content. An unknown kind, value,

@@ -188,7 +188,7 @@ documentation rather than strict compatibility between every pre-1.0 minor.
 The [gRPC services specification](specs/grpc-services.json) defines the contract,
 backed by a durable decision: [the Connect bridge re-enters the endpoint
 pipeline and is served from the published
-descriptor](doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md).
+descriptor](doc/adr/bridge-reenters-the-endpoint-pipeline.md).
 
 `ApiBridge` speaks Connect protocol version 1 in four shapes: a unary JSON body,
 a unary protobuf body, and a declared server stream in either codec as 5-byte

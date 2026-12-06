@@ -330,7 +330,7 @@ transport rules. The answer is the lock's next state for each asked identity: a
 version 5 lock entry that records each platform's archive and digest, a problem
 that fails the install, or no entry. The wire, its rules, and the
 `ServeToolchainResolve` helper live in `protocol/workspace`; the reasoning is in
-its [ADR 0003](../../workspace/doc/adr/0003-extensions-answer-toolchain-pins.md).
+its [ADR extensions-answer-toolchain-pins](../../workspace/doc/adr/extensions-answer-toolchain-pins.md).
 
 ### Expanding input selectors
 

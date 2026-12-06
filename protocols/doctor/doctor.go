@@ -40,7 +40,7 @@
 // older parser meeting a newer code rejects it as out-of-taxonomy — fail-closed,
 // not silent acceptance. A code is frozen from the moment it merges. The
 // decision and its rejected alternatives are recorded in
-// doc/adr/0001-frozen-check-code-taxonomy.md.
+// doc/adr/frozen-check-code-taxonomy.md.
 //
 // Field names are camelCase and field order is deliberate; the canonical
 // serialization is json.MarshalIndent(v, "", "  ")+"\n".

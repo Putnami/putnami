@@ -15,7 +15,7 @@ import (
 )
 
 // openNegotiatedSSE runs an admitted SSE session on the negotiated wire of
-// clientcontract ADR 0013.
+// clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.
 //
 // The wire ends only at an explicit terminal: `complete` ends the session
 // successfully and a typed error ends it with that error. An end of body or a

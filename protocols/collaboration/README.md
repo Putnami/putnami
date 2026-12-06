@@ -175,18 +175,18 @@ implementation proves the rest in its own tests:
 
 ## Decisions
 
-- [ADR 0001 — Collaboration provider contracts](doc/adr/0001-collaboration-provider-contracts.md):
+- [Collaboration provider contracts](doc/adr/collaboration-provider-contracts.md):
   placement, binding location, provider declaration, versioning, routing names,
   outcome semantics, the 4 MiB document bound and shorter pages, proposal
   `labels` and `assignees`, what a revision covers, and the shared scenarios.
-- [ADR 0006 — Version 1 of the contracts is stable](doc/adr/0006-version-1-is-stable.md):
+- [Version 1 of the contracts is stable](doc/adr/version-1-is-stable.md):
   the `stable` status from 0.5.0, what never changes within a version, the
   frozen version 1 corpus and the support window.
 
 ## Stability
 
 Version 1 of every contract is `stable` from release 0.5.0
-([ADR 0006](doc/adr/0006-version-1-is-stable.md)).
+([ADR version-1-is-stable](doc/adr/version-1-is-stable.md)).
 
 - **Never changes within a version:** every document a version defines. A
   request, result, response, envelope, binding block or provider declaration

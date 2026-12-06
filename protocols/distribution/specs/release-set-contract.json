@@ -146,8 +146,8 @@
     }
   ],
   "decisions": [
-    "protocols/distribution/doc/adr/0001-immutable-release-sets-and-channel-cas.md",
-    "protocols/distribution/doc/adr/0005-member-attribution-project-and-kind.md",
-    "protocols/distribution/doc/adr/0007-a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md"
+    "protocols/distribution/doc/adr/immutable-release-sets-and-channel-cas.md",
+    "protocols/distribution/doc/adr/member-attribution-project-and-kind.md",
+    "protocols/distribution/doc/adr/a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md"
   ]
 }

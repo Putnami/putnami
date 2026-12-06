@@ -166,7 +166,7 @@ column shows `-`.
 
 ## Where the decisions are recorded
 
-- [ADR 0013 — SDD is a standalone extension](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)
+- [SDD is a standalone extension](../../cli/doc/adr/sdd-as-a-standalone-extension.md)
   — why this is an extension, why architecture ships inside it, why the
   extension reads the wire and never a loader, and why one validation step is
   uncached.

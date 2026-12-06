@@ -27,7 +27,7 @@ roll out before its consumers; every declared property is still validated. The
 same rule applies to stream messages and declared error details. A request body
 or client message with an undeclared property is still refused before dispatch,
 and the `WithSuccessBody` sink still receives the provider's bytes unchanged.
-See [ADR 0014](../../../protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md).
+See [ADR a-client-drops-a-response-property-it-does-not-declare](../../../protocols/clientcontract/doc/adr/a-client-drops-a-response-property-it-does-not-declare.md).
 
 ## Generated client binding
 

@@ -233,7 +233,7 @@ next version.
 
 A version is derived from git, per **version line** — a scope whose
 `putnami.json` declares a `line` block with the pattern of its tags
-(`protocols/workspace` ADR 0002). This repository has sixteen:
+(`protocols/workspace` ADR lines-are-scopes-registries-by-ecosystem). This repository has sixteen:
 `typescript` (`ts/v{version}`), `go` (`go/v{version}`), `tooling`,
 `protocols`, `python`, `sites`, `cloud`, `intelligence`, `integrations`,
 `rust`, `java`, `swift`, `dart`, `dotnet`, `ruby` and `php` (each
@@ -529,7 +529,7 @@ out in the superseding release's notes.
 | Who can stop a release in progress | Any maintainer, without approval — stopping restores the state the project was already in |
 | What "rollback" means | Ship a superseding patch, and tell users the version to pin until they take it; a bad npm version copied to npmjs.org is also deprecated there |
 | How a user rolls back | `putnami pin <previous-version>` in the workspace, or `putnami upgrade --version <previous-version>` for the machine-wide CLI |
-| What is never a rollback lever | An environment variable that re-enables an old wire format. The rollback is a version pin ([ADR 0002](tooling/cli/doc/adr/0002-cli-vnext-contracts.md) §4) |
+| What is never a rollback lever | An environment variable that re-enables an old wire format. The rollback is a version pin ([ADR cli-vnext-contracts](tooling/cli/doc/adr/cli-vnext-contracts.md) §4) |
 
 A pin is fail-closed: it records a SHA-256 per platform and refuses to run a
 binary that does not match, so rolling back is an explicit, verifiable act

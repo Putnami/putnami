@@ -142,16 +142,16 @@ A record under [`adr/`](adr/) explains a one-way door: why the choice was made,
 and what would reopen it. A record binds nothing; a check does. A change that
 does better edits the record in place, with its evidence.
 
-- [ADR 0002](adr/0002-cli-vnext-contracts.md): One contract stamp, and a migration or a refusal for every format change
-- [ADR 0010](adr/0010-compatibility-budget.md): The compatibility budget
-- [ADR 0012](adr/0012-install-trust-and-release-smoke.md): The installer refuses what it cannot verify
-- [ADR 0013](adr/0013-sdd-as-a-standalone-extension.md): SDD is a standalone extension, not part of the CLI
-- [ADR 0018](adr/0018-ordered-prerelease-versions.md): Pre-release versions order by commit time
-- [ADR 0055](adr/0055-run-credentials-stay-out-of-repository-processes.md): Run credentials stay out of repository processes
-- [ADR 0071](adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md): An extension command calls the core over a host RPC channel
-- [ADR 0073](adr/0073-the-core-declares-no-development-verb.md): The core declares no development verb
-- [ADR 0076](adr/0076-publication-uploads-leave-the-engine.md): Publication uploads leave the engine
-- [ADR 0082](adr/0082-putnami-serves-no-mcp-server.md): Putnami serves no MCP server
-- [ADR 0092](adr/0092-repository-rules-live-in-agents-constraints.md): Repository rules live in `.agents/constraints.md`
-- [ADR 0098](adr/0098-host-hooks-reach-every-session.md): Host hooks reach every session
-- [ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md): Telemetry counts CI and agent runs and sends no identifier
+- [One contract stamp, and a migration or a refusal for every format change](adr/cli-vnext-contracts.md)
+- [The compatibility budget](adr/compatibility-budget.md)
+- [The installer refuses what it cannot verify](adr/install-trust-and-release-smoke.md)
+- [SDD is a standalone extension, not part of the CLI](adr/sdd-as-a-standalone-extension.md)
+- [Pre-release versions order by commit time](adr/ordered-prerelease-versions.md)
+- [Run credentials stay out of repository processes](adr/run-credentials-stay-out-of-repository-processes.md)
+- [An extension command calls the core over a host RPC channel](adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md)
+- [The core declares no development verb](adr/the-core-declares-no-development-verb.md)
+- [Publication uploads leave the engine](adr/publication-uploads-leave-the-engine.md)
+- [Putnami serves no MCP server](adr/putnami-serves-no-mcp-server.md)
+- [Repository rules live in `.agents/constraints.md`](adr/repository-rules-live-in-agents-constraints.md)
+- [Host hooks reach every session](adr/host-hooks-reach-every-session.md)
+- [Telemetry counts CI and agent runs and sends no identifier](adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)

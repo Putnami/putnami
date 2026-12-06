@@ -127,6 +127,6 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md"
+    "tooling/stacks/doc/adr/one-extension-per-stack-on-a-shared-core.md"
   ]
 }

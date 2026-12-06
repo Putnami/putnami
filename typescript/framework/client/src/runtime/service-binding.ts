@@ -51,7 +51,7 @@ export interface ServiceBinding {
    * the request, so a consumer that only logs or forwards a failure keeps the
    * local synthetic message and widens nothing. Set it on the deployment that
    * displays a provider error to the request's author; that consumer then owns
-   * what it logs. The envelope's `error` member is never carried. See ADR 0006
+   * what it logs. The envelope's `error` member is never carried. See ADR a-declared-error-schema-describes-details
    * of the client contract.
    */
   carryRemoteMessage?: boolean;

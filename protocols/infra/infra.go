@@ -39,7 +39,7 @@ const ProtocolVersion = 2
 // reports findings as warnings and still emits a manifest, so a stale file
 // costs a workload its declared infrastructure without failing the build.
 const MigrationGuide = "set protocolVersion to 2, remove runtime.scaling.min, " +
-	"and re-run `putnami build` (see protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md)"
+	"and re-run `putnami build` (see protocols/infra/doc/adr/deployers-own-runtime-cost-policy.md)"
 
 // RemovedRuntimeFields maps every runtime field this protocol has retired onto
 // the reason it went away. The strict readers consult it so an author who left

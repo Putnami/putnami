@@ -5,7 +5,7 @@ This document is the authority for three things: what
 [run form](#run-one-command-without-a-workspace), what
 `irm https://putnami.dev/install.ps1 | iex` does on Windows, and what the release
 smoke proves about them. Windows support is suspended since 2026-11-26: see
-[Windows is suspended](#windows-is-suspended). [ADR 0012](adr/0012-install-trust-and-release-smoke.md)
+[Windows is suspended](#windows-is-suspended). [ADR install-trust-and-release-smoke](adr/install-trust-and-release-smoke.md)
 records why.
 
 The installers are [`tooling/cli/scripts/install.sh`](../scripts/install.sh) and

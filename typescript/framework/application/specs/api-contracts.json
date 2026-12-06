@@ -197,11 +197,11 @@
     }
   ],
   "decisions": [
-    "go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md",
-    "typescript/framework/application/doc/adr/0003-websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md",
-    "typescript/framework/application/doc/adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md",
-    "go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md",
-    "go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md",
-    "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
+    "go/framework/api/doc/adr/streamed-octets-carry-their-own-media-type.md",
+    "typescript/framework/application/doc/adr/websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md",
+    "typescript/framework/application/doc/adr/connect-carries-the-first-party-error-as-a-typed-detail.md",
+    "go/framework/api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md",
+    "go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md",
+    "protocols/clientcontract/doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
   ]
 }

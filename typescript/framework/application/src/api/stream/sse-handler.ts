@@ -33,7 +33,7 @@ const DEFAULT_MAX_FRAME_BYTES = 1 << 20;
  * three bounds apply — queue depth, frame size, and the liveness heartbeat.
  *
  * A route that declares a continuation (`negotiatesWire`) also speaks the
- * negotiated wire of ADR 0013 of protocols/clientcontract: a request that asks
+ * negotiated wire of ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of protocols/clientcontract: a request that asks
  * for it is acknowledged on the response head, and its stream ends with the
  * `complete` terminal when the handler returns, every message was queued and
  * the consumer did not cancel. A failure ends it with the typed error, a

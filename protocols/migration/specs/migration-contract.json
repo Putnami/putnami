@@ -111,6 +111,6 @@
     }
   ],
   "decisions": [
-    "protocols/migration/doc/adr/0001-bundle-digest-excludes-provenance.md"
+    "protocols/migration/doc/adr/bundle-digest-excludes-provenance.md"
   ]
 }

@@ -556,7 +556,7 @@ describe('ClientRetryExhaustedError', () => {
   });
 });
 
-describe("ADR 0006 — a declared error's schema describes details", () => {
+describe("ADR a-declared-error-schema-describes-details — a declared error's schema describes details", () => {
   // The TypeScript half of the cross-language fixture. These are the same bytes
   // `go/framework/client/remote_error_test.go` decodes in
   // `TestDeclaredErrorSchemaDescribesTheDetailsMember`, and the schema is the

@@ -171,6 +171,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0002-cli-vnext-contracts.md"
+    "tooling/cli/doc/adr/cli-vnext-contracts.md"
   ]
 }

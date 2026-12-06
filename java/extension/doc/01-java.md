@@ -321,7 +321,7 @@ installs nothing: it uses the SDK an earlier task or `putnami install`
 installed. A build that applies the Android plugin only through a convention
 plugin of `build-logic` or `buildSrc`, with no `android` block in a project's
 build file, is not seen as Android: it needs `ANDROID_HOME` or `sdk.dir`.
-[ADR 0005](https://github.com/Putnami/putnami/blob/main/java/extension/doc/adr/0005-an-android-build-gets-the-sdk-the-workspace-accepts.md)
+[ADR an-android-build-gets-the-sdk-the-workspace-accepts](https://github.com/Putnami/putnami/blob/main/java/extension/doc/adr/an-android-build-gets-the-sdk-the-workspace-accepts.md)
 records why the extension accepts the licenses only when the workspace's owner
 opts in.
 

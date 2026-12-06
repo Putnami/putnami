@@ -227,9 +227,9 @@
     }
   ],
   "decisions": [
-    "tooling/extension-sdk/doc/adr/0002-a-secret-lives-in-one-artifact.md",
-    "protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md",
-    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md",
-    "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
+    "tooling/extension-sdk/doc/adr/a-secret-lives-in-one-artifact.md",
+    "protocols/extension/doc/adr/agent-content-is-an-additive-contract.md",
+    "tooling/extension-sdk/doc/adr/a-publication-job-packs-and-the-engine-uploads.md",
+    "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
   ]
 }

@@ -334,4 +334,4 @@ the site, and a version gate that fails a release on an undeclared break.
 
 ## Decisions
 
-- [ADR 0001 — GitLab collaboration provider](doc/adr/0001-gitlab-collaboration-provider.md)
+- [GitLab collaboration provider](doc/adr/gitlab-collaboration-provider.md)

@@ -307,7 +307,7 @@ migration rules.
 ## `specs`
 
 The spec namespace reads the durable specifications defined by the
-[spec contract](../../../protocols/features/doc/adr/0001-minimal-spec-contract.md):
+[spec contract](../../../protocols/features/doc/adr/minimal-spec-contract.md):
 direct JSON children of `specs/` at the workspace root or at an exact project
 root, each detailing exactly one already-authored feature.
 

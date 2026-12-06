@@ -343,7 +343,7 @@ type ReleaseSetOptions struct {
 	// ReuseChannel is one further channel the publication READS and never
 	// advances: a member the plan selects is released with the artifact that
 	// channel's head already carries when that record has the same selection
-	// fingerprint (protocols/distribution ADR 0007). It is never the baseline.
+	// fingerprint (protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). It is never the baseline.
 	// "" names none, which is the unchanged behavior, and so does a tagged
 	// publish, which moves the flag's value to IgnoredReuseChannel.
 	ReuseChannel string
@@ -2356,7 +2356,7 @@ func buildReleaseSetPlan(
 
 // reuseSelectedMembers returns, keyed by member, the reuse head's record of
 // every selected member this publication releases instead of building it
-// (protocols/distribution ADR 0007). Selection is already final: reuse only
+// (protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). Selection is already final: reuse only
 // avoids a build the base selection asked for, it never selects or drops a
 // member, and an --all or tagged publication reuses nothing.
 //
@@ -2587,7 +2587,7 @@ func sameReleaseDependencies(computed, recorded []distribution.ReleaseSetDepende
 }
 
 // releaseMemberAttribution reports whether this publication records each
-// member's source project and artifact kind (protocols/distribution ADR 0005),
+// member's source project and artifact kind (protocols/distribution ADR member-attribution-project-and-kind),
 // on the members it republishes and on the ones it carries over alike. The
 // repository opts in through `distribution.memberAttribution` in putnami.ci.json, and the default is OFF, because every consumer of the
 // plan and of the released set decodes it strictly: the extensions that
@@ -2609,7 +2609,7 @@ func releaseMemberAttribution(policy *ciproto.Distribution) bool {
 }
 
 // releaseMemberSourceTree reports whether a member this publication republishes
-// records the git tree it was built from (protocols/distribution ADR 0005). The
+// records the git tree it was built from (protocols/distribution ADR member-attribution-project-and-kind). The
 // repository opts in through `distribution.memberSourceTree` in
 // putnami.ci.json, and the default is OFF for the reason attribution is: the
 // release-set provider and its backend refuse a member field they do not know.

@@ -1,6 +1,6 @@
 // Toolchain-resolve transport: how the core ASKS an extension for its
 // toolchain pins and how the extension ANSWERS. The reasoning is recorded in
-// doc/adr/0003-extensions-answer-toolchain-pins.md.
+// doc/adr/extensions-answer-toolchain-pins.md.
 //
 // toolchain_resolve.go fixes the shapes; this file fixes the exchange. It is
 // the probe's exchange (probe_transport.go) under another control command:

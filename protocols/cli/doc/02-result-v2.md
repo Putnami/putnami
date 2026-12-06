@@ -2,7 +2,7 @@
 
 This document is the settled contract for the CLI's **machine** output, and it
 is the **only** one: the version-1 emitters are deleted (see
-[ADR 0002 of `@putnami/cli`](../../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)). Every document the CLI writes carries
+[ADR cli-vnext-contracts of `@putnami/cli`](../../../tooling/cli/doc/adr/cli-vnext-contracts.md)). Every document the CLI writes carries
 `protocolVersion: 2`, on all three surfaces. A document **without** the member is
 version 1 and can only have come from a build published before the removal.
 
@@ -39,7 +39,7 @@ them apart.
 Two version-1 dualities are also settled here. Both were left in place
 deliberately by the CLI foundation work, because collapsing them changes a
 shipped wire — see
-[ADR 0002](../../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md).
+[ADR cli-vnext-contracts](../../../tooling/cli/doc/adr/cli-vnext-contracts.md).
 
 ## Decision 1 — unified success is STRICT
 

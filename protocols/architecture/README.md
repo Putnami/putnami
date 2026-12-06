@@ -362,7 +362,7 @@ describe the same manifest differently.
 
 ## Stability
 
-[ADR 0003](doc/adr/0003-authored-documents-are-promised-findings-are-not.md)
+[ADR authored-documents-are-promised-findings-are-not](doc/adr/authored-documents-are-promised-findings-are-not.md)
 records the promise.
 
 - **Never changes within a version:** the authored documents. A domain
@@ -400,4 +400,4 @@ these files fails the test: open protocol version 2 instead.
   does not fork the parser, graph, finding IDs, or ratchet
 
 The compatibility promise and the `preview` status are recorded in
-[`doc/adr/0003-authored-documents-are-promised-findings-are-not.md`](doc/adr/0003-authored-documents-are-promised-findings-are-not.md).
+[`doc/adr/authored-documents-are-promised-findings-are-not.md`](doc/adr/authored-documents-are-promised-findings-are-not.md).

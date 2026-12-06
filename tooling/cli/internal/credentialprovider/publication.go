@@ -53,7 +53,7 @@ func (e *UploaderRequiredError) Is(target error) bool {
 }
 
 // Publication is the publication-v1 and uploader-v1 surface of one provider
-// session (registry ADR 0003): resolve, open, upload and release. Every op
+// session (registry ADR publication-ops-behind-a-negotiated-capability): resolve, open, upload and release. Every op
 // goes to the session the handle was taken from. When that session ends,
 // every later op fails: a provider started again has no plan open.
 type Publication struct {
@@ -104,7 +104,7 @@ func (p *Publication) Resolve(ctx context.Context, request *distribution.Resolve
 
 // Open opens params.Plan. A request the provider did not answer within the op
 // timeout is sent once more on the same session; the provider answers a
-// second open of the same plan as the first (registry ADR 0003). An answer,
+// second open of the same plan as the first (registry ADR publication-ops-behind-a-negotiated-capability). An answer,
 // a refusal included, is final.
 func (p *Publication) Open(ctx context.Context, params *registry.OpenParams) error {
 	_, err := retryUnanswered(ctx, p, registry.CredentialOpOpen, p.timeout, func(opCtx context.Context) (struct{}, error) {

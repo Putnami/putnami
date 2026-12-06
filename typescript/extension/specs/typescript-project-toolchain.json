@@ -417,6 +417,6 @@
     }
   ],
   "decisions": [
-    "tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md"
+    "tooling/extension-sdk/doc/adr/a-publication-job-packs-and-the-engine-uploads.md"
   ]
 }

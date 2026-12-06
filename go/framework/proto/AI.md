@@ -40,7 +40,7 @@ Renders `.proto` from `api.Plugin` discovered routes.
 `reflect.Kind` → proto:
 
 The descriptor states exactly what the published JSON schema states — see
-`doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md`.
+`doc/adr/a-descriptor-states-the-wire-shape-the-schema-states.md`.
 
 - `String` → `string`
 - `Bool` → `bool`
@@ -136,7 +136,7 @@ catalog](../../../putnami.support.json). It renders one half of the
 [`go/api-contracts`](../api/putnami.features.json) feature, whose
 [specification](../api/specs/api-contracts.json) is owned by
 [`go.putnami.dev/api`](../api); this package's own durable decision is
-`doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md`.
+`doc/adr/a-descriptor-states-the-wire-shape-the-schema-states.md`.
 
 `Configure` writes nothing. `Describe` produces the committed artifact and
 `WriteTo(path)` is the explicit export (an empty path uses

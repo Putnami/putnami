@@ -367,7 +367,7 @@ The command loads `<workload>/.gen/requirements.json` via `LoadAggregatedManifes
 
 ## Durable decisions
 
-- [`doc/adr/0003-deployers-own-runtime-cost-policy.md`](doc/adr/0003-deployers-own-runtime-cost-policy.md)
+- [`doc/adr/deployers-own-runtime-cost-policy.md`](doc/adr/deployers-own-runtime-cost-policy.md)
   — why minimum residency and billing posture left the workload contract.
 
 ## Feature and spec

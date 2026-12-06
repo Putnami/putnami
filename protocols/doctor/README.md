@@ -63,7 +63,7 @@ engine.
   Adding a code is additive and does not: documents written against an earlier
   vocabulary stay valid, and an older parser meeting a newer code already fails
   closed. The reasoning is recorded in
-  [`doc/adr/0001-frozen-check-code-taxonomy.md`](doc/adr/0001-frozen-check-code-taxonomy.md).
+  [`doc/adr/frozen-check-code-taxonomy.md`](doc/adr/frozen-check-code-taxonomy.md).
 
 ### Wire shapes
 
@@ -215,6 +215,6 @@ The tests here prove its requirements, and so does `putnami doctor`
 evaluation and waiver findings are checked against this package. The command
 keeps the feature of what it delivers, the readiness gate of
 `cli/diagnostics-results`. The design intent lives in
-[`doc/adr/0001-frozen-check-code-taxonomy.md`](doc/adr/0001-frozen-check-code-taxonomy.md):
+[`doc/adr/frozen-check-code-taxonomy.md`](doc/adr/frozen-check-code-taxonomy.md):
 a check code is frozen from the moment it merges, adding a code is additive and
 does not bump the version, and every code carries a baked remediation.

@@ -929,7 +929,7 @@ func setPlannedMember(plan *Plan, coordinate string, edit func(*PlannedMember)) 
 	}
 }
 
-// protocols/distribution ADR 0007: a member another channel already published
+// protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint: a member another channel already published
 // with the same fingerprint is carried with that channel's artifact record,
 // rebound to this publication's revision. The baseline stays the first
 // channel's head, and the reuse head rides in Heads beside it.

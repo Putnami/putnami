@@ -35,7 +35,7 @@ type ResponseDeclarations struct {
 	ErrorRetryability map[perrors.Code]bool
 	// ErrorDetails retains the `details` body type declared via MayThrowDetails,
 	// by stable framework error code. It describes the envelope's `details`
-	// member only, never the envelope (clientcontract ADR 0006). Absence means
+	// member only, never the envelope (clientcontract ADR a-declared-error-schema-describes-details). Absence means
 	// the error carries no declared details.
 	ErrorDetails map[perrors.Code]reflect.Type
 	// Throws lists error responses declared via Throws / ThrowsAll.

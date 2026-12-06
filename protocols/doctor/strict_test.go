@@ -335,7 +335,7 @@ func TestParseAndValidateWaiverFile_StopsAtParseError(t *testing.T) {
 // agree. A committed doctor.waivers.json names these IDs and fails closed
 // against a parser that no longer knows one, so a drop or rename here breaks
 // every repository that already accepted a finding — see
-// doc/adr/0001-frozen-check-code-taxonomy.md.
+// doc/adr/frozen-check-code-taxonomy.md.
 func TestCheckCodeTaxonomy_Frozen(t *testing.T) {
 	spectest.Proves(t, "doctor/readiness-report-contract", "check-codes-are-frozen", "every-code-has-its-remediation")
 	required := []CheckCode{

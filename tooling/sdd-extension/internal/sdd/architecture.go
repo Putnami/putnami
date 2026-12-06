@@ -131,7 +131,7 @@ func BuildArchitectureWorktreeValidationResult(ws *workspace.Workspace) (Archite
 
 // unpromisedFindingIDWarnings tells a gated workspace which of its committed
 // files depend on finding IDs. The authored documents are promised; the IDs
-// they list are not (protocols/architecture ADR 0003). The warnings never reach
+// they list are not (protocols/architecture ADR authored-documents-are-promised-findings-are-not). The warnings never reach
 // the verdict, which reads result, not the report.
 func unpromisedFindingIDWarnings(debtFiles []string) []diag.Diagnostic {
 	warnings := make([]diag.Diagnostic, 0, len(debtFiles))

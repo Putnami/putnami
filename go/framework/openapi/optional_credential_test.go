@@ -22,7 +22,7 @@ import (
 // callers alike — a public package read that answers more to an authorized
 // caller. The route's rule says so (security.Options{Optional: true}, through
 // phttp.SecurityOptionalAuthentication); the contract then offers the
-// credential first and the anonymous alternative last. ADR 0002 of
+// credential first and the anonymous alternative last. ADR an-optional-rule-serves-a-caller-that-presents-no-credential of
 // go/framework/security.
 
 const optionalCredentialFeature = "go/api-contracts"

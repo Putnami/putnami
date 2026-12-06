@@ -8,7 +8,7 @@ OpenAPI is deliberately **not** an input to this protocol. It can be used as a
 parity check for typed API endpoints, but it cannot describe file-system web
 routes, static build outputs, or exact public files. That decision and the
 fail-closed posture behind it are recorded in
-[`doc/adr/0001-route-inventory-is-not-openapi.md`](doc/adr/0001-route-inventory-is-not-openapi.md).
+[`doc/adr/route-inventory-is-not-openapi.md`](doc/adr/route-inventory-is-not-openapi.md).
 
 The normative artifacts are the JSON Schema
 [`schemas/http-routes.json`](schemas/http-routes.json) (published at its `$id`,
@@ -295,4 +295,4 @@ corpus and the golden; `@putnami/web`, whose page, action and asset routes pass
 the strict parser; and the TypeScript extension (`typescript/extension`), which
 merges the framework fragments into it. The workloads that declare routes keep the features of what
 they deliver. The design intent lives in
-[`doc/adr/0001-route-inventory-is-not-openapi.md`](doc/adr/0001-route-inventory-is-not-openapi.md).
+[`doc/adr/route-inventory-is-not-openapi.md`](doc/adr/route-inventory-is-not-openapi.md).

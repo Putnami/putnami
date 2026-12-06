@@ -6,7 +6,7 @@ import (
 )
 
 // sseWire returns the negotiated SSE wire of a first-party server stream that
-// declares a continuation (clientcontract ADR 0013), or nil. A route without a
+// declares a continuation (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), or nil. A route without a
 // client contract, a route an external authority owns, a provider-owned wire
 // and a stream that declares no continuation keep the legacy framing for
 // every request, so an old consumer never reads a control event.

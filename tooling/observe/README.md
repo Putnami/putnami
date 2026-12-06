@@ -139,7 +139,7 @@ and a version gate that fails a release on an undeclared break of its flags.
 
 The GitLab CI/CD catalog lists a component only from a gitlab.com project,
 and only for a release that project's own pipeline creates, so no workflow of
-this repository pushes it ([ADR 0003](doc/adr/0003-the-gitlab-component-releases-by-copy.md)).
+this repository pushes it ([ADR the-gitlab-component-releases-by-copy](doc/adr/the-gitlab-component-releases-by-copy.md)).
 An owner of the gitlab.com group `putnami` releases it from `main`.
 
 Once, before the first release:

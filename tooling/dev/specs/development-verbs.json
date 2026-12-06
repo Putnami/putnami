@@ -43,6 +43,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0073-the-core-declares-no-development-verb.md"
+    "tooling/cli/doc/adr/the-core-declares-no-development-verb.md"
   ]
 }

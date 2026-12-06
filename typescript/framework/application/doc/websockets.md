@@ -242,7 +242,7 @@ any ordinary headers.
 The provider rebuilds the request from that frame, runs the endpoint's own
 security chain on it, re-reads cancellation and application shutdown, then
 answers `ready`. The handler never runs before that. See
-[ADR 0003](adr/0003-websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md).
+[ADR websocket-admission-runs-the-security-chain-on-the-rebuilt-request](adr/websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md).
 
 An `init` frame may not carry `Authorization`, `Cookie`, `traceparent`,
 `x-putnami-traceparent`, `X-Client-Id` or any `Sec-WebSocket-*` header as an ordinary header: those are

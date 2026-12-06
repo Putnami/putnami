@@ -24,7 +24,7 @@ import (
 const sseContinuationRequirement = "declared-sse-continuation"
 
 // sseSceneCorpus is protocols/clientcontract/fixtures/sse/scenes.json: the
-// reader outcomes both runtimes replay (clientcontract ADR 0013).
+// reader outcomes both runtimes replay (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
 type sseSceneCorpus struct {
 	Description   string                                    `json:"description"`
 	MaxFrameBytes int64                                     `json:"maxFrameBytes"`

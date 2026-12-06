@@ -54,6 +54,6 @@
     }
   ],
   "decisions": [
-    "protocols/job/doc/adr/0001-v2-optional-members.md"
+    "protocols/job/doc/adr/v2-optional-members.md"
   ]
 }

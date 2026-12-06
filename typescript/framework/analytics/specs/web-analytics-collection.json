@@ -90,5 +90,5 @@
       ]
     }
   ],
-  "decisions": ["typescript/framework/analytics/doc/adr/0001-cookieless-by-default.md"]
+  "decisions": ["typescript/framework/analytics/doc/adr/cookieless-by-default.md"]
 }

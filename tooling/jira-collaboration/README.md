@@ -169,4 +169,4 @@ The account needs the Delete Issues permission in that project.
 
 ## Decisions
 
-- [ADR 0001 — Jira collaboration provider](doc/adr/0001-jira-collaboration-provider.md)
+- [Jira collaboration provider](doc/adr/jira-collaboration-provider.md)

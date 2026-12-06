@@ -35,7 +35,7 @@ type Options struct {
 	// authenticated caller only. A request whose non-empty Authorization header
 	// resolved no identity is still refused with 401, never served anonymously. The published client
 	// contract may then offer an anonymous alternative after the credentialed
-	// ones (ADR 0002).
+	// ones (ADR an-optional-rule-serves-a-caller-that-presents-no-credential).
 	Optional bool
 }
 

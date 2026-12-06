@@ -76,6 +76,6 @@
     }
   ],
   "decisions": [
-    "tooling/observe/doc/adr/0003-the-gitlab-component-releases-by-copy.md"
+    "tooling/observe/doc/adr/the-gitlab-component-releases-by-copy.md"
   ]
 }

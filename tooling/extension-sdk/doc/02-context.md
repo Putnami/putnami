@@ -89,7 +89,7 @@ unselected, so no package or publish step runs for it. It carries the reuse
 head's record of the member, rebound to `Plan.SourceRevision`, the commit the
 plan publishes, and to the run's source tree: every selected and reused member
 of such a plan records the same `SourceTree`, possibly none
-(`protocols/distribution` ADR 0007). `Plan.ReuseSourceRevision` is the commit
+(`protocols/distribution` ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). `Plan.ReuseSourceRevision` is the commit
 whose build the reuse channel offered, the pull request's reviewed final head:
 `ValidatePlan` refuses a reused member whose record on the reuse head names
 another revision, so a record an earlier push left on that head is never

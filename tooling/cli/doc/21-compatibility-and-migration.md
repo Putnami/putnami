@@ -8,7 +8,7 @@ It is the operational half of the
 [First Public-Release Contract](../../../README.md#first-public-release-contract).
 That section says pre-1.0 compatibility is *migration-based*. This document says
 what that means per format, and
-[ADR 0010](adr/0010-compatibility-budget.md) records why the numbers are what
+[ADR compatibility-budget](adr/compatibility-budget.md) records why the numbers are what
 they are.
 
 Every number below is pinned by a test. Moving a number without editing this
@@ -205,7 +205,7 @@ Contract 5 is additive: only a manifest that declares `agentContent` is stamped
 5, so every other extension keeps contract 4 and keeps loading in a contract-4
 CLI. A contract-4 CLI refuses a contract-5 package with `extension requires a
 newer putnami`; its permissive decode would otherwise drop the agent content
-silently. See the protocol's [agent-content ADR](../../../protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md).
+silently. See the protocol's [agent-content ADR](../../../protocols/extension/doc/adr/agent-content-is-an-additive-contract.md).
 
 One manifest is outside the ladder: a manifest declaring **no contract surface**
 — no commands, no command groups, no tools, for example a framework package that
@@ -228,8 +228,8 @@ manifest the CLI disagreed with, which is safe only while the disagreement is
 confined to flag surface — and contract 3 asserts things about an extension's
 runtime halves that no adapter can verify. An increment now ships a
 **migration** instead: a command that moves a workspace or an extension onto the
-new contract. See [ADR 0002](adr/0002-cli-vnext-contracts.md) §1 and
-[ADR 0010](adr/0010-compatibility-budget.md).
+new contract. See [ADR cli-vnext-contracts](adr/cli-vnext-contracts.md) §1 and
+[ADR compatibility-budget](adr/compatibility-budget.md).
 
 ## Support catalog — `putnami.support.json`
 

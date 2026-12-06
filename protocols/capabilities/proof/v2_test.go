@@ -152,7 +152,7 @@ func closurePackage(pkg string) capabilities.PackageV2 {
 }
 
 // TestCanonicalPackagesAreScopedToTheCapabilitySurface pins the committed-shape
-// rule of doc/adr/0001-committed-manifest-scope.md: canonical emission keeps the
+// rule of doc/adr/committed-manifest-scope.md: canonical emission keeps the
 // package contributions the manifest can justify from its own contents — the
 // project itself and the packages that declared a contribution — and drops
 // reachable-closure entries that contribute nothing to this manifest.

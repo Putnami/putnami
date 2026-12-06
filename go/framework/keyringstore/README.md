@@ -140,6 +140,6 @@ may still require documented migrations; see the repository
 
 The durable owner and rotation contract is
 [`go/signing-key-rotation`](specs/signing-key-rotation.json). The atomic overlap
-decision is recorded in [ADR 0001](doc/adr/0001-atomic-overlap-key-rotation.md)
+decision is recorded in [ADR atomic-overlap-key-rotation](doc/adr/atomic-overlap-key-rotation.md)
 and protected by [`store_db_test.go`](store_db_test.go),
 [`serialize_test.go`](serialize_test.go), and [`scheduler_test.go`](scheduler_test.go).

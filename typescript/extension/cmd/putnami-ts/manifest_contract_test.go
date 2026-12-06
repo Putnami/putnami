@@ -1275,7 +1275,7 @@ func TestCommandsDeclareTheTraitsOfTheirVerb(t *testing.T) {
 // TestLifecycleCommandsWaitForClientGenerate pins that every command that
 // reads a project's sources runs after that project's client-generate, so a
 // generated client's src/ exists before anything builds, tests, lints, serves
-// or packages it (tooling/clientgen-extension ADR 0007). A project without the
+// or packages it (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed). A project without the
 // command plans nothing more.
 func TestLifecycleCommandsWaitForClientGenerate(t *testing.T) {
 	m := loadExtensionManifest(t)

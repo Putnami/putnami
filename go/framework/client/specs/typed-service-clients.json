@@ -300,8 +300,8 @@
     }
   ],
   "decisions": [
-    "go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md",
-    "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md",
-    "protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md"
+    "go/framework/api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md",
+    "protocols/clientcontract/doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md",
+    "protocols/clientcontract/doc/adr/a-client-drops-a-response-property-it-does-not-declare.md"
   ]
 }

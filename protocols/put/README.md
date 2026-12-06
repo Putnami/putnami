@@ -196,4 +196,4 @@ publisher (`tooling/extension-sdk/putpublish`) proves the rest in its own
 tests: it stores each kind at its payload digest, reuses only the same
 manifest, refuses a member before any request, sends its bearer, and checks
 each answer against its request. The design intent lives in
-[`doc/adr/0001-immutable-write-without-a-channel.md`](doc/adr/0001-immutable-write-without-a-channel.md).
+[`doc/adr/immutable-write-without-a-channel.md`](doc/adr/immutable-write-without-a-channel.md).

@@ -202,7 +202,7 @@
     }
   ],
   "decisions": [
-    "go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md",
-    "go/framework/http/doc/adr/0006-a-server-is-secure-by-default.md"
+    "go/framework/api/doc/adr/streamed-octets-carry-their-own-media-type.md",
+    "go/framework/http/doc/adr/a-server-is-secure-by-default.md"
   ]
 }

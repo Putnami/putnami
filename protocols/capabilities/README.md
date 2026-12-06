@@ -14,7 +14,7 @@ declaration/artifact provenance that cannot self-reference generated output.
 
 Why v2 is a separate wire shape rather than optional fields on v1, and why
 canonical emission drops content instead of enriching it, is recorded in
-[`doc/adr/0001-committed-manifest-scope.md`](doc/adr/0001-committed-manifest-scope.md).
+[`doc/adr/committed-manifest-scope.md`](doc/adr/committed-manifest-scope.md).
 The longer design record it came from — including the feature-evidence work that
 shares its identity model — is
 [`protocols/features/design.md`](../features/design.md#1-capability-manifest-v2).
@@ -281,7 +281,7 @@ arrived as its own shape instead of as optional v1 fields.
 
 V2 is a separate strict wire shape rather than adding fields to v1; the decision
 and its rejected alternatives are in
-[`doc/adr/0001-committed-manifest-scope.md`](doc/adr/0001-committed-manifest-scope.md).
+[`doc/adr/committed-manifest-scope.md`](doc/adr/committed-manifest-scope.md).
 Its read-before-write migration order, v1 normalization limits (notably
 migrations, whose kind is absent in v1), owner-scoped identity/copy convergence,
 self-reference-free `source-v1` binding, and compatibility tests are recorded in

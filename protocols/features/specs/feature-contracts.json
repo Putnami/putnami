@@ -332,9 +332,9 @@
     }
   ],
   "decisions": [
-    "protocols/features/doc/adr/0001-minimal-spec-contract.md",
-    "protocols/features/doc/adr/0002-executable-requirement-criteria.md",
-    "protocols/features/doc/adr/0006-the-spec-source-contract.md",
-    "protocols/features/doc/adr/0007-one-file-per-decision.md"
+    "protocols/features/doc/adr/minimal-spec-contract.md",
+    "protocols/features/doc/adr/executable-requirement-criteria.md",
+    "protocols/features/doc/adr/the-spec-source-contract.md",
+    "protocols/features/doc/adr/one-file-per-decision.md"
   ]
 }

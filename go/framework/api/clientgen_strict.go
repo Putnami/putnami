@@ -1042,7 +1042,7 @@ func (generator *strictClientGen) declareTypedErrors(methodName string, method M
 		}
 		needsJSON = true
 		var definition strings.Builder
-		// clientcontract ADR 0006: errors[].schema describes the envelope's
+		// clientcontract ADR a-declared-error-schema-describes-details: errors[].schema describes the envelope's
 		// `details` member, so the generated payload type is that details body.
 		// The envelope's own fields reach the caller through Remote and are
 		// never duplicated here.

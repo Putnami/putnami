@@ -15,7 +15,7 @@ import (
 )
 
 // credential-provider/v1 is the purpose-keyed credential seam
-// (doc/adr/0002-one-credential-call-per-purpose.md). The engine asks one
+// (doc/adr/one-credential-call-per-purpose.md). The engine asks one
 // extension command, resolved by the reserved name CredentialProviderCommand,
 // for one credential per purpose. The provider answers with the bearer, the
 // instant it expires and the hosts it is valid for. The engine sends that
@@ -38,7 +38,7 @@ import (
 //
 // A session whose initialize negotiates CapabilityPublicationV1 also carries
 // the publication ops resolve, open and release (publication.go,
-// doc/adr/0003-publication-ops-behind-a-negotiated-capability.md). A session
+// doc/adr/publication-ops-behind-a-negotiated-capability.md). A session
 // that did not negotiate it refuses them. A session that negotiates
 // CapabilityUploaderV1 beside it also carries the upload op (uploader.go).
 const (

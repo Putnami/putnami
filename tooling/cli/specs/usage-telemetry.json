@@ -48,7 +48,7 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md",
-    "sites/telemetry.putnami.dev/doc/adr/0002-the-receiver-counts-in-platform-metrics.md"
+    "tooling/cli/doc/adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md",
+    "sites/telemetry.putnami.dev/doc/adr/the-receiver-counts-in-platform-metrics.md"
   ]
 }

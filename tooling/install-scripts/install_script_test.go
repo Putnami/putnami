@@ -5,7 +5,7 @@
 // script against an httptest registry that streams a stub "binary" (a tiny
 // shell script with a parseable --version line). What is pinned here is the
 // install trust model specified in doc/22-installing-the-cli.md and decided in
-// doc/adr/0012-install-trust-and-release-smoke.md: a download is verified
+// doc/adr/install-trust-and-release-smoke.md: a download is verified
 // against the digest the registry advertises for it, an unverifiable download is
 // refused, the installed binary must be the version the channel resolved,
 // unsupported platforms are refused rather than warned about, and the installer

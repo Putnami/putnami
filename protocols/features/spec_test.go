@@ -148,7 +148,7 @@ func TestSpecCanonicalSerializationIsDeterministicAndNonMutating(t *testing.T) {
 		t.Fatalf("the parsed golden does not serialize back to its committed bytes: %v", err)
 	}
 	spec.Requirements = append([]SpecRequirement{spec.Requirements[1]}, spec.Requirements[0])
-	spec.Decisions = append(spec.Decisions, "tooling/cli/doc/adr/0002-cli-vnext-contracts.md")
+	spec.Decisions = append(spec.Decisions, "tooling/cli/doc/adr/cli-vnext-contracts.md")
 	slices.Reverse(spec.Decisions)
 	beforeRequirements := append([]SpecRequirement(nil), spec.Requirements...)
 	beforeDecisions := append([]string(nil), spec.Decisions...)
@@ -249,7 +249,7 @@ func TestSpecLocalValidationBoundaries(t *testing.T) {
 	}
 
 	spec = basicSpec("billing/invoicing")
-	spec.Decisions = []string{"doc/adr/0001-workspace-decision.md", "protocols/features/doc/adr/0001-minimal-spec-contract.md"}
+	spec.Decisions = []string{"doc/adr/0001-workspace-decision.md", "protocols/features/doc/adr/minimal-spec-contract.md"}
 	if findings := ValidateSpec(spec); diag.HasErrors(findings) {
 		t.Fatalf("workspace and project decision links rejected: %v", findings)
 	}
@@ -438,7 +438,7 @@ func TestSpecRepositoryLeavesTheFeatureCatalogUntouched(t *testing.T) {
 	authored := AuthoredFeatureIDs(manifests)
 
 	spec := basicSpec("billing/invoicing")
-	spec.Decisions = []string{"protocols/features/doc/adr/0001-minimal-spec-contract.md"}
+	spec.Decisions = []string{"protocols/features/doc/adr/minimal-spec-contract.md"}
 	if findings := ValidateSpecRepository([]SpecSource{{Path: "specs/invoicing.json", Spec: spec}}, authored); diag.HasErrors(findings) {
 		t.Fatalf("valid spec rejected: %v", findings)
 	}

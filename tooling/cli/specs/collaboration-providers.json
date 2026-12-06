@@ -50,7 +50,7 @@
     }
   ],
   "decisions": [
-    "protocols/collaboration/doc/adr/0001-collaboration-provider-contracts.md",
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
+    "protocols/collaboration/doc/adr/collaboration-provider-contracts.md",
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

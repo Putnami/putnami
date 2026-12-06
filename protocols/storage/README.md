@@ -222,7 +222,7 @@ deployer-facing projection of a bucket is proven again, from the infra side, by
 structural decision — the rich contract stays here while infra carries a thin,
 secret-free projection — is the same rule recorded for the sibling database
 contract in
-[`protocols/database/doc/adr/0001-one-database-contract-with-a-secret-free-projection.md`](../database/doc/adr/0001-one-database-contract-with-a-secret-free-projection.md),
+[`protocols/database/doc/adr/one-database-contract-with-a-secret-free-projection.md`](../database/doc/adr/one-database-contract-with-a-secret-free-projection.md),
 and duplicating it here would create two records of one decision.
 
 ## Support

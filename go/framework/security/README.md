@@ -123,6 +123,6 @@ may still require documented migrations; see the repository
 The durable authentication and authorization contract is
 [`go/authentication-authorization`](specs/authentication-authorization.json).
 Fail-closed decisions and non-disclosure are recorded in
-[ADR 0001](doc/adr/0001-fail-closed-authorization-decisions.md) and protected by
+[ADR fail-closed-authorization-decisions](doc/adr/fail-closed-authorization-decisions.md) and protected by
 [`security_test.go`](security_test.go), [`jwt_test.go`](jwt_test.go), and
 [`secret_test.go`](secret_test.go).

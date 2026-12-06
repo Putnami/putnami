@@ -62,6 +62,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

@@ -390,7 +390,7 @@ Putnami collects a minimal, anonymous usage record to improve the CLI. It never
 collects code, paths, project names, environment variables, error text, user
 identity, or any identifier. The public disclosure and rights information live
 at [`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
-[ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
+[ADR telemetry-counts-ci-and-agent-runs-and-sends-no-identifier](adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
 records why.
 
 ### Enablement and opt-out

@@ -18,7 +18,7 @@ import { CATALOG_API_KEY } from '../src/workload-identity';
 
 const FEATURE = 'samples/ts-first-party-client-matrix';
 const REQUIREMENT = 'a-declared-continuation-survives-an-instance-change';
-/** The negotiated SSE wire (clientcontract ADR 0013): the request header and the token both ends speak. */
+/** The negotiated SSE wire (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly): the request header and the token both ends speak. */
 const SSE_WIRE_HEADER = 'x-putnami-stream-wire';
 const SSE_WIRE_V1 = 'putnami.sse.v1';
 

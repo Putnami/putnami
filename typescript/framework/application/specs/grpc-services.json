@@ -99,7 +99,5 @@
       ]
     }
   ],
-  "decisions": [
-    "typescript/framework/application/doc/adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md"
-  ]
+  "decisions": ["typescript/framework/application/doc/adr/connect-carries-the-first-party-error-as-a-typed-detail.md"]
 }

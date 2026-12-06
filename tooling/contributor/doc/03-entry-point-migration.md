@@ -106,7 +106,7 @@ Which CLI reads the content:
 - An earlier CLI refuses the published package with "requires a newer
   putnami", and reads the `extension:@putnami/contributor` opt-in as an
   unpinned artifact, so its `putnami install` fails in a workspace that opted
-  in ([extension ADR 0006](../../../protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md)).
+  in ([extension ADR agent-content-is-an-additive-contract](../../../protocols/extension/doc/adr/agent-content-is-an-additive-contract.md)).
   Upgrade the CLI before adding the opt-in.
 
 Consumer adoption is proven separately, from a repository that consumes the

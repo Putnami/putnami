@@ -369,7 +369,7 @@
         },
         {
           "kind": "file",
-          "target": "tooling/cli/doc/adr/0010-compatibility-budget.md",
+          "target": "tooling/cli/doc/adr/compatibility-budget.md",
           "input": "the accepted per-format compatibility budget",
           "owner": "release-rehearsal"
         },

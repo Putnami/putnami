@@ -279,9 +279,9 @@
     }
   ],
   "decisions": [
-    "protocols/ci/doc/adr/0001-commands-rules-environments-distribution.md",
-    "protocols/ci/doc/adr/0005-a-change-plan-projects-an-impact-plan.md",
-    "protocols/ci/doc/adr/0006-a-run-carries-one-verdict.md",
-    "protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md"
+    "protocols/ci/doc/adr/commands-rules-environments-distribution.md",
+    "protocols/ci/doc/adr/a-change-plan-projects-an-impact-plan.md",
+    "protocols/ci/doc/adr/a-run-carries-one-verdict.md",
+    "protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md"
   ]
 }

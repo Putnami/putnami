@@ -11,7 +11,7 @@ import (
 )
 
 // npmProfile is the reference profile the resolution tests declare. It is the
-// npm shape of ADR 0001, so the tests exercise a profile a first-party
+// npm shape of ADR ecosystem-profiles-declared-by-extensions, so the tests exercise a profile a first-party
 // extension actually ships rather than a synthetic one.
 func npmProfile() EcosystemProfile {
 	return EcosystemProfile{

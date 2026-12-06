@@ -382,7 +382,7 @@ describe('generateOpenApiSpec', () => {
 
   // Parity with the Go projection: the implicit 400 and 500 codes are declared
   // wire codes, so a .throws() at those statuses has a stable code. They carry
-  // the envelope and never details (ADR 0006 of protocols/clientcontract), so
+  // the envelope and never details (ADR a-declared-error-schema-describes-details of protocols/clientcontract), so
   // they never take its schema.
   it('accepts a .throws(500) with no .mayThrow() and keeps the implicit code schema-free', () => {
     const spec = generateOpenApiSpec(

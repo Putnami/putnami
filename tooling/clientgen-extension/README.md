@@ -76,7 +76,7 @@ putnami build --projects my-consumer
 ```
 
 The generated files are built, not committed. See
-[`ADR 0007`](doc/adr/0007-a-generated-client-is-built-not-committed.md).
+[`ADR a-generated-client-is-built-not-committed`](doc/adr/a-generated-client-is-built-not-committed.md).
 
 Each generated package exports typed clients and registration functions.
 Register the binding on the consumer module:
@@ -386,7 +386,7 @@ under load; the scan, which is what remains, was 1.3 s.
 The versioned metadata format is documented in
 [`protocols/clientcontract`](../../protocols/clientcontract/README.md). The
 accepted decision is recorded in
-[`ADR 0007`](doc/adr/0007-a-generated-client-is-built-not-committed.md).
+[`ADR a-generated-client-is-built-not-committed`](doc/adr/a-generated-client-is-built-not-committed.md).
 
 ## Support status
 

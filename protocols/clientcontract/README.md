@@ -38,7 +38,7 @@ resilience hints. A client takes the first security alternative its binding
 satisfies; an empty `allOf` is the anonymous alternative and is always
 satisfied. A credentialed alternative followed by an anonymous one is an
 optional credential: presented when the binding holds it, omitted otherwise
-(`go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`). Credential profiles contain acquisition and injection
+(`go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`). Credential profiles contain acquisition and injection
 metadata only; tokens, API keys, client secrets, and other credential values
 are invalid contract data.
 
@@ -83,7 +83,7 @@ encoding agreement, and resume agreement between the `init` request, the `ready`
 frame and the transport declaration. Every first-party runtime consumes that
 table; none restates it. The state machine, admission rules and corrected
 transitions are recorded in
-[ADR 0002](doc/adr/0002-websocket-admission-uses-a-first-frame-state-machine.md).
+[ADR websocket-admission-uses-a-first-frame-state-machine](doc/adr/websocket-admission-uses-a-first-frame-state-machine.md).
 The sockets themselves — the RFC 6455 framing, the provider upgrade handler and
 the generated client transports — stay outside this foundation.
 
@@ -186,7 +186,7 @@ legacy framing. A generated target that declares a continuation requires the
 `sse-continuation` runtime capability, which both the Go and the TypeScript
 runtimes implement. The declaration rules, the delivered
 position, negotiation, mixed-version behavior and session bounds are in
-[ADR 0013](doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md).
+[ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly](doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md).
 
 ## Schemas and conformance corpus
 
@@ -215,7 +215,7 @@ how the transport ended. It expects the outcome, the delivered messages, the
 delivered position and the reopened query. Old and new runtimes against old and
 new providers are all covered. `sse_wire_test.go` replays both files against
 the exported wire vocabulary in [`sse.go`](sse.go). Each provider and runtime
-that implements ADR 0013 must replay the same files against real connections.
+that implements ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly must replay the same files against real connections.
 
 [`fixtures/ir/full.ir.json`](fixtures/ir/full.ir.json) is a canonical neutral
 projection for future cross-language reader conformance. Keeping it next to the
@@ -224,7 +224,7 @@ claim that a Go or TypeScript production reader is already integrated.
 
 A generated client is built, not committed, and Git holds no generated client
 file
-([clientgen ADR 0007](../../tooling/clientgen-extension/doc/adr/0007-a-generated-client-is-built-not-committed.md)).
+([clientgen ADR a-generated-client-is-built-not-committed](../../tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md)).
 
 Two inventories carry the exceptions to first-party generation, and this
 package publishes their schemas so the strict parser and the documents a
@@ -255,7 +255,7 @@ the vocabulary, and the corpus is guarded against drifting from them.
 - **Error codes** are the dotted snake_case vocabulary of `go/framework/errors`
   — `not_found`, `unavailable`, `http.bad_request` — in both languages and on
   every transport
-  ([ADR 0003](doc/adr/0003-stable-error-codes-are-the-go-framework-vocabulary.md)).
+  ([ADR stable-error-codes-are-the-go-framework-vocabulary](doc/adr/stable-error-codes-are-the-go-framework-vocabulary.md)).
 - **Integer width is declared, never inferred**: every `type: "integer"` schema
   carries a `format` from `int32 | int64 | uint32 | uint64` and exact bounds, and
   a contract `int` is 64 bits on every transport.

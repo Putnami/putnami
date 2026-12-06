@@ -33,7 +33,7 @@ Supported scalar types: `string`, `int`, `int64`, `float64`, `bool`,
 YAML sources also recursively populate nested structs, slices, and typed maps
 when their keys and values can be mapped to the target types.
 
-Fields tagged `sensitive:"true"` are routed to the secrets store at publish time and surfaced via `config.SensitiveFields(def)` / `config.IsSensitiveField(def, name)` at runtime so loggers and serializers can redact them. See [ADR 0001: `sensitive` decides the store](../../../protocols/config/doc/adr/0001-sensitive-decides-the-store.md).
+Fields tagged `sensitive:"true"` are routed to the secrets store at publish time and surfaced via `config.SensitiveFields(def)` / `config.IsSensitiveField(def, name)` at runtime so loggers and serializers can redact them. See [`sensitive` decides the store](../../../protocols/config/doc/adr/sensitive-decides-the-store.md).
 
 ## Auto-Discovery
 

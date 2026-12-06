@@ -13,7 +13,7 @@ import (
 // emit a lossless client for.
 var closedIntegerFormats = map[string]bool{"int32": true, "int64": true, "uint32": true, "uint64": true}
 
-// TestCorpusUsesTheFrameworkErrorVocabulary guards ADR 0003 from the corpus
+// TestCorpusUsesTheFrameworkErrorVocabulary guards ADR stable-error-codes-are-the-go-framework-vocabulary from the corpus
 // side. The `errors.` prefix the fixtures once carried is written by no runtime
 // in either language: a provider that declared it would promise its consumers a
 // code its own server never sends.
@@ -21,7 +21,7 @@ func TestCorpusUsesTheFrameworkErrorVocabulary(t *testing.T) {
 	forEachCorpusFile(t, func(t *testing.T, path string, raw []byte) {
 		for _, prefixed := range []string{`"errors.`, `"Errors.`} {
 			if strings.Contains(string(raw), prefixed) {
-				t.Errorf("%s declares an error code prefixed with %q; ADR 0003 fixes the vocabulary on go/framework/errors", path, prefixed)
+				t.Errorf("%s declares an error code prefixed with %q; ADR stable-error-codes-are-the-go-framework-vocabulary fixes the vocabulary on go/framework/errors", path, prefixed)
 			}
 		}
 	})

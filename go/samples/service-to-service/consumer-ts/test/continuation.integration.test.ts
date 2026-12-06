@@ -16,7 +16,7 @@ import { bindingConfig, CATALOG_API_KEY, type RunningProvider, startConsumer, st
 
 const FEATURE = 'samples/go-first-party-client-matrix';
 const REQUIREMENT = 'a-declared-continuation-survives-an-instance-change';
-/** The negotiated SSE wire (clientcontract ADR 0013): the request header and the token both ends speak. */
+/** The negotiated SSE wire (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly): the request header and the token both ends speak. */
 const SSE_WIRE_HEADER = 'x-putnami-stream-wire';
 const SSE_WIRE_V1 = 'putnami.sse.v1';
 /** Revisions a fresh Go provider seeds: one per catalog item. */

@@ -200,6 +200,6 @@ This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
 [relational-persistence](specs/relational-persistence.json) and
 [SQL-migrations](specs/sql-migrations.json) specifications, with the
-[order-is-the-name](doc/adr/0002-migration-order-is-the-name-not-the-clock.md)
+[order-is-the-name](doc/adr/migration-order-is-the-name-not-the-clock.md)
 ADR. Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md).

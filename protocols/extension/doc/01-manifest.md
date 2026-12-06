@@ -195,7 +195,7 @@ never the extension's own name (`invalid-agent-content-supersedes`). A
 workspace that opts into this content while it still declares, or still records
 as installed, a superseded artifact is refused instead of receiving two
 competing sets of instructions. See
-[ADR 0006](adr/0006-agent-content-is-an-additive-contract.md).
+[ADR agent-content-is-an-additive-contract](adr/agent-content-is-an-additive-contract.md).
 
 ## Option Namespaces
 

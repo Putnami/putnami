@@ -42,7 +42,7 @@ func TestADuplicatedCheckNamesItsRequirementAndReportingProjects(t *testing.T) {
 		"a-duplicated-check-names-its-requirement-and-reporting-projects")
 	group := soleGroup(t, newDuplicatedFixture(t, "enforce").collect(t, nil))
 
-	// The wire keeps what ADR 0002 of protocols/features settles: a duplicated
+	// The wire keeps what ADR executable-requirement-criteria of protocols/features settles: a duplicated
 	// check grants nothing, and the requirement still blocks under enforce.
 	if got := requirementState(t, group, "issue"); got != features.RequirementMissing {
 		t.Fatalf("issue = %s, want missing", got)

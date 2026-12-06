@@ -55,7 +55,7 @@ api.Endpoint("POST", "/users").
 ```
 
 `MayThrowDetails(code, api.Type[T]())` publishes `T` as the declared error's
-`x-putnami-client` schema — the `details` member, never the envelope (clientcontract ADR 0006)
+`x-putnami-client` schema — the `details` member, never the envelope (clientcontract ADR a-declared-error-schema-describes-details)
 — and documents `details` on the error response for that status: `T`, or
 `anyOf` the declared types in error-code order when several codes share the
 status. `MayThrow` and `Throws` publish no details schema.
@@ -134,7 +134,7 @@ route:
   that reports `OptionalAuthentication()` true (`security.Options{Optional:
   true}`) publishes its credential alternatives first and the anonymous
   alternative last, and the plain OpenAPI operation adds the empty requirement
-  `{}`. See `go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+  `{}`. See `go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
 - **External operations.** A route declared with
   `Client(api.ClientOperationOptions{External: "OCI Distribution Specification v1.1"})`
   carries `x-putnami-external-contract` with that authority and no

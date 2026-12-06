@@ -94,7 +94,7 @@ In every mode that runs, a committed `architecture.baseline.json` or
 `architecture.waivers.json` draws one `architecture.finding_ids_not_promised`
 warning that names the file. Both files list finding IDs, which the
 architecture protocol does not promise
-([ADR 0003](../../../protocols/architecture/doc/adr/0003-authored-documents-are-promised-findings-are-not.md)):
+([ADR authored-documents-are-promised-findings-are-not](../../../protocols/architecture/doc/adr/authored-documents-are-promised-findings-are-not.md)):
 an upgrade can rename an ID and turn its entry stale. The warning never changes
 the verdict.
 - **`specs-ratchet-validate`** — the rollout ratchet of the executable-spec
@@ -386,7 +386,7 @@ the verdict.
 - **`verdict-policy-validate`** — the verdict policy gate. A
   `putnami.verdict-policy.json` file states what a gap and a declaration change
   cost in a verdict
-  ([ADR 0008 of the ci protocol](../../../protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md)).
+  ([ADR a-verdict-policy-states-what-a-gap-costs of the ci protocol](../../../protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md)).
   The step reads every such file of the workspace with the ci protocol's
   strict parser, and checks the directory each one sits in.
 
@@ -665,7 +665,7 @@ because `options.sdd.specFormats` and the verification mode decide its verdict.
 It keys on the workspace support catalog, `putnami.support.json`, because its
 completeness assessment reports a publishable project with no catalog entry:
 editing the catalog moves the key of every project's `specs-validate`.
-See [ADR 0006 of `protocols/features`](../../../protocols/features/doc/adr/0006-the-spec-source-contract.md).
+See [ADR the-spec-source-contract of `protocols/features`](../../../protocols/features/doc/adr/the-spec-source-contract.md).
 
 ### `architecture-validate` — cached, and it never reads git
 

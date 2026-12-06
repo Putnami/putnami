@@ -118,7 +118,7 @@ exact HTTP status and any declared `details` body in a
 publishes too.
 
 See `doc/getting-started.md` for full reference, and
-[ADR 0001](doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md) for
+[ADR bridge-reenters-the-endpoint-pipeline](doc/adr/bridge-reenters-the-endpoint-pipeline.md) for
 what is derived from the descriptor and the two deliberate deviations from the
 specification.
 
@@ -142,7 +142,7 @@ describe asks for writes the services of all three. Compose them with `Use`:
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [gRPC
 services specification](specs/grpc-services.json) and the [bridge
-ADR](doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md).
+ADR](doc/adr/bridge-reenters-the-endpoint-pipeline.md).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

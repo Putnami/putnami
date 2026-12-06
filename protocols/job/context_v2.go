@@ -4,7 +4,7 @@ package job
 //
 // The compatibility rules this file implements — optional within v2, forbidden
 // at v1, lenient consumers and strict producers — are recorded with their
-// rejected alternatives in doc/adr/0001-v2-optional-members.md.
+// rejected alternatives in doc/adr/v2-optional-members.md.
 //
 // Version 1 tells a subprocess WHERE it runs and WHAT parameters it got, but
 // names the work it is doing with two loose strings — project.name and
@@ -284,7 +284,7 @@ type SelectionReusedMember struct {
 //
 // The sets are resolved here, not by the supervisor, because they read the
 // selector grammar, the tag filters and the planner, which a subprocess must
-// not own (ADR 0001).
+// not own (ADR v2-optional-members).
 type Supervisor struct {
 	// Verb is the verb whose invocation the supervisor runs, such as serve.
 	Verb string `json:"verb"`

@@ -3579,7 +3579,7 @@ func pullRequestDownstream() distribution.ReleaseSetMember {
 	}
 }
 
-// Protocols/distribution ADR 0007: a publication may release a member another
+// Protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint: a publication may release a member another
 // channel already published with the same fingerprint. canary's downstream
 // changed, so the plan selects it; pr-7 carries downstream with the
 // fingerprint this run computed, so the plan takes pr-7's record, rebound to

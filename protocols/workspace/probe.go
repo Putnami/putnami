@@ -1,5 +1,5 @@
 // Workspace probe protocol v1. The reasoning is recorded in
-// doc/adr/0001-core-owns-identity-providers-own-language.md.
+// doc/adr/core-owns-identity-providers-own-language.md.
 //
 // The probe is how a provider (an extension) tells core what it knows about a
 // directory: which project lives there, what identity its own manifest gives

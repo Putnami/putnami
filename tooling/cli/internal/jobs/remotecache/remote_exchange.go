@@ -18,7 +18,7 @@ import (
 // deletes it at shutdown. A run that is killed, canceled, or crashes never gets
 // there, and its directory stays behind: hardlinks that keep evicted CAS blobs
 // alive, plus restored blob copies. Cleaning that residue is core's job
-// (protocols/cache ADR 0002), so each session start sweeps it.
+// (protocols/cache ADR blob-exchange-directory-boundary), so each session start sweeps it.
 //
 // Liveness is an advisory lock, as for invocation scratch (store/invocation.go).
 // The owning session holds an exclusive flock on <dir>/owner.lock from just after

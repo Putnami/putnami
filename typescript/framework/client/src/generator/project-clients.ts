@@ -40,7 +40,7 @@ export interface GenerateClientResult {
  * run replaces whole. The client project's authored files (its `putnami.json`,
  * `package.json` and `tsconfig.json`) sit beside it, and generation never reads,
  * writes or removes them. No manifest is written: Git holds no generated client
- * file (tooling/clientgen-extension ADR 0007).
+ * file (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed).
  *
  * Each operation's design attribution comes from its
  * `x-putnami-client.producer`, which the provider wrote into its contract.

@@ -90,7 +90,7 @@ const (
 	generatedClientSourceReason = "client-generate writes the client project's own source, which this task compiles or reads after it: " +
 		"the language commands depend on client-generate, and the plan marks this key movable, since the run that precomputes it has not generated the client yet."
 	generatedClientGitReason = "Only a file a project commits is a Git candidate there, and a generated client is built, not committed " +
-		"(clientgen ADR 0007): the workspace ignores it, and the clientgen guard reports a tracked one."
+		"(clientgen ADR a-generated-client-is-built-not-committed): the workspace ignores it, and the clientgen guard reports a tracked one."
 )
 
 // keyOutputAllowlist holds each conflict the current manifests carry on

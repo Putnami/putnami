@@ -8,7 +8,7 @@
 
 Why the document references instead of embedding, why no producer writes it to
 a file, and why publication fails closed is recorded in
-[`doc/adr/0001-aggregate-by-reference-fail-closed.md`](doc/adr/0001-aggregate-by-reference-fail-closed.md).
+[`doc/adr/aggregate-by-reference-fail-closed.md`](doc/adr/aggregate-by-reference-fail-closed.md).
 
 ## Why
 

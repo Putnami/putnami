@@ -162,7 +162,7 @@ func TestOpenAPI_MayThrowDetailsPublishesTheDetailsSchemaForThatCodeOnly(t *test
 			t.Errorf("details schema lacks %q: %#v", property, details.Properties)
 		}
 	}
-	// clientcontract ADR 0006: the schema is the details body, never the
+	// clientcontract ADR a-declared-error-schema-describes-details: the schema is the details body, never the
 	// envelope carrying it.
 	for _, envelope := range []string{"code", "message"} {
 		if _, ok := details.Properties[envelope]; ok {

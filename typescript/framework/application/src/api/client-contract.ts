@@ -60,7 +60,7 @@ export interface ClientTransportContract {
 
 /**
  * How a first-party SSE stream continues after its connection breaks. Mirrors
- * `SSETransport` in `protocols/clientcontract` (ADR 0013). Valid only on a safe
+ * `SSETransport` in `protocols/clientcontract` (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). Valid only on a safe
  * server stream; the consumer half is the effective
  * `resilience.stream.reconnect`.
  */
@@ -352,7 +352,7 @@ export interface ClientOperationPolicy {
   readonly resume?: boolean;
   /**
    * Declares how this operation's SSE transport continues after its
-   * connection breaks (ADR 0013 of protocols/clientcontract).
+   * connection breaks (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of protocols/clientcontract).
    *
    * `{ mode: 'cursor', cursor: { outputField, queryParameter } }`: every output
    * message carries the provider's opaque position after it in `outputField`,

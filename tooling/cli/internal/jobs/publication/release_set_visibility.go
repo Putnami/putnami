@@ -101,7 +101,7 @@ func ChannelVisibility(policy *ciproto.Distribution, name string, repo distribut
 // only it knows what every previous publication resolved. What the provider
 // must never see is a project selector: `tag:public-lib` means nothing outside
 // this workspace, so it is turned into member coordinates here
-// (protocols/distribution ADR 0001).
+// (protocols/distribution ADR immutable-release-sets-and-channel-cas).
 //
 // set is the `--visibility` value of this publication, the per-publication
 // override between the version and the member levels. It is nil in the chain

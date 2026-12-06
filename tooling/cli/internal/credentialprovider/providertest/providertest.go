@@ -1,6 +1,6 @@
 // Package providertest is an in-process credential provider for tests. It
 // speaks credential-v1 and, when its initialize answer echoes them,
-// publication-v1 and uploader-v1 (registry ADR 0003) over the pipes
+// publication-v1 and uploader-v1 (registry ADR publication-ops-behind-a-negotiated-capability) over the pipes
 // credentialprovider.Connect takes, and it keeps the release-set ledger a
 // publication provider owns: channel heads, stored sets, and one release per
 // plan digest. Its uploads go to the registry each request names, with the

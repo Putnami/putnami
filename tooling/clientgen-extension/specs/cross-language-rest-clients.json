@@ -120,6 +120,6 @@
     }
   ],
   "decisions": [
-    "tooling/clientgen-extension/doc/adr/0007-a-generated-client-is-built-not-committed.md"
+    "tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md"
   ]
 }

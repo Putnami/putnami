@@ -105,7 +105,7 @@ promise backward compatibility with earlier minor releases.
 The exact per-format read windows, migrations, deliberate rejections, and
 immutable prior-release evidence are maintained in
 [`tooling/cli/doc/21-compatibility-and-migration.md`](tooling/cli/doc/21-compatibility-and-migration.md)
-and its accepted [compatibility-budget ADR](tooling/cli/doc/adr/0010-compatibility-budget.md).
+and its accepted [compatibility-budget ADR](tooling/cli/doc/adr/compatibility-budget.md).
 
 ## License transition
 

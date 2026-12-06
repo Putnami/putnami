@@ -1992,7 +1992,7 @@ function validateCacheKeyFields(
 
 /**
  * Refuse a cursor continuation whose output field or query parameter is not a
- * plain string the operation declares (clientcontract ADR 0013): the runtime
+ * plain string the operation declares (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly): the runtime
  * copies a position verbatim from one to the other and never interprets it.
  * The rule is the Go reader's `ValidateSSEContinuationReferences`: one local
  * component reference is followed for the message and for each schema.
@@ -2614,7 +2614,7 @@ function isFrameworkReservedHeader(value: string): boolean {
     'baggage',
     'x-client-id',
     'x-putnami-service',
-    // The SSE wire negotiation marker (clientcontract ADR 0013).
+    // The SSE wire negotiation marker (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
     'x-putnami-stream-wire',
   ]).has(value.toLowerCase());
 }

@@ -106,7 +106,7 @@ stable while the provider's contract changes, so a client commits no file that
 moves with the contract. `GeneratedFrom` in [`project.go`](project.go) and
 `definitions.generatedFrom` in [`schemas/project.json`](schemas/project.json)
 define it
-([clientgen ADR 0007](../../tooling/clientgen-extension/doc/adr/0007-a-generated-client-is-built-not-committed.md)).
+([clientgen ADR a-generated-client-is-built-not-committed](../../tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md)).
 
 #### `distribution` — who may pull what a project publishes
 
@@ -356,7 +356,7 @@ attribute the project. The merge unions the maps, and an edge two providers
 describe differently resolves to the import.
 
 The reasoning behind the core/provider split and the digest rules is in
-[ADR 0001](doc/adr/0001-core-owns-identity-providers-own-language.md).
+[ADR core-owns-identity-providers-own-language](doc/adr/core-owns-identity-providers-own-language.md).
 
 ### 5. Probe transport
 
@@ -425,7 +425,7 @@ a pin with a problem, `unknown-reference` for an identity the request does not
 ask for, and the lock's entry codes under `toolchains.<id>.pin`.
 
 The reasoning is in
-[ADR 0003](doc/adr/0003-extensions-answer-toolchain-pins.md).
+[ADR extensions-answer-toolchain-pins](doc/adr/extensions-answer-toolchain-pins.md).
 
 ### 7. Input resolve v1
 
@@ -692,6 +692,6 @@ deliver.
 
 Durable decisions:
 
-- [ADR 0001 — Core owns identity, providers own language knowledge](doc/adr/0001-core-owns-identity-providers-own-language.md)
-- [ADR 0002 — Lines are scopes, registries are keyed by ecosystem, versions come from git](doc/adr/0002-lines-are-scopes-registries-by-ecosystem.md)
-- [ADR 0003 — Extensions answer toolchain pins](doc/adr/0003-extensions-answer-toolchain-pins.md)
+- [Core owns identity, providers own language knowledge](doc/adr/core-owns-identity-providers-own-language.md)
+- [Lines are scopes, registries are keyed by ecosystem, versions come from git](doc/adr/lines-are-scopes-registries-by-ecosystem.md)
+- [Extensions answer toolchain pins](doc/adr/extensions-answer-toolchain-pins.md)

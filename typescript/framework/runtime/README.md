@@ -264,7 +264,7 @@ promises:
   a cycle, or an unmet module requirement fails there rather than on the first
   request that needs it — and disposal runs in reverse construction order.
 - **[Typed configuration](specs/typed-configuration.json)**, with the
-  [precedence and secrets ADR](doc/adr/0002-configuration-precedence-and-name-only-secrets.md).
+  [precedence and secrets ADR](doc/adr/configuration-precedence-and-name-only-secrets.md).
   Sources merge in a fixed order, a field-level `Env()` fills only keys nothing
   else supplied, and a `Sensitive()` field contributes its name — never its
   value — to errors, descriptions, and infrastructure manifests.

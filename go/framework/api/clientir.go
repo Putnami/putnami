@@ -1406,7 +1406,7 @@ func validateMethodCacheKeyFields(method MethodIR, schemas map[string]clientcont
 
 // validateMethodSSEContinuation refuses a cursor continuation whose output
 // field or query parameter is not a plain string the operation declares
-// (clientcontract ADR 0013). The TypeScript reader refuses the same documents
+// (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). The TypeScript reader refuses the same documents
 // with the same code.
 func validateMethodSSEContinuation(method MethodIR, schemas map[string]clientcontract.Schema) []diagnostic.Diagnostic {
 	if method.Client == nil {

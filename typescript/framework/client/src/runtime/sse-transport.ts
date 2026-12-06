@@ -13,7 +13,7 @@ const EVENT_STREAM = 'text/event-stream';
 export interface SseStreamOptions {
   output: ClientSchema;
   /**
-   * The SSE transport's declared continuation (clientcontract ADR 0013). When
+   * The SSE transport's declared continuation (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). When
    * present the stream speaks the negotiated wire on every connection: the
    * request asks for it, a provider that does not acknowledge it is refused
    * before any message, and the stream ends only at an explicit terminal.

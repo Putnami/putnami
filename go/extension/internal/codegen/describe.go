@@ -1344,7 +1344,7 @@ func mergeIntoManifest(projectPath string, artifacts []string) error {
 // leaves a file that already holds body untouched, and replaces any other
 // through a rename, so a reader never sees a partial file. A generated
 // client's client-generate reads its provider's committed contract with no
-// ordering on this build (clientgen ADR 0007): an in-place rewrite of the same
+// ordering on this build (clientgen ADR a-generated-client-is-built-not-committed): an in-place rewrite of the same
 // bytes could hand it a truncated contract.
 func promoteCommittedArtifact(dst string, body []byte) error {
 	if current, err := os.ReadFile(dst); err == nil && bytes.Equal(current, body) { //nolint:gosec // G304: the project's own artifact

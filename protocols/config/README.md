@@ -90,7 +90,7 @@ being able to open it.
 
 `FieldSchema.Sensitive` is the single authority for routing a value between the
 plaintext config store and the encrypted secrets store — see
-[ADR 0001](doc/adr/0001-sensitive-decides-the-store.md). Three helpers state the
+[ADR sensitive-decides-the-store](doc/adr/sensitive-decides-the-store.md). Three helpers state the
 rules:
 
 | Situation | Verdict | Helper |
@@ -327,7 +327,7 @@ the framework packages.
 
 Durable decisions:
 
-- [ADR 0001 — `sensitive` decides the store, and the schema decides what may be written](doc/adr/0001-sensitive-decides-the-store.md)
+- [`sensitive` decides the store, and the schema decides what may be written](doc/adr/sensitive-decides-the-store.md)
 
 ## Known gaps
 

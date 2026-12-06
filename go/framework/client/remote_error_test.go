@@ -17,7 +17,7 @@ func additionalFreeForm() *clientcontract.AdditionalProperties {
 }
 
 // errorEnvelope wraps a declared details body in the first-party error envelope
-// `{code, error, message, details?}` (clientcontract ADR 0003). Its ADR 0006 is
+// `{code, error, message, details?}` (clientcontract ADR stable-error-codes-are-the-go-framework-vocabulary). Its ADR a-declared-error-schema-describes-details is
 // why every declared schema in this file describes the details body and never
 // the envelope: the envelope is fixed by the contract, so it is not re-declared
 // per error.
@@ -63,7 +63,7 @@ func TestRemoteErrorNamesTheServiceAndTheOperation(t *testing.T) {
 }
 
 // TestDeclaredErrorSchemaDescribesTheDetailsMember is the Go half of the
-// cross-language fixture of clientcontract ADR 0006. Its schema and its body
+// cross-language fixture of clientcontract ADR a-declared-error-schema-describes-details. Its schema and its body
 // are the corpus `not_found` error of `GET /widgets/{id}`
 // (protocols/clientcontract/fixtures/openapi/valid/full.openapi.json), and the
 // TypeScript half decodes the same bytes in

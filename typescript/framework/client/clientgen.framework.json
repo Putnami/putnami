@@ -145,7 +145,7 @@
       ],
       "owner": "@putnami/client",
       "tests": ["typescript/framework/client/test/runtime/sse-continuation.test.ts"],
-      "reason": "The negotiated SSE wire (clientcontract ADR 0013) a generated binding dispatches to for a declared continuation; every reopening of the session is this callsite."
+      "reason": "The negotiated SSE wire (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly) a generated binding dispatches to for a declared continuation; every reopening of the session is this callsite."
     },
     {
       "runtime": "@putnami/client",

@@ -13,7 +13,7 @@ understand what a change touches. The analysis runs in the CI job, inside the
 open-source CLI, so source code never leaves it. The existing documents do not
 fit: `protocol/cli` sessions and `protocol/ci` change plans identify work by
 Putnami project, task, extension and cache key, which such a repository does
-not have. See `doc/adr/0001-one-self-reported-change-evidence-document.md`.
+not have. See `doc/adr/one-self-reported-change-evidence-document.md`.
 
 ## What
 
@@ -152,7 +152,7 @@ documents of `fixtures/v1/` to the promise below, and bind each requirement of
 - **Promise**: version 1 changes only by addition, a new optional member of
   a closed object, a new vocabulary value or a looser bound, so a document that validates today
   keeps validating through every release of version 1; anything else opens
-  version 2 (`doc/adr/0001-one-self-reported-change-evidence-document.md`, decision
+  version 2 (`doc/adr/one-self-reported-change-evidence-document.md`, decision
   `evidence-version-1-changes-only-by-addition`). A reader still updates
   before its producers write an addition. The Go API of the module may change
   in a minor release whose notes say so.

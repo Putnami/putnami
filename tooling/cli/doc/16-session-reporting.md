@@ -225,7 +225,7 @@ delivery nor the exit code. The reverse also holds.
 ## Hosted runs
 
 A hosted run (`--credential-fd`, see
-[ADR 0055](adr/0055-run-credentials-stay-out-of-repository-processes.md))
+[ADR run-credentials-stay-out-of-repository-processes](adr/run-credentials-stay-out-of-repository-processes.md))
 keeps every reporter token out of every process environment:
 
 1. At start, the CLI removes `PUTNAMI_SESSION_REPORTER_TOKEN` and

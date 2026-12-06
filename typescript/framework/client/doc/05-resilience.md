@@ -459,4 +459,4 @@ a consumer that shows the failure to the human who made the request; that
 consumer then owns what it logs. The carried text is redacted of this call's own
 credential material, on a declared and an undeclared code alike. The envelope's
 `error` member is never carried. Mirrors `ServiceBinding.CarryRemoteMessage` in
-the Go runtime; see ADR 0006 of the client contract.
+the Go runtime; see ADR a-declared-error-schema-describes-details of the client contract.

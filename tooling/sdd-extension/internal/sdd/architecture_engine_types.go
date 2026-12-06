@@ -22,7 +22,7 @@ const (
 
 	// WarningCodeFindingIDsNotPromised marks a committed baseline or waivers
 	// file. Both list finding IDs, which the architecture protocol does not
-	// promise (protocols/architecture ADR 0003): an upgrade can rename an ID
+	// promise (protocols/architecture ADR authored-documents-are-promised-findings-are-not): an upgrade can rename an ID
 	// and turn its entry stale.
 	WarningCodeFindingIDsNotPromised = "architecture.finding_ids_not_promised"
 )

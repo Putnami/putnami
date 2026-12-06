@@ -80,6 +80,6 @@
     }
   ],
   "decisions": [
-    "protocols/architecture/doc/adr/0003-authored-documents-are-promised-findings-are-not.md"
+    "protocols/architecture/doc/adr/authored-documents-are-promised-findings-are-not.md"
   ]
 }

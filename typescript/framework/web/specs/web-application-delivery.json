@@ -225,5 +225,5 @@
       "text": "A .css file, a CSS Module or a Tailwind entry a route module imports compiles at build time into hashed stylesheets served immutable; the head links the matched routes' stylesheets, client navigation loads them once before rendering, CSS Module class names match on server and browser, and an app without CSS ships no stylesheet code in its client JavaScript. The package installed from npm compiles them the same way outside any workspace, and its type declarations type .css and CSS Module imports."
     }
   ],
-  "decisions": ["typescript/framework/web/doc/adr/0002-data-and-request-security-remain-server-authoritative.md"]
+  "decisions": ["typescript/framework/web/doc/adr/data-and-request-security-remain-server-authoritative.md"]
 }

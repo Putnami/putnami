@@ -47,7 +47,7 @@ func TestGenerateStrictClient_EmitsTypedBindingSchemasParametersAndErrors(t *tes
 		"metadata": {Type: "object", AdditionalProperties: &clientcontract.AdditionalProperties{Schema: &clientcontract.Schema{Type: "string", Nullable: &nullable}}},
 		"state":    {Ref: "#/components/schemas/State"},
 	}, "id", "tags", "metadata", "state")
-	// clientcontract ADR 0006: a declared error's schema describes the
+	// clientcontract ADR a-declared-error-schema-describes-details: a declared error's schema describes the
 	// envelope's `details` member, so it carries business detail and never the
 	// envelope's own code/error/message fields.
 	errorBody := strictSchemaObject(map[string]clientcontract.Schema{

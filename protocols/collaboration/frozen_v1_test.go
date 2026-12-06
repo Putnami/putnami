@@ -112,7 +112,7 @@ func TestFrozenV1_EveryDocumentKeepsItsDigest(t *testing.T) {
 	}
 	sort.Strings(pinned)
 	if !slices.Equal(files, pinned) {
-		t.Fatalf("fixtures/v1 holds %v, the pin lists %v: a version 1 document is never added, removed or renamed (ADR 0006)", files, pinned)
+		t.Fatalf("fixtures/v1 holds %v, the pin lists %v: a version 1 document is never added, removed or renamed (ADR version-1-is-stable)", files, pinned)
 	}
 	for _, name := range files {
 		data, err := os.ReadFile(filepath.Join("fixtures", "v1", name))
@@ -121,7 +121,7 @@ func TestFrozenV1_EveryDocumentKeepsItsDigest(t *testing.T) {
 		}
 		sum := sha256.Sum256(data)
 		if got := hex.EncodeToString(sum[:]); got != frozenV1Digests[name] {
-			t.Errorf("fixtures/v1/%s changed (sha256 %s): a version 1 document never changes; open a new contract version instead (ADR 0006)", name, got)
+			t.Errorf("fixtures/v1/%s changed (sha256 %s): a version 1 document never changes; open a new contract version instead (ADR version-1-is-stable)", name, got)
 		}
 	}
 }

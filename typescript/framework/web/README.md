@@ -346,7 +346,7 @@ Common issues and quick fixes:
 `@putnami/web` is a public, documented, maintained package classified `stable`.
 The [web-application-delivery specification](specs/web-application-delivery.json)
 and the accepted decision for
-[server-authoritative data/security](doc/adr/0002-data-and-request-security-remain-server-authoritative.md)
+[server-authoritative data/security](doc/adr/data-and-request-security-remain-server-authoritative.md)
 define the promise.
 
 The contract includes explicit SSR/SSG/ISR/island modes, request-isolated

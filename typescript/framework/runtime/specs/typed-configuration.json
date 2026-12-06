@@ -55,5 +55,5 @@
       "text": "readConfig() reloads every source of the active ConfigService, or the default sources without one, and validates the definition on each call, without reading or filling the caches useConfig() keeps, so a long-running process sees a changed value while every useConfig() result stays the same."
     }
   ],
-  "decisions": ["typescript/framework/runtime/doc/adr/0002-configuration-precedence-and-name-only-secrets.md"]
+  "decisions": ["typescript/framework/runtime/doc/adr/configuration-precedence-and-name-only-secrets.md"]
 }

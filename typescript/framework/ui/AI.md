@@ -195,5 +195,5 @@ See `doc/` folder:
 [`typescript/ui-system`](putnami.features.json) feature. The canonical contract
 is the [UI-system specification](specs/ui-system.json), with the accepted
 decision for
-[rich-content boundaries](doc/adr/0002-rich-content-crosses-one-allowlist-boundary.md).
+[rich-content boundaries](doc/adr/rich-content-crosses-one-allowlist-boundary.md).
 No default-framework or cross-language parity status is implied.

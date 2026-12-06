@@ -271,10 +271,10 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0013-sdd-as-a-standalone-extension.md",
-    "protocols/features/doc/adr/0007-one-file-per-decision.md",
-    "protocols/features/doc/adr/0006-the-spec-source-contract.md",
-    "protocols/architecture/doc/adr/0003-authored-documents-are-promised-findings-are-not.md",
-    "protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md"
+    "tooling/cli/doc/adr/sdd-as-a-standalone-extension.md",
+    "protocols/features/doc/adr/one-file-per-decision.md",
+    "protocols/features/doc/adr/the-spec-source-contract.md",
+    "protocols/architecture/doc/adr/authored-documents-are-promised-findings-are-not.md",
+    "protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md"
   ]
 }

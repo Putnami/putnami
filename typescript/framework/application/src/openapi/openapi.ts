@@ -727,7 +727,7 @@ function applyDeclaredResume(
 }
 
 /**
- * Publish the operation's declared continuation on its SSE transport (ADR 0013
+ * Publish the operation's declared continuation on its SSE transport (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly
  * of protocols/clientcontract).
  *
  * A reopened connection reads the stream again from a position, so only a safe
@@ -928,7 +928,7 @@ function clientErrors(route: DiscoveredRoute, contractProjection: ContractProjec
     errors.push({ status: 415, code: UNSUPPORTED_MEDIA_TYPE_CODE, retryable: false });
   }
   // `.mayThrowDetails()` names the schema of one code's `details` member; it is
-  // that error's schema and nothing else's (ADR 0006 of protocols/clientcontract).
+  // that error's schema and nothing else's (ADR a-declared-error-schema-describes-details of protocols/clientcontract).
   // A code declared twice — `.mayThrowDetails()` beside `.mayThrowWith()` — still
   // projects one error.
   const declaredDetails = new Set<ClientDeclaredError>();
@@ -958,7 +958,7 @@ function clientErrors(route: DiscoveredRoute, contractProjection: ContractProjec
       );
     }
     // The .throws() schema describes the details of every error at its status
-    // (ADR 0006 of protocols/clientcontract), so it applies to each matching
+    // (ADR a-declared-error-schema-describes-details of protocols/clientcontract), so it applies to each matching
     // code. The stream error projection reads it the same way: by status,
     // whatever the declared code.
     // The implicit pair carries the envelope and never details, so it never
@@ -1234,7 +1234,7 @@ export function validateCacheInvalidationFields(doc: OpenApiDocument): void {
 
 /**
  * Refuse a cursor continuation whose output field or query parameter is not a
- * plain string the operation declares (ADR 0013 of protocols/clientcontract):
+ * plain string the operation declares (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of protocols/clientcontract):
  * the runtime copies a position verbatim from one to the other and never
  * interprets it. It runs on the finished document, whose components hold
  * every schema a message can reference. The rule is the strict readers'

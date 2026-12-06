@@ -63,7 +63,7 @@ type StreamHandler struct {
 
 // SSEWire is one negotiated SSE wire. The transport owns only its mechanics:
 // the api plugin fills it from the first-party client contract
-// (go.putnami.dev/protocol/clientcontract ADR 0013), the way it fills
+// (go.putnami.dev/protocol/clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), the way it fills
 // Subprotocol for a WebSocket.
 //
 // A request whose Header field lines Negotiates accepts is acknowledged with
@@ -341,7 +341,7 @@ func (p *ServerPlugin) serveSSE(ctx *Context, stream StreamHandler) *Response {
 		sctx.setErr(err)
 		status, body := perrors.HTTPErrorResponse(err)
 		// The terminal frame is the first-party error envelope every unary
-		// endpoint already writes (`{code, error, message, details?}`, ADR 0003
+		// endpoint already writes (`{code, error, message, details?}`, ADR stable-error-codes-are-the-go-framework-vocabulary
 		// of the client contract) plus the status a stream has no response line
 		// to carry: `{status, code, error, message, details?}`, the same frame
 		// the TypeScript provider writes (stream-error.ts). `details` is the

@@ -15,13 +15,13 @@ import (
 )
 
 // attributionPolicy is the putnami.ci.json distribution section of a
-// repository that opted into member attribution (ADR 0005).
+// repository that opted into member attribution (ADR member-attribution-project-and-kind).
 func attributionPolicy() *ciproto.Distribution {
 	return &ciproto.Distribution{Namespace: "putnami", MemberAttribution: true}
 }
 
 // legacyPlannedMember is the plan member shape of an extension SDK built
-// before ADR 0005 added `project` and `kind`. It stays here, frozen, so the
+// before ADR member-attribution-project-and-kind added `project` and `kind`. It stays here, frozen, so the
 // test decodes the plan the way such an extension does: strictly, refusing any
 // field it does not know.
 type legacyPlannedMember struct {
@@ -38,7 +38,7 @@ type legacyPlannedMember struct {
 }
 
 // legacyReleaseSetMember is the released member shape of a provider or backend
-// built before ADR 0005, for the same strict reading of the released set.
+// built before ADR member-attribution-project-and-kind, for the same strict reading of the released set.
 type legacyReleaseSetMember struct {
 	Ecosystem            distribution.Ecosystem              `json:"ecosystem"`
 	Coordinate           string                              `json:"coordinate"`
@@ -95,7 +95,7 @@ func attributionWorkspace(t *testing.T) *workspace.Workspace {
 }
 
 // TestReleaseSetAttributionIsOffUntilTheRepositoryOptsIn pins the rollout
-// contract of ADR 0005: the plan a publishing extension receives and the set
+// contract of ADR member-attribution-project-and-kind: the plan a publishing extension receives and the set
 // the provider releases carry `project` and `kind` only when the repository
 // declared `distribution.memberAttribution`. A publisher that emitted them by
 // default broke every publication of a workspace whose pinned extension was
@@ -203,7 +203,7 @@ func TestReleaseSetAttributionInheritsTheHeadVerbatimWithoutTheOptIn(t *testing.
 }
 
 // TestReleaseSetAttributionStampsCarriedOverMembersFromThePlan pins the
-// ADR 0005 rule 3: attribution is the plan's statement
+// ADR member-attribution-project-and-kind rule 3: attribution is the plan's statement
 // about a member, not a property of the publication that produced it. A head
 // published before the repository opted in carries bare members; the first
 // opted-in plan over it attributes every member the workspace declares, the

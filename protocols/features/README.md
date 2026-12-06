@@ -147,7 +147,7 @@ blocks only in `enforce` goes through `SpecProjection.EnforceOnly`.
 The `kiro` reader ships: it reads one spec's `requirements.md`, with one native
 requirement per acceptance criterion.
 `conformance.RunSpecSource` pins a reader against a golden spec. See
-[ADR 0006](doc/adr/0006-the-spec-source-contract.md).
+[ADR the-spec-source-contract](doc/adr/the-spec-source-contract.md).
 
 The `openspec` format reads one capability, the `spec.md` at the reference or
 the file the reference names:
@@ -351,7 +351,7 @@ derives a maturity stage. Policy, gating, exit status, and the `specs verify`
 command are deliberately not part of this wire.
 
 The reasoning, including the alternatives that were rejected, is recorded in
-[`doc/adr/0002-executable-requirement-criteria.md`](doc/adr/0002-executable-requirement-criteria.md).
+[`doc/adr/executable-requirement-criteria.md`](doc/adr/executable-requirement-criteria.md).
 
 ## The spec gate
 
@@ -609,7 +609,8 @@ can never retarget or orphan a spec.
 - `decisions` links to durable decision records under the existing project-local
   `doc/adr/*.md` convention, by workspace-relative path. Copy
   [`doc/adr/TEMPLATE.md`](doc/adr/TEMPLATE.md) to
-  `<project>/doc/adr/NNNN-kebab-title.md` and link the result. There is no
+  `<project>/doc/adr/<kebab-title>.md`, named by what it decides and with no
+  number, and link the result. There is no
   second decision wire protocol, and decision content is never embedded.
 
 ```json
@@ -639,7 +640,7 @@ can never retarget or orphan a spec.
     }
   ],
   "decisions": [
-    "protocols/features/doc/adr/0001-minimal-spec-contract.md"
+    "protocols/features/doc/adr/minimal-spec-contract.md"
   ]
 }
 ```
@@ -656,7 +657,7 @@ record exists on disk is a filesystem fact for tooling, not part of the wire
 contract.
 
 The reasoning, including the alternatives that were rejected, is recorded in
-[`doc/adr/0001-minimal-spec-contract.md`](doc/adr/0001-minimal-spec-contract.md).
+[`doc/adr/minimal-spec-contract.md`](doc/adr/minimal-spec-contract.md).
 
 ### The decision registry
 
@@ -698,7 +699,7 @@ those rules. A new decision takes a slug id that says what it settles; the
   "statement": "serverless workloads scale to zero when idle",
   "settled": "2026-09-03",
   "settledBy": "fdumay",
-  "adr": "protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md",
+  "adr": "protocols/infra/doc/adr/deployers-own-runtime-cost-policy.md",
   "check": {
     "kind": "json-value",
     "files": ["**/infra/requirements.json"],
@@ -759,7 +760,7 @@ workspace's `AGENTS.md` guidance block and lists no decision. The registries
 hold the decisions in full.
 
 The move to one file per decision is recorded in
-[`doc/adr/0007-one-file-per-decision.md`](doc/adr/0007-one-file-per-decision.md).
+[`doc/adr/one-file-per-decision.md`](doc/adr/one-file-per-decision.md).
 
 ## Agent and review consumption
 

@@ -1,5 +1,5 @@
 /**
- * The negotiated SSE wire of client contract protocol v1 (ADR 0013 of
+ * The negotiated SSE wire of client contract protocol v1 (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of
  * protocols/clientcontract). A consumer asks for it only on an operation whose
  * SSE transport declares a continuation, and a provider grants it only on a
  * route that declares one. Everything else keeps the unnegotiated framing, byte

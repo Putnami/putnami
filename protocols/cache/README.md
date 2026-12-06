@@ -215,7 +215,7 @@ stream.
   `@putnami/cloud` is the reference implementation, not a privileged one. The
   reasoning, including the product-name check and the version floor that were
   removed, is recorded in
-  [`doc/adr/0001-provider-selection-by-reserved-command.md`](doc/adr/0001-provider-selection-by-reserved-command.md).
+  [`doc/adr/provider-selection-by-reserved-command.md`](doc/adr/provider-selection-by-reserved-command.md).
 
 - **Transport — hybrid.** Control messages are JSONL request/response over the
   subprocess stdio: one `ProviderRequest` per stdin line, one `ProviderResponse`
@@ -230,7 +230,7 @@ stream.
   replicate the store's layout, locking, or GC across the repo boundary. The
   alternatives considered — inline blobs on the pipe, provider writes into the
   CAS, a side channel — are recorded in
-  [`doc/adr/0002-blob-exchange-directory-boundary.md`](doc/adr/0002-blob-exchange-directory-boundary.md).
+  [`doc/adr/blob-exchange-directory-boundary.md`](doc/adr/blob-exchange-directory-boundary.md).
 - **Version and compatibility.** `ProviderProtocolVersion` is separate from the
   HTTP `ProtocolVersion`; a single `@putnami/cloud` build speaks both. Provider
   RPC v2 adds cache-entry provenance, and the strict parsers accept v2 only
@@ -419,10 +419,10 @@ canonical output.
 
 ## Durable decisions
 
-- [`doc/adr/0001-provider-selection-by-reserved-command.md`](doc/adr/0001-provider-selection-by-reserved-command.md)
+- [`doc/adr/provider-selection-by-reserved-command.md`](doc/adr/provider-selection-by-reserved-command.md)
   — why a reserved command name is the whole provider-selection rule, with no
   allowlist and no extension-version floor.
-- [`doc/adr/0002-blob-exchange-directory-boundary.md`](doc/adr/0002-blob-exchange-directory-boundary.md)
+- [`doc/adr/blob-exchange-directory-boundary.md`](doc/adr/blob-exchange-directory-boundary.md)
   — why blobs cross the provider boundary through an exchange directory that is
   deliberately not core's CAS.
 
@@ -444,8 +444,8 @@ the wire a provider without the result-only capability receives, from the CLI's
 `cli/job-planning-execution`, and the provider-configuration echo, from Cloud's
 `cloud/cache-provider-configuration`; each of those features keeps what its
 implementation adds. The design intent lives in
-[`doc/adr/0001-provider-selection-by-reserved-command.md`](doc/adr/0001-provider-selection-by-reserved-command.md)
-and [`doc/adr/0002-blob-exchange-directory-boundary.md`](doc/adr/0002-blob-exchange-directory-boundary.md).
+[`doc/adr/provider-selection-by-reserved-command.md`](doc/adr/provider-selection-by-reserved-command.md)
+and [`doc/adr/blob-exchange-directory-boundary.md`](doc/adr/blob-exchange-directory-boundary.md).
 
 ## Support
 

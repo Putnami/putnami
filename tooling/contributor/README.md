@@ -78,7 +78,7 @@ The former `plan`, `execute`, `fix`, `code-review`, `adr`,
 is documented in the [migration guide](doc/03-entry-point-migration.md).
 `build` handles named tasks and coordinated units only within its mandate;
 it does not select backlog work. It publishes its own proposal by default
-([ADR 0003](doc/adr/0003-build-publishes-its-proposal-by-default.md)), and
+([ADR build-publishes-its-proposal-by-default](doc/adr/build-publishes-its-proposal-by-default.md)), and
 `--local` keeps a run local. `--push-only` pushes the branch and opens no
 proposal: a cloud child of an epic runs it, and the epic session publishes
 its proposal.
@@ -132,7 +132,7 @@ The manifest declares host hooks for Claude Code and Codex.
 The core writes them into `.claude/settings.json` and `.codex/hooks.json`, and
 into the user's own `~/.claude/settings.json` and `~/.codex/hooks.json`, when
 the workspace opts into this extension's content and binds the `missions`
-contract ([CLI ADR 0098](../cli/doc/adr/0098-host-hooks-reach-every-session.md)).
+contract ([CLI ADR host-hooks-reach-every-session](../cli/doc/adr/host-hooks-reach-every-session.md)).
 Each hook runs `putnami host-hook agent hook`: the relay serves the event from
 the workspace of its `cwd`, in a repository where you ran Putnami,
 and the executable serves `agent hook`. When both

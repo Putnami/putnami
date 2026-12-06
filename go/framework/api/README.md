@@ -284,10 +284,10 @@ This package owns two user-facing features:
   lives with [`go.putnami.dev/client`](../client), the runtime a generated client
   is built on.
 
-Durable decisions: [one declaration, many consumers](doc/adr/0001-one-declaration-many-consumers.md),
-[a raw octet payload is declared and bounded](doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md),
+Durable decisions: [one declaration, many consumers](doc/adr/one-declaration-many-consumers.md),
+[a raw octet payload is declared and bounded](doc/adr/a-raw-octet-payload-is-declared-and-bounded.md),
 and [streamed octets carry their own media
-type](doc/adr/0011-streamed-octets-carry-their-own-media-type.md).
+type](doc/adr/streamed-octets-carry-their-own-media-type.md).
 
 Regression evidence covers the [endpoint builder and validation
 pipeline](endpoint_test.go), [transport dispatch, prefixes, and document-only

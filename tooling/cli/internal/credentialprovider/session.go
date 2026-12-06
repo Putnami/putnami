@@ -345,7 +345,7 @@ func (s *Session) call(ctx context.Context, op registry.CredentialOp, params any
 
 // offeredCapabilities is what Initialize offers: credential-v1, which every
 // provider must echo, and publication-v1 and uploader-v1, which the
-// provider's echo alone decides (registry ADR 0003). This CLI uploads every
+// provider's echo alone decides (registry ADR publication-ops-behind-a-negotiated-capability). This CLI uploads every
 // publication member through the session, so a session that serves
 // publication-v1 without uploader-v1 cannot publish (UploaderRequiredError).
 var offeredCapabilities = []string{registry.CapabilityCredentialV1, registry.CapabilityPublicationV1, registry.CapabilityUploaderV1}

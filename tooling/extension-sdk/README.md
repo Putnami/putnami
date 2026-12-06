@@ -32,7 +32,7 @@ for the SDK library.
 - The Putnami home and its toolchain directories (`putnamihome`), resolved as the CLI resolves them
 - uv releases (`uvtoolchain`): the archive each platform publishes and its digest in a release's `sha256.sum`, the oldest release Putnami runs, the release the Python extension pins by default, and the `[tool.uv] required-version` a root `pyproject.toml` declares, which the Python extension reads to answer the uv pin
 - Reproducible, link-free `.tar.gz` packaging without a `cp` or `tar` process (`treearchive`)
-- Publication outbox (`publicationoutbox`): a job writes its packed artifacts and `outbox.json` under `PUTNAMI_PUBLICATION_OUTBOX`; the engine refuses a size or digest the descriptor does not state, and uploads the bytes it hashed (`Outbox.ReadFile`); `Outbox.VerifyFile` streams the same check without holding the file in memory ([ADR 0004](doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md))
+- Publication outbox (`publicationoutbox`): a job writes its packed artifacts and `outbox.json` under `PUTNAMI_PUBLICATION_OUTBOX`; the engine refuses a size or digest the descriptor does not state, and uploads the bytes it hashed (`Outbox.ReadFile`); `Outbox.VerifyFile` streams the same check without holding the file in memory ([ADR a-publication-job-packs-and-the-engine-uploads](doc/adr/a-publication-job-packs-and-the-engine-uploads.md))
 - Registry uploaders that take the bearer as an argument and send it only to the registry they were given: the managed npm PUT (`npmpublish`), the gomod-write upload (`gomodpublish`), the put-write upload of archive, config, migration, doc and deployment members (`putpublish`), and `oci.PushLayout`; each reuses a version already published at the same digest, and every request that is safe to send again retries a transient registry failure, at most 4 attempts in all ([put-write retries](../../protocols/put/README.md#retries)): the Put blob upload, publish and manifest read; the gomod blob upload, the version PUT that accepts an existing version, and the verification downloads; and the npm probes and the npm PUT, which `Publish` sends again only after a probe finds no version
 - Publication upload (`publicationupload`): `Upload` uploads one outbox member its caller read and checked, to the registry its caller resolved, with the uploader of its ecosystem; it reads only the files the member's entries name, never `outbox.json`, and asks its caller for the bearer of that registry before each request, so an upload that outlasts one bearer sends the renewed one; with `AdoptPublished`, a put or archive version the registry already holds with another manifest is adopted (`Result.Adopted`) instead of refused. `oci.PushLayoutFrom` takes the same per-request bearer source
 - Spec-verification fragment merge (`specreport`): the shared adapter half of the executable-spec gate — bounded fragment reads, project attribution, strict-wire validation, and the reserved `putnami-feature-verification` report artifact
@@ -254,7 +254,7 @@ func testJob(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 observable promise, and an accepted decision explains the durable choice
 behind it:
 
-- [a provisioned secret lives in exactly one artifact](doc/adr/0002-a-secret-lives-in-one-artifact.md).
+- [a provisioned secret lives in exactly one artifact](doc/adr/a-secret-lives-in-one-artifact.md).
 
 The contract covers the emitter's log forwarding, build-time manifest validation
 with a non-aliasing builder, subprocess control, the host-identity variable

@@ -55,7 +55,7 @@ declared. `int` is 64 bits on every transport; a 32-bit field is declared with a
 A declaration proto3 cannot carry — a map keyed by something other than a
 string, a nested list, a map of lists — fails generation with the remedy named,
 and the document does not render. See
-`doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md`.
+`doc/adr/a-descriptor-states-the-wire-shape-the-schema-states.md`.
 
 ## Which routes become RPCs
 
@@ -99,7 +99,7 @@ This package does not own a feature of its own: it renders one half of the
 [specification](../api/specs/api-contracts.json) lives with
 [`go.putnami.dev/api`](../api). Its own durable decision is [the descriptor
 states the wire shape the JSON schema
-states](doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md).
+states](doc/adr/a-descriptor-states-the-wire-shape-the-schema-states.md).
 
 Regression evidence covers [RPC naming, message derivation, type mapping, and
 name disambiguation](proto_test.go), [discovery through the api

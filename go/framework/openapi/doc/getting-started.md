@@ -239,7 +239,7 @@ ErrorCodes: []errors.Code{errors.CodeNotFound, errors.CodeConflict},
 `ErrorDetails` (`api.Endpoint(...).MayThrowDetails(code, api.Type[T]())`) names
 the type of a declared code's `details` member. It becomes that error's
 `x-putnami-client` schema, which describes `details` and never the envelope
-(clientcontract ADR 0006), and the error response at that status documents `details` as `T`.
+(clientcontract ADR a-declared-error-schema-describes-details), and the error response at that status documents `details` as `T`.
 When several codes share the status, it documents `anyOf` their types, in the
 byte order of the codes and each type once. `anyOf` admits a body that more than
 one type describes, which `oneOf` would refuse, and the envelope's `code` tells

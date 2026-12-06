@@ -27,12 +27,12 @@ type RemoteError struct {
 	GRPCCode    *int
 	// Payload is the provider-declared, schema-validated `details` member of the
 	// first-party error envelope — never the envelope itself (clientcontract
-	// ADR 0006). It is nil when details are undeclared or must be omitted to
+	// ADR a-declared-error-schema-describes-details). It is nil when details are undeclared or must be omitted to
 	// redact a credential while preserving the declared schema. A malformed
 	// declared body is surfaced as client.response instead of a RemoteError.
 	Payload json.RawMessage
 	// Message is the first-party envelope's free-text `message` member
-	// (clientcontract ADR 0003), with every occurrence of this call's own
+	// (clientcontract ADR stable-error-codes-are-the-go-framework-vocabulary), with every occurrence of this call's own
 	// credential material — raw, standard base64 or raw URL base64 — replaced
 	// inline by "[REDACTED]", so the surrounding prose survives; a message
 	// that is one opaque base64 value whose bytes disclose a secret is replaced
@@ -148,7 +148,7 @@ func decodeRemoteError(identity callIdentity, response *Response, declared []cli
 		remote.GRPCCode = selected.GRPCCode
 		remote.retryable = selected.Retryable != nil && *selected.Retryable
 		if selected.Schema != nil {
-			// clientcontract ADR 0006: the declared schema describes the `details`
+			// clientcontract ADR a-declared-error-schema-describes-details: the declared schema describes the `details`
 			// member, so it is checked against `details` alone and never against
 			// the envelope carrying it. An absent or non-conforming details body
 			// where a schema is declared is a contract violation, not a
@@ -181,9 +181,9 @@ func selectDeclaredError(status int, code string, declared []clientcontract.Decl
 
 // firstPartyErrorEnvelope is the error body every first-party endpoint writes in
 // either language: `{code, error, message, details?}` (clientcontract
-// ADR 0003). The stable code and the declared detail body live in separate
+// ADR stable-error-codes-are-the-go-framework-vocabulary). The stable code and the declared detail body live in separate
 // members, so a declared schema is validated against Details alone
-// (clientcontract ADR 0006). `message` is read here
+// (clientcontract ADR a-declared-error-schema-describes-details). `message` is read here
 // and, when the binding opted in, scrubbed of this call's own credential
 // material before reaching RemoteError.Message; `error` is never carried onto
 // RemoteError because every first-party writer sets it to

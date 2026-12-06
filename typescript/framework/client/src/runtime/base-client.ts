@@ -904,7 +904,7 @@ export abstract class BaseClient {
     const forward = (): void => observer.onMessage((value) => relay.deliver(value));
     if (transport.protocol === 'sse' && transport.sse?.continuation) {
       // A declared continuation resumes after the last value the caller
-      // received (clientcontract ADR 0013), so the session hands values over
+      // received (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), so the session hands values over
       // only once the caller can receive them: a value retained for a caller
       // who has not subscribed yet was not received, and the position never
       // includes it.
@@ -949,7 +949,7 @@ export abstract class BaseClient {
                   output,
                   continuation,
                   // Automatic continuation needs a safe stream, the provider's
-                  // declaration and effective reconnect (ADR 0013).
+                  // declaration and effective reconnect (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
                   reconnect: operation.idempotency.kind === 'safe' && resolveClientResilience(request).stream.reconnect,
                 }
               : { output },

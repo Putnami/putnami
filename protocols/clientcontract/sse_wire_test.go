@@ -82,7 +82,7 @@ func readSSEFixture(t *testing.T, name string, target any) {
 
 // TestTheNegotiatedWireTerminalAndMixedVersionOutcomesArePinned replays the
 // shared SSE corpus against the exported wire vocabulary. Each provider and
-// runtime that implements ADR 0013 replays the same files against real
+// runtime that implements ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly replays the same files against real
 // connections; this reference reader keeps the files consistent with the
 // vocabulary they share.
 func TestTheNegotiatedWireTerminalAndMixedVersionOutcomesArePinned(t *testing.T) {
@@ -149,7 +149,7 @@ func TestTheNegotiatedWireTerminalAndMixedVersionOutcomesArePinned(t *testing.T)
 	}
 }
 
-// replaySSEScene reads one connection the way ADR 0013 specifies: the
+// replaySSEScene reads one connection the way ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly specifies: the
 // negotiated wire has a closed vocabulary and ends only at an explicit
 // terminal; the legacy framing ends at a clean end of body.
 func replaySSEScene(scene sseScene, continuation SSEContinuation, maxFrameBytes int) sseSceneExpectation {

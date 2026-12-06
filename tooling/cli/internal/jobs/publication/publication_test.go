@@ -247,7 +247,7 @@ func (h *publicationHarness) addMember(ecosystem, coordinate, version, path stri
 // reuseMember adds to the plan record, which the head of channel carries and
 // the run releases without building it, rebound to the run's revision and to
 // tree, the run's tree, as the CLI rebinds a reused member
-// (protocols/distribution ADR 0007). The project with id projectID owns it,
+// (protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). The project with id projectID owns it,
 // and the record's revision is the run's reuse source revision.
 func (h *publicationHarness) reuseMember(channel string, head *distribution.ChannelHead, record distribution.ReleaseSetMember, projectID, tree string) {
 	h.reuseChannel, h.reuseHead, h.reuseSourceRevision = channel, head, record.SourceRevision
@@ -1259,7 +1259,7 @@ func TestNotForwardHeadIsRefusedAtOpen(t *testing.T) {
 	}
 }
 
-// protocols/distribution ADR 0007 through the reference provider: a plan that
+// protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint through the reference provider: a plan that
 // builds web and reuses lib from pr-7 opens with web alone, uploads web alone,
 // and releases a set carrying pr-7's lib record rebound to this commit and to
 // the tree web was built from. The provider accepts that release, and canary

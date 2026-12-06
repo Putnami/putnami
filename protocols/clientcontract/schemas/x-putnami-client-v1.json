@@ -228,7 +228,7 @@
       }
     },
     "sseTransport": {
-      "description": "Continuation metadata of an SSE transport (ADR 0013). Present only when the provider declares a continuation; valid only on a safe server stream. The consumer half is the effective resilience.stream.reconnect.",
+      "description": "Continuation metadata of an SSE transport (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). Present only when the provider declares a continuation; valid only on a safe server stream. The consumer half is the effective resilience.stream.reconnect.",
       "type": "object",
       "additionalProperties": false,
       "required": ["continuation"],

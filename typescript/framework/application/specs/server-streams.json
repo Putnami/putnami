@@ -9,7 +9,7 @@
   ],
   "nonGoals": ["Serving the WebSocket transport of the same endpoint", "Resuming a stream the consumer lost"],
   "decisions": [
-    "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
+    "protocols/clientcontract/doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
   ],
   "requirements": [
     {

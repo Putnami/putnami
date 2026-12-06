@@ -406,7 +406,7 @@ func compareFileScenarios(projection SpecProjection, declared map[string][]strin
 // requirementIDFromName gives a requirement with no anchor the ID its name maps
 // to. A name that maps to none takes requirement-<ordinal>, its 1-based place
 // among the requirements, so the ID comes from its position: the requirement is
-// unanchored, report reads it and enforce asks for an anchor. (ADR 0006)
+// unanchored, report reads it and enforce asks for an anchor. (ADR the-spec-source-contract)
 func requirementIDFromName(name string, ordinal int) (id string, unanchored bool) {
 	if id, ok := NormalizeRequirementName(name); ok {
 		return id, false

@@ -296,7 +296,7 @@ func TestDeclaredErrorArrivesTypedWithItsStableCode(t *testing.T) {
 	if notFound.Remote.Code() != "not_found" {
 		t.Fatalf("RemoteError.Code() = %q, want not_found", notFound.Remote.Code())
 	}
-	// D0.9 (clientcontract ADR 0006): a declared error's schema describes details only; this error declares none,
+	// D0.9 (clientcontract ADR a-declared-error-schema-describes-details): a declared error's schema describes details only; this error declares none,
 	// so the envelope is read from Remote and no typed payload exists.
 	// Provider prose (`error`, `message`) is deliberately not carried onto RemoteError.
 	if notFound.Remote.Payload != nil {

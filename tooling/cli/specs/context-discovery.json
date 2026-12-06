@@ -106,9 +106,9 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0013-sdd-as-a-standalone-extension.md",
-    "protocols/features/doc/adr/0007-one-file-per-decision.md",
-    "tooling/cli/doc/adr/0092-repository-rules-live-in-agents-constraints.md",
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
+    "tooling/cli/doc/adr/sdd-as-a-standalone-extension.md",
+    "protocols/features/doc/adr/one-file-per-decision.md",
+    "tooling/cli/doc/adr/repository-rules-live-in-agents-constraints.md",
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

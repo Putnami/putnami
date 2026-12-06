@@ -12,7 +12,7 @@ the two jobs and supplies nothing else:
 ```
 
 The design decisions behind it are
-[ADR 0002 — a provisioned secret lives in exactly one artifact](../doc/adr/0002-a-secret-lives-in-one-artifact.md).
+[a provisioned secret lives in exactly one artifact](../doc/adr/a-secret-lives-in-one-artifact.md).
 
 ## Three providers
 

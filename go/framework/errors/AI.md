@@ -111,6 +111,6 @@ See `doc/getting-started.md` for full reference.
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the
 [structured errors specification](specs/structured-errors.json) and [client-safe
-disclosure ADR](doc/adr/0001-client-safe-error-disclosure.md). Before v1.0,
+disclosure ADR](doc/adr/client-safe-error-disclosure.md). Before v1.0,
 follow the workspace [migration-based compatibility policy](../../../RELEASE.md);
 do not infer strict compatibility between every `0.x` minor.

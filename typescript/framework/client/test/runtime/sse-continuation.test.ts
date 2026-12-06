@@ -28,7 +28,7 @@ const FEATURE = 'typescript/service-clients';
 const REQUIREMENT = 'declared-sse-continuation';
 const CORPUS_PATH = join(import.meta.dir, '../../../../../protocols/clientcontract/fixtures/sse/scenes.json');
 
-/** protocols/clientcontract/fixtures/sse/scenes.json: the reader outcomes both runtimes replay (ADR 0013). */
+/** protocols/clientcontract/fixtures/sse/scenes.json: the reader outcomes both runtimes replay (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). */
 interface SceneCorpus {
   readonly maxFrameBytes: number;
   readonly continuations: Record<string, ClientSseContinuation>;
@@ -244,7 +244,7 @@ function assertScene(scene: Scene, reconnect: boolean, run: Run): void {
       expect((run.failure as ClientError & { code: string }).code, label).toBe('client.response');
       break;
     case 'transport-error':
-      // Legacy framing only: the reader that predates ADR 0013 keeps its
+      // Legacy framing only: the reader that predates ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly keeps its
       // reading of a broken socket, the opaque remote failure.
       expect(run.failure, label).toBeInstanceOf(ClientError);
       expect(['client.response', 'client.remote'], label).toContain(

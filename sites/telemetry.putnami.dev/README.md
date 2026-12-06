@@ -56,7 +56,7 @@ their combinations; `cli.platforms` keeps up to 2,000. A further set adds to the
 one set `otel.metric.overflow=true`. The counters push through `go.putnami.dev/telemetry`
 to the collector the platform names in `OTEL_EXPORTER_OTLP_ENDPOINT`; without
 it, nothing leaves the process. The workload declares no database and serves no
-read API ([ADR 0002](doc/adr/0002-the-receiver-counts-in-platform-metrics.md)).
+read API ([ADR the-receiver-counts-in-platform-metrics](doc/adr/the-receiver-counts-in-platform-metrics.md)).
 
 The declared public surface, what edge enforcement would change, and the tests
 that pin each claim are in

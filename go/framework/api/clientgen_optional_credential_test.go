@@ -15,7 +15,7 @@ import (
 
 // optionalCredentialSpec is the contract of a public package read that answers
 // more to an authenticated caller: the `user` credential when the consumer
-// holds one, anonymous otherwise (ADR 0002 of go/framework/security).
+// holds one, anonymous otherwise (ADR an-optional-rule-serves-a-caller-that-presents-no-credential of go/framework/security).
 func optionalCredentialSpec() SpecIR {
 	resolveOperation := strictUnaryOperation("/packages/{name}/resolve", []clientcontract.DeclaredError{})
 	resolveOperation.Security = clientcontract.Security{Alternatives: []clientcontract.SecurityAlternative{

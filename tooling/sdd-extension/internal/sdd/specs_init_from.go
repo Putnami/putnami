@@ -67,7 +67,7 @@ type specDraft struct {
 // not the feature's reference, a source the discovery could not project, and a
 // projection that enforce would refuse: an unanchored positional requirement
 // would give the native spec an ID that depends on order (protocols/features
-// ADR 0006).
+// ADR the-spec-source-contract).
 func (repository *specRepository) draftFromExternalSpec(feature string, from featureproto.SpecReference) (specDraft, []diag.Diagnostic, error) {
 	reference, field, manifest, found := repository.specReferenceOf(feature)
 	if !found {

@@ -146,7 +146,7 @@ type ServiceBinding struct {
 	// only logs or forwards a failure must not widen its own exposure by
 	// default. Set it on the deployment that displays a provider error to the
 	// request's author; that consumer then owns what it logs. The envelope's
-	// `error` member is never carried. See ADR 0006 of the client contract.
+	// `error` member is never carried. See ADR a-declared-error-schema-describes-details of the client contract.
 	CarryRemoteMessage bool `json:"carryRemoteMessage,omitempty"`
 
 	// HTTPClient is a low-level transport override for tests and external

@@ -1,6 +1,6 @@
 # Design note: a shared core for stack extensions
 
-- **Status**: accepted ([ADR 0001](adr/0001-one-extension-per-stack-on-a-shared-core.md))
+- **Status**: accepted ([ADR one-extension-per-stack-on-a-shared-core](adr/one-extension-per-stack-on-a-shared-core.md))
 - **Date**: 2026-11-07
 
 ## Problem

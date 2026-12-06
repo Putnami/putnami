@@ -349,7 +349,7 @@ type RuntimeTreeEntry struct {
 // generated client file the module's clientgen.json places: Git holds no
 // generated client, and the runtime builds before any client-generate job runs,
 // so a runtime generates that file itself from the module's committed contract
-// and clientgen.json, which the tree keeps (clientgen ADR 0007). A file a
+// and clientgen.json, which the tree keeps (clientgen ADR a-generated-client-is-built-not-committed). A file a
 // client-generate job wrote there must neither move the digest nor reach the
 // build.
 func CollectRuntimeTree(root string) ([]RuntimeTreeEntry, error) {

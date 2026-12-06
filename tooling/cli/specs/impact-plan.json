@@ -40,6 +40,6 @@
     }
   ],
   "decisions": [
-    "protocols/ci/doc/adr/0005-a-change-plan-projects-an-impact-plan.md"
+    "protocols/ci/doc/adr/a-change-plan-projects-an-impact-plan.md"
   ]
 }

@@ -74,7 +74,7 @@ credential.
 
 The semantics every backend shares — selection, revisions, concurrency,
 idempotency, failures and retries — are in [doc/01-memory-store.md](doc/01-memory-store.md).
-The choices behind them are in [ADR 0001](doc/adr/0001-one-memory-provider-two-backends.md).
+The choices behind them are in [ADR one-memory-provider-two-backends](doc/adr/one-memory-provider-two-backends.md).
 
 ## Layout
 

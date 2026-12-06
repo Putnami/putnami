@@ -59,7 +59,7 @@ Additive only. A new event name, a new enum member, or a new optional field is a
 ## Non-goals
 
 - **No read API.** Querying and visualizing the collected data is not part of this contract.
-- **No OTLP mapping.** This is a browser→own-server beacon, not observability push; [`telemetry`](../telemetry/README.md) owns that wire, and the reasoning is in [`doc/adr/0001`](doc/adr/0001-putnami-owned-wire-with-closed-vocabulary.md).
+- **No OTLP mapping.** This is a browser→own-server beacon, not observability push; [`telemetry`](../telemetry/README.md) owns that wire, and the reasoning is in [`doc/adr/0001`](doc/adr/putnami-owned-wire-with-closed-vocabulary.md).
 - **No server-to-cloud transport.** Data stays in the application's own database. Nothing here describes shipping it anywhere.
 - **No runtime.** No ingest handler, no storage schema, no identity derivation. Those belong to `@putnami/analytics`.
 
@@ -89,4 +89,4 @@ checks that its sanitizer, its classifiers, its bot list and its byte measure
 give the corpus the verdicts the contract states. The collection itself, with
 its ingest route, storage and visitor identity, stays the feature of
 `@putnami/analytics`. The design intent is
-[ADR 0001](doc/adr/0001-putnami-owned-wire-with-closed-vocabulary.md).
+[ADR putnami-owned-wire-with-closed-vocabulary](doc/adr/putnami-owned-wire-with-closed-vocabulary.md).

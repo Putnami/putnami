@@ -203,6 +203,6 @@ deliver.
 
 Durable decisions recorded here:
 
-- [`doc/adr/0001-one-stream-one-negotiated-version.md`](doc/adr/0001-one-stream-one-negotiated-version.md)
+- [`doc/adr/one-stream-one-negotiated-version.md`](doc/adr/one-stream-one-negotiated-version.md)
   — a stream speaks one version, resolved once from `PUTNAMI_RUNTIME_EVENTS`
   before its first line, with a total resolution that defaults to v2.

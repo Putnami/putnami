@@ -272,7 +272,7 @@ closed-enum parity), and the corpus under [`fixtures/`](fixtures) —
 
 ## Durable decisions
 
-- [`doc/adr/0001-one-database-contract-with-a-secret-free-projection.md`](doc/adr/0001-one-database-contract-with-a-secret-free-projection.md)
+- [`doc/adr/one-database-contract-with-a-secret-free-projection.md`](doc/adr/one-database-contract-with-a-secret-free-projection.md)
   — why this module owns the shared contract, why a connection declares exactly
   one transport, and why a requirement structurally cannot carry secrets.
 
@@ -286,7 +286,7 @@ and whose test provider reads test bindings through this module, and
 `@putnami/database`, whose adapter parses the same bindings and whose test
 provider passes the same selection corpus. `database.NewPlugin` and `sql(...)`
 keep the features of what they deliver. The design intent lives in
-[`doc/adr/0001-one-database-contract-with-a-secret-free-projection.md`](doc/adr/0001-one-database-contract-with-a-secret-free-projection.md).
+[`doc/adr/one-database-contract-with-a-secret-free-projection.md`](doc/adr/one-database-contract-with-a-secret-free-projection.md).
 
 ## Support
 

@@ -23,7 +23,7 @@ Transport-agnostic endpoint definitions and orchestrator for the Putnami Go fram
   streaming endpoints, `Responses.ErrorCodes` from `.MayThrow()`, and
   `Responses.ErrorDetails` from `.MayThrowDetails()`
 - `.MayThrowDetails(code, api.Type[T]())` — declares a stable error code and the type
-  of its envelope's `details` member (clientcontract ADR 0006: the schema is `details`, never the
+  of its envelope's `details` member (clientcontract ADR a-declared-error-schema-describes-details: the schema is `details`, never the
   envelope). It adds no retry classification; chain `.MayThrowWith()` for one. The
   status is `errors.HTTPStatusForCode(code)`, the table the provider answers with, so
   register a custom code once with `errors.RegisterHTTPStatus(code, status)`. The
@@ -52,7 +52,7 @@ the body is read, and both refusals are published as declared errors. The
 handler reads the octets with `api.BinaryBody(ctx)` and answers with
 `api.BinaryResponse(status, mediaType, data)`. Base64 bytes inside a JSON
 document stay `format: byte` and change nothing; `format: binary` inside a JSON
-document is a generation failure (ADR 0007).
+document is a generation failure (ADR a-raw-octet-payload-is-declared-and-bounded).
 
 `Body(api.BinaryStream(maxBytes))` / `Returns(api.BinaryStream(maxBytes))` instead declare one
 unbuffered HTTP body with a sender-chosen concrete Content-Type. The contract
@@ -64,7 +64,7 @@ type survive unchanged; even JSON-labelled octets remain opaque. The provider
 enforces the declared bound on that route without changing the global JSON body
 limit. Generated Go inputs carry `ContentType` and `Body io.Reader`; outputs
 carry `Body io.ReadCloser`, which the caller must close. Uploads are not replayed
-and streamed operations cannot declare a response cache (ADR 0011).
+and streamed operations cannot declare a response cache (ADR streamed-octets-carry-their-own-media-type).
 
 `Returns(type)` declares the compatible HTTP 200 primary response.
 `ReturnsStatus(status, description, type)` declares a different 2xx primary
@@ -221,7 +221,7 @@ route itself cannot express. Four fields decide the wire:
   **server** stream declared **safe**: continuing is re-reading a position the
   caller already consumed, which is only harmless there.
 - `SSEContinuation` states how this operation's SSE transport continues after a
-  broken connection (clientcontract ADR 0013).
+  broken connection (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
   `api.SSECursorContinuation(outputField, queryParameter)` declares **cursor
   mode**: every output message carries the provider's opaque position after it
   in `outputField`, a required plain-string property, and a reopened connection
@@ -437,7 +437,7 @@ contract derives the same two alternatives. Publication fails, naming the route,
 for an anonymous alternative on a rule that requires authentication, for an
 anonymous alternative before a credentialed one, and for credential
 alternatives on a route with no rule. See
-`go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+`go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
 
 ## Lifecycle
 
@@ -467,8 +467,8 @@ runtime types only; the http package does not depend on api.
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [API
 contracts specification](specs/api-contracts.json), the [one-declaration
-ADR](doc/adr/0001-one-declaration-many-consumers.md), and the
-[raw-octet ADR](doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md). Before v1.0,
+ADR](doc/adr/one-declaration-many-consumers.md), and the
+[raw-octet ADR](doc/adr/a-raw-octet-payload-is-declared-and-bounded.md). Before v1.0,
 follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

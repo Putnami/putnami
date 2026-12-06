@@ -1,5 +1,5 @@
 // Toolchain-resolve protocol v1. The reasoning is recorded in
-// doc/adr/0003-extensions-answer-toolchain-pins.md.
+// doc/adr/extensions-answer-toolchain-pins.md.
 //
 // The core asks an extension for the toolchain pins of the lock identities the
 // extension's manifest lists in runtime.resolves, and the extension answers

@@ -58,4 +58,4 @@ vocabulary document and fixture corpus. Stable support still needs a consumer
 outside this repository, the Cloud workspace, and an explicit compatibility
 window.
 
-See [ADR 0001](./doc/adr/0001-one-owner-for-code-host-vocabulary.md).
+See [ADR one-owner-for-code-host-vocabulary](./doc/adr/one-owner-for-code-host-vocabulary.md).

@@ -197,7 +197,7 @@ The client supports gzip when its `Accept-Encoding` accepts it, as RFC 9110 read
 
 #### Secure defaults
 
-Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR 0006](doc/adr/0006-a-server-is-secure-by-default.md)):
+Every server installs two protections with no configuration, after the middleware the application adds, so logging and tracing see what they refuse ([ADR a-server-is-secure-by-default](doc/adr/a-server-is-secure-by-default.md)):
 
 - **Origin guard.** A request with any method but `GET`, `HEAD` and `OPTIONS` answers `403` with the code `forbidden` when it comes from another origin: `Sec-Fetch-Site: cross-site`, or, without that header, an `Origin` whose host is not the request `Host`. Same-origin and same-site requests pass, and so do requests with no `Origin` (server-to-server calls). So do the origins in `TrustedOrigins`, an origin that a `CORS` middleware added with `server.Use` allows by an explicit `AllowOrigins` entry for the request's method (never `*`), and, on its route, an origin an `api` endpoint names with `.Cors(...)`. A per-endpoint `.Use(http.CORS(...))` runs after the guard and grants no trust; an application middleware that answers without calling `next` answers before the guard.
 - **Security headers.** `X-Content-Type-Options: nosniff` on every answer and `Strict-Transport-Security` over TLS; `Content-Security-Policy: frame-ancestors 'none'` on a JSON answer; a document policy, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` and `X-XSS-Protection: 0` on any other. A header the response sets is kept. A handler that writes to `ctx.Writer` and returns `nil` gets `nosniff` and `Strict-Transport-Security` only.
@@ -348,7 +348,7 @@ documentation rather than strict compatibility between every pre-1.0 minor.
 
 The [HTTP services specification](specs/http-services.json) defines the contract,
 backed by a durable decision: [a server is secure by
-default](doc/adr/0006-a-server-is-secure-by-default.md).
+default](doc/adr/a-server-is-secure-by-default.md).
 
 `ServerConfig` resolves its own defaults, so a directly constructed config behaves
 exactly like one loaded through `go.putnami.dev/config`. In particular an unset

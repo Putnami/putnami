@@ -223,8 +223,8 @@ config.IsSensitiveField(DatabaseConfig, "password") // -> true
 ```
 
 Use these in custom loggers / serializers to redact secret values from
-output. The protocol's [ADR 0001: `sensitive` decides the
-store](../../../../protocols/config/doc/adr/0001-sensitive-decides-the-store.md)
+output. The protocol's [`sensitive` decides the
+store](../../../../protocols/config/doc/adr/sensitive-decides-the-store.md)
 states the routing and write-validation rules.
 
 ### Secrets in local development

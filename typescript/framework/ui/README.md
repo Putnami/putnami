@@ -86,7 +86,7 @@ first go through `sanitizeHtml()`.
 
 `@putnami/ui` is a public, documented, maintained package classified `stable`.
 The [UI-system specification](specs/ui-system.json)
-and [rich-content ADR](doc/adr/0002-rich-content-crosses-one-allowlist-boundary.md)
+and [rich-content ADR](doc/adr/rich-content-crosses-one-allowlist-boundary.md)
 define its SSR, responsive, interaction, and sanitization boundaries.
 
 Routing and server authorization remain owned by `@putnami/web` and

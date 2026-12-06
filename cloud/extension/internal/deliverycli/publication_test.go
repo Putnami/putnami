@@ -1401,7 +1401,7 @@ func TestPublicationReleaseCarriesInheritedMembersWhateverTheirAttribution(t *te
 }
 
 // TestPublicationReleaseCarriesAMemberReusedFromAResolvedHead pins the broker
-// half of protocols/distribution ADR 0007: a release may carry, unplanned, a
+// half of protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint: a release may carry, unplanned, a
 // member another channel's head published with the same fingerprint, rebound
 // to the plan's revision, with no source tree or the one tree every member
 // bound to that revision shares. It is carried only when this session resolved

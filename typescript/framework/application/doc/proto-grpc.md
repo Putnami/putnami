@@ -605,7 +605,7 @@ Facts to rely on, each held by that corpus:
 - The stable framework code, the REST status and the declared `details` member ride in a
   `putnami.client.v1.FrameworkError` **detail** (binary protobuf, unpadded base64), so a declared
   error narrows to its generated type without overloading `code`. See
-  [ADR 0004](adr/0004-connect-carries-the-first-party-error-as-a-typed-detail.md).
+  [ADR connect-carries-the-first-party-error-as-a-typed-detail](adr/connect-carries-the-first-party-error-as-a-typed-detail.md).
 - A validation failure also carries a real `google.rpc.BadRequest`; a detail always has a `value`.
 - Streaming uses `application/connect+{json,proto}` — *not* `application/connect+streaming+…`, and
   not the bare unary types. A response stream ends with **exactly one** `EndStreamResponse`; a

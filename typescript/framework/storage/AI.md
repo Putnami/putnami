@@ -254,7 +254,7 @@ See `doc/`:
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
 [object-storage specification](specs/object-storage.json) with its
-[one-bucket-contract ADR](doc/adr/0001-one-bucket-contract-across-backends.md).
+[one-bucket-contract ADR](doc/adr/one-bucket-contract-across-backends.md).
 
 Facts to rely on when generating code:
 

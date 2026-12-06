@@ -8,7 +8,7 @@ import { openapi } from '../../src/openapi/openapi.plugin';
 
 /**
  * `.mayThrowDetails(code, schema)` declares the schema of one error code's
- * `details` member (ADR 0006 of protocols/clientcontract). These tests read
+ * `details` member (ADR a-declared-error-schema-describes-details of protocols/clientcontract). These tests read
  * what the provider publishes and what it answers, mirroring
  * go/framework/openapi/error_details_test.go.
  */
@@ -101,7 +101,7 @@ describe('declared error details', () => {
       expect(errors.filter((error) => error.code === 'conflict')).toHaveLength(1);
       const byCode = publishedErrors(forward);
       expect(byCode['conflict']).toMatchObject({ status: 409, retryable: false });
-      // ADR 0006: the schema is the details body, never the envelope carrying it.
+      // ADR a-declared-error-schema-describes-details: the schema is the details body, never the envelope carrying it.
       expect(Object.keys(component(forward, byCode['conflict'].schema).properties ?? {}).sort()).toEqual([
         'gcp_response_body',
         'rejections',

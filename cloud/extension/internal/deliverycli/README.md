@@ -126,7 +126,7 @@ go uncompressed. The log reporter's offset and SHA-256 headers describe the
 chunk's own bytes. A 200 answer to a compressed chunk without the header is
 refused as `receiver_mismatch`, because that receiver may have stored the
 compressed bytes. See
-[ADR 0001](../../doc/adr/0001-a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md).
+[ADR a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip](../../doc/adr/a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md).
 
 ## Cache provider
 
@@ -314,7 +314,7 @@ owns coverage enforcement.
 
 On a hosted run the credential provider also serves the engine's
 publication-v1 ops: `resolve`, `open`, the publish credential, and `release`
-(see [registry ADR 0003](../../../../protocols/registry/doc/adr/0003-publication-ops-behind-a-negotiated-capability.md)).
+(see [registry ADR publication-ops-behind-a-negotiated-capability](../../../../protocols/registry/doc/adr/publication-ops-behind-a-negotiated-capability.md)).
 `publication_test.go`, `publication_advance_test.go` and
 `publication_staged_test.go` drive the provider
 over its JSONL protocol, the way the engine does, and check every answer with

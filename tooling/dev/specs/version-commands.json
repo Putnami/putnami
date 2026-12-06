@@ -85,6 +85,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
+    "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
   ]
 }

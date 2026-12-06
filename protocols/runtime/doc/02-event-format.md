@@ -10,7 +10,7 @@ The Putnami CLI reads lines of at most 16 MiB. It reads a longer line to its end
 > every emitter writes `v: 2`, also when nothing advertises a version, and the
 > CLI rejects a `v: 1` line. This package still parses and validates `v: 1`.
 > The negotiation rule and its alternatives are recorded in
-> [`adr/0001-one-stream-one-negotiated-version.md`](adr/0001-one-stream-one-negotiated-version.md).
+> [`adr/one-stream-one-negotiated-version.md`](adr/one-stream-one-negotiated-version.md).
 
 ## Envelope
 

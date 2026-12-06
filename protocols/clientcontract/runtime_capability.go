@@ -26,7 +26,7 @@ const (
 	// provider failure, and invalidation by key prefix.
 	RuntimeCapabilityResponseCache RuntimeCapability = "response-cache"
 	// RuntimeCapabilitySSEContinuation is the negotiated SSE wire and its
-	// continuation (ADR 0013): the wire marker and explicit terminal, the
+	// continuation (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly): the wire marker and explicit terminal, the
 	// position of the last delivered message, and one session across the
 	// reopened connections.
 	RuntimeCapabilitySSEContinuation RuntimeCapability = "sse-continuation"
@@ -46,7 +46,7 @@ var ImplementedRuntimeCapabilities = commonRuntimeCapabilities()
 // runtimeCapabilitiesByLanguage is what each client runtime implements, in
 // ascending order. Each runtime pins its own list to its row in its tests.
 //
-// Both runtimes implement SSE continuation (ADR 0013); the rows stay separate
+// Both runtimes implement SSE continuation (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly); the rows stay separate
 // so the next capability can land in one runtime before the other.
 var runtimeCapabilitiesByLanguage = map[GeneratedLanguage][]RuntimeCapability{
 	GeneratedLanguageGo:         {RuntimeCapabilityResponseCache, RuntimeCapabilitySSEContinuation},

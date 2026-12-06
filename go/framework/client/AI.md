@@ -53,7 +53,7 @@ A response, stream message or declared error `details` carrying a property the
 schema does not declare is accepted and the property is dropped from the typed
 value; declared properties are fully validated. Adding an optional response
 property is therefore safe for deployed clients. Request bodies and client
-messages stay strict (protocols/clientcontract ADR 0014).
+messages stay strict (protocols/clientcontract ADR a-client-drops-a-response-property-it-does-not-declare).
 
 ## Registry lifetime
 
@@ -160,7 +160,7 @@ a CLI, for one — and that consumer then owns what it logs. The carried text is
 redacted of this call's own credential material, on a declared and an undeclared
 code alike, and on an HTTP answer and a WebSocket error frame alike. The
 envelope's `error` member is never carried: it is always the status text. See
-ADR 0006 of the client contract.
+ADR a-declared-error-schema-describes-details of the client contract.
 
 ## Retries and Retry-After
 
@@ -296,7 +296,7 @@ not a grant, and is redeemed on any instance.
 
 ### Declared SSE continuation
 
-An SSE transport that declares `sse.continuation` (clientcontract ADR 0013)
+An SSE transport that declares `sse.continuation` (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly)
 speaks the negotiated wire on every connection: the request carries
 `X-Putnami-Stream-Wire: putnami.sse.v1`, and a response without that
 acknowledgment is a contract error before any message, with no fallback. The
@@ -345,7 +345,7 @@ blob, err := c.GetBlob(ctx, GetBlobInput{Path: GetBlobPath{Id: "1"}})
 - **Only `rest-json` carries octets.** A contract that dispatches them on
   Connect is refused, at generation and at dispatch.
 
-See [api ADR 0007](../api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
+See [api ADR a-raw-octet-payload-is-declared-and-bounded](../api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md).
 
 For an explicitly streamed binary declaration, the generated upload accepts an
 `io.Reader` and caller-supplied concrete Content-Type without reading it first.

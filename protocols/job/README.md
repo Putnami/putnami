@@ -59,7 +59,7 @@ documents recorded by earlier builds and for non-Putnami producers.
 The compatibility rules — optional within v2, forbidden at v1, lenient
 consumers and strict producers, frozen v1 corpus — are recorded with their
 rejected alternatives in
-[`doc/adr/0001-v2-optional-members.md`](doc/adr/0001-v2-optional-members.md).
+[`doc/adr/v2-optional-members.md`](doc/adr/v2-optional-members.md).
 
 - **`identity`** (required at v2) is the typed task identity, reused
   **as the same type** from `protocols/cli` (`TaskIdentity`): the value a
@@ -567,7 +567,7 @@ own features.
 
 Durable decisions recorded here:
 
-- [`doc/adr/0001-v2-optional-members.md`](doc/adr/0001-v2-optional-members.md)
+- [`doc/adr/v2-optional-members.md`](doc/adr/v2-optional-members.md)
   — v2 members may be optional but never unconstrained; a v1 document may not
   carry one; consumers parse leniently while producers and conformance parse
   strictly; the v1 corpus is frozen.

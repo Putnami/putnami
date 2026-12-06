@@ -13,7 +13,7 @@
 // it accepts, the JSON Schema of its entry in the workspace `registries`
 // section, and the job that publishes a member.
 //
-// Two rules make a profile trustworthy (ADR 0001):
+// Two rules make a profile trustworthy (ADR ecosystem-profiles-declared-by-extensions):
 //
 //   - ONE OWNER PER PROFILE. An extension that publishes to an ecosystem it
 //     does not define lists the id under `uses` and never redeclares it. Two

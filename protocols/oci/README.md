@@ -26,7 +26,7 @@ with a repository name (distribution names may not start with `_`), the same
 reservation trick as `/v2/_catalog`.
 
 Why an extension exists at all, and why it must always degrade, is recorded in
-[`doc/adr/0001-optional-registry-fast-paths.md`](doc/adr/0001-optional-registry-fast-paths.md).
+[`doc/adr/optional-registry-fast-paths.md`](doc/adr/optional-registry-fast-paths.md).
 
 ## Registry host rules
 
@@ -129,4 +129,4 @@ rules with go-containerregistry. The CLI (`tooling/cli`) proves that it reads
 the declared OCI registry by these rules and sends an image only to that host.
 The Cloud credential provider (`cloud/extension`) proves that an image goes to
 its repository's host. The design intent lives in
-[`doc/adr/0001-optional-registry-fast-paths.md`](doc/adr/0001-optional-registry-fast-paths.md).
+[`doc/adr/optional-registry-fast-paths.md`](doc/adr/optional-registry-fast-paths.md).

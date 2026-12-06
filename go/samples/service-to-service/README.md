@@ -276,7 +276,7 @@ reopens the same operation after the last change **its caller received** — not
 after the ones it had only decoded and queued — with a credential resolved at
 that moment, on whichever instance answers. No consumer writes a reconnect loop
 and no consumer reads the cursor. The route also speaks the negotiated SSE wire
-(`X-Putnami-Stream-Wire: putnami.sse.v1`, clientcontract ADR 0013), so a
+(`X-Putnami-Stream-Wire: putnami.sse.v1`, clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), so a
 consumer reads an explicit `complete` and never mistakes a cut connection for
 the end of the feed.
 

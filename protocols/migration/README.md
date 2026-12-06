@@ -111,7 +111,7 @@ execution resolves environment bindings server-side.
 ### Determinism and the digest
 
 The rule below — and the alternatives that lost — is recorded in
-[`doc/adr/0001-bundle-digest-excludes-provenance.md`](doc/adr/0001-bundle-digest-excludes-provenance.md).
+[`doc/adr/bundle-digest-excludes-provenance.md`](doc/adr/bundle-digest-excludes-provenance.md).
 
 `ComputeBundleDigest` content-addresses a bundle: it normalizes the bundle,
 sorts operations canonically (kind → target → namespace → orderKey → name), and
@@ -269,7 +269,7 @@ contract asserted from Go (`bundle_equivalence_test.go`) and from TypeScript
 
 ## Durable decisions
 
-- [`doc/adr/0001-bundle-digest-excludes-provenance.md`](doc/adr/0001-bundle-digest-excludes-provenance.md)
+- [`doc/adr/bundle-digest-excludes-provenance.md`](doc/adr/bundle-digest-excludes-provenance.md)
   — why the bundle digest hashes only the migration-meaningful subset, so two
   builds of the same migrations address identically.
 

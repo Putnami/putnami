@@ -118,6 +118,6 @@
     }
   ],
   "decisions": [
-    "protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md"
+    "protocols/infra/doc/adr/deployers-own-runtime-cost-policy.md"
   ]
 }

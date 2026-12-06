@@ -58,7 +58,7 @@
 // extensions and launches it. That reserved name is the WHOLE selection rule:
 // there is no product-name allowlist and no extension-version floor, because a
 // provider published as a SHA-stamped prerelease has no semver order and a floor
-// rejects newer builds as older (see doc/adr/0001-provider-selection-by-reserved-command.md).
+// rejects newer builds as older (see doc/adr/provider-selection-by-reserved-command.md).
 //
 // Compatibility is established twice, neither time by a version string core
 // invents: the extension contract version is checked at discovery, and
