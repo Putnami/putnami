@@ -9,7 +9,6 @@ import {
   resolveRoles,
   resolveScopes,
   CSP_NONCE_CONTEXT_KEY,
-  CSRF_TOKEN_CONTEXT_KEY,
   type RouteHandler,
   SHARED_CACHE_CONTEXT_KEY,
   startTelemetrySpan,
@@ -30,6 +29,7 @@ import { CsrfTokenContext } from '../shared/csrf-context';
 import { I18nProvider, type I18nState } from '../shared/i18n/messages';
 import { localeRoutes } from '../shared/i18n/route-aliases';
 import { generateCspNonce } from './csp';
+import { requestCsrfToken } from './csrf-token';
 import {
   applyLocaleHead,
   createI18nState,
@@ -151,24 +151,8 @@ export const pageRenderer = (
     const documentMeta = ensureDocumentMeta(reqContext);
     if (i18nState) seedDocumentLocale(documentMeta, i18nState);
 
-    // The CSRF token for SSR components (<CsrfInput />). Prefer the token the
-    // CSRF middleware published on the request context: on a first visit the
-    // request carries no `_csrf` cookie yet, but the middleware has already
-    // generated the token this response's Set-Cookie will establish — so the
-    // rendered form works without JavaScript even on the first response. Fall
-    // back to parsing the request cookie for setups without the middleware.
-    const slotToken = contextSlots(reqContext)[CSRF_TOKEN_CONTEXT_KEY];
-    let csrfToken: string | undefined = typeof slotToken === 'string' ? slotToken : undefined;
-    if (!csrfToken) {
-      const cookieHeader = req.headers.get('Cookie');
-      if (cookieHeader) {
-        const match = cookieHeader.split('; ').find((c) => c.startsWith('_csrf='));
-        if (match) {
-          const eqIndex = match.indexOf('=');
-          csrfToken = eqIndex >= 0 ? match.slice(eqIndex + 1) : undefined;
-        }
-      }
-    }
+    // The CSRF token for SSR components (<CsrfInput />).
+    const csrfToken = requestCsrfToken(reqContext);
 
     // Wrap the router with context providers to ensure all components
     // (including lazy-loaded ones) can access shared state during SSR

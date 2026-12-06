@@ -183,7 +183,7 @@
     },
     {
       "id": "cache-isolation",
-      "text": "Default page-cache keys include a stable user fingerprint and query string, loader-cache keys include query parameters, redirects are not cached, and successful actions evict every declared static or computed pattern."
+      "text": "Default page-cache keys include a stable user fingerprint and query string, loader-cache keys include query parameters, redirects are not cached, and successful actions evict every declared static or computed pattern. A page the page cache serves carries the CSRF token of its own visitor, which the cache never stores; a static page carries none."
     },
     {
       "id": "render-manifest",

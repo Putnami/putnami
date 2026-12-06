@@ -31,9 +31,11 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
+              "a-cached-page-carries-the-csrf-token-of-its-visitor",
               "a-loader-cache-key-serializes-its-params-in-a-stable-order",
               "a-loader-is-not-cached-without-a-ttl",
               "a-redirect-is-never-cached",
+              "a-static-page-carries-no-csrf-token",
               "a-successful-action-evicts-both-static-and-computed-keys",
               "the-default-loader-cache-key-includes-the-query-string",
               "the-default-page-cache-key-includes-a-user-fingerprint",

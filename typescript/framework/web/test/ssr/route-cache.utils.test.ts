@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { cache, clearCache, CSP_NONCE_CONTEXT_KEY, HttpResponse } from '@putnami/application';
+import { cache, clearCache, CSP_NONCE_CONTEXT_KEY, CSRF_TOKEN_CONTEXT_KEY, HttpResponse } from '@putnami/application';
 import {
   buildJsonResponseWithCache,
   evictPatterns,
@@ -421,6 +421,83 @@ describe('route-cache.utils', () => {
 
         expect(html).toBe('<h1>plain</h1>');
         expect(nonceOf(ctx)).toBeUndefined();
+      });
+    });
+
+    describe('CSRF token', () => {
+      const tokenOf = (ctx: unknown) => (ctx as Record<string, unknown>)[CSRF_TOKEN_CONTEXT_KEY];
+      const withToken = (token: string) => createMockContext({ [CSRF_TOKEN_CONTEXT_KEY]: token });
+      const fieldsOf = (html: string) => [...html.matchAll(/name="_csrf" value="([^"]*)"/g)].map((m) => m[1]);
+
+      // A renderer that writes the request's CSRF token twice, as `<CsrfInput />` does, and records each HTML.
+      function tokenRenderer(rendered: string[] = []) {
+        return mock(async (ctx: unknown) => {
+          const token = tokenOf(ctx);
+          const field = typeof token === 'string' ? `<input type="hidden" name="_csrf" value="${token}"/>` : '';
+          const html = `<form>${field}${field}</form>`;
+          rendered.push(html);
+          return new HttpResponse(html);
+        });
+      }
+
+      it('gives each request its own token, the request that rendered the page included', async () => {
+        const renderer = tokenRenderer();
+        const wrapped = wrapPageWithCache(renderer, '/form', { ttl: 60_000 });
+
+        for (const token of ['token-a', 'token-b', 'token-c']) {
+          const html = await ((await wrapped(withToken(token))) as HttpResponse).get().text();
+          expect(fieldsOf(html)).toEqual([token, token]);
+        }
+        expect(renderer).toHaveBeenCalledTimes(1);
+      });
+
+      it('never stores the token of the request that rendered the page', async () => {
+        const rendered: string[] = [];
+        const wrapped = wrapPageWithCache(tokenRenderer(rendered), '/form', { ttl: 60_000 });
+        const ctx = withToken('token-a');
+
+        await wrapped(ctx);
+        const stored = await cache('page')
+          .for('/form:::anon')
+          .fetch(async () => ({ html: '' }));
+
+        expect(rendered.join('')).not.toContain('token-a');
+        expect(JSON.stringify(stored)).not.toContain('token-a');
+        expect(tokenOf(ctx)).toBe('token-a');
+      });
+
+      it('gives a request that waited on another render its own token', async () => {
+        const wrapped = wrapPageWithCache(tokenRenderer(), '/form', { ttl: 60_000 });
+
+        const [a, b] = await Promise.all([wrapped(withToken('token-a')), wrapped(withToken('token-b'))]);
+
+        expect(fieldsOf(await (a as HttpResponse).get().text())).toEqual(['token-a', 'token-a']);
+        expect(fieldsOf(await (b as HttpResponse).get().text())).toEqual(['token-b', 'token-b']);
+      });
+
+      it("escapes the token of the request's cookie", async () => {
+        const wrapped = wrapPageWithCache(tokenRenderer(), '/form', { ttl: 60_000 });
+        await wrapped(withToken('token-a'));
+        const ctx = createMockContext({ headers: new Headers({ Cookie: '_csrf="><script>x()</script>' }) });
+
+        const html = await ((await wrapped(ctx)) as HttpResponse).get().text();
+
+        expect(html).not.toContain('<script>');
+        expect(fieldsOf(html)).toEqual([
+          '&quot;&gt;&lt;script&gt;x()&lt;/script&gt;',
+          '&quot;&gt;&lt;script&gt;x()&lt;/script&gt;',
+        ]);
+      });
+
+      it('serves a page rendered without a token unchanged', async () => {
+        const rendered: string[] = [];
+        const wrapped = wrapPageWithCache(tokenRenderer(rendered), '/form', { ttl: 60_000 });
+
+        await wrapped(createMockContext());
+        const html = await ((await wrapped(withToken('token-b'))) as HttpResponse).get().text();
+
+        expect(html).toBe('<form></form>');
+        expect(rendered).toEqual(['<form></form>']);
       });
     });
   });

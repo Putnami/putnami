@@ -3,14 +3,17 @@ import {
   cache,
   computeETag,
   CSP_NONCE_CONTEXT_KEY,
+  CSRF_TOKEN_CONTEXT_KEY,
   evictCache,
   type HttpRequestContext,
   HttpResponse,
   type RouteHandler,
 } from '@putnami/application';
+import { escapeHtml } from '@putnami/utils';
 import { contextSlots, setContextSlot } from '../shared/context-slots';
 import type { EvictPattern } from './action';
 import { generateCspNonce } from './csp';
+import { requestCsrfToken } from './csrf-token';
 import type { LoaderCacheOptions } from './loader';
 import type { PageCacheOptions } from './page';
 
@@ -151,12 +154,46 @@ interface CachedPageData {
   status: number;
   /** The CSP nonce the render stamped on the HTML's scripts, if it had one. */
   nonce?: string;
+  /** The marker the HTML carries where the page renders the visitor's CSRF token, if it renders one. */
+  csrfMarker?: string;
 }
 
 /** The CSP nonce the renderer published on the request context, if any. */
 function publishedNonce(ctx: HttpRequestContext): string | undefined {
   const nonce = contextSlots(ctx)[CSP_NONCE_CONTEXT_KEY];
   return typeof nonce === 'string' && nonce.length > 0 ? nonce : undefined;
+}
+
+/**
+ * Renders a page for the page cache.
+ *
+ * A CSRF token belongs to one visitor, so the cache never stores one. The
+ * render writes a random marker where the page renders the request's token,
+ * and each response puts its own visitor's token in its place. The marker is
+ * generated for this render: it occurs in the HTML only where the render
+ * wrote it, whatever the page reflects from its request.
+ */
+async function renderForCache(renderer: RouteHandler, ctx: HttpRequestContext): Promise<CachedPageData> {
+  const published = contextSlots(ctx)[CSRF_TOKEN_CONTEXT_KEY];
+  const marker = requestCsrfToken(ctx) ? `putnami-csrf-${crypto.randomUUID()}` : undefined;
+  if (marker) setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, marker);
+  try {
+    const responseHelper = (await renderer(ctx)) as HttpResponse;
+
+    // Redirect responses must not be cached — they carry a Location header
+    // that would be lost when we reconstruct the response from cached HTML.
+    if (responseHelper.redirected) {
+      throw responseHelper;
+    }
+
+    const status = responseHelper.status || 200;
+    // Convert to Response and read the stream body into a string for caching
+    const html = await responseHelper.get().text();
+    const csrfMarker = marker && html.includes(marker) ? marker : undefined;
+    return { html, status, nonce: publishedNonce(ctx), ...(csrfMarker ? { csrfMarker } : {}) };
+  } finally {
+    if (marker) setContextSlot(ctx, CSRF_TOKEN_CONTEXT_KEY, published);
+  }
 }
 
 /**
@@ -168,13 +205,23 @@ function publishedNonce(ctx: HttpRequestContext): string | undefined {
  * recorded one, published on its context so the security headers allow
  * exactly the nonce its HTML carries. The nonce is 16 random bytes in
  * base64: it occurs in the HTML only where the render wrote it.
+ *
+ * Every request, the one that rendered the page included, gets its own CSRF
+ * token in place of the marker, escaped as the render escapes it: a token can
+ * come from the request's cookie, which its client chooses.
  */
 function htmlForRequest(ctx: HttpRequestContext, cached: CachedPageData): string {
+  let html = cached.html;
   const recorded = cached.nonce;
-  if (!recorded || publishedNonce(ctx) === recorded) return cached.html;
-  const nonce = generateCspNonce();
-  setContextSlot(ctx, CSP_NONCE_CONTEXT_KEY, nonce);
-  return cached.html.replaceAll(recorded, nonce);
+  if (recorded && publishedNonce(ctx) !== recorded) {
+    const nonce = generateCspNonce();
+    setContextSlot(ctx, CSP_NONCE_CONTEXT_KEY, nonce);
+    html = html.replaceAll(recorded, nonce);
+  }
+  if (cached.csrfMarker) {
+    html = html.replaceAll(cached.csrfMarker, escapeHtml(requestCsrfToken(ctx) ?? ''));
+  }
+  return html;
 }
 
 /**
@@ -266,23 +313,9 @@ export function wrapPageWithCache(
       const cachedData = await cache('page')
         .ttl(ttl)
         .for(cacheKey)
-        .fetch<CachedPageData>(async () => {
-          const responseHelper = (await renderer(ctx)) as HttpResponse;
+        .fetch<CachedPageData>(() => renderForCache(renderer, ctx));
 
-          // Redirect responses must not be cached — they carry a Location header
-          // that would be lost when we reconstruct the response from cached HTML.
-          if (responseHelper.redirected) {
-            throw responseHelper;
-          }
-
-          const status = responseHelper.status || 200;
-          // Convert to Response and read the stream body into a string for caching
-          const response = responseHelper.get();
-          const html = await response.text();
-          return { html, status, nonce: publishedNonce(ctx) };
-        });
-
-      // Return a new response with the cached HTML, under this request's nonce
+      // Return a new response with the cached HTML, under this request's nonce and CSRF token
       return new HttpResponse(htmlForRequest(ctx, cachedData), {
         status: cachedData.status,
         headers: { 'content-type': 'text/html;charset=utf-8' },

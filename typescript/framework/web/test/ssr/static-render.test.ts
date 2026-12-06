@@ -5,6 +5,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
 import { type RouteObject, useRouteError } from 'react-router';
 import { Style } from '../../src/client/document/style';
+import { CsrfInput } from '../../src/client/form/csrf-input';
 import { NotFoundErrorBoundary } from '../../src/ssr/error-boundaries';
 import { loaderHandler } from '../../src/ssr/handlers';
 import { loaderErrorData } from '../../src/ssr/loader-exceptions';
@@ -35,6 +36,26 @@ describe('renderStaticDocument', () => {
       expect(result.html).not.toContain('hydrate.main');
       expect(result.html).not.toContain('__staticRouterHydrationData');
       expect(result.html).not.toContain('<script type="module"');
+    },
+  );
+
+  specTest(
+    'renders no CSRF token: one prerendered document serves every visitor',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'cache-isolation',
+      check: 'a-static-page-carries-no-csrf-token',
+    },
+    async () => {
+      function FormPage() {
+        return React.createElement('form', { method: 'post' }, React.createElement(CsrfInput));
+      }
+      const routes: RouteObject[] = [{ path: '/', element: React.createElement(FormPage) }];
+
+      const result = await renderStaticDocument({ routes, route: '/', pathname: '/' });
+
+      expect(result.html).toContain('<form method="post">');
+      expect(result.html).not.toContain('_csrf');
     },
   );
 
