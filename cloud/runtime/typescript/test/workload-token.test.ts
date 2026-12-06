@@ -458,6 +458,11 @@ describe('workload token', () => {
       holder.tokens.stop();
       await holder.fire();
       expect(holder.delays.length).toBe(scheduled);
+      // The failure after stop is still logged, but it names no retry: nothing asks again.
+      const failures = logs.entries.filter((entry) => entry.message.includes('workload token'));
+      expect(failures).toHaveLength(2);
+      expect(JSON.stringify(failures[0])).toContain('retryMs');
+      expect(JSON.stringify(failures[1])).not.toContain('retryMs');
     },
   );
 

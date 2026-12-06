@@ -76,7 +76,8 @@ const COMPACT_JWS = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
  * the first telemetry push when no remote source loads. It is refreshed at two
  * thirds of its life. A failure, a Config that issues no token included, logs
  * its cause, keeps a held token until it expires, and tries again with
- * backoff; without a token, calls carry the Google ID token alone.
+ * backoff, unless Config has no token route or the holder is stopped; without
+ * a token, calls carry the Google ID token alone.
  */
 export class WorkloadTokens {
   private token: string | undefined;
@@ -247,6 +248,7 @@ export class WorkloadTokens {
     // after a 404. The first failure of any other streak warns; the next
     // ones of a streak are debug records.
     const quiet = this.generation === 0 && (answer.status === 404 || answer.status === 503);
+    const noRoute = quiet && answer.status === 404;
     const retryMs = quiet ? RETRY_MAX_MS : Math.min(RETRY_MAX_MS, RETRY_INITIAL_MS * 2 ** (this.failures - 1));
     const level = this.failures > 1 ? 'debug' : quiet ? 'info' : 'warn';
     log(
@@ -254,9 +256,10 @@ export class WorkloadTokens {
       this.token
         ? 'workload token refresh failed; the held token stays until it expires and calls then carry the Google ID token alone'
         : 'no workload token from Config; calls carry the Google ID token alone',
-      { cause: answer.failure, attempt: this.failures, retryMs: quiet && answer.status === 404 ? undefined : retryMs },
+      // A record names a retry only when one is scheduled: never after a quiet 404, nor once stopped.
+      { cause: answer.failure, attempt: this.failures, retryMs: noRoute || this.stopped ? undefined : retryMs },
     );
-    if (quiet && answer.status === 404) return;
+    if (noRoute) return;
     this.arm(retryMs);
   }
 

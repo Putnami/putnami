@@ -725,6 +725,8 @@ func TestAZeroHolderIsUsableAndStops(t *testing.T) {
 	zero.Stop()
 	zero.refreshNow(context.Background())
 
+	var logs bytes.Buffer
+	captureRuntimeLogs(t, &logs)
 	holder, clock := newFakeHolder(tokenTestStart)
 	holder.accept(testWorkloadToken, tokenTestStart.Add(15*time.Minute), func(context.Context) (string, time.Time, error) {
 		return "", time.Time{}, errors.New("unavailable")
@@ -734,6 +736,14 @@ func TestAZeroHolderIsUsableAndStops(t *testing.T) {
 	holder.refreshNow(context.Background())
 	if len(clock.delays) != scheduled {
 		t.Fatal("a stopped holder scheduled another refresh")
+	}
+	// The failure is still logged, but it names no retry: nothing asks again.
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logs.Bytes()), &record); err != nil {
+		t.Fatalf("the failure after Stop wrote no single record: %v:\n%s", err, logs.String())
+	}
+	if retry, named := record["retry"]; named {
+		t.Errorf("a stopped holder names a retry of %v it never schedules", retry)
 	}
 }
 

@@ -285,7 +285,7 @@ func (w *WorkloadTokens) refreshScheduled(generation uint64) {
 // refreshNow asks Config for a fresh token once. A failure logs its cause,
 // keeps the held token until it expires, and schedules another try with
 // backoff, except a 404 while no token was ever held: that Config has no
-// token route, so it is not asked again.
+// token route, so it is not asked again. A stopped holder schedules nothing.
 func (w *WorkloadTokens) refreshNow(ctx context.Context) {
 	w.mu.Lock()
 	refresh, generation, timeout := w.refresh, w.generation, w.timeout
@@ -345,10 +345,11 @@ func (w *WorkloadTokens) refreshNow(ctx context.Context) {
 		message = "no workload token from Config; calls carry the Google ID token alone"
 	}
 	// A route that is missing while no token was ever held is never asked
-	// again, so its record names no retry.
+	// again, and a stopped holder asks nothing more, so neither record names
+	// a retry.
 	noRoute := quiet && status.status == http.StatusNotFound
 	attrs := []slog.Attr{slog.String("cause", err.Error()), slog.Int("attempt", w.failures)}
-	if !noRoute {
+	if !noRoute && !w.stopped {
 		attrs = append(attrs, slog.Duration("retry", delay))
 	}
 	log(message, attrs...)
