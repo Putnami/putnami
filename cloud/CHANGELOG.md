@@ -1,5 +1,9 @@
 # Changelog — cloud
 
+## 0.6.2 — 2026-12-07
+
+No conventional commits since the previous release of cloud.
+
 ## 0.6.1 — 2026-12-06
 
 ### Features

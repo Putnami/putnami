@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.6.2 — 2026-12-07
+
+Every version line moves to 0.6.2. Only the TypeScript line changes: two
+changes make a server-rendered `@putnami/web` page cost less CPU. Each line's
+own changelog lists its commits. This release breaks nothing: run
+`putnami upgrade`, then `putnami install`.
+
+### What changes for you
+
+- **A compiled `@putnami/web` app uses less CPU per page.** On the SSR bench
+  app, on one CPU, a page costs 3 % less CPU with no table, 6 % less with a
+  table of 100 rows and 7 % less with a table of 1000 rows. The pages it sends
+  are the same.
+- **`putnami build --compile` and `putnami package` compile with `Bun.build`.**
+  An ES module that imports `react`, `react-dom` or `react-router` reads their
+  exports as values, read once, as under `bun run`. Until 0.6.2, it read them
+  through one getter per call. A module that patches these packages' exports
+  after they load no longer changes what other modules read, as under
+  `bun run`.
+- **The compile applies the build keys of `bunfig.toml`** that
+  `bun build --config` applies: `define`, `loader`, `external`, `jsx*` and
+  `macros = false`. It stops with an error on a table of macros,
+  `[bundle] entryPoints` or `[bundle] packages`.
+
+### Also in this release
+
+- An SSR page spends 3.7 to 4.7 µs less in its fixed work: the CSP nonces come
+  from a pool of random bytes, with no byte in two nonces; the static router of
+  a request is a plain object over the router of its route tree; and the abort
+  listener takes no options object.
+
+Rollback: `putnami pin 0.6.1` in a workspace, or
+`putnami upgrade --version 0.6.1` for the machine-wide CLI.
+
 ## 0.6.1 — 2026-12-06
 
 Every version line moves to 0.6.1: the `putnami` CLI and its extensions, the Go,

@@ -1,5 +1,12 @@
 # Changelog — typescript
 
+## 0.6.2 — 2026-12-07
+
+### Performance
+
+- perf(web): an SSR page spends 3.7 to 4.7 µs less in its fixed work (4588ac1)
+- perf(application,typescript): a compiled app reads React's exports as values, as bun run does (77c812c)
+
 ## 0.6.1 — 2026-12-06
 
 ### Features
