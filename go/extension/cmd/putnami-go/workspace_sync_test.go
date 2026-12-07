@@ -296,6 +296,58 @@ replace example.com/b => ../b
 	}
 }
 
+// A missing replace joins the existing replaces, the place `go mod edit
+// -replace` puts it, ahead of the require blocks that follow them. Appended
+// after the requires, it would move on the next `go mod tidy` that drops
+// every require, as a tidy without a generated source does: the tidy writes
+// the requires back after the last replace, and the tree is dirty.
+func TestSyncGoWorkspace_InsertsAMissingReplaceAfterTheExistingReplaces(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "replace-closure", "a-missing-replace-joins-the-existing-replaces")
+	ws := t.TempDir()
+	writeProbeFile(t, filepath.Join(ws, "go.work"), "go 1.26\n\nuse (\n\t./client\n\t./app\n\t./ctxutil\n)\n")
+	writeProbeFile(t, filepath.Join(ws, "client", "go.mod"), `module example.com/client
+
+go 1.26
+
+replace example.com/app => ../app
+
+require (
+	example.com/app v0.0.1
+)
+
+require example.com/ctxutil v0.0.0 // indirect
+`)
+	writeProbeFile(t, filepath.Join(ws, "app", "go.mod"), "module example.com/app\n\ngo 1.26\n\n"+
+		"require example.com/ctxutil v0.0.0\n\nreplace example.com/ctxutil => ../ctxutil\n")
+	writeProbeFile(t, filepath.Join(ws, "ctxutil", "go.mod"), "module example.com/ctxutil\n\ngo 1.26\n")
+
+	changes, err := syncGoWorkspace(ws, false)
+	if err != nil {
+		t.Fatalf("syncGoWorkspace: %v", err)
+	}
+	if len(changes) != 1 || !slices.Equal(changes[0].Added, []string{"example.com/ctxutil"}) {
+		t.Fatalf("changes = %+v, want client's missing replace for example.com/ctxutil", changes)
+	}
+
+	want := `module example.com/client
+
+go 1.26
+
+replace example.com/app => ../app
+
+replace example.com/ctxutil => ../ctxutil
+
+require (
+	example.com/app v0.0.1
+)
+
+require example.com/ctxutil v0.0.0 // indirect
+`
+	if got := readModFile(t, ws, "client"); got != want {
+		t.Errorf("client go.mod:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // A replace already present in a `replace (...)` block satisfies the closure:
 // only the genuinely missing directive is appended.
 func TestSyncGoWorkspace_BlockReplaceSatisfiesClosure(t *testing.T) {

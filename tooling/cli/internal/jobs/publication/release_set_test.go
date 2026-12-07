@@ -748,6 +748,63 @@ func TestReleaseSetScopePlanningNilVerificationIsPublishOnly(t *testing.T) {
 	}
 }
 
+// A member's package depends on client-generate, which an extension that
+// publishes no member serves, as @putnami/clientgen serves the client-generate
+// that the Go build and package depend on. The scope keeps that provider
+// without its publish jobs, and the provider of each command it reaches in
+// turn, including a command a project names under commands.<command>.dependsOn.
+// Without them the planner plans no generated client, and a fresh checkout
+// fails to compile the member.
+func TestReleaseSetScopePlanningKeepsTheProvidersOfCommandDependencies(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "release-set-keeps-command-dependency-providers", "command-dependency-providers-survive-final-scope")
+	ws, upstream, downstream := releaseSetWorkspace(t)
+	downstream.Config = &wsproto.ProjectConfig{Commands: map[string]wsproto.ProjectCommand{
+		"package": {DependsOn: []string{"docs-generate"}},
+	}}
+	useReleaseSetProvenance(t, map[string]string{downstream.ID: digestFor('9')})
+	run := prepareReleaseSetWithHead(t, releaseSetRequest(), ws, releaseSetHead(t))
+	publisher := releaseSetPublisherExtension("test-provider", "npm")
+	publisher.Jobs["package"].CommandDependsOn = []string{"client-generate"}
+	generateJob := &modelextension.JobDefinition{CommandDependsOn: []string{"^schema-generate"}}
+	generator := &extension.ExtensionDescription{Name: "generator", Jobs: map[string]*modelextension.JobDefinition{
+		"client-generate": generateJob, "publish": {Traits: registryPublication},
+	}}
+	schemer := &extension.ExtensionDescription{Name: "schemer", Jobs: map[string]*modelextension.JobDefinition{
+		"schema-generate": {},
+	}}
+	documenter := &extension.ExtensionDescription{Name: "documenter", Jobs: map[string]*modelextension.JobDefinition{
+		"docs-generate": {},
+	}}
+	unrelated := &extension.ExtensionDescription{Name: "unrelated", Jobs: map[string]*modelextension.JobDefinition{
+		"lint": {}, "publish": {Traits: registryPublication},
+	}}
+
+	_, extensions, err := run.ScopePlanning(
+		[]*workspace.Project{upstream, downstream}, nil,
+		[]*extension.ExtensionDescription{unrelated, schemer, publisher, documenter, generator},
+		testProfiles(), "publish",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, 0, len(extensions))
+	for _, description := range extensions {
+		names = append(names, description.Name)
+	}
+	if want := []string{"schemer", "test-provider", "documenter", "generator"}; !slices.Equal(names, want) {
+		t.Fatalf("scoped extensions = %v, want %v in discovery order", names, want)
+	}
+	if extensions[1] != publisher {
+		t.Fatalf("member publisher = %+v, want the installed descriptor with its publish job", extensions[1])
+	}
+	if retained := extensions[3]; retained.Jobs["client-generate"] != generateJob || retained.Jobs["publish"] != nil {
+		t.Fatalf("command dependency provider = %+v, want client-generate without publication", retained)
+	}
+	if generator.Jobs["publish"] == nil {
+		t.Fatal("scoping mutated the installed extension descriptor")
+	}
+}
+
 // The mixed session reports both halves, and the gate's own tier survives: the
 // head decided the members, the caller's baseline decided the verification.
 func TestReleaseSetRunSelectionReportsBothHalvesOfAMixedSession(t *testing.T) {

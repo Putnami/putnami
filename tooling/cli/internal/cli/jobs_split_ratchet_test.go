@@ -291,8 +291,15 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/jobs/cachekey",
 			"go.putnami.dev/tooling/cli/internal/jobs/planner",
 			"go.putnami.dev/tooling/cli/internal/jobs/scheduler",
+			// The command dependency closure and the commands projects name
+			// under commands.<command>.dependsOn, which the release-set scope
+			// follows to keep the provider of each command a kept command
+			// depends on (release_set.go). The scheduler, allowed above,
+			// imports both, so their changes already rerun these tests.
+			"go.putnami.dev/tooling/cli/internal/jobs/toolchain",
 			"go.putnami.dev/tooling/cli/internal/runcredential",
 			"go.putnami.dev/tooling/cli/internal/store",
+			"go.putnami.dev/tooling/cli/internal/workspace",
 			// The go.mod and go.work parser and the version order of the
 			// release-set frameworks reader (release_set_frameworks.go,
 			// decision release-set-frameworks-are-read-by-the-cli). It goes

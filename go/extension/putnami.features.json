@@ -591,6 +591,7 @@
               "an-unterminated-require-block-stays-idempotent-too",
               "a-dry-run-writes-nothing",
               "an-existing-unrelated-replace-is-preserved",
+              "a-missing-replace-joins-the-existing-replaces",
               "a-block-form-replace-already-satisfies-the-closure",
               "a-run-with-no-resolved-project-selection-fails-closed",
               "the-committed-repository-closure-is-complete"

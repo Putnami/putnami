@@ -70,6 +70,12 @@ type GoModFile struct {
 	// matches no package pattern in an ignored directory; it still loads a
 	// package there that another package imports.
 	Ignores []string
+	// ReplaceEnd is the byte offset just past the line that ends the last
+	// replace directive: a single-line replace, the `)` of a replace block,
+	// or the last entry of a block that never closed. It is 0 when the file
+	// has no replace directive. Workspace sync inserts a new replace there,
+	// the place `go mod edit -replace` puts it.
+	ReplaceEnd int
 }
 
 // GoModReplace is a single `replace` directive. Old is the replaced module
@@ -105,8 +111,11 @@ func ParseGoMod(content string) (*GoModFile, error) {
 	// parenthesized blocks; go.mod blocks do not nest, so no stack is needed.
 	block := ""
 	haveModule := false
+	// next is the byte offset of the line after raw: the end of raw's line.
+	next := 0
 
 	for _, raw := range strings.Split(content, "\n") {
+		next = min(next+len(raw)+1, len(content))
 		// Strip the trailing `// ...` comment before parsing. `// indirect`
 		// requires are intentionally NOT filtered: an indirect dependency still
 		// links code that must key the build, so the marker is
@@ -118,6 +127,9 @@ func ParseGoMod(content string) (*GoModFile, error) {
 
 		if block != "" {
 			if line == ")" {
+				if block == "replace" {
+					mod.ReplaceEnd = next
+				}
 				block = ""
 				continue
 			}
@@ -132,6 +144,7 @@ func ParseGoMod(content string) (*GoModFile, error) {
 				case "replace":
 					if r, ok := goModReplace(line); ok {
 						mod.Replaces = append(mod.Replaces, r)
+						mod.ReplaceEnd = next
 					}
 				case "ignore":
 					mod.recordIgnore(line)
@@ -151,6 +164,7 @@ func ParseGoMod(content string) (*GoModFile, error) {
 			block = "require"
 		case line == "replace (":
 			block = "replace"
+			mod.ReplaceEnd = next
 		case strings.HasPrefix(line, "require ("):
 			// Defensive: `require (` with trailing content on the same line is
 			// not valid go.mod, but treat the paren as opening a block rather
@@ -162,6 +176,7 @@ func ParseGoMod(content string) (*GoModFile, error) {
 			block = "require"
 		case strings.HasPrefix(line, "replace ("):
 			block = "replace"
+			mod.ReplaceEnd = next
 		case strings.HasPrefix(line, "require "):
 			if m := goModRequirePath(strings.TrimPrefix(line, "require ")); m != "" {
 				mod.recordRequire(m, goModIndirect(raw))
@@ -169,6 +184,7 @@ func ParseGoMod(content string) (*GoModFile, error) {
 		case strings.HasPrefix(line, "replace "):
 			if r, ok := goModReplace(strings.TrimPrefix(line, "replace ")); ok {
 				mod.Replaces = append(mod.Replaces, r)
+				mod.ReplaceEnd = next
 			}
 		case goModVerb(line, "ignore"):
 			// The go lexer splits on any whitespace and reads `(` as a token of

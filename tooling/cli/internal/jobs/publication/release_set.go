@@ -30,8 +30,10 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/cachekey"
 	"go.putnami.dev/tooling/cli/internal/jobs/planner"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
+	internalworkspace "go.putnami.dev/tooling/cli/internal/workspace"
 )
 
 const (
@@ -254,6 +256,10 @@ type ReleaseSetRun struct {
 	// barrierAttached records that a deploy barrier releases the set, so the
 	// session finalizer does not (Finalizer).
 	barrierAttached bool
+	// projectCommandDeps are the commands the workspace's projects name under
+	// commands.<command>.dependsOn (CLI ADR 0097). ScopePlanning follows them,
+	// as the planner does, to keep the provider of each command they reach.
+	projectCommandDeps map[string][]string
 }
 
 // releaseVerificationScope is what a mixed gate+publish session settled when it
@@ -1350,7 +1356,8 @@ func prepareReleaseSetRun(
 		headMeasured: ReleaseSetMeasuresAgainstHead(options), routes: routes,
 		sourceRevision: provenance.revision,
 		sourceTree:     provenance.tree, root: ws.Root,
-		publication: publication,
+		publication:        publication,
+		projectCommandDeps: internalworkspace.ProjectCommandDependencies(ws),
 	}
 	if releaseMemberFrameworks(options.Policy) {
 		run.frameworkProjects = releaseFrameworkProjects(plan, candidates, ws.Root)
@@ -1850,7 +1857,7 @@ func (run *ReleaseSetRun) ScopePlanning(
 		run.verification = &releaseVerificationScope{commands: append([]string(nil), commands...)}
 	}
 	if run.NoImpact() {
-		verifiers := releaseVerificationExtensions(extensions, nil, commands)
+		verifiers := releaseVerificationExtensions(extensions, nil, commands, run.projectCommandDeps)
 		if len(verifiers) == 0 {
 			return nil, nil, nil
 		}
@@ -1937,7 +1944,7 @@ func (run *ReleaseSetRun) ScopePlanning(
 		selectedExtensions[publicationPublisher] = struct{}{}
 		selectedExtensions[packagePublisher] = struct{}{}
 	}
-	scopedExtensions := releaseVerificationExtensions(extensions, selectedExtensions, commands)
+	scopedExtensions := releaseVerificationExtensions(extensions, selectedExtensions, commands, run.projectCommandDeps)
 	return mergeProjectsByID(scopedProjects, verification), scopedExtensions, nil
 }
 
@@ -1972,35 +1979,67 @@ func mergeProjectsByID(members, verification []*workspace.Project) []*workspace.
 // no release member (for example SDD's validate). Retaining one must not bring
 // its unrelated publication jobs into the release transaction: a job whose
 // traits declare the registry side effect is a publication, whatever its name.
+//
+// The scope also keeps the provider of each command that a kept command
+// depends on, transitively, such as the client-generate of @putnami/clientgen
+// that the build and package of @putnami/go depend on. The planner plans a
+// command dependency only with an extension in its scope, so without its
+// provider a build of a generated client's dependents compiled no client.
+// projectDeps are the commands projects name under commands.<command>.dependsOn
+// (CLI ADR 0097), which the planner follows too.
 func releaseVerificationExtensions(
 	extensions []*extension.ExtensionDescription,
 	selectedExtensions map[string]struct{},
 	commands []string,
+	projectDeps map[string][]string,
 ) []*extension.ExtensionDescription {
 	publishes := func(_ string, job *extension.JobDefinition) bool {
 		return job != nil && job.Traits.SideEffects == extension.SideEffectsRegistry
 	}
-	scopedExtensions := make([]*extension.ExtensionDescription, 0, len(extensions))
-	for _, candidate := range extensions {
-		if candidate == nil {
-			continue
+	scoped := make([]*extension.ExtensionDescription, len(extensions))
+	kept := func() []*extension.ExtensionDescription {
+		out := make([]*extension.ExtensionDescription, 0, len(extensions))
+		for _, description := range scoped {
+			if description != nil {
+				out = append(out, description)
+			}
 		}
-		if _, ok := selectedExtensions[candidate.Name]; ok {
-			scopedExtensions = append(scopedExtensions, candidate)
-			continue
-		}
-		for _, command := range commands {
-			if job := candidate.Jobs[command]; job == nil || publishes(command, job) {
+		return out
+	}
+	reached := make(map[string]bool, len(commands))
+	for _, command := range commands {
+		reached[command] = true
+	}
+	for {
+		added := false
+		for i, candidate := range extensions {
+			if candidate == nil || scoped[i] != nil {
 				continue
 			}
-			verification := *candidate
-			verification.Jobs = maps.Clone(candidate.Jobs)
-			maps.DeleteFunc(verification.Jobs, publishes)
-			scopedExtensions = append(scopedExtensions, &verification)
-			break
+			if _, ok := selectedExtensions[candidate.Name]; ok {
+				scoped[i] = candidate
+				added = true
+				continue
+			}
+			for command := range reached {
+				if job := candidate.Jobs[command]; job == nil || publishes(command, job) {
+					continue
+				}
+				verification := *candidate
+				verification.Jobs = maps.Clone(candidate.Jobs)
+				maps.DeleteFunc(verification.Jobs, publishes)
+				scoped[i] = &verification
+				added = true
+				break
+			}
 		}
+		if !added {
+			return kept()
+		}
+		// The commands the kept jobs reach, read from the kept copies: a
+		// publication the scope dropped plans nothing, so it reaches nothing.
+		reached = toolchain.CommandDependencyClosureWith(kept(), commands, projectDeps)
 	}
-	return scopedExtensions
 }
 
 // releaseCandidate is one release-set member of the workspace: the project that

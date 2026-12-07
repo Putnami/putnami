@@ -67,7 +67,7 @@
     {
       "id": "replace-closure",
       "text": [
-        "Workspace sync appends only the missing transitive workspace replaces, after existing content, never rewriting bytes it did not add;",
+        "Workspace sync adds only the missing transitive workspace replaces, after the last existing replace or at the end of a go.mod with none, never rewriting bytes it did not add;",
         "a second run changes nothing, a dry run writes nothing, and a run with no resolved project selection fails closed."
       ]
     },

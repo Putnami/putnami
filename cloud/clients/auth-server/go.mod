@@ -48,6 +48,8 @@ replace go.putnami.dev/protocol/runtime => ../../../protocols/runtime
 
 replace go.putnami.dev/protocol/storage => ../../../protocols/storage
 
+replace go.putnami.dev/ctxutil => ../../../go/framework/ctxutil
+
 require (
 	go.putnami.dev/app v0.0.1
 	go.putnami.dev/client v0.0.0-00010101000000-000000000000
@@ -77,5 +79,3 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-replace go.putnami.dev/ctxutil => ../../../go/framework/ctxutil

@@ -114,6 +114,55 @@ func TestParseGoMod_ReplaceForms(t *testing.T) {
 	}
 }
 
+// TestParseGoMod_ReplaceEnd pins the offset past the last replace directive,
+// where workspace sync inserts a missing replace: after a single line, after
+// the `)` of a block, after the last entry of a block that never closed, and
+// 0 for a file with none.
+func TestParseGoMod_ReplaceEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    string // the content before ReplaceEnd
+	}{
+		{
+			name:    "no replace",
+			content: "module m\n\nrequire foo v1\n",
+			want:    "",
+		},
+		{
+			name:    "single lines before the requires",
+			content: "module m\n\nreplace a => ../a\n\nreplace b => ../b // note\n\nrequire a v1\n",
+			want:    "module m\n\nreplace a => ../a\n\nreplace b => ../b // note\n",
+		},
+		{
+			name:    "block before the requires",
+			content: "module m\n\nreplace (\n\ta => ../a\n)\nrequire a v1\n",
+			want:    "module m\n\nreplace (\n\ta => ../a\n)\n",
+		},
+		{
+			name:    "last line without a newline",
+			content: "module m\n\nrequire a v1\n\nreplace a => ../a",
+			want:    "module m\n\nrequire a v1\n\nreplace a => ../a",
+		},
+		{
+			name:    "block that never closed",
+			content: "module m\n\nreplace (\n\ta => ../a\nrequire a v1\n",
+			want:    "module m\n\nreplace (\n\ta => ../a\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mod, err := ParseGoMod(tt.content)
+			if err != nil {
+				t.Fatalf("ParseGoMod: %v", err)
+			}
+			if got := tt.content[:mod.ReplaceEnd]; got != tt.want {
+				t.Errorf("content before ReplaceEnd = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestParseGoMod_ModuleAndMissing pins the module line extraction, the `go`
 // directive, and the error contract for a go.mod with no module line — which
 // the probe surfaces as a diagnostic rather than as a phantom project.

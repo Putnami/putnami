@@ -512,6 +512,19 @@
         }
       },
       {
+        "id": "release-set-keeps-command-dependency-providers",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "command-dependency-providers-survive-final-scope"
+          ]
+        }
+      },
+      {
         "id": "private-selected-publication-handoff",
         "stage": "coded",
         "evidenceKinds": [

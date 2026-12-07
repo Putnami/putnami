@@ -142,6 +142,10 @@
       "text": "Members retain ecosystem/coordinate identity, owning publish/package routes and dependency closure; unselected sibling steps are excluded. Mixed runs retain requested verification providers without their unrelated publish jobs, even when no member changes. The provider receives selected tuples and frozen route provenance through an invocation-owned private versioned file. Inherited members and ambient/repository paths cannot supply same-run evidence."
     },
     {
+      "id": "release-set-keeps-command-dependency-providers",
+      "text": "A release-set scope also retains, without their publish jobs, the providers of each command that a retained command depends on, transitively, through extension or project command dependencies, so a member build plans the generated clients it compiles."
+    },
+    {
       "id": "private-selected-publication-handoff",
       "text": "After final executing plan attachment, a runner-private loopback callback receives the canonical selected publication tuple. Callback and capability are captured before repository execution, never serialized into jobs. Exact digest acknowledgment neither bypasses gates nor returns registry credentials. Preview/dry-run do not arm publication. An empty-member handoff arms only release-set authority to confirm the head. A callback without AFTER is refused at capture with a credential-free diagnostic."
     },

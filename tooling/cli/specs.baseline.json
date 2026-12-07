@@ -277,6 +277,7 @@
     "cli/job-planning-execution#release-set-attribution-opt-in",
     "cli/job-planning-execution#release-set-channel-advance",
     "cli/job-planning-execution#release-set-frameworks-opt-in",
+    "cli/job-planning-execution#release-set-keeps-command-dependency-providers",
     "cli/job-planning-execution#release-set-members-by-ecosystem",
     "cli/job-planning-execution#release-set-reuse-channel",
     "cli/job-planning-execution#release-set-reuse-source-revision",

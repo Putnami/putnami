@@ -317,7 +317,7 @@ type goClosureCase struct {
 // goClosureFingerprint is the canonical digest of goClosureCorpus(). This table
 // is the only place the closure codemod's byte-exact edits are asserted, so a
 // case weakened or dropped from it has to move the digest on purpose.
-const goClosureFingerprint = "ce84ad46b9afcc748b55d169d6904a40c90ef93b2b743d42391b1a15e84b3bb2"
+const goClosureFingerprint = "369dd080ae78bef888101c00b8218c6f51acce34d9c7810a00ff95e8044cccc8"
 
 func goClosureCorpus() []goClosureCase {
 	return []goClosureCase{
@@ -352,7 +352,48 @@ func goClosureCorpus() []goClosureCase {
 			},
 		},
 		{
-			// APPEND ONLY. A hand-maintained replace with no matching require is
+			// A missing replace joins the existing replaces, ahead of the
+			// require blocks that follow them, whether the last replace is a
+			// single line or the `)` of a block. A require that follows the
+			// last replace with no blank line gains one, and the member with no
+			// replace at all gets its replaces at the end of the file.
+			Name: "a-missing-replace-joins-the-existing-replaces",
+			Files: map[string]string{
+				"go.work": "go 1.26\n\nuse (\n\t./client\n\t./block\n\t./app\n\t./ctxutil\n)\n",
+				"client/go.mod": "module example.com/client\n\ngo 1.26\n\n" +
+					"replace example.com/app => ../app\n\n" +
+					"require (\n\texample.com/app v0.0.1\n)\n\n" +
+					"require example.com/ctxutil v0.0.0 // indirect\n",
+				"block/go.mod": "module example.com/block\n\ngo 1.26\n\n" +
+					"replace (\n\texample.com/app => ../app\n)\n" +
+					"require example.com/app v0.0.1\n",
+				"app/go.mod": "module example.com/app\n\ngo 1.26\n\n" +
+					"require example.com/ctxutil v0.0.0\n",
+				"ctxutil/go.mod": "module example.com/ctxutil\n\ngo 1.26\n",
+			},
+			Added: map[string][]string{
+				"client": {"example.com/ctxutil"},
+				"block":  {"example.com/ctxutil"},
+				"app":    {"example.com/ctxutil"},
+			},
+			Want: map[string]string{
+				"client/go.mod": "module example.com/client\n\ngo 1.26\n\n" +
+					"replace example.com/app => ../app\n\n" +
+					"replace example.com/ctxutil => ../ctxutil\n\n" +
+					"require (\n\texample.com/app v0.0.1\n)\n\n" +
+					"require example.com/ctxutil v0.0.0 // indirect\n",
+				"block/go.mod": "module example.com/block\n\ngo 1.26\n\n" +
+					"replace (\n\texample.com/app => ../app\n)\n\n" +
+					"replace example.com/ctxutil => ../ctxutil\n\n" +
+					"require example.com/app v0.0.1\n",
+				"app/go.mod": "module example.com/app\n\ngo 1.26\n\n" +
+					"require example.com/ctxutil v0.0.0\n\n" +
+					"replace example.com/ctxutil => ../ctxutil\n",
+				"ctxutil/go.mod": "module example.com/ctxutil\n\ngo 1.26\n",
+			},
+		},
+		{
+			// ADD ONLY. A hand-maintained replace with no matching require is
 			// preserved verbatim, and a replace already inside a `replace (...)`
 			// block satisfies the closure so only the genuinely missing
 			// directive is written.

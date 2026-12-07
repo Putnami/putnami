@@ -117,10 +117,10 @@ func runWorkspaceSync(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (strin
 // syncGoWorkspace maintains the workspace-replace closure of every go.work
 // member and returns what it changed, in go.work order.
 //
-// Missing replaces are appended as single-line directives after the existing
-// content, sorted by module path for a stable diff; existing directives are
-// never removed, reordered or reformatted, so manually maintained replaces
-// survive. The computation is offline and deterministic — no go tooling is
+// Missing replaces are inserted as single-line directives right after the last
+// existing replace, or appended at the end of a go.mod that has none, sorted by
+// module path for a stable diff; existing directives are never removed,
+// reordered or reformatted, so manually maintained replaces survive. The computation is offline and deterministic — no go tooling is
 // invoked. With dryRun set the changes are computed and reported but nothing is
 // written. A workspace without go.work (or with no members) is a no-op.
 func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
@@ -143,7 +143,7 @@ func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
 		if len(missing) == 0 {
 			continue
 		}
-		updated, err := appendWorkspaceReplaces(member, missing, byModule)
+		updated, err := insertWorkspaceReplaces(member, missing, byModule)
 		if err != nil {
 			return nil, err
 		}
@@ -162,12 +162,13 @@ func syncGoWorkspace(root string, dryRun bool) ([]workspaceSyncChange, error) {
 // goWorkMember is one `use` directive of go.work plus the parsed pieces of its
 // go.mod that the replace-closure computation needs.
 type goWorkMember struct {
-	rel      string          // use path relative to root, slash-separated, cleaned
-	dir      string          // absolute member directory
-	module   string          // module path declared by go.mod
-	content  string          // raw go.mod content
-	requires []string        // required module paths (block + single-line, incl. indirect)
-	replaced map[string]bool // LHS module paths of existing replace directives
+	rel        string          // use path relative to root, slash-separated, cleaned
+	dir        string          // absolute member directory
+	module     string          // module path declared by go.mod
+	content    string          // raw go.mod content
+	requires   []string        // required module paths (block + single-line, incl. indirect)
+	replaced   map[string]bool // LHS module paths of existing replace directives
+	replaceEnd int             // byte offset past the last replace directive, 0 when none
 }
 
 // loadGoWorkMembers parses go.work's use directives and each member's go.mod.
@@ -191,12 +192,13 @@ func loadGoWorkMembers(root string) ([]*goWorkMember, error) {
 			continue
 		}
 		members = append(members, &goWorkMember{
-			rel:      rel,
-			dir:      dir,
-			module:   mod.Module,
-			content:  string(data),
-			requires: mod.Requires,
-			replaced: mod.ReplacedModules(),
+			rel:        rel,
+			dir:        dir,
+			module:     mod.Module,
+			content:    string(data),
+			requires:   mod.Requires,
+			replaced:   mod.ReplacedModules(),
+			replaceEnd: mod.ReplaceEnd,
 		})
 	}
 	return members, nil
@@ -241,15 +243,22 @@ func workspaceRequires(m *goWorkMember, byModule map[string]*goWorkMember) []str
 	return out
 }
 
-// appendWorkspaceReplaces appends single-line replace directives for the
-// missing workspace modules after m's existing go.mod content. Existing bytes
-// are left untouched — replaces are only ever added, never removed or
-// rewritten. A subsequent `go mod tidy` settles the indirect require lines and
-// go.sum; require directives are never emitted here.
-func appendWorkspaceReplaces(m *goWorkMember, missing []string, byModule map[string]*goWorkMember) (string, error) {
+// insertWorkspaceReplaces inserts single-line replace directives for the
+// missing workspace modules right after m's last replace directive, the place
+// `go mod edit -replace` puts a new one, and appends them at the end of a
+// go.mod that has none. A replace appended after the require blocks would not
+// survive `go mod tidy`: a tidy that drops every require, as one without a
+// generated source does, writes them back after the last replace. Existing bytes are left untouched — replaces are only ever
+// added, never removed or rewritten. A subsequent `go mod tidy` settles the
+// indirect require lines and go.sum; require directives are never emitted here.
+func insertWorkspaceReplaces(m *goWorkMember, missing []string, byModule map[string]*goWorkMember) (string, error) {
+	head, tail := m.content, ""
+	if m.replaceEnd > 0 {
+		head, tail = m.content[:m.replaceEnd], m.content[m.replaceEnd:]
+	}
 	var b strings.Builder
-	b.WriteString(m.content)
-	if !strings.HasSuffix(m.content, "\n") {
+	b.WriteString(head)
+	if !strings.HasSuffix(head, "\n") {
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
@@ -266,6 +275,12 @@ func appendWorkspaceReplaces(m *goWorkMember, missing []string, byModule map[str
 		}
 		b.WriteString("replace " + mod + " => " + rel + "\n")
 	}
+	if tail != "" && !strings.HasPrefix(tail, "\n") {
+		// The next directive followed the last replace with no blank line;
+		// one separates it from the inserted lines.
+		b.WriteString("\n")
+	}
+	b.WriteString(tail)
 	return b.String(), nil
 }
 
