@@ -1,12 +1,14 @@
 import type { MetaHTMLAttributes } from 'react';
 import { useDocumentMeta } from './document-context';
 import { documentHelper } from './document.helper';
+import { useOwnedHeadTag } from './head-ownership';
 
 type MetaAttr = MetaHTMLAttributes<HTMLMetaElement>;
 
 export const Meta = (attr: MetaAttr) => {
   // Try React context first (works across Suspense/lazy boundaries)
   const contextMeta = useDocumentMeta();
+  const inBrowser = !contextMeta && typeof window !== 'undefined';
 
   if (contextMeta) {
     // Use React context (preferred for SSR with lazy components)
@@ -22,10 +24,13 @@ export const Meta = (attr: MetaAttr) => {
     } else {
       contextMeta.metas.push(attr);
     }
-  } else {
-    // Fallback to documentHelper (browser or non-context SSR)
+  } else if (!inBrowser) {
+    // SSR without the React context: the request-scoped document meta
     documentHelper().addMeta(attr);
   }
+
+  // In the browser the tag stays in the head while this component is mounted.
+  useOwnedHeadTag(inBrowser ? { kind: 'meta', attributes: attr } : undefined);
 
   return null;
 };

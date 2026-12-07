@@ -42,7 +42,7 @@
           "path": "typescript/framework/web/src/client/form/loader.handler.ts",
           "transport": "http",
           "symbol": "fetch",
-          "fingerprint": "d5ac15753f0407053d7967ed2a2dd4b535b48c91b61e858d19c2a04c277dcf3c"
+          "fingerprint": "4d7c694460de2e7890cbe89bc77048d402a5ebcc4d5ee24c4c2f6de08cf2f4c8"
         }
       ],
       "owner": "@putnami/web",

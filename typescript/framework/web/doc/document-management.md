@@ -515,6 +515,25 @@ The framework renders `<html>`, `<head>` and `<body>`; these components place
 their tags in the head. Without `<Title>` the document has no title; without
 `<Lang>`, it is `lang="en"`.
 
+### On client navigation
+
+In the browser, a `<Title>` or `<Meta>` keeps its tag in the head while it is
+mounted. When two mounted components set a tag with the same key, the one that
+mounted last wins. A page mounts after its layout, so the page's tag replaces
+the layout's tag: put the layout's tags before its `<Outlet />`. After a client
+navigation:
+
+- **Removed tags**: a meta tag that no mounted route renders leaves the head,
+  such as the `robots` tag of a not-found page.
+- **Layout tags**: the title or meta of a layout comes back when the page that
+  replaced it unmounts.
+- **Title**: the title stays as it is when no mounted route sets one.
+
+A tag added with `documentHelper()`, `<HeaderLink>`, `<Script>` or `<Style>`
+stays in the head until a tag with the same key replaces it. A meta tag with
+the key of a `<Meta>` leaves the head when the last `<Meta>` with that key
+unmounts.
+
 ## Dynamic Meta Based on Route
 
 ```tsx

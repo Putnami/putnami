@@ -637,7 +637,9 @@ interface DocumentHelper {
 
 #### `Title`
 
-Sets the page title.
+Sets the page title. In the browser, the title stays while the component is
+mounted: after a client navigation, a layout's title comes back when the page
+that replaced it unmounts.
 
 ```typescript nocheck
 <Title>Page Title</Title>
@@ -645,7 +647,9 @@ Sets the page title.
 
 #### `Meta`
 
-Adds a meta tag.
+Adds a meta tag. In the browser, the tag stays while the component is mounted:
+after a client navigation, a meta tag that no mounted route renders leaves the
+head.
 
 ```typescript nocheck
 <Meta name="description" content="Page description" />

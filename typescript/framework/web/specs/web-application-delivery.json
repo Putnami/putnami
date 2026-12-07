@@ -56,6 +56,10 @@
       ]
     },
     {
+      "id": "loader-fetch-follows-its-navigation",
+      "text": "On client navigation, the JSON request of a page or layout loader stops when the router aborts the navigation that started it, so an interrupted navigation downloads no data it drops; the client fetch timeout still fails a request that takes too long."
+    },
+    {
       "id": "generation-configuration",
       "text": [
         "Generation resolves its React settings other than the pages folder from putnami.json and package.json#putnami, gives nested project react settings precedence over package metadata, and retains flat package.json#putnami compatibility.",
@@ -105,6 +109,10 @@
     {
       "id": "document-isolation",
       "text": "Title, language, meta, link, style, and script contributions are held in per-request context during SSR and de-duplicated in the browser, so interleaved requests cannot read or clear one another's document state."
+    },
+    {
+      "id": "navigation-head",
+      "text": "In the browser, a mounted Title or Meta holds its tag in the head: the first render keeps the head the server rendered, and after a client navigation a meta tag that no mounted route renders leaves the head, the title or meta of a layout comes back when the page that replaced it unmounts, and the title stays when no mounted route sets one."
     },
     {
       "id": "hydration-containment",

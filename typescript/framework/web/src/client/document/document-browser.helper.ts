@@ -1,6 +1,6 @@
 import type { LinkHTMLAttributes, MetaHTMLAttributes, ScriptHTMLAttributes, StyleHTMLAttributes } from 'react';
 import type { DocumentHelper } from './document.types';
-import { escapeCssAttrValue } from './tag.utils';
+import { escapeCssAttrValue, htmlAttributeName } from './tag.utils';
 
 export class BrowserDocumentHelper implements DocumentHelper {
   get title() {
@@ -31,25 +31,40 @@ export class BrowserDocumentHelper implements DocumentHelper {
   }
 
   /**
-   * Adds a meta element, deduplicating by name, property, or httpEquiv.
+   * Adds a meta element, deduplicating by name, property, or httpEquiv, and a
+   * meta without them by its attributes.
    * Skips if an identical element already exists.
    */
   addMeta(meta: MetaHTMLAttributes<HTMLMetaElement>) {
-    const key = meta.name || meta.property || meta.httpEquiv;
-    if (key) {
-      const escaped = escapeCssAttrValue(key);
-      const selector = meta.name
-        ? `meta[name="${escaped}"]`
-        : meta.property
-          ? `meta[property="${escaped}"]`
-          : `meta[http-equiv="${escaped}"]`;
-      const existing = document.head.querySelector(selector);
-      if (existing) {
-        if (this.matchesAttributes(existing, meta)) return;
-        existing.remove();
-      }
+    const existing = this.findMeta(meta);
+    if (existing) {
+      if (this.matchesAttributes(existing, meta)) return;
+      existing.remove();
     }
     this.applyTag('meta', meta);
+  }
+
+  /**
+   * Removes the meta element `addMeta` would replace: the one with the same
+   * name, property or httpEquiv, or, for a meta without them, the one with
+   * the same attributes.
+   */
+  removeMeta(meta: MetaHTMLAttributes<HTMLMetaElement>) {
+    this.findMeta(meta)?.remove();
+  }
+
+  private findMeta(meta: MetaHTMLAttributes<HTMLMetaElement>): Element | undefined {
+    const key = meta.name || meta.property || meta.httpEquiv;
+    if (!key) {
+      return Array.from(document.head.querySelectorAll('meta')).find((el) => this.matchesAttributes(el, meta));
+    }
+    const escaped = escapeCssAttrValue(key);
+    const selector = meta.name
+      ? `meta[name="${escaped}"]`
+      : meta.property
+        ? `meta[property="${escaped}"]`
+        : `meta[http-equiv="${escaped}"]`;
+    return document.head.querySelector(selector) ?? undefined;
   }
 
   /**
@@ -93,7 +108,7 @@ export class BrowserDocumentHelper implements DocumentHelper {
         continue;
       }
       if (value !== undefined && value !== null) {
-        if (element.getAttribute(key.toLowerCase()) !== String(value)) return false;
+        if (element.getAttribute(htmlAttributeName(key)) !== String(value)) return false;
       }
     }
     return true;
@@ -109,7 +124,7 @@ export class BrowserDocumentHelper implements DocumentHelper {
         continue;
       }
       if (value !== undefined && value !== null) {
-        el.setAttribute(key.toLowerCase(), String(value));
+        el.setAttribute(htmlAttributeName(key), String(value));
       }
     }
     document.head.appendChild(el);

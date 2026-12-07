@@ -6,6 +6,7 @@ import { runInContext } from '../../../runtime/src/context/context.utils';
 import { BrowserDocumentHelper } from '../../src/client/document/document-browser.helper';
 import { DocumentMetaProvider, useDocumentMeta } from '../../src/client/document/document-context';
 import { SsrDocumentHelper } from '../../src/client/document/document-ssr.helper';
+import { asHtml } from '../../src/client/document/tag.utils';
 import { Favicon, HeaderLink, Lang, Meta, PageMeta, Script, Style, Title } from '../../src/client/document';
 import * as clientIndex from '../../src/client';
 import { FakeDocument } from '../utils/fake-document';
@@ -81,6 +82,37 @@ describe('document runtime helpers', () => {
       expect(fakeDocument.head.querySelectorAll('style')).toHaveLength(1);
     },
   );
+
+  it('removes the meta tag addMeta would replace, and adds a meta without a key once', () => {
+    const fakeDocument = withBrowserDocument();
+    const helper = new BrowserDocumentHelper();
+
+    helper.addMeta({ name: 'robots', content: 'noindex' });
+    helper.addMeta({ charSet: 'utf-8' });
+    helper.addMeta({ charSet: 'utf-8' });
+    expect(fakeDocument.head.querySelectorAll('meta')).toHaveLength(2);
+
+    helper.removeMeta({ name: 'robots', content: 'index' });
+    helper.removeMeta({ property: 'og:title', content: 'absent' });
+    expect(fakeDocument.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(fakeDocument.head.querySelectorAll('meta')).toHaveLength(1);
+
+    helper.removeMeta({ charSet: 'utf-8' });
+    expect(fakeDocument.head.querySelectorAll('meta')).toHaveLength(0);
+  });
+
+  it('writes and finds an httpEquiv meta as the http-equiv attribute', () => {
+    const fakeDocument = withBrowserDocument();
+    const helper = new BrowserDocumentHelper();
+
+    helper.addMeta({ httpEquiv: 'x-ua-compatible', content: 'IE=edge' });
+    helper.addMeta({ httpEquiv: 'x-ua-compatible', content: 'IE=edge' });
+    expect(fakeDocument.head.querySelectorAll('meta[http-equiv="x-ua-compatible"]')).toHaveLength(1);
+
+    helper.removeMeta({ httpEquiv: 'x-ua-compatible' });
+    expect(fakeDocument.head.querySelectorAll('meta')).toHaveLength(0);
+    expect(asHtml('meta', { httpEquiv: 'refresh', content: '5' })).toBe('<meta http-equiv="refresh" content="5"/>');
+  });
 
   it('shares SSR document metadata through React context', () => {
     const ssrMeta = { title: 'SSR title' };
@@ -208,26 +240,18 @@ describe('document runtime helpers', () => {
     );
   });
 
+  // Title and Meta write the browser head while they are mounted: the head
+  // navigation test renders them in a DOM (head-navigation.runtime.test.ts).
   it('falls back to the browser document helper outside SSR context', () => {
     const fakeDocument = withBrowserDocument();
 
-    renderToStaticMarkup(
-      React.createElement(
-        React.Fragment,
-        null,
-        React.createElement(Title, null, 'Browser title'),
-        React.createElement(Meta, { name: 'description', content: 'Browser meta' }),
-      ),
-    );
     Lang({ children: 'de' });
     HeaderLink({ rel: 'preload', href: '/fonts/docs.woff2' });
     Favicon({ href: '/favicon.svg' });
     Script({ src: '/bundle.js', type: 'module' });
     Style({ children: 'body { margin: 0; }' });
 
-    expect(fakeDocument.title).toBe('Browser title');
     expect(fakeDocument.documentElement.lang).toBe('de');
-    expect(fakeDocument.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('Browser meta');
     expect(fakeDocument.head.querySelector('link[href="/fonts/docs.woff2"]')).toBeDefined();
     expect(fakeDocument.head.querySelector('link[href="/favicon.svg"]')?.getAttribute('type')).toBe('image/svg+xml');
     expect(fakeDocument.head.querySelector('script[src="/bundle.js"]')?.getAttribute('type')).toBe('module');

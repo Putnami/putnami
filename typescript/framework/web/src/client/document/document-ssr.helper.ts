@@ -338,7 +338,7 @@ const linkKey = (link: LinkHTMLAttributes<HTMLLinkElement>) =>
 const metaSelector = (meta: MetaHTMLAttributes<HTMLMetaElement>): string | undefined => {
   if (meta.name) return `meta[name="${escapeCssAttrValue(String(meta.name))}"]`;
   if (meta.property) return `meta[property="${escapeCssAttrValue(String(meta.property))}"]`;
-  if (meta.httpEquiv) return `meta[httpequiv="${escapeCssAttrValue(String(meta.httpEquiv))}"]`;
+  if (meta.httpEquiv) return `meta[http-equiv="${escapeCssAttrValue(String(meta.httpEquiv))}"]`;
   return undefined;
 };
 

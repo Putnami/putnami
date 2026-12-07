@@ -87,9 +87,11 @@ async function loaderHandler(opt: {
     url = requestUrl.href;
   }
 
+  // The router aborts the request of a navigation another one interrupts: the
+  // fetch stops with it, so a stale navigation downloads no data it drops.
   const res = await fetch(url, {
     headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
-    signal: AbortSignal.timeout(clientFetchTimeoutMs()),
+    signal: AbortSignal.any([args.request.signal, AbortSignal.timeout(clientFetchTimeoutMs())]),
   });
 
   // A response the loader threw: the route error response a full page load

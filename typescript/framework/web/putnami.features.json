@@ -417,6 +417,32 @@
           }
         },
         {
+          "id": "loader-fetch-follows-its-navigation",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "an-interrupted-navigation-aborts-its-loader-fetch",
+              "the-client-fetch-timeout-still-fails-a-slow-loader-request"
+            ]
+          }
+        },
+        {
+          "id": "navigation-head",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-layout-tag-comes-back-when-its-page-unmounts",
+              "a-tag-no-mounted-route-renders-leaves-the-head",
+              "the-first-render-keeps-the-server-head",
+              "the-title-stays-when-no-mounted-route-sets-one"
+            ]
+          }
+        },
+        {
           "id": "security-propagation",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

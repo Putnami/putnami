@@ -26,6 +26,17 @@ export const escapeCssAttrValue = (value: string) => value.replace(/\\/g, '\\\\'
 export const escapeRawText = (value: string) =>
   value.replace(/<\/(script|style)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
+/** React props whose HTML attribute is not the prop name in lower case. */
+const HTML_ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
+  acceptCharset: 'accept-charset',
+  className: 'class',
+  htmlFor: 'for',
+  httpEquiv: 'http-equiv',
+};
+
+/** The HTML attribute a React prop writes, such as `http-equiv` for `httpEquiv`. */
+export const htmlAttributeName = (prop: string): string => HTML_ATTRIBUTE_NAMES[prop] ?? prop.toLowerCase();
+
 export const asHtml = <A>(tag: string, attr: AllHTMLAttributes<A>) => {
   const buf: string[] = [];
   buf.push(`<${tag}`);
@@ -34,7 +45,7 @@ export const asHtml = <A>(tag: string, attr: AllHTMLAttributes<A>) => {
       continue;
     }
     if (v !== undefined && v !== null) {
-      buf.push(` ${k.toLowerCase()}="${escapeHtml(String(v))}"`);
+      buf.push(` ${htmlAttributeName(k)}="${escapeHtml(String(v))}"`);
     }
   }
 

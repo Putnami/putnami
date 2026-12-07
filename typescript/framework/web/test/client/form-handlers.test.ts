@@ -51,6 +51,81 @@ describe('Client Form Handlers', () => {
       expect(response).toBeInstanceOf(Response);
     });
 
+    const followsNavigation = {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'loader-fetch-follows-its-navigation',
+      check: 'an-interrupted-navigation-aborts-its-loader-fetch',
+    } as const;
+
+    specTest('aborts its fetch when the request of its navigation aborts', followsNavigation, async () => {
+      const navigation = new AbortController();
+      await pageLoaderHandler()({
+        request: new Request('http://localhost/tasks', { signal: navigation.signal }),
+        params: {},
+        context: undefined,
+      });
+      const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+
+      expect(signal?.aborted).toBe(false);
+      navigation.abort();
+      expect(signal?.aborted).toBe(true);
+    });
+
+    specTest(
+      'fails its fetch after the client fetch timeout while its navigation goes on',
+      { ...followsNavigation, check: 'the-client-fetch-timeout-still-fails-a-slow-loader-request' },
+      async () => {
+        Reflect.set(globalThis, 'window', { __reactClientFetchTimeoutMs: 20 });
+        await pageLoaderHandler()({
+          request: new Request('http://localhost/tasks', { signal: new AbortController().signal }),
+          params: {},
+          context: undefined,
+        });
+        const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+
+        expect(signal?.aborted).toBe(false);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        expect(signal?.aborted).toBe(true);
+        expect((signal?.reason as Error | undefined)?.name).toBe('TimeoutError');
+      },
+    );
+
+    specTest('aborts the fetch of a navigation another navigation interrupts', followsNavigation, async () => {
+      const signals = new Map<string, AbortSignal>();
+      fetchMock.mockImplementation((input, init) => {
+        const url = String(input);
+        if (init?.signal) signals.set(url, init.signal);
+        if (!url.endsWith('/slow.json')) return Promise.resolve(Response.json({ page: 'fast' }));
+        // The slow endpoint answers only when its fetch aborts, as a network request does.
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+        });
+      });
+      const router = createMemoryRouter(
+        [
+          { path: '/', element: null },
+          { id: 'slow', path: '/slow', loader: pageLoaderHandler() as never, element: null },
+          { id: 'fast', path: '/fast', loader: pageLoaderHandler() as never, element: null },
+        ],
+        { initialEntries: ['/'] },
+      );
+
+      try {
+        const stale = router.navigate('/slow');
+        await router.navigate('/fast');
+        await stale;
+      } finally {
+        router.dispose();
+        fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      }
+      const { loaderData, location } = router.state;
+
+      expect(signals.get('http://localhost/slow.json')?.aborted).toBe(true);
+      expect(signals.get('http://localhost/fast.json')?.aborted).toBe(false);
+      expect(location.pathname).toBe('/fast');
+      expect(loaderData['slow']).toBeUndefined();
+    });
+
     specTest(
       'a loader HttpException reaches the error boundary with its status on a client navigation',
       {
