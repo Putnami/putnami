@@ -5,7 +5,7 @@
   "statement": "the promotion to latest copies the public npm packages to npmjs.org and moves their latest dist-tag, through a promotion target; putnami.ci.json declares no npm mirror, and canary and pull-request versions are never copied",
   "settled": "2026-12-07",
   "settledBy": "fdumay",
-  "adr": "tooling/cli/doc/adr/0145-the-npm-packages-reach-npmjs-at-the-promotion.md",
+  "adr": "tooling/cli/doc/adr/the-npm-packages-reach-npmjs-at-the-promotion.md",
   "check": {
     "kind": "json-value",
     "files": [

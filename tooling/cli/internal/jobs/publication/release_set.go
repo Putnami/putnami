@@ -257,7 +257,7 @@ type ReleaseSetRun struct {
 	// session finalizer does not (Finalizer).
 	barrierAttached bool
 	// projectCommandDeps are the commands the workspace's projects name under
-	// commands.<command>.dependsOn (CLI ADR 0097). ScopePlanning follows them,
+	// commands.<command>.dependsOn. ScopePlanning follows them,
 	// as the planner does, to keep the provider of each command they reach.
 	projectCommandDeps map[string][]string
 }
@@ -1983,8 +1983,8 @@ func mergeProjectsByID(members, verification []*workspace.Project) []*workspace.
 // that the build and package of @putnami/go depend on. The planner plans a
 // command dependency only with an extension in its scope, so without its
 // provider a build of a generated client's dependents compiled no client.
-// projectDeps are the commands projects name under commands.<command>.dependsOn
-// (CLI ADR 0097), which the planner follows too.
+// projectDeps are the commands projects name under commands.<command>.dependsOn,
+// which the planner follows too.
 func releaseVerificationExtensions(
 	extensions []*extension.ExtensionDescription,
 	selectedExtensions map[string]struct{},

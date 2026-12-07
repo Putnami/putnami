@@ -406,7 +406,7 @@ hosted run of that tag requests. It starts no run and authorizes nothing.
 Nobody copies the `@putnami/*` npm packages to npmjs.org by hand. The
 release-set provider copies them at the promotion to `latest`, with the
 npmjs.org credential it holds
-([ADR 0145](tooling/cli/doc/adr/0145-the-npm-packages-reach-npmjs-at-the-promotion.md)).
+([ADR the-npm-packages-reach-npmjs-at-the-promotion](tooling/cli/doc/adr/the-npm-packages-reach-npmjs-at-the-promotion.md)).
 The release owner needs no npmjs.org token to release.
 
 The workspace registers npmjs.org as a **promotion target**. When a person

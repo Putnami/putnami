@@ -155,3 +155,4 @@ does better edits the record in place, with its evidence.
 - [Repository rules live in `.agents/constraints.md`](adr/repository-rules-live-in-agents-constraints.md)
 - [Host hooks reach every session](adr/host-hooks-reach-every-session.md)
 - [Telemetry counts CI and agent runs and sends no identifier](adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
+- [The npm packages reach npmjs.org only at the promotion](adr/the-npm-packages-reach-npmjs-at-the-promotion.md)
