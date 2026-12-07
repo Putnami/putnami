@@ -69,6 +69,14 @@ response and stream work 31 %.
   1.4.4), so the server keeps the resolution Bun's `node` condition gives. The
   client build takes it (`src/ssr/generator/production-builds.ts`), which
   moves the `03-web` client bundles by a few bytes.
+- **Fixed cost of a page.** Timed per step at concurrency 1 in a production
+  server (Bun 1.4.5, 2026-12-07), a minimal page spends about 64 µs in its
+  handler: React's shell 29, React Router's `query` 17 (its route matching
+  10), the document wrap 7, the render lifetime 3, the CSP nonce 2.3 and the
+  request router 2. A pooled nonce, a request router made as an object
+  literal and an abort listener without options each cut 1.1 to 1.8 µs.
+  Skipping `query` for a page without a loader cuts 0.5 µs and needs React
+  Router's internals: not done.
 - **Across Bun 1.3.13 and 1.4.0** the minimal : 100-row : 1000-row ratios
   stayed at about 72 : 8 : 1: this workload is dominated by React's render loop.
 

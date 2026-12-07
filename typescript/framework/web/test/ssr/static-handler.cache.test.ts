@@ -194,6 +194,9 @@ describe('request static router', () => {
     expect(user.state.location.pathname).toBe('/users/3');
     expect(home.state.loaderData).not.toEqual(user.state.loaderData);
     expect(user.state.matches.at(-1)?.params).toEqual({ id: '3' });
+    // React Router's `state` getter gives every read its own maps.
+    expect(user.state.fetchers).not.toBe(home.state.fetchers);
+    expect(user.state.blockers).not.toBe(home.state.blockers);
     expect(
       requestStaticRouter(createStaticHandler(routes), await contextOf(handler, 'http://localhost/')).routes,
     ).not.toBe(home.routes);

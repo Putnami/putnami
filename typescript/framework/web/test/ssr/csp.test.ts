@@ -30,6 +30,13 @@ describe('generateCspNonce', () => {
     const decoded = Buffer.from(nonce, 'base64');
     expect(decoded.length).toBe(16);
   });
+
+  it('gives every nonce its own 16 bytes across refills of its random pool', () => {
+    // 600 nonces need three fills of the 4096-byte pool.
+    const nonces = Array.from({ length: 600 }, () => generateCspNonce());
+    expect(new Set(nonces).size).toBe(600);
+    for (const nonce of nonces) expect(Buffer.from(nonce, 'base64').length).toBe(16);
+  });
 });
 
 describe('buildCspHeader', () => {

@@ -1,4 +1,4 @@
-import type { DataRouter, RouteObject, StaticHandler, StaticHandlerContext } from 'react-router';
+import type { DataRouter, RouteObject, RouterState, StaticHandler, StaticHandlerContext } from 'react-router';
 import { createStaticHandler, createStaticRouter } from 'react-router';
 
 /**
@@ -40,10 +40,11 @@ export function createStaticHandlerCache(): StaticHandlerCache {
 }
 
 /**
- * The static router of each handler, its routes converted once; `null` for a
- * handler with a `lazy` route, whose routes change as they resolve.
+ * The static router of each handler, its routes converted once, with the state
+ * React Router gives it; `null` for a handler with a `lazy` route, whose
+ * routes change as they resolve.
  */
-const routers = new WeakMap<StaticHandler, DataRouter | null>();
+const routers = new WeakMap<StaticHandler, { router: DataRouter; state: RouterState } | null>();
 
 /** Whether a route of `routes`, at any depth, resolves its properties lazily. */
 function hasLazyRoute(routes: readonly { lazy?: unknown; children?: readonly unknown[] }[]): boolean {
@@ -77,6 +78,13 @@ const NO_REQUEST: StaticHandlerContext = {
  * the matches mapped to the converted routes, and the loader, action and error
  * data, over React Router's own defaults. The state is read from `context`
  * once, when the router is made, as `createStaticRouter` reads its matches.
+ * The defaults are read once per handler, and each request gets its own
+ * empty fetcher and blocker maps, as React Router's `state` getter gives.
+ *
+ * The request's router is an object literal over the template: its own
+ * `basename` and `state` hide the template's getters. `Object.create` with
+ * property descriptors and a spread of the `state` getter cost a page 1.2 µs
+ * more.
  *
  * A handler with a `lazy` route gets `createStaticRouter`'s router on every
  * request: a lazy route resolves on the handler's route when a request first
@@ -85,24 +93,28 @@ const NO_REQUEST: StaticHandlerContext = {
 export function requestStaticRouter(handler: StaticHandler, context: StaticHandlerContext): DataRouter {
   let template = routers.get(handler);
   if (template === undefined) {
-    template = hasLazyRoute(handler.dataRoutes) ? null : createStaticRouter(handler.dataRoutes, NO_REQUEST);
+    const router = hasLazyRoute(handler.dataRoutes) ? null : createStaticRouter(handler.dataRoutes, NO_REQUEST);
+    template = router && { router, state: router.state };
     routers.set(handler, template);
   }
   if (template === null) return createStaticRouter(handler.dataRoutes, context);
-  const { manifest } = template;
-  const state = {
-    ...template.state,
-    location: context.location,
-    matches: context.matches.map((match) => {
-      const route = manifest[match.route.id];
-      return route ? { ...match, route } : match;
-    }),
-    loaderData: context.loaderData,
-    actionData: context.actionData,
-    errors: context.errors,
-  };
-  return Object.create(template, {
-    basename: { value: context.basename, enumerable: true },
-    state: { value: state, enumerable: true },
-  }) as DataRouter;
+  const { router, state } = template;
+  const { manifest } = router;
+  return {
+    __proto__: router,
+    basename: context.basename,
+    state: {
+      ...state,
+      location: context.location,
+      matches: context.matches.map((match) => {
+        const route = manifest[match.route.id];
+        return route ? { ...match, route } : match;
+      }),
+      loaderData: context.loaderData,
+      actionData: context.actionData,
+      errors: context.errors,
+      fetchers: new Map(),
+      blockers: new Map(),
+    },
+  } as unknown as DataRouter;
 }
