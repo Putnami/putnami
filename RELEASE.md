@@ -86,16 +86,15 @@ No artifact is deleted.
 ## npm packages on npmjs.org
 
 The public `@putnami/*` npm packages reach npmjs.org without a manual step:
-`putnami.ci.json` declares `distribution.registries.npm.mirror.to`, and the
-release-set provider copies the released versions there with its own
-credential. Canary and pull-request versions are never copied. The 0.5.0
-packages were the last ones copied by hand. The copy happens when the tagged
-release is published, before the release smoke and the promotion; npmjs.org
-lets a version be unpublished only within 72 hours, so a copied version is
-treated as permanent.
+when the release owner promotes a release to `latest`, the release-set
+provider copies its npm packages there with its own credential, and moves
+their `latest` dist-tag to the promoted version. A release that fails its
+install tests is never promoted, so it never reaches npmjs.org. Canary and
+pull-request versions are never copied. The 0.5.0 packages were the last ones
+copied by hand.
 [RELEASING.md](RELEASING.md#the-npm-packages-reach-npmjsorg) gives the
 one-time setup a workspace administrator runs, the rollback and the check
-after each release.
+after each promotion.
 
 ## Compatibility before v1.0.0
 

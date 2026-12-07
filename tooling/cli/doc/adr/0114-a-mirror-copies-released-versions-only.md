@@ -2,6 +2,9 @@
 
 - **Status**: accepted
 - **Date**: 2026-11-26
+- **Amended by**: [ADR 0145](0145-the-npm-packages-reach-npmjs-at-the-promotion.md),
+  for this repository only: it declares no mirror and copies to npmjs.org at
+  the promotion
 - **Scope**: `@putnami/cli` (`internal/jobs/publication`: the mirror intent of
   the release request)
 
