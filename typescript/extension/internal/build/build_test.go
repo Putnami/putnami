@@ -1371,8 +1371,8 @@ func TestResolveCompileOutputFile_NestedEntrypoint(t *testing.T) {
 
 func TestBuildCompileArgs(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("", "serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
-	want := []string{"build", "--compile", "--env=disable", "serve.ts",
+	args := buildCompileArgs("/w/bun-compile.ts", "", "serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
+	want := []string{"--no-install", "/w/bun-compile.ts", "serve.ts",
 		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64"}
 	if !slices.Equal(args, want) {
 		t.Errorf("buildCompileArgs() = %v, want %v", args, want)
@@ -1381,9 +1381,9 @@ func TestBuildCompileArgs(t *testing.T) {
 
 func TestBuildCompileArgs_Config(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
-	want := []string{"build", "--config=/p/bunfig.toml", "--compile", "--env=disable", "/p/serve.ts",
-		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64"}
+	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", false)
+	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
+		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--config=/p/bunfig.toml"}
 	if !slices.Equal(args, want) {
 		t.Errorf("buildCompileArgs() = %v, want %v", args, want)
 	}
@@ -1391,9 +1391,9 @@ func TestBuildCompileArgs_Config(t *testing.T) {
 
 func TestBuildCompileArgs_Bytecode(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-service-config", "the-compile-reads-node-env-at-run-time")
-	args := buildCompileArgs("/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true)
-	want := []string{"build", "--config=/p/bunfig.toml", "--compile", "--env=disable", "--bytecode", "--format=esm", "/p/serve.ts",
-		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64"}
+	args := buildCompileArgs("/w/bun-compile.ts", "/p/bunfig.toml", "/p/serve.ts", "/out/serve-linux-x64", "bun-linux-x64", true)
+	want := []string{"--no-install", "/w/bun-compile.ts", "/p/serve.ts",
+		"--outfile", "/out/serve-linux-x64", "--target", "bun-linux-x64", "--bytecode", "--config=/p/bunfig.toml"}
 	if !slices.Equal(args, want) {
 		t.Errorf("buildCompileArgs() = %v, want %v", args, want)
 	}
@@ -1488,7 +1488,8 @@ func TestRunCompile_BytecodeFollowsTheBunVersion(t *testing.T) {
 				t.Fatalf("compiles = %d, want 2", len(compiles))
 			}
 			for _, args := range compiles {
-				if got := slices.Contains(args, "--bytecode") && slices.Contains(args, "--format=esm"); got != tc.want {
+				// The compile script writes an ES module, with or without bytecode.
+				if got := slices.Contains(args, "--bytecode"); got != tc.want {
 					t.Errorf("bun %s: compile args %v carry bytecode = %v, want %v", tc.version, args, got, tc.want)
 				}
 			}

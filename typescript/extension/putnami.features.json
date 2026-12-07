@@ -1181,6 +1181,21 @@
           }
         },
         {
+          "id": "compiled-react-values",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "putnami-build-runs-the-application-compile-script",
+              "the-compile-applies-the-project-bunfig",
+              "the-executable-reads-react-exports-as-bun-run-does"
+            ]
+          }
+        },
+        {
           "id": "node-serve",
           "stage": "coded",
           "evidenceKinds": [

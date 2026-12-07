@@ -321,6 +321,10 @@
       "text": "On bun, the compile step reads the version of the Bun that runs it. Bun 1.4.5 or later writes an executable that carries its bundle's bytecode, as an ES module; an earlier Bun writes it without bytecode, so an executable stays byte-identical across compiles of the same inputs. A Bun whose version cannot be read fails the compile."
     },
     {
+      "id": "compiled-react-values",
+      "text": "On bun, the compile step runs the compile script of @putnami/application through Bun.build: it applies the build keys of the project's bunfig.toml as bun build --config does and refuses the keys it cannot apply. An ES module that imports a CommonJS module of react, react-dom or react-router reads its exports as plain values, as under bun run, and not through a getter per call; a require() keeps the module itself."
+    },
+    {
       "id": "node-serve",
       "text": "On node, serve bundles the serve entrypoint, the ./serve export else the run entrypoint, as compile does, and starts node --enable-source-maps on it with the environment, port and log forwarding of a Bun serve. The bundle resolves packages from the project's node_modules. With watch on, it rebuilds when a file the bundle was built from changes and restarts node; a rebuild that fails reports its errors and keeps the running process and its bundle."
     },

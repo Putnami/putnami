@@ -615,7 +615,26 @@ Output is written to `types/` of the command output directory.
 
 ### Phase 4: Compile
 
-Invokes `bun build --compile` to produce standalone executables.
+Compiles standalone executables with `bun-compile.ts`, the compile script of
+`@putnami/application`, which `putnami-build` runs too. The script calls
+`Bun.build` and writes the executable `bun build --compile --env=disable`
+writes, with one plugin. `bun build` loads no plugin.
+
+**React exports.** In a Bun bundle, an ES module reads a CommonJS module
+through one getter per export, on every call: each JSX element is one. The
+plugin gives each ES module that imports `react`, `react-dom` or
+`react-router`, or a subpath of one, the exports as plain values, read once
+when the module runs. `bun run` gives an ES module the same values, so the
+executable reads what `bun run` reads:
+
+- **Assigned later:** an export that the CommonJS module assigns after it ran
+  is not seen. These modules assign their exports once.
+- **`require()`:** a module that requires the specifier keeps the module itself.
+- **`__esModule`:** a module that sets `__esModule` and its own `default`
+  keeps Bun's import.
+- **Other packages** keep Bun's getters.
+
+On a table of 1000 rows, the plugin removes 4000 getter calls per render.
 
 **Bytecode.** When the Bun that runs the compile is 1.4.5 or later, the
 executable carries the bundle's precompiled bytecode (`--bytecode
@@ -726,8 +745,12 @@ and `putnami-node.json`, which names the module node starts.
 Bun runs from a temporary directory under `compile/`, not from the
 project. Bun writes each executable to a temporary file in its working
 directory before it renames the file, so the project source tree never holds
-that file. The entrypoint still resolves against the project, and Bun reads the
-project's `bunfig.toml` through `--config`.
+that file. The entrypoint still resolves against the project. `Bun.build`
+does not read a `bunfig.toml`, so the compile script reads the project's and
+applies its build keys as `bun build --config` does: `define`, `loader`,
+`external`, `jsx`, `jsxImportSource`, `jsxFactory`, `jsxFragment` and
+`macros = false`. It refuses a table of macros, `[bundle] entryPoints` and
+`[bundle] packages`, which it cannot apply.
 
 ### Phase 5: Infra (workloads only)
 

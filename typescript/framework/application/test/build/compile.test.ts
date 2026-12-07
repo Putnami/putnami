@@ -1,6 +1,8 @@
 /** The compile step putnami-build runs: the arguments and environment of `putnami build --compile`. */
+import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import {
+  COMPILE_SCRIPT,
   compileArgs,
   compileEnv,
   compileOutputFile,
@@ -21,30 +23,38 @@ describe('compile', () => {
 
   it('passes the CLI compile arguments', () => {
     expect(
-      compileArgs(undefined, '/p/.gen/src/serve.bundled.ts', '/o/serve.bundled-linux-x64', 'bun-linux-x64', false),
+      compileArgs(
+        '/s/bun-compile.ts',
+        undefined,
+        '/p/.gen/src/serve.bundled.ts',
+        '/o/serve.bundled-linux-x64',
+        'bun-linux-x64',
+        false,
+      ),
     ).toEqual([
-      'build',
-      '--compile',
-      '--env=disable',
+      '--no-install',
+      '/s/bun-compile.ts',
       '/p/.gen/src/serve.bundled.ts',
       '--outfile',
       '/o/serve.bundled-linux-x64',
       '--target',
       'bun-linux-x64',
     ]);
-    expect(compileArgs('/p/bunfig.toml', 'e.ts', 'o', 't', true)).toEqual([
-      'build',
-      '--config=/p/bunfig.toml',
-      '--compile',
-      '--env=disable',
-      '--bytecode',
-      '--format=esm',
+    expect(compileArgs('/s/bun-compile.ts', '/p/bunfig.toml', 'e.ts', 'o', 't', true)).toEqual([
+      '--no-install',
+      '/s/bun-compile.ts',
       'e.ts',
       '--outfile',
       'o',
       '--target',
       't',
+      '--bytecode',
+      '--config=/p/bunfig.toml',
     ]);
+  });
+
+  it('runs the compile script beside this module', () => {
+    expect(COMPILE_SCRIPT).toBe(join(import.meta.dir, '../../src/build/bun-compile.ts'));
   });
 
   it('names targets and executables as the CLI does', () => {

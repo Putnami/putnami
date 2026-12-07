@@ -1,11 +1,16 @@
 /**
- * Compile the bundled serve entry into one executable with `bun build
- * --compile`, with the arguments and environment `putnami build --compile`
- * uses (the TypeScript extension's `build.RunCompile`).
+ * Compile the bundled serve entry into one executable with `bun-compile.ts`,
+ * with the arguments and environment `putnami build --compile` uses (the
+ * TypeScript extension's `build.RunCompile`, which runs a byte-identical copy
+ * of `bun-compile.ts`).
  */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { arch, platform } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** The script that compiles one executable: `bun build --compile` with the reactValues plugin. */
+export const COMPILE_SCRIPT = fileURLToPath(new URL('./bun-compile.ts', import.meta.url));
 
 /** The earliest Bun release that writes byte-identical `--bytecode` output. */
 const REPRODUCIBLE_BYTECODE_BUN: readonly [number, number, number] = [1, 4, 5];
@@ -76,23 +81,23 @@ export function compilesReproducibleBytecode(bunVersion: string): boolean {
 }
 
 /**
- * The `bun build --compile` arguments. `--env=disable` keeps every
- * `process.env` read, NODE_ENV included, a run-time read; with bytecode the
- * executable starts without parsing its bundle, and `--format=esm` keeps the
- * module format a plain compile uses.
+ * The bun arguments of a compile: `script`, a copy of `bun-compile.ts`, writes
+ * what `bun build --compile --env=disable` writes, with the reactValues
+ * plugin. `--env=disable` keeps every `process.env` read, NODE_ENV included,
+ * a run-time read; with bytecode the executable starts without parsing its
+ * bundle. `--no-install` keeps the script from installing a package.
  */
 export function compileArgs(
+  script: string,
   config: string | undefined,
   entrypoint: string,
   outputFile: string,
   target: string,
   bytecode: boolean,
 ): string[] {
-  const args = ['build'];
+  const args = ['--no-install', script, entrypoint, '--outfile', outputFile, '--target', target];
+  if (bytecode) args.push('--bytecode');
   if (config) args.push(`--config=${config}`);
-  args.push('--compile', '--env=disable');
-  if (bytecode) args.push('--bytecode', '--format=esm');
-  args.push(entrypoint, '--outfile', outputFile, '--target', target);
   return args;
 }
 
@@ -122,7 +127,8 @@ export interface CompileOptions {
 /**
  * Compile one executable and answer its path. Bun runs from a directory of its
  * own under outdir, never from the project, so its temporary files never land
- * in the source tree; the project's bunfig.toml is passed with --config.
+ * in the source tree; the project's bunfig.toml is passed with --config, and
+ * the script applies its build keys.
  */
 export async function compile(options: CompileOptions): Promise<string> {
   const bun = options.bun ?? process.execPath;
@@ -142,7 +148,7 @@ export async function compile(options: CompileOptions): Promise<string> {
     }
     const bytecode = compilesReproducibleBytecode(version.stdout.toString());
     const outputFile = compileOutputFile(outdir, options.entrypoint, options.target);
-    const proc = Bun.spawn([bun, ...compileArgs(config, entry, outputFile, options.target, bytecode)], {
+    const proc = Bun.spawn([bun, ...compileArgs(COMPILE_SCRIPT, config, entry, outputFile, options.target, bytecode)], {
       cwd: workDir,
       env: compileEnv(),
       stdout: 'ignore',

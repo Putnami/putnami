@@ -67,6 +67,10 @@
       ]
     },
     {
+      "id": "compile-script",
+      "text": "putnami-build and putnami build --compile run one compile script, bun-compile.ts. It applies the build keys of the project's bunfig.toml as bun build --config does, and an ES module that imports a CommonJS module of react, react-dom or react-router reads its exports as plain values, as under bun run."
+    },
+    {
       "id": "build-config-guard",
       "text": "Without the CLI's build stamp, the generate step writes the config definition paths the capability manifest declares from the project's plugin tree and config registry, and the putnami-build binary's start guard asserts them: it refuses to start on the same missing one as the binary putnami build compiles. A definition the CLI merges from a dependency's capability manifest is not asserted."
     },

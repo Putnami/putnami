@@ -52,10 +52,14 @@ It runs at build time only. A running application never calls it.
    file), imports the app entrypoint (package.json `main`, else `src/main.ts`),
    registers the generated server modules and runs the project's serve entry
    (the `./serve` export, else `src/serve.ts`), or starts the app itself.
-4. Compiles the entry into one executable with `bun build --compile
-   --env=disable`, and `--bytecode --format=esm` from Bun 1.4.5 on, from a
-   directory of its own under the output directory. The project's
-   `bunfig.toml`, when it has one, is passed with `--config`.
+4. Compiles the entry into one executable with the script
+   `src/build/bun-compile.ts`, from a directory of its own under the output
+   directory. The script writes what `bun build --compile --env=disable`
+   writes, and `--bytecode --format=esm` from Bun 1.4.5 on. It applies the
+   build keys of the project's `bunfig.toml`, when it has one, as
+   `bun build --config` does. An ES module that imports a CommonJS module of
+   `react`, `react-dom` or `react-router` reads its exports as plain values,
+   as under `bun run`, and not through a getter per call.
 5. With `--image`, stages beside the executable `.gen/public` (the client
    assets), `putnami-buildinfo.json` (the build stamp) and a `Dockerfile`.
 
@@ -74,9 +78,10 @@ under `putnami build`.
 ## The same build as `putnami build`
 
 `putnami build --compile` and `putnami-build` write the same bundled serve
-entry for the same activation, and compile it with the same arguments: built
-with the same Bun into the same output directory, the two executables are
-byte-identical. Bun's bundle names each module by its path relative to the
+entry for the same activation, and compile it with the same script and the
+same arguments: `putnami build` embeds a byte-identical copy of
+`bun-compile.ts`. Built with the same Bun into the same output directory, the
+two executables are byte-identical. Bun's bundle names each module by its path relative to the
 directory the compile runs from, so another output directory changes those
 comments, not the code.
 

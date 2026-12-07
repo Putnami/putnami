@@ -1,6 +1,7 @@
 package build
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,19 @@ import (
 	"go.putnami.dev/sdk/extension/exec"
 	"go.putnami.dev/typescript/extension/internal/toolchain"
 )
+
+// compileScript is bun-compile.ts: the compile of one executable, `bun build
+// --compile` with the reactValues plugin, which serves ES modules the values
+// of the React packages' CommonJS exports in place of Bun's getters. It is a
+// byte-identical copy of src/build/bun-compile.ts of @putnami/application,
+// which putnami-build runs; its header says what it writes.
+//
+//go:embed bun-compile.ts
+var compileScript []byte
+
+// compileScriptName is the file name of compileScript in the compile's
+// working directory.
+const compileScriptName = "bun-compile.ts"
 
 // execRunFunc is the function used to run subprocesses. It defaults to exec.Run
 // but can be replaced in tests for isolation.
@@ -169,34 +183,30 @@ func resolveCompileOutputFile(outputPath, entrypoint, target string) string {
 	return outputFile
 }
 
-// buildCompileArgs builds the bun build --compile args. A non-empty config
-// names the bunfig.toml that bun reads instead of the one in its working
-// directory. With bytecode, the executable carries the bundle's precompiled
-// bytecode, so it starts without parsing the bundle. --format=esm keeps the
-// module format a plain compile uses: with --bytecode, bun defaults to cjs.
-func buildCompileArgs(config, entrypoint, outputFile, target string, bytecode bool) []string {
-	args := []string{"build"}
+// buildCompileArgs builds the bun args of a compile: script, a copy of
+// compileScript, writes what `bun build --compile --env=disable` writes, with
+// the reactValues plugin. A non-empty config names the bunfig.toml whose build
+// keys the script applies, as bun build --config does. --env=disable keeps
+// every process.env read, NODE_ENV included, a run-time read, as the transpile
+// and the Node bundle do: without it Bun inlines the builder's NODE_ENV
+// ("development" by default), so an executable an image runs with
+// NODE_ENV=production would read the local config environment and serve
+// development error pages. The JSX runtime is the one choice --env=disable
+// leaves to the builder: see compileEnv. With bytecode, the executable carries
+// the bundle's precompiled bytecode, so it starts without parsing the bundle.
+// --no-install keeps the script from installing a package.
+func buildCompileArgs(script, config, entrypoint, outputFile, target string, bytecode bool) []string {
+	args := []string{"--no-install", script, entrypoint, "--outfile", outputFile, "--target", target}
+	if bytecode {
+		args = append(args, "--bytecode")
+	}
 	if config != "" {
 		args = append(args, "--config="+config)
 	}
-	// --env=disable keeps every process.env read, NODE_ENV included, a run-time
-	// read, as the transpile and the Node bundle do. Without it Bun inlines the
-	// builder's NODE_ENV ("development" by default), so an executable an image
-	// runs with NODE_ENV=production would read the local config environment
-	// and serve development error pages. The JSX runtime is the one choice
-	// --env=disable leaves to the builder: see compileEnv.
-	args = append(args, "--compile", "--env=disable")
-	if bytecode {
-		args = append(args, "--bytecode", "--format=esm")
-	}
-	return append(args,
-		entrypoint,
-		"--outfile", outputFile,
-		"--target", target,
-	)
+	return args
 }
 
-// compileEnv is the environment bun build --compile runs with.
+// compileEnv is the environment the compile runs with.
 //
 // A compile picks its JSX runtime from the builder's NODE_ENV, even with
 // --env=disable: unless it is "production", every JSX element becomes a
@@ -273,14 +283,14 @@ func parseBunVersion(output string) ([3]int, bool) {
 	return version, true
 }
 
-// RunCompile invokes bun build --compile once per resolved target.
+// RunCompile compiles one executable per resolved target, with compileScript.
 //
 // The target set is a PARAMETER, never a decision made here: the caller
 // resolves it from plan-time inputs (ResolveCompileTargets) so the set that
 // produced a cache entry is the set its key was computed from.
 //
 // Bun runs from a directory of its own under outputPath, never from the
-// project. bun build --compile writes each executable to a temporary
+// project. The compile writes each executable to a temporary
 // ".<hash>-<n>.bun-build" file in its working directory, and extracts each
 // cross-compilation runtime to a ".<hash>-<n>.tmp" directory there. In the
 // project, git lists them as untracked files while the compile runs, so a
@@ -290,7 +300,7 @@ func parseBunVersion(output string) ([3]int, bool) {
 // The working directory decides two inputs, and both stay bound to the
 // project: the entrypoint resolves against projectPath, and the project's
 // bunfig.toml, which bun reads only from its working directory, is passed
-// with --config.
+// with --config. The working directory holds compileScript too.
 func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targets []string) ([]string, []string, error) {
 	outputPath, err := filepath.Abs(outputPath)
 	if err != nil {
@@ -314,6 +324,11 @@ func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targe
 		config = ""
 	}
 
+	script := filepath.Join(workDir, compileScriptName)
+	if err := os.WriteFile(script, compileScript, 0o600); err != nil {
+		return nil, nil, fmt.Errorf("write the compile script: %w", err)
+	}
+
 	var files []string
 	var errors []string
 	bytecode, err := bunCompilesReproducibleBytecode(bunBin, workDir)
@@ -324,7 +339,7 @@ func RunCompile(bunBin, projectPath, outputPath string, entrypoint string, targe
 	for _, target := range targets {
 		outputFile := resolveCompileOutputFile(outputPath, entrypoint, target)
 
-		args := buildCompileArgs(config, entry, outputFile, target, bytecode)
+		args := buildCompileArgs(script, config, entry, outputFile, target, bytecode)
 
 		result, err := execRunFunc(bunBin, args, exec.Dir(workDir), exec.Env(toolchain.BunEnv(compileEnv())), exec.Timeout(5*time.Minute))
 		if err != nil {

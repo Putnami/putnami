@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"os"
 	stdexec "os/exec"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/gittest"
 )
 
@@ -111,6 +113,7 @@ func TestRunCompileLeavesNoUntrackedFileInTheProject(t *testing.T) {
 // the project, and checks the two inputs Bun takes from its working directory
 // still come from the project: the relative entrypoint and the bunfig.toml.
 func TestRunCompileKeepsTheProjectInputs(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "the-compile-applies-the-project-bunfig")
 	bunBin, err := stdexec.LookPath("bun")
 	if err != nil {
 		t.Skip("bun is not installed")
@@ -152,5 +155,84 @@ func TestRunCompileKeepsTheProjectInputs(t *testing.T) {
 		if e.Name() != "src" && e.Name() != "bunfig.toml" {
 			t.Errorf("the compile left %q in the project", e.Name())
 		}
+	}
+}
+
+// TestCompileScriptIsTheApplicationCopy guards the one compile of
+// putnami build and putnami-build: compileScript is the bytes of the compile
+// script of @putnami/application.
+func TestCompileScriptIsTheApplicationCopy(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "putnami-build-runs-the-application-compile-script")
+	source := filepath.Join("..", "..", "..", "framework", "application", "src", "build", compileScriptName)
+	want, err := os.ReadFile(source)
+	if err != nil {
+		t.Skipf("the application compile script is not in this checkout: %v", err)
+	}
+	if !bytes.Equal(compileScript, want) {
+		t.Errorf("internal/build/%s differs from %s: copy it", compileScriptName, filepath.ToSlash(source))
+	}
+}
+
+// reactValuesProject is a project whose react is a CommonJS module that
+// changes its own export when the entry calls patch(). An ES module that
+// reads the export as a value prints the version; one that reads it through
+// a getter prints "patched".
+var reactValuesProject = map[string]string{
+	"package.json":                    `{"name":"site","private":true}`,
+	"node_modules/react/package.json": `{"name":"react","version":"19.0.0","main":"index.js"}`,
+	"node_modules/react/index.js": "exports.version = '19.0.0';\n" +
+		"exports.patch = function () { exports.version = 'patched'; };\n",
+	"src/main.ts": "import { patch, version } from 'react';\npatch();\nconsole.log(version);\n",
+}
+
+// TestCompiledExecutableReadsReactExportsAsBunRunDoes compiles with the real
+// Bun and runs the executable: it prints what `bun run` prints for the same
+// entry, the React export as a value.
+func TestCompiledExecutableReadsReactExportsAsBunRunDoes(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "compiled-react-values", "the-executable-reads-react-exports-as-bun-run-does")
+	if testing.Short() {
+		t.Skip("compiles an executable")
+	}
+	bunBin, err := stdexec.LookPath("bun")
+	if err != nil {
+		t.Skip("bun is not installed")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(root, "site")
+	for rel, body := range reactValuesProject {
+		path := filepath.Join(project, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := stdexec.Command(bunBin, "--no-install", "src/main.ts")
+	run.Dir = project
+	want, err := run.Output()
+	if err != nil {
+		t.Fatalf("bun run src/main.ts: %v", err)
+	}
+	if strings.TrimSpace(string(want)) != "19.0.0" {
+		t.Fatalf("bun run printed %q, want the version as a value", want)
+	}
+	target := "bun-" + runtime.GOOS + "-" + bunArch(runtime.GOARCH)
+
+	files, errs, err := RunCompile(bunBin, project, filepath.Join(t.TempDir(), "compile"), "./src/main.ts", []string{target})
+	if err != nil || len(errs) > 0 || len(files) != 1 {
+		t.Fatalf("RunCompile = %v, %v, %v; want one executable", files, errs, err)
+	}
+	executable := stdexec.Command(files[0])
+	executable.Dir = t.TempDir()
+	got, err := executable.Output()
+	if err != nil {
+		t.Fatalf("run %s: %v", files[0], err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("the executable printed %q, want %q as bun run prints", got, want)
 	}
 }

@@ -32,6 +32,7 @@
     "typescript/application-lifecycle#build-runner",
     "typescript/application-lifecycle#bun-only-generate-declares-infra",
     "typescript/application-lifecycle#capability-publication",
+    "typescript/application-lifecycle#compile-script",
     "typescript/application-lifecycle#completed-startup-readiness",
     "typescript/application-lifecycle#composition-invalidation",
     "typescript/application-lifecycle#darc-runtime-enforcement",

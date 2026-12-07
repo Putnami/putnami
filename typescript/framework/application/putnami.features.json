@@ -142,6 +142,18 @@
           }
         },
         {
+          "id": "compile-script",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-compile-applies-the-bunfig-as-bun-build-does",
+              "the-executable-reads-react-exports-as-bun-run-does"
+            ]
+          }
+        },
+        {
           "id": "dev-command",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
