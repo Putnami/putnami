@@ -1641,6 +1641,44 @@
           }
         }
       ]
+    },
+    {
+      "id": "cloud/deploy-rotate-database-password",
+      "type": "feature",
+      "name": "Workload database password rotation from a deploy",
+      "outcome": "putnami cloud deploy publish-v2 --rotate-database-password rotates the Postgres password of exactly the named workloads' logins in that deploy, and refuses a tagged run",
+      "owner": "cloud",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "rotation-set-on-named-projects",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "deploy-rotation-sets-named-projects-only",
+              "deploy-rotation-refuses-unknown-project",
+              "deploy-rotation-help-names-restart"
+            ]
+          }
+        },
+        {
+          "id": "tagged-run-refused",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "deploy-rotation-refuses-tagged-run"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

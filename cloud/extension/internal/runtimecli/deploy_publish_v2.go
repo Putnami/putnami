@@ -78,9 +78,65 @@ type publishV2AcceptanceReceipt struct {
 }
 
 type publishV2ControlRequest struct {
-	EnvironmentDefinitionRevision int64                   `json:"environment_definition_revision"`
-	ReleaseSetRef                 publishV2ReleaseSetRef  `json:"release_set_ref"`
-	Projects                      []publishV2ProjectInput `json:"projects"`
+	EnvironmentDefinitionRevision int64                     `json:"environment_definition_revision"`
+	ReleaseSetRef                 publishV2ReleaseSetRef    `json:"release_set_ref"`
+	Projects                      []publishV2ControlProject `json:"projects"`
+}
+
+// publishV2ControlProject is one project of the body sent to Control: the
+// request file's selectors, plus the rotation only the
+// --rotate-database-password flag sets. The request file cannot carry the
+// member, since its decoder refuses unknown fields, so the flag alone decides
+// which logins a deploy rotates.
+type publishV2ControlProject struct {
+	publishV2ProjectInput
+	// RotateDatabasePassword asks Control to issue, apply and promote a new
+	// password of the workload's database login in this deploy. Omitted when
+	// false, so a deploy without the flag sends the body it always sent.
+	RotateDatabasePassword bool `json:"rotate_database_password,omitempty"`
+}
+
+// publishV2TaggedReleaseIDPrefix starts the release id of a tagged run
+// (cv_<tag>_<digest>), the form Control reads a revision tag from.
+const publishV2TaggedReleaseIDPrefix = "cv_"
+
+// publishV2RotationTargets reads --rotate-database-password: a comma-separated
+// list of the projects whose database password the deploy rotates. Each name
+// must be a project the request deploys, once.
+func publishV2RotationTargets(params map[string]any, input publishV2DeployInput) (map[string]bool, error) {
+	if clicore.Param(params, "rotate-database-password", "rotateDatabasePassword") == nil {
+		return nil, nil
+	}
+	// A flag that is present but empty, such as an unset shell variable, is
+	// refused rather than read as no rotation: the deploy would otherwise go
+	// out and leave a leaked password valid.
+	raw := clicore.StringParam(params, "rotate-database-password", "rotateDatabasePassword")
+	deployed := make(map[string]bool, len(input.Projects))
+	for _, project := range input.Projects {
+		deployed[project.Name] = true
+	}
+	targets := map[string]bool{}
+	for _, name := range strings.Split(raw, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" || targets[name] {
+			return nil, clicore.NewError("--rotate-database-password names each project once, separated by commas", clicore.ExitUsage)
+		}
+		if !deployed[name] {
+			return nil, clicore.NewError(fmt.Sprintf("--rotate-database-password names %s, which the request file does not deploy", name), clicore.ExitUsage)
+		}
+		targets[name] = true
+	}
+	return targets, nil
+}
+
+// refusePublishV2TaggedRotation refuses a rotation in a tagged run, as
+// Control's preflight does: a tagged revision signs in with the main
+// revision's login, so it may not change that login's password.
+func refusePublishV2TaggedRotation(releaseID string, targets map[string]bool) error {
+	if len(targets) > 0 && strings.HasPrefix(releaseID, publishV2TaggedReleaseIDPrefix) {
+		return clicore.NewError("--rotate-database-password: a tagged run cannot rotate the database password; deploy the main channel instead", clicore.ExitUsage)
+	}
+	return nil
 }
 
 // DeployPublishV2 accepts the immutable environment definition at Source and
@@ -178,9 +234,7 @@ func deployPublishV2(params map[string]any, ctx *deployCtx, input publishV2Deplo
 	if ioctx.Now == nil {
 		ioctx.Now = time.Now
 	}
-	reqCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	receipt, err := acceptPublishV2Environment(reqCtx, ctx, input)
+	rotate, err := publishV2RotationTargets(params, input)
 	if err != nil {
 		return err
 	}
@@ -188,13 +242,26 @@ func deployPublishV2(params map[string]any, ctx *deployCtx, input publishV2Deplo
 	if err != nil {
 		return err
 	}
+	if err := refusePublishV2TaggedRotation(releaseID, rotate); err != nil {
+		return err
+	}
+	reqCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	receipt, err := acceptPublishV2Environment(reqCtx, ctx, input)
+	if err != nil {
+		return err
+	}
+	projects := make([]publishV2ControlProject, len(input.Projects))
+	for index, project := range input.Projects {
+		projects[index] = publishV2ControlProject{publishV2ProjectInput: project, RotateDatabasePassword: rotate[project.Name]}
+	}
 	body := map[string]any{
 		"environment": ctx.environment,
 		"release_id":  releaseID,
 		"publish_v2": publishV2ControlRequest{
 			EnvironmentDefinitionRevision: receipt.Revision,
 			ReleaseSetRef:                 input.ReleaseSetRef,
-			Projects:                      append([]publishV2ProjectInput(nil), input.Projects...),
+			Projects:                      projects,
 		},
 	}
 	targets := make([]deployTarget, len(input.Projects))

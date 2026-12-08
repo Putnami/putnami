@@ -1936,6 +1936,10 @@
           "type": "string",
           "description": "Closed Publish v2 deployment document used by `deploy publish-v2`; carries an immutable source revision, release-set reference, and exact image/config member selectors plus each workload's ordered migration members."
         },
+        "rotate-database-password": {
+          "type": "string",
+          "description": "For `deploy publish-v2`: rotate the Postgres password of the database login of each named project (comma-separated, each one the request file deploys) in this deploy. The rotation rolls a new revision, so it restarts the service on the new password. A tagged run cannot rotate. Runbook: database-login-password-leak in Putnami/cloud."
+        },
         "timeout": {
           "type": "string",
           "default": "5m",

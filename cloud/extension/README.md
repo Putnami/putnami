@@ -1279,6 +1279,7 @@ putnami cloud env doctor [<env>] [--strict]       # CD prerequisites as a status
 putnami cloud env enable [<env>]
 putnami cloud infra plan [<project>] [--output=json]  # the deployment plan of each workspace workload, from its aggregated infra manifest
 putnami cloud deploy publish-v2 --request-file ./publish-v2-deploy.json [--env prod] [--wait] [--timeout <dur>]  # operator: submit an exact release set
+putnami cloud deploy publish-v2 --request-file ./publish-v2-deploy.json --rotate-database-password <project>[,<project>] --wait  # operator: rotate those workloads' database passwords; restarts them
 putnami cloud deploy status <release-id>           # one release as a status node; exits 1 when it failed, or ended partial or skipped
 putnami cloud logs [<app>] [--env <env>] [--since <t>] [--level <sev>] [--follow] [--output=jsonl]
 putnami cloud logs [<app>] --cursor <c> | --all     # cursor pagination / follow all pages
@@ -1732,6 +1733,31 @@ that workload back. For example:
 The owner APIs revalidate the accepted definition, release set, and member
 membership before deployment. Variants and managed-data deployment remain
 unsupported and fail closed.
+
+`--rotate-database-password <project>[,<project>]` rotates the Postgres
+password of each named workload's database login in that deploy: the CLI sets
+`rotate_database_password` on exactly those projects of the `publish_v2` body,
+and Config issues a new password that the deploy's login step applies and
+promotes. Each name must be a project the request file deploys; the request
+file itself cannot set the member. The rotation rolls a new revision, so it
+restarts the service: until the new revision serves, instances of the old one
+cannot open new database connections. A tagged run cannot rotate, since its
+revision signs in with the main revision's login, and Control's preflight
+refuses it; this command never starts a tagged run, and still refuses a
+rotation under a tagged release id before any call.
+
+To answer a leaked login, follow the runbook
+`docs/runbooks/database-login-password-leak.md` in Putnami/cloud: name the
+login, then, in place of its step 3's hand-edited Control body, deploy the
+serving release's request file with the flag. Keep only the leaked workload's
+project in that file: every project it names rolls a new revision. Then check
+the new generation as its step 4 says, and restart the instances its Restart
+section lists:
+
+```bash
+putnami cloud deploy publish-v2 --env prod --request-file serving.json \
+  --rotate-database-password apps/service --wait
+```
 
 `--wait` polls `GET /deploy/<release_id>` until the release settles or
 `--timeout` fires (default 5 m), and reports the durable service-worker

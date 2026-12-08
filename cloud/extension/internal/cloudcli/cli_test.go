@@ -3101,7 +3101,7 @@ func TestExtensionManifestHasNoClassicDeploy(t *testing.T) {
 	}
 	flags, _ := deploy["flags"].(map[string]any)
 	got := slices.Sorted(maps.Keys(flags))
-	want := []string{"auth-url", "client-id", "control-plane-url", "env", "request-file", "strict", "timeout", "wait"}
+	want := []string{"auth-url", "client-id", "control-plane-url", "env", "request-file", "rotate-database-password", "strict", "timeout", "wait"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("cloud-deploy flags = %v, want %v", got, want)
 	}
