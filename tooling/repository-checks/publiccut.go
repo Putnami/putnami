@@ -70,6 +70,52 @@ var publicCutRemovedRoots = map[string]bool{
 	"web":        true,
 }
 
+// A post of the Putnami Journal, sites/putnami.dev/blog/<slug>.md, is a dated
+// publication. It cites the issues and pull requests of this repository whose
+// work it reports, as a benchmark post links the work that addresses each of
+// its losses. Those citations are its content, not the debt this scan keeps
+// out of code, comments and docs. Every rule still runs on a post; only a
+// finding that cites this repository is dropped (publicCutJournalCitation). A
+// private repository, its tracker, private infrastructure or a secret in a
+// post fails the gate. The slug is the one sites/putnami.dev publishes.
+var publicCutJournalPostPath = regexp.MustCompile(`^sites/putnami[.]dev/blog/[a-z0-9]+(?:-[a-z0-9]+)*[.]md$`)
+
+func publicCutJournalPost(path string) bool {
+	return publicCutJournalPostPath.MatchString(path)
+}
+
+// publicCutJournalCitation reports whether a Journal post may hold an
+// orphaned-history finding: a link to an issue or pull request of this
+// repository, Putnami/putnami#N, or an unqualified #N, issue N, PR N or pull
+// request N. A reference that a letter, a digit, _, ., / or - precedes names
+// another owner or repository, so it stays a finding, as do a qualified
+// reference to any other tracker, an epic or a ticket, a pull-request ref and
+// a JSON tracker field. The evidence is lowercase; start is its offset in line.
+func publicCutJournalCitation(rule, evidence, line string, start int) bool {
+	if start > 0 && publicCutQualifierByte(line[start-1]) {
+		return false
+	}
+	switch rule {
+	case "private-github-history-url":
+		return strings.Contains(evidence, "github.com/putnami/putnami/")
+	case "qualified-private-history-reference":
+		return strings.HasPrefix(evidence, "putnami/putnami#")
+	case "tracker-reference-word":
+		return strings.HasPrefix(evidence, "issue") || strings.HasPrefix(evidence, "pr") ||
+			strings.HasPrefix(evidence, "pull request")
+	case "bare-tracker-reference":
+		return true
+	}
+	return false
+}
+
+// publicCutQualifierByte reports whether b can end an owner, a repository or
+// a path that qualifies the reference after it.
+func publicCutQualifierByte(b byte) bool {
+	return b == '_' || b == '.' || b == '/' || b == '-' ||
+		'0' <= b && b <= '9' || 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z'
+}
+
 type publicCutRule struct {
 	name string
 	re   *regexp.Regexp
@@ -98,7 +144,8 @@ var publicCutPrivateRepositoryRules = []publicCutRule{
 }
 
 // Tracker references are orphaned in a history-free public root whatever the
-// tracker, so these rules run on every line. When a pattern has a capture
+// tracker, so these rules run on every line. Only a Journal post may keep its
+// citations of this repository (publicCutJournalCitation). When a pattern has a capture
 // group, the group is the evidence; the surrounding characters only keep CLI
 // flags (--pr 42), markdown anchors (#10-heading), CSS colors (#333;) and
 // PKCS#1 out. The private names are split so the scanner stays self-safe.
@@ -362,11 +409,12 @@ func scanPublicCut(files []publicCutFile) []publicCutFinding {
 		// These two exact control files contain debt evidence by design. Skip
 		// only their recursive history/repository rules; secret rules still run.
 		controlFile := path == publicCutBaselineRepoPath || path == publicCutAllowlistRepoPath
+		journalPost := publicCutJournalPost(path)
 		if file.binary {
-			findings = append(findings, scanPublicCutContent(path, file.data, controlFile, true)...)
+			findings = append(findings, scanPublicCutContent(path, file.data, controlFile, journalPost, true)...)
 			continue
 		}
-		findings = append(findings, scanPublicCutContent(path, file.data, controlFile, false)...)
+		findings = append(findings, scanPublicCutContent(path, file.data, controlFile, journalPost, false)...)
 	}
 	sort.Slice(findings, func(i, j int) bool { return publicCutFindingLess(findings[i], findings[j]) })
 	return findings
@@ -404,8 +452,19 @@ func forbiddenPublicCutPath(path string) string {
 	return ""
 }
 
-func scanPublicCutContent(path string, data []byte, skipDebtReferences, binary bool) []publicCutFinding {
+func scanPublicCutContent(path string, data []byte, skipDebtReferences, journalPost, binary bool) []publicCutFinding {
 	var findings []publicCutFinding
+	// A Journal post keeps every finding except its citations of this repository.
+	orphanedHistory := func(lineNumber int, line, rule string, start, end int) {
+		evidence := strings.ToLower(line[start:end])
+		if journalPost && publicCutJournalCitation(rule, evidence, line, start) {
+			return
+		}
+		findings = append(findings, publicCutFinding{
+			category: publicCutOrphanedHistory, path: path, line: lineNumber, rule: rule,
+			evidence: evidence, context: publicCutFindingContext(line, binary),
+		})
+	}
 	for index, rawLine := range bytes.Split(data, []byte{'\n'}) {
 		line := string(bytes.TrimSuffix(rawLine, []byte{'\r'}))
 		lineNumber := index + 1
@@ -418,11 +477,7 @@ func scanPublicCutContent(path string, data []byte, skipDebtReferences, binary b
 			for _, rule := range publicCutHistoryRules {
 				for _, span := range rule.re.FindAllStringIndex(line, -1) {
 					historySpans = append(historySpans, [2]int{span[0], span[1]})
-					match := line[span[0]:span[1]]
-					findings = append(findings, publicCutFinding{
-						category: publicCutOrphanedHistory, path: path, line: lineNumber, rule: rule.name,
-						evidence: strings.ToLower(match), context: publicCutFindingContext(line, binary),
-					})
+					orphanedHistory(lineNumber, line, rule.name, span[0], span[1])
 				}
 			}
 			for _, rule := range publicCutPrivateRepositoryRules {
@@ -441,10 +496,7 @@ func scanPublicCutContent(path string, data []byte, skipDebtReferences, binary b
 		}
 		if !skipDebtReferences && publicCutHasDigitPair(line) {
 			for _, span := range publicCutMatchSpans(publicCutTrackerRules, line, historySpans) {
-				findings = append(findings, publicCutFinding{
-					category: publicCutOrphanedHistory, path: path, line: lineNumber, rule: span.rule,
-					evidence: strings.ToLower(line[span.start:span.end]), context: publicCutFindingContext(line, binary),
-				})
+				orphanedHistory(lineNumber, line, span.rule, span.start, span.end)
 			}
 		}
 		if !skipDebtReferences && publicCutHistoryRefPossible(lower) {

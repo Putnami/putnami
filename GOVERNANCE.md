@@ -87,6 +87,15 @@ Three properties are deliberate:
   and the issue that removes it, and it expires at the next release. Recording it
   there is the price of not having a register.
 
+One scope of the public-cut scan is a rule, not an exception: a post of the
+Putnami Journal, `sites/putnami.dev/blog/<slug>.md`, may link the issues and pull
+requests of this repository. A post is a dated publication that cites the work
+it reports. Code, comments and documentation may not link them. Every rule still
+runs on a post, and only its citations of this repository pass: a private
+repository or its tracker fails there as anywhere. The scope is
+`publicCutJournalPost` and `publicCutJournalCitation` in
+[`publiccut.go`](tooling/repository-checks/publiccut.go).
+
 ## Support status: promotion and demotion
 
 Support status is a public product commitment with three values — `stable`,

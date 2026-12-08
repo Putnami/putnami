@@ -3,6 +3,7 @@ package repositorychecks
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -122,6 +123,69 @@ func TestPublicCutScannerDetectsTrackerReferencesAndPrivateNames(t *testing.T) {
 			t.Errorf("%q: a legitimate line was flagged: %+v", line, findings)
 		}
 	}
+}
+
+func TestPublicCutScannerLetsAJournalPostCiteThisRepositoryAndNothingElse(t *testing.T) {
+	t.Parallel()
+	hash := "#"
+	citations := []string{
+		"Work: [" + hash + "2105][i2105].",
+		"[i2105]: https://github.com/Putnami/putnami/" + "issues/2105",
+		"[pr" + "1689]: https://github.com/Putnami/putnami/" + "pull/1689",
+		"see Putnami/putnami" + hash + "2104, issue " + hash + "3124 and pull request " + hash + "1423.",
+	}
+	post := "sites/putnami.dev/blog/how-fast-can-a-react-framework-be.md"
+	if findings := scanPublicCut([]publicCutFile{{path: post, data: []byte(strings.Join(citations, "\n") + "\n")}}); len(findings) != 0 {
+		t.Errorf("a Journal post's citations of this repository were flagged: %+v", findings)
+	}
+
+	// Only a post the site publishes is a Journal post.
+	for _, path := range []string{
+		"sites/putnami.dev/src/lib/blog/posts.server.ts",
+		"sites/putnami.dev/blog/drafts/a-post.md",
+		"sites/putnami.dev/blog/notes.txt",
+		"sites/putnami.dev/blog/README.md",
+		"sites/putnami.dev/blog/.md",
+		"sites/putnami.dev/blogs/a-post.md",
+	} {
+		findings := scanPublicCut([]publicCutFile{{path: path, data: []byte(citations[0] + "\n")}})
+		if len(findings) != 1 || findings[0].category != publicCutOrphanedHistory {
+			t.Errorf("%s: findings = %+v, want one orphaned-history finding", path, findings)
+		}
+	}
+
+	// Anything else fails in a post exactly as it fails in any other file.
+	for _, line := range []string{
+		"https://github.com/Putnami/" + "putnami" + "-cloud/issues/12",
+		"Putnami/" + "putnami" + "-cloud" + hash + "12",
+		"putnami" + "-cloud" + hash + "12",
+		"Putnami/" + "found" + "ry" + hash + "12",
+		"Putnami/" + "agents" + "-memory" + hash + "33",
+		"notputnami/putnami" + hash + "12",
+		"other-org/putnami/putnami" + hash + "12",
+		"Putnami/" + "found" + "ry/pr" + hash + "12",
+		"ticket " + hash + "4521 at the vendor",
+		"blocked on golang/go" + hash + "22315",
+		"checked out refs/" + "pull/7/merge",
+		"cloned into " + "agents" + "-memory",
+		"served from go" + ".putnami.cloud",
+		"key " + "AKIA" + strings.Repeat("0", 16),
+	} {
+		inPost := publicCutFindingKinds(scanPublicCut([]publicCutFile{{path: post, data: []byte(line + "\n")}}))
+		elsewhere := publicCutFindingKinds(scanPublicCut([]publicCutFile{{path: "doc.md", data: []byte(line + "\n")}}))
+		if len(elsewhere) == 0 || !slices.Equal(inPost, elsewhere) {
+			t.Errorf("%q: findings in a Journal post = %v, elsewhere = %v, want the same, at least one", line, inPost, elsewhere)
+		}
+	}
+}
+
+// publicCutFindingKinds names each finding by category, rule and evidence, without its path.
+func publicCutFindingKinds(findings []publicCutFinding) []string {
+	kinds := make([]string, 0, len(findings))
+	for _, finding := range findings {
+		kinds = append(kinds, string(finding.category)+" "+finding.rule+" "+finding.evidence)
+	}
+	return kinds
 }
 
 func TestPublicCutScannerFlagsThePrivateRepositoryNotTheBinaryName(t *testing.T) {

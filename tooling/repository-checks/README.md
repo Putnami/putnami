@@ -4,7 +4,9 @@ The checks that read this repository's files as text, on every change:
 
 - the public-cut scan: no private repository, tracker reference, secret,
   private infrastructure or retired root in the candidate cut, against the
-  reviewed baseline and allowlist in `tooling/cli/internal/cli/testdata`;
+  reviewed baseline and allowlist in `tooling/cli/internal/cli/testdata`. A
+  Journal post may cite this repository's issues and pull requests
+  ([`GOVERNANCE.md`](../../GOVERNANCE.md#the-exception-path));
 - the release rehearsal and its recorded verdict
   ([`tooling/cli/doc/20-release-rehearsal.md`](../cli/doc/20-release-rehearsal.md));
 - the governance record answers the questions it claims to (`GOVERNANCE.md`,
