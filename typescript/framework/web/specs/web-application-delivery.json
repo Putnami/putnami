@@ -101,8 +101,8 @@
     {
       "id": "loader-errors-render-inside-layouts",
       "text": [
-        "A page or layout loader error renders in place of the route whose loader threw, inside every layout above it: a 404 the not-found page, any other error the error page, of the nearest layout declaring one at or above that route, else the default error page, whatever order pages and error and not-found pages register in;",
-        "a full page load and a pre-rendered page place it where the generated client routes do, so the server HTML hydrates in place; an error of the root layout's own loader renders without it."
+        "A page or layout loader error renders in place of the route whose loader threw, inside every layout above it: a 404 the not-found page, else the error page, any other error the error page, each of the nearest layout declaring one at or above that route, else the default error page, in any registration order after the layouts;",
+        "a full page load and a pre-rendered page place it where the generated client routes do, so the server HTML hydrates in place; the root layout's own loader error renders without it."
       ]
     },
     {
