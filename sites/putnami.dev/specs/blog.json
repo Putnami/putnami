@@ -27,6 +27,10 @@
       "text": "A post page opens with its title, its subtitle, its author and its publication date above its body, and declares the same facts to search engines and link previews as a blog posting."
     },
     {
+      "id": "a-post-has-its-own-link-preview",
+      "text": "A post's link preview shows an image of its own: a 1200 by 630 PNG at /assets/blog/<slug>/card.png with the Putnami logo, the journal's name, and the post's title, author and date. The post page declares it as its Open Graph and Twitter image, with its text alternative and its size, and declares the post's publication date. The site's tests fail when a post has no such image, or an image that does not carry the post's current title, author and date, and name the command that draws it again."
+    },
+    {
       "id": "a-post-reads-without-the-product-header",
       "text": "A post page carries neither the product site's header, with its search and its Get started button, nor anything that follows the scroll: a Putnami Journal masthead links back to /blog, with a discreet All articles link. The site footer stays, with its links."
     },

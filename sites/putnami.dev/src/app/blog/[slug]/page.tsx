@@ -4,6 +4,7 @@ import { BlogProse, JournalMasthead } from '../../../components/blog-prose';
 import { JournalFeedLink } from '../../../components/journal-feed-link';
 import { BASE_URL, PageMeta } from '../../../components/page-meta';
 import { PostEnd } from '../../../components/post-end';
+import { CARD_SIZE, cardAlt, cardPath } from '../../../lib/blog/card';
 import { JOURNAL_NAME, JOURNAL_PATH, postPath } from '../../../lib/blog/journal';
 import { formatPostDate } from '../../../lib/blog/post';
 import CopyLinkIsland from './copy-link.island';
@@ -45,8 +46,9 @@ function blogPostingJsonLd(post: BlogPostData) {
  * back to the journal. Then the post's title, subtitle, author and day, its
  * body rendered at build time from `blog/<slug>.md`, and its end: its share
  * links and Copy link button, up to two other posts, the author's bio and the
- * site's links. The site footer follows. Its text ships in no client bundle;
- * only the Copy link button hydrates.
+ * site's links. The site footer follows. Its link preview shows the post's own
+ * card (`lib/blog/card.ts`). Its text ships in no client bundle; only the Copy
+ * link button hydrates.
  */
 export default page()
   .static({ paths: postPaths })
@@ -70,6 +72,10 @@ export default page()
             description={post.description}
             url={postPath(post.slug)}
             type='article'
+            image={`${BASE_URL}${cardPath(post.slug)}`}
+            imageAlt={cardAlt(post)}
+            imageSize={CARD_SIZE}
+            publishedTime={post.date}
             jsonLd={blogPostingJsonLd(post)}
           />
           <BlogProse>

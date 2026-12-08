@@ -172,7 +172,8 @@ is published: a draft stays out of the folder until its text, evidence and links
 are ready. To publish a post, add its file, then import it and add its entry to
 `POST_SOURCES` in `src/lib/blog/posts.server.ts`: the import puts the text into
 the server build, and the container ships no `blog/` folder. Its author must
-have a bio and a LinkedIn in `AUTHORS` of `src/lib/blog/journal.ts`.
+have a bio and a LinkedIn in `AUTHORS` of `src/lib/blog/journal.ts`. Then run
+`bun run cards:draw` in this folder and commit the card it draws.
 
 The build fails on a post it cannot publish whole: a missing key, an unknown
 key, a line that is not `key: value`, a date that is not a real day, an author
@@ -200,6 +201,14 @@ a moved page fails them.
   The Copy link button is an island
   (`src/app/blog/[slug]/copy-link.island.tsx`), hydrated once it scrolls into
   view.
+- A post's link preview shows its own card, `public/assets/blog/<slug>/card.png`:
+  a 1200 by 630 PNG with the Putnami logo, "/ Journal", and the post's title,
+  author and date (`src/lib/blog/card.ts`). `scripts/post-cards.ts` draws it
+  with `Bun.WebView` (WebKit on macOS, an installed Chrome elsewhere), so the
+  build needs no browser, and stamps it with those facts in a PNG text chunk.
+  `test/post-card.test.ts` fails on a missing, wrongly sized or stale card and
+  names the command that draws it again. The page declares the card's text
+  alternative and size, and the post's publication date.
 - `/blog/rss.xml` is the RSS 2.0 feed of every post, newest first. The journal
   home and every post announce it with a `<link rel="alternate">`.
 

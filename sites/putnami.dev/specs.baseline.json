@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "putnami-dev/blog#a-post-can-be-shared",
+    "putnami-dev/blog#a-post-has-its-own-link-preview",
     "putnami-dev/blog#a-post-leads-to-more-reading",
     "putnami-dev/blog#a-post-reads-without-the-product-header",
     "putnami-dev/blog#a-post-states-its-author-and-date",

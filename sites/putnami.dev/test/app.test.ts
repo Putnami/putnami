@@ -18,6 +18,7 @@ import { API_COMPARISON, ratioOf, SSR_BENCHMARK, summarize } from '../src/app/ho
 import home from '../src/app/home.messages';
 import { GITHUB_URL, NAV_LINKS } from '../src/components/site-header';
 import blogFeed from '../src/api/blog/rss.xml/get';
+import { CARD_SIZE, cardAlt, cardPath } from '../src/lib/blog/card';
 import { AUTHORS, FEED_PATH, JOURNAL_TAGLINE, WHY_PUTNAMI_EXISTS_SLUG } from '../src/lib/blog/journal';
 import { formatPostDate, newestFirst, otherPosts } from '../src/lib/blog/post';
 import { BLOG_POSTS, renderPostBody } from '../src/lib/blog/posts.server';
@@ -1493,6 +1494,55 @@ describe('putnami.dev', () => {
           expect(ogType).toContain('content="article"');
           expect(html).toContain(`href="https://putnami.dev/blog/${post.slug}"`);
         }
+      },
+    );
+
+    specTest(
+      'points the link preview of every post at its own card, with its text alternative, size and day',
+      {
+        feature,
+        requirement: 'a-post-has-its-own-link-preview',
+        check: 'post-page-declares-its-card-to-link-previews',
+      },
+      async () => {
+        /** The decoded content of the one meta tag named `key`. */
+        function metaContent(html: string, key: string): string | undefined {
+          const tags = [...html.matchAll(/<meta\b[^>]*>/g)]
+            .map((match) => match[0])
+            .filter((tag) => tag.includes(`"${key}"`));
+          expect(tags).toHaveLength(1);
+          return /\bcontent="([^"]*)"/
+            .exec(tags[0] ?? '')?.[1]
+            ?.replace(/&quot;/g, '"')
+            .replace(/&#x27;|&#39;/g, "'")
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&amp;/g, '&');
+        }
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const card = `https://putnami.dev${cardPath(post.slug)}`;
+          expect(metaContent(html, 'og:image')).toBe(card);
+          expect(metaContent(html, 'twitter:image')).toBe(card);
+          expect(metaContent(html, 'twitter:card')).toBe('summary_large_image');
+          expect(metaContent(html, 'og:image:width')).toBe(String(CARD_SIZE.width));
+          expect(metaContent(html, 'og:image:height')).toBe(String(CARD_SIZE.height));
+          expect(metaContent(html, 'og:image:alt')).toBe(cardAlt(post));
+          expect(metaContent(html, 'twitter:image:alt')).toBe(cardAlt(post));
+          expect(metaContent(html, 'article:published_time')).toBe(post.date);
+
+          const served = await fetch(`${baseUrl}${cardPath(post.slug)}`);
+          expect(served.status).toBe(200);
+          expect(served.headers.get('content-type')).toContain('image/png');
+          const committed = readFileSync(joinPath(PROJECT_ROOT, 'public', cardPath(post.slug)));
+          expect(Buffer.from(await served.arrayBuffer()).equals(committed)).toBe(true);
+        }
+        // A page without an image of its own keeps the site's default image, with no card facts.
+        const home = await (await fetch(`${baseUrl}/blog`)).text();
+        expect(metaContent(home, 'og:image')).toBe('https://putnami.dev/assets/putnami-logo.png');
+        expect(home).not.toContain('og:image:alt');
+        expect(home).not.toContain('article:published_time');
       },
     );
 

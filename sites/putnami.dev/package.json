@@ -24,6 +24,7 @@
   },
   "scripts": {
     "build:search": "bun run scripts/build-search-index.ts",
+    "cards:draw": "bun run scripts/post-cards.ts",
     "content:bump": "bun run scripts/content-bump.ts"
   },
   "exports": {

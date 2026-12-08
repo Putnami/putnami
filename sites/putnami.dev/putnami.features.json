@@ -420,6 +420,19 @@
           }
         },
         {
+          "id": "a-post-has-its-own-link-preview",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-card-carries-the-post-it-shows",
+              "every-post-has-a-current-card",
+              "post-page-declares-its-card-to-link-previews"
+            ]
+          }
+        },
+        {
           "id": "a-post-reads-without-the-product-header",
           "stage": "coded",
           "evidenceKinds": ["attestation"],
