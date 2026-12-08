@@ -115,7 +115,7 @@ The next benchmark measures what I built it for: the tokens an agent spends to c
 
 ## Check my work
 
-I wrote every setup, and no maintainer has reviewed one yet. If your framework has a faster setup, or a Bun setup I missed, tell me in the thread I opened on its repository: [Astro][iastro], [TanStack Start][itanstack], [Waku][iwaku], [Next.js][inext], [React Router][ireactrouter], [Vike][ivike]. A merged correction is measured within four weeks, and this article then shows the new numbers.
+I wrote every setup, and no maintainer has reviewed one yet. If your framework has a faster setup, or a Bun setup I missed, tell me in the thread I opened with each project: [Astro][iastro], [TanStack Start][itanstack], [Waku][iwaku], [Next.js][inext], [React Router][ireactrouter], [Vike][ivike]. A merged correction is measured within four weeks, and this article then shows the new numbers.
 
 The [method][method], the [setups][subjects], the [harness][harness] and the raw results ([Bun][bun], [reference][ref]) are public. Any Linux machine with Docker runs it:
 
@@ -166,7 +166,7 @@ web/harness/campaign.sh --runtime bun
 [rscreactrouter]: https://reactrouter.com/how-to/react-server-components
 [rscvike]: https://vike.dev/react#react-server-components
 [rscwaku]: https://waku.gg/#server-components
-[iastro]: https://github.com/withastro/astro/issues/18985
+[iastro]: https://github.com/withastro/community-support/discussions/18
 [itanstack]: https://github.com/TanStack/router/discussions/9121
 [iwaku]: https://github.com/wakujs/waku/discussions/2499
 [inext]: https://github.com/vercel/next.js/discussions/103063
