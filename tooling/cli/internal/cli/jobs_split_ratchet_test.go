@@ -301,8 +301,7 @@ var jobsSplitPackages = []jobsSplitPackage{
 			"go.putnami.dev/tooling/cli/internal/store",
 			"go.putnami.dev/tooling/cli/internal/workspace",
 			// The go.mod and go.work parser and the version order of the
-			// release-set frameworks reader (release_set_frameworks.go,
-			// decision release-set-frameworks-are-read-by-the-cli). It goes
+			// release-set frameworks reader (release_set_frameworks.go). It goes
 			// when an extension can answer a typed "frameworks" task after
 			// install.
 			"golang.org/x/mod/modfile",

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "an-agent-baseline-names-its-harness-by-a-label",
+  "statement": "the agent harness and the model of a DX benchmark run are parameters of the run: a committed agent baseline names them only by the opaque label reference",
+  "settled": "2026-11-29",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": ["baselines/main-agent*.json"],
+    "pointer": "/options/label",
+    "rule": "equals",
+    "value": "reference",
+    "whenMissing": "violated"
+  }
+}

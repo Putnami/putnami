@@ -25,7 +25,18 @@ The checks that read this repository's files as text, on every change:
   version nor the commit (`version-var` absent, `buildvcs: false`);
 - the product sources of the TypeScript framework packages follow the Windows
   path rules: no native path tested against `'/'`, no rename outside
-  `@putnami/runtime/robustio`, no `PWD` read outside `getProjectRoot`.
+  `@putnami/runtime/robustio`, no `PWD` read outside `getProjectRoot`;
+- every `decisions/<id>.json` is named by a slug, states that id, and binds
+  through a check: none is review-only;
+- a benchmark under `<...>/bench/<name>/` has a README.md whose fenced command
+  runs it, commits only a summary of its result, and no workflow runs it;
+- no workflow runs the release smoke scripts;
+- the `AI.md` of a TypeScript framework package is a quick reference: at most
+  12 KiB, opening with its `## Methods` table;
+- a TypeScript framework package declares no third-party runtime dependency
+  beyond the React and Emotion packages of `@putnami/web` and `@putnami/ui` and
+  the optional peers of `@putnami/document`;
+- no project outside `integrations/` depends on an integration.
 
 ## Why it depends on nothing
 

@@ -41,7 +41,7 @@ would write and changes nothing; `--apply` writes it.
 | Any other project | runs `moon run` | runs `moon run` |
 | Cache | Putnami's for the tasks that moved, moon's for the others | moon's, local and remote |
 
-An import never changes the tool that checks the code (D-070): a task moves
+An import never changes the tool that checks the code: a task moves
 only when the language extension runs its tool, read from its `script`, else
 its `command` and `args`:
 

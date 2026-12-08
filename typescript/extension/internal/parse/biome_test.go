@@ -207,3 +207,24 @@ func TestParseBiomeOutput_LocationPartial(t *testing.T) {
 		t.Errorf("expected end line 0, got %d", d.EndLine)
 	}
 }
+
+// A diagnostic is fixable when Biome's JSON reporter writes a safe fix among
+// its advices, or tags it fixable; an advice of another shape, or none, makes
+// it no fix.
+func TestParseBiomeOutput_Fixable(t *testing.T) {
+	input := `{"summary":{"errors":4},"diagnostics":[
+		{"category":"lint/style/useConst","severity":"error","message":"a","advices":[{"start":{"line":1,"column":1},"end":{"line":1,"column":4},"text":"Safe fix: Use const instead."}]},
+		{"category":"lint/style/noVar","severity":"error","message":"b","tags":["fixable"]},
+		{"category":"lint/suspicious/noDoubleEquals","severity":"error","message":"c","advices":[]},
+		{"category":"lint/suspicious/noExplicitAny","severity":"error","message":"d","advices":{"advices":[{"log":["info","Safe fix"]}]}}
+	],"command":"check"}`
+	report := ParseBiomeOutput(input)
+	if len(report.Diagnostics) != 4 {
+		t.Fatalf("expected 4 diagnostics, got %d", len(report.Diagnostics))
+	}
+	for i, want := range []bool{true, true, false, false} {
+		if got := report.Diagnostics[i].Fixable; got != want {
+			t.Errorf("diagnostic %d (%s) fixable = %t, want %t", i, report.Diagnostics[i].Category, got, want)
+		}
+	}
+}

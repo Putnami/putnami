@@ -1,8 +1,8 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-decision.json",
   "protocolVersion": 1,
-  "id": "D-059",
-  "statement": "this workspace runs proposals and missions through @putnami/cloud and tasks through @putnami/github-collaboration",
+  "id": "tasks-go-through-github-collaboration",
+  "statement": "this workspace reads and moves its issues through @putnami/github-collaboration",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
   "check": {
@@ -10,9 +10,9 @@
     "files": [
       "putnami.workspace.json"
     ],
-    "pointer": "/options/collaboration/missions/provider",
+    "pointer": "/options/collaboration/tasks/provider",
     "rule": "equals",
-    "value": "@putnami/cloud",
+    "value": "@putnami/github-collaboration",
     "whenMissing": "violated"
   }
 }

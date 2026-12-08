@@ -686,8 +686,8 @@ to the scope directory and cannot leave it. Ids are unique across all
 registries of a workspace, and two ids that differ only in case are refused
 too, because their files collide on a case-insensitive file system.
 `DecisionFilePath`, `DecisionRegistryPath` and `DecisionScopeRelative` spell
-those rules. A new decision takes a slug id that says what it settles; the
-`D-0NN` ids recorded before the directory form keep their numbers.
+those rules. A decision of this repository takes a slug id that says what it settles;
+the registry still reads a `D-0NN` id another workspace recorded.
 
 `decisions/scale-to-zero.json`:
 

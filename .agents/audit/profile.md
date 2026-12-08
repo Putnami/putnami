@@ -61,8 +61,8 @@ Issue types use this repository's `type/` labels:
 - `--prune`: set `PUTNAMI_CONSUMER_REPOS` to the downstream checkouts. Run one
   orchestrator session per (scope, typology) on the `tooling` and
   `typescript` scopes. Worker tiers follow the model equivalence in
-  `.agents/constraints.md`. Prune commit messages follow decisions D-002 and
-  D-003 in `decisions/`.
+  `.agents/constraints.md`. A prune commit message names what it deletes, in
+  English.
 
 ## Properties in this repository
 

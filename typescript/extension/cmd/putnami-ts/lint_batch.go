@@ -22,6 +22,9 @@ type lintBatchProjectResult struct {
 	Status      string                  `json:"status"`
 	Diagnostics []parse.BiomeDiagnostic `json:"diagnostics,omitempty"`
 	Summary     parse.BiomeSummary      `json:"summary,omitempty"`
+	// fixable records that a fixing lint applies a fix for one of the
+	// project's diagnostics, those past the display cap included.
+	fixable bool
 }
 
 func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error) {
@@ -40,9 +43,9 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 	// Biome's singleton default is 20 when the flag is omitted. The format
 	// phase never consumes the command's max-diagnostics parameter, while the
 	// check phases override that default only with a positive value.
-	displayMaxDiagnostics := 20
-	if mode != lintBatchFormat && maxDiagnostics > 0 {
-		displayMaxDiagnostics = maxDiagnostics
+	displayMaxDiagnostics := biomeDefaultMaxDiagnostics
+	if mode != lintBatchFormat {
+		displayMaxDiagnostics = biomeDisplayMax(maxDiagnostics)
 	}
 
 	// Each member lints with its own linter. The Biome members share one
@@ -81,6 +84,16 @@ func runLintBatch(ctx *pctx.Context, mode string) (string, map[string]any, error
 	}
 	if mode != lintBatchFormat && skipGuardEnabled(ctx.Params) {
 		addSkipGuardDiagnostics(ctx.WorkspaceRoot, projects, results, displayMaxDiagnostics)
+	}
+	// A batch that wrote nothing names, on each failed project whose findings
+	// a fixing lint fixes, the command that applies the fixes.
+	if mode == lintBatchCombined || !ctx.Params.Bool("fix", true) {
+		for i := range results {
+			if results[i].Status == "FAILED" && results[i].fixable {
+				results[i].Diagnostics = append(results[i].Diagnostics,
+					parse.BiomeDiagnostic{Severity: "info", Description: fixHint(projects[i].Name)})
+			}
+		}
 	}
 	// The subprocess itself succeeded in producing the split protocol. Per-job
 	// failures stay in batchResults so the scheduler can preserve independent
@@ -225,6 +238,9 @@ func splitBiomeBatchReport(
 }
 
 func appendBatchDiagnostic(result *lintBatchProjectResult, diagnostic parse.BiomeDiagnostic, maxDiagnostics int) {
+	if lint.FixApplies(diagnostic) {
+		result.fixable = true
+	}
 	switch diagnostic.Severity {
 	case "error":
 		result.Summary.Errors++

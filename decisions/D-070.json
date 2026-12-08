@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "D-070",
-  "statement": "an import never changes the tool that checks the code: a build, test or lint target moves to its language's extension only when it runs the same tool, and the import declares and installs that extension only when a target moves",
-  "settled": "2026-11-12",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

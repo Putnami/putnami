@@ -50,7 +50,8 @@ func eslintProject(workspaceRoot, projectPath string, fix bool, diagnosticLevel 
 }
 
 // runESLint is the lint phase of a project that lints with ESLint. With fix,
-// ESLint writes its fixes; without, it reports only. The skip guard runs as it
+// ESLint writes its fixes; without, it reports only, and a failure that
+// reports a fix names the command that applies it. The skip guard runs as it
 // does for Biome.
 func runESLint(ctx *pctx.Context, emit *jsonl.Emitter, fix bool) (string, map[string]any, error) {
 	projectPath := filepath.Join(ctx.WorkspaceRoot, ctx.Project.Path)
@@ -75,6 +76,9 @@ func runESLint(ctx *pctx.Context, emit *jsonl.Emitter, fix bool) (string, map[st
 		skipFailures, skipWarnings = runSkipGuard(emit, ctx.WorkspaceRoot, projectPath)
 	}
 	if !ok || skipFailures > 0 {
+		if !fix {
+			emitFixHint(emit, ctx.Project.Name, report)
+		}
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, nil
 	}

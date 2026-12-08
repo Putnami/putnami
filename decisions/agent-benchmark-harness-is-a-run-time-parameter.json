@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "agent-benchmark-harness-is-a-run-time-parameter",
-  "statement": "the agent harness and the model a DX benchmark run uses are run-time parameters of the command; the repository commits neither",
-  "settled": "2026-11-29",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

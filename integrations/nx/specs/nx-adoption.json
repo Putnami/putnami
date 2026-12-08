@@ -21,7 +21,7 @@
     {
       "id": "projects-become-projects",
       "text": [
-        "The probe answers, for each candidate directory the observe Nx detector knows as a project, from nx graph --file graph.json when the root holds it, else nx.json and each project.json and workspace package.json: its Nx project name as source name, the projects it depends on, the extension @putnami/nx, the tag nx, and metadata naming the project for nx run.",
+        "The probe answers, for each candidate directory the observe Nx detector knows as a project, from nx graph --file graph.json when the root holds it, else nx.json and each project.json and workspace package.json: its Nx project name as source name, or none when @putnami/typescript names the project by its package.json, the projects it depends on, the extension @putnami/nx, the tag nx, and metadata naming the project for nx run.",
         "Any other candidate is no member of the extension."
       ]
     },

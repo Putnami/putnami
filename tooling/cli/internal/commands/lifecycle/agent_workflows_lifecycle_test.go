@@ -361,7 +361,7 @@ func TestAgentWorkflows_InstallWithoutDeclarationIsANoOp(t *testing.T) {
 }
 
 // The production starter table, unstubbed: no starter opts into the
-// contributor content (D-012); the TypeScript starter opts into the app skills
+// contributor content; the TypeScript starter opts into the app skills
 // of its own extension only for a project it renders from an app template.
 // That content is its own language extension's, so init opts into it after
 // its extension phase, never up front.

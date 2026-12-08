@@ -111,7 +111,15 @@
     },
     {
       "id": "lint-fixes-are-safe-by-default",
-      "text": "A fixing lint, the default, formats the code and writes Biome's safe fixes, which never change what the code means. Biome's unsafe fixes, which can (the noNonNullAssertion fix turns x! into x?. and changes the expression's type), apply only with --unsafe-fixes; --fix false writes nothing. ESLint's --fix has no unsafe class and is unchanged."
+      "text": "A fixing lint, the default outside CI, formats the code and writes Biome's safe fixes, which never change what the code means. Biome's unsafe fixes, which can (the noNonNullAssertion fix turns x! into x?. and changes the expression's type), apply only with --unsafe-fixes; --fix false writes nothing. ESLint's --fix has no unsafe class and is unchanged."
+    },
+    {
+      "id": "a-check-run-writes-no-source",
+      "text": [
+        "With CI set, or with --fix false, lint schedules no step that writes sources: Biome checks the format and the lint rules in one pass that writes nothing, and ESLint runs without --fix.",
+        "A failure that reports a fix the fixing lint applies, a format drift, a Biome safe fix or an ESLint fix, names the command that applies it: `putnami lint --fix --projects <project>`.",
+        "Without CI, lint fixes by default."
+      ]
     },
     {
       "id": "no-node-on-the-host",

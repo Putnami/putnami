@@ -160,7 +160,7 @@ code of `rush test` alone.
 ## Import mode
 
 A project one of whose scripts moves becomes a `@putnami/typescript`
-project, and an import never changes the tool that checks the code (D-070):
+project, and an import never changes the tool that checks the code:
 a project none of whose scripts moves runs on Rush alone. A `build`, `test` or `lint`
 script moves to Putnami's TypeScript task only when that task runs the same
 tool: `bun build` or `tsc` alone, `bun test`, Vitest or Jest with no argument

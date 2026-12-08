@@ -132,8 +132,8 @@ the verdict.
   a deliberate reversal:
 
   ```
-  decision D-001 "serverless workloads scale to zero when idle" is violated by sites/putnami.dev/infra/requirements.json: scaling.minInstances = 1
-  Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/D-001.json, not the code.
+  decision scale-to-zero "serverless workloads scale to zero when idle" is violated by app/infra/requirements.json: scaling.minInstances = 1
+  Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/scale-to-zero.json, not the code.
   ```
 
   One diagnostic per violating file, anchored on that file. An entry marked

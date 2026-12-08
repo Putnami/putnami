@@ -10,7 +10,7 @@ as Putnami projects, in the mode the workspace adopted it in:
 - **import**: a project whose language has a Putnami extension runs that
   extension under Putnami's runner and cache for each task it runs with the
   same tool; every other task, and every other project, stays delegated to
-  moon (D-070).
+  moon.
 
 It is a delegated stack extension: a manifest, the moon stack profile
 (`profile.json`), the entrypoint of the stack core,

@@ -26,14 +26,16 @@ type rawESLintMessage struct {
 	EndLine   int     `json:"endLine"`
 	EndColumn int     `json:"endColumn"`
 	Fatal     bool    `json:"fatal"`
+	// Fix is the edit --fix applies, present only on a fixable message.
+	Fix json.RawMessage `json:"fix"`
 }
 
 // ParseESLintOutput reads ESLint's `--format json` output into the report the
 // lint job emits. Each message becomes one diagnostic: severity 2 is an
 // error, severity 1 a warning; its category is the rule, or ESLintCategory for
-// a message no rule reports. A file path is made relative to base, in slash
-// form, when it lies under base. Output that is not ESLint's JSON array is an
-// error.
+// a message no rule reports; a message that carries a fix is fixable. A file
+// path is made relative to base, in slash form, when it lies under base.
+// Output that is not ESLint's JSON array is an error.
 func ParseESLintOutput(output, base string) (BiomeReport, error) {
 	report := EmptyBiomeReport()
 	text := strings.TrimSpace(output)
@@ -70,6 +72,7 @@ func ParseESLintOutput(output, base string) (BiomeReport, error) {
 				Column:      m.Column,
 				EndLine:     m.EndLine,
 				EndColumn:   m.EndColumn,
+				Fixable:     len(m.Fix) > 0 && string(m.Fix) != "null",
 			})
 		}
 	}

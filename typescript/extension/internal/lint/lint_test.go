@@ -10,6 +10,7 @@ import (
 
 	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/sdk/extension/exec"
+	"go.putnami.dev/typescript/extension/internal/parse"
 )
 
 // emptyBiomeJSON is a valid empty Biome JSON report.
@@ -612,6 +613,28 @@ func TestBiomeRunsStartTheLauncherCommand(t *testing.T) {
 		}
 		if len(started) != 0 {
 			t.Errorf("%s: started %v with no bun to start the launcher", subcommand, started)
+		}
+	}
+}
+
+// The fixing lint fixes a format drift and a finding whose tool offers a fix,
+// and nothing it never runs: an assist action, or a test rule its writing pass
+// skips.
+func TestFixApplies(t *testing.T) {
+	for _, test := range []struct {
+		diagnostic parse.BiomeDiagnostic
+		want       bool
+	}{
+		{parse.BiomeDiagnostic{Category: "format"}, true},
+		{parse.BiomeDiagnostic{Category: "lint/style/useConst", Fixable: true}, true},
+		{parse.BiomeDiagnostic{Category: "prefer-const", Fixable: true}, true},
+		{parse.BiomeDiagnostic{Category: "lint/suspicious/noDoubleEquals"}, false},
+		{parse.BiomeDiagnostic{Category: "assist/source/organizeImports", Fixable: true}, false},
+		{parse.BiomeDiagnostic{Category: "lint/suspicious/noFocusedTests", Fixable: true}, false},
+		{parse.BiomeDiagnostic{Category: "lint/suspicious/noSkippedTests", Fixable: true}, false},
+	} {
+		if got := FixApplies(test.diagnostic); got != test.want {
+			t.Errorf("FixApplies(%+v) = %t, want %t", test.diagnostic, got, test.want)
 		}
 	}
 }

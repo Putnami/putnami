@@ -54,10 +54,9 @@ func parseLedger(ledger string) (ledgerCounts, error) {
 	return ledgerCounts{engine: maps[0], engineGit: maps[1], jobs: maps[2], jobsGit: maps[3]}, nil
 }
 
-// checkCeilings holds the ledger a run got under its ceiling ledger, by the
-// settled decision exact-orchestration-counts-are-tests-of-this-repository:
-// every count of got is at most the same count of ceiling, and a count the
-// ceiling does not name has a ceiling of 0. A count below its ceiling passes.
+// checkCeilings holds the ledger a run got under its ceiling ledger: every
+// count of got is at most the same count of ceiling, and a count the ceiling
+// does not name has a ceiling of 0. A count below its ceiling passes.
 func checkCeilings(got, ceiling string) error {
 	run, err := parseLedger(got)
 	if err != nil {

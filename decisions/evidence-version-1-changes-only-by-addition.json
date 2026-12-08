@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "evidence-version-1-changes-only-by-addition",
-  "statement": "a published protocol version changes only by addition; removing, renaming, retyping, requiring or narrowing opens a new version",
-  "settled": "2026-11-26",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

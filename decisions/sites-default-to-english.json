@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "sites-default-to-english",
+  "statement": "a site of this repository serves English by default: its i18n defaultLocale is en",
+  "settled": "2026-11-01",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "sites/*/putnami.json"
+    ],
+    "pointer": "/options/@putnami~1web:generate/i18n/defaultLocale",
+    "rule": "equals",
+    "value": "en",
+    "whenMissing": "satisfied"
+  }
+}

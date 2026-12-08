@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1405,6 +1406,76 @@ func TestTasksDeclareTheTreeFactsTheyRead(t *testing.T) {
 		slices.Sort(got)
 		if !slices.Equal(got, want[name]) {
 			t.Errorf("%s declares the tree facts %v, want %v", name, got, want[name])
+		}
+	}
+}
+
+// With CI set, the flag defaults pick the read-only step: lint plans no task
+// that writes sources. Without CI, lint keeps the steps that fix, and
+// --fix=false picks the read-only step there too. The flag keys only the tasks
+// that read it, so CI and local runs share the entries of the others.
+func TestWithCISetLintSchedulesNoStepThatWritesSources(t *testing.T) {
+	spectest.Proves(t, lintFeature, "a-check-run-writes-no-source", "with-ci-set-lint-schedules-no-step-that-writes-sources")
+	m := loadExtensionManifest(t)
+	command := m.Commands["lint"]
+	if flag := command.Flags["fix"]; flag.DefaultFor(false) != true || flag.DefaultFor(true) != false {
+		t.Errorf("lint --fix defaults = %v locally, %v with CI; want true and false", flag.DefaultFor(false), flag.DefaultFor(true))
+	}
+	// scheduled returns the tasks of the lint steps whose condition holds on
+	// the flag defaults, with overrides set.
+	scheduled := func(ci bool, overrides proto.ParamMap) []string {
+		params := proto.ParamMap{}
+		for name, flag := range command.Flags {
+			if value := flag.DefaultFor(ci); value != nil {
+				params[name] = value
+			}
+		}
+		maps.Copy(params, overrides)
+		var tasks []string
+		for _, step := range command.Run {
+			active, valid := proto.EvaluateExpressionChecked(step.If, &proto.WhenContext{Params: params})
+			if !valid {
+				t.Fatalf("lint step %s: condition %q does not resolve on %v", step.ID, step.If, params)
+			}
+			if active {
+				tasks = append(tasks, step.Task)
+			}
+		}
+		slices.Sort(tasks)
+		return tasks
+	}
+	writesSources := func(name string) bool {
+		task := m.Tasks[name]
+		return slices.ContainsFunc(task.Writes, func(ref proto.ResourceRef) bool { return ref.ID == "sources" }) ||
+			(task.Declares != nil && task.Declares.MutatesSources)
+	}
+	for _, run := range []struct {
+		name      string
+		ci        bool
+		overrides proto.ParamMap
+		want      []string
+	}{
+		{"with CI set", true, nil, []string{"lint-all", "lint-docs"}},
+		{"--fix=false", false, proto.ParamMap{"fix": false}, []string{"lint-all", "lint-docs"}},
+		{"without CI", false, nil, []string{"lint-check", "lint-docs", "lint-format"}},
+		{"the named remedy --fix with CI set", true, proto.ParamMap{"fix": true}, []string{"lint-check", "lint-docs", "lint-format"}},
+	} {
+		got := scheduled(run.ci, run.overrides)
+		if !slices.Equal(got, run.want) {
+			t.Errorf("%s: lint schedules %v, want %v", run.name, got, run.want)
+		}
+		if slices.Contains(run.want, "lint-all") {
+			for _, task := range got {
+				if writesSources(task) {
+					t.Errorf("%s: lint schedules %s, which writes sources", run.name, task)
+				}
+			}
+		}
+	}
+	for name, task := range m.Tasks {
+		_, keyed := task.Inputs["fix"]
+		if want := writesSources(name); keyed != want {
+			t.Errorf("%s keys on --fix = %t, want %t: only the tasks that write read the flag", name, keyed, want)
 		}
 	}
 }

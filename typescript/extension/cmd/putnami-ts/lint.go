@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	pctx "go.putnami.dev/sdk/extension/context"
 	"go.putnami.dev/sdk/extension/jsonl"
@@ -40,19 +41,22 @@ func runLint(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map
 	// Single combined pass: `biome check` runs the formatter and the linter in
 	// one file scan, replacing the previous separate `biome format` +
 	// `biome lint` invocations that each scanned the project independently.
+	// Biome reports every diagnostic and the job shows the first ones, as a
+	// batch does, so the fix hint reads the whole report.
 	emit.Progress(1, 1, "Formatting and linting code")
 	emit.PhaseStart("lint")
-	report, ok, err := lint.CheckAll(biomeBin, projectPath, configPath, maxDiagnostics, diagnosticLevel)
+	report, ok, err := lint.CheckAll(biomeBin, projectPath, configPath, -1, diagnosticLevel)
 	if err != nil {
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, err
 	}
-	emitBiomeDiagnostics(emit, report)
+	emitBiomeDiagnostics(emit, capDiagnostics(report, biomeDisplayMax(maxDiagnostics)))
 	skipFailures, skipWarnings := 0, 0
 	if skipGuardEnabled(ctx.Params) {
 		skipFailures, skipWarnings = runSkipGuard(emit, ctx.WorkspaceRoot, projectPath)
 	}
 	if !ok || skipFailures > 0 {
+		emitFixHint(emit, ctx.Project.Name, report)
 		emit.PhaseEnd("lint", "failed")
 		return "FAILED", nil, nil
 	}
@@ -109,6 +113,9 @@ func runLintFormat(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (strin
 	status := "success"
 	if !ok {
 		status = "failed"
+		if !fix {
+			emitFixHint(emit, ctx.Project.Name, report)
+		}
 	}
 	emit.PhaseEnd("format", status)
 
@@ -157,6 +164,9 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 	status := "success"
 	if !ok {
 		status = "failed"
+		if !fix {
+			emitFixHint(emit, ctx.Project.Name, report)
+		}
 	}
 	emit.PhaseEnd("lint", status)
 
@@ -164,6 +174,40 @@ func runLintCheck(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string
 		return "FAILED", nil, nil
 	}
 	return "OK", nil, nil
+}
+
+// biomeDefaultMaxDiagnostics is the number of diagnostics Biome shows when the
+// command names none.
+const biomeDefaultMaxDiagnostics = 20
+
+// biomeDisplayMax is the number of diagnostics a lint job shows for the
+// max-diagnostics parameter: the parameter when positive, else Biome's default.
+func biomeDisplayMax(maxDiagnostics int) int {
+	if maxDiagnostics > 0 {
+		return maxDiagnostics
+	}
+	return biomeDefaultMaxDiagnostics
+}
+
+// fixHint names the command that applies the fixes a lint that wrote nothing
+// reports. A lint writes nothing with --fix=false, the default when CI is set.
+func fixHint(project string) string {
+	return "lint --fix, the default outside CI, applies the fixes reported here: run `putnami lint --fix --projects " +
+		project + "` and commit the result"
+}
+
+// reportsAFix reports whether a fixing lint applies a fix for one of
+// diagnostics.
+func reportsAFix(diagnostics []parse.BiomeDiagnostic) bool {
+	return slices.ContainsFunc(diagnostics, lint.FixApplies)
+}
+
+// emitFixHint names, on a failed lint that wrote nothing, the command that
+// applies the fixes report holds, when it holds one.
+func emitFixHint(emit *jsonl.Emitter, project string, report parse.BiomeReport) {
+	if reportsAFix(report.Diagnostics) {
+		emit.Diagnostic("info", fixHint(project), "", 0)
+	}
 }
 
 func emitBiomeDiagnostics(emit *jsonl.Emitter, report parse.BiomeReport) {

@@ -16,7 +16,7 @@
       "id": "eleven-ordered-verbs",
       "text": [
         "The manifest declares build, test, lint, serve, run, format, package, publish, deploy, generate and validate in that order, each with the description, aliases and related commands help shows for it.",
-        "It declares no provider, hook or agent content, and no command, command group or task beyond the version and qualify commands and serve-up, the supervisor its serve verb names, claims CLI contract 33 and passes the strict validation of the package-time gate."
+        "It declares no provider, hook, agent content or extension dependency, and no command, command group or task beyond the version and qualify commands and serve-up, the supervisor its serve verb names, claims CLI contract 33 and passes the strict validation of the package-time gate."
       ]
     },
     {

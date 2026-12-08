@@ -10,7 +10,7 @@
 - **Import**: each Rush project becomes a `@putnami/typescript` project with
   its edges, which Putnami installs and caches. A `build`, `test` or `lint`
   script moves to Putnami only when `@putnami/typescript` runs its tool; any
-  other script keeps running with `rushx` (D-070).
+  other script keeps running with `rushx`.
 
 Both read `rush.json` and each project's `package.json` with the Rush detector
 of `putnami observe`, and a workspace sync task writes each project's

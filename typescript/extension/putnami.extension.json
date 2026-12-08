@@ -802,7 +802,8 @@
         "fix": {
           "type": "boolean",
           "default": true,
-          "description": "Auto-fix issues: format the code and apply the linter's safe fixes, which never change what the code means"
+          "ciDefault": false,
+          "description": "Auto-fix issues: format the code and apply the linter's safe fixes, which never change what the code means. Off by default when CI is set: lint then writes no source and names the command that applies the fixes."
         },
         "unsafe-fixes": {
           "type": "boolean",

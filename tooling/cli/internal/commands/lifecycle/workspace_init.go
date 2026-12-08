@@ -38,7 +38,7 @@ type initExtensionConfig struct {
 	templates []string
 	// agentContent is the extension whose agent content this starter opts
 	// into: the TypeScript starter opts into the app skills of its own
-	// extension. No starter names @putnami/contributor (D-012): a workspace
+	// extension. No starter names @putnami/contributor: a workspace
 	// asks for it with `putnami extensions install @putnami/contributor`. It
 	// is DATA, not policy: init declares exactly that extension in
 	// `extensions`, opts into its content with `extension:<name>` in

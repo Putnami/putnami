@@ -69,7 +69,7 @@ func TestInitFromMoonInImportModeMapsTheProjectsAndPassesLintTestBuild(t *testin
 		disabled  []string
 	}{
 		// api's tsc -b is no package.json build script, so its build keeps
-		// running through moon (D-070); its Vitest test and ESLint lint move.
+		// running through moon; its Vitest test and ESLint lint move.
 		"apps/api": {"@putnami/moon,@putnami/typescript", []string{"/packages/pricing"}, []string{"@putnami/moon:lint", "@putnami/moon:test", "@putnami/typescript:build"}},
 		// pricing's cargo test stays on moon: the Rust extension tests with
 		// nextest, which runs no doctest.

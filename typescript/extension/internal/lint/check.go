@@ -20,6 +20,25 @@ func Check(biomeBin, projectPath, configPath string, fix, unsafe bool, maxDiagno
 // noFocusedTests on by itself in a workspace that depends on a test framework.
 var testRuleSkips = []string{"--skip=suspicious/noSkippedTests", "--skip=suspicious/noFocusedTests"}
 
+// FixApplies reports whether a fixing lint applies a fix for d: the formatter
+// rewrites a format drift, and the linter writes the safe fix Biome offers, or
+// the fix ESLint offers, except for the test rules the writing pass skips. The
+// writing pass runs no assist action, so an assist finding has none.
+func FixApplies(d parse.BiomeDiagnostic) bool {
+	if d.Category == "format" {
+		return true
+	}
+	if !d.Fixable || strings.HasPrefix(d.Category, "assist/") {
+		return false
+	}
+	for _, skip := range testRuleSkips {
+		if d.Category == "lint/"+strings.TrimPrefix(skip, "--skip=") {
+			return false
+		}
+	}
+	return true
+}
+
 // CheckProjects runs one Biome lint invocation over all selected roots. With
 // fix, Biome writes its safe fixes, which never change what the code means.
 // Its unsafe fixes can: the one for noNonNullAssertion turns `x!` into `x?.`,

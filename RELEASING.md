@@ -153,8 +153,8 @@ satisfied is either fixed or waived through the
    escalates a failure
    before the release. While the workflow is unavailable, the release owner
    runs the same four-target Unix `latest` smoke nightly. This post-publication schedule
-   remains outside maintainer CI by decision
-   `release-smoke-runs-in-its-own-public-repository` — see
+   remains outside maintainer CI: no workflow of this repository runs the
+   release smoke — see
    [Installing the CLI](tooling/cli/doc/22-installing-the-cli.md#the-release-smoke).
 10. **The release owner approves,** in [two approvals](#two-approvals), and
    both approvals are recorded with the completed checklist.

@@ -4,8 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -133,5 +137,110 @@ func requireShell(t *testing.T) {
 	t.Helper()
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("/bin/sh unavailable on this platform")
+	}
+}
+
+// repositoryPaths returns the repository root and the paths of the candidate
+// cut that the work tree holds.
+func repositoryPaths(t *testing.T) (string, []string) {
+	t.Helper()
+	root := repositoryRoot(t)
+	paths, err := candidatePathsOnly(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root, paths
+}
+
+// repositoryFileReader reads a repository-relative path under root. A path the
+// work tree deleted reads as fs.ErrNotExist.
+func repositoryFileReader(root string) func(string) (string, error) {
+	return func(path string) (string, error) {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		return string(data), err
+	}
+}
+
+// isFixturePath reports whether a repository path lies under a testdata/ or
+// fixtures/ directory, whose files only look like what the checks read.
+func isFixturePath(path string) bool {
+	for _, part := range strings.Split(path, "/") {
+		if part == "testdata" || part == "fixtures" {
+			return true
+		}
+	}
+	return false
+}
+
+// packageManifest is the part of a package.json the checks read.
+type packageManifest struct {
+	Name                 string            `json:"name"`
+	Dependencies         map[string]string `json:"dependencies"`
+	DevDependencies      map[string]string `json:"devDependencies"`
+	PeerDependencies     map[string]string `json:"peerDependencies"`
+	OptionalDependencies map[string]string `json:"optionalDependencies"`
+	BundleDependencies   bundledNames      `json:"bundleDependencies"`
+	BundledDependencies  bundledNames      `json:"bundledDependencies"`
+	PeerDependenciesMeta map[string]struct {
+		Optional bool `json:"optional"`
+	} `json:"peerDependenciesMeta"`
+}
+
+// bundledNames is a bundleDependencies field: a list of names, or a boolean
+// that bundles the dependencies already listed and names no other package.
+type bundledNames []string
+
+func (names *bundledNames) UnmarshalJSON(data []byte) error {
+	var all bool
+	if json.Unmarshal(data, &all) == nil {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(data, &list); err != nil {
+		return err
+	}
+	*names = list
+	return nil
+}
+
+// workflowLinesMatching returns, for each workflow among paths, the lines that
+// pattern matches, as `path:line` findings. A workflow is any file under
+// .github/workflows/.
+func workflowLinesMatching(paths []string, read func(string) (string, error), pattern *regexp.Regexp) (workflows int, findings []string, err error) {
+	for _, path := range paths {
+		if !strings.HasPrefix(path, ".github/workflows/") {
+			continue
+		}
+		content, readErr := read(path)
+		if errors.Is(readErr, fs.ErrNotExist) {
+			continue
+		}
+		if readErr != nil {
+			return workflows, findings, readErr
+		}
+		workflows++
+		for number, line := range strings.Split(content, "\n") {
+			if pattern.MatchString(line) {
+				findings = append(findings, fmt.Sprintf("%s:%d: %s", path, number+1, strings.TrimSpace(line)))
+			}
+		}
+	}
+	return workflows, findings, nil
+}
+
+// assertFindings fails unless findings are exactly want, in any order.
+func assertFindings(t *testing.T, findings []string, want ...string) {
+	t.Helper()
+	expected := make(map[string]bool, len(want))
+	for _, finding := range want {
+		expected[finding] = true
+	}
+	if len(findings) != len(expected) {
+		t.Fatalf("findings = %q, want %q", findings, want)
+	}
+	for _, finding := range findings {
+		if !expected[finding] {
+			t.Errorf("unexpected finding %q; want %q", finding, want)
+		}
 	}
 }

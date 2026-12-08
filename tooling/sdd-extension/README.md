@@ -365,8 +365,8 @@ mark. A violation fails naming the decision — id, statement, settled date and
 registry — so the way out is to change the decision, not the code:
 
 ```
-decision D-001 "serverless workloads scale to zero when idle" is violated by sites/putnami.dev/infra/requirements.json: scaling.minInstances = 1
-Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/D-001.json, not the code.
+decision scale-to-zero "serverless workloads scale to zero when idle" is violated by app/infra/requirements.json: scaling.minInstances = 1
+Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/scale-to-zero.json, not the code.
 ```
 
 An absent registry is adoption, never a failure; an unusable one fails closed

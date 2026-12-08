@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "environment-access-is-public-or-members",
-  "statement": "an environment's access is public by default or members, which limits its hosts and those of its variant instances to the workspace's members; the provider enforces it, and any other value is refused with ci.invalid_access",
-  "settled": "2026-12-03",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

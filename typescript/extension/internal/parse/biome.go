@@ -3,6 +3,8 @@ package parse
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 )
 
 // BiomeDiagnostic represents a single lint/format diagnostic.
@@ -16,6 +18,9 @@ type BiomeDiagnostic struct {
 	EndLine     int      `json:"endLine,omitempty"`
 	EndColumn   int      `json:"endColumn,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
+	// Fixable reports that the tool offers a fix its write mode applies: a
+	// safe fix of Biome, or a fix of ESLint. It stays out of the wire form.
+	Fixable bool `json:"-"`
 }
 
 // BiomeSummary holds aggregate counts from a Biome report.
@@ -69,7 +74,8 @@ type rawDiagnostic struct {
 			Column int `json:"column"`
 		} `json:"end"`
 	} `json:"location"`
-	Tags []string `json:"tags"`
+	Tags    []string        `json:"tags"`
+	Advices json.RawMessage `json:"advices"`
 }
 
 // ParseBiomeOutput parses Biome's JSON reporter output into a structured report.
@@ -94,6 +100,7 @@ func ParseBiomeOutput(jsonStr string) BiomeReport {
 			Severity:    mapSeverity(d.Severity),
 			Description: d.Message,
 			Tags:        d.Tags,
+			Fixable:     slices.Contains(d.Tags, "fixable") || offersSafeFix(d.Advices),
 		}
 		if d.Location != nil {
 			diag.File = d.Location.Path
@@ -121,6 +128,24 @@ func ParseBiomeOutput(jsonStr string) BiomeReport {
 		Diagnostics: diagnostics,
 		Command:     raw.Command,
 	}
+}
+
+// offersSafeFix reports whether a diagnostic's advices hold a safe fix, which
+// Biome's JSON reporter writes as an advice whose text starts with "Safe fix".
+// Advices of another shape hold none.
+func offersSafeFix(advices json.RawMessage) bool {
+	var entries []struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(advices, &entries) != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Text, "Safe fix") {
+			return true
+		}
+	}
+	return false
 }
 
 func mapSeverity(s string) string {

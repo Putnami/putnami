@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "proposals-go-through-putnami-cloud",
+  "statement": "this workspace opens and updates its pull requests through @putnami/cloud",
+  "settled": "2026-11-26",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "putnami.workspace.json"
+    ],
+    "pointer": "/options/collaboration/proposals/provider",
+    "rule": "equals",
+    "value": "@putnami/cloud",
+    "whenMissing": "violated"
+  }
+}

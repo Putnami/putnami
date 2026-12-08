@@ -172,9 +172,6 @@
         }
       }
     },
-    "@putnami/typescript": {
-      "fix": true
-    },
     "@putnami/cloud": {
       "workspace": {
         "workspace_id": "a3839d53-5b31-48d4-8924-fb29df25c743"

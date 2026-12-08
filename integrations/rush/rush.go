@@ -5,7 +5,7 @@
 // Rush keeps its build cache. In import mode the sync writes each Rush
 // project as a TypeScript project, which Putnami's runner, installer and
 // cache serve, and keeps on Rush each script whose tool the TypeScript
-// extension does not run (D-070): the probe claims only the projects that
+// extension does not run: the probe claims only the projects that
 // keep one, whose tasks run rushx in the project's directory. Both read
 // rush.json and the projects' package.json files with the Rush detector of
 // putnami observe.

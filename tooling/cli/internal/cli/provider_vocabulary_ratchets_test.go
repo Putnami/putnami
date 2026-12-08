@@ -119,8 +119,7 @@ var providerVocabularyAllowlist = map[string]providerVocabularyResidue{
 		why: "A PROVENANCE READ, not a branch: when a repository opts into " +
 			"distribution.memberFrameworks, the commit of a release set reads the go.mod, go.work " +
 			"and installed node_modules package.json files of each republished image project, to " +
-			"record the framework versions it was built with (decision " +
-			"release-set-frameworks-are-read-by-the-cli). It runs after the package tasks, " +
+			"record the framework versions it was built with. It runs after the package tasks, " +
 			"so it sees what was installed. It goes when an extension can answer a typed " +
 			"\"frameworks\" task after install",
 	},

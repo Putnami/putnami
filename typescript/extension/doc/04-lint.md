@@ -6,7 +6,8 @@ The lint command formats and lints TypeScript code using [Biome](https://biomejs
 
 - Formats code with Biome (consistent style, import ordering)
 - Lints code with Biome (correctness, complexity, performance, security, style rules)
-- Auto-fixes issues by default (`--fix`), with safe fixes only; unsafe fixes take `--unsafe-fixes`
+- Auto-fixes issues by default outside CI (`--fix`), with safe fixes only; unsafe fixes take `--unsafe-fixes`
+- Writes no source when the `CI` environment variable is set: `--fix` then defaults to `false`, and a failure that reports a fix names `putnami lint --fix --projects <project>`, which applies it
 - Ships a zero-config Biome preset with sensible defaults
 - Supports project-level and workspace-level config overrides
 
@@ -15,15 +16,18 @@ The lint command formats and lints TypeScript code using [Biome](https://biomejs
 ### Basic Usage
 
 ```bash
-# Format and lint with auto-fix (default)
+# Format and lint with auto-fix (the default outside CI)
 putnami lint .
 ```
 
 ### Common Patterns
 
 ```bash
-# Check only — report issues without fixing
+# Check only — report issues without fixing (the default when CI is set)
 putnami lint . --fix false
+
+# Apply the fixes with CI set
+putnami lint . --fix
 
 # Also apply Biome's unsafe fixes, which can change what the code means
 putnami lint . --unsafe-fixes
@@ -58,7 +62,7 @@ A project that lints with ESLint keeps its ESLint release, configuration and plu
 - **Runner**: the nearest `node_modules/.bin/eslint`, from the project up to the workspace root; an `eslint` on `PATH` is never used. ESLint runs on the `node` on `PATH`, and lint fails with a message that names Node when there is none, or names ESLint when no `node_modules/.bin/eslint` exists.
 - **Files**: ESLint runs from the project directory over `.`, so it resolves the flat (`eslint.config.*`) or legacy (`.eslintrc*`) configuration that applies there and its own ignores. A nested project and Putnami's `.gen` and `.putnami` directories are passed as `--ignore-pattern` and never linted.
 - **Diagnostics**: the `--format json` result becomes diagnostics with the workspace-relative file, the line, the column and the rule. A message ESLint reports without a rule, such as a parsing error, has the category `eslint`. `--diagnostic-level error` passes `--quiet`, and `--max-diagnostics` caps what is shown.
-- **Fixes**: `--fix` (the default) passes ESLint's `--fix` and reports what remains; `--fix false` only reports. The format phase runs no formatter: Prettier, or any other formatter, stays the project's own.
+- **Fixes**: `--fix` (the default outside CI) passes ESLint's `--fix` and reports what remains; `--fix false`, the default when `CI` is set, only reports, and a failure on a message that carries a fix names `putnami lint --fix --projects <project>`. The format phase runs no formatter: Prettier, or any other formatter, stays the project's own.
 - **Cache**: the lint tasks key `eslint.config.{js,mjs,cjs,ts,mts,cts}`, `.eslintrc`, `.eslintrc.{js,cjs,json,yaml,yml}` and `.eslintignore`, in the project and at the workspace root, besides the project's sources, which include the `.vue`, `.svelte`, `.astro`, `.md`, `.mdx`, `.yml` and `.yaml` files ESLint plugins lint. A configuration in a directory between the project and the workspace root, or a file a configuration imports from outside the project, is not keyed: keep the configuration in the project or at the root.
 - **Batching**: in a batch, the Biome projects share one Biome invocation and the ESLint projects run their own ESLint in parallel, up to the task's CPU budget; each result belongs to its project, and an ESLint that cannot start fails its project alone.
 
@@ -73,8 +77,8 @@ The skip guard and the documentation link check run the same way for both linter
 
 ### No-fix path (read-only)
 
-`putnami lint . --fix false` — the canonical CI target — runs a single
-`biome check` invocation that applies both the formatter and the linter in one
+`putnami lint . --fix false` — the default when the `CI` environment variable
+is set, so a CI run writes no source — runs a single `biome check` invocation that applies both the formatter and the linter in one
 scan of the project source files. This replaces the earlier two-phase pipeline
 (`biome format` followed by `biome lint`), which scanned and parsed the same
 files twice. Collapsing to one pass is iso-functional — the same formatting and
@@ -85,6 +89,14 @@ fails (and reports) on exactly the checks the previous format and lint phases
 did. With the default `warn` diagnostic level, assist findings (such as import
 organization) are reported at info level and filtered out, matching the prior
 behavior.
+
+A failed read-only lint that reports a fix the fix path applies — a format
+drift, a Biome safe fix, or an ESLint message that carries a fix — ends with an
+info diagnostic naming the command that applies it,
+`putnami lint --fix --projects <project>`; commit what it writes. A failure
+with nothing the fix path fixes, such as an assist finding or a rule with an
+unsafe fix only, names no command. The pass reads every diagnostic Biome
+reports, so a fix past the `--max-diagnostics` shown still counts.
 
 A lint that only checks leaves out of Biome's targets what Putnami writes at
 the project root: `putnami.json`, `.gen`, `.putnami`, and a `tsconfig.json`
@@ -104,8 +116,8 @@ the script did.
 
 ### Fix path (writer)
 
-`putnami lint .` (default `--fix true`) keeps the format and lint phases
-separate:
+`putnami lint .` (`--fix true`, the default outside CI) keeps the format and
+lint phases separate:
 
 1. **Format** — `biome format --write` applies formatting fixes.
 2. **Check** — `biome lint --write` applies the safe lint fixes, which never
@@ -342,7 +354,7 @@ To override the defaults, create a `biome.json` in your project root. It extends
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--fix` | `boolean` | `true` | Auto-fix issues. When `true`, runs the format + lint writer phases; when `false`, runs a single read-only `biome check` pass |
+| `--fix` | `boolean` | `true`; `false` when `CI` is set | Auto-fix issues. When `true`, runs the format + lint writer phases; when `false`, runs a single read-only `biome check` pass that writes no source and, on a failure that reports a fix, names `putnami lint --fix --projects <project>` |
 | `--unsafe-fixes` | `boolean` | `false` | With `--fix`, also apply Biome's unsafe fixes, which can change what the code means |
 | `--max-diagnostics` | `number` | `10` | Maximum number of diagnostics to display |
 | `--diagnostic-level` | `string` | `warn` | Minimum severity to report: `error`, `warn`, or `info` |

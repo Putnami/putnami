@@ -205,7 +205,7 @@ func TestAnImportedRushRepositoryPassesLintTestBuildWithTheGraphObserveReads(t *
 	root := importWorkspace(t, buildRuntime(t))
 
 	// api builds with Bun and tests with Mocha, which @putnami/typescript
-	// does not run: its test keeps running with rushx (D-070). pricing builds
+	// does not run: its test keeps running with rushx. pricing builds
 	// with Bun, and web lints with Biome, which only checks: the repository
 	// holds no Biome configuration, and web's files follow Biome's defaults.
 	setScripts(t, root, "apps/api", `"build": "bun build src/index.ts --outdir lib", "test": "mocha"`)

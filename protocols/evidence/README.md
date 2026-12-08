@@ -152,8 +152,8 @@ documents of `fixtures/v1/` to the promise below, and bind each requirement of
 - **Promise**: version 1 changes only by addition, a new optional member of
   a closed object, a new vocabulary value or a looser bound, so a document that validates today
   keeps validating through every release of version 1; anything else opens
-  version 2 (`doc/adr/one-self-reported-change-evidence-document.md`, decision
-  `evidence-version-1-changes-only-by-addition`). A reader still updates
+  version 2 (`doc/adr/one-self-reported-change-evidence-document.md`; the
+  frozen version 1 tests hold it). A reader still updates
   before its producers write an addition. The Go API of the module may change
   in a minor release whose notes say so.
 - **Evidence**: the observe extension writes the document and the cloud

@@ -32,7 +32,7 @@ var keyInputWitnesses = map[string]string{
 	"TaskContractDigest":            "computed: the extension's manifest",
 	"Project":                       "computed: the plan",
 	"ProjectMetadataDigest":         "computed: the workspace snapshot, which the file index validates",
-	"EmbeddedVersion":               "computed: the tree's version, before any key (D-010)",
+	"EmbeddedVersion":               "computed: the tree's version, before any key",
 	"SelectedProjects":              "computed: the run's selection",
 	"Params":                        "computed: the manifests, the configuration and the command line",
 	"FilePatterns":                  "recorded: the project files' digest, under its witness",

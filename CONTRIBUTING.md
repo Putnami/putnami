@@ -324,7 +324,7 @@ not.
 The repo is organized by ownership — each language ecosystem is self-contained:
 
 - `tooling/` — workspace-wide machinery: CLI, extension SDK, scaffold, client generator, tooling samples
-- `integrations/` — integrations with third-party tools; today the monorepo tool integrations that delegate to the tool: `integrations/bazel` (`@putnami/bazel`), `integrations/moon` (`@putnami/moon`), `integrations/nx` (`@putnami/nx`), `integrations/pants` (`@putnami/pants`), `integrations/rush` (`@putnami/rush`) and `integrations/turbo` (`@putnami/turbo`). No project outside `integrations/` depends on one inside it (D-063)
+- `integrations/` — integrations with third-party tools; today the monorepo tool integrations that delegate to the tool: `integrations/bazel` (`@putnami/bazel`), `integrations/moon` (`@putnami/moon`), `integrations/nx` (`@putnami/nx`), `integrations/pants` (`@putnami/pants`), `integrations/rush` (`@putnami/rush`) and `integrations/turbo` (`@putnami/turbo`). No project outside `integrations/` depends on one inside it
 - `intelligence/` — public Intelligence code: the area detector (`intelligence/areas`)
 - `cloud/` — public client code of the hosted platform, such as the Cloud runtime destination libraries
 - `protocols/` — cross-pillar wire contracts (schemas + fixtures) shared by frameworks, tooling, and platform

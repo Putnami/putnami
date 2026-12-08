@@ -1020,6 +1020,7 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "workspace-biome-default", "the-materialized-workspace-biome-config-keeps-the-shipped-layout")
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "a-default-lint-writes-only-safe-fixes")
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "lint-fixes-are-safe-by-default", "unsafe-fixes-apply-only-when-asked")
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-check-run-writes-no-source", "a-read-only-lint-failure-names-the-command-that-applies-the-fixes")
 	putnami := spawningPutnami(t)
 	extensionRoot := extensionProjectRoot(t)
 	workspaceRoot := t.TempDir()
@@ -1099,11 +1100,24 @@ func TestWorkspaceBiomeDefault_FreshWorkspacePutnamiLifecycle(t *testing.T) {
 		t.Fatalf("Putnami lint rewrote a .gitignore-excluded file: %q", ignoredAfter)
 	}
 
+	// With CI set, lint writes nothing: it fails on what the default lint
+	// fixes, and names the command that applies the fixes.
+	assertion := "const match = /a(b)/.exec('ab');\nlet  decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"
+	writeFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts", []byte(assertion))
+	output, err := tryPutnamiInWorkspaceWithCI(t, putnami, workspaceRoot, true, "lint", "--projects", "@fixture/biome-default", "--no-cache")
+	if err == nil {
+		t.Fatalf("lint with CI set passed on a file it would fix:\n%s", output)
+	}
+	if decoded := readFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts"); decoded != assertion {
+		t.Fatalf("lint with CI set rewrote a source: %q", decoded)
+	}
+	if !strings.Contains(output, "putnami lint --fix --projects @fixture/biome-default") {
+		t.Fatalf("lint with CI set failed without naming `putnami lint --fix --projects @fixture/biome-default`:\n%s", output)
+	}
+
 	// The default lint writes the formatter's and the linter's safe fixes, and
 	// leaves a non-null assertion as it is: Biome's unsafe fix turns it into an
 	// optional chain, whose type no longer fits decodeURIComponent.
-	assertion := "const match = /a(b)/.exec('ab');\nlet  decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"
-	writeFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts", []byte(assertion))
 	runPutnamiInWorkspace(t, putnami, workspaceRoot, "lint", "--projects", "@fixture/biome-default", "--no-cache")
 	decoded := readFreshWorkspaceFile(t, workspaceRoot, "app/src/decode.ts")
 	if want := "const match = /a(b)/.exec('ab');\nconst decoded = decodeURIComponent(match![1]);\nexport { decoded };\n"; decoded != want {
@@ -1392,13 +1406,25 @@ func runPutnamiInWorkspace(t *testing.T, putnami, workspaceRoot string, args ...
 }
 
 // tryPutnamiInWorkspace runs putnami in the workspace and returns its output
-// and its error, for a run that may fail.
+// and its error, for a run that may fail. The run is outside CI, whatever the
+// suite's environment says, so it exercises the local defaults.
 func tryPutnamiInWorkspace(t *testing.T, putnami, workspaceRoot string, args ...string) (string, error) {
+	t.Helper()
+	return tryPutnamiInWorkspaceWithCI(t, putnami, workspaceRoot, false, args...)
+}
+
+// tryPutnamiInWorkspaceWithCI is tryPutnamiInWorkspace with the CI variable
+// set to true when ci holds, and unset otherwise.
+func tryPutnamiInWorkspaceWithCI(t *testing.T, putnami, workspaceRoot string, ci bool, args ...string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	command := stdexec.CommandContext(ctx, putnami, args...) //nolint:gosec // the exact spawning Putnami the CLI advertises
 	command.Dir = workspaceRoot
+	command.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, "CI=") })
+	if ci {
+		command.Env = append(command.Env, "CI=true")
+	}
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("putnami %s timed out: %v\n%s", strings.Join(args, " "), ctx.Err(), output)

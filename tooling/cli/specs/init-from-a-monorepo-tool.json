@@ -70,11 +70,11 @@
     },
     {
       "id": "init-leaving-import-removes-its-extensions",
-      "text": "Rerun with --mode delegate in a workspace that imported, with no import list, putnami init --from <tool> names in its preview each extension the import's sync declared, @putnami/typescript or a language extension moon's sync declares, and with --apply removes from the workspace config, the lock and the disk each one no putnami.json names after the sync, keeping with a note each one a project still names (D-070)."
+      "text": "Rerun with --mode delegate in a workspace that imported, with no import list, putnami init --from <tool> names in its preview each extension the import's sync declared, @putnami/typescript or a language extension moon's sync declares, and with --apply removes from the workspace config, the lock and the disk each one no putnami.json names after the sync, keeping with a note each one a project still names."
     },
     {
       "id": "init-installs-only-what-moves",
-      "text": "In import mode, or with --import, putnami init --from nx, turbo, rush or moon declares and installs a language extension only when the sync declared it, which it does only when a target moves to it (D-070). An import that moves no target installs nothing beside the tool's extension, leaves the lockfile and every package.json as they were, and says that no task moves and that --mode delegate gives the same result."
+      "text": "In import mode, or with --import, putnami init --from nx, turbo, rush or moon declares and installs a language extension only when the sync declared it, which it does only when a target moves to it. An import that moves no target installs nothing beside the tool's extension, leaves the lockfile and every package.json as they were, and says that no task moves and that --mode delegate gives the same result."
     },
     {
       "id": "nx-impact-runs-through-nx",

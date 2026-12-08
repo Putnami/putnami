@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "D-063",
-  "statement": "a third-party tool integration lives in integrations/<tool>; no project outside integrations/ depends on one",
-  "settled": "2026-11-26",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

@@ -54,3 +54,21 @@ func TestParseESLintOutput_NoJSONIsAnError(t *testing.T) {
 		t.Errorf("ParseESLintOutput([]) = %+v, %v, want an empty report", report, err)
 	}
 }
+
+// A message that carries a fix is fixable; one without, or with a null fix,
+// is not.
+func TestParseESLintOutput_AFixMakesAMessageFixable(t *testing.T) {
+	report, err := ParseESLintOutput(`[{"filePath":"a.js","messages":[
+		{"ruleId":"prefer-const","severity":2,"message":"a","line":1,"column":1,"fix":{"range":[0,3],"text":"const"}},
+		{"ruleId":"eqeqeq","severity":2,"message":"b","line":2,"column":1},
+		{"ruleId":"no-var","severity":2,"message":"c","line":3,"column":1,"fix":null}
+	]}]`, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false, false} {
+		if got := report.Diagnostics[i].Fixable; got != want {
+			t.Errorf("message %d (%s) fixable = %t, want %t", i, report.Diagnostics[i].Category, got, want)
+		}
+	}
+}

@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "D-026",
-  "statement": "a protocol owns the feature of its contract and the contract's functional requirements; each project that implements the protocol depends on it and proves those requirements in its own tests, under a check of its own",
-  "settled": "2026-10-25",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

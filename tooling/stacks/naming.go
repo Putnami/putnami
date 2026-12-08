@@ -14,7 +14,7 @@ import (
 // TypeScriptExtension and dir holds a package.json that states a name. A
 // monorepo tool then reports no source name for the project and keeps its own
 // name as the component its steps receive, so the two providers never
-// disagree on the name (decision language-name-wins).
+// disagree on the name: the language's package name wins.
 func NamedByTypeScript(root, dir string) bool {
 	return packageName(root, dir) != "" && DeclaresExtension(root, TypeScriptExtension)
 }

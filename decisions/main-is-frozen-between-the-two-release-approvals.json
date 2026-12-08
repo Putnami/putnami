@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "main-is-frozen-between-the-two-release-approvals",
-  "statement": "main is frozen from the release owner's first approval until the promotion of the second ends: no pull request other than the release pull request merges in that window, and a merge that lands anyway stops the release before promotion",
-  "settled": "2026-11-28",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

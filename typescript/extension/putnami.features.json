@@ -384,6 +384,21 @@
           }
         },
         {
+          "id": "a-check-run-writes-no-source",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "with-ci-set-lint-schedules-no-step-that-writes-sources",
+              "a-read-only-lint-failure-names-the-command-that-applies-the-fixes",
+              "a-failure-with-nothing-to-fix-names-no-command"
+            ]
+          }
+        },
+        {
           "id": "no-node-on-the-host",
           "stage": "coded",
           "evidenceKinds": [

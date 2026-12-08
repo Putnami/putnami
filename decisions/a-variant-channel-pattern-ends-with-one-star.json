@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "a-variant-channel-pattern-ends-with-one-star",
-  "statement": "a variant channel is a portable name or a non-empty prefix with one trailing *, each match is one instance named by its channel, a variant that can match another channel of its environment is refused, and an instance claims no custom domain",
-  "settled": "2026-12-03",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}
