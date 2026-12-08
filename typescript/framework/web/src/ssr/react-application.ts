@@ -102,6 +102,8 @@ export class ReactApplication {
    * route tree: every method that changes the tree invalidates them.
    */
   private readonly staticHandlers = createStaticHandlerCache();
+  /** Whether every route carries the boundaries its layouts declare, since the tree last changed. */
+  private boundariesPlaced = true;
 
   constructor(
     private config: ReactPluginConfig & PutnamiReactConfigExtras = {
@@ -130,7 +132,7 @@ export class ReactApplication {
     this.scripts = new ReactScriptRegistry(this.httpPlugin, this.config);
     this.statics = new ReactStaticServer(
       this.config,
-      () => this.reactRouter,
+      () => this.renderedRoutes(),
       () => this._basename,
       () => this.scripts.islandsScript,
       () => this._i18n,
@@ -192,7 +194,7 @@ export class ReactApplication {
     if (this.reactRouter[0]) {
       this.reactRouter[0].path = basename;
     }
-    this.staticHandlers.invalidate();
+    this.treeChanged();
   }
 
   /**
@@ -285,7 +287,7 @@ export class ReactApplication {
   private renderContext(): PageRenderContext {
     return {
       config: this.config,
-      routes: () => this.reactRouter,
+      routes: () => this.renderedRoutes(),
       basename: () => this._basename,
       hydrateScript: () => this.scripts.hydrateScript || '/hydrate.main.js',
       stylesheets: () => this.scripts.stylesheets,
@@ -405,7 +407,7 @@ export class ReactApplication {
       }
     }
 
-    this.staticHandlers.invalidate();
+    this.treeChanged();
     return this;
   }
 
@@ -581,7 +583,7 @@ export class ReactApplication {
       layout.action = pageNode.action;
     }
 
-    this.staticHandlers.invalidate();
+    this.treeChanged();
     return this;
   }
 
@@ -593,7 +595,7 @@ export class ReactApplication {
    */
   reactError(route: string, options: { error: ErrorModule | LazyErrorModule }) {
     this.errors.register(route, options);
-    this.staticHandlers.invalidate();
+    this.treeChanged();
     return this;
   }
 
@@ -605,8 +607,28 @@ export class ReactApplication {
    */
   reactNotFound(route: string, options: { notFound: NotFoundModule | LazyNotFoundModule }) {
     this.errors.registerNotFound(route, options);
-    this.staticHandlers.invalidate();
+    this.treeChanged();
     return this;
+  }
+
+  /**
+   * The route tree the server renders: every route carries the not-found and
+   * error boundaries its layouts declare, placed once after the tree changed,
+   * whatever order its pages and its error and not-found pages registered in.
+   */
+  private renderedRoutes(): RouteObject[] {
+    if (!this.boundariesPlaced) {
+      const root = this.reactRouter[0];
+      if (root) this.errors.placeBoundaries(root);
+      this.boundariesPlaced = true;
+    }
+    return this.reactRouter;
+  }
+
+  /** The route tree changed: its boundaries are placed again and its static handlers rebuilt. */
+  private treeChanged(): void {
+    this.boundariesPlaced = false;
+    this.staticHandlers.invalidate();
   }
 
   private ensureLayoutRoute(route: string): RouteObject {

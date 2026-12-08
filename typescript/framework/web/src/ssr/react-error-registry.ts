@@ -18,16 +18,31 @@ import type { ReactPageOptions } from './route-registration.utils';
 /** Resolves the nearest layout node for a route. */
 type FindNearestLayout = (route: string) => { layout: RouteObject; remainingPath: string };
 
+/** The error page and the not-found page a layout declares. */
+interface DeclaredBoundaries {
+  error?: ReactNode;
+  /** The not-found boundary, around the error element it falls back to for any other error. */
+  notFound?: (fallbackErrorElement: ReactNode | undefined) => ReactNode;
+}
+
+/** The boundaries in force below a layout: the nearest declared error and not-found pages, and their element. */
+interface BoundaryScope extends DeclaredBoundaries {
+  element?: ReactNode;
+}
+
 /**
  * Registers error boundaries and not-found pages for a ReactApplication.
  *
- * Owns error-middleware tracking and wires not-found components both as
- * catch-all page routes and as layout error boundaries, so a 404 thrown by a
- * child route loader renders the not-found component instead of the default
- * error boundary.
+ * Owns error-middleware tracking, registers each not-found page as a catch-all
+ * page route, and records the error and not-found pages each layout declares.
+ * {@link placeBoundaries} gives every route the boundary the generated client
+ * routes give it, so a loader error renders in place of the route that threw,
+ * inside the layouts above it.
  */
 export class ReactErrorRegistry {
   private readonly errorMiddleware = new Map<string, HttpMiddleware[]>();
+  /** The error and not-found pages declared on each layout node. */
+  private readonly declared = new Map<RouteObject, DeclaredBoundaries>();
 
   constructor(
     private readonly cache: ReactModuleCache,
@@ -36,7 +51,7 @@ export class ReactErrorRegistry {
   ) {}
 
   /**
-   * Add an error boundary component to the nearest layout for `route`.
+   * Declare an error page on the nearest layout for `route`.
    *
    * @param route - The route path (e.g., '/')
    * @param options - Error module (lazy or eager)
@@ -55,15 +70,13 @@ export class ReactErrorRegistry {
         }
         return { default: () => element };
       });
-      layout.errorElement = React.createElement(
-        React.Suspense,
-        { fallback: null },
-        React.createElement(LazyErrorComponent),
-      );
+      this.declare(layout, {
+        error: React.createElement(React.Suspense, { fallback: null }, React.createElement(LazyErrorComponent)),
+      });
     } else {
       const { element: errorElement, errorDef } = resolveErrorOrDefinition(options.error as ErrorModule);
       if (errorElement) {
-        layout.errorElement = errorElement;
+        this.declare(layout, { error: errorElement });
       }
       if (errorDef?.middleware && errorDef.middleware.length > 0) {
         this.errorMiddleware.set(normalizeRoute(route), [...errorDef.middleware]);
@@ -73,7 +86,8 @@ export class ReactErrorRegistry {
 
   /**
    * Add a not-found page to `route`, registered as a catch-all page route and
-   * as the layout error boundary for 404s thrown by child loaders.
+   * declared on its nearest layout, whose routes render it for a 404 their
+   * loaders throw.
    *
    * @param route - The route path (e.g., '/')
    * @param options - NotFound module (lazy or eager)
@@ -95,22 +109,19 @@ export class ReactErrorRegistry {
         statusCode: 404,
       });
 
-      // Set up lazy error element on the layout.
-      const { layout } = this.findNearestLayout(route);
-      const existingErrorElement = layout.errorElement;
       const LazyNotFoundComponent = React.lazy(async () => {
         const notFoundModule = await this.cache.loadModule(`not-found:${route}`, lazyNotFound);
         const { element } = resolveNotFoundOrDefinition(notFoundModule);
         return { default: () => element };
       });
-
-      layout.errorElement = React.createElement(LazyNotFoundErrorBoundary, {
-        lazyNotFoundElement: React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(LazyNotFoundComponent),
-        ),
-        fallbackErrorElement: existingErrorElement,
+      const lazyNotFoundElement = React.createElement(
+        React.Suspense,
+        { fallback: null },
+        React.createElement(LazyNotFoundComponent),
+      );
+      this.declare(this.findNearestLayout(route).layout, {
+        notFound: (fallbackErrorElement) =>
+          React.createElement(LazyNotFoundErrorBoundary, { lazyNotFoundElement, fallbackErrorElement }),
       });
     } else {
       const { element: notFoundElement, notFoundDef } = resolveNotFoundOrDefinition(options.notFound as NotFoundModule);
@@ -125,16 +136,47 @@ export class ReactErrorRegistry {
           notFoundDef?.middleware && notFoundDef.middleware.length > 0 ? [...notFoundDef.middleware] : undefined,
       });
 
-      // Also set an errorElement on the layout so a child loader's 404 Response
-      // renders the not-found component instead of the default error boundary.
       if (notFoundElement) {
-        const { layout } = this.findNearestLayout(route);
-        const existingErrorElement = layout.errorElement;
-        layout.errorElement = React.createElement(NotFoundErrorBoundary, {
-          notFoundElement: notFoundElement as unknown as ReactNode,
-          fallbackErrorElement: existingErrorElement,
+        this.declare(this.findNearestLayout(route).layout, {
+          notFound: (fallbackErrorElement) =>
+            React.createElement(NotFoundErrorBoundary, { notFoundElement, fallbackErrorElement }),
         });
       }
     }
+  }
+
+  /**
+   * Give every route of the tree under `root` the boundary the generated
+   * client routes give it: below a layout that declares an error or a
+   * not-found page, each route, that layout included, renders the nearest
+   * not-found page declared at or above it for a 404, and the nearest error
+   * page for any other error. React Router renders a loader error at the
+   * nearest route with a boundary, here the route whose loader threw, so it
+   * renders inside the layouts above that route. A route above every
+   * declaring layout keeps the boundary it has.
+   *
+   * @param root - The root of the route tree.
+   */
+  placeBoundaries(root: RouteObject): void {
+    if (this.declared.size === 0) return;
+    const visit = (node: RouteObject, inherited: BoundaryScope): void => {
+      const own = this.declared.get(node);
+      const scope = own ? this.scopeBelow(inherited, own) : inherited;
+      if (scope.element !== undefined) node.errorElement = scope.element;
+      for (const child of node.children ?? []) visit(child, scope);
+    };
+    visit(root, {});
+  }
+
+  /** The boundaries in force below a layout that declares `own`, under those of its ancestors. */
+  private scopeBelow(inherited: BoundaryScope, own: DeclaredBoundaries): BoundaryScope {
+    const error = own.error ?? inherited.error;
+    const notFound = own.notFound ?? inherited.notFound;
+    return { error, notFound, element: notFound ? notFound(error) : error };
+  }
+
+  /** Record what `layout` declares, keeping what it declared before. */
+  private declare(layout: RouteObject, boundaries: DeclaredBoundaries): void {
+    this.declared.set(layout, { ...this.declared.get(layout), ...boundaries });
   }
 }

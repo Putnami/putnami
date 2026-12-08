@@ -42,6 +42,30 @@ const scenarios: Scenario[] = [
   { name: 'a nested not-found page', path: '/docs/a/b', httpRoute: '/docs*', text: 'Docs not found', status: 404 },
 ];
 
+/**
+ * Pages whose loader throws a 404, with the markup the server renders: the
+ * nearest not-found page in place of the page, inside every layout above it.
+ */
+const loaderScenarios: (Scenario & { markup: string })[] = [
+  {
+    name: 'a page loader 404',
+    path: '/books/missing',
+    httpRoute: '/books/[id]',
+    text: 'Not found',
+    status: 404,
+    markup: '<main data-testid="layout"><section data-testid="page" data-hydrated="false">Not found</section></main>',
+  },
+  {
+    name: 'a page loader 404 under a nested layout',
+    path: '/docs/missing',
+    httpRoute: '/docs/[slug]',
+    text: 'Docs not found',
+    status: 404,
+    markup:
+      '<main data-testid="layout"><article data-testid="docs-layout"><section data-testid="page" data-hydrated="false">Docs not found</section></article></main>',
+  },
+];
+
 /** The document the server sends for a page, and the nonce its policy allows. */
 interface ServerPage {
   html: string;
@@ -60,7 +84,15 @@ async function renderOnServer({ path, httpRoute, status }: Scenario): Promise<Se
     .reactPage('/', { page: () => import(resolve(appDir, 'page.tsx')) })
     .reactPage('/about', { page: () => import(resolve(appDir, 'about/page.tsx')) })
     .reactPage('/long', { page: () => import(resolve(appDir, 'long/page.tsx')) })
+    .reactPage('/books/[id]', {
+      page: () => import(resolve(appDir, 'books/[id]/page.tsx')),
+      loader: () => import(resolve(appDir, 'books/[id]/loader.ts')),
+    })
     .reactLayout('/docs', { layout: await import(resolve(appDir, 'docs/layout.tsx')) })
+    .reactPage('/docs/[slug]', {
+      page: () => import(resolve(appDir, 'docs/[slug]/page.tsx')),
+      loader: () => import(resolve(appDir, 'docs/[slug]/loader.ts')),
+    })
     .reactNotFound('/', { notFound: await import(resolve(appDir, 'not-found.tsx')) })
     .reactNotFound('/docs', { notFound: await import(resolve(appDir, 'docs/not-found.tsx')) });
 
@@ -97,6 +129,8 @@ function generateClientEntry(): void {
   generator.addPage('page.tsx', options);
   generator.addPage('about/page.tsx', options);
   generator.addPage('long/page.tsx', options);
+  generator.addPage('books/[id]/page.tsx', options);
+  generator.addPage('docs/[slug]/page.tsx', options);
   generator.addNotFound('not-found.tsx', options);
   generator.addNotFound('docs/not-found.tsx', options);
   generator.write();
@@ -175,6 +209,35 @@ describe('server page hydration', () => {
           pageElementKept: true,
           suspenseMarkers: report.suspenseMarkers.server,
         });
+      }
+    },
+    // Each page starts one browser process.
+    60_000,
+  );
+
+  specTest(
+    'hydrates a page loader 404 in place, inside the layouts above the page',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'loader-errors-render-inside-layouts',
+      check: 'a-loader-404-hydrates-in-place-inside-its-layouts',
+    },
+    async () => {
+      for (const scenario of loaderScenarios) {
+        const report = await hydrate(scenario);
+
+        // The server renders the not-found page where the generated client
+        // routes render it, so React keeps the server's elements.
+        expect({ page: scenario.name, serverHtml: report.serverHtml }).toEqual({
+          page: scenario.name,
+          serverHtml: scenario.markup,
+        });
+        expect({
+          page: scenario.name,
+          errors: report.errors,
+          hydrated: report.hydrated,
+          pageElementKept: report.pageElementKept,
+        }).toEqual({ page: scenario.name, errors: [], hydrated: true, pageElementKept: true });
       }
     },
     // Each page starts one browser process.

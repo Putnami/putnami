@@ -38,7 +38,9 @@ Given its handler directly: `loader((ctx) => ...)`.
 
 `error()` (`error.tsx`) takes `.status(code)` and `.render(Component)`;
 `notFound()` (`not-found.tsx`) takes `.render(Component)` and answers a path no
-route matches, with status 404;
+route matches, with status 404; a loader's 404 renders it, and any other loader
+error renders `error.tsx`, in place of that loader's route inside the layouts
+above it;
 `island()` (`*.island.tsx`) takes `.load(strategy)` or `.media(query)` and
 `.render(Component)`. An API route is `endpoint()` of `@putnami/application`.
 

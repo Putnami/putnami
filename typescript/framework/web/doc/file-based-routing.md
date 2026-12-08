@@ -273,6 +273,8 @@ Available directives:
 
 Not-found pages handle 404 errors. The root `not-found.tsx` catches all unmatched routes. The `notFound()` builder declares the component and optional middleware in a single file.
 
+A loader that throws a 404, a `NotFoundException` or `new Response('...', { status: 404 })`, renders the nearest `not-found.tsx` at or above its route in place of that route, inside every layout above it: the site's header and footer stay around it, on a full page load, a pre-rendered page and a client navigation alike. Any other loader error renders the nearest `error.tsx` the same way. Only an error of the root layout's own loader renders without the root layout.
+
 ```tsx
 // src/app/not-found.tsx
 import { notFound } from '@putnami/web';
@@ -496,6 +498,8 @@ src/app/
 │   └── settings/
 │       └── page.tsx    # If this throws, dashboard/error.tsx catches it
 ```
+
+The error page renders in place of the route that failed, inside the layouts above it: when the settings page's loader throws, `dashboard/error.tsx` renders where the page would, inside the root and dashboard layouts.
 
 ## Route Precedence
 
