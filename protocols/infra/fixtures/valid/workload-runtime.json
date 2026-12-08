@@ -6,7 +6,7 @@
     "ingress": { "domain": "static.example.com", "domains": ["static.example.com", "www.example.com"], "public": true },
     "scaling": { "max": 4 },
     "resources": { "cpu": "1000m", "memory": "1Gi" },
-    "security": { "platformAuth": "disabled", "signBlob": true, "eventsGateway": true },
+    "security": { "platformAuth": "disabled", "signBlob": true, "eventsGateway": true, "identity": "dedicated" },
     "protocols": { "http2": false }
   }
 }

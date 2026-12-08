@@ -22,6 +22,7 @@ const (
 	ErrorCodeInvalidEngine          = "infra.invalid_engine"
 	ErrorCodeInvalidAccess          = "infra.invalid_access"
 	ErrorCodeInvalidDelivery        = "infra.invalid_delivery"
+	ErrorCodeInvalidIdentity        = "infra.invalid_identity"
 	ErrorCodeInvalidProtocolVersion = "infra.invalid_protocol_version"
 	ErrorCodeInvalidContributor     = "infra.invalid_contributor"
 	ErrorCodeRuntimeInLibrary       = "infra.runtime_in_library"
@@ -44,6 +45,7 @@ var ValidErrorCodes = map[string]bool{
 	ErrorCodeInvalidEngine:          true,
 	ErrorCodeInvalidAccess:          true,
 	ErrorCodeInvalidDelivery:        true,
+	ErrorCodeInvalidIdentity:        true,
 	ErrorCodeInvalidProtocolVersion: true,
 	ErrorCodeInvalidContributor:     true,
 	ErrorCodeRuntimeInLibrary:       true,
@@ -465,12 +467,20 @@ func validateSources(field string, sources []Source) []diag.Diagnostic {
 
 // validateRuntime checks that the workload runtime block, if present,
 // is structurally valid: scaling ceilings are non-negative integers when
-// supplied.
+// supplied, and the security identity is an accepted value when supplied.
 func validateRuntime(field string, rt *Runtime) []diag.Diagnostic {
-	if rt == nil || rt.Scaling == nil {
+	if rt == nil {
 		return nil
 	}
 	var diags []diag.Diagnostic
+	if rt.Security != nil && rt.Security.Identity != nil && !ValidIdentities[*rt.Security.Identity] {
+		diags = append(diags, diag.Errorf(ErrorCodeInvalidIdentity, field+".security.identity",
+			"identity %q is not an accepted identity: %s",
+			*rt.Security.Identity, strings.Join(IdentityNames(), ", ")))
+	}
+	if rt.Scaling == nil {
+		return diags
+	}
 	if rt.Scaling.Max != nil && *rt.Scaling.Max < 0 {
 		diags = append(diags, diag.Errorf(ErrorCodeInvalidScaling, field+".scaling.max",
 			"scaling.max %d must be >= 0", *rt.Scaling.Max))

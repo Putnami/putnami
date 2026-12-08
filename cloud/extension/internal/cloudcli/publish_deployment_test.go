@@ -288,15 +288,22 @@ func deploymentPublishFixture(t *testing.T, declaration []byte) string {
 
 // canonicalDeploymentDeclaration is the language step's output for the
 // fixture workload. Its source project carries '<' and '&', which canonical
-// bytes escape, so a re-encoding publisher would change them.
+// bytes escape, so a re-encoding publisher would change them. Its runtime
+// declares a dedicated identity, which Control reads at
+// runtime.security.identity.
 func canonicalDeploymentDeclaration(t *testing.T) []byte {
 	t.Helper()
+	identity := infra.IdentityDedicated
 	data, diagnostics := infra.MarshalDeployment(&infra.AggregatedManifest{
 		ProtocolVersion: infra.ProtocolVersion, Workload: deploymentFixturePath,
 		Secrets: []infra.AggregatedSecret{{Name: "api-token", Sources: []infra.Source{{Project: "a<b&c", Contributor: infra.ContributorManual}}}},
+		Runtime: &infra.Runtime{Security: &infra.Security{Identity: &identity}},
 	})
 	if data == nil {
 		t.Fatalf("fixture declaration is invalid: %v", diagnostics)
+	}
+	if !bytes.Contains(data, []byte(`"runtime":{"security":{"identity":"dedicated"}}`)) {
+		t.Fatalf("fixture declaration does not carry runtime.security.identity: %s", data)
 	}
 	if !bytes.Contains(data, []byte(`\u003c`)) || !bytes.Contains(data, []byte(`\u0026`)) {
 		t.Fatalf("fixture declaration does not exercise escaped bytes: %s", data)

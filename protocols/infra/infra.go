@@ -357,10 +357,41 @@ type ResourceLimits struct {
 // pull/stream gateway and requires the deployer to grant its runtime identity
 // event subscriber access. Nil/false leaves the workload with no additional
 // event subscriber grant.
+//
+// Identity names the service account the workload runs as: IdentityWorkspace,
+// its workspace's shared account, or IdentityDedicated, its own account. Nil
+// leaves the choice to the deployer's default; any other value is
+// infra.invalid_identity.
 type Security struct {
 	PlatformAuth  *string `json:"platformAuth,omitempty"`
 	SignBlob      *bool   `json:"signBlob,omitempty"`
 	EventsGateway *bool   `json:"eventsGateway,omitempty"`
+	Identity      *string `json:"identity,omitempty"`
+}
+
+// Accepted values of Security.Identity.
+const (
+	// IdentityWorkspace runs the workload as its workspace's shared service
+	// account.
+	IdentityWorkspace = "workspace"
+	// IdentityDedicated runs the workload as a service account of its own.
+	IdentityDedicated = "dedicated"
+)
+
+// ValidIdentities enumerates the accepted Security.Identity values.
+var ValidIdentities = map[string]bool{
+	IdentityWorkspace: true,
+	IdentityDedicated: true,
+}
+
+// IdentityNames returns the accepted Security.Identity values, sorted.
+func IdentityNames() []string {
+	names := make([]string, 0, len(ValidIdentities))
+	for name := range ValidIdentities {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // RuntimeProtocols declares workload HTTP protocol capabilities. HTTP2 maps to

@@ -199,6 +199,11 @@
         "eventsGateway": {
           "type": "boolean",
           "description": "Whether the workload acts as an event pull/stream gateway and requires deployer-granted event subscriber access."
+        },
+        "identity": {
+          "type": "string",
+          "enum": ["dedicated", "workspace"],
+          "description": "The service account the workload runs as: workspace, its workspace's shared account, or dedicated, its own account. Absent, the deployer's default applies."
         }
       }
     },

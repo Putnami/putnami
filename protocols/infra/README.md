@@ -41,7 +41,7 @@ The v2 resource kinds are:
 - `storage` — `{ name, access? ∈ {read, write, readwrite}, public?, retention? }` — the deployer-facing projection of [`go.putnami.dev/protocol/storage`](../storage); `retention` is a free-form deployer-defined string
 - `secrets` — `[secret-name]` — a secret is named by the config key the application reads it at (`crm.apiKey`), so a secret name may contain uppercase letters; every other resource name is lowercase
 - `scheduledJobs` — `{ name, schedule (5-field Cloud Scheduler cron), entrypoint? }`
-- `runtime` — workload-only — `{ ingress?: { domain?, public? }, scaling?: { max?, concurrency? }, protocols?: { http2? } }`
+- `runtime` — workload-only — `{ ingress?: { domain?, public? }, scaling?: { max?, concurrency? }, security?: { platformAuth?, signBlob?, eventsGateway?, identity? ∈ {workspace, dedicated} }, protocols?: { http2? } }`
 
 Minimum residency and billing/CPU-allocation posture are deliberately absent.
 They are deployer-owned cost policy, not workload intent. A strict parser rejects
@@ -51,6 +51,12 @@ property rather than allowing a workload to impose fixed infrastructure cost.
 The runtime block is rejected by strict-parsing per-project manifests (it carries the typed error code `infra.runtime_in_library`).
 
 `runtime.security.eventsGateway`, when true, declares that the workload acts as an event pull/stream gateway and requires the deployer to grant its runtime identity event subscriber access.
+
+`runtime.security.identity` names the service account the workload runs as: `"workspace"`, its workspace's shared account, or `"dedicated"`, an account of its own. Leave it out to take the deployer's default (Putnami Cloud's is `workspace`). Any other value is `infra.invalid_identity`, and the build reports it on `runtime.security.identity`.
+
+```json
+{ "security": { "identity": "dedicated" } }
+```
 
 ### Migrating a workspace from v1 to v2
 
@@ -316,6 +322,7 @@ formatter override is needed. The collapse rule lives in `marshalCommitted`
 | `infra.missing_workload` | Aggregated manifest is missing the `workload` identifier. |
 | `infra.missing_sources` | Aggregated entry has no contributing sources (every resource must carry provenance). |
 | `infra.invalid_scaling` | `runtime.scaling.{max,concurrency}` is negative. |
+| `infra.invalid_identity` | `runtime.security.identity` is neither `workspace` nor `dedicated`. |
 | `infra.empty_schedule` | `scheduledJobs[].schedule` is empty (or whitespace-only). |
 | `infra.invalid_schedule` | `scheduledJobs[].schedule` is non-empty but is not a well-formed 5-field Cloud Scheduler cron expression (wrong field count, out-of-range value, unknown name, or a `@macro`). |
 | `infra.conflicting_value` | Merge encountered a conflicting non-empty value (e.g. two storage retentions, two scheduled-job schedules). Severity is `warning` when resolved by contributor precedence (a `manual` override of a `framework:*` value) and `error` when the conflict is between same-precedence contributors. |

@@ -126,6 +126,20 @@
           }
         },
         {
+          "id": "a-runtime-declares-its-identity",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "the-identity-is-workspace-or-dedicated",
+              "the-extension-sdk-carries-the-identity-to-the-declaration"
+            ]
+          }
+        },
+        {
           "id": "committed-requirements-are-synced-from-the-fragments",
           "stage": "coded",
           "evidenceKinds": [

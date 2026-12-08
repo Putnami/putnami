@@ -465,6 +465,45 @@ func TestParseAggregatedManifest_SecurityEventsGateway(t *testing.T) {
 	}
 }
 
+func TestValidateAggregatedManifest_SecurityIdentity(t *testing.T) {
+	spectest.Proves(t, "infra/infrastructure-requirements-contract", "a-runtime-declares-its-identity", "the-identity-is-workspace-or-dedicated")
+	for _, identity := range []string{IdentityWorkspace, IdentityDedicated} {
+		data := []byte(`{"protocolVersion": 2, "workload": "w", "runtime": {"security": {"identity": "` + identity + `"}}}`)
+		m, diags := ParseAndValidateAggregatedManifest(data)
+		if diag.HasErrors(diags) {
+			t.Fatalf("identity %q: unexpected errors: %v", identity, diags)
+		}
+		if got := m.Runtime.Security.Identity; got == nil || *got != identity {
+			t.Errorf("identity = %v, want %q", got, identity)
+		}
+	}
+
+	_, diags := ParseAndValidateAggregatedManifest([]byte(`{"protocolVersion": 2, "workload": "w", "runtime": {"security": {"platformAuth": "disabled"}}}`))
+	if diag.HasErrors(diags) {
+		t.Errorf("a security block without identity must stay valid, got %v", diags)
+	}
+
+	for _, identity := range []string{"project", "", "Dedicated"} {
+		data := []byte(`{"protocolVersion": 2, "workload": "w", "runtime": {"security": {"identity": "` + identity + `"}}}`)
+		_, diags := ParseAndValidateAggregatedManifest(data)
+		var found *diag.Diagnostic
+		for i := range diags {
+			if diags[i].Code == ErrorCodeInvalidIdentity {
+				found = &diags[i]
+			}
+		}
+		if found == nil {
+			t.Fatalf("identity %q: want %s, got %v", identity, ErrorCodeInvalidIdentity, diags)
+		}
+		if found.Field != "runtime.security.identity" || !strings.HasPrefix(found.String(), "[error] runtime.security.identity: identity ") {
+			t.Errorf("identity %q: diagnostic must name runtime.security.identity once, got %q", identity, found.String())
+		}
+	}
+	if got, want := strings.Join(IdentityNames(), ","), "dedicated,workspace"; got != want {
+		t.Errorf("IdentityNames() = %s, want %s", got, want)
+	}
+}
+
 func TestValidErrorCodes_Membership(t *testing.T) {
 	required := []string{
 		ErrorCodeParseError,
@@ -477,6 +516,7 @@ func TestValidErrorCodes_Membership(t *testing.T) {
 		ErrorCodeMissingWorkload,
 		ErrorCodeMissingSources,
 		ErrorCodeInvalidScaling,
+		ErrorCodeInvalidIdentity,
 		ErrorCodeEmptySchedule,
 		ErrorCodeInvalidSchedule,
 		ErrorCodeConflictingValue,

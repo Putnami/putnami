@@ -84,6 +84,14 @@
       ]
     },
     {
+      "id": "a-runtime-declares-its-identity",
+      "text": [
+        "runtime.security.identity names the service account the workload runs as: workspace, its workspace's shared account, or dedicated, its own account; an absent identity leaves the choice to the deployer's default.",
+        "Any other value is infra.invalid_identity, naming runtime.security.identity.",
+        "The extension SDK aggregator carries an authored identity unchanged into the aggregated manifest and the deployment declaration, and a runtime without one writes the bytes it wrote before."
+      ]
+    },
+    {
       "id": "committed-requirements-are-synced-from-the-fragments",
       "text": [
         "Sync folds every fragment of .gen/infra but runtime.json into infra/requirements.json, sorted and deduped, in the formatter's form: a scalar array fits one line within 120 columns, a trailing comma counted, or expands.",

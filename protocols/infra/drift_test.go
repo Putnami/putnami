@@ -326,6 +326,35 @@ func TestDrift_Security(t *testing.T) {
 		goTypeJSONFields(t, Security{}))
 }
 
+// TestDrift_SecurityIdentityEnum pins the aggregated schema's
+// security.identity enum to the values the Go validator accepts, so an editor
+// offers exactly what the parser takes.
+func TestDrift_SecurityIdentityEnum(t *testing.T) {
+	spectest.Proves(t, "infra/infrastructure-requirements-contract", "the-version-and-the-schemas-are-pinned", "the-schemas-match-the-go-types")
+	data, err := os.ReadFile(aggregatedSchemaPath)
+	if err != nil {
+		t.Fatalf("read schema %s: %v", aggregatedSchemaPath, err)
+	}
+	var schema struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatalf("parse schema %s: %v", aggregatedSchemaPath, err)
+	}
+	enum := append([]string(nil), schema.Defs["security"].Properties["identity"].Enum...)
+	sort.Strings(enum)
+	if !reflect.DeepEqual(enum, IdentityNames()) {
+		t.Errorf("schema security.identity enum = %v, want IdentityNames() %v", enum, IdentityNames())
+	}
+	if len(ValidIdentities) != len(IdentityNames()) {
+		t.Errorf("ValidIdentities has %d entries, IdentityNames() %d", len(ValidIdentities), len(IdentityNames()))
+	}
+}
+
 func TestDrift_RuntimeProtocols(t *testing.T) {
 	spectest.Proves(t, "infra/infrastructure-requirements-contract", "the-version-and-the-schemas-are-pinned", "the-schemas-match-the-go-types")
 	assertFieldParity(t, "RuntimeProtocols",

@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "infra/infrastructure-requirements-contract#a-manifest-is-read-strictly",
+    "infra/infrastructure-requirements-contract#a-runtime-declares-its-identity",
     "infra/infrastructure-requirements-contract#a-subscription-carries-its-delivery",
     "infra/infrastructure-requirements-contract#a-workload-always-has-a-runtime",
     "infra/infrastructure-requirements-contract#committed-requirements-are-synced-from-the-fragments",

@@ -211,6 +211,80 @@ func TestDeployment_CarriesOverridesAndTheAuthoredRuntime(t *testing.T) {
 	}
 }
 
+// TestDeployment_CarriesTheRuntimeIdentity pins every hop of
+// runtime.security.identity inside the SDK: an authored value reaches the
+// aggregated manifest and the deployment declaration unchanged, a runtime
+// without one writes no identity member, and any other value withholds the
+// declaration with a finding that names the field.
+func TestDeployment_CarriesTheRuntimeIdentity(t *testing.T) {
+	spectest.Proves(t, "infra/infrastructure-requirements-contract", "a-runtime-declares-its-identity", "the-extension-sdk-carries-the-identity-to-the-declaration")
+	for _, identity := range []string{infra.IdentityWorkspace, infra.IdentityDedicated} {
+		t.Run(identity, func(t *testing.T) {
+			root := t.TempDir()
+			ctx := closureContext(root, "app", "app", "application")
+			writeProjectFile(t, root, "app", "infra/runtime.json",
+				`{"security":{"platformAuth":"disabled","identity":"`+identity+`"}}`)
+
+			if result := Aggregate(ctx, Options{}); diag.HasErrors(result.Diagnostics) {
+				t.Fatalf("Aggregate: unexpected errors: %v", result.Diagnostics)
+			}
+			m := readAggregated(t, root, "app")
+			if m.Runtime == nil || m.Runtime.Security == nil || m.Runtime.Security.Identity == nil ||
+				*m.Runtime.Security.Identity != identity {
+				t.Fatalf("aggregated runtime.security = %+v, want identity %q", m.Runtime, identity)
+			}
+
+			result, err := Deployment(ctx, Options{})
+			if err != nil || result.Outcome != OutcomeEmitted {
+				t.Fatalf("Deployment = %q %v %v", result.Outcome, result.Diagnostics, err)
+			}
+			want := `{"protocolVersion":2,"workload":"app",` +
+				`"runtime":{"security":{"platformAuth":"disabled","identity":"` + identity + `"}}}`
+			if got := readFile(t, result.ManifestPath); got != want {
+				t.Fatalf("deployment declaration = %s\nwant %s", got, want)
+			}
+			parsed, diags := infra.ParseDeployment([]byte(readFile(t, result.ManifestPath)))
+			if diag.HasErrors(diags) || *parsed.Runtime.Security.Identity != identity {
+				t.Fatalf("ParseDeployment = %+v %v, want identity %q", parsed, diags, identity)
+			}
+		})
+	}
+
+	t.Run("absent", func(t *testing.T) {
+		root := t.TempDir()
+		ctx := closureContext(root, "app", "app", "application")
+		writeProjectFile(t, root, "app", "infra/runtime.json", `{"security":{"platformAuth":"disabled"}}`)
+		result, err := Deployment(ctx, Options{})
+		if err != nil || result.Outcome != OutcomeEmitted {
+			t.Fatalf("Deployment = %q %v %v", result.Outcome, result.Diagnostics, err)
+		}
+		const want = `{"protocolVersion":2,"workload":"app","runtime":{"security":{"platformAuth":"disabled"}}}`
+		if got := readFile(t, result.ManifestPath); got != want {
+			t.Fatalf("deployment declaration = %s\nwant %s", got, want)
+		}
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		root := t.TempDir()
+		ctx := closureContext(root, "app", "app", "application")
+		writeProjectFile(t, root, "app", "infra/runtime.json", `{"security":{"identity":"project"}}`)
+		result, err := Deployment(ctx, Options{})
+		if err != nil || result.Outcome != outcomeWithheld {
+			t.Fatalf("Deployment = %q %v %v", result.Outcome, result.Diagnostics, err)
+		}
+		named := false
+		for _, d := range result.Diagnostics {
+			if d.Code == infra.ErrorCodeInvalidIdentity && strings.Contains(d.String(), "runtime.security.identity") {
+				named = true
+			}
+		}
+		if !named {
+			t.Fatalf("diagnostics = %v, want %s naming runtime.security.identity", result.Diagnostics, infra.ErrorCodeInvalidIdentity)
+		}
+		assertAbsent(t, DeploymentPath(filepath.Join(root, "app")), "an invalid identity kept a declaration")
+	})
+}
+
 // TestDeployment_LeavesTheDefaultsSidecarAlone pins that the declaration task
 // can run beside build~infra: it declares the defaults without writing the
 // sidecar, and it neither reads nor removes one that exists.
@@ -292,6 +366,9 @@ func TestDeployment_NeverLeavesAStaleDeclaration(t *testing.T) {
 		{"invalid runtime", func(t *testing.T, root string) {
 			writeProjectFile(t, root, "app", "infra/runtime.json", `{"scaling":{"max":-1}}`)
 		}, infra.ErrorCodeInvalidScaling},
+		{"invalid identity", func(t *testing.T, root string) {
+			writeProjectFile(t, root, "app", "infra/runtime.json", `{"security":{"identity":"project"}}`)
+		}, infra.ErrorCodeInvalidIdentity},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
