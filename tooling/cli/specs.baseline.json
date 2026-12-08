@@ -307,6 +307,7 @@
     "cli/job-planning-execution#vocabulary-default-traits",
     "cli/job-planning-execution#workload-lifecycle",
     "cli/job-planning-execution#workspace-scoped-help",
+    "cli/native-session-reporting#an-oversize-event-leaves-as-an-omission",
     "cli/native-session-reporting#bounded-transport",
     "cli/native-session-reporting#cached-task-by-reference",
     "cli/native-session-reporting#credential-boundary",

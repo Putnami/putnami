@@ -178,6 +178,19 @@
         }
       },
       {
+        "id": "an-oversize-event-leaves-as-an-omission",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "an-event-past-the-package-bound-leaves-as-an-omission"
+          ]
+        }
+      },
+      {
         "id": "cached-task-by-reference",
         "stage": "coded",
         "evidenceKinds": [

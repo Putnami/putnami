@@ -399,6 +399,13 @@ per task, sealed at the task's end. Whenever one of eight slots is free, the
 packages sealed since leave in one put; `session.json` and
 `spec-verification.json` follow in parts, then a final manifest. Nothing is
 trimmed, and a replay sends only the packages not yet acknowledged. A
+`task:event` or `test:case` record that a package cannot carry, more than
+8 MiB less 4 KiB with its LF, such as the `selection:impacted` record of a
+change of a few thousand files, leaves in its task's package, at its offset,
+as a `task:event` of the same identity and time whose event is
+`{"type":"record:omitted","record":<its record>,"bytes":<its bytes>}`; the
+session is delivered, and `events.jsonl` keeps the record whole. Any other
+record that large stops the delivery. A
 receiver that advertises no packages keeps the session on frames. The
 decision and the receiver's contract are in
 [ADR 0135](adr/0135-a-run-delivers-its-report-as-task-packages-sent-in-parallel.md).

@@ -98,9 +98,16 @@
     {
       "id": "task-packages-in-parallel",
       "text": [
-        "Once the session reporter's acknowledgement offers packages before any events.jsonl or session.json frame, every record of events.jsonl leaves, byte for byte, in the package of its task, sealed at the task's end, at 4 MiB or at the stream's end, with its raw offsets.",
-        "Whenever one of 8 slots is free, the packages sealed since leave as one put; a final manifest follows the last acknowledgement, and a replay sends only the packages not acknowledged.",
+        "Once the session reporter's acknowledgement offers packages before any events.jsonl or session.json frame, each record of events.jsonl that fits a package leaves, byte for byte, in the package of its task, sealed at its task's end, at 4 MiB or at the stream's end, with its raw offsets.",
+        "Whenever one of 8 slots is free, the packages sealed since leave as one put; a final manifest follows the last acknowledgement; a replay sends only the packages not acknowledged.",
         "Without the offer the session stays on frames."
+      ]
+    },
+    {
+      "id": "an-oversize-event-leaves-as-an-omission",
+      "text": [
+        "A task:event or test:case record of more than 8 MiB less 4 KiB, its LF included, leaves in its task's package as a task:event of the same identity and time whose event, of type record:omitted, names the record and its bytes.",
+        "events.jsonl keeps it whole, and the session's delivery completes."
       ]
     },
     {

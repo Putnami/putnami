@@ -1,6 +1,7 @@
 package sessionreporter
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/hex"
@@ -54,11 +55,21 @@ const (
 	// collectorReadGap share one read of at most collectorReadSpan bytes.
 	collectorReadGap  = 4 * 1024
 	collectorReadSpan = 1 << 20
+	// omissionRoom is what a package of one record needs beside it: its
+	// header line and its bundle line. A record whose bytes, its LF
+	// included, pass maxRecordBytes leaves as an omission (omissionOf).
+	omissionRoom   = 4 * 1024
+	maxRecordBytes = protocolcli.SessionReportingMaxPackageBytes - omissionRoom
+	// omissionPrefixBytes is what the collector keeps of a record past
+	// maxRecordBytes: enough to read the members before its payload.
+	omissionPrefixBytes = 64 * 1024
+	// omittedRecordType is the event type of an omission.
+	omittedRecordType = "record:omitted"
 )
 
 // errPackageTooLarge is an events.jsonl record whose package, with its
-// bundle line, exceeds protocolcli.SessionReportingMaxPackageBytes: no put
-// can carry it.
+// bundle line, exceeds protocolcli.SessionReportingMaxPackageBytes and that
+// no omission stands for: no put can carry it.
 var errPackageTooLarge = errors.New("an events.jsonl record exceeds the reporting package bound")
 
 // packagesState is what a checkpoint records of a session on packages. Every
@@ -146,8 +157,12 @@ type collector struct {
 	window      []byte
 	windowStart int64
 	partial     []byte
-	open        map[string]*taskPackage
-	parts       map[string]int
+	// over counts the bytes of the record at scan once they pass
+	// maxRecordBytes, and is 0 before: partial then keeps only the record's
+	// first omissionPrefixBytes.
+	over  int64
+	open  map[string]*taskPackage
+	parts map[string]int
 	// unacknowledged is every package, open or sealed, in the order of its
 	// first record, until the reporter acknowledged it and every one before
 	// it (low).
@@ -223,8 +238,16 @@ func (c *collector) next(limit int64) (pkg *taskPackage, more bool, err error) {
 			break
 		}
 		raw, size := c.scan, int64(len(line))+1
+		if c.over > 0 {
+			size = c.over + 1
+		}
 		c.scan += size
-		c.place(line, raw, size)
+		if c.over > 0 {
+			c.over = 0
+			c.omit(line, raw, size)
+		} else {
+			c.place(line, raw, size)
+		}
 		if c.err != nil {
 			return nil, false, c.err
 		}
@@ -242,28 +265,48 @@ func (c *collector) next(limit int64) (pkg *taskPackage, more bool, err error) {
 }
 
 // nextLine returns the record at scan without its LF, or false when no LF
-// before end ends it. A record may span any number of windows; one whose
-// bytes exceed a package's bound fails.
+// before end ends it. A record may span any number of windows. Once its bytes
+// pass maxRecordBytes, over counts them and the line returned is only its
+// first omissionPrefixBytes.
 func (c *collector) nextLine(end int64) ([]byte, bool, error) {
-	for from := c.scan + int64(len(c.partial)); from < end; {
+	for from := c.scan + c.consumed(); from < end; {
 		chunk, err := c.windowAt(from, end)
 		if err != nil {
 			return nil, false, err
 		}
-		if i := indexLF(chunk); i >= 0 {
-			if len(c.partial) == 0 {
-				return chunk[:i], true, nil
-			}
-			c.partial = append(c.partial, chunk[:i]...)
+		i := indexLF(chunk)
+		part := chunk
+		if i >= 0 {
+			part = chunk[:i]
+		}
+		if c.over == 0 && int64(len(c.partial)+len(part)) >= maxRecordBytes {
+			c.over = int64(len(c.partial))
+			c.partial = c.partial[:min(len(c.partial), omissionPrefixBytes)]
+		}
+		switch {
+		case c.over > 0:
+			keep := max(0, omissionPrefixBytes-len(c.partial))
+			c.partial = append(c.partial, part[:min(keep, len(part))]...)
+			c.over += int64(len(part))
+		case i >= 0 && len(c.partial) == 0:
+			return part, true, nil
+		default:
+			c.partial = append(c.partial, part...)
+		}
+		if i >= 0 {
 			return c.partial, true, nil
 		}
-		if len(c.partial)+len(chunk) > protocolcli.SessionReportingMaxPackageBytes {
-			return nil, false, errPackageTooLarge
-		}
-		c.partial = append(c.partial, chunk...)
-		from += int64(len(chunk))
+		from += int64(len(part))
 	}
 	return nil, false, nil
+}
+
+// consumed is how many bytes of the record at scan nextLine read.
+func (c *collector) consumed() int64 {
+	if c.over > 0 {
+		return c.over
+	}
+	return int64(len(c.partial))
 }
 
 func indexLF(data []byte) int {
@@ -299,8 +342,16 @@ func (c *collector) finish(end int64) {
 	if c.scan < end {
 		raw := c.scan
 		c.scan = end
-		c.place(c.partial, raw, end-raw)
+		if c.over > 0 {
+			c.over = 0
+			c.omit(c.partial, raw, end-raw)
+		} else {
+			c.place(c.partial, raw, end-raw)
+		}
 		c.partial = nil
+		if c.err != nil {
+			return
+		}
 	}
 	for _, p := range c.unacknowledged {
 		if p.open {
@@ -342,6 +393,85 @@ func (c *collector) place(line []byte, raw, size int64) {
 	if end {
 		c.seal(p)
 	}
+}
+
+// omit places a record of size bytes at raw offset raw that passes
+// maxRecordBytes, whose first bytes are prefix, as the omission that stands
+// for it, in the package of its key. A record no omission stands for stops
+// the collector: no put could carry it.
+func (c *collector) omit(prefix []byte, raw, size int64) {
+	stub, key, ok := omissionOf(prefix, size)
+	if !ok {
+		c.err = errPackageTooLarge
+		return
+	}
+	c.add(key, raw, int64(len(stub))+1, append(stub, '\n'), false)
+}
+
+// omittedRecord is the event of an omission: the record it stands for, and
+// its bytes in events.jsonl.
+type omittedRecord struct {
+	Type   string `json:"type"`
+	Record string `json:"record"`
+	Bytes  int64  `json:"bytes"`
+}
+
+// omissionOf is the task:event that stands for a record of size bytes whose
+// first bytes are prefix, without its LF, and its identity key. Only a
+// task:event or a test:case whose protocolVersion, record, time and identity
+// precede its payload has one: it keeps them, the record a task:event, and its
+// event, of type omittedRecordType, names the record and size. It depends on
+// prefix and size only, so a collector built again seals the same bytes.
+func omissionOf(prefix []byte, size int64) ([]byte, string, bool) {
+	d := json.NewDecoder(bytes.NewReader(prefix))
+	if open, err := d.Token(); err != nil || open != json.Delim('{') {
+		return nil, "", false
+	}
+	var version, at, identity json.RawMessage
+	var record string
+	for d.More() {
+		token, err := d.Token()
+		name, isName := token.(string)
+		if err != nil || !isName {
+			break
+		}
+		var target any
+		switch name {
+		case "protocolVersion":
+			target = &version
+		case "record":
+			target = &record
+		case "time":
+			target = &at
+		case "identity":
+			target = &identity
+		default:
+			target = new(json.RawMessage)
+		}
+		if d.Decode(target) != nil {
+			break
+		}
+	}
+	var id struct {
+		Key string `json:"key"`
+	}
+	if record != protocolcli.RecordTaskEvent && record != protocolcli.RecordTestCase {
+		return nil, "", false
+	}
+	if len(version) == 0 || len(at) == 0 || len(identity) == 0 || json.Unmarshal(identity, &id) != nil {
+		return nil, "", false
+	}
+	stub, err := json.Marshal(struct {
+		ProtocolVersion json.RawMessage `json:"protocolVersion"`
+		Record          string          `json:"record"`
+		Time            json.RawMessage `json:"time"`
+		Identity        json.RawMessage `json:"identity"`
+		Event           omittedRecord   `json:"event"`
+	}{version, protocolcli.RecordTaskEvent, at, identity, omittedRecord{Type: omittedRecordType, Record: record, Bytes: size}})
+	if err != nil {
+		return nil, "", false
+	}
+	return stub, id.Key, true
 }
 
 // add appends one record of size bytes at raw offset raw to the open package
