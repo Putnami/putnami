@@ -6,6 +6,7 @@ import { BASE_URL, PageMeta } from '../../../components/page-meta';
 import { PostEnd } from '../../../components/post-end';
 import { JOURNAL_NAME, JOURNAL_PATH, postPath } from '../../../lib/blog/journal';
 import { formatPostDate } from '../../../lib/blog/post';
+import CopyLinkIsland from './copy-link.island';
 import type { BlogPostData } from './loader';
 
 // The slugs come from the server-only registry, which carries every post's
@@ -17,9 +18,14 @@ async function postPaths(): Promise<Array<{ slug: string }>> {
   return BLOG_POSTS.map((post) => ({ slug: post.slug }));
 }
 
+/** The post's absolute address, which its JSON-LD and its share links carry. */
+function postUrl(slug: string): string {
+  return `${BASE_URL}${postPath(slug)}`;
+}
+
 /** What search engines and link previews read about the post: a blog posting with its author and day. */
 function blogPostingJsonLd(post: BlogPostData) {
-  const url = `${BASE_URL}${postPath(post.slug)}`;
+  const url = postUrl(post.slug);
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -37,14 +43,16 @@ function blogPostingJsonLd(post: BlogPostData) {
 /**
  * One post, in the journal's own layout: no product header, but a masthead
  * back to the journal. Then the post's title, subtitle, author and day, its
- * body rendered at build time from `blog/<slug>.md`, and its end: up to two
- * other posts, the author's bio and the site's links. The site footer
- * follows. Its text ships in no client bundle.
+ * body rendered at build time from `blog/<slug>.md`, and its end: its share
+ * links and Copy link button, up to two other posts, the author's bio and the
+ * site's links. The site footer follows. Its text ships in no client bundle;
+ * only the Copy link button hydrates.
  */
 export default page()
   .static({ paths: postPaths })
   .render(() => {
     const post = useLoaderData<BlogPostData>();
+    const url = postUrl(post.slug);
     return (
       <>
         <JournalFeedLink />
@@ -74,7 +82,12 @@ export default page()
             <div className='post-body'>
               <MarkdownRenderer html={post.html} />
             </div>
-            <PostEnd others={post.others} author={post.authorProfile} />
+            <PostEnd
+              share={{ url, title: post.title }}
+              copyLink={<CopyLinkIsland url={url} />}
+              others={post.others}
+              author={post.authorProfile}
+            />
           </BlogProse>
         </Box>
       </>

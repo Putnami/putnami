@@ -165,6 +165,40 @@ export const BlogProse = styled.article`
     margin: 0 0 var(--space-xl);
   }
 
+  > .post-end .share ul {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-md);
+  }
+
+  > .post-end .share li {
+    padding: 0;
+  }
+
+  > .post-end .share button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  > .post-end .share .copy-outcome {
+    margin-left: var(--space-sm);
+    color: var(--color-text-muted);
+
+    &[data-state='failed'] {
+      color: var(--color-error);
+    }
+  }
+
   > .post-end li {
     padding: var(--space-sm) 0;
   }

@@ -35,6 +35,10 @@
       "text": "A post ends with up to two other published posts, newest first and never itself, then a short bio of its author with the author's LinkedIn, and links to putnami.dev, the docs and GitHub."
     },
     {
+      "id": "a-post-can-be-shared",
+      "text": "Between its body and the other posts, a post offers to share its address, https://putnami.dev/blog/<slug>: links to LinkedIn, X, Bluesky and Hacker News, each a plain address of that network's compose page that carries the post's address, and its title where that page takes one, opened in a new tab; and a Copy link button that puts the post's address on the clipboard and says whether it did. The page loads no script, image, frame or stylesheet from those networks."
+    },
+    {
       "id": "the-journal-has-a-feed",
       "text": "/blog/rss.xml is an RSS 2.0 feed of every published post, newest first, linked from the journal home and announced by every journal page through HTML autodiscovery."
     },

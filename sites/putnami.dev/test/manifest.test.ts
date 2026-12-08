@@ -35,6 +35,8 @@ const EXPECTED_ISLANDS: Record<string, string> = {
   // "Copy as Markdown" agent affordance — both deferred to idle.
   'docs/search-trigger': 'idle',
   'docs/[...page]/copy-markdown': 'idle',
+  // The Copy link button at the end of a Journal post, hydrated once a reader scrolls to it.
+  'blog/[slug]/copy-link': 'visible',
 };
 
 interface ManifestRoute {

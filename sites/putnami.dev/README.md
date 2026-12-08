@@ -188,9 +188,18 @@ a moved page fails them.
   its call to action give way to a masthead, "Putnami Journal", that links back
   to `/blog` with a discreet "All articles". The title, subtitle, author and day
   open the post; its column stays readable, and its tables, diagrams and images
-  may grow past it up to 64rem. The post ends with up to two other posts, its
-  author's bio and LinkedIn, and links to putnami.dev, the docs and GitHub; the
-  site footer follows. Each post declares a `BlogPosting` (JSON-LD).
+  may grow past it up to 64rem. The post ends with its share links, up to two
+  other posts, its author's bio and LinkedIn, and links to putnami.dev, the docs
+  and GitHub; the site footer follows. Each post declares a `BlogPosting`
+  (JSON-LD).
+- The share links (`src/lib/blog/share.ts`) are plain addresses of the compose
+  pages of LinkedIn, X, Bluesky and Hacker News, which carry the post's address,
+  and its title where the page takes one (LinkedIn reads it from the post's
+  `og:title`), and open in a new tab: the page loads nothing from these
+  networks.
+  The Copy link button is an island
+  (`src/app/blog/[slug]/copy-link.island.tsx`), hydrated once it scrolls into
+  view.
 - `/blog/rss.xml` is the RSS 2.0 feed of every post, newest first. The journal
   home and every post announce it with a `<link rel="alternate">`.
 

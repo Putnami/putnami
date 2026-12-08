@@ -442,6 +442,19 @@
           }
         },
         {
+          "id": "a-post-can-be-shared",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "share-links-carry-the-post-address-and-title",
+              "copy-link-reports-whether-the-address-is-copied",
+              "post-page-offers-share-links-and-copy-link"
+            ]
+          }
+        },
+        {
           "id": "the-journal-has-a-feed",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

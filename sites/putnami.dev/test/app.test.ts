@@ -21,6 +21,7 @@ import blogFeed from '../src/api/blog/rss.xml/get';
 import { AUTHORS, FEED_PATH, JOURNAL_TAGLINE, WHY_PUTNAMI_EXISTS_SLUG } from '../src/lib/blog/journal';
 import { formatPostDate, newestFirst, otherPosts } from '../src/lib/blog/post';
 import { BLOG_POSTS, renderPostBody } from '../src/lib/blog/posts.server';
+import { shareLinks } from '../src/lib/blog/share';
 
 /** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
 function plainText(html: string): string {
@@ -1554,6 +1555,68 @@ describe('putnami.dev', () => {
           for (const href of ['/', '/docs', GITHUB_URL]) {
             expect({ href, linked: end.includes(`href="${href}"`) }).toEqual({ href, linked: true });
           }
+        }
+      },
+    );
+
+    specTest(
+      'offers share links and a Copy link button between the body and the other posts',
+      { feature, requirement: 'a-post-can-be-shared', check: 'post-page-offers-share-links-and-copy-link' },
+      async () => {
+        // The domains the networks and their share widgets load from.
+        const networkDomains = [
+          'linkedin.com',
+          'licdn.com',
+          'x.com',
+          'twitter.com',
+          'twimg.com',
+          'bsky.app',
+          'bsky.social',
+          'ycombinator.com',
+        ];
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const main = section(html, 'main');
+          const start = main.indexOf('<section class="share"');
+          const share = start < 0 ? '' : main.slice(start, main.indexOf('</section>', start));
+          expect({ post: post.slug, share: start > -1 }).toEqual({ post: post.slug, share: true });
+
+          // Between the body and the other posts.
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const { lastLine } = await bodyEnds(post);
+          const text = plainText(main);
+          expect(text.indexOf(lastLine)).toBeGreaterThan(-1);
+          expect(text.indexOf(lastLine)).toBeLessThan(text.indexOf(plainText(share)));
+          const more = main.indexOf('More from the journal');
+          if (more > -1) expect(start).toBeLessThan(more);
+
+          // Each network's link carries the post's address and title.
+          const url = `https://putnami.dev/blog/${post.slug}`;
+          const links = [...share.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((match) => ({
+            network: match[2] ?? '',
+            href: (match[1] ?? '').replaceAll('&amp;', '&').replaceAll('&#x27;', "'"),
+          }));
+          expect(links).toEqual(shareLinks({ url, title: post.title }));
+
+          // The Copy link button is an island of the post's address.
+          expect(share).toContain('data-island="blog/[slug]/copy-link"');
+          expect(share).toContain('Copy link');
+          const props = /<script[^>]*data-island-props[^>]*>([\s\S]*?)<\/script>/.exec(share)?.[1];
+          expect(JSON.parse(props ?? '{}')).toEqual({ url });
+
+          // The page loads nothing from the networks: no script, image, frame or stylesheet.
+          // Every address of every such tag: each `src` and `href`, and each candidate of a `srcset`.
+          const loaded = [...html.matchAll(/<(?:script|img|iframe|link|source)\b[^>]*>/g)]
+            .flatMap((tag) => [...tag[0].matchAll(/\s(src|srcset|href)="([^"]*)"/g)])
+            .flatMap((attribute) =>
+              attribute[1] === 'srcset' ? (attribute[2] ?? '').split(',') : [attribute[2] ?? ''],
+            )
+            .map((candidate) => candidate.trim().split(/\s+/)[0] ?? '')
+            .filter((address) => address !== '')
+            .map((address) => new URL(address.replaceAll('&amp;', '&'), baseUrl).hostname)
+            .filter((host) => networkDomains.some((domain) => host === domain || host.endsWith(`.${domain}`)));
+          expect({ post: post.slug, loaded }).toEqual({ post: post.slug, loaded: [] });
         }
       },
     );
