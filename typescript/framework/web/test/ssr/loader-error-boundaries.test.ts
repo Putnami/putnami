@@ -1,6 +1,6 @@
 import { describe, expect, mock } from 'bun:test';
 import type { HttpPlugin } from '@putnami/application';
-import { HttpException, NotFoundException } from '@putnami/runtime';
+import { HttpException, NotFoundException, shouldExposeErrorStack } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
 import { Outlet } from 'react-router';
@@ -85,13 +85,22 @@ function site(failures: Failures, boundariesFirst = false) {
   return { app, http };
 }
 
-/** A site with a root and a `/docs` layout and a docs page whose loader throws `failure`, and no error or not-found page. */
-function bareSite(failure: unknown) {
+/**
+ * A site with a root and a `/docs` layout and a docs page whose loader throws
+ * `failure`, and no not-found page; with `docsErrorPage`, `/docs` declares an
+ * error page, else no layout declares one.
+ */
+function bareSite(failure: unknown, docsErrorPage = false) {
   const http = { get: mock(), post: mock() };
   const app = new ReactApplication(undefined, http as unknown as HttpPlugin);
   app.reactLayout('/', { layout: shell('root') });
   app.reactLayout('/docs', { layout: shell('docs') });
   app.reactPage('/docs/[...page]', { page: showing('Doc page'), loader: throwing(failure) });
+  if (docsErrorPage) {
+    app.reactError('/docs', {
+      error: { default: error().render(() => React.createElement('p', null, 'Docs error page')) },
+    });
+  }
   return { app, http };
 }
 
@@ -184,17 +193,30 @@ describe('loader error placement', () => {
       expect(guide.root).toBe('<div data-layout="root"><div data-layout="guides"><p>Error page</p></div></div>');
 
       // Where no layout declares an error or not-found page, the default error page renders, as on the client.
-      for (const [failure, status] of [
-        [new HttpException('Upstream unavailable', 503), 503],
-        [new Response('missing', { status: 404 }), 404],
+      for (const [failure, status, detail] of [
+        [new HttpException('Upstream unavailable', 503), 503, '503 Service Unavailable: Upstream unavailable'],
+        [new Response('missing', { status: 404 }), 404, '404 Not Found'],
       ] as const) {
         const bare = await render(bareSite(failure).http, '/docs/[...page]', '/docs/getting-started');
-        expect(bare.status).toBe(status);
-        expect(bare.root).toStartWith(
-          '<div data-layout="root"><div data-layout="docs"><h2>Oups, we met an issue!</h2>',
-        );
-        expect(bare.errorRouteIds).toEqual(['root-docs-*-page']);
+        const heading = shouldExposeErrorStack() ? detail : 'An unexpected error occurred';
+        expect(bare).toEqual({
+          status,
+          root: `<div data-layout="root"><div data-layout="docs"><h2>Oups, we met an issue!</h2><div><h3>${heading}</h3></div></div></div>`,
+          errorRouteIds: ['root-docs-*-page'],
+        });
       }
+
+      // A 404 below no not-found page renders the nearest error page, here the one `/docs` declares.
+      const errorOnly = await render(
+        bareSite(new Response('missing', { status: 404 }), true).http,
+        '/docs/[...page]',
+        '/docs/nope-x',
+      );
+      expect(errorOnly).toEqual({
+        status: 404,
+        root: '<div data-layout="root"><div data-layout="docs"><p>Docs error page</p></div></div>',
+        errorRouteIds: ['root-docs-*-page'],
+      });
     },
   );
 

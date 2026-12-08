@@ -41,8 +41,10 @@ Given its handler directly: `loader((ctx) => ...)`.
 route matches, with status 404;
 `island()` (`*.island.tsx`) takes `.load(strategy)` or `.media(query)` and
 `.render(Component)`. An API route is `endpoint()` of `@putnami/application`.
-A loader's 404 renders the not-found page and any other loader error the error
-page, in place of that loader's route inside the layouts above it.
+A loader's 404 renders the nearest not-found page, else the nearest error page,
+and any other loader error the nearest error page; the default error page renders
+where no layout declares one. Either renders in place of that loader's route,
+inside the layouts above it.
 
 | Hook / component | Use |
 |------|-----|
