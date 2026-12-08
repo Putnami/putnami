@@ -85,6 +85,16 @@ function site(failures: Failures, boundariesFirst = false) {
   return { app, http };
 }
 
+/** A site with a root and a `/docs` layout and a docs page whose loader throws `failure`, and no error or not-found page. */
+function bareSite(failure: unknown) {
+  const http = { get: mock(), post: mock() };
+  const app = new ReactApplication(undefined, http as unknown as HttpPlugin);
+  app.reactLayout('/', { layout: shell('root') });
+  app.reactLayout('/docs', { layout: shell('docs') });
+  app.reactPage('/docs/[...page]', { page: showing('Doc page'), loader: throwing(failure) });
+  return { app, http };
+}
+
 /** The status, the `#root` markup and the route ids of the errors a page carries in its hydration data. */
 interface RenderedPage {
   status: number;
@@ -172,6 +182,19 @@ describe('loader error placement', () => {
       const guide = await render(http, '/guides/[slug]', '/guides/intro');
       expect(guide.status).toBe(503);
       expect(guide.root).toBe('<div data-layout="root"><div data-layout="guides"><p>Error page</p></div></div>');
+
+      // Where no layout declares an error or not-found page, the default error page renders, as on the client.
+      for (const [failure, status] of [
+        [new HttpException('Upstream unavailable', 503), 503],
+        [new Response('missing', { status: 404 }), 404],
+      ] as const) {
+        const bare = await render(bareSite(failure).http, '/docs/[...page]', '/docs/getting-started');
+        expect(bare.status).toBe(status);
+        expect(bare.root).toStartWith(
+          '<div data-layout="root"><div data-layout="docs"><h2>Oups, we met an issue!</h2>',
+        );
+        expect(bare.errorRouteIds).toEqual(['root-docs-*-page']);
+      }
     },
   );
 

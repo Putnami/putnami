@@ -1,7 +1,7 @@
 import type { HttpMiddleware } from '@putnami/application';
 import React, { type ReactNode } from 'react';
 import type { RouteObject } from 'react-router';
-import { LazyNotFoundErrorBoundary, NotFoundErrorBoundary } from './error-boundaries';
+import { DefaultErrorBoundary, LazyNotFoundErrorBoundary, NotFoundErrorBoundary } from './error-boundaries';
 import type {
   ErrorModule,
   LazyErrorModule,
@@ -27,8 +27,11 @@ interface DeclaredBoundaries {
 
 /** The boundaries in force below a layout: the nearest declared error and not-found pages, and their element. */
 interface BoundaryScope extends DeclaredBoundaries {
-  element?: ReactNode;
+  element: ReactNode;
 }
+
+/** The boundary of a route below no layout that declares an error or not-found page: the default error page. */
+const DEFAULT_SCOPE: BoundaryScope = { element: React.createElement(DefaultErrorBoundary) };
 
 /**
  * Registers error boundaries and not-found pages for a ReactApplication.
@@ -36,8 +39,9 @@ interface BoundaryScope extends DeclaredBoundaries {
  * Owns error-middleware tracking, registers each not-found page as a catch-all
  * page route, and records the error and not-found pages each layout declares.
  * {@link placeBoundaries} gives every route the boundary the generated client
- * routes give it, so a loader error renders in place of the route that threw,
- * inside the layouts above it.
+ * routes give it, the default error page where no layout declares one, so a
+ * loader error renders in place of the route that threw, inside the layouts
+ * above it.
  */
 export class ReactErrorRegistry {
   private readonly errorMiddleware = new Map<string, HttpMiddleware[]>();
@@ -147,36 +151,37 @@ export class ReactErrorRegistry {
 
   /**
    * Give every route of the tree under `root` the boundary the generated
-   * client routes give it: below a layout that declares an error or a
-   * not-found page, each route, that layout included, renders the nearest
-   * not-found page declared at or above it for a 404, and the nearest error
-   * page for any other error. React Router renders a loader error at the
-   * nearest route with a boundary, here the route whose loader threw, so it
-   * renders inside the layouts above that route. A route above every
-   * declaring layout keeps the boundary it has.
+   * client routes give it: each route, a layout included, renders for a 404
+   * the not-found page of the nearest layout at or above it that declares
+   * one, for any other error the error page of the nearest layout that
+   * declares one, and the default error page where no layout declares the
+   * page it needs. React Router renders a loader error at the nearest route
+   * with a boundary, here the route whose loader threw, so it renders inside
+   * the layouts above that route.
    *
    * @param root - The root of the route tree.
    */
   placeBoundaries(root: RouteObject): void {
-    if (this.declared.size === 0) return;
     const visit = (node: RouteObject, inherited: BoundaryScope): void => {
       const own = this.declared.get(node);
-      const scope = own ? this.scopeBelow(inherited, own) : inherited;
-      if (scope.element !== undefined) node.errorElement = scope.element;
+      const scope = own ? scopeBelow(inherited, own) : inherited;
+      node.errorElement = scope.element;
       for (const child of node.children ?? []) visit(child, scope);
     };
-    visit(root, {});
-  }
-
-  /** The boundaries in force below a layout that declares `own`, under those of its ancestors. */
-  private scopeBelow(inherited: BoundaryScope, own: DeclaredBoundaries): BoundaryScope {
-    const error = own.error ?? inherited.error;
-    const notFound = own.notFound ?? inherited.notFound;
-    return { error, notFound, element: notFound ? notFound(error) : error };
+    visit(root, DEFAULT_SCOPE);
   }
 
   /** Record what `layout` declares, keeping what it declared before. */
   private declare(layout: RouteObject, boundaries: DeclaredBoundaries): void {
     this.declared.set(layout, { ...this.declared.get(layout), ...boundaries });
   }
+}
+
+/** The boundaries in force below a layout that declares `own`, under those of its ancestors. */
+function scopeBelow(inherited: BoundaryScope, own: DeclaredBoundaries): BoundaryScope {
+  const error = own.error ?? inherited.error;
+  const notFound = own.notFound ?? inherited.notFound;
+  // A not-found boundary without an error page falls back to the default error page itself.
+  const element = notFound ? notFound(error) : (error ?? DEFAULT_SCOPE.element);
+  return { error, notFound, element };
 }

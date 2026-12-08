@@ -273,7 +273,9 @@ Available directives:
 
 Not-found pages handle 404 errors. The root `not-found.tsx` catches all unmatched routes. The `notFound()` builder declares the component and optional middleware in a single file.
 
-A loader that throws a 404, a `NotFoundException` or `new Response('...', { status: 404 })`, renders the nearest `not-found.tsx` at or above its route in place of that route, inside every layout above it: the site's header and footer stay around it, on a full page load, a pre-rendered page and a client navigation alike. Any other loader error renders the nearest `error.tsx` the same way. Only an error of the root layout's own loader renders without the root layout.
+A loader that throws a 404, a `NotFoundException` or `new Response('...', { status: 404 })`, renders the not-found page in place of its route, inside every layout above it: the site's header and footer stay around it, on a full page load, a pre-rendered page and a client navigation alike. Any other loader error renders the error page the same way. Each is the page of the nearest layout at or above the route that declares one, and the framework's default error page where none does. Only an error of the root layout's own loader renders without the root layout.
+
+A `not-found.tsx` or `error.tsx` belongs to the nearest layout of its folder: in a folder without a `layout.tsx`, it is declared on the nearest layout above, for that layout's whole subtree, and a layout keeps one page of each kind.
 
 ```tsx
 // src/app/not-found.tsx
@@ -492,8 +494,10 @@ Example:
 
 ```
 src/app/
+├── layout.tsx
 ├── error.tsx           # Catches errors from ALL routes
 ├── dashboard/
+│   ├── layout.tsx      # The layout dashboard/error.tsx belongs to
 │   ├── error.tsx       # Catches errors only in /dashboard/*
 │   └── settings/
 │       └── page.tsx    # If this throws, dashboard/error.tsx catches it
