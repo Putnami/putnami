@@ -40,7 +40,7 @@ package. They differ only in how they get from source to a running process.
 
 ## Execution Flow
 
-1. **Setup**: resolve port from `--port`, `PORT` env, or default `8080`; set `PORT` environment variable
+1. **Setup**: resolve port from `--port`, `PORT` env, or default `8080`; set `PORT` environment variable. Under `putnami serve`, the run passes port `0`: the process listens on a free port behind the stable address the run derives from the project id
 2. **Kill port** (if `--kill-port`): terminate the process listening on that port using `lsof`/`fuser`
 3. **Resolve entrypoint**: see [Entrypoint Auto-Detection](#entrypoint-auto-detection); a failure here fails the job before anything is compiled
 4. **Mode selection**:
@@ -150,7 +150,7 @@ way it does:
 
 | Variable | Set by | Description |
 |----------|--------|-------------|
-| `PORT` | `--port` flag or default `8080` | Server port — read this in your Go code |
+| `PORT` | the serve job: `0` under `putnami serve`, else `--port` or `8080` | Server port — read this in your Go code |
 | `NODE_ENV` | caller | Set to `production` to enable production mode |
 
 Read the port in your Go application:
@@ -170,7 +170,7 @@ log.Fatal(http.ListenAndServe(":"+port, nil))
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--watch` / `-w`, `--no-watch` | `true` | Watch for changes and restart (disabled in production mode); `--no-watch` or `--watch=false` turns it off |
-| `--port <n>` | `8080` | Port number; sets the `PORT` environment variable |
+| `--port <n>` | — | With one selected project, places its address on this port for the run. Without it, the address is derived from the project id, and the process gets a free port in `PORT`; see [Run your system locally](/docs/how-to/run-your-system-locally) |
 | `--kill-port` | `false` | Terminate the process listening on the port before starting; a client connected to the port keeps running |
 | `--race` | `false` | Run with the Go race detector |
 | `--args <string>` | — | Extra arguments passed to the program |

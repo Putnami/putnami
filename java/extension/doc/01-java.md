@@ -13,10 +13,6 @@ show a Gradle build with and without a wrapper and a Maven build.
 
 ## Adopt it
 
-`@putnami/java` is not published yet: until its first release, `putnami init
---extension java` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 1. At the root of the repository, run:
 
    ```bash
@@ -397,8 +393,9 @@ task's JDK:
 | Maven with Spring Boot | `mvn --projects {component} --also-make package -DskipTests` | `java -jar target/<artifact>.jar` |
 
 `serve` sets `PORT` and `SERVER_PORT`, which Spring Boot reads, to its
-`--port` flag, 3000 by default, and reports the server ready once the port
-accepts connections, so `putnami qualify` requests the routes that
+`--port` flag, 3000 by default. Under `putnami serve`, the run passes 0, and
+the application listens behind its stable address. `serve` reports the server
+ready once the port accepts connections, so `putnami qualify` requests the routes that
 `schema/http-routes.json` lists. The words of `--args` reach the application.
 It runs until the user stops it. `run` runs the application once with
 `--args` and answers its exit code.

@@ -128,6 +128,9 @@ The port is resolved in this order:
 2. `PORT` environment variable
 3. Default: `3000`
 
+Under `putnami serve`, the run passes port `0` to the job: the process listens
+on a free port behind the stable address the run derives from the project id.
+
 ### Environment
 
 The serve command sets:
@@ -146,9 +149,14 @@ The serve command sets:
 
 ### Development database
 
-When the project's dependency closure declares a database in
-`infra/requirements.json`, serve starts, or reuses, a Postgres container of its
-own, labelled for serve and apart from the server `putnami test` uses. Its data
+Under `putnami serve`, the run gives each datasource a member declares in
+`infra/requirements.json` a PostgreSQL database for the worktree, and hands it
+to the service with the rest of its configuration: see step 8 of
+[Run your system locally](/docs/how-to/run-your-system-locally). The serve job then starts no database
+of its own, and its log says `serve database: none started`.
+
+A serve job that runs without that configuration starts, or reuses, a Postgres
+container of its own, labelled for serve and apart from the server `putnami test` uses. Its data
 lives in a named Docker volume, so it survives a serve restart and a Docker
 restart. A CLI release that moves its Postgres image starts a new, empty server:
 the previous container and its volume stay until you remove them, with
@@ -159,8 +167,8 @@ hands every datasource to the service through `DATABASE_BINDINGS`, which the
 runtime reads before `DATABASE_URL` and the `conf/` files. The log names each
 datasource and its database, never the connection.
 
-Serve starts none on CI, without Docker, in production mode, under `putnami
-compose` or `putnami qualify` (which hand each member its own database), or when
+Serve starts none on CI, without Docker, in production mode, when the run
+hands it its configuration (`CONFIG_DATA`), or when
 `DATABASE_BINDINGS` or `DATABASE_URL` is set: set `DATABASE_URL` to keep your own
 server, including one a `conf/` file names.
 
@@ -203,7 +211,7 @@ reloads each page a browser holds open on it.
 |------|------|---------|-------------|
 | `--entrypoint` | `string` | — | Explicit entrypoint file to serve. Overrides `./serve` export resolution |
 | `--watch` / `-w`, `--no-watch` | `boolean` | `true` | Auto-restart on file changes. Under `putnami serve`, the CLI's watch loop runs generate again and restarts the server after each change, and Bun runs without `--watch` (see [Restarts](#restarts)); `--no-watch` or `--watch=false` runs the server once, with no restarts |
-| `--port` | `number` | `3000` | Server port. Also exported as `PORT` env var to the application |
+| `--port` | `number` | — | With one selected project, places its address on this port for the run. Without it, the address is derived from the project id; see [Run your system locally](/docs/how-to/run-your-system-locally) |
 | `--kill-port` | `boolean` | — | Best effort: kill the process listening on the port before starting; a client connected to the port keeps running. It uses `lsof`, or `fuser` when `lsof` is absent, and kills nothing when neither is installed or `lsof` is the BusyBox applet of Alpine images. Not available on Windows: it prints a warning instead |
 | `--debug` | `boolean` | — | Set `LOG_LEVEL=debug` in the application environment |
 | `--inspect` | `boolean` | — | Activate Bun's debugger (WebSocket inspector) |

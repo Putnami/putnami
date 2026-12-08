@@ -11,7 +11,7 @@ Keep every service in one repository, in Go, TypeScript, Python, Java, Rust
 and more. One CLI builds, tests and runs them all. Between Go and TypeScript,
 Putnami generates the typed clients, so a broken call fails the build.
 
-**Status:** 0.5.0 is the latest release. Before 1.0, a release can break what
+**Status:** 0.6.2 is the latest release. Before 1.0, a release can break what
 the one before it did, and its notes say what to change. A failure in the
 [supported core](#supported-core) is a bug:
 [report it](https://github.com/putnami/putnami/issues/new?template=bug_report.md).
@@ -75,12 +75,12 @@ no longer fits. The full example is
 
 ## One number
 
-**40 s** from an empty home directory to a page that answers: install, `init`
-and `serve`. It is the median of 5 runs on an Apple M1 Pro with macOS 26, from
-23 s to 44 s. Most of the time goes to the first download of Bun and the
-starter's packages.
-[Getting started](https://putnami.dev/docs/getting-started#how-long-it-takes)
-gives the method.
+**16 s** from an empty home directory to a page that answers: install, `init`
+and `serve`. It is the median of 5 runs of 0.6.2 on an Apple M1 Pro with
+macOS 26, from 13 s to 34 s. Most of the time goes to the first download of
+Bun and the starter's packages.
+[Getting started](https://putnami.dev/docs/getting-started#see-it) shows the
+run.
 
 ## What you get
 

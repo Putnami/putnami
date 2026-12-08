@@ -7,10 +7,6 @@ execution, so Putnami caches nothing for these tasks.
 
 ## Adopt it
 
-`@putnami/pants` is not published yet: until its first release, `putnami init
---from pants` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 At the root of the repository, where `pants.toml` lies:
 
 ```bash

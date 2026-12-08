@@ -7,10 +7,6 @@ execution, so Putnami caches nothing for these tasks.
 
 ## Adopt it
 
-`@putnami/bazel` is not published yet: until its first release, `putnami init
---from bazel` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 At the root of the workspace, where `MODULE.bazel`, `WORKSPACE` or
 `WORKSPACE.bazel` lies:
 

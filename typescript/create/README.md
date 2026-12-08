@@ -13,7 +13,7 @@ bun dev
 
 `bun create <name>` runs the package `create-<name>`, and a scope alone names
 `<scope>/create`: `bun create @putnami` runs this package. `bunx @putnami/create`
-runs it too, and takes a version or a dist-tag: `bunx @putnami/create@canary my-app`.
+runs it too, and takes a version or a dist-tag: `bunx @putnami/create@latest my-app`.
 
 ## Options
 

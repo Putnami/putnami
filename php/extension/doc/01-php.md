@@ -8,10 +8,6 @@ needs neither PHP nor Composer.
 
 ## Adopt it
 
-`@putnami/php` is not published yet: until its first release, `putnami init
---extension php` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 1. At the root of the repository, run:
 
    ```bash
@@ -132,7 +128,7 @@ Any other type, or no type, is a library, as in Composer. `serve`, `run` and
 
 | Command | What it runs |
 |---|---|
-| `putnami serve <project>` | `php -S 0.0.0.0:<port> -t public <router>` in the project directory. `--port` defaults to 3000, and 0 selects a free port. The router answers a path that is no file with `public/index.php`, and the command fails when that file is missing. It reports the server ready once it accepts connections, so `putnami qualify` and the supervisor of `putnami serve` can wait on it. PHP reads its files on each request, so there is no watcher. |
+| `putnami serve <project>` | `php -S 0.0.0.0:<port> -t public <router>` in the project directory. `--port` defaults to 3000, and 0 selects a free port. Under `putnami serve`, the run passes 0, and the server listens behind its stable address. The router answers a path that is no file with `public/index.php`, and the command fails when that file is missing. It reports the server ready once it accepts connections, so `putnami qualify` and the supervisor of `putnami serve` can wait on it. PHP reads its files on each request, so there is no watcher. |
 | `putnami run <project> --args "<arguments>"` | `php <entrypoint> <arguments>` in the project directory, and exits with its exit code. `--entrypoint` defaults to `bin/console`. |
 
 `putnami upgrade` runs `composer update` at each stack root with the pinned

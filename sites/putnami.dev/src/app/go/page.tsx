@@ -428,7 +428,7 @@ export default page()
               {'\n'}
               <span style={{ color: C.muted }}>{'$'}</span>
               {' putnami serve items\n'}
-              <span className='t-c'>{'  # serves items at http://localhost:3000'}</span>
+              <span className='t-c'>{'  # serves items at http://items.localhost:3000'}</span>
             </div>
           </div>
         </div>

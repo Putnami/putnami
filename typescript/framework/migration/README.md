@@ -70,7 +70,7 @@ Before v1.0.0, follow the workspace
 minor `0.x` release when the migration is documented. Do not infer strict
 compatibility between every `0.x` minor.
 
-**Removed in this release**: the deprecated `Record` type alias, which shadowed
+**Removed in 0.2.0**: the deprecated `Record` type alias, which shadowed
 the global `Record<K, V>` utility type. Import `MigrationRecord` instead.
 
 ## See also

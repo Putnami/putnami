@@ -10,10 +10,6 @@ project, in one of two modes:
 
 ## Adopt it
 
-`@putnami/rush` is not published yet: until its first release, `putnami init
---from rush` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 At the root of the repository, where `rush.json` lies:
 
 ```bash

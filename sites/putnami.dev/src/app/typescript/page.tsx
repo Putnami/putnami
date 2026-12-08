@@ -285,7 +285,7 @@ export default page()
               {'\n'}
               <span style={{ color: C.muted }}>{'$'}</span>
               {' putnami serve web\n'}
-              <span className='t-c'>{'  # serves web at http://localhost:3000'}</span>
+              <span className='t-c'>{'  # serves web at http://web.localhost:3000'}</span>
             </div>
           </div>
         </div>
@@ -768,7 +768,7 @@ export default page()
             <span className='t-c'>{'# in a workspace: the app and the services it runs with'}</span>
             {'\n'}
             <span style={{ color: C.muted }}>{'$'}</span>
-            {' putnami compose my-app'}
+            {' putnami serve my-app'}
           </div>
         </div>
       </Section>

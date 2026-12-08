@@ -83,8 +83,6 @@ Pants keeps its cache and its remote execution: each Putnami task runs
 
 ### Before you start
 
-- `@putnami/pants` is not published yet: until its first release,
-  `putnami init --from pants` stops at the extension install.
 - Pants is on `PATH`, at the version `pants.toml` states in
   `GLOBAL.pants_version`.
 - `pants.toml` lies at the root of the repository, which becomes the
@@ -184,8 +182,6 @@ Bazel keeps its cache and its remote execution: each Putnami task runs
 
 ### Before you start
 
-- `@putnami/bazel` is not published yet: until its first release,
-  `putnami init --from bazel` stops at the extension install.
 - Bazel is on `PATH`, at the version `.bazelversion` states. Without
   `.bazelversion`, each task warns that the version is not pinned.
 - `MODULE.bazel`, `WORKSPACE` or `WORKSPACE.bazel` lies at the root of the
@@ -292,8 +288,6 @@ with **Import** preselected; in CI or from an agent it imports unless you pass
 
 ### Before you start
 
-- `@putnami/nx` is not published yet: until its first release,
-  `putnami init --from nx` stops at the extension install.
 - `nx.json` lies at the root of the repository, which becomes the workspace
   root, and Nx is installed in `node_modules`: each task runs
   `npx --no nx`, which never downloads one.
@@ -467,8 +461,6 @@ language, keeps running through moon, so no Putnami cache sits over moon's.
 
 ### Before you start
 
-- `@putnami/moon` is not published yet: until its first release,
-  `putnami init --from moon` stops at the extension install.
 - `.moon/workspace.yml` lies at the root of the repository, which becomes the
   workspace root.
 - In delegate mode, moon is on `PATH`, at the version `.prototools` pins.
@@ -604,8 +596,6 @@ Turborepo adopts in either mode:
 
 ### Before you start
 
-- `@putnami/turbo` is not published yet: until its first release,
-  `putnami init --from turbo` stops at the extension install.
 - `turbo.json` lies at the root of the repository, which becomes the
   workspace root, beside the npm, pnpm or yarn workspace that lists the
   packages.
@@ -766,8 +756,6 @@ keeps Rush and its build cache.
 
 ### Before you start
 
-- `@putnami/rush` is not published yet: until its first release,
-  `putnami init --from rush` stops at the extension install.
 - `rush.json` lies at the root of the repository, which becomes the workspace
   root.
 - For delegate mode, and in import mode for a script Putnami keeps on Rush,

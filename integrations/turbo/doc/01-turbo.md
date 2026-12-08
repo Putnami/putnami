@@ -7,10 +7,6 @@ package and whose cache answers.
 
 ## Adopt it
 
-`@putnami/turbo` is not published yet: until its first release, `putnami init
---from turbo` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 At the root of the repository, where `turbo.json` lies:
 
 ```bash

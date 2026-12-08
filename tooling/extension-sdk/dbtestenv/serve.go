@@ -50,7 +50,7 @@ func NewServeProvisioner() *Provisioner {
 // envDatabaseURL, envConfigData, envNodeEnv and envEnv are the variables that
 // say the served process already has a database, or is not a development run:
 // a URL the developer set, the configuration a composed run hands each member
-// (putnami compose, putnami qualify), and a production mode.
+// (putnami serve, putnami qualify), and a production mode.
 const (
 	envDatabaseURL = "DATABASE_URL"
 	envConfigData  = "CONFIG_DATA"

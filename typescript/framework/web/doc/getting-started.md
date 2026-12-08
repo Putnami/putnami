@@ -198,8 +198,8 @@ export default action(async (ctx) => {
 ### Development Mode
 
 In development, `putnami serve`:
-- Generates the routes from `src/app/` before it starts the server; restart it after you add, move or remove a route file
-- Restarts the server when a file it loaded changes (Bun's watch mode)
+- Generates the routes from `src/app/` before it starts the server
+- Generates them again and restarts the server after each change, so a new route file answers without a manual restart
 - Provides detailed error messages
 
 ### Production Mode

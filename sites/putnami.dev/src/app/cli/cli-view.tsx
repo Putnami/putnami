@@ -440,8 +440,7 @@ export function CliView({ statuses }: { statuses: TargetStatuses }) {
               {countWord(stable)} stable today. More in Labs.
             </h2>
             <p style={{ margin: 0, color: C.textSoft, lineHeight: 1.6 }}>
-              Already on Bazel, Nx or Turborepo? <code>putnami init --from nx</code> reads your repository as it is. Not
-              published yet: it loads from a source checkout.
+              Already on Bazel, Nx or Turborepo? <code>putnami init --from nx</code> reads your repository as it is.
             </p>
             <a href='/docs/labs' style={{ fontWeight: 600 }}>
               See Labs →

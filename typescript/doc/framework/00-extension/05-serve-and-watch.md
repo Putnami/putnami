@@ -42,7 +42,7 @@ bun test         # createTestApp runs the generate step when an output is missin
 bun run build    # putnami-build: the production executable, --image for the container build context
 ```
 
-`putnami serve` reloads the server through Bun's watch. `bun dev` also pushes edits to the open browser without a reload: see [Hot updates in development](/docs/frameworks/typescript/web#hot-updates-in-development). The details are in the [`putnami-dev`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md) and [`putnami-build`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/build.md) guides; tests are in [Testing](/docs/frameworks/typescript/testing#tests-without-the-cli).
+`putnami serve` runs generate again and restarts the server after each change, and an open page reloads. `bun dev` reloads the server through Bun's watch, and it also pushes edits to the open browser without a reload: see [Hot updates in development](/docs/frameworks/typescript/web#hot-updates-in-development). The details are in the [`putnami-dev`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/dev.md) and [`putnami-build`](https://github.com/putnami/putnami/blob/main/typescript/framework/application/doc/build.md) guides; tests are in [Testing](/docs/frameworks/typescript/testing#tests-without-the-cli).
 
 ## Multi-service mode
 
@@ -62,8 +62,8 @@ Then run:
 putnami serve web-app --watch
 ```
 
-Putnami starts the web app and its declared services together. If `runsWith` is absent, serve walks the dependency graph for projects with `./serve` exports.
+Putnami starts the web app with the services it calls: the projects `runsWith` names, and the provider of each generated client it depends on. A library it imports adds nothing. `--exclude <project>` leaves one of them out.
 
-## Port conflicts
+## Addresses
 
-The serve job checks for port conflicts before starting. Conflicts are resolved interactively, or automatically in CI, and the selected port is saved to project config for future runs.
+Each service gets a stable address, derived from its project id and kept for the worktree. When another program holds that port, the run takes the next free one and says the address moved. No port is written to project config. See [Run your system locally](/docs/how-to/run-your-system-locally).

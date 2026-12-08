@@ -277,12 +277,9 @@ it. A workspace asks for it with
 `agentArtifacts` and installs its content. The
 extension is published with the framework release set (`preview`), packaged by
 `@putnami/go` into one archive per platform that carries the content and the
-executable. It reaches `canary` first,
-and `stable` and `latest` at the next promotion. Until the channel a workspace
-resolves serves it, `putnami extensions install @putnami/contributor` and
-`putnami install` fail, declared or not; the
+executable. Every release channel serves it; the
 [compatibility window](doc/03-entry-point-migration.md#publication-and-compatibility-window)
-states what works before publication and which CLI reads the content. The two
+states which CLI reads the content. The two
 superseded artifacts are deleted, and no CLI from this release on installs them.
 
 Hosted finalization naming a parent without `--workflow-file` writes its own

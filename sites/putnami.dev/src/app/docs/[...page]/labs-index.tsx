@@ -204,8 +204,7 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
               image.
             </p>
             <p style={{ margin: 0, color: C.muted, lineHeight: 1.6, fontSize: 15 }}>
-              Not published yet: the extension loads from a source checkout. Python is the exception, with server and
-              library templates.
+              Each extension installs from the release channel. Python also ships server and library templates.
             </p>
             <a href={`/docs/${LABS_PATH}/languages`} style={{ fontWeight: 600 }}>
               Every language and tool →
@@ -277,7 +276,7 @@ export function LabsIndex({ statuses }: { statuses: LabsStatuses }) {
               adopts it.
             </p>
             <p style={{ margin: 0, color: C.muted, lineHeight: 1.6, fontSize: 15 }}>
-              Not published yet: each integration loads from a source checkout.
+              Each integration installs from the release channel.
             </p>
             <a
               href={`/docs/${LABS_PATH}/monorepo-tools/adopt-putnami-on-an-existing-monorepo`}

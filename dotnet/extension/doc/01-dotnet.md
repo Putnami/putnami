@@ -9,10 +9,6 @@ machine has none.
 
 ## Adopt it
 
-`@putnami/dotnet` is not published yet: until its first release, `putnami init
---extension dotnet` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 1. At the root of the repository, run:
 
    ```bash
@@ -197,7 +193,7 @@ other project is a library, which has no `serve`, `run`, `package` or
 
 | Command | Runs |
 |---|---|
-| `putnami serve` | `dotnet build <project file>` under the stack-root lock, then `dotnet run --no-build --project <project file> --no-launch-profile`, with `-- <args>` from `--args`, with `ASPNETCORE_URLS=http://0.0.0.0:<port>` and `PORT=<port>`; `--port` defaults to 3000, and 0 picks a free port. The application is ready once its port accepts connections. |
+| `putnami serve` | `dotnet build <project file>` under the stack-root lock, then `dotnet run --no-build --project <project file> --no-launch-profile`, with `-- <args>` from `--args`, with `ASPNETCORE_URLS=http://0.0.0.0:<port>` and `PORT=<port>`; `--port` defaults to 3000, and 0 picks a free port. Under `putnami serve`, the run passes 0, and the application listens behind its stable address. The application is ready once its port accepts connections. |
 | `putnami run` | `dotnet build`, then `dotnet run --no-build --project <project file> --no-launch-profile -- <args>`, with the words of `--args`, and exits with the application's exit code. |
 
 `putnami qualify <project> --target local` serves an application and

@@ -14,9 +14,10 @@ makes `putnami` reachable in the shell you are in. `putnami init webapp`
 creates a workspace with a web app named `webapp`, and `putnami serve webapp`
 runs it.
 
-Already on Bun and would rather skip the CLI for now? From the 0.6 release,
-`bun create @putnami my-app` creates a web app with Bun alone; until then,
-[try the canary](/docs/frameworks/typescript/getting-started#try-the-canary).
+Already on Bun and would rather skip the CLI for now?
+`bun create @putnami my-app` creates a web app with Bun alone:
+[TypeScript Getting Started](/docs/frameworks/typescript/getting-started)
+takes you from there.
 
 ## See it
 
@@ -26,18 +27,21 @@ home directory, and sped up. `…` marks output left out.
 ```recording
 $ curl -fsSL https://putnami.dev/install.sh | bash
 → Downloading Putnami CLI...
-✓ Downloaded
-✓ Integrity verified (sha256:267007c2fdfc6c2afe962fc18a2fdec7a2435c9d93fb0e64533813c183b8e40c)
 …
-✓ putnami 0.6.0-20261201105123-2cd04c26
+✓ Downloaded
+✓ Integrity verified (sha256:77e3b1c33518ce06689ade16f26d81f9604167b6cea187cc1bb879a70c3a1196)
+…
+✓ putnami 0.6.2
 …
 ✨ Done
+…
 $ export PATH="$HOME/.putnami/bin:$PATH"
 $ putnami init webapp
+  …
   → Initializing workspace…
   ✓ Git repository initialized
   …
-  ✓ @putnami/typescript@0.6.0-20261201095113-8bae7da1
+  ✓ @putnami/typescript@0.6.2
   …
   ✓ Installed bun 1.4.5 under the Putnami home
   …
@@ -46,12 +50,13 @@ $ putnami init webapp
   ✓ Workspace ready: hello
   …
 $ putnami serve webapp
+  …
   [watch] starting...
   …
   serve(webapp) ● [putnami] 🤖 ready
-  system 0bad961728843348: 1 member(s) (isolation none, primary run)
+  system 87b37a1101251060: 1 member(s) (isolation none, primary run)
     index http://localhost:3000/
-    /webapp  http://127.0.0.1:25796  ready in 111ms  (no injected configuration, watch)
+    /webapp  http://127.0.0.1:25796  ready in 77ms  (no injected configuration, watch)
       http://webapp.localhost:3000/
 
   open http://webapp.localhost:3000/
@@ -61,8 +66,8 @@ Your React application is up and running.
 ```
 
 Open `http://webapp.localhost:3000/`, the address on the last line that
-`putnami serve` prints: a React web app, rendered on the server, answers. `init` takes about
-40 s the first time, because it downloads Bun and the starter's packages.
+`putnami serve` prints: a React web app, rendered on the server, answers. `init` takes 8 s
+to 29 s the first time, because it downloads Bun and the starter's packages.
 
 This project is TypeScript. The same CLI runs Go, Python, Java, Rust and more.
 

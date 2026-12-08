@@ -82,18 +82,13 @@ opt-in until they are deleted. Delete the records the refusal names, then run
 `@putnami/contributor` is published with the framework release set, like every
 other extension, and has the `preview` support status. Its project sets
 `options.publish.archives`, and `@putnami/go` packages its content with its
-executable. It reaches a channel once a release set that includes it
-advances that channel: `canary` first, `stable` and `latest` at the next
-promotion. Until the channel a workspace resolves serves it:
+executable. Every release channel serves it, and a workspace that declares
+the extension by path, as this repository does, installs its content too.
+Two points remain:
 
-- A workspace that declares the extension by path, as this repository does,
-  installs its content with this release's CLI.
 - No built-in starter writes `@putnami/contributor` in `extensions` or
   `extension:@putnami/contributor` in `agentArtifacts`: `putnami init` finishes
-  the workspace without workflow files. A workspace that declares the
-  extension before the channel serves it fails `putnami install` at its
-  extensions phase. To install the rest of the workspace now, remove both
-  entries, or resolve `canary`, and add them back once the channel serves it.
+  the workspace without workflow files.
 - A workspace that declared `@putnami/agent-workflows` or
   `@putnami/maintainer-workflows` either switches by hand with this CLI
   (above) or stays on an earlier CLI release, which installs its pins exactly

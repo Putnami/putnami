@@ -8,10 +8,6 @@ when the machine lacks them.
 
 ## Adopt it
 
-`@putnami/rust` is not published yet: until its first release, `putnami init
---extension rust` stops at the extension install, after it has written the
-workspace files, and a workspace loads the extension from a source checkout.
-
 1. At the root of the repository, run:
 
    ```bash

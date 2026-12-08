@@ -548,8 +548,6 @@ Rerun in a workspace that exists, `init --from <tool>` runs the workspace sync t
 
 `--import <path>,<path>`, with `--from nx` or `--from turbo`, adds project paths or globs to `options["@putnami/<tool>"].import`, the projects a workspace in delegate mode imports as import mode does while the others stay delegated. The sync declares `@putnami/typescript` when a target of an imported project moves to it. `--import` skips an entry the list holds already, and on a workspace that exists previews the sync with the new list, writing only with `--apply`. Without `--mode` and with no recorded mode, `--import` adopts in delegate mode; in import mode it is a usage error.
 
-`@putnami/pants`, `@putnami/bazel`, `@putnami/nx`, `@putnami/moon`, `@putnami/rush` and `@putnami/turbo` are not published yet: until their first release, `init --from <tool>` stops at the extension install, after it has written the workspace files.
-
 ```bash
 putnami init --from pants
 putnami init --from bazel

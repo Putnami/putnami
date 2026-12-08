@@ -25,7 +25,7 @@ entrypoint goes in the options of `@putnami/python`, which `serve`, `run` and
       "entrypoint": "src/api_server/__init__.py"
     },
     "@putnami/python:serve": {
-      "port": 8080
+      "watch": false
     }
   }
 }
@@ -34,7 +34,7 @@ entrypoint goes in the options of `@putnami/python`, which `serve`, `run` and
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `entrypoint` | `string` | `src/main.py` | Python file to run as the server entrypoint |
-| `port` | `number` | `3000` | Port to bind. Exposed as `PORT` environment variable |
+| `port` | `number` | `3000` | Port to bind. Exposed as `PORT` environment variable. Under `putnami serve`, the run passes port `0`, so the process listens on a free port behind its stable address and this option places nothing: use `--port` |
 | `watch` | `boolean` | `true` | Restart on `.py`/`.toml` file changes |
 
 ## Per-Project: Lint Defaults
