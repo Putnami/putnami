@@ -2,6 +2,13 @@
   "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
   "protocolVersion": 2,
   "executableRequirements": [
+    "putnami-dev/blog#a-post-leads-to-more-reading",
+    "putnami-dev/blog#a-post-reads-without-the-product-header",
+    "putnami-dev/blog#a-post-states-its-author-and-date",
+    "putnami-dev/blog#every-page-links-the-blog",
+    "putnami-dev/blog#every-post-file-is-published",
+    "putnami-dev/blog#the-blog-stays-english",
+    "putnami-dev/blog#the-journal-has-a-feed",
     "putnami-dev/cookieless-audience-measurement#what-the-site-records-is-what-the-notice-says",
     "putnami-dev/localized-pages#the-docs-stay-english",
     "putnami-dev/public-documentation#agent-surfaces-track-the-docs-tree",

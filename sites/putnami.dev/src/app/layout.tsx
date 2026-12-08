@@ -4,6 +4,7 @@ import { PageMeta } from '../components/page-meta';
 import { Footer } from '../components/footer';
 import { SiteHeader } from '../components/site-header';
 import { SITE_CSS } from '../design/site-css';
+import { isPostPath } from '../lib/blog/journal';
 import { PAGE_SHELL_WIDTH, putnamiTheme } from '../theme';
 import LocaleSuggestionIsland from './locale-suggestion.island';
 import ReleaseVersionIsland from './release-version.island';
@@ -13,6 +14,9 @@ import layoutMessages from './layout.messages';
 export default layout().render(() => {
   const t = useT(layoutMessages);
   const { path } = useLocale();
+  // A journal post reads in its own layout: its page draws a masthead back to
+  // the journal instead of the product header and its search.
+  const post = isPostPath(path);
 
   return (
     <ThemeProvider theme={putnamiTheme} colorMode='dark'>
@@ -70,8 +74,8 @@ ${SITE_CSS}`,
 
       {/* One page width on every page: the header, the footer and every page
           take it from theme.ts, so nothing moves when a visitor changes section. */}
-      <SiteHeader path={path} />
-      <SearchIsland />
+      {!post && <SiteHeader path={path} />}
+      {!post && <SearchIsland />}
       <div style={{ maxWidth: PAGE_SHELL_WIDTH, margin: '0 auto', padding: '0 24px' }}>
         <LocaleSuggestionIsland />
       </div>

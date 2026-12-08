@@ -66,6 +66,12 @@ html {
   border-bottom: 2px solid ${C.accent};
   padding-bottom: 2px;
 }
+/* A nav link in a row that centres its items keeps the current page's
+   underline space in every state, so it never moves when it becomes current. */
+.t-navlink-steady {
+  border-bottom: 2px solid transparent;
+  padding-bottom: 2px;
+}
 /* The footer: 3 columns of the same width on every screen, so a visitor
    scans them in one look. */
 .t-footer-cols {

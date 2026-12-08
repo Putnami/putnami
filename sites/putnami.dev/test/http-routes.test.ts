@@ -15,6 +15,7 @@ import {
   buildPublicSurfaceHttpRoutes,
 } from '../src/plugins/public-surface.plugin';
 import { removeSearchSourceMirror } from '../src/plugins/search-index.plugin';
+import { BLOG_POSTS } from '../src/lib/blog/posts.server';
 
 /**
  * Canonical public-route inventory.
@@ -280,6 +281,32 @@ describe('putnami.dev canonical HTTP route inventory', () => {
         for (const path of [...docs, '/docs/a/b/c', ...registeredStaticPaths().filter((p) => p.startsWith('/docs/'))]) {
           for (const method of ['GET', 'HEAD']) {
             expect(admits(`/fr${path}`, method)).toBe(true);
+          }
+          expect(admits(`/fr${path}`, 'POST')).toBe(false);
+        }
+      },
+    );
+
+    specTest(
+      'admits the blog and its French addresses, which redirect to it',
+      {
+        feature: 'putnami-dev/blog',
+        requirement: 'the-blog-stays-english',
+        check: 'the-edge-admits-the-french-blog-addresses',
+      },
+      () => {
+        // The blog stays English; /fr/blog/x answers 308 to /blog/x, and the
+        // edge must let that request reach the app.
+        const paths = ['/blog', ...BLOG_POSTS.map((post) => `/blog/${post.slug}`)];
+        expect(paths.length).toBeGreaterThan(1);
+        for (const path of paths) {
+          for (const method of ['GET', 'HEAD']) {
+            expect({ path, method, admitted: admits(path, method) }).toEqual({ path, method, admitted: true });
+            expect({ path: `/fr${path}`, method, admitted: admits(`/fr${path}`, method) }).toEqual({
+              path: `/fr${path}`,
+              method,
+              admitted: true,
+            });
           }
           expect(admits(`/fr${path}`, 'POST')).toBe(false);
         }

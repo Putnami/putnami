@@ -4,7 +4,7 @@ import { FIRST_APP_PATH } from '../lib/first-run';
 import { TOOLS } from '../lib/tools';
 import { SITE_COLORS as C, PAGE_MAX_WIDTH } from '../theme';
 import footer from './footer.messages';
-import { GITHUB_URL } from './site-header';
+import { BLOG_PATH, GITHUB_URL } from './site-header';
 
 /** A footer link: a site path, or an absolute URL. */
 interface FooterLink {
@@ -32,9 +32,10 @@ function FooterLinkItem({ link }: { link: FooterLink }) {
 
 /**
  * The site footer: the same 3 columns on every page (Product, Docs,
- * Community), then one line with the version, the license, the privacy page
- * and the language. It has the one page width, so it never moves. The
- * product names come from `lib/tools.ts`, like the header's.
+ * Community, which also links the blog), then one line with the version,
+ * the license, the privacy page and the language. It has the one page width,
+ * so it never moves. The product names come from `lib/tools.ts`, like the
+ * header's.
  *
  * `release` is the island that shows the latest Putnami version (see
  * app/release-version.island.tsx); the footer itself stays server-rendered.
@@ -61,7 +62,10 @@ export const Footer = ({ release }: { release?: ReactNode }) => {
     },
     {
       title: t.community(),
-      links: [{ label: 'GitHub', to: GITHUB_URL }],
+      links: [
+        { label: 'GitHub', to: GITHUB_URL },
+        { label: 'Blog', to: BLOG_PATH },
+      ],
     },
   ];
   return (

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { fileExists, getBuildInfo, joinPath } from '@putnami/utils';
-import { type Application, HttpPlugin, application, http, staticFiles } from '@putnami/application';
+import { type Application, ApiPlugin, HttpPlugin, application, http, staticFiles } from '@putnami/application';
 import { specTest } from '@putnami/spectest';
 import { ReactPlugin, react } from '@putnami/web';
 import { contentSecurityPolicy } from '../src/content-security-policy';
@@ -16,6 +16,11 @@ import { toolList } from '../src/lib/tools';
 import { FIRST_APP_PATH, FIRST_RUN, INSTALL } from '../src/lib/first-run';
 import { API_COMPARISON, ratioOf, SSR_BENCHMARK, summarize } from '../src/app/home.benchmark';
 import home from '../src/app/home.messages';
+import { GITHUB_URL, NAV_LINKS } from '../src/components/site-header';
+import blogFeed from '../src/api/blog/rss.xml/get';
+import { AUTHORS, FEED_PATH, JOURNAL_TAGLINE, WHY_PUTNAMI_EXISTS_SLUG } from '../src/lib/blog/journal';
+import { formatPostDate, newestFirst, otherPosts } from '../src/lib/blog/post';
+import { BLOG_POSTS } from '../src/lib/blog/posts.server';
 
 /** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
 function plainText(html: string): string {
@@ -112,8 +117,14 @@ describe('putnami.dev', () => {
       cpSync(sourceDocsDir, generatedDocsDir, { recursive: true });
     }
 
+    // The journal's feed, an API route, registered before the pages as the
+    // site's main.ts does, so /blog/rss.xml wins over the /blog/{slug} page.
+    const apiPlugin = new ApiPlugin({ autoScan: false });
+    apiPlugin.register(FEED_PATH, { default: blogFeed }, 'GET');
+
     app = application()
       .use(http({ port: 0, securityHeaders: { contentSecurityPolicy } }))
+      .use(apiPlugin)
       .use(react())
       .use(installerRun())
       .use(staticFiles({ publicFolder: 'public', cacheMaxAge: STATIC_CACHE_MAX_AGE }));
@@ -1332,6 +1343,295 @@ describe('putnami.dev', () => {
         expect(html).toContain('<!DOCTYPE html>');
       }
     });
+  });
+
+  describe('SSR - Blog', () => {
+    const feature = 'putnami-dev/blog';
+    const posts = BLOG_POSTS;
+
+    /** The text between an element's opening tag and its closing tag. */
+    function section(html: string, tag: 'header' | 'footer' | 'main' | 'ol'): string {
+      const start = html.indexOf(`<${tag}`);
+      const end = html.indexOf(`</${tag}>`, start);
+      return start < 0 || end < 0 ? '' : html.slice(start, end);
+    }
+
+    /** Every JSON-LD object a page declares. */
+    function jsonLd(html: string): Record<string, unknown>[] {
+      return [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(
+        (match) => JSON.parse(match[1] ?? '{}') as Record<string, unknown>,
+      );
+    }
+
+    /** The same text, whitespace removed: the SSR output leaves none between tags. */
+    function noSpace(value: string): string {
+      return value.replace(/\s+/g, '');
+    }
+
+    /** The plain text of a post's body: its first and its last line. */
+    function bodyEnds(post: (typeof posts)[number]): { firstLine: string; lastLine: string } {
+      const lines = post.body.split('\n').filter((line) => line.trim() !== '');
+      return { firstLine: plainText(lines[0] ?? ''), lastLine: plainText(lines.at(-1) ?? '') };
+    }
+
+    specTest(
+      'lists every post of blog/ newest first, with its date, reading time and description',
+      { feature, requirement: 'every-post-file-is-published', check: 'every-post-file-is-listed-newest-first' },
+      async () => {
+        const files = readdirSync(joinPath(PROJECT_ROOT, 'blog'))
+          .filter((name) => name.endsWith('.md'))
+          .map((name) => name.slice(0, -'.md'.length));
+        expect(files.length).toBeGreaterThan(0);
+        expect(posts.map((post) => post.slug).sort()).toEqual([...files].sort());
+
+        const res = await fetch(`${baseUrl}/blog`);
+        expect(res.status).toBe(200);
+        const html = await res.text();
+        expect(plainText(section(html, 'main'))).toContain(JOURNAL_TAGLINE);
+        const list = section(html, 'ol');
+        const listed = [...list.matchAll(/<a[^>]*href="\/blog\/([^"#]+)"/g)].map((match) => match[1]);
+        const byDate = [...posts].sort((a, b) =>
+          a.date === b.date ? a.slug.localeCompare(b.slug) : a.date < b.date ? 1 : -1,
+        );
+        expect(listed).toEqual(byDate.map((post) => post.slug));
+        const text = noSpace(plainText(list));
+        for (const post of posts) {
+          expect(text).toContain(
+            noSpace(`${formatPostDate(post.date)} · ${post.readingMinutes} min read${post.title}${post.description}`),
+          );
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          expect((await fetch(`${baseUrl}/blog/${post.slug}`)).status).toBe(200);
+        }
+      },
+    );
+
+    specTest(
+      'keeps a permanent link to why Putnami exists on the journal home',
+      { feature, requirement: 'every-post-file-is-published', check: 'journal-home-links-why-putnami-exists' },
+      async () => {
+        const html = await (await fetch(`${baseUrl}/blog`)).text();
+        const main = section(html, 'main');
+        const link = new RegExp(`<a[^>]*href="/blog/${WHY_PUTNAMI_EXISTS_SLUG}"[^>]*>Why Putnami exists</a>`);
+        expect(main.slice(0, main.indexOf('<ol'))).toMatch(link);
+        expect(posts.map((post) => post.slug)).toContain(WHY_PUTNAMI_EXISTS_SLUG);
+      },
+    );
+
+    specTest(
+      'answers 404 for an address that names no post',
+      { feature, requirement: 'every-post-file-is-published', check: 'unknown-post-answers-not-found' },
+      async () => {
+        const res = await fetch(`${baseUrl}/blog/no-such-post`);
+        expect(res.status).toBe(404);
+      },
+    );
+
+    it('follows every link of a post to a page that answers', async () => {
+      for (const post of posts) {
+        // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+        const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+        const links = [...section(html, 'main').matchAll(/<a[^>]*\shref="(\/(?!\/)[^"#]*)/g)].map((match) =>
+          (match[1] ?? '').replaceAll('&amp;', '&'),
+        );
+        expect(links.length).toBeGreaterThan(0);
+        for (const link of new Set(links)) {
+          const res = await fetch(`${baseUrl}${link}`);
+          expect({ post: post.slug, link, status: res.status }).toEqual({ post: post.slug, link, status: 200 });
+        }
+      }
+    });
+
+    specTest(
+      'opens a post with its title, subtitle, author and date above its body',
+      { feature, requirement: 'a-post-states-its-author-and-date', check: 'post-page-shows-title-byline-and-body' },
+      async () => {
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const main = section(html, 'main');
+          const text = plainText(main);
+          const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1];
+          expect(plainText(heading ?? '')).toBe(post.title);
+          expect(main).toMatch(new RegExp(`<time datetime="${post.date}">`, 'i'));
+          const { firstLine } = bodyEnds(post);
+          expect(text).toContain(firstLine);
+          expect(noSpace(text.slice(0, text.indexOf(firstLine)))).toBe(
+            noSpace(`${post.title}${post.description}${post.author} · ${formatPostDate(post.date)}`),
+          );
+        }
+      },
+    );
+
+    specTest(
+      'declares each post a blog posting with its author and day',
+      { feature, requirement: 'a-post-states-its-author-and-date', check: 'post-page-declares-a-blog-posting' },
+      async () => {
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          expect(jsonLd(html)).toContainEqual(
+            expect.objectContaining({
+              '@type': 'BlogPosting',
+              headline: post.title,
+              description: post.description,
+              datePublished: post.date,
+              author: { '@type': 'Person', name: post.author, url: AUTHORS[post.author]?.linkedin },
+              url: `https://putnami.dev/blog/${post.slug}`,
+            }),
+          );
+          const ogType = /<meta[^>]*og:type[^>]*>/.exec(html)?.[0] ?? '';
+          expect(ogType).toContain('content="article"');
+          expect(html).toContain(`href="https://putnami.dev/blog/${post.slug}"`);
+        }
+      },
+    );
+
+    specTest(
+      'reads a post under a journal masthead, without the product header',
+      {
+        feature,
+        requirement: 'a-post-reads-without-the-product-header',
+        check: 'post-page-has-a-journal-masthead-and-no-product-header',
+      },
+      async () => {
+        // The product header is on every other page, so its absence below is the post's own.
+        const home = await (await fetch(`${baseUrl}/blog`)).text();
+        expect(home).toContain('<header class="t-root"');
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const body = html.slice(html.indexOf('<body'));
+          const top = body.slice(0, body.indexOf('<main'));
+          expect(top).not.toContain('class="t-root"');
+          expect(top).not.toContain(`href="${FIRST_APP_PATH}"`);
+          for (const link of NAV_LINKS) {
+            expect({ link: link.to, inTop: top.includes(`href="${link.to}"`) }).toEqual({
+              link: link.to,
+              inTop: false,
+            });
+          }
+          const masthead = section(top, 'header');
+          expect(masthead).toMatch(/<a[^>]*href="\/blog"[^>]*>Putnami Journal<\/a>/);
+          expect(masthead).toMatch(/<a[^>]*href="\/blog"[^>]*>All articles<\/a>/);
+          // Nothing on the page follows the scroll.
+          expect(html).not.toMatch(/position:\s*(sticky|fixed)/);
+        }
+      },
+    );
+
+    specTest(
+      'ends a post with other posts, its author, and the links to the site',
+      { feature, requirement: 'a-post-leads-to-more-reading', check: 'post-page-ends-with-other-posts-bio-and-links' },
+      async () => {
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const main = section(html, 'main');
+          const { lastLine } = bodyEnds(post);
+          const end = main.slice(main.lastIndexOf('<', main.indexOf('class="post-end"')));
+          const text = plainText(main);
+          expect(text.indexOf(lastLine)).toBeGreaterThan(-1);
+          expect(text.indexOf(lastLine)).toBeLessThan(text.indexOf(plainText(end)));
+
+          const offered = [...end.matchAll(/<a[^>]*href="\/blog\/([^"#]+)"/g)].map((match) => match[1]);
+          expect(offered).toEqual(otherPosts(posts, post.slug).map((other) => other.slug));
+          expect(offered).not.toContain(post.slug);
+          expect(end.includes('More from the journal')).toBe(offered.length > 0);
+
+          const author = AUTHORS[post.author];
+          expect(plainText(end)).toContain(author?.bio ?? 'a bio');
+          expect(end).toContain(`href="${author?.linkedin}"`);
+          for (const href of ['/', '/docs', GITHUB_URL]) {
+            expect({ href, linked: end.includes(`href="${href}"`) }).toEqual({ href, linked: true });
+          }
+        }
+      },
+    );
+
+    specTest(
+      'serves every post newest first in the RSS feed',
+      { feature, requirement: 'the-journal-has-a-feed', check: 'feed-lists-every-post-newest-first' },
+      async () => {
+        const res = await fetch(`${baseUrl}${FEED_PATH}`);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+        const feed = await res.text();
+        expect(feed).toContain('<rss version="2.0"');
+        const items = [...feed.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map((match) => match[1]);
+        expect(items).toEqual(newestFirst(posts).map((post) => `https://putnami.dev/blog/${post.slug}`));
+        for (const post of posts) {
+          // The address a reader follows from the feed answers here too.
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          expect((await fetch(`${baseUrl}/blog/${post.slug}`)).status).toBe(200);
+        }
+      },
+    );
+
+    specTest(
+      'announces the feed from every journal page, and links it from the journal home',
+      { feature, requirement: 'the-journal-has-a-feed', check: 'journal-pages-announce-the-feed' },
+      async () => {
+        for (const path of ['/blog', ...posts.map((post) => `/blog/${post.slug}`)]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one page at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}${path}`)).text();
+          const head = html.slice(0, html.indexOf('</head>'));
+          const alternate = [...head.matchAll(/<link[^>]*>/g)]
+            .map((match) => match[0])
+            .find((tag) => tag.includes('rel="alternate"') && tag.includes('application/rss+xml'));
+          expect({ path, href: alternate?.match(/href="([^"]+)"/)?.[1] }).toEqual({ path, href: FEED_PATH });
+        }
+        const home = section(await (await fetch(`${baseUrl}/blog`)).text(), 'main');
+        expect(home).toMatch(new RegExp(`<a[^>]*href="${FEED_PATH}"[^>]*>RSS</a>`));
+      },
+    );
+
+    specTest(
+      'redirects the French address of the blog and of each post to the English page',
+      { feature, requirement: 'the-blog-stays-english', check: 'french-blog-addresses-redirect-to-english' },
+      async () => {
+        for (const path of ['/blog', ...posts.map((post) => `/blog/${post.slug}`)]) {
+          // biome-ignore lint/performance/noAwaitInLoops: one redirect at a time keeps the failure readable
+          const res = await fetch(`${baseUrl}/fr${path}`, { redirect: 'manual' });
+          const location = new URL(res.headers.get('location') ?? '', baseUrl).pathname;
+          expect({ path, status: res.status, location }).toEqual({
+            path,
+            status: 308,
+            location: path,
+          });
+        }
+      },
+    );
+
+    specTest(
+      'links the blog from the header and the footer of every page, outside the surfaces',
+      { feature, requirement: 'every-page-links-the-blog', check: 'header-and-footer-link-the-blog' },
+      async () => {
+        expect(NAV_LINKS.map((link) => link.to)).not.toContain('/blog');
+        for (const path of ['/', '/fr', '/docs', '/docs/getting-started', '/privacy', '/blog']) {
+          // biome-ignore lint/performance/noAwaitInLoops: one page at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}${path}`)).text();
+          expect({ path, header: section(html, 'header').includes('href="/blog"') }).toEqual({ path, header: true });
+          expect({ path, footer: section(html, 'footer').includes('href="/blog"') }).toEqual({ path, footer: true });
+        }
+      },
+    );
+
+    specTest(
+      'links the blog from the masthead and the footer of every post',
+      { feature, requirement: 'every-page-links-the-blog', check: 'post-masthead-and-footer-link-the-blog' },
+      async () => {
+        for (const post of posts) {
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
+          const path = `/blog/${post.slug}`;
+          expect({ path, masthead: section(html, 'header').includes('href="/blog"') }).toEqual({
+            path,
+            masthead: true,
+          });
+          expect({ path, footer: section(html, 'footer').includes('href="/blog"') }).toEqual({ path, footer: true });
+        }
+      },
+    );
   });
 
   describe('SEO', () => {

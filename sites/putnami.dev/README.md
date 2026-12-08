@@ -150,6 +150,55 @@ protocol's requirements. It names one fact, `wire_contract_definitions`.
 `putnami architecture validate` joins those rows to the declarations. A row is
 evidence, never authority — emitting one cannot create a cross-domain permission.
 
+## Blog: the Putnami Journal
+
+`/blog` is the Putnami Journal: notes on engineering, AI agents and building
+Putnami. A post is one Markdown file in `blog/`, named by its slug:
+`blog/<slug>.md` is published at `/blog/<slug>`, an address that never moves.
+It opens with a front matter of exactly four keys:
+
+```md
+---
+title: The boring half of moving fast
+description: Why I am building Putnami, twelve years after writing its first line of code.
+author: Fabien Dumay
+date: 2026-10-01
+---
+```
+
+`description` is the post's subtitle and its description for search engines,
+link previews and the feed; `date` is the publication day. Every file in `blog/`
+is published: a draft stays out of the folder until its text, evidence and links
+are ready. To publish a post, add its file, then import it and add its entry to
+`POST_SOURCES` in `src/lib/blog/posts.server.ts`: the import puts the text into
+the server build, and the container ships no `blog/` folder. Its author must
+have a bio and a LinkedIn in `AUTHORS` of `src/lib/blog/journal.ts`.
+
+The build fails on a post it cannot publish whole: a missing key, an unknown
+key, a line that is not `key: value`, a date that is not a real day, an author
+without a bio, or the loss of the genesis post, which the journal home links as
+"Why Putnami exists". `test/blog.test.ts` fails when the folder and
+`POST_SOURCES` disagree, and the page tests follow every link inside a post, so
+a moved page fails them.
+
+- The journal home lists every post newest first by publication day, with its
+  date, its reading time (230 words a minute) and its description, and links
+  "Why Putnami exists" and the RSS feed.
+- A post reads in the journal's own layout: the product header, its search and
+  its call to action give way to a masthead, "Putnami Journal", that links back
+  to `/blog` with a discreet "All articles". The title, subtitle, author and day
+  open the post; its column stays readable, and its tables, diagrams and images
+  may grow past it up to 64rem. The post ends with up to two other posts, its
+  author's bio and LinkedIn, and links to putnami.dev, the docs and GitHub; the
+  site footer follows. Each post declares a `BlogPosting` (JSON-LD).
+- `/blog/rss.xml` is the RSS 2.0 feed of every post, newest first. The journal
+  home and every post announce it with a `<link rel="alternate">`.
+
+The journal stays English, like the docs (`/blog/**` is in the i18n `exclude`
+list), and the site header and footer link it next to GitHub, outside the
+product surfaces. A post reaches `putnami.dev` with the release that carries
+it: `prod` follows the `latest` channel.
+
 ## Endpoints
 
 | Path | Description |
@@ -157,6 +206,9 @@ evidence, never authority — emitting one cannot create a cross-domain permissi
 | `/` | Landing page |
 | `/docs` | Documentation hub |
 | `/docs/support` | Generated public support catalog |
+| `/blog` | The Putnami Journal: every post, newest first. English only: `/fr/blog` redirects here |
+| `/blog/<slug>` | One post, rendered at build time from `blog/<slug>.md`. An unknown slug answers 404 |
+| `/blog/rss.xml` | The journal's RSS 2.0 feed (`src/api/blog/rss.xml/get.ts`) |
 | `/install.sh` | Install script (`curl -fsSL https://putnami.dev/install.sh \| bash`) |
 | `/install.sh?run=<command>` | The same script with `<command>` set in its one `RUN_COMMAND_DEFAULT=""` line (`src/plugins/installer-run.plugin.ts`); a `run` value that is not one `^[a-z][a-z0-9-]{0,63}$` is a 400 |
 | `/install-commands.txt` | Command map the installers read for `?run=`: which extension provides each command. Unsigned, trusted as far as `install.sh` or `install.ps1` from the same origin |
@@ -334,11 +386,14 @@ src/
 ├── main.ts      # App definition (http + react + static + search index + analytics)
 ├── analytics.ts # The declared action vocabulary, and all of it
 ├── app/         # Website routes (React pages)
+│   └── blog/    # /blog and /blog/[slug]
 ├── api/         # API routes (e.g. llms.txt)
 ├── components/  # Shared UI components
 └── lib/
+    ├── blog/    # Post parsing, the registry of every post, the journal and its feed
     ├── darc/    # The public-docs domain's declared imports, as components
     └── …        # Markdown/docs/search utilities
+blog/            # One Markdown file per post
 public/
 ├── docs/        # Built documentation content
 ├── install.sh   # CLI install script

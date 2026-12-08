@@ -389,6 +389,92 @@
       ]
     },
     {
+      "id": "putnami-dev/blog",
+      "type": "feature",
+      "name": "Putnami Journal",
+      "outcome": "A visitor reads the Putnami Journal at /blog, newest first, each post at its own stable address and in the journal's RSS feed, published from one Markdown file per post",
+      "owner": "putnami.dev",
+      "target": "coded",
+      "requirements": [
+        {
+          "id": "every-post-file-is-published",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "every-post-file-is-listed-newest-first",
+              "journal-home-links-why-putnami-exists",
+              "incomplete-front-matter-fails",
+              "unknown-post-answers-not-found"
+            ]
+          }
+        },
+        {
+          "id": "a-post-states-its-author-and-date",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["post-page-shows-title-byline-and-body", "post-page-declares-a-blog-posting"]
+          }
+        },
+        {
+          "id": "a-post-reads-without-the-product-header",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["post-page-has-a-journal-masthead-and-no-product-header"]
+          }
+        },
+        {
+          "id": "a-post-leads-to-more-reading",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "other-posts-exclude-the-current-one",
+              "post-end-renders-other-posts-bio-and-links",
+              "post-page-ends-with-other-posts-bio-and-links"
+            ]
+          }
+        },
+        {
+          "id": "the-journal-has-a-feed",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "feed-orders-and-escapes-every-post",
+              "feed-lists-every-post-newest-first",
+              "journal-pages-announce-the-feed"
+            ]
+          }
+        },
+        {
+          "id": "the-blog-stays-english",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["french-blog-addresses-redirect-to-english", "the-edge-admits-the-french-blog-addresses"]
+          }
+        },
+        {
+          "id": "every-page-links-the-blog",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": ["header-and-footer-link-the-blog", "post-masthead-and-footer-link-the-blog"]
+          }
+        }
+      ]
+    },
+    {
       "id": "putnami-dev/localized-pages",
       "type": "feature",
       "name": "Localized site pages",

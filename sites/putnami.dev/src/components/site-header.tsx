@@ -7,6 +7,9 @@ import { PutnamiLogo } from './putnami-logo';
 
 export const GITHUB_URL = 'https://github.com/putnami/putnami';
 
+/** The list of posts. English only, like the docs: `/fr/blog` redirects here. */
+export const BLOG_PATH = '/blog';
+
 interface NavLink {
   label: string;
   to: string;
@@ -85,6 +88,15 @@ export function SiteHeader({ path }: { path: string }) {
           ))}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 14 }}>
+          {/* The blog sits with GitHub, outside the surfaces: it is not a product. */}
+          <Link
+            to={BLOG_PATH}
+            className='t-navlink t-navlink-steady'
+            aria-current={under(BLOG_PATH)(path) ? 'page' : undefined}
+            style={{ fontWeight: 500 }}
+          >
+            Blog
+          </Link>
           <a className='t-navlink' href={GITHUB_URL} aria-label='GitHub' title='GitHub' style={{ display: 'flex' }}>
             <GitHubMark />
           </a>

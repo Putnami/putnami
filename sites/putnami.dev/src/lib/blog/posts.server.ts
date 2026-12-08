@@ -1,0 +1,49 @@
+/**
+ * Every post of the blog, read from `blog/` at build time.
+ *
+ * A post's text is imported into the server build, so a page renders the same
+ * at build, in tests and in the container, which ships no `blog/` folder.
+ * Server only: the loaders import it, and the post page's static-path callback
+ * imports it lazily, so no post text reaches a client bundle.
+ *
+ * To publish a post, add its Markdown file to `blog/`, then import it and add
+ * its entry below. `test/blog.test.ts` fails when the two disagree.
+ */
+import { renderMarkdown } from '../markdown';
+import { AUTHORS, WHY_PUTNAMI_EXISTS_SLUG } from './journal';
+import { type BlogPost, newestFirst, parsePost } from './post';
+import theBoringHalfOfMovingFast from '../../../blog/the-boring-half-of-moving-fast.md' with { type: 'text' };
+
+/** Each post's Markdown, by slug: the file name in `blog/` without `.md`. */
+export const POST_SOURCES: Readonly<Record<string, string>> = {
+  'the-boring-half-of-moving-fast': theBoringHalfOfMovingFast,
+};
+
+/** Every post, newest first. Parsing throws on a post the site cannot publish whole. */
+export const BLOG_POSTS: readonly BlogPost[] = checkJournal(
+  newestFirst(Object.entries(POST_SOURCES).map(([slug, source]) => parsePost(slug, source))),
+);
+
+/** Throws when a post names an author without a bio, or the genesis post is gone. */
+export function checkJournal(posts: BlogPost[]): BlogPost[] {
+  for (const post of posts) {
+    if (!AUTHORS[post.author]) {
+      throw new Error(`blog/${post.slug}.md: author "${post.author}" has no bio in lib/blog/journal.ts`);
+    }
+  }
+  if (!posts.some((post) => post.slug === WHY_PUTNAMI_EXISTS_SLUG)) {
+    throw new Error(
+      `blog/${WHY_PUTNAMI_EXISTS_SLUG}.md: the journal links it as "Why Putnami exists", so it must stay`,
+    );
+  }
+  return posts;
+}
+
+export function findPost(slug: string): BlogPost | undefined {
+  return BLOG_POSTS.find((post) => post.slug === slug);
+}
+
+/** The post's body as HTML. Headings get the same anchors as the docs. */
+export function renderPostBody(post: BlogPost): Promise<string> {
+  return renderMarkdown(post.body);
+}

@@ -3,6 +3,7 @@ import type { Tokens } from 'marked';
 import { marked } from 'marked';
 import { createSlugger, MARKED_OPTIONS, parseInlineSync, toPlainTextFromHtml } from './markdown-utils';
 import { renderRecording } from './recording';
+import { MERMAID_DIAGRAM_CLASS } from './markdown-classes';
 
 export type Highlighter = (code: string, lang: string) => Promise<string> | string;
 
@@ -143,7 +144,7 @@ export async function renderMarkdown(
     const lang = sanitizeLanguage(typeof token === 'string' ? language : token.lang);
 
     if (lang === 'mermaid') {
-      return `<div class="mermaid-diagram">${escapeHtml(code)}</div>`;
+      return `<div class="${MERMAID_DIAGRAM_CLASS}">${escapeHtml(code)}</div>`;
     }
 
     if (lang === 'recording') {

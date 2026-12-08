@@ -141,6 +141,51 @@
     },
     {
       "match": "exact",
+      "path": "/blog",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/blog/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/blog/rss.xml",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/application",
+        "sourceKind": "typed-api",
+        "evidencePath": "src/api/blog/rss.xml/get.ts"
+      }
+    },
+    {
+      "match": "template",
+      "path": "/blog/{slug}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/blog/[slug]/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
       "path": "/cli",
       "methods": [
         "GET",
@@ -3361,6 +3406,50 @@
         "package": "@putnami/web",
         "sourceKind": "file-route",
         "evidencePath": "src/app/page.tsx"
+      }
+    },
+    {
+      "match": "exact",
+      "path": "/fr/blog",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/blog/page.tsx"
+      }
+    },
+    {
+      "match": "prefix",
+      "path": "/fr/blog/",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "sourceKind": "manual",
+        "evidencePath": "putnami.json"
+      }
+    },
+    {
+      "match": "template",
+      "path": "/fr/blog/{slug}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "publicEdge": true,
+      "provenance": {
+        "project": "putnami.dev",
+        "package": "@putnami/web",
+        "sourceKind": "file-route",
+        "evidencePath": "src/app/blog/[slug]/page.tsx"
       }
     },
     {

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-spec.json",
+  "protocolVersion": 1,
+  "feature": "putnami-dev/blog",
+  "outcomes": [
+    "A visitor reads the Putnami Journal at /blog: notes on engineering, AI agents and building Putnami, newest first, each post at its own stable address with its title, author and date",
+    "A reader follows the journal through its RSS feed, and moves from one post to the next without the product site in the way",
+    "A post is one Markdown file in the site's blog folder, and the site publishes every such file and nothing else"
+  ],
+  "nonGoals": [
+    "Comments, tags, categories, filters or search over the posts",
+    "Cover images or large cards on the journal home",
+    "Drafts in the blog folder: a post that is not ready stays out of it",
+    "Translated posts: the journal stays English, like the documentation"
+  ],
+  "requirements": [
+    {
+      "id": "every-post-file-is-published",
+      "text": [
+        "Every Markdown file in the blog folder is published at /blog/<file name>, and /blog, the Putnami Journal, lists it newest first by publication date with its title, its date, its description and its reading time;",
+        "the journal also keeps a permanent link, Why Putnami exists, to the genesis post;",
+        "a post whose front matter lacks a title, a description, an author or a date fails the build, and an address that names no post answers 404."
+      ]
+    },
+    {
+      "id": "a-post-states-its-author-and-date",
+      "text": "A post page opens with its title, its subtitle, its author and its publication date above its body, and declares the same facts to search engines and link previews as a blog posting."
+    },
+    {
+      "id": "a-post-reads-without-the-product-header",
+      "text": "A post page carries neither the product site's header, with its search and its Get started button, nor anything that follows the scroll: a Putnami Journal masthead links back to /blog, with a discreet All articles link. The site footer stays, with its links."
+    },
+    {
+      "id": "a-post-leads-to-more-reading",
+      "text": "A post ends with up to two other published posts, newest first and never itself, then a short bio of its author with the author's LinkedIn, and links to putnami.dev, the docs and GitHub."
+    },
+    {
+      "id": "the-journal-has-a-feed",
+      "text": "/blog/rss.xml is an RSS 2.0 feed of every published post, newest first, linked from the journal home and announced by every journal page through HTML autodiscovery."
+    },
+    {
+      "id": "the-blog-stays-english",
+      "text": "/fr/blog and the French address of every post redirect to the English page, and the edge admits them."
+    },
+    {
+      "id": "every-page-links-the-blog",
+      "text": "Every page links /blog: the header and the footer of every site page, outside the list of product surfaces, and the masthead and the footer of every post."
+    }
+  ]
+}
