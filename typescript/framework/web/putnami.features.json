@@ -540,6 +540,21 @@
           }
         },
         {
+          "id": "loader-errors-render-inside-layouts",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-page-loader-404-renders-the-nearest-not-found-page-inside-its-layouts",
+              "a-page-loader-error-renders-the-nearest-error-page-inside-its-layouts",
+              "a-layout-loader-error-renders-in-place-of-that-layout",
+              "a-pre-rendered-page-places-a-loader-error-as-ssr-does",
+              "a-loader-404-hydrates-in-place-inside-its-layouts"
+            ]
+          }
+        },
+        {
           "id": "loaders-span-status",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

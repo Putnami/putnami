@@ -99,6 +99,13 @@
       ]
     },
     {
+      "id": "loader-errors-render-inside-layouts",
+      "text": [
+        "A page or layout loader error renders in place of the route whose loader threw, inside every layout above it: a 404 renders the nearest not-found page declared at or above that route, any other error the nearest error page, whatever order generation registers the files in;",
+        "a full page load and a pre-rendered page place it on the route where the generated client routes place it, so the server HTML hydrates in place; an error of the root layout's own loader renders without the root layout."
+      ]
+    },
+    {
       "id": "loaders-span-status",
       "text": "The `ssr loaders` span ends with code `error` for a 5xx `HttpException` or an unknown loader error, and without an error code for a 4xx `HttpException`, which stays the request error."
     },
