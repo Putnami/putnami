@@ -20,7 +20,7 @@ import { GITHUB_URL, NAV_LINKS } from '../src/components/site-header';
 import blogFeed from '../src/api/blog/rss.xml/get';
 import { AUTHORS, FEED_PATH, JOURNAL_TAGLINE, WHY_PUTNAMI_EXISTS_SLUG } from '../src/lib/blog/journal';
 import { formatPostDate, newestFirst, otherPosts } from '../src/lib/blog/post';
-import { BLOG_POSTS } from '../src/lib/blog/posts.server';
+import { BLOG_POSTS, renderPostBody } from '../src/lib/blog/posts.server';
 
 /** The text of an HTML page, tags removed and apostrophes decoded, to read it in order. */
 function plainText(html: string): string {
@@ -1368,10 +1368,17 @@ describe('putnami.dev', () => {
       return value.replace(/\s+/g, '');
     }
 
-    /** The plain text of a post's body: its first and its last line. */
-    function bodyEnds(post: (typeof posts)[number]): { firstLine: string; lastLine: string } {
-      const lines = post.body.split('\n').filter((line) => line.trim() !== '');
-      return { firstLine: plainText(lines[0] ?? ''), lastLine: plainText(lines.at(-1) ?? '') };
+    /**
+     * The plain text of a post's body: its first and its last line, as the page renders them. The
+     * Markdown is not the text a reader sees: a link reference definition renders nothing, and
+     * emphasis, code marks and apostrophes render differently.
+     */
+    async function bodyEnds(post: (typeof posts)[number]): Promise<{ firstLine: string; lastLine: string }> {
+      const lines = plainText(await renderPostBody(post))
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '');
+      return { firstLine: lines[0] ?? '', lastLine: lines.at(-1) ?? '' };
     }
 
     specTest(
@@ -1453,7 +1460,8 @@ describe('putnami.dev', () => {
           const heading = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1];
           expect(plainText(heading ?? '')).toBe(post.title);
           expect(main).toMatch(new RegExp(`<time datetime="${post.date}">`, 'i'));
-          const { firstLine } = bodyEnds(post);
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const { firstLine } = await bodyEnds(post);
           expect(text).toContain(firstLine);
           expect(noSpace(text.slice(0, text.indexOf(firstLine)))).toBe(
             noSpace(`${post.title}${post.description}${post.author} · ${formatPostDate(post.date)}`),
@@ -1527,7 +1535,8 @@ describe('putnami.dev', () => {
           // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
           const html = await (await fetch(`${baseUrl}/blog/${post.slug}`)).text();
           const main = section(html, 'main');
-          const { lastLine } = bodyEnds(post);
+          // biome-ignore lint/performance/noAwaitInLoops: one post at a time keeps the failure readable
+          const { lastLine } = await bodyEnds(post);
           const end = main.slice(main.lastIndexOf('<', main.indexOf('class="post-end"')));
           const text = plainText(main);
           expect(text.indexOf(lastLine)).toBeGreaterThan(-1);

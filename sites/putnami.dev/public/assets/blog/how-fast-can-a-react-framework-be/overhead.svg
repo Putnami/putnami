@@ -1,0 +1,166 @@
+<svg
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 480 419"
+	width="672"
+	height="587"
+	role="img"
+	aria-label="CPU time each framework adds to React alone, home page and 1,000 rows, all on Bun"
+>
+	<style>
+	svg {
+		--bg: #0d1117;
+		--text: #e6edf3;
+		--muted: #8b949e;
+		--grid: #1c2128;
+		--axis: #30363d;
+		--hi: #2dd4bf;
+		--other: #6e7681;
+	}
+	text {
+		font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+		fill: var(--text);
+		font-variant-numeric: tabular-nums;
+	}
+	.t {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.s {
+		font-size: 12.5px;
+		fill: var(--muted);
+	}
+	.l {
+		font-size: 13px;
+	}
+	.lh {
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.n {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.nh {
+		font-size: 11.5px;
+		fill: var(--hi);
+		font-weight: 600;
+	}
+	.ax {
+		font-size: 11.5px;
+		fill: var(--muted);
+	}
+	.src {
+		font-size: 10.5px;
+		fill: var(--muted);
+	}
+	.halo {
+		paint-order: stroke;
+		stroke: var(--bg);
+		stroke-width: 5px;
+		stroke-linejoin: round;
+	}
+	.grid {
+		stroke: var(--grid);
+		stroke-width: 1;
+	}
+	.axis {
+		stroke: var(--axis);
+		stroke-width: 1;
+	}
+	.seg {
+		stroke: var(--other);
+		stroke-width: 2;
+		stroke-linecap: butt;
+	}
+	.segh {
+		stroke: var(--hi);
+		stroke-width: 2;
+		stroke-linecap: butt;
+	}
+	.dot {
+		fill: var(--other);
+	}
+	.doth {
+		fill: var(--hi);
+	}
+	.ring {
+		fill: var(--bg);
+		stroke: var(--other);
+		stroke-width: 2;
+	}
+	.ringh {
+		fill: var(--bg);
+		stroke: var(--hi);
+		stroke-width: 2;
+	}
+	</style>
+	<rect width="480" height="419" fill="var(--bg)" />
+	<text class="t" x="16" y="26">What each framework adds to React, from a small</text>
+	<text class="t" x="16" y="45">page to a large one</text>
+	<text class="s" x="16" y="66">CPU time per request above React alone, µs, log scale. Filled dot:</text>
+	<text class="s" x="16" y="82">home page, where React alone takes 28 µs. Ring: 1,000 rows, where</text>
+	<text class="s" x="16" y="98">React alone takes 1,966 µs.</text>
+	<line class="grid" x1="182.1" y1="118" x2="182.1" y2="340" />
+	<text class="ax" x="182.1" y="355" text-anchor="middle">30</text>
+	<line class="grid" x1="223.9" y1="118" x2="223.9" y2="340" />
+	<text class="ax" x="223.9" y="355" text-anchor="middle">100</text>
+	<line class="grid" x1="262.1" y1="118" x2="262.1" y2="340" />
+	<text class="ax" x="262.1" y="355" text-anchor="middle">300</text>
+	<line class="grid" x1="303.9" y1="118" x2="303.9" y2="340" />
+	<text class="ax" x="303.9" y="355" text-anchor="middle">1,000</text>
+	<line class="grid" x1="342.0" y1="118" x2="342.0" y2="340" />
+	<text class="ax" x="342.0" y="355" text-anchor="middle">3,000</text>
+	<line class="grid" x1="383.8" y1="118" x2="383.8" y2="340" />
+	<text class="ax" x="383.8" y="355" text-anchor="middle">10,000</text>
+	<text class="ax" x="384" y="370" text-anchor="middle">µs</text>
+	<text class="lh" x="16" y="136">@putnami/web</text>
+	<line class="segh" x1="193.8" y1="132" x2="208.4" y2="132" />
+	<circle class="doth" cx="193.8" cy="132" r="5" />
+	<circle class="ringh" cx="208.4" cy="132" r="4.5" />
+	<text class="nh" x="184.8" y="136" text-anchor="end">42</text>
+	<text class="nh" x="217.4" y="136">64</text>
+	<text class="l" x="16" y="164">Astro</text>
+	<line class="seg" x1="217.0" y1="160" x2="259.0" y2="160" />
+	<circle class="dot" cx="217.0" cy="160" r="5" />
+	<circle class="ring" cx="259.0" cy="160" r="4.5" />
+	<text class="n" x="208.0" y="164" text-anchor="end">82</text>
+	<text class="n" x="268.0" y="164">275</text>
+	<text class="l" x="16" y="192">TanStack Start</text>
+	<line class="seg" x1="240.7" y1="188" x2="303.5" y2="188" />
+	<circle class="dot" cx="240.7" cy="188" r="5" />
+	<circle class="ring" cx="303.5" cy="188" r="4.5" />
+	<text class="n" x="231.7" y="192" text-anchor="end">162</text>
+	<text class="n" x="312.5" y="192">990</text>
+	<text class="l" x="16" y="220">Vike</text>
+	<line class="seg" x1="271.0" y1="216" x2="339.9" y2="216" />
+	<circle class="dot" cx="271.0" cy="216" r="5" />
+	<circle class="ring" cx="339.9" cy="216" r="4.5" />
+	<text class="n" x="262.0" y="220" text-anchor="end">388</text>
+	<text class="n" x="348.9" y="220">2,823</text>
+	<text class="l" x="16" y="248">Waku</text>
+	<line class="seg" x1="273.3" y1="244" x2="385.9" y2="244" />
+	<circle class="dot" cx="273.3" cy="244" r="5" />
+	<circle class="ring" cx="385.9" cy="244" r="4.5" />
+	<text class="n" x="264.3" y="248" text-anchor="end">415</text>
+	<text class="n" x="394.9" y="248">10,604</text>
+	<text class="l" x="16" y="276">Next.js Pages Router</text>
+	<line class="seg" x1="276.8" y1="272" x2="284.7" y2="272" />
+	<circle class="dot" cx="276.8" cy="272" r="5" />
+	<circle class="ring" cx="284.7" cy="272" r="4.5" />
+	<text class="n" x="267.8" y="276" text-anchor="end">459</text>
+	<text class="n" x="293.7" y="276">575</text>
+	<text class="l" x="16" y="304">React Router</text>
+	<line class="seg" x1="295.3" y1="300" x2="408.5" y2="300" />
+	<circle class="dot" cx="295.3" cy="300" r="5" />
+	<circle class="ring" cx="408.5" cy="300" r="4.5" />
+	<text class="n" x="286.3" y="304" text-anchor="end">782</text>
+	<text class="n" x="417.5" y="304">20,356</text>
+	<text class="l" x="16" y="332">Next.js App Router</text>
+	<line class="seg" x1="304.4" y1="328" x2="394.7" y2="328" />
+	<circle class="dot" cx="304.4" cy="328" r="5" />
+	<circle class="ring" cx="394.7" cy="328" r="4.5" />
+	<text class="n" x="295.4" y="332" text-anchor="end">1,015</text>
+	<text class="n" x="403.7" y="332">13,667</text>
+	<text class="src" x="16" y="392">Putnami/bench, campaign 2026-12-07-web-bun: every framework on Bun 1.4.5, one</text>
+	<text class="src" x="16" y="405">pinned core, median of 5 rounds.</text>
+</svg>

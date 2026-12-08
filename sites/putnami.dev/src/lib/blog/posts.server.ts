@@ -12,10 +12,12 @@
 import { renderMarkdown } from '../markdown';
 import { AUTHORS, WHY_PUTNAMI_EXISTS_SLUG } from './journal';
 import { type BlogPost, newestFirst, parsePost } from './post';
+import howFastCanAReactFrameworkBe from '../../../blog/how-fast-can-a-react-framework-be.md' with { type: 'text' };
 import theBoringHalfOfMovingFast from '../../../blog/the-boring-half-of-moving-fast.md' with { type: 'text' };
 
 /** Each post's Markdown, by slug: the file name in `blog/` without `.md`. */
 export const POST_SOURCES: Readonly<Record<string, string>> = {
+  'how-fast-can-a-react-framework-be': howFastCanAReactFrameworkBe,
   'the-boring-half-of-moving-fast': theBoringHalfOfMovingFast,
 };
 
