@@ -13,7 +13,10 @@ The checks that read this repository's files as text, on every change:
   `RELEASING.md`, `SECURITY.md`, `CONTRIBUTING.md`, `README.md`,
   `protocols/support/README.md`);
 - the pull request template is a body `change finalize` publishes: no
-  Markdown heading, within the policy's `publication.bodyMaxBytes`;
+  Markdown heading, within the policy's `publication.bodyMaxBytes`, and it
+  carries the `Stopped-by:` and `Revises:` lines that record what a rule did
+  to the change, and `rule-stops-report.sh` counts those lines and the
+  owner's `rule/useful` and `rule/in-the-way` labels over four weeks;
 - the README and the getting-started page print the block the first-use smoke
   runs;
 - the URL the CLI cites for moved commands names a heading the site publishes;

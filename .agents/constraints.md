@@ -77,6 +77,7 @@ Docs live next to the thing they describe, in each package's `doc/` folder; `sit
 - An ADR is written only for a one-way door: a public wire contract, a data format, a security model or a cost commitment. It says briefly why, and what would reopen the choice. It explains; it binds nothing, and no other record restates it.
 - The past explains; it never justifies. No spec, decision, ADR or comment defends worse code: a change that does better updates the record it contradicts in the same pull request, with the evidence. A one-way door also needs its owner; a reversible choice needs only a better change.
 - The why of a routine choice lives in the pull request body, which the squash commit keeps.
+- The pull request records what the rules did to it, so the owner can tell whether they help. When a decision check, a spec requirement, an architecture rule or a budget stopped or redirected the change, its body carries one line per rule, `Stopped-by: <kind>:<id> - what it changed`, with `<kind>` one of `decision`, `spec`, `architecture` or `budget`. A change that updates such a record because it does better carries `Revises: <kind>:<id> - the evidence`, with `adr` as a kind too. Each of these lines stands in a paragraph of its own: `change finalize` joins a line to the one above it. The owner then labels a stopped pull request `rule/useful` or `rule/in-the-way`. `tooling/repository-checks/rule-stops-report.sh` prints the counts over four weeks.
 
 ## Repository Conventions
 
