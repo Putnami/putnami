@@ -2,7 +2,7 @@
 title: How fast can a React framework be?
 description: Measuring the cost of abstraction across seven React frameworks, and how Putnami ended up with just 42 µs of overhead.
 author: Fabien Dumay
-date: 2026-12-08
+date: 2026-12-09
 ---
 
 How much CPU time should a framework add to React?
@@ -80,7 +80,7 @@ A cost means something only next to what the framework does.
 | Vike | "Build mission-critical applications with stability and development freedom." | experimental | ✗ | ✗ | ✓, 95.5 KiB |
 | Waku | "The minimal React framework" | ✓ | ✓ | ✗ | ✓, 85.2 KiB |
 
-¹ Each framework's documentation for the version measured, read on 2026-12-08: {{doc links}}. ² Measured ([2026-12-07-web-reference][ref]). TanStack Start, React Router and Vike render B `/tagged` on each request.
+¹ For `@putnami/web`, [below](#why-no-server-components). For the others, their documentation for the version measured, read on 2026-12-08: [Next.js App Router][rscnext], [Next.js Pages Router][rscnextpages], [Astro][rscastro], [TanStack Start][rsctanstack], [React Router][rscreactrouter], [Vike][rscvike], [Waku][rscwaku]. ² Measured ([2026-12-07-web-reference][ref]). TanStack Start, React Router and Vike render B `/tagged` on each request.
 
 ## Why no Server Components?
 
@@ -115,7 +115,7 @@ The next benchmark measures what I built it for: the tokens an agent spends to c
 
 ## Check my work
 
-I wrote every setup, and no maintainer has reviewed one yet. If your framework has a faster setup, or a Bun setup I missed, tell me in its issue: {{issue links: astro, tanstack-start, waku, next, react-router, vike}}. A merged correction is measured within four weeks, and this article then shows the new numbers.
+I wrote every setup, and no maintainer has reviewed one yet. If your framework has a faster setup, or a Bun setup I missed, tell me in the thread I opened on its repository: [Astro][iastro], [TanStack Start][itanstack], [Waku][iwaku], [Next.js][inext], [React Router][ireactrouter], [Vike][ivike]. A merged correction is measured within four weeks, and this article then shows the new numbers.
 
 The [method][method], the [setups][subjects], the [harness][harness] and the raw results ([Bun][bun], [reference][ref]) are public. Any Linux machine with Docker runs it:
 
@@ -128,6 +128,10 @@ web/harness/campaign.sh --runtime bun
 - **The machine.** Google Cloud `c4-highcpu-32`, the server on one pinned core. Five VMs, one round each, each one first checked by an A/A test of React alone ([METHOD.md][method], section 3).
 - **The load.** wrk, 64 connections, 20 s after a 5 s warm-up. The CPU time is the cgroup's `cpu.stat`, divided by the answers with the expected status ([KPIS.md][kpis]).
 - **Invalid results.** Vike's streamed page fails under load, and React Router cannot keep the fixed rate on B `/static`. Each campaign's README gives the cause, and the latency, cache, start-up and browser results. There is no composite score.
+
+## Try it
+
+[Getting started](/docs/getting-started) installs the CLI and serves a first web app in four commands. [Build a web app](/docs/how-to/build-a-web-app) then adds a page, its loader and an island.
 
 [web]: https://github.com/Putnami/putnami/tree/main/typescript/framework/web
 [nextinstall]: https://nextjs.org/docs/app/getting-started/installation
@@ -155,3 +159,16 @@ web/harness/campaign.sh --runtime bun
 [i2108]: https://github.com/Putnami/putnami/issues/2108
 [i2109]: https://github.com/Putnami/putnami/issues/2109
 [i2110]: https://github.com/Putnami/putnami/issues/2110
+[rscnext]: https://nextjs.org/docs/app/getting-started/server-and-client-components
+[rscnextpages]: https://nextjs.org/docs/app/guides/migrating/app-router-migration
+[rscastro]: https://docs.astro.build/en/basics/astro-components/
+[rsctanstack]: https://tanstack.com/start/latest/docs/framework/react/guide/server-components
+[rscreactrouter]: https://reactrouter.com/how-to/react-server-components
+[rscvike]: https://vike.dev/react#react-server-components
+[rscwaku]: https://waku.gg/#server-components
+[iastro]: https://github.com/withastro/astro/issues/18985
+[itanstack]: https://github.com/TanStack/router/discussions/9121
+[iwaku]: https://github.com/wakujs/waku/discussions/2499
+[inext]: https://github.com/vercel/next.js/discussions/103063
+[ireactrouter]: https://github.com/remix-run/react-router/discussions/15888
+[ivike]: https://github.com/vikejs/vike/issues/3863
