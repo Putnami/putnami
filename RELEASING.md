@@ -410,19 +410,21 @@ npmjs.org credential it holds
 The release owner needs no npmjs.org token to release.
 
 The workspace registers npmjs.org as a **promotion target**. When a person
-runs `putnami cloud channels set latest --from tooling-v<version>`, the
+runs `putnami cloud channels set <channel> --from tooling-v<version>`, the
 provider:
 
 1. copies every public npm member of the set to npmjs.org, the same bytes at
    the same version, and reads each copy back against the SHA-256 of its
    artifact;
-2. moves the `latest` dist-tag of each package on npmjs.org to that version,
-   after its copy is verified.
+2. moves the `<channel>` dist-tag of each package on npmjs.org to that
+   version, after its copy is verified.
 
-So npmjs.org receives only a version that passed the install tests of
-checklist item 9, and `npm install @putnami/<name>` installs the version that
-`latest` names. A rollback with the same command, pointed at the previous tag
-channel, moves the dist-tag back.
+The promotion runs this command for `latest` and for `stable`
+([Promotion is a channel move](#promotion-is-a-channel-move)). So npmjs.org
+receives only a version that passed the install tests of checklist item 9,
+and `npm install @putnami/<name>` installs the version that `latest` names. A
+rollback with the same commands, pointed at the previous tag channel, moves
+the dist-tags back.
 
 Nothing else copies to npmjs.org. `putnami.ci.json` declares no npm mirror,
 because the provider refuses a release that names a promotion target: the
@@ -436,9 +438,15 @@ registers the target and its credential once, from a checkout linked to the
 workspace: an npmjs.org token that can publish the `@putnami` scope, read from
 standard input. The trigger is fixed when the target is added. `mirrors list`
 then shows the `npmjs-promotion` target with `trigger=promotion` and the
-destination `https://registry.npmjs.org`:
+destination `https://registry.npmjs.org`. A target added without
+`--trigger promotion` is a release target: the promotion ignores it and moves
+no dist-tag on npmjs.org. Two live targets cannot share a destination, so
+`mirrors add` answers `409 Conflict` while the release target `npmjs` is
+live. Remove it first: no publish uses it, because `putnami.ci.json` declares
+no npm mirror.
 
 ```sh
+putnami cloud packages mirrors remove npmjs          # the release target, when mirrors list shows it
 putnami cloud packages mirrors add --ecosystem npm --id npmjs-promotion --destination https://registry.npmjs.org --trigger promotion --credential-expires-at <YYYY-MM-DD> < token.txt
 putnami cloud packages mirrors list                  # the registered targets
 putnami cloud packages mirrors rotate-credential npmjs-promotion --credential-expires-at <YYYY-MM-DD> < token.txt
@@ -448,15 +456,15 @@ State the token's expiry with `--credential-expires-at`; the provider warns
 14 days before it lapses. A rotation without it clears the stored expiry.
 
 The copy and the dist-tag move run after the `channel set` answers. After the
-promotion, check one package: its `latest` dist-tag on npmjs.org names the
-version, and the tarball npmjs.org serves has the SHA-256 of the one the
-Putnami registry serves.
+promotion, check one package: its `latest` and `stable` dist-tags on npmjs.org
+name the version, and the tarball npmjs.org serves has the SHA-256 of the one
+the Putnami registry serves.
 
 ```sh
 set -o pipefail
 v=0.6.0   # the version just promoted
 pkg=@putnami%2futils
-curl -fsSL "https://registry.npmjs.org/$pkg" | jq -er '."dist-tags".latest'   # prints $v
+curl -fsSL "https://registry.npmjs.org/$pkg" | jq -er '."dist-tags" | .latest, .stable'   # prints $v twice
 curl -fsSL "$(curl -fsSL "https://registry.npmjs.org/$pkg" | jq -er ".versions[\"$v\"].dist.tarball")" | sha256sum
 token=$(putnami cloud token npm)
 curl -fsSL -H "Authorization: Bearer $token" \
@@ -467,24 +475,36 @@ Each `sha256sum` line must print a digest: an error, or the digest of empty
 input (`e3b0c442…`), means a half of the check read nothing. npmjs.org can
 answer 404 for a new tarball for a few minutes after the version appears, so
 run a failed check again after 5 minutes. A version still missing on
-npmjs.org, one with another digest, or a `latest` dist-tag that names another
-version is escalated to the release owner; neither the copy nor the dist-tag
-is redone by hand with a local token.
+npmjs.org, one with another digest, or a `latest` or `stable` dist-tag that
+names another version is escalated to the release owner; neither the copy nor
+the dist-tag is redone by hand with a local token.
 
 ### Promotion is a channel move
 
 `latest` is declared `protected` in `putnami.ci.json`: no publish advances it.
-Promotion is one provider call by a person, with no publisher, no build and no
-checkout:
+Promotion moves two channels to the tag's immutable channel: `latest`, then
+`stable`. Each move is one provider call by a person, with no publisher, no
+build and no checkout. `putnami upgrade`, `putnami init` and the observe action
+read `stable` as `latest`, so the `stable` channel of each registry names the
+same version as `latest`.
+
+First, check that npmjs.org is a promotion target. If `mirrors list` prints no
+`trigger=promotion` line, stop: the promotion would move no dist-tag on
+npmjs.org. Run the one-time setup of
+[The npm packages reach npmjs.org](#the-npm-packages-reach-npmjsorg) first.
 
 ```sh
+putnami cloud packages mirrors list | grep -F 'trigger=promotion'   # prints the npmjs-promotion target
 putnami cloud channels set latest --from tooling-v0.5.0   # promote the tag's immutable channel
+putnami cloud channels set stable --from tooling-v0.5.0
 putnami cloud channels status latest --wait 5m       # desired versus observed per registry
+putnami cloud channels status stable --wait 5m
 ```
 
-The same command copies the npm packages to npmjs.org and moves their
-`latest` dist-tag there: run the check of
-[The npm packages reach npmjs.org](#the-npm-packages-reach-npmjsorg) after it.
+The same commands copy the npm packages to npmjs.org and move their `latest`
+and `stable` dist-tags there: run the check of
+[The npm packages reach npmjs.org](#the-npm-packages-reach-npmjsorg) after
+them.
 
 After the promotion, the release owner creates the GitHub Release on the
 `tooling` tag, marked latest. Its title is `Putnami <version>`, its body the
@@ -506,11 +526,11 @@ gh release create "tooling/v${v}" --verify-tag --latest --title "Putnami ${v}" \
   --notes-file notes.md putnami-* SHA256SUMS
 ```
 
-Rolling back is the same command pointed at the previous immutable channel or at
-an exact `rs_<64 hex>` id. It never rewrites an artifact or an existing release
-set. Only the command pointed at the previous immutable channel moves the npm
-`latest` dist-tag on npmjs.org back: one pointed at an `rs_` id moves no npm
-dist-tag.
+Rolling back is the same two commands pointed at the previous immutable channel
+or at an exact `rs_<64 hex>` id. It never rewrites an artifact or an existing
+release set. Only the commands pointed at the previous immutable channel move
+the npm `latest` and `stable` dist-tags on npmjs.org back: one pointed at an
+`rs_` id moves no npm dist-tag.
 
 The successful publish result is the deployment authority: automation forwards
 `data.releaseSet.ref.id` and `.digest`, never the channel name as a request to

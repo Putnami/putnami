@@ -58,7 +58,7 @@ version:
 
 ```bash
 putnami upgrade                    # stable/latest; no provider required
-putnami upgrade --channel stable   # follow the stable channel on every registry
+putnami upgrade --channel stable   # resolve latest on every registry: stable reads latest
 putnami upgrade --channel canary   # follow the canary channel on every registry
 putnami upgrade --release rs_<64-hex> --namespace putnami # exact immutable release set
 putnami upgrade --version 1.2.3    # exact version for CI or rollback
