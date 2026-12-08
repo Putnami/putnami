@@ -36,8 +36,8 @@
     "state": "draft"
   },
   "methodologyLink": {
-    "text": "Notre méthode ↓",
-    "source": "How we measured ↓",
+    "text": "Notre méthode ↗",
+    "source": "How we measured ↗",
     "state": "draft"
   },
   "installLabel": {
@@ -161,18 +161,23 @@
     "state": "draft"
   },
   "methodologyBody": {
-    "text": "Les deux services ont rendu les cinq pages dynamiquement, sans aucun cache, chacun limité à un CPU. Le temps CPU est compté par requête réussie, et chaque valeur est la médiane de trois passages alternés.",
-    "source": "Both services rendered the five pages dynamically, without any cache, each pinned to one CPU. CPU time is counted per successful request, and each figure is the median of three rotated rounds.",
+    "text": "Les deux services ont rendu les cinq pages dynamiquement, sans aucun cache, chacun limité à un CPU et dans son profil minimal : sans compression, journal des requêtes ni en-têtes de sécurité. Le temps CPU est compté par requête réussie, et chaque valeur est la médiane de cinq passages alternés.",
+    "source": "Both services rendered the five pages dynamically, without any cache, each pinned to one CPU and in its minimal profile: no compression, request log or security headers. CPU time is counted per successful request, and each figure is the median of five rotated rounds.",
     "state": "draft"
   },
   "methodologyCoverage": {
-    "text": "L’étude a mesuré {configurations} configurations ; cette page en compare une paire.",
-    "source": "The study measured {configurations} configurations; this page compares one pair of them.",
+    "text": "La campagne a mesuré {configurations} serveurs sur ces pages, React seul compris ; cette page en compare une paire.",
+    "source": "The campaign measured {configurations} servers on these pages, React alone included; this page compares one pair of them.",
     "state": "draft"
   },
   "methodologyVersions": {
     "text": "{subject} {subjectVersion} sur {subjectRuntime}, face à {baseline} {baselineVersion} {baselineRouter} en force-dynamic sur {baselineRuntime}.",
     "source": "{subject} {subjectVersion} on {subjectRuntime}, against {baseline} {baselineVersion} {baselineRouter} with force-dynamic on {baselineRuntime}.",
+    "state": "draft"
+  },
+  "methodologySource": {
+    "text": "Toutes les valeurs, les autres frameworks et la méthode sont dans Putnami/bench ↗",
+    "source": "Every figure, the other frameworks and the method are in Putnami/bench ↗",
     "state": "draft"
   },
   "systemKicker": {

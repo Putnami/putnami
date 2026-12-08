@@ -22,7 +22,7 @@ export default messages('home', {
     text: '{subject} on {subjectRuntime} · {baseline} {baselineRouter} on {baselineRuntime} · dynamic, uncached, one CPU each',
     context: 'Product names, versions and runtimes are passed untranslated',
   },
-  methodologyLink: 'How we measured ↓',
+  methodologyLink: 'How we measured ↗',
   installLabel: 'Install the Putnami CLI',
   installNote: 'macOS and Linux · no sudo · brings its own Bun',
   copyInstall: 'Copy the install command',
@@ -51,15 +51,16 @@ export default messages('home', {
 
   methodologyTitle: 'How we measured',
   methodologyBody:
-    'Both services rendered the five pages dynamically, without any cache, each pinned to one CPU. CPU time is counted per successful request, and each figure is the median of three rotated rounds.',
+    'Both services rendered the five pages dynamically, without any cache, each pinned to one CPU and in its minimal profile: no compression, request log or security headers. CPU time is counted per successful request, and each figure is the median of five rotated rounds.',
   methodologyCoverage: {
-    text: 'The study measured {configurations} configurations; this page compares one pair of them.',
+    text: 'The campaign measured {configurations} servers on these pages, React alone included; this page compares one pair of them.',
     context: 'configurations is a count, such as 9',
   },
   methodologyVersions: {
     text: '{subject} {subjectVersion} on {subjectRuntime}, against {baseline} {baselineVersion} {baselineRouter} with force-dynamic on {baselineRuntime}.',
     context: 'Product names, versions and runtimes are passed untranslated',
   },
+  methodologySource: 'Every figure, the other frameworks and the method are in Putnami/bench ↗',
 
   systemKicker: '02 / more than pages',
   systemTitle: 'Fast pages are where it starts.',

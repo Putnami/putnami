@@ -1,7 +1,9 @@
 /**
  * The dynamic React SSR measurement the home leads with: one source for the
  * page and its tests. Every ratio, the range and the median are computed from
- * the CPU times here, so a new run changes this file and nothing else.
+ * the CPU times here, so a new run changes this file and nothing else. The
+ * figures are part A of the public bench campaign `source` names: both sides
+ * on one runtime, each in its `minimal` profile, pinned to one CPU.
  */
 
 export type BenchmarkPage = 'pageMinimal' | 'pageTable100' | 'pageTable1000' | 'pageNested' | 'pageStream';
@@ -15,16 +17,18 @@ export interface BenchmarkRow {
 }
 
 export const SSR_BENCHMARK = {
-  subject: { name: 'Putnami Web', version: 'canary 0.6', runtime: 'Bun 1.4.5' },
-  baseline: { name: 'Next.js', version: '16.4.6', router: 'App Router', runtime: 'Node.js 24' },
-  /** The study measured this many configurations; the home compares one pair of them. */
+  subject: { name: 'Putnami Web', version: '0.6.2', runtime: 'Bun 1.4.5' },
+  baseline: { name: 'Next.js', version: '16.5.0', router: 'App Router', runtime: 'Bun 1.4.5' },
+  /** The campaign measured this many servers on these pages, React alone included; the home compares one pair of them. */
   configurations: 9,
+  /** The campaign's report, at the tag of its committed results. */
+  source: 'https://github.com/Putnami/bench/blob/2026-12-07-web/results/2026-12-07-web-bun/README.md',
   rows: [
-    { page: 'pageMinimal', putnami: 223, baseline: 2636 },
-    { page: 'pageTable100', putnami: 739, baseline: 6288 },
-    { page: 'pageTable1000', putnami: 3197, baseline: 36_183 },
-    { page: 'pageNested', putnami: 321, baseline: 3231 },
-    { page: 'pageStream', putnami: 477, baseline: 3182 },
+    { page: 'pageMinimal', putnami: 70, baseline: 1043 },
+    { page: 'pageTable100', putnami: 330, baseline: 2538 },
+    { page: 'pageTable1000', putnami: 2030, baseline: 15_632 },
+    { page: 'pageNested', putnami: 111, baseline: 1293 },
+    { page: 'pageStream', putnami: 182, baseline: 1325 },
   ] satisfies BenchmarkRow[],
 } as const;
 

@@ -144,7 +144,7 @@ export default page()
 
           <p style={{ margin: '10px 0 0', fontSize: 13, color: C.muted, maxWidth: 760, lineHeight: 1.6 }}>
             {t.heroConditions(versions)}{' '}
-            <a href='#methodology' style={{ color: C.blue, fontWeight: 600, whiteSpace: 'nowrap' }}>
+            <a href={SSR_BENCHMARK.source} style={{ color: C.blue, fontWeight: 600, whiteSpace: 'nowrap' }}>
               {t.methodologyLink()}
             </a>
           </p>
@@ -230,6 +230,11 @@ export default page()
                 baselineRouter: baseline.router,
                 baselineRuntime: baseline.runtime,
               })}
+            </Text>
+            <Text style={{ maxWidth: 840, fontSize: 15, marginTop: 8 }}>
+              <a href={SSR_BENCHMARK.source} style={{ color: C.blue, fontWeight: 600 }}>
+                {t.methodologySource()}
+              </a>
             </Text>
           </div>
         </Section>

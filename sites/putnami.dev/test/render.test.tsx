@@ -7,6 +7,7 @@ import DocTocIsland from '../src/app/docs/[...page]/doc-toc.island';
 import { LabsIndex } from '../src/app/docs/[...page]/labs-index';
 import { CliView } from '../src/app/cli/cli-view';
 import GoPage from '../src/app/go/page';
+import { SSR_BENCHMARK } from '../src/app/home.benchmark';
 import home from '../src/app/home.messages';
 import HomePage from '../src/app/page';
 import TypeScriptPage from '../src/app/typescript/page';
@@ -175,7 +176,7 @@ describe('designed pages', () => {
     const html = ssr(<HomePage.component />);
     expect(html).toContain(home.definitions.heroTitle);
     expect(html).toContain(INSTALL);
-    expect(html).toContain('href="#methodology"');
+    expect(html).toContain(`href="${SSR_BENCHMARK.source}"`);
     expect(html).toContain(`href="${FIRST_APP_PATH}"`);
     expect(html).toContain('data-bars');
     expect(html).toContain('<table');

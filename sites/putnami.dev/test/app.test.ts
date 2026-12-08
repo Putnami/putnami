@@ -913,7 +913,7 @@ describe('putnami.dev', () => {
             baselineRuntime: baseline.runtime,
           }),
         );
-        expect(html).toContain('href="#methodology"');
+        expect(html).toContain(`href="${SSR_BENCHMARK.source}"`);
         expect(html).toContain('id="methodology"');
       },
     );
@@ -942,6 +942,7 @@ describe('putnami.dev', () => {
         expect(plainText(html)).toContain(
           fill(copy('methodologyCoverage'), { configurations: String(SSR_BENCHMARK.configurations) }),
         );
+        expect(plainText(html)).toContain(copy('methodologySource'));
         const twoDecimals = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         expect(plainText(html)).toContain(
           fill(copy('pointApiBody'), {
