@@ -69,7 +69,7 @@ type SchedulerConfig struct {
 	FirstGenerationFails bool
 	// FirstGenerationTrackedOnly reports a first generation only when its
 	// output's root holds a file the Git index tracks, and narrows
-	// FirstGenerationFails to that case (ADR 0143, ADR 0144). A run that is not
+	// FirstGenerationFails to that case. A run that is not
 	// hosted sets it: a project Git does not track is one nobody committed yet,
 	// as after `putnami init`, not one whose output is missing. A workspace
 	// outside a Git work tree, or a host without git, counts as untracked; an
@@ -85,7 +85,7 @@ type SchedulerConfig struct {
 	// FinalizeAnswered runs in place of FinalizeResults when a machine
 	// worker answers the plan from the record the held run's plan left: it
 	// replays what the held run's finalizers did. Nil, or a plan that runs,
-	// runs FinalizeResults (CLI ADR 0116 §6a).
+	// runs FinalizeResults.
 	FinalizeAnswered func(results map[string]*JobResult)
 	// SessionID is the id of the session this run records, or "" for a run that
 	// records none (every lifecycle run). The scheduler exports it into each
@@ -103,7 +103,7 @@ type SchedulerConfig struct {
 	// RecordSessionsWhole is set on a run whose sessions travel to another
 	// machine, a bound portable execution or a run one spawned: it exports
 	// RecordSessionsWholeEnv into each task subprocess, so a CLI a task spawns
-	// records every record of its own session too (CLI ADR 0137). It is
+	// records every record of its own session too. It is
 	// execution-only, like SessionID.
 	RecordSessionsWhole bool
 	// ServeSteps names, by job key, the plan's serve-workload steps: the
@@ -197,7 +197,7 @@ type Scheduler struct {
 	keylessMemo map[string]string
 	renderer    Renderer
 	cache       *store.CacheManager
-	// tree is the run's one read of the tree facts (protocols/job ADR 0002):
+	// tree is the run's one read of the tree facts:
 	// every key and every job context of the run answer from it, and the
 	// emptied outputs (refuseTrackedEmptiedOutputs) start from its read. It
 	// is the cache manager's, so the key computation reads the same object.
@@ -320,7 +320,7 @@ type Scheduler struct {
 
 	// servedEntries is the witness of the entry each task served from the
 	// local cache was read from, by job key: what a machine worker holds the
-	// run's answer under (held_answer.go, CLI ADR 0116 §6a). It is nil, and
+	// run's answer under (held_answer.go). It is nil, and
 	// nothing is recorded, outside a worker.
 	servedEntries   map[string]store.EntryWitness
 	servedEntriesMu sync.Mutex
@@ -415,7 +415,7 @@ type coordinatorWaitResult struct {
 
 // newScheduler creates a DAG scheduler for the given execution plan.
 //
-// It is UNEXPORTED on purpose. ADR 0001 §3 says no adapter
+// It is UNEXPORTED on purpose: no adapter
 // constructs or configures a scheduler.Scheduler: construction, remote-cache wiring
 // and session-event wiring are one indivisible step that only RunPlan performs,
 // so a caller cannot assemble a run that is missing one of them. Every direct
@@ -540,7 +540,7 @@ type RunRequest struct {
 // runners; repository manifests can schedule no function value.
 type InternalJobRunner func(context.Context, map[string]*JobResult) *JobResult
 
-// RunPlan is the ONE entry point into job execution (ADR 0001 §3).
+// RunPlan is the ONE entry point into job execution.
 //
 // It constructs, configures and runs the scheduler in a single call so no caller
 // can hold a partially configured *Scheduler. internal/engine is its only
@@ -551,7 +551,7 @@ func RunPlan(ctx context.Context, req RunRequest) *SchedulerResult {
 	// not leak an inherited transport to remote cache negotiation or jobs.
 	ctx = CaptureProcessCapabilities(ctx)
 	// A machine worker answers a plan it holds from memory, and holds what a
-	// plan that executed nothing leaves (CLI ADR 0116 §6a, held_answer.go),
+	// plan that executed nothing leaves (held_answer.go),
 	// with the witness of each entry its hits read; any other run, and every
 	// plan it cannot answer, runs as it always did.
 	memory := servedHeldRuns()
@@ -729,7 +729,7 @@ func (s *Scheduler) prepareScheduling(decision ParallelDecision) {
 	// schedulable plan (planner.SchedulableJobs) and this runtime owns the finalizers.
 	s.invocations = newInvocationRuntime(s.ws, s.planned)
 	// A lazy relation's producer waits for the first consumer that misses the
-	// cache (invocation_lazy.go, CLI ADR 0129). Deciding which relations are
+	// cache (invocation_lazy.go). Deciding which relations are
 	// lazy reads the producer's delivered params and the plan, and computes no
 	// key.
 	//
@@ -815,7 +815,7 @@ func (s *Scheduler) Run(ctx context.Context) *SchedulerResult {
 	s.tree.Prime(s.planned)
 	defer s.tree.Close()
 	// A native registry credential a job declares is materialized once for
-	// the run, per host and validity window (CLI ADR 0101).
+	// the run, per host and validity window.
 	ctx = withNativeCredentials(ctx, newNativeCredentials(s.ws.Root))
 
 	// Build dependency state

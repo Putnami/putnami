@@ -401,7 +401,7 @@ func ParseCacheInvalidationField(value string) error {
 // CacheResponseProperties lists the top-level properties an operation's JSON
 // success bodies declare, each mapped to whether every body that declares it
 // declares a string that is not octets, an integer or a boolean — the values
-// both runtimes compare exactly (ADR 0007). It follows one local component reference for a body
+// both runtimes compare exactly. It follows one local component reference for a body
 // and for each property. A body that is not an object with declared
 // properties contributes nothing.
 func CacheResponseProperties(bodies []*Schema, components map[string]Schema) map[string]bool {

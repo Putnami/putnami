@@ -50,8 +50,5 @@
         "A request that names candidate paths gets only the projects among them."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md"
   ]
 }

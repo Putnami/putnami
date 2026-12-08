@@ -23,7 +23,7 @@ func keyAsHost(t *testing.T, osClass string) {
 	hostOSClass = func(string) string { return osClass }
 }
 
-// D-W5 puts the OS class in the cache key only. A release-set member's
+// The OS class is in the execution cache key only. A release-set member's
 // selection fingerprint is compared with the one a publication recorded on
 // another host, so a Windows host computes the fingerprint a Linux or macOS
 // host recorded for the same tree, upstream keys included, while its execution

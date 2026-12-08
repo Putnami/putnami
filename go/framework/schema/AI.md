@@ -85,8 +85,7 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [struct
-validation specification](specs/struct-validation.json) and the
-[declaration-faults ADR](doc/adr/0001-declaration-faults-are-not-validation-results.md).
+validation specification](specs/struct-validation.json).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

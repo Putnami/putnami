@@ -14,8 +14,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/fileindex"
 )
 
-// keyInputWitnesses names, for each field of CacheKey, how a run has it
-// (tooling/cli ADR 0113 §5): "computed" by the run that uses it, with the
+// keyInputWitnesses names, for each field of CacheKey, how a run has it: "computed" by the run that uses it, with the
 // reader that computes it, or "recorded" in the input record under a witness.
 // A field this table does not name fails TestEveryKeyInputHasAWitness: a new
 // key input lands with its row, so nobody records a value whose input no
@@ -23,24 +22,24 @@ import (
 var keyInputWitnesses = map[string]string{
 	"Extension":                     "computed: the extension's manifest",
 	"ExtensionVersion":              "computed: the extension's manifest",
-	"ExtensionImplementationDigest": "computed: the installed tree's digest kept per store entry, or the runtime sync's digest (ADR 0102)",
-	"ToolchainVersion":              "computed: the CLI's Go version and each toolchain's lock identity and recorded probes (ADR 0102)",
-	"RuntimeIdentity":               "computed: the host platform, the release baseline (ADR 0110) and the tree facts, read once per run",
+	"ExtensionImplementationDigest": "computed: the installed tree's digest kept per store entry, or the runtime sync's digest",
+	"ToolchainVersion":              "computed: the CLI's Go version and each toolchain's lock identity and recorded probes",
+	"RuntimeIdentity":               "computed: the host platform, the release baseline and the tree facts, read once per run",
 	"OSClass":                       "computed: the host",
 	"SourceState":                   "computed: whether the workspace is managed by Git, read once per run",
 	"EmptiedOutputs":                "computed: the task's declared outputs",
 	"Task":                          "computed: the plan",
 	"TaskContractDigest":            "computed: the extension's manifest",
 	"Project":                       "computed: the plan",
-	"ProjectMetadataDigest":         "computed: the workspace snapshot, which the file index validates (ADR 0009)",
+	"ProjectMetadataDigest":         "computed: the workspace snapshot, which the file index validates",
 	"EmbeddedVersion":               "computed: the tree's version, before any key (D-010)",
 	"SelectedProjects":              "computed: the run's selection",
 	"Params":                        "computed: the manifests, the configuration and the command line",
-	"FilePatterns":                  "recorded: the project files' digest, under the witness of ADR 0113 §1",
+	"FilePatterns":                  "recorded: the project files' digest, under its witness",
 	"ConfigScope":                   "recorded: part of the digest's memo key, which keys the record",
 	"InputExpander":                 "recorded: its identity is part of the digest's memo key; selector digests are collected until their witness lands",
 	"ProjectRoot":                   "recorded: part of the digest's memo key",
-	"WorkspaceFilePatterns":         "recorded: the workspace files' digest, under the witness of ADR 0113 §1",
+	"WorkspaceFilePatterns":         "recorded: the workspace files' digest, under its witness",
 	"WorkspaceRoot":                 "recorded: part of the digest's memo key",
 	"EnvVars":                       "computed: the run's environment",
 	"ExtraFiles":                    "computed: collected every run, with no witness",
@@ -57,7 +56,7 @@ func TestEveryKeyInputHasAWitness(t *testing.T) {
 		}
 		named[field.Name] = true
 		if _, ok := keyInputWitnesses[field.Name]; !ok {
-			t.Errorf("CacheKey.%s has no row in keyInputWitnesses: say how a run has it, computed or recorded under a witness (ADR 0113 §5)", field.Name)
+			t.Errorf("CacheKey.%s has no row in keyInputWitnesses: say how a run has it, computed or recorded under a witness", field.Name)
 		}
 	}
 	var stale []string

@@ -8,7 +8,7 @@ import (
 )
 
 // TestCollectReadsSaysWhetherAVerdictReadsTheClock pins what a machine worker
-// holds a gate under (CLI ADR 0116 §6a): a group whose criteria are
+// holds a gate under: a group whose criteria are
 // acceptance checks or invocation thresholds is decided the same at any
 // instant, while a threshold over a rolling window goes stale with time, so
 // its verdict reads the clock; a group under off evaluates nothing.

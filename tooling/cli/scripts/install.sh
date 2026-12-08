@@ -8,7 +8,7 @@
 # that provides the command for the current user and runs `putnami <command>` in
 # the caller's directory, which it never changes or writes to.
 #
-# Install trust model — see doc/22-installing-the-cli.md and ADR 0012:
+# Install trust model — see doc/22-installing-the-cli.md:
 #   - the download is compared against the SHA-256 the registry advertises for
 #     it, and the word "verified" is printed only after that comparison passes;
 #   - a download nobody vouched for is refused, not installed

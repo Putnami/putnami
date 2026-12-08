@@ -106,7 +106,7 @@ func withRegistryCredential(name string, job cli.JobFunc) cli.JobFunc {
 // Each task that runs one of moduleFetchingJobs declares the origin in its
 // manifest (nativeRegistryCredential), so in a run the engine has written the
 // entry once for the run before it started the job, and the refresh starts no
-// CLI while that answer holds (CLI ADR 0101).
+// CLI while that answer holds.
 //
 // A caller that pinned NETRC is refreshed too: the cloud writes the entry into
 // the file NETRC names, the one `go` reads, so skipping the refresh would leave

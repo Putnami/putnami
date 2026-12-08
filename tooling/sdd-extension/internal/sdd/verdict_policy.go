@@ -17,7 +17,7 @@ import (
 // The verdict policy gate of `validate-workspace`.
 //
 // A putnami.verdict-policy.json file states what each gap and each declaration
-// change of a verdict costs (ADR 0008 of protocols/ci). This step checks every
+// change of a verdict costs (ADR a-verdict-policy-states-what-a-gap-costs of protocols/ci). This step checks every
 // such file of the workspace in two ways:
 //
 //   - The ci protocol's strict parser checks the content: an unknown kind,

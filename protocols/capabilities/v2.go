@@ -294,7 +294,7 @@ type RequiredCapabilityV2 struct {
 // a `putnami.architecture.json`; this row states that a running component was
 // configured with it, so a checker can tell a declared import that nothing
 // implements from an implemented one nobody declared. It never creates a
-// permission (protocols/architecture, ADR 0001).
+// permission.
 //
 // The vocabulary members below — Mode, Status, transport kinds and
 // availabilities, and every enforced parameter — are carried VERBATIM from the
@@ -374,7 +374,7 @@ type ManifestDocument struct {
 // manifest's project is dropped rather than emitted. It already drops resolved
 // dependency versions and legacy source bindings; it also scopes Packages to
 // the project's direct capability surface (see ScopePackagesToContributionsV2
-// and doc/adr/0001-committed-manifest-scope.md). A producer therefore cannot
+// and doc/adr/committed-manifest-scope.md). A producer therefore cannot
 // emit — and a committed manifest cannot carry — a reachable-module closure
 // that turns an unrelated dependency edit into a re-stamp of this file.
 func CanonicalManifestV2(in *ManifestV2) *ManifestV2 {

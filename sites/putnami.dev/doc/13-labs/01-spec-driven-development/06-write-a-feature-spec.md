@@ -86,7 +86,7 @@ Specs are direct JSON children of `specs/` at your workspace root or at an exact
     }
   ],
   "decisions": [
-    "billing/doc/adr/0001-invoice-export-format.md"
+    "billing/doc/adr/invoice-export-format.md"
   ]
 }
 ```
@@ -106,16 +106,15 @@ That is the whole contract. Six fields:
 
 There is no `status`, no `owner`, no `approvedAt`, no maturity, and no place to paste a route table. Those are either derived facts Putnami already knows, or process state your issue tracker already holds.
 
-## Record the durable decisions
+## Record the one-way doors
 
-When a spec depends on a choice that outlives the pull request, write an architecture decision record next to the code that lives with it, at `<project>/doc/adr/NNNN-kebab-title.md`. One decision per file, never rewritten in place — a reversal gets a new record that supersedes the old one.
+A rule a test can hold belongs in a requirement, not in a record. When a spec depends on a choice that is costly to undo, such as a public wire or data format, a trust model or a licensing commitment, write an architecture decision record next to the code that lives with it, at `<project>/doc/adr/<kebab-title>.md`, named by what it decides and with no number. One decision per file, rewritten in place when it changes: git keeps the history.
 
-Keep it to four sections:
+Keep it to three short sections:
 
-- **Context** — what forced the decision;
-- **Decision** — what you do, in the present tense;
-- **Rejected alternatives** — the options considered and why each lost;
-- **Consequences** — what this costs and what a future author must now do differently.
+- **Decision** — what is settled, in the present tense;
+- **Why** — what makes the choice a one-way door;
+- **What would reopen it** — the condition under which the choice is reconsidered.
 
 Then link it from the spec by workspace-relative path. The spec never embeds the decision, and there is no JSON decision format to learn: the markdown record *is* the durable decision.
 

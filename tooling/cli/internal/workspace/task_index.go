@@ -16,7 +16,7 @@ import (
 // The task index: which TASKS of a project read a path, and which tasks of a
 // dependent one task reaches.
 //
-// It is the model's TaskImpactIndex (ADR 0044) built here, where the extension
+// It is the model's TaskImpactIndex built here, where the extension
 // manifests are loaded, so `tooling/cli-model` keeps its rule of reading no
 // manifest. Everything it answers comes from the declarations the build cache
 // already keys on: a task's `inputs` ports through the protocol's own
@@ -32,7 +32,7 @@ import (
 // several reads `**/*`, so a merged entry would credit a Go project's text file
 // to tasks the project never runs, and their `^` and closure edges would carry
 // it to every dependent. MayPlanJob is the planner's own condition, so the
-// index stays wider than the plan, and the asymmetry ADR 0043 states holds: a
+// index stays wider than the plan, and this asymmetry holds: a
 // task wrongly left out is a gate that never ran, one wrongly left in is a
 // cache hit.
 //
@@ -63,7 +63,7 @@ type InputSelectorQuery struct {
 
 // InputSelectorMatcher answers which paths an input selector reads, through
 // the extension that lists it. A matcher may answer every path of a query from
-// its first resolution (tooling/cli ADR 0125), so it, and the task index that
+// its first resolution, so it, and the task index that
 // holds it, lives as long as one selection: a later write in the work tree is
 // not seen by it.
 type InputSelectorMatcher interface {
@@ -108,8 +108,7 @@ type taskIndex struct {
 	// (TasksReachedIn).
 	travelsOn map[string]bool
 	// projectReachedVia is reachedVia for the `^command` dependencies a
-	// project names under commands.<command>.dependsOn of its putnami.json
-	// (CLI ADR 0097): by upstream task scope, the dependent task scopes and
+	// project names under commands.<command>.dependsOn of its putnami.json: by upstream task scope, the dependent task scopes and
 	// the projects whose entry links them, read in those projects alone. The
 	// prerequisite's scopes travel on (travelsOn), as a manifest's do, since
 	// the entry reads the whole dependency closure.
@@ -360,8 +359,7 @@ type projectCommandLink struct {
 }
 
 // addProjectCommandDeps folds into commandDeps the same-project prerequisites
-// projects name under commands.<command>.dependsOn of their putnami.json (CLI
-// ADR 0097), which link a command's tasks after the prerequisite's in every
+// projects name under commands.<command>.dependsOn of their putnami.json, which link a command's tasks after the prerequisite's in every
 // project, as an intra-project link does, and returns the `^command` ones,
 // which linkProjectCommandDeps links for the projects that name them alone.
 func addProjectCommandDeps(ws *Workspace, commandDeps map[string]map[string][]*extension.JobDefinition) []projectCommandLink {
@@ -649,8 +647,7 @@ func (idx *taskIndex) buildClosure(successors map[string]map[string]bool) {
 // scopes its own manifest declares, each QUALIFIED by that extension project's
 // id: `/go/extension#build~describe`.
 //
-// The qualifier is what keeps the extension-consumer edge as narrow as ADR 0042
-// made it. Two extensions routinely declare the same command and step — Go and
+// The qualifier is what keeps the extension-consumer edge narrow. Two extensions routinely declare the same command and step — Go and
 // TypeScript both declare `build~generate` — so an unqualified entry would let a
 // Go tool change keep a consumer's TypeScript jobs of the same name, on every
 // project that runs under both.

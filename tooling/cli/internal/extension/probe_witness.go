@@ -7,7 +7,7 @@ import (
 )
 
 // A machine worker holds what extension discovery loaded under the stats of
-// what discovery read (CLI ADR 0116 §6a). WitnessProbes takes each of them
+// what discovery read. WitnessProbes takes each of them
 // before discovery reads the path: a write after the read moves the path
 // away from a stat taken before it, so no write since the read hides under
 // the witness. Every directory discovery probes for an extension is

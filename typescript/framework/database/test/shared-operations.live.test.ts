@@ -6,7 +6,7 @@ import type { SqlClient } from '../src/sql-client';
 import { ensurePostgresContainer, isDockerAvailable, POSTGRES_SETUP_TIMEOUT_MS } from './utils/postgres-helper';
 
 /**
- * The live proof of shared operations (doc/adr/0007): statements of several
+ * The live proof of shared operations: statements of several
  * operations follow one another on one connection, and none of them runs under
  * another path than its datasource's — across a lifetime retirement, a failing
  * neighbour, a cancelled neighbour and a connection the server terminates. A

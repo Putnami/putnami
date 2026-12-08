@@ -18,7 +18,7 @@ import (
 	protocolcli "go.putnami.dev/protocol/cli"
 )
 
-// Session reporting packages (ADR 0135). Once an acknowledgement offers
+// Session reporting packages. Once an acknowledgement offers
 // packages, the engine sends its sealed packages in put lines, each a batch,
 // several at once, and closes the session with one final manifest line. The
 // session reporter posts each put's packages as one bundle under its
@@ -31,12 +31,12 @@ const (
 	sessionManifestRoute = "/manifest"
 	// sessionPackagesHeader names, on every answer of a receiver that stores
 	// packages, the version of the package routes it serves, beside the
-	// contract header of ADR 0131, which keeps its value.
+	// session contract header, which keeps its value.
 	sessionPackagesHeader  = "X-Putnami-Session-Packages"
 	sessionPackagesVersion = "1"
 	// sessionPackagesRebuiltHeader names, beside sessionPackagesHeader, on
 	// every answer of a receiver that also stores the task packages whose
-	// header names rebuilt records (CLI ADR 0137), the version of that
+	// header names rebuilt records, the version of that
 	// support. sessionPackagesHeader keeps its value, so a reporter that
 	// predates it still gets packages.
 	sessionPackagesRebuiltHeader  = "X-Putnami-Session-Packages-Rebuilt"
@@ -67,14 +67,14 @@ func packagesRequested(env map[string]string) bool {
 
 // advertisesPackages reports whether header names version 1 of the package
 // routes: its receiver stores packages. It reads nothing of the contract
-// header, which advertises the cap of ADR 0131 alone.
+// header, which advertises the large-frame cap alone.
 func advertisesPackages(header http.Header) bool {
 	return strings.TrimSpace(header.Get(sessionPackagesHeader)) == sessionPackagesVersion
 }
 
 // advertisesRebuiltPackages reports whether header advertises packages and
 // names version 1 of rebuilt records: its receiver stores the task packages
-// whose header names rebuilt records too (CLI ADR 0137).
+// whose header names rebuilt records too.
 func advertisesRebuiltPackages(header http.Header) bool {
 	return advertisesPackages(header) && strings.TrimSpace(header.Get(sessionPackagesRebuiltHeader)) == sessionPackagesRebuiltVersion
 }
@@ -90,7 +90,7 @@ func rebuiltPackagesRequested(env map[string]string) bool {
 // putDeadline is the deadline of a put whose decoded bundle is n bytes:
 // sessionReporterRequestTimeout, plus putDeadlinePerMiB for each MiB or part
 // of one. It stays under the engine's deadline for the same put, 5 s plus
-// 2 s per MiB (ADR 0135), so a slow put answers retryable before the engine
+// 2 s per MiB, so a slow put answers retryable before the engine
 // gives up on it.
 func putDeadline(n int) time.Duration {
 	mib := (n + 1<<20 - 1) >> 20

@@ -1,5 +1,5 @@
 // Package sessionrefs resolves the cache references of a recorded session
-// stream (CLI ADR 0137): a reused task's task:end names the result of the
+// stream: a reused task's task:end names the result of the
 // task-owned entry of the local store that holds the records its replay would
 // have written, and a reader rebuilds them from that result. The session
 // reporter's view and packages and the sessions commands read a recorded

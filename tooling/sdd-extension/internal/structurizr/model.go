@@ -8,7 +8,7 @@
 // reader does not understand could declare an element or a relationship, and
 // silently dropping one would change the architecture the caller imports.
 //
-// The package uses the standard library only (ADR 0005 of @putnami/sdd).
+// The package uses the standard library only.
 package structurizr
 
 import (

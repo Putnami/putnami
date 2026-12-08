@@ -57,7 +57,7 @@ type devDependencyNeed struct {
 	jobs map[string]bool
 	// rootTSConfig reports a member that reads the workspace root's
 	// tsconfig.json: one of its own configurations extends it, as the one an
-	// import writes does (D-066), or it holds none and runs a type-check job.
+	// import writes does, or it holds none and runs a type-check job.
 	rootTSConfig bool
 }
 

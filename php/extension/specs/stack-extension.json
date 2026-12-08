@@ -161,9 +161,6 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md",
-    "tooling/stacks/doc/adr/0002-a-stated-version-range-is-checked.md",
-    "tooling/stacks/doc/adr/0003-a-stack-extension-may-provide-its-toolchain.md",
-    "php/extension/doc/adr/0001-an-application-image-copies-onto-the-official-php-image.md"
+    "tooling/stacks/doc/adr/one-extension-per-stack-on-a-shared-core.md"
   ]
 }

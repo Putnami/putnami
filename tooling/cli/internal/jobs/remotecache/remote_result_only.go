@@ -15,7 +15,7 @@ import (
 )
 
 // dependedOnJobs returns the key of every job whose files some planned job
-// reads (ADR 0082). A functional dependency always reads them. A job that is
+// reads. A functional dependency always reads them. A job that is
 // only serialized after another reads its files when its key reads a file the
 // other writes (movement.Writers), when the other declares an output its
 // dependents read, or when both belong to one shared execution, whose follower
@@ -72,8 +72,7 @@ func declaresReadByDependents(job *jobmodel.ScheduledJob) bool {
 
 // TaskFilesNeeded reports whether this run reads the files of job's cache
 // entry. It is true unless the provider echoed the result-only capability and
-// the plan proves that no reader exists (ADR 0058, rule 2 as ADR 0082 amends
-// it). It reads job keys and the plan, never cache keys.
+// the plan proves that no reader exists. It reads job keys and the plan, never cache keys.
 func (r *RemoteCache) TaskFilesNeeded(job *jobmodel.ScheduledJob) bool {
 	if r == nil || job == nil || r.dependedOn == nil {
 		return true
@@ -108,7 +107,7 @@ func requestedByRun(job *jobmodel.ScheduledJob) bool {
 // consults on disk after the scheduler finishes: the feature verification
 // report and the executable criteria projection, which the spec gate reads
 // from the command output directory, and the evidence fragment file, which the
-// evidence verdict reads there (CLI ADR 0134). A command-output file whose path
+// evidence verdict reads there. A command-output file whose path
 // the task reports at run time may be either, so it counts too. Every other
 // post-run reader uses the replayed result, which a status-only hit carries.
 func declaresPostRunReport(job *jobmodel.ScheduledJob) bool {

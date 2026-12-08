@@ -193,7 +193,7 @@ See `doc/` folder:
 
 `@putnami/ui` is classified `stable` and owns the modeled
 [`typescript/ui-system`](putnami.features.json) feature. The canonical contract
-is the [UI-system specification](specs/ui-system.json), with accepted decisions
-for [SSR color mode](doc/adr/0001-color-mode-is-a-css-state-not-a-render-branch.md)
-and [rich-content boundaries](doc/adr/0002-rich-content-crosses-one-allowlist-boundary.md).
+is the [UI-system specification](specs/ui-system.json), with the accepted
+decision for
+[rich-content boundaries](doc/adr/rich-content-crosses-one-allowlist-boundary.md).
 No default-framework or cross-language parity status is implied.

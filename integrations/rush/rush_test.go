@@ -160,8 +160,7 @@ func TestTheRushProjectsBecomeProjectsWithTheirEdges(t *testing.T) {
 		if !reflect.DeepEqual(deps, want.deps) {
 			t.Errorf("%s dependencies = %v, want %v", dir, p.Dependencies, want.deps)
 		}
-		// Each edge is one Rush's own project graph states (ADR 0007 of
-		// protocols/workspace).
+		// Each edge is one Rush's own project graph states.
 		for _, dep := range p.Dependencies {
 			if p.DependencySources[dep] != wsproto.DependencySourceBuildGraph {
 				t.Errorf("%s edge %s source = %q", dir, dep, p.DependencySources[dep])

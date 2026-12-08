@@ -56,8 +56,5 @@
         "An api-bridge service lists its methods, each joined by one exact POST route at basePath plus its name, as the Go API bridge does."
       ]
     }
-  ],
-  "decisions": [
-    "protocols/grpc-services/doc/adr/0001-grpc-services-is-its-own-protocol.md"
   ]
 }

@@ -17,7 +17,7 @@ import (
 // agree about them:
 //
 //   - `putnami.architecture.json` — the reviewed declaration, the only thing
-//     that authorizes a cross-domain dependency (ADR 0001);
+//     that authorizes a cross-domain dependency;
 //   - `schema/capabilities.json` — the describe pass's record that the code
 //     enforces it.
 //

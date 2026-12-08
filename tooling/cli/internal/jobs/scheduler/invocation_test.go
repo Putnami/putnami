@@ -838,7 +838,7 @@ func TestInvocation_ProducerFailingBeforeItStartsBlocksItsFrontier(t *testing.T)
 
 // TestInvocation_AllHitFrontierPrunesSetupAndFinalizer pins that when every
 // consumer is already cached, nothing is provisioned and nothing is torn down:
-// the lazy setup is never requested (CLI ADR 0129).
+// the lazy setup is never requested.
 func TestInvocation_AllHitFrontierPrunesSetupAndFinalizer(t *testing.T) {
 	t.Parallel()
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)
@@ -1111,7 +1111,7 @@ func TestInvocation_PrunedRelationStillServesTheConsumersCachedResult(t *testing
 // TestInvocation_ConsumerWhoseEntryCannotBeServedRunsAfterItsSetup holds the
 // other side of that contract: a consumer whose entry is found but cannot be
 // served misses, so its lazy setup starts and the consumer executes against
-// the resource, never without it (CLI ADR 0129).
+// the resource, never without it.
 func TestInvocation_ConsumerWhoseEntryCannotBeServedRunsAfterItsSetup(t *testing.T) {
 	t.Parallel()
 	fixture := newInvocationFixture(t, provisionBody, consumeBody)

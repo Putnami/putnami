@@ -1243,8 +1243,7 @@ func resolveExternalDeps(jobs []*jobmodel.ScheduledJob, ws *workspace.Workspace)
 // cachekey.ComputeJobCacheHashWith folds every DependsOn key into the
 // dependent's key, and the dependent already states what it reads.
 //
-// The contract edge between a generated client and its provider orders no job
-// (CLI ADR 0087): the client reads the provider's committed contract, which no
+// The contract edge between a generated client and its provider orders no job: the client reads the provider's committed contract, which no
 // job rewrites, and its identity already folds that contract's digest.
 //
 // An unplanned writer contributes no edge, and nothing is emitted into the
@@ -1439,7 +1438,7 @@ func dependencyClosureOf(ws *workspace.Workspace, projectID string) []string {
 // dependency. The root step is still ordered after every leaf of the command it
 // does not depend on, by an order-only edge (SerializeAfter), so it runs where
 // a dependency on the whole command runs it. That edge keeps a leaf's files
-// only when the dependent's key reads a file the leaf writes (CLI ADR 0082).
+// only when the dependent's key reads a file the leaf writes.
 func resolveCommandDeps(jobs []*jobmodel.ScheduledJob, leaves map[string][]string, ws *workspace.Workspace) {
 	var stepJobs func(projectID, command, step string) []string
 	for _, job := range jobs {

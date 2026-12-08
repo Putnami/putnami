@@ -64,9 +64,6 @@ again. Rollback is available only when the migration declares a reverse
 operation; applied SQL rollback remains possible because the runner persists
 the reverse SQL with the migration record.
 
-Accepted decision records next to the registry and CLI package sources document
-these boundaries.
-
 ## Related guides
 
 - [Persistence](/docs/frameworks/go/persistence) — SQL definitions and pools

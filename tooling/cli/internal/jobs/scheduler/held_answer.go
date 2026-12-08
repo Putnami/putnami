@@ -11,8 +11,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/store"
 )
 
-// An unchanged run that a machine worker serves is answered from memory (CLI
-// ADR 0116 §6a). The worker decides whether a request is answerable, from its
+// An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable, from its
 // journal and the witnesses the journal does not see (internal/machineproc);
 // this file is the scheduler's half. A plan whose every task was served from
 // the local cache or skipped leaves the worker a record of its result, and a
@@ -53,7 +52,7 @@ var heldRuns struct {
 // ServeHeldRuns installs the memory of the machine worker this process is.
 // Only a worker calls it, before it serves its first run: a run in its own
 // process, in CI or with the machine process off is never answered from
-// memory (CLI ADR 0116 §6a).
+// memory.
 func ServeHeldRuns(memory HeldRuns) {
 	heldRuns.Lock()
 	heldRuns.memory = memory
@@ -110,7 +109,7 @@ type heldPlan struct {
 	// toolchains are the toolchain fields of the jobs' keys, in plan order:
 	// the settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees, so a refreshed
-	// answer that moved one refuses the record (extension protocol ADR 0024).
+	// answer that moved one refuses the record.
 	toolchains []string
 	result     SchedulerResult
 	// entries are the witnesses of the entries the tasks served from the
@@ -159,7 +158,7 @@ func holdRecord(req RunRequest, result *SchedulerResult) any {
 			return nil
 		}
 		// A local hit is answered only while the store holds the entry it
-		// read (CLI ADR 0116 §6a): with no witness of it, nothing answers it.
+		// read: with no witness of it, nothing answers it.
 		if r.Reuse == ReuseLocalCache {
 			witness, ok := result.served[key]
 			if !ok || !witness.Sound() {
@@ -228,8 +227,7 @@ func (h *heldPlan) movedToolchain(planned []*ScheduledJob) string {
 // between the run's opening and its Finish. The session is therefore recorded
 // by the same machinery as a run that looked every task up. The result is the
 // held one, with the current times: this run's wall, its orchestration
-// report and its preparation (CLI ADR 0116 §6a, "the held result with the
-// current times").
+// report and its preparation.
 func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerResult, any, string) {
 	held, ok := offered.(*heldPlan)
 	if !ok || held == nil || ctx.Err() != nil || !holdable(req) || !held.matches(req.Plan) {
@@ -245,7 +243,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	}
 	// The served entries' last use is stamped once the answer returned: the
 	// witnesses just checked keep the answer sound, and a late stamp can only
-	// cost a later miss (CLI ADR 0116 §6a).
+	// cost a later miss.
 	defer stampLastUse(stamp)
 	s := &Scheduler{
 		planned:              req.Plan,
@@ -281,7 +279,7 @@ func answerHeld(ctx context.Context, req RunRequest, offered any) (*SchedulerRes
 	}
 	answered := maps.Clone(results)
 	// What the held run's finalizers did is replayed when the engine holds
-	// it; otherwise they run on the answered results (CLI ADR 0116 §6a).
+	// it; otherwise they run on the answered results.
 	finalize := s.cfg.FinalizeResults
 	if s.cfg.FinalizeAnswered != nil {
 		finalize = s.cfg.FinalizeAnswered

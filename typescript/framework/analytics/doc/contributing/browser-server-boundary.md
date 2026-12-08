@@ -55,4 +55,3 @@ The attribute exists because a pre-rendered page has no CSP nonce: an inline
 script would need `'unsafe-inline'`. The literal is duplicated in
 `src/client/entry.ts` — nothing in the browser bundle may import from
 `src/server/**` — and `test/static-page-tracker.test.ts` pins the two copies.
-See [ADR 0005](../adr/0005-pre-rendered-pages-get-the-tracker-at-serve-time.md).

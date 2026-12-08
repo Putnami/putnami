@@ -156,16 +156,16 @@ type sessionReporterConfig struct {
 	// as for the log reporter.
 	local localSessionResolver
 	// framing records that the engine named framing version 3: every
-	// acknowledgement carries chunkBytes (ADR 0131). Only the session
+	// acknowledgement carries chunkBytes. Only the session
 	// reporter reads it.
 	framing bool
 	// packages records that the engine named framing version 4: an
 	// acknowledgement says packages: true once the destination advertised
-	// them (ADR 0135). Only the session reporter reads it.
+	// them. Only the session reporter reads it.
 	packages bool
 	// rebuilt records that the engine named framing version 5: an
 	// acknowledgement that offers packages also says packagesRebuilt: true
-	// once the destination advertised them (CLI ADR 0137). An engine of
+	// once the destination advertised them. An engine of
 	// version 4 refuses the member, so it never gets it.
 	rebuilt bool
 }
@@ -274,7 +274,7 @@ type reportingDeliverer func(ctx context.Context, chunk *protocolcli.SessionRepo
 // (reportingHandshake), one answer per line, which sets cfg's bearer. From the
 // first chunk on, every line is a chunk, as in protocol 1.
 //
-// A put or a manifest line (ADR 0135) goes to the package lane
+// A put or a manifest line goes to the package lane
 // (packageLane): packages answers it, or the lane refuses it when packages is
 // nil, as for the log reporter. Puts run concurrently and their results are
 // written as each completes; a frame or a manifest waits for every put in
@@ -371,7 +371,7 @@ type sessionReporterSender struct {
 	local         *clicore.WorkspaceContext
 	// encoder compresses a frame once its destination advertised gzip.
 	encoder chunkEncoder
-	// frameCap is the decoded cap the destination advertised (ADR 0131).
+	// frameCap is the decoded cap the destination advertised.
 	frameCap frameCap
 	// lastURL is the destination of the latest frame, whose cap an
 	// acknowledgement names.
@@ -544,7 +544,7 @@ func (s *sessionReporterSender) post(ctx context.Context, chunk *protocolcli.Ses
 	case status == http.StatusOK && large && !s.frameCap.accepts(dest.url, len(chunk.Data)):
 		// An answer that does not advertise a cap this large comes from a
 		// receiver that may have stored the frame truncated, so it is not
-		// durable acceptance of it (ADR 0131). Not retryable, as for gzip.
+		// durable acceptance of it. Not retryable, as for gzip.
 		return nack(chunk, ackCodeReceiverMismatch, false)
 	case status == http.StatusRequestEntityTooLarge && large:
 		// This instance stored nothing: the engine cuts the frame again at
@@ -629,8 +629,8 @@ func (s *sessionReporterSender) send(ctx context.Context, dest sessionDestinatio
 }
 
 // sessionRequest is one request of method to dest under its bearer: a frame's
-// POST, the OPTIONS probe of a destination's advertisement (ADR 0131), or a
-// put's bundle or the manifest (packageRequest, ADR 0135).
+// POST, the OPTIONS probe of a destination's advertisement, or a put's
+// bundle or the manifest (packageRequest).
 func sessionRequest(ctx context.Context, method string, dest sessionDestination, body io.Reader) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, method, dest.url, body)
 	if err != nil {

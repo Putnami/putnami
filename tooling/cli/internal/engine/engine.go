@@ -3,7 +3,7 @@
 // gate, lifecycle hooks, cache setup, scheduling, session recording,
 // successful-run markers, profiling, and cleanup.
 //
-// It is the single composer named by ADR 0001 §3 (tooling/cli/doc/adr): the
+// It is the single composer of a run: the
 // terminal CLI, extension aliases, watch, and lifecycle jobs are adapters over
 // Engine.Run rather than hand-assembled copies of the same lifecycle. A staged
 // migration moved the terminal path, the extension aliases, the workspace
@@ -14,7 +14,7 @@
 //
 // Four seams are deliberate and load-bearing:
 //
-//   - Observer (ADR 0001 §4) is the telemetry seam. The engine NEVER reports
+//   - Observer is the telemetry seam. The engine NEVER reports
 //     telemetry itself; it hands an observation to an injected observer, and only
 //     the terminal adapter supplies one. A nil observer is a total no-op, which is
 //     what keeps watch/lifecycle from silently synthesizing user sessions when
@@ -87,7 +87,7 @@ const (
 type EventSink = scheduler.Renderer
 
 // Observer receives the engine's run-lifecycle observations. It is the
-// telemetry SEAM required by ADR 0001 §4, not telemetry itself: the engine
+// telemetry SEAM, not telemetry itself: the engine
 // hands the observation over and keeps no reporting code of its own.
 //
 // Only the terminal adapter supplies an observer. Watch and lifecycle adapters
@@ -101,7 +101,7 @@ type EventSink = scheduler.Renderer
 // and for runs that never record one — a --dry-run preview and the outer
 // --watch/serve loop — so the stream has no record at this point; and a watch
 // loop records one session per rebuild, where a stream subscriber would report
-// one session:start per file save, the consent incident ADR 0001 §4 forbids.
+// one session:start per file save, a consent incident.
 type Observer interface {
 	// RunPlanned is called once, after planning succeeds and the production
 	// preflight gate has passed, immediately before execution starts. That is
@@ -244,7 +244,7 @@ type Request struct {
 	// DetachedReporting lets the run return before its session reporting
 	// delivered: it stops each reporter at its durable checkpoint and starts a
 	// detached `sessions replay` for the rest, unless the run is hosted, runs
-	// in CI or could not finalize its session (ADR 0115). Only the terminal
+	// in CI or could not finalize its session. Only the terminal
 	// job adapter sets it; every other adapter drains before it returns.
 	DetachedReporting bool
 	// startReplay starts a detached replay of a session. Nil starts
@@ -412,7 +412,7 @@ type Request struct {
 	// runs none: only the terminal adapter passes them today, for the same
 	// reason Observer is injected.
 	Hooks *wsproto.HooksConfig
-	// Observer receives run observations. Nil is a total no-op (ADR 0001 §4).
+	// Observer receives run observations. Nil is a total no-op.
 	Observer Observer
 	// Preflight is the production doctor gate the engine runs between plan and
 	// execute, injected by the command layer.
@@ -452,7 +452,7 @@ type Request struct {
 	// machine worker answers from it (answerHeld); answeredFinalizers replays
 	// it when the scheduler answers the plan from the held record
 	// (scheduler.SchedulerConfig.FinalizeAnswered), and finalizersReplayed
-	// says it did (CLI ADR 0116 §6a).
+	// says it did.
 	heldFinalizers     *heldFinalizers
 	answeredFinalizers func(map[string]*scheduler.JobResult)
 	finalizersReplayed bool
@@ -461,7 +461,7 @@ type Request struct {
 	// recorded.
 	runStart []string
 	// selectionCtx is the run's context while selection runs, so the runtime
-	// comparison of an impacted selection stops with the run (ADR 0103). Nil
+	// comparison of an impacted selection stops with the run. Nil
 	// outside Engine.lifecycle.
 	selectionCtx context.Context
 	// versions is resolved during serial planning and then read by execution
@@ -501,8 +501,8 @@ type Request struct {
 	latestWarnings *atomic.Pointer[workspace.WarningReport]
 	// hold is what this run leaves the machine worker it runs in to hold: armed
 	// before phase 1 when a later identical run could be answered from what
-	// phases 1 to 3 compute, then completed or dropped at phase 4 (held_run.go,
-	// CLI ADR 0116 §6a). Nil outside a worker.
+	// phases 1 to 3 compute, then completed or dropped at phase 4
+	// (held_run.go). Nil outside a worker.
 	//
 	// UNEXPORTED for the same reason preparation is: the engine arms it, and
 	// nothing an adapter can set replaces it.
@@ -683,10 +683,8 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 	// version (captureVersionSnapshot explains why).
 	// A machine worker may answer it from the held run (versionSnapshot).
 	// The run's file index and input record are opened before it reads the
-	// version snapshot: the Git reads the record holds are answered from it
-	// (tooling/cli ADR 0136). The release baselines a run read are answered
-	// to the next run while the commits they name hold (tooling/cli ADR 0113
-	// §4), from the input record's release-baseline table. Both are saved
+	// version snapshot: the Git reads the record holds are answered from it. The release baselines a run read are answered
+	// to the next run while the commits they name hold, from the input record's release-baseline table. Both are saved
 	// once the run, its after hooks included, returned.
 	if req.WorkspaceRoot != "" {
 		// The workspace snapshot and the input hashes read a file's digest through
@@ -706,7 +704,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 		restoreIndex := fileindex.Use(index)
 		restoreConfigReader := wsproto.UseConfigReader(fileindex.ReadFile)
 		// The input digests of cache keys are answered from the workspace's
-		// input record while their witnesses hold (tooling/cli ADR 0113), under
+		// input record while their witnesses hold, under
 		// the same rule: a run that only plans reads it and writes nothing.
 		var record *fileindex.Record
 		if req.Global.Plan || req.previewsOnly() {
@@ -720,7 +718,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 		record.OnDiscard(func(reason string) {
 			req.workspaceWarnings.Keep(workspace.Warning{
 				Code:    "cache.input_record_discarded",
-				Message: reason + "; the input record is discarded and every input digest is collected (tooling/cli ADR 0113)",
+				Message: reason + "; the input record is discarded and every input digest is collected",
 			})
 		})
 		// A machine worker checks a sampled answer once the run that used it
@@ -729,7 +727,7 @@ func (e *Engine) Run(ctx context.Context, request Request, sink EventSink) (Sess
 		if reason := fileindex.TakeDeferredDiscard(fileindex.RecordPath(req.WorkspaceRoot)); reason != "" {
 			req.workspaceWarnings.Keep(workspace.Warning{
 				Code:    "cache.input_record_discarded",
-				Message: reason + "; the input record was discarded once the previous run returned, and every input digest is collected (tooling/cli ADR 0113)",
+				Message: reason + "; the input record was discarded once the previous run returned, and every input digest is collected",
 			})
 		}
 		restoreRecord := fileindex.UseRecord(record)
@@ -962,7 +960,7 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	if code := applyStandaloneBaseline(req, ws); code != ExitSuccess {
 		return SessionResult{ExitCode: code}, nil
 	}
-	// Both selections below may compare extension runtimes (ADR 0103): they
+	// Both selections below may compare extension runtimes: they
 	// stop with the run.
 	req.selectionCtx = ctx
 	releaseSetOptions, verification, verificationEvidence, code := resolveReleaseSetSelections(req, ws, extensions...)
@@ -1143,8 +1141,7 @@ func (e *Engine) lifecycle(ctx context.Context, req *Request, sink EventSink) (S
 	clock.Phase(protocolcli.OrchestrationPhasePlan, phaseStarted)
 
 	// Phase 4: execute what phases 1 to 3 computed. A machine worker holds it,
-	// to answer a later identical run without them (CLI ADR 0116 §6a,
-	// held_run.go).
+	// to answer a later identical run without them (held_run.go).
 	computed := &plannedRun{
 		ws: ws, discovered: discovered, extensions: planningExtensions, projects: selectedProjects, planned: planned,
 		releaseSet: releaseSetRun, options: releaseSetOptions, unpublished: unpublished, unannounced: unannounced,
@@ -1211,8 +1208,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 		finalizers = append(finalizers, gate)
 	}
 	// The evidence verdict reads the finding fragments every result carries,
-	// run or restored, and fails the run on the selected projects' errors
-	// (ADR 0134).
+	// run or restored, and fails the run on the selected projects' errors.
 	var evidenceVerdict func(map[string]*scheduler.JobResult)
 	if run.ws != nil {
 		recorder := &lateSessionRecorder{}
@@ -1235,7 +1231,7 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	// to 3 computed, and an answered run whose plan the scheduler answers
 	// replays it rather than run them, when the spec gate is the only one
 	// besides the evidence verdict, which the answer runs on the answered
-	// results as any run does (CLI ADR 0116 §6a).
+	// results as any run does.
 	others := 0
 	for _, finalize := range finalizers {
 		if finalize != nil {

@@ -75,8 +75,7 @@ type extensionCase struct {
 	settles bool
 	// settings is how many settings commands the case's runtime toolchains
 	// declare: each runs once per run, planning an unchanged workspace
-	// included, as an engine process of kind other (extension protocol ADR
-	// 0024, CLI ADR 0102 amended).
+	// included, as an engine process of kind other.
 	settings int
 	// everyRun are the keys of the tasks that execute on every run of the
 	// unchanged workspace, each named with the reason it is never served from
@@ -159,7 +158,7 @@ var clientgenFiles = map[string]string{
 
 // The engine reads the index and the work tree in-process: the one config
 // call of a cold ceiling reads Git's configuration for it, and the listings it
-// replaced leave ls-files (tooling/cli ADR 0112).
+// replaced leave ls-files.
 var extensionCases = []extensionCase{
 	{
 		name:        "go",
@@ -207,10 +206,9 @@ var extensionCases = []extensionCase{
 		plan:       "engine none | engine git none | jobs none | jobs git none",
 		settles:    true,
 		// The breaking-marker and coverage-ratchet checks read Git history,
-		// which no key holds (sdd ADR 0001, protocols/job ADR 0003 point 4), so
-		// they are uncached. The agent-attribution check reads the squash
-		// message and one workspace option, which its key holds (sdd ADR 0002
-		// point 7), so it is served from the cache.
+		// which no key holds, so they are uncached. The agent-attribution
+		// check reads the squash message and one workspace option, which its
+		// key holds, so it is served from the cache.
 		everyRun: []string{"counts:validate-workspace~breaking-marker",
 			"counts:validate-workspace~feature-coverage-ratchet"},
 	},
@@ -398,7 +396,7 @@ var extensionCases = []extensionCase{
 		setup:      [][]string{{"projects", "sync"}},
 		command:    []string{"validate", "--all", "--max-parallel", "1"},
 		// config 1: the witness of the Git answers the run keeps reads the
-		// configuration, which no other read of this run opens (ADR 0136).
+		// configuration, which no other read of this run opens.
 		// ls-files 2: each run lists the directories Git ignores itself; no memo of an earlier invocation answers it.
 		cold:    "engine git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 2 · rev-parse 5 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none",
 		plan:    "engine none | engine git none | jobs none | jobs git none",

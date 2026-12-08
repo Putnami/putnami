@@ -56,6 +56,5 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 documentation rather than strict compatibility between every pre-1.0 minor.
 
 The [bounded request contexts specification](specs/bounded-request-contexts.json)
-and [detached context ADR](doc/adr/0001-detached-work-must-be-rebounded.md) define
-the contract. The behavior is pinned by [package tests](ctxutil_test.go) and is
+defines the contract. The behavior is pinned by [package tests](ctxutil_test.go) and is
 consumed by the framework's storage and security request paths.

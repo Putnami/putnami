@@ -283,7 +283,7 @@ func markOutOfScopeSpec(outOfScope map[string]bool, seed bool, workspacePath str
 // whether a contained regular record exists in the current worktree.
 //
 // The wire contract deliberately stops at "the link is well-formed and inside
-// the workspace" (ADR 0001 §Consequences): a moved or deleted record is a
+// the workspace" (protocols/features ADR minimal-spec-contract): a moved or deleted record is a
 // filesystem fact only a tree reader can see. Resolution goes through the same
 // contained reader discovery uses, so a symlinked escape resolves to "absent"
 // rather than reaching outside the workspace. Directory listings are read once

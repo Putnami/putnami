@@ -309,8 +309,8 @@ func TestTheSyncWritesEachProjectPutnamiJSONInBothModes(t *testing.T) {
 	for _, c := range dry.Changes {
 		changed = append(changed, c.File)
 	}
-	// Each putnami.json, then the tsconfig.json D-066 gives each TypeScript
-	// project that holds no tsconfig*.json.
+	// Each putnami.json, then the tsconfig.json the TypeScript conventions
+	// give each TypeScript project that holds no tsconfig*.json.
 	if dry.Mode != ModeImport || !reflect.DeepEqual(changed, []string{"apps/api/putnami.json", "packages/pricing/putnami.json", "apps/api/tsconfig.json", "packages/pricing/tsconfig.json"}) {
 		t.Fatalf("dry run changes %v", changed)
 	}

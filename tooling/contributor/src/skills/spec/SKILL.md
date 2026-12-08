@@ -131,9 +131,14 @@ deferred requirement visible with its actual scope authority. Name the smallest
 useful delivery unit and its first inspectable result; keep the next cycle
 precise. The spec's requirement IDs and the feature-declared verification
 checks are the source of truth; do not duplicate them in a local list of
-expected checks. Existing feature/spec/ADR schemas stay closed. If a
-requirement cannot be checked by the native producer, record the actual
-acceptance evidence needed instead of declaring it verified.
+expected checks. Existing feature/spec/ADR schemas stay closed. Write a
+requirement only when a check can prove it: a test, or a threshold measured in
+a run or an environment. Never declare one verified that no producer checked.
+
+A spec states what the system does now, in the present tense. When a behavior
+changes, edit its requirement in place, and remove a requirement the system no
+longer holds; prefer changing a requirement to adding one. Never append an
+amendment, a history or a rationale: the proposal body carries the why.
 
 For a material new or changed proposal, request an independent
 [review](../review/SKILL.md) of the exact spec and relevant context versions.

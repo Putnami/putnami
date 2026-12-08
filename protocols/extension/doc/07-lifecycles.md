@@ -133,11 +133,9 @@ and a task may run one of them:
   run time is not compiled and must not be listed. It requires `prepare`.
   Declaring it also states that a task runs its own executable and no other
   entry's: a task of an installed runtime that declares it keys on the
-  executable it runs, and leaves the other entries' executables out of its key
-  ([ADR 0139](../../../tooling/cli/doc/adr/0139-an-installed-task-keys-on-the-runtime-entry-it-runs-without-its-version.md)).
+  executable it runs, and leaves the other entries' executables out of its key.
 
-Any of the three requires CLI contract 29. See the CLI's
-[ADR 0133](../../../tooling/cli/doc/adr/0133-a-task-keys-on-the-runtime-entry-it-runs.md).
+Any of the three requires CLI contract 29.
 
 ### Lock-resolved toolchains
 
@@ -322,8 +320,7 @@ may name the `provisioned` candidate. The core unpacks the host platform's
 archive that the answer pins, and the candidate resolves to its executable. A
 manifest that declares the candidate requires CLI contract 13
 (`ProvisionedToolchainContract`), and validation refuses one whose identity
-`runtime.resolves` does not list (`unknown-reference`). The reasoning is in
-[ADR 0012](adr/0012-a-provisioned-candidate-names-the-pinned-archive-executable.md).
+`runtime.resolves` does not list (`unknown-reference`).
 
 Core asks for the pins with the reserved control call
 `<runtime> __putnami toolchain-resolve`, with the working directory set to the
@@ -333,7 +330,7 @@ transport rules. The answer is the lock's next state for each asked identity: a
 version 5 lock entry that records each platform's archive and digest, a problem
 that fails the install, or no entry. The wire, its rules, and the
 `ServeToolchainResolve` helper live in `protocol/workspace`; the reasoning is in
-its [ADR 0003](../../workspace/doc/adr/0003-extensions-answer-toolchain-pins.md).
+its [ADR extensions-answer-toolchain-pins](../../workspace/doc/adr/extensions-answer-toolchain-pins.md).
 
 ### Expanding input selectors
 
@@ -377,8 +374,7 @@ read. An answer stays exact while the `InputBasisDigest` of its basis holds,
 so a core may keep it until a write changes what the basis selects: the basis
 covers everything the answer read. The wire, its rules, and the
 `ServeInputResolve` and `InputBasisDigest` helpers live in
-`protocol/workspace`; the reasoning is in its
-[ADR 0004](../../workspace/doc/adr/0004-extensions-expand-their-input-selectors.md).
+`protocol/workspace`.
 
 ### Lifecycle states
 
@@ -473,8 +469,7 @@ rejected rather than truncated. The wire and the `ServeProbe` helper live in
   A glob input's digest covers the whole matched set, so creating or deleting a
   matching file invalidates too.
 - Core may answer a content digest from its machine-local file index, by the
-  file's whole stat, under the rule of
-  [workspace ADR 0009](../../workspace/doc/adr/0009-a-files-stat-decides-that-it-is-unchanged.md):
+  file's whole stat:
   an entry is trusted only for a regular file on a local filesystem, recorded
   when its times were more than two seconds older than the filesystem clock read
   before it was read.

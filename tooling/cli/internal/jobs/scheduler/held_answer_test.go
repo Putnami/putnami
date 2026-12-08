@@ -166,7 +166,7 @@ func (r *sessionRecorder) record(record SessionRecord) {
 	r.records = append(r.records, record)
 }
 
-// TestAHeldPlanIsAnsweredAsALocalHitIsRendered pins CLI ADR 0116 §6a's answer:
+// TestAHeldPlanIsAnsweredAsALocalHitIsRendered pins a held plan's answer:
 // a plan equal to the held one is answered without running it, the renderer
 // and the session see, task by task in plan order, what a local-cache hit
 // makes them see, and the result is the held one with the current times.
@@ -359,7 +359,7 @@ func TestAFinalizerThatAmendsAnAnsweredRunDecidesItsVerdict(t *testing.T) {
 }
 
 // TestAnAnsweredPlanReplaysTheHeldFinalizers pins the scheduler's part of
-// replaying what the held run's finalizers did (CLI ADR 0116 §6a): a plan
+// replaying what the held run's finalizers did: a plan
 // answered from the held record runs FinalizeAnswered in place of
 // FinalizeResults, and one without it runs FinalizeResults as before.
 func TestAnAnsweredPlanReplaysTheHeldFinalizers(t *testing.T) {
@@ -456,8 +456,8 @@ func TestRunOrAnswerRunsUnlessTheWorkerOffersTheSamePlan(t *testing.T) {
 	}
 }
 
-// TestAHeldPlanIsAnsweredOnlyWhileTheStoreHoldsItsEntries pins CLI ADR 0116
-// §6a's entry witness: the answer reports each task the held run served from
+// TestAHeldPlanIsAnsweredOnlyWhileTheStoreHoldsItsEntries pins the held
+// answer's entry witness: the answer reports each task the held run served from
 // the local cache as served from it again, so it answers only while the store
 // holds the very entry each one read. An untouched store is answered, and the
 // answer stamps each entry's last use as a hit's lookup does; an entry
@@ -589,7 +589,7 @@ func TestAWorkersRunWitnessesTheEntriesItsHitsRead(t *testing.T) {
 func init() { stampLastUse = func(stamp func()) { stamp() } }
 
 // TestAHeldPlanIsRefusedWhenAToolchainsSettingsMoved pins the hold against a
-// toolchain's settings (extension protocol ADR 0024): the engine asks them
+// toolchain's settings: the engine asks them
 // again before it answers from memory, and a plan whose toolchain field moved,
 // as after `go env -w GOFLAGS=...`, is refused and runs, while one whose
 // settings answer the same is answered.

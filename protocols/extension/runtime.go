@@ -145,7 +145,7 @@ type RuntimeDefinition struct {
 	// {extensionRoot} or elsewhere, is not compiled and must not be listed.
 	// Declaring it also states that a task runs its own executable and no
 	// other entry's, so an installed runtime's task keys on the executable it
-	// runs and not on the other entries' (CLI ADR 0139).
+	// runs and not on the other entries'.
 	CompiledInputs []string `json:"compiledInputs,omitempty"`
 }
 

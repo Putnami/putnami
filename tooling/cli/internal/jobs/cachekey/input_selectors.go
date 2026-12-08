@@ -162,7 +162,7 @@ func (e *jobInputExpander) Identity() string {
 // RecordIdentity is Identity with what each selector's answer depends on
 // beside its basis (inputresolve.Resolver.AnswerIdentity), and "" when one of
 // them has none: the input record then keeps no digest of the job's
-// selectors (tooling/cli ADR 0113 §1).
+// selectors.
 func (e *jobInputExpander) RecordIdentity() string {
 	answers, ok := e.resolver.(interface{ AnswerIdentity(extension string) string })
 	if !ok || e.refused != "" {

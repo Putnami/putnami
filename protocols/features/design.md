@@ -66,8 +66,7 @@ derives every other field and emits the record; nothing is inferred from
 containment, naming, or graph proximity, and no design-graph authority value can
 promote an edge into evidence. `BuildGeneratedEvidence` is the single resolver
 both languages run, pinned against each other by the
-`generated-evidence.golden.json` vector. See
-[`doc/adr/0003-generated-feature-evidence.md`](doc/adr/0003-generated-feature-evidence.md).
+`generated-evidence.golden.json` vector.
 
 ### Provisional cross-runtime producer contract
 
@@ -795,8 +794,7 @@ but the resolver never infers a requirement from prose or a contribution name.
 A feature may also carry `surface`, an object with a `commands` list (command
 paths as typed after the executable, such as `features validate`). It needs manifest
 `protocolVersion: 2`, validates as `features.invalid_surface`, and sorts in
-canonical form. A feature lists only the surface its own project serves; see
-ADR 0005.
+canonical form. A feature lists only the surface its own project serves.
 
 The manifest declares intent and a target. It never authors `current`, health,
 activation, rollout, experiment, or completion-percentage fields.

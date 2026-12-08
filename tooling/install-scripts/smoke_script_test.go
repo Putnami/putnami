@@ -488,7 +488,7 @@ func goldenPathFixture() map[string]string {
 		npmrc += "//npm.putnami.dev/:_authToken=must-not-be-persisted\n"
 	}
 	// Putnami writes the guidance block into the entrypoints and registers no
-	// MCP server (ADR 0082).
+	// MCP server (ADR putnami-serves-no-mcp-server).
 	files := map[string]string{
 		"putnami.workspace.json": `{"name":"smoke","extensions":["@putnami/typescript"],"templates":["typescript-web"],"includes":["webapp"]}`,
 		"putnami.lock.json":      `{"version":4,"extensions":{"@putnami/typescript":{"version":"1.2.3"}},"templates":{"typescript-web":{"version":"1.2.3"}}}`,

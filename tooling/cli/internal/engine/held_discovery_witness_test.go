@@ -44,7 +44,7 @@ func writeManifest(t *testing.T, dir, name, version string) string {
 }
 
 // TestADiscoveryWitnessIsTakenBeforeTheRead pins when a run that may be held
-// witnesses what its discovery read (CLI ADR 0116 §6a): before the read. A
+// witnesses what its discovery read: before the read. A
 // manifest written once discovery read it, while discovery still ran, moves
 // the witness the run holds, and an extension the configuration names that
 // discovery found nowhere is witnessed absent where it looked, so its arrival

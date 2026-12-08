@@ -274,8 +274,8 @@ describe('repository links', () => {
 
   it('sends a link to a file the site does not publish to GitHub', () => {
     const resolve = repositoryLinkResolver('/tooling/sdd-extension/doc/03-commands.md', routes);
-    expect(resolve('../../cli/doc/adr/0007-read-mostly-spec-surface.md')).toBe(
-      `${REPOSITORY_BLOB_URL}/tooling/cli/doc/adr/0007-read-mostly-spec-surface.md`,
+    expect(resolve('../../cli/doc/adr/sdd-as-a-standalone-extension.md')).toBe(
+      `${REPOSITORY_BLOB_URL}/tooling/cli/doc/adr/sdd-as-a-standalone-extension.md`,
     );
     expect(resolve('../../../protocols/features/README.md#scope')).toBe(
       `${REPOSITORY_BLOB_URL}/protocols/features/README.md#scope`,

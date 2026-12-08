@@ -257,8 +257,7 @@ The package defines the following structured error codes:
 ## Contract and compatibility
 
 See the [gRPC services specification](../specs/grpc-services.json), the [bridge
-ADR](adr/0001-bridge-reenters-the-endpoint-pipeline.md), the [bounded-server
-ADR](adr/0002-bounded-by-default-mounted-explicitly.md), and [support
+ADR](adr/bridge-reenters-the-endpoint-pipeline.md), and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

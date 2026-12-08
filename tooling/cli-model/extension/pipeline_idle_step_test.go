@@ -3,7 +3,7 @@ package extension
 import "testing"
 
 // An inactive step is idle, not unwanted: the steps it would have waited for
-// stay as live as they were, so dropping it removes it alone (CLI ADR 0132).
+// stay as live as they were, so dropping it removes it alone.
 func TestExpandPipeline_AnInactiveLeafKeepsWhatItWaitedFor(t *testing.T) {
 	ext := &ExtensionDescription{
 		Name: "@putnami/go",

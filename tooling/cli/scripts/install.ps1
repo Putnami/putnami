@@ -16,8 +16,7 @@
 # the caller's directory, which it never changes or writes to.
 # On macOS and Linux, use https://putnami.dev/install.sh instead.
 #
-# Install trust model, the same as install.sh - see doc/22-installing-the-cli.md
-# and ADR 0012:
+# Install trust model, the same as install.sh - see doc/22-installing-the-cli.md:
 #   - the download is compared against the SHA-256 the registry advertises for
 #     it, and the word "verified" is printed only after that comparison passes;
 #   - a download nobody vouched for is refused, not installed

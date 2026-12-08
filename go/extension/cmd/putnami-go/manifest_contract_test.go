@@ -205,7 +205,7 @@ func TestEveryTaskCarriesAV3Declaration(t *testing.T) {
 }
 
 // The `stable` input this used to pin is gone with the `--stable` flag: a
-// version is derived from git per line (ADR 0021 §8), so a build has no
+// version is derived from git per line, so a build has no
 // stable/prerelease MODE left to key. What still keys the binary bytes —
 // version-var and every compile flag — is pinned by
 // TestLibraryCompilePruningConditionPreservesExplicitBuildEvidence below.
@@ -225,7 +225,7 @@ func TestTestExecDeclaresEveryRuntimeConsumedParam(t *testing.T) {
 	}
 }
 
-// TestCoverageScopeKeysTheTestTask pins the cache half of ADR 0008. The scope
+// TestCoverageScopeKeysTheTestTask pins coverage-scope's cache half. The scope
 // decides which packages a batched member's profile instruments, so it decides
 // the bytes of the declared coverage.out: an entry measured under one scope
 // must never be restored for a run under the other. The declared default keeps
@@ -347,16 +347,15 @@ type ownerRow struct {
 	// carries a subtree, so it belongs in the reviewed table rather than beside
 	// it.
 	excludes string
-	// drift is the declaration's drift policy (protocols/extension ADR 0004).
+	// drift is the declaration's drift policy.
 	// Only the committed route inventory carries one: build-describe is its
 	// one writer and the first writer of it in a session.
 	drift string
 	// emptied asks the engine to empty an optional directory output before its
-	// task executes and on a restore of an entry that records it empty
-	// (protocols/extension ADR 0009, CLI ADR 0068). Only the describe tree a
-	// later key leaves out carries it: .gen/schema holds no byte describe's key
-	// does not fix, so the clientgen keys fold that key instead of hashing the
-	// bytes describe writes during the run.
+	// task executes and on a restore of an entry that records it empty. Only
+	// the describe tree a later key leaves out carries it: .gen/schema holds no
+	// byte describe's key does not fix, so the clientgen keys fold that key
+	// instead of hashing the bytes describe writes during the run.
 	emptied bool
 }
 
@@ -411,12 +410,12 @@ func (r ownerRow) String() string {
 //     produces feature evidence. Describe declares the file, not the
 //     directory, because other frameworks' evidence files may share the
 //     directory. A hit then restores the evidence of the binding its store
-//     key binds (cache.sourceBound, CLI ADR 0069).
+//     key binds (cache.sourceBound).
 //   - The committed `schema/http-routes.json` has ONE writer too, build-describe:
 //     only an app's describe binary produces a route inventory, and
 //     build-generate never commits one. Describe is therefore its first writer
-//     in a session and declares `drift: fail` (protocols/extension ADR 0004), so
-//     a stale committed inventory fails the build instead of being rewritten.
+//     in a session and declares `drift: fail`, so a stale committed inventory
+//     fails the build instead of being rewritten.
 //   - build-describe's `.gen/schema` is the only optional project output that
 //     declares `emptied`. No committed file lives in it. The engine empties it
 //     before describe executes and on a restore of an entry that records it
@@ -458,7 +457,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		// The aggregated deployability manifest and its runtime defaults
 		// sidecar, at the ceded .gen/requirements.json and
 		// .gen/infra/runtime.json. Both are emptied, so a run that writes none
-		// caches their absence and a hit removes an earlier run's (ADR 0107).
+		// caches their absence and a hit removes an earlier run's.
 		{task: "build-infra", id: "requirements", kind: "file", root: "project", path: ".gen/requirements.json", optionalEmpty: true, emptied: true},
 		{task: "build-infra", id: "runtimeDefaults", kind: "file", root: "project", path: ".gen/infra/runtime.json", optionalEmpty: true, emptied: true},
 		{task: "config-extract-exec", id: "jsonSchema", kind: "file", root: "project", path: "schema/config.jsonschema.json", optionalEmpty: true},
@@ -484,7 +483,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		// The reserved feature-verification report, one per project under
 		// batching too; optional because most projects bind no checks.
 		{task: "test-exec", id: "featureVerification", kind: "file", root: "command-output", path: "putnami-feature-verification.json", optionalEmpty: true},
-		// The test identity manifest test-exec folds (ADR 0017); absent when
+		// The test identity manifest test-exec folds; absent when
 		// the project has no go.mod and the identity skips.
 		{task: "test-identity-exec", id: "manifest", kind: "file", root: "command-output", path: "test-identity.json", optionalEmpty: true},
 	}
@@ -585,11 +584,11 @@ type cededClaim struct {
 // or to nil when no task of this manifest claims it: the ones deliberately
 // claimed by NOBODY, and the one a task of another extension claims.
 //
-// An unclaimed cede is a statement, not an oversight: protocol ADR 0003 says so
-// explicitly, and each of the two here is run-scoped scratch that a LATER task
-// never reads. Leaving them inside generate's capture is what was wrong — their
-// presence depended on whether the tree happened to be clean, which alone makes
-// a `cache.deterministic` task disagree with itself between two equivalent runs.
+// An unclaimed cede is a statement, not an oversight: each of the two here is
+// run-scoped scratch that a LATER task never reads. Leaving them inside
+// generate's capture is what was wrong — their presence depended on whether the
+// tree happened to be clean, which alone makes a `cache.deterministic` task
+// disagree with itself between two equivalent runs.
 var cededGenOwner = map[string][]cededClaim{
 	// A lockedfile mutex, taken and released within one describe run. It stays
 	// at this fixed per-project path on purpose: `build` and `test` in one
@@ -610,7 +609,7 @@ var cededGenOwner = map[string][]cededClaim{
 	// describe job folds into schema/config.json before it finishes.
 	".gen/config-deps.json": nil,
 	// The workload's deployment declaration, written by a package step that
-	// runs after generate. It is optionalEmpty and emptied (CLI ADR 0107): a
+	// runs after generate. It is optionalEmpty and emptied: a
 	// library and an aggregate with an error finding write none, and the
 	// engine removes an earlier declaration before the task executes and on a
 	// hit of their absent record, so the skip caches without leaving one.
@@ -667,10 +666,10 @@ func cededSubpathContains(ceded, declared string) bool {
 //     TestDeploymentDeclarationIsAGatedCachedPackageStep or
 //     TestInfraAggregationIsWiredIntoBuild.
 //  3. Every command that schedules generate also schedules describe AFTER it.
-//     Generate's restore leaves the ceded subtrees exactly as it finds them
-//     (protocol ADR 0003, 2026-09-14 amendment), so what sits there after a
-//     generate hit is whatever the previous describe left; only describe's
-//     later restore (or execution) makes it what the current sources produce.
+//     Generate's restore leaves the ceded subtrees exactly as it finds them,
+//     so what sits there after a generate hit is whatever the previous
+//     describe left; only describe's later restore (or execution) makes it
+//     what the current sources produce.
 //     The config-merge cede needs no such ordering: generate neither writes
 //     nor reads .gen/conf, and the reader (test-exec) is ordered after
 //     config-merge by the test pipeline itself.
@@ -1339,10 +1338,9 @@ func TestGenerateIsTheSingleProducerOfGen(t *testing.T) {
 		}
 	}
 
-	// A ceded path nobody claims is captured by nobody. That is legal — protocol
-	// ADR 0003 says the declaration states it — but it is never an accident, so
-	// every one of them has to be a row in the reviewed table with no claimant
-	// and a stated reason. A pathFrom claimant
+	// A ceded path nobody claims is captured by nobody. That is legal, but it is
+	// never an accident, so every one of them has to be a row in the reviewed
+	// table with no claimant and a stated reason. A pathFrom claimant
 	// (config-merge-exec) is invisible to the literal scan above, so the table's
 	// claims are also checked against what the manifest declares.
 	for _, ceded := range gen.Excludes {
@@ -1730,7 +1728,7 @@ func TestOnlyTheGolangciFixTaskMutatesSources(t *testing.T) {
 //     build-generate cedes (cededGenOwner): the manifest, absent for a library
 //     and a workload that declares nothing (infraagg.Job reports SKIP), and
 //     the runtime defaults sidecar, absent for a workload that authors
-//     infra/runtime.json. Both are optionalEmpty and emptied (CLI ADR 0107),
+//     infra/runtime.json. Both are optionalEmpty and emptied,
 //     so a skip is cached as the files' absence and a hit removes files an
 //     earlier run left; a failed write fails the task and caches nothing.
 //     The paths are the SDK's, so a hit restores
@@ -2788,7 +2786,7 @@ func TestValidateAPIIsKeyedOnTheReleaseBaseline(t *testing.T) {
 		proto.RuntimeInputReleaseBaseline: {From: proto.TaskInputFromRuntime},
 		// The files of the baseline add nothing to the key (the CLI's
 		// TestReleaseBaselineFilesMovesNoKey): the key stays the one the
-		// inputs above give (ADR 0062), and the context names their directory.
+		// inputs above give, and the context names their directory.
 		proto.RuntimeInputReleaseBaselineFiles: {From: proto.TaskInputFromRuntime},
 	}
 	if !reflect.DeepEqual(task.Inputs, want) {

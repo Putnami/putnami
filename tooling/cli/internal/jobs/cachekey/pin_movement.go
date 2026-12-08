@@ -13,7 +13,7 @@ import (
 // PinMovement compares the implementation digests the tasks of ext, an
 // installed extension, key on (installedEntryDigest) with the ones they would
 // key on under the installed tree at baseDir, another archive of the same
-// extension: the base pin of a change that moved it (CLI ADR 0140).
+// extension: the base pin of a change that moved it.
 //
 // every is true when the files beside the runtime's executables differ, which
 // re-keys every task of the extension; the base tree is then a different

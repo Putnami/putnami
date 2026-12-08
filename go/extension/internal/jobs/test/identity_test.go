@@ -18,7 +18,7 @@ import (
 	"go.putnami.dev/sdk/extension/jsonl"
 )
 
-// These tests pin the test identity (ADR 0017): the manifest test-exec keys
+// These tests pin the test identity: the manifest test-exec keys
 // on names every binary of the run by the content IDs of its link closure,
 // under the flags test-exec compiles the binaries with.
 

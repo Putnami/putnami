@@ -15,7 +15,7 @@ import (
 )
 
 // An output that declares emptied owns its path whole, so the engine never
-// empties one that holds a file the Git index tracks (ADR 0068). The cases run
+// empties one that holds a file the Git index tracks. The cases run
 // the real scheduler over a fixture project whose task owns the emptied
 // directory .gen/clientgen and writes nothing there.
 

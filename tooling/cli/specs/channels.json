@@ -59,10 +59,5 @@
         "A canary or pull-request publication, whose members carry prerelease versions, requests no copy for that ecosystem and still releases its channels; publish prints which member withheld it."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0021-publish-version-and-deploy-follow-distribution-v2.md",
-    "tooling/cli/doc/adr/0061-channel-and-ci-commands-leave-the-core-cli.md",
-    "tooling/cli/doc/adr/0114-a-mirror-copies-released-versions-only.md"
   ]
 }

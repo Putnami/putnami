@@ -68,7 +68,7 @@ the retained reader paths, and the rollback (pin an older published build —
 there is no environment variable) are in
 [doc/02-result-v2.md § Migrating from version 1](doc/02-result-v2.md#migrating-from-version-1).
 The decision itself is recorded in
-[ADR 0002 of `@putnami/cli`](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md).
+[ADR cli-vnext-contracts of `@putnami/cli`](../../tooling/cli/doc/adr/cli-vnext-contracts.md).
 
 `ValidateDocument` implements the contract, `@putnami/cli-protocol` mirrors it in
 TypeScript, and [conformance/manifest.json](conformance/manifest.json) is the one
@@ -226,7 +226,6 @@ schemas and the same conformance corpus, in its `the-typescript-...` checks.
 keeps its exports, its violation order and, until the `qualify` slice, `qualify-verdict-wire`
 under `typescript/cli-machine-output`.
 
-Durable decisions (both scope `protocols/cli` explicitly):
+Durable decision, which scopes `protocols/cli` explicitly:
 
-- [ADR 0001 — CLI foundation boundaries: catalog, result, engine](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md)
-- [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)
+- [CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/cli-vnext-contracts.md)

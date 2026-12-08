@@ -9,7 +9,7 @@
   ],
   "nonGoals": [
     "Installing or switching a Rush version: the toolchain check compares and never installs",
-    "Rewriting rush.json or command-line.json, or a project's package.json beyond the exports an import adds (D-066); an import never rewrites a script",
+    "Rewriting rush.json or command-line.json, or a project's package.json beyond the exports an import adds; an import never rewrites a script",
     "Rush subspaces, version policies and publishing: rush publish and rush version keep running through Rush",
     "A Rush repository whose rush.json is not at the Putnami workspace root"
   ],
@@ -96,7 +96,7 @@
       "id": "a-moved-task-does-what-its-script-did",
       "text": [
         "In import mode, a script that moves to @putnami/typescript does what it did: a test script moves with options[\"@putnami/typescript:test\"].types false, since the script type-checked nothing.",
-        "A bun build script moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or entries D-066 rewrites; otherwise it stays on Rush and the sync says why.",
+        "A bun build script moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or rewritten entries; otherwise it stays on Rush and the sync says why.",
         "When a lint moves, the sync says that putnami lint --impacted lints the projects a change touches, not their dependents."
       ]
     },
@@ -136,9 +136,6 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md",
-    "tooling/stacks/doc/adr/0008-a-delegated-stack-keeps-its-tool-cache.md",
-    "tooling/stacks/doc/adr/0017-an-import-never-changes-the-tool-that-checks-the-code.md",
-    "tooling/stacks/doc/adr/0019-a-delegated-verb-runs-as-one-tool-command.md"
+    "tooling/stacks/doc/adr/one-extension-per-stack-on-a-shared-core.md"
   ]
 }

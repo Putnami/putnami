@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// The command catalog is the single command vocabulary of the CLI (ADR 0001,
-// decision 1). It owns paths and subcommands, categories and summaries, usage
+// The command catalog is the single command vocabulary of the CLI.
+// It owns paths and subcommands, categories and summaries, usage
 // prose, typed flags, positionals, examples, related commands, structured-output
 // capability, and workspace requirements — as data. Every command surface is
 // derived from it: the categorized text help, the "Related Commands" block, the
@@ -386,7 +386,7 @@ type Command struct {
 	// fix.
 	//
 	// It lives on the catalog rather than in a second allowlist table because
-	// the catalog is the CLI's single command vocabulary (ADR 0001 §1): a
+	// the catalog is the CLI's single command vocabulary: a
 	// separate list would be a second description of the same commands, which
 	// internal/cli/structural_baseline_test.go exists to prevent.
 	Recovery bool
@@ -454,7 +454,7 @@ func StructuredRoots() []Command {
 //
 // This is the CLI's answer to "does this word take a subcommand", asked on the
 // argument-parsing path. The catalog is the only vocabulary and the
-// handler registry is only dispatch (ADR 0001 §1). It scans rather than caching
+// handler registry is only dispatch. It scans rather than caching
 // a set: the catalog is a few dozen entries, and a package-level set built from
 // it would be a second copy of the vocabulary — precisely what §1 forbids.
 func IsStructuredRoot(name string) bool {

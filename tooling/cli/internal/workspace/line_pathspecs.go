@@ -9,7 +9,7 @@ import (
 // scope path, then the committed contract of each generated client on the line
 // whose provider's contract lies outside it, sorted. A generated client commits
 // no generated code, so a commit that changes only its provider's contract is
-// the change that moves the client (CLI ADR 0087). The root line covers the
+// the change that moves the client. The root line covers the
 // whole tree and has no pathspec.
 func LinePathspecs(ws *Workspace, line string) []string {
 	if line == "" {

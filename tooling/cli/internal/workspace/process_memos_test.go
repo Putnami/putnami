@@ -8,7 +8,7 @@ import (
 
 // A machine worker forgets the loaded workspace before each run
 // (ForgetProcessMemos): a configuration edited between two runs moves no
-// index, and the next run loads what is on disk (CLI ADR 0116 §4).
+// index, and the next run loads what is on disk.
 func TestForgetProcessMemosDropsTheLoadedWorkspace(t *testing.T) {
 	dir := t.TempDir()
 	config := filepath.Join(dir, "putnami.workspace.json")

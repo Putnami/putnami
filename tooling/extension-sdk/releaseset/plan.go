@@ -92,7 +92,7 @@ type MemberRef struct {
 // selected member was built from, which a reused member records too because
 // the run's fingerprint vouches for it; Platforms is filled by publication for
 // members published as a multi-platform set, and Frameworks by the coordinator
-// when it commits the set (protocols/distribution ADR 0008), so a selected
+// when it commits the set, so a selected
 // member carries neither while it is planned. An unchanged or reused member
 // carries both from its record.
 //

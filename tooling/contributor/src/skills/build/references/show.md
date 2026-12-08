@@ -26,8 +26,8 @@ section gives the whole rule.
 - A behavior change: the spec increment, with the [spec](../../spec/SKILL.md)
   skill.
 - An architecture change: the architecture increment and a small diagram,
-  with the [design](../../design/SKILL.md) skill, which also records an ADR
-  and runs a bounded prototype when needed.
+  with the [design](../../design/SKILL.md) skill, which runs a bounded
+  prototype when needed and records a decision only where a check holds it.
 - A screen change: a mockup as static HTML built with the design system's
   components, captured as images into `.putnami/<issue>/`.
 
@@ -39,8 +39,8 @@ the slice reports measure against; a later change to it is a visible drift.
 When the outcome changes a declaration, the reviewer sees the intent before
 the code, and a drift costs one declaration edit, not a rewritten change.
 A declaration is a `putnami.features.json`, a `specs/*.json`, a
-`specs.baseline.json`, a `putnami.architecture.json`, a `decisions/<id>.json` or a
-decision record (ADR).
+`specs.baseline.json`, a `putnami.architecture.json` or a `decisions/<id>.json`.
+An ADR is not a declaration: it explains, and it goes with the code.
 
 1. Write the declarations first, and commit them alone: the commit touches no
    other file. Before you push it, run

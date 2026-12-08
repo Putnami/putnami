@@ -138,7 +138,6 @@ assertion is reported as proving nothing.
 
 ## Related
 
-- [ADR 0009 — the release rehearsal is a recorded verdict, not a release step](adr/0009-release-rehearsal-recorded-verdict.md)
 - [Release provenance policy](release-provenance.md)
 - [Compatibility and Migration](21-compatibility-and-migration.md)
 - [`tooling/repository-checks/specs/release-rehearsal.json`](../../repository-checks/specs/release-rehearsal.json)

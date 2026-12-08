@@ -122,13 +122,13 @@ type Toolchain struct {
 	Home string `json:"home,omitempty"`
 	// Path lists directories, relative to the component's stack root, that
 	// a task puts first on PATH, in this order, before its toolchain check:
-	// the tools the repository installs for itself, such as node_modules/.bin
-	// (ADR 0018). A directory that does not exist is left out.
+	// the tools the repository installs for itself, such as node_modules/.bin.
+	// A directory that does not exist is left out.
 	Path []string `json:"path,omitempty"`
 	// Ranges names the rules a range a file states follows: "" for Composer's
-	// syntax (ADR 0002), "pub-sdk" for a Dart SDK constraint and
+	// syntax, "pub-sdk" for a Dart SDK constraint and
 	// "pub-flutter" for a Flutter SDK constraint, as pub reads them for a
-	// package below language version 3.9 (ADR 0013). Version reads plain.
+	// package below language version 3.9. Version reads plain.
 	Ranges string `json:"ranges,omitempty"`
 	// Also are further toolchain checks every task runs, such as the Dart SDK
 	// a Flutter SDK bundles. An entry with no check takes this one's.
@@ -136,7 +136,7 @@ type Toolchain struct {
 	// Stated, when set, says the tool runs only the version its files state,
 	// or the one its variable names when set, as the Pants launcher does: the
 	// check of the toolchain on PATH takes that version when it is exact and
-	// starts no command (ADR 0021).
+	// starts no command.
 	Stated *StatedVersion `json:"stated,omitempty"`
 }
 
@@ -219,8 +219,8 @@ type Task struct {
 	// ReportSteps run after the steps whatever their outcome: they write the
 	// reports a runner that fails on a failed case leaves to a converter.
 	ReportSteps [][]string `json:"reportSteps,omitempty"`
-	// Batch runs the task once over several components of a delegated stack
-	// (ADR 0019): the scheduler groups the projects of one verb, and the
+	// Batch runs the task once over several components of a delegated stack:
+	// the scheduler groups the projects of one verb, and the
 	// stack reads each one's result from the tool's report.
 	Batch *Batch `json:"batch,omitempty"`
 }
@@ -298,7 +298,7 @@ type Coverage struct {
 	Optional bool `json:"optional,omitempty"`
 	// WarnWhenMissing makes a missing optional report the warning
 	// stacks.coverage_unavailable: a report only the project's own setup
-	// produces, such as a Coverlet or a SimpleCov one (ADR 0015).
+	// produces, such as a Coverlet or a SimpleCov one.
 	WarnWhenMissing bool `json:"warnWhenMissing,omitempty"`
 }
 

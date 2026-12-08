@@ -53,7 +53,7 @@ type ApiBridgeConfig struct {
 //   - Serves a declared server stream as enveloped messages ended by exactly one
 //     EndStreamResponse.
 //
-// See doc/adr/0001-bridge-reenters-the-endpoint-pipeline.md for why the bridge
+// See doc/adr/bridge-reenters-the-endpoint-pipeline.md for why the bridge
 // re-enters the pipeline and what the proto codec and the streamed shape are
 // derived from. Client and
 // bidirectional streams stay outside this contract: Connect carries at most one

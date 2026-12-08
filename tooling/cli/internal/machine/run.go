@@ -68,7 +68,7 @@ func RunOf(
 
 // RunFrom pairs an already-reduced session with its tasks, for the consumers
 // the engine hands both (the session writer). Reducing a
-// second time would be the duplicate tally ADR 0001 §2 forbids.
+// second time would be a duplicate tally.
 func RunFrom(
 	session *jobs.SessionResult,
 	planned []*jobs.ScheduledJob,

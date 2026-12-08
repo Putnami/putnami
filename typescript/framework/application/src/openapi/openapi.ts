@@ -727,7 +727,7 @@ function applyDeclaredResume(
 }
 
 /**
- * Publish the operation's declared continuation on its SSE transport (ADR 0013
+ * Publish the operation's declared continuation on its SSE transport (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly
  * of protocols/clientcontract).
  *
  * A reopened connection reads the stream again from a position, so only a safe
@@ -928,8 +928,9 @@ function clientErrors(route: DiscoveredRoute, contractProjection: ContractProjec
     errors.push({ status: 415, code: UNSUPPORTED_MEDIA_TYPE_CODE, retryable: false });
   }
   // `.mayThrowDetails()` names the schema of one code's `details` member; it is
-  // that error's schema and nothing else's (ADR 0006). A code declared twice —
-  // `.mayThrowDetails()` beside `.mayThrowWith()` — still projects one error.
+  // that error's schema and nothing else's (ADR a-declared-error-schema-describes-details of protocols/clientcontract).
+  // A code declared twice — `.mayThrowDetails()` beside `.mayThrowWith()` — still
+  // projects one error.
   const declaredDetails = new Set<ClientDeclaredError>();
   for (const code of new Set(route.responses?.errorCodes ?? [])) {
     const status = errorCodeToStatus[code] ?? 500;
@@ -957,8 +958,9 @@ function clientErrors(route: DiscoveredRoute, contractProjection: ContractProjec
       );
     }
     // The .throws() schema describes the details of every error at its status
-    // (ADR 0006), so it applies to each matching code. The stream error
-    // projection reads it the same way: by status, whatever the declared code.
+    // (ADR a-declared-error-schema-describes-details of protocols/clientcontract), so it applies to each matching
+    // code. The stream error projection reads it the same way: by status,
+    // whatever the declared code.
     // The implicit pair carries the envelope and never details, so it never
     // takes a details schema. A code that declares its own details with
     // .mayThrowDetails() keeps them: the declaration for one code is more
@@ -1092,8 +1094,7 @@ function validateClientOperation(
  * same as calling again, and a key field must name an input the endpoint
  * declares: one that names nothing keys every request on the same absent value
  * and hands one caller another caller's answer. Mirrors the Go provider, which
- * re-reads its published contract through the strict reader (ADR 0007 of
- * protocols/clientcontract).
+ * re-reads its published contract through the strict reader.
  */
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: each declared cache field has its own refusal
 function validateClientCachePolicy(
@@ -1233,7 +1234,7 @@ export function validateCacheInvalidationFields(doc: OpenApiDocument): void {
 
 /**
  * Refuse a cursor continuation whose output field or query parameter is not a
- * plain string the operation declares (ADR 0013 of protocols/clientcontract):
+ * plain string the operation declares (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of protocols/clientcontract):
  * the runtime copies a position verbatim from one to the other and never
  * interprets it. It runs on the finished document, whose components hold
  * every schema a message can reference. The rule is the strict readers'
@@ -1308,7 +1309,7 @@ function isCursorText(schema: OpenApiSchema | undefined): boolean {
  * `validateMethodCacheKeyFields` in go/framework/api): every three-digit 2xx
  * status, and in each every media type equal to `application/json` ignoring
  * case. The comparable values are `CacheResponseProperties` in
- * protocols/clientcontract (ADR 0007): one local component reference is
+ * protocols/clientcontract: one local component reference is
  * followed for a body and for each property.
  */
 function cacheResponseProperties(
@@ -1478,7 +1479,7 @@ function clientContractError(route: DiscoveredRoute, message: string): Error {
 
 /**
  * The JSON Schema of the Standard Schema validator an endpoint declared in a
- * slot, converted where the document is built (ADR 0010): `input` for a
+ * slot, converted where the document is built: `input` for a
  * request slot, `output` for the response.
  */
 function standardSlotSchema(
@@ -1684,7 +1685,7 @@ function applyDescriptorMetadata(
   return schema;
 }
 
-/** The declared width of an integer field, or the ADR 0004 default. */
+/** The declared width of an integer field, or the default width. */
 function integerWidth(constraints: readonly SchemaConstraint[]): IntegerWidth {
   const declared = constraints.find((constraint) => constraint.name === INTEGER_WIDTH_CONSTRAINT);
   return declared ? (declared.value as IntegerWidth) : DEFAULT_INTEGER_WIDTH;
@@ -1706,7 +1707,7 @@ const INTEGER_WIDTH_BOUNDS: Readonly<Record<IntegerWidth, { min: number; max: nu
 };
 
 /**
- * Project the declared width of an integer (ADR 0004): the `format` is always
+ * Project the declared width of an integer: the `format` is always
  * written, and the natural range is written when the author declared no
  * narrower bound.
  */
@@ -1978,7 +1979,7 @@ class ContractProjection {
         schema = { type: 'string' };
         break;
       case 'int':
-        // ADR 0004: a contract `int` is int64 on every transport. The width is
+        // A contract `int` is int64 on every transport. The width is
         // declared, never narrowed by the transport that carries it.
         schema = { type: 'integer' };
         applyIntegerWidth(schema, DEFAULT_INTEGER_WIDTH, true);

@@ -98,12 +98,7 @@ format ──→ check
 `@putnami/typescript` is a public, documented, maintained package classified
 `stable` in the [support catalog](https://putnami.dev/docs/support). The
 [typescript-project-toolchain specification](specs/typescript-project-toolchain.json)
-states the observable promise, and three accepted decisions explain the durable
-choices behind it:
-
-- [a batched phase must equal the solo runs it replaces](doc/adr/0001-batched-phases-must-equal-solo-runs.md);
-- [one workspace catalog owns shared dependency versions](doc/adr/0002-one-workspace-catalog-owns-shared-versions.md);
-- [a package must load before it ships](doc/adr/0003-a-package-must-load-before-it-ships.md).
+states the observable promise.
 
 The contract covers independently cached build phases with per-project output
 isolation, batch/solo equivalence and per-project failure isolation, catalog

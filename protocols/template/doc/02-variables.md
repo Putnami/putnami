@@ -6,7 +6,7 @@ before the suffix is stripped. Files without the suffix are copied verbatim.
 This page documents **engine behaviour**, not wire contract: the syntax and the
 variable set are owned by `@putnami/cli` and are deliberately not declared in
 `putnami.template.json` (see
-[ADR 0001](adr/0001-manifest-declares-identity-only.md)).
+[ADR manifest-declares-identity-only](adr/manifest-declares-identity-only.md)).
 
 ## Syntax
 

@@ -100,7 +100,7 @@ as sorted, unique, project-relative slash paths. On a step with an
 globs select. A run that measured no diff (`--all`, `--projects`) binds no
 value, and the task receives no parameter. A manifest that binds
 `selection.changedFiles` or declares `activation.changedFiles` requires
-`cliContract` 16 ([ADR 0015](adr/0015-a-step-reads-the-changed-files-from-contract-16.md)).
+`cliContract` 16.
 Strict validation refuses any other `from` or `path` (`unresolvable-binding`),
 and so does loading a manifest stamped 16. Below 16, such a binding loads and
 binds nothing.
@@ -150,7 +150,7 @@ binding folds the sorted list of each dependency's project and digest. An
 activation gate removed it, or no direct dependency runs the step) folds a
 fixed absent value; a required one fails planning, as any required `task`
 port does. A `dependsOn` edge to a producer the step binds no artifact of
-folds the producer's key, as before (CLI ADR 0043). A manifest that declares
+folds the producer's key, as before. A manifest that declares
 `fold` requires `cliContract` 32, and loading a manifest stamped 32 applies the
 same rules. A `^step` binding of a port that declares no `fold` stays inert, as
 below 32, and raises no stamp.
@@ -283,7 +283,7 @@ idle.
 The planner decides each gate once per plan for a project, and keeps the
 answer between runs with the witnesses of what it read: the stats of the
 directories it listed, of the files it read, and of the nearest directory of
-each path it found absent (CLI ADR 0132). While they hold, the next run
+each path it found absent. While they hold, the next run
 answers the gate without a walk or a read. `projectTypes` and `anyOf` require
 `cliContract` 28.
 

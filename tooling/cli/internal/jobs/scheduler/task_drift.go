@@ -1,4 +1,4 @@
-// Declared-output drift: protocol/extension ADR 0004.
+// Declared-output drift.
 //
 // A declared output carrying `drift` is bytes the repository COMMITS — a
 // generated client, a schema sidecar — and the question it asks is whether the
@@ -38,9 +38,9 @@
 // hosted run (SchedulerConfig.FirstGenerationTrackedOnly), the Git index tells
 // them apart: when it tracks no file under the output's root, the project is
 // one nobody committed yet, as after `putnami init`, and the first generation
-// reports nothing (ADR 0144). When it tracks one, a developer's machine warns
+// reports nothing. When it tracks one, a developer's machine warns
 // and asks for the commit, and CI fails under `fail`
-// (SchedulerConfig.FirstGenerationFails, ADR 0143). In a hosted run, where the
+// (SchedulerConfig.FirstGenerationFails). In a hosted run, where the
 // checkout is what the repository holds, `fail` keeps failing. A workspace
 // outside Git, or a host without git, tracks nothing. An index the run cannot
 // read for another reason proves nothing: the first generation warns, or fails
@@ -501,7 +501,7 @@ func (s *Scheduler) applyDriftVerdict(
 }
 
 // FirstGenerationPolicy is the SchedulerConfig a run's context gives a first
-// generation (ADR 0084, ADR 0143, ADR 0144): FirstGenerationFails in CI or a
+// generation: FirstGenerationFails in CI or a
 // hosted run, and FirstGenerationTrackedOnly in a run that is not hosted. So a
 // run that is not hosted reports nothing in a root Git does not track; in a
 // tracked root it warns on a developer's machine and fails in CI under `fail`.
@@ -510,8 +510,7 @@ func FirstGenerationPolicy(inCI, hosted bool) (fails, trackedOnly bool) {
 	return inCI || hosted, !hosted
 }
 
-// firstGenerationVerdict decides a first generation of an output under root
-// (ADR 0084, ADR 0143, ADR 0144): whether it is reported at all, whether it
+// firstGenerationVerdict decides a first generation of an output under root: whether it is reported at all, whether it
 // fails, and the read error a failure names. policyFails is the output's
 // `fail` policy.
 //

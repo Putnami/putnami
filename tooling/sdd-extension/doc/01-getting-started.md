@@ -166,9 +166,7 @@ column shows `-`.
 
 ## Where the decisions are recorded
 
-- [ADR 0013 — SDD is a standalone extension](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md)
+- [SDD is a standalone extension](../../cli/doc/adr/sdd-as-a-standalone-extension.md)
   — why this is an extension, why architecture ships inside it, why the
   extension reads the wire and never a loader, and why one validation step is
   uncached.
-- [ADR 0007 — the spec surface stays read-mostly](../../cli/doc/adr/0007-read-mostly-spec-surface.md)
-- [ADR 0008 — executable architecture semantics stay in the protocol](../../cli/doc/adr/0008-executable-architecture-command-boundary.md)

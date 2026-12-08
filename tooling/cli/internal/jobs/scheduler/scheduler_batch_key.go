@@ -69,8 +69,8 @@ func (s *Scheduler) readyBatch(job *ScheduledJob) (string, int) {
 	// rest of the context.
 	//
 	// A delegated task (its cache off) leaves out the project's own layers of
-	// its extension: the stack reads each member's from its project file
-	// (ADR 0019 of tooling/stacks), and a sync writes them per project, such
+	// its extension: the stack reads each member's from its project file,
+	// and a sync writes them per project, such
 	// as the file patterns of the project's depth. Folding them would split
 	// one verb into one command per project.
 	paramsJob := job

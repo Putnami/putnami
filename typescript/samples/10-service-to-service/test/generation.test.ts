@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Generation cell of the cross-language interop matrix, provider side. A client
-// is built, not committed (tooling/clientgen-extension ADR 0007): what this
+// is built, not committed (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed): what this
 // level owns is that the committed contract renders reproducibly, carries every
 // declared operation, and that a contract break changes what is rendered.
 

@@ -11,8 +11,8 @@ import (
 	"go.putnami.dev/sdk/extension/gitread"
 )
 
-// LFPolicyAttributes is the .gitattributes rule a new workspace carries
-// (decision D-W4): Git stores text with LF endings and checks it out with LF
+// LFPolicyAttributes is the .gitattributes rule a new workspace carries:
+// Git stores text with LF endings and checks it out with LF
 // on every platform, so a Windows checkout hashes the same bytes as a Linux one.
 const LFPolicyAttributes = "* text=auto eol=lf"
 

@@ -3067,7 +3067,7 @@ func TestReleaseMemberProjectRecordsTheLogicalIdentity(t *testing.T) {
 	}
 }
 
-// D14, amended by protocols/distribution ADR 0006: a publication may measure
+// D14: a publication may measure
 // impact against a channel it does NOT advance. The first push of a pull
 // request advances an empty `pr-7` and reads `canary`, so it republishes what
 // the branch changed instead of the whole workspace — and `canary`, which
@@ -3579,7 +3579,7 @@ func pullRequestDownstream() distribution.ReleaseSetMember {
 	}
 }
 
-// Protocols/distribution ADR 0007: a publication may release a member another
+// Protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint: a publication may release a member another
 // channel already published with the same fingerprint. canary's downstream
 // changed, so the plan selects it; pr-7 carries downstream with the
 // fingerprint this run computed, so the plan takes pr-7's record, rebound to

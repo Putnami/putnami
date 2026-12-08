@@ -309,22 +309,21 @@ var v3ValidFixtures = map[string]bool{
 	// `runOn: finally` finalizer.
 	"lifecycle-v3.json": true,
 	// A committed generated output carrying a drift policy on each path shape:
-	// a literal file at warn, a pathFrom directory at fail (protocol ADR 0004).
+	// a literal file at warn, a pathFrom directory at fail.
 	"declared-output-drift.json": true,
 	// A generated directory that is a workspace project of its own: the
-	// project document and module files are preserved on a pathFrom output
-	// (protocol ADR 0005).
+	// project document and module files are preserved on a pathFrom output.
 	"declared-output-preserves.json": true,
 	// A described contract only its task writes, emptied before the task
 	// executes and on a restore of an empty record, under the project and the
-	// workspace root (protocol ADR 0009).
+	// workspace root.
 	"declared-output-emptied.json": true,
 	// A file whose name the environment chooses, reported through a port and
-	// bounded to the subtree it lands in (protocol ADR 0010).
+	// bounded to the subtree it lands in.
 	"declared-output-within.json": true,
 	// A generated client that the projects depending on its project compile,
 	// as a file and a directory, at a literal and a reported path, under the
-	// project root (protocol ADR 0014).
+	// project root.
 	"declared-output-read-by-dependents.json": true,
 }
 

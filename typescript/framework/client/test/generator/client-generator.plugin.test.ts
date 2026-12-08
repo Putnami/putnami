@@ -9,7 +9,7 @@ import { ClientGeneratorPlugin, clientGenerator } from '../../src/generator/clie
 /**
  * clientGenerator() declares the application a client provider. It names no
  * target, output or package; its only effect is that the openapi() contract
- * names each operation's producer (tooling/clientgen-extension ADR 0007).
+ * names each operation's producer (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed).
  */
 
 const BUILD_OPTIONS = { publishCapabilityManifest: false, publishDesignGraph: false };

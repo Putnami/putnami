@@ -147,7 +147,7 @@ func extensionListEntries(extMap map[string]string, lockFile *lockfile.LockFile,
 
 // dependencyRows returns one list row per dependency of the workspace graph,
 // in walk order, with the extensions that require it and the reserved
-// provider commands discovery removed from it (ADR 0066).
+// provider commands discovery removed from it.
 func dependencyRows(dependencies []extension.GraphDependency, removed []extension.RemovedCapability, lockFile *lockfile.LockFile) []artifactListEntry {
 	rows := make([]artifactListEntry, 0, len(dependencies))
 	for _, dep := range dependencies {

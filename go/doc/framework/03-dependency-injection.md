@@ -415,7 +415,7 @@ err := cc.Start()
 ## Support and compatibility
 
 `go.putnami.dev/inject` is a public, documented, maintained package classified
-`stable`. Its dependency-injection specification and accepted lifetime ADR live
-next to the package source. Before v1.0.0, minor `0.x` releases may still
+`stable`. Its dependency-injection specification lives next to the package
+source. Before v1.0.0, minor `0.x` releases may still
 contain documented breaking changes; strict compatibility across every pre-1.0
 minor is not promised.

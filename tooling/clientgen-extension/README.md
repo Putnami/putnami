@@ -20,7 +20,7 @@ cannot represent.
 `.gen/clientgen` or `.gen/schema` is no longer supported, a breaking change
 that ships in a minor release. The Go `build-describe` owns both directories
 whole, so it fails while Git tracks a file there: the engine never empties an
-emptied output that holds a tracked file (CLI ADR 0068). The TypeScript
+emptied output that holds a tracked file. The TypeScript
 `build-generate` owns `.gen` whole and deletes such a file. Migrate each
 provider in three steps:
 
@@ -76,7 +76,7 @@ putnami build --projects my-consumer
 ```
 
 The generated files are built, not committed. See
-[`ADR 0007`](doc/adr/0007-a-generated-client-is-built-not-committed.md).
+[`ADR a-generated-client-is-built-not-committed`](doc/adr/a-generated-client-is-built-not-committed.md).
 
 Each generated package exports typed clients and registration functions.
 Register the binding on the consumer module:
@@ -153,7 +153,7 @@ derives that edge itself, so a client is selected when its provider's committed
 contract changes even though neither language's module graph contains the
 other. The client's identity folds the contract's digest and the generation
 options, so they reach every cache key of the client's tasks. The edge orders
-no job (CLI ADR 0087): generation reads a committed file, so it waits for no
+no job: generation reads a committed file, so it waits for no
 provider task. Under `--impacted`, a provider change that leaves
 `schema/openapi.json` alone selects no client. See
 `tooling/cli/doc/06-workspace-and-projects.md`.
@@ -168,7 +168,6 @@ operations discovery could not read is unreadable rather than empty. A
 handwritten transport that reaches such a provider is told to classify the
 callsite in the consumer project's `clientgen.external.json` rather than to
 generate a client that cannot exist.
-See [`ADR 0004`](doc/adr/0004-an-empty-first-party-contract-is-a-declaration.md).
 
 **What is cached and what is not.** The guard task itself
 (`clientgen-workspace-check`) is keyed on the input `git:**`, which holds the
@@ -176,7 +175,6 @@ candidate cut it reads, and declares `cache: {enabled: true, noOutput: true}`.
 Editing, adding, deleting or renaming a candidate moves the key; an ignored
 file is neither read nor keyed. The key holds no commit, ref or absolute path,
 so the same files at another commit or in another checkout replay the verdict.
-See [`ADR 0006`](doc/adr/0006-the-guard-reads-and-keys-on-the-git-candidate-cut.md).
 
 Every transport callsite the scanner finds is either associated with a
 first-party provider — which fails, because a generated binding must replace it
@@ -189,8 +187,7 @@ entries name no project: the directory does, and the strict decoder refuses a
 their project, is the older layout: at the workspace root it fails with the
 project file each entry moves to, and in a project directory it fails. A
 version 2 file at the workspace root is read only when a project lives at the
-root. See
-[`ADR 0005`](doc/adr/0005-each-project-commits-its-own-client-inventories.md).
+root.
 
 `clientgen.framework.json` covers a callsite no generated binding can replace,
 under one of three statuses. `framework-runtime` is the transport a generated
@@ -388,13 +385,8 @@ under load; the scan, which is what remains, was 1.3 s.
 
 The versioned metadata format is documented in
 [`protocols/clientcontract`](../../protocols/clientcontract/README.md). The
-accepted decisions are recorded in
-[`ADR 0001`](doc/adr/0001-clients-are-generated-from-the-published-contract.md),
-[`ADR 0003`](doc/adr/0003-drift-is-the-generator-tasks-verdict.md),
-[`ADR 0004`](doc/adr/0004-an-empty-first-party-contract-is-a-declaration.md),
-[`ADR 0006`](doc/adr/0006-the-guard-reads-and-keys-on-the-git-candidate-cut.md)
-and
-[`ADR 0007`](doc/adr/0007-a-generated-client-is-built-not-committed.md).
+accepted decision is recorded in
+[`ADR a-generated-client-is-built-not-committed`](doc/adr/a-generated-client-is-built-not-committed.md).
 
 ## Support status
 

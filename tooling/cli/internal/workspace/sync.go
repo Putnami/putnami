@@ -486,8 +486,8 @@ func probeWorkerCount(total int) int {
 // every sync would move its modification time, and a workspace's tooling has no
 // way to tell "the index was refreshed" from "the workspace changed". The
 // comparison is over CONTENT identity (the digests) plus the current digest of
-// every recorded input, read through the file index (ADR 0009 of
-// protocols/workspace) — never over the index file's own timestamps.
+// every recorded input, read through the file index — never over the index
+// file's own timestamps.
 func finishSync(root string, req SyncRequest, outcome *SyncOutcome, existing, rebuilt *Snapshot) *SyncOutcome {
 	if snapshotStillHolds(root, existing, rebuilt) {
 		outcome.Snapshot = existing

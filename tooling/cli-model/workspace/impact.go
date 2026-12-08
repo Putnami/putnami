@@ -45,7 +45,7 @@ type ChangeImpactOptions struct {
 
 	// PinSeeds are the tasks a moved extension pin re-keys, by project: the
 	// tasks of an installed extension whose implementation digest differs
-	// between the diff's base pin and the tree's (CLI ADR 0140). Each seeds its
+	// between the diff's base pin and the tree's. Each seeds its
 	// project with those tasks, under ImpactSeedExtensionPin, and propagates as
 	// a changed file's claim on them does. A whole seed, or one with no tasks,
 	// makes its project full: a caller without a task index cannot name them.
@@ -81,7 +81,7 @@ type PinSeed struct {
 // report. Every answer is sorted and deduplicated, so one trace reads the same
 // on every run.
 //
-// The index errs WIDE by construction, and the asymmetry ADR 0043 names is why:
+// The index errs WIDE by construction, and an asymmetry is why:
 // a task wrongly left out of an answer is a gate that never ran, while one
 // wrongly left in costs a job that had nothing to do — and the cache serves it.
 type TaskImpactIndex interface {
@@ -125,8 +125,8 @@ type TaskImpactIndex interface {
 
 	// TasksOfExtension returns every task an in-workspace extension project's
 	// manifest declares, or nil when the project declares no extension
-	// manifest. It is the extension-consumer scope of ADR 0042 said in the
-	// vocabulary above.
+	// manifest. It is the extension-consumer scope said in the vocabulary
+	// above.
 	TasksOfExtension(extensionProjectID string) []string
 
 	// TasksPlannedIn returns the entries of tasks, qualified as
@@ -310,7 +310,7 @@ type ImpactTrace struct {
 	// else.
 	//
 	// Without a TaskImpactIndex the entries are the extension project IDs of
-	// the ADR 0042 extension-consumer scope instead — the same relation at
+	// the extension-consumer scope instead — the same relation at
 	// project resolution. The two spellings never collide: a project ID starts
 	// with "/" and a task scope never does.
 	Scopes map[string][]string
@@ -548,7 +548,7 @@ type impactScope struct {
 	// toolTasks are the tasks an extension-consumer edge added: the project
 	// runs them because the tool that executes them moved, not because
 	// anything the project reads changed. They are part of its scope and
-	// nothing propagates out of them — the approximation ADR 0042 names.
+	// nothing propagates out of them — an approximation the cache key catches.
 	toolTasks map[string]bool
 	// declared are, on an extension project, the qualified tasks whose
 	// declaration a confined change to its manifest moved
@@ -926,7 +926,7 @@ func isExtensionManifestOf(p *Project, file string) bool {
 // extensionConsumerIndex — with every project in the closure carrying the TASKS
 // of it the change reaches.
 //
-// Selection is task-level (ADR 0044). A seed carries the tasks that read the
+// Selection is task-level. A seed carries the tasks that read the
 // changed file; a dependency or contract edge carries into the dependent the
 // tasks whose `^` step reference names one of the tasks the source runs, and
 // carries nothing when none does. A seeded `test` therefore reaches no
@@ -938,7 +938,7 @@ func isExtensionManifestOf(p *Project, file string) bool {
 // reached twice takes the UNION of what reached it.
 //
 // A contract edge fires only out of a provider listed in moved, the providers
-// whose committed contract is one of the changed files (ADR 0054): the
+// whose committed contract is one of the changed files: the
 // contract is the client's whole provider-side input, so an implementation
 // change of the provider reaches no client. moved.every fires every contract
 // edge with no evidence, which is ImpactReach's question about a change to a
@@ -958,13 +958,11 @@ func isExtensionManifestOf(p *Project, file string) bool {
 // extension whose manifest moved task and step declarations alone hands every
 // consumer the tasks whose declaration moved, and the edge names the manifest.
 // Nothing propagates out of the tasks the edge added: the consumer's own
-// sources did not change, which is the approximation ADR 0042 names and the
-// cache key catches.
+// sources did not change, an approximation the cache key catches.
 //
-// Without a TaskImpactIndex the walk is the project-level one it was before ADR
-// 0044: a seed is full, a dependency or contract edge makes a dependent full,
-// and an extension-consumer edge scopes a consumer to the extension project IDs
-// that reached it.
+// Without a TaskImpactIndex the walk is project-level: a seed is full, a
+// dependency or contract edge makes a dependent full, and an extension-consumer
+// edge scopes a consumer to the extension project IDs that reached it.
 //
 // The second result names, for every non-seed project in the closure, the edge
 // that reached it; the third lists, for every task-scoped project, its sorted
@@ -1237,9 +1235,9 @@ type contractMove struct {
 }
 
 // contractMoves is the contract-edge gate of one walk. Its zero value fires no
-// contract edge, so a caller that omits it cannot reopen the fan-out ADR 0054
-// closed. Only a caller asking about a change to a project as a whole sets
-// every.
+// contract edge, so a caller that omits it cannot reach the clients of a
+// provider whose contract did not move. Only a caller asking about a change to
+// a project as a whole sets every.
 type contractMoves struct {
 	every      bool
 	byProvider map[string]contractMove

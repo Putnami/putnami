@@ -3,8 +3,8 @@
 // Package devserve starts real systems through `putnami serve`: the CLI built
 // from this tree hands the verb to @putnami/dev's serve-up, built from this
 // tree too, which serves every member as a nested `putnami serve` run of the
-// same CLI behind its stable address and the worktree's front proxy (ADR 0005
-// of @putnami/dev). The members are this test binary in fixture mode. The
+// same CLI behind its stable address and the worktree's front proxy. The
+// members are this test binary in fixture mode. The
 // tests start processes and signal them, so they run in their own test
 // binary.
 package devserve

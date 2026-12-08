@@ -13,7 +13,7 @@ import (
 )
 
 // A materialized credential must stay valid for the window the engine tells
-// its jobs (CLI ADR 0101): a stored token that expires inside it serves a
+// its jobs: a stored token that expires inside it serves a
 // bearer, but a materialization mints a fresh one.
 func TestMaterializeMintsWhenTheStoredTokenExpiresInsideTheWindow(t *testing.T) {
 	endpoint := RegistryEndpoint{Registry: RegistryNPM, URL: "https://npm.example", Host: "npm.example"}

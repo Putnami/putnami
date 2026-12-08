@@ -142,11 +142,5 @@ open, planned, or being worked on carries no support status and no date.
 ## Changing this document
 
 Open a pull request. It is approved by the release owner, like any other
-governance decision.
-
-Durable rationale — why the release owner is a role bound to the license, why an
-exception must expire, and why the contributor path is proved by a test rather
-than asserted — is recorded in
-[ADR 0011](tooling/cli/doc/adr/0011-release-governance-and-neutral-ci.md).
-Reversing one of those decisions gets a new ADR that supersedes it, rather than
-a quiet edit here.
+governance decision. The pull request edits this document in place and states
+why.

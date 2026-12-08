@@ -221,5 +221,4 @@ See `doc/getting-started.md` and `protocols/events/doc/11-push-delivery.md` for 
   maps handler outcomes to ack, retry, or dead-letter responses.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
-contract is `specs/event-delivery.json`, with the decision in
-`doc/adr/0001-at-least-once-retry-and-terminal-outcomes.md`.
+contract is `specs/event-delivery.json`.

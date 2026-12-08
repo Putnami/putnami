@@ -30,8 +30,5 @@
       "id": "cancellation-cleanup",
       "text": "Signals cancel in-flight registry work, while command return always closes any dependency container created during preparation using a fresh cleanup context, including when preparation itself or later registry work fails."
     }
-  ],
-  "decisions": [
-    "go/framework/migration/migratecli/doc/adr/0001-prepare-production-graph-without-runtime-start.md"
   ]
 }

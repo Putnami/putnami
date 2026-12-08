@@ -61,8 +61,8 @@ func editLib(t *testing.T, dir string, edit func(string) string) {
 	mustWrite(t, filepath.Join(dir, "lib", "lib.go"), edit(identityLib))
 }
 
-// TestIdentityFollowsTheCompiledBytesNotTheSourceText is the measurement of
-// ADR 0017 in miniature, against the real toolchain: the identity of app's
+// TestIdentityFollowsTheCompiledBytesNotTheSourceText measures the test
+// identity in miniature, against the real toolchain: the identity of app's
 // test binary, which links lib, is the same at two checkout paths and after
 // an end-of-line comment in lib, and it moves with a line-shifting comment
 // (lib's line table and app's inlined copy of Add move) and with a body edit.

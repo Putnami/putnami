@@ -271,7 +271,7 @@ func TestDrift_Scaling(t *testing.T) {
 }
 
 // TestDrift_RuntimeCostPolicyIsDeployerOwned is the regression contract for
-// ADR 0003: no cost-policy knob may reappear anywhere under the runtime block.
+// ADR deployers-own-runtime-cost-policy: no cost-policy knob may reappear anywhere under the runtime block.
 //
 // It walks the whole runtime subtree on both sides rather than checking the
 // two definitions the removed field happened to live in. `cpuIdle` and

@@ -21,7 +21,7 @@ import (
 // contract that authorizes it. Bind takes two exact project IDs from this file
 // and reads nothing — no workspace, no graph, no detector — because turning an
 // observed dependency into an authorization is the "debt becomes permission"
-// anti-pattern ADR 0001 exists to forbid. `putnami architecture sync` refuses to
+// anti-pattern. `putnami architecture sync` refuses to
 // create an import for the same reason; adding one here is a reviewed diff, and
 // that review IS the authorization.
 //
@@ -81,14 +81,14 @@ func authoredSDDDomain() *arch.Builder {
 				arch.As("sdd.extension-runtime"),
 				arch.Status(archproto.StatusActive),
 				arch.Facts("extension_runtime_api"),
-				arch.Justification("This is an extension binary: it emits its phases, diagnostics, artifacts, and interactive result envelopes through the SDK runtime instead of writing the JSONL wire itself. The ADR 0013 boundary allows exactly this reference and forbids reaching into CLI internals."),
+				arch.Justification("This is an extension binary: it emits its phases, diagnostics, artifacts, and interactive result envelopes through the SDK runtime instead of writing the JSONL wire itself. The ADR sdd-as-a-standalone-extension boundary allows exactly this reference and forbids reaching into CLI internals."),
 				arch.Bind("/tooling/sdd-extension", "/tooling/extension-sdk"),
 			),
 			arch.Reference("sdd.protocol-contracts.v1", 1, arch.From("protocols", "protocols.wire-contracts.v1"),
 				arch.As("sdd.protocol-contracts"),
 				arch.Status(archproto.StatusActive),
 				arch.Facts("wire_contract_definitions"),
-				arch.Justification("The SDD extension validates features, specs, and architecture through the shared strict contract packages; the ADR 0013 boundary allows protocol and SDK references and forbids CLI internals."),
+				arch.Justification("The SDD extension validates features, specs, and architecture through the shared strict contract packages; the ADR sdd-as-a-standalone-extension boundary allows protocol and SDK references and forbids CLI internals."),
 				arch.Bind("/tooling/sdd-extension", "/protocols/architecture"),
 				arch.Bind("/tooling/sdd-extension", "/protocols/capabilities"),
 				arch.Bind("/tooling/sdd-extension", "/protocols/ci"),

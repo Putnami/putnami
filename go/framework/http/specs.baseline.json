@@ -5,6 +5,7 @@
     "go/http-services#bound-opt-outs",
     "go/http-services#bounded-streams",
     "go/http-services#caller-withdrawal",
+    "go/http-services#describe-builds-no-injected-dependency",
     "go/http-services#error-envelope",
     "go/http-services#failed-writes",
     "go/http-services#graceful-shutdown",
@@ -23,6 +24,7 @@
     "go/http-services#secure-headers",
     "go/http-services#stalled-request-body",
     "go/http-services#streamed-responses",
+    "go/http-services#typed-injected-handlers",
     "go/http-services#upgrade-admitted-wires",
     "go/http-services#websocket-framing"
   ]

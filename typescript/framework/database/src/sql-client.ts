@@ -2,12 +2,12 @@
  * Putnami-owned SQL client surface.
  *
  * `database()`, `Repository.conn()`, `useTxConnection()` and `reserve()` hand
- * out a {@link SqlClient}, never the driver's own object (see
- * doc/adr/0005-bun-sql-is-the-driver.md). The client runs on `Bun.SQL`: a
- * query it builds captures its template and runs only when awaited or
- * executed, on the connection the client chooses. The high-level API
- * (`Table`, `Repository`, `runInTransaction`, migrations, session store) never
- * exposed the driver in the first place.
+ * out a {@link SqlClient}, never the driver's own object (requirement
+ * the-sql-client-is-putnami-owned of specs/relational-persistence.json). The
+ * client runs on `Bun.SQL`: a query it builds captures its template and runs
+ * only when awaited or executed, on the connection the client chooses. The
+ * high-level API (`Table`, `Repository`, `runInTransaction`, migrations, session
+ * store) never exposed the driver in the first place.
  */
 
 /** A single result row, keyed by column name in camelCase. */

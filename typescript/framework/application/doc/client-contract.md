@@ -41,7 +41,7 @@ header resolved no identity still gets 401. With `verify`, the verifier is the o
 a request without a bearer token is anonymous even when another resolver set `ctx.user`. Its client security then lists the credential first and an
 anonymous alternative (`{ allOf: [] }`) last; a generated client presents the credential when its
 binding holds one and calls anonymously otherwise. An anonymous alternative on an endpoint that
-requires authentication, or before a credentialed one, rejects at spec-generation time (ADR 0002 of
+requires authentication, or before a credentialed one, rejects at spec-generation time (ADR an-optional-rule-serves-a-caller-that-presents-no-credential of
 `go/framework/security`).
 
 ```ts
@@ -72,7 +72,7 @@ endpoint()
   `resilience.stream.reconnect` is the consumer half of the same agreement, and one without the
   other rejects.
 - `sseContinuation` states how this operation's SSE transport continues after a broken connection
-  (clientcontract ADR 0013). `{ mode: 'cursor', cursor: { outputField, queryParameter } }` declares
+  (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). `{ mode: 'cursor', cursor: { outputField, queryParameter } }` declares
   **cursor mode**: every output message carries the provider's opaque position after it in
   `outputField`, a required plain-string property, and a reopened connection sends the position of
   the last message the consumer received in `queryParameter`, a declared plain-string query
@@ -101,8 +101,7 @@ endpoint()
   owns those schemas — and never become a shared component; contract components stay first-party.
   `external` stands alone: blank, beside a non-zero policy field, or declared without
   `api({ client })`, it is refused before the route is bound and again at spec-generation time. A
-  zero value such as `resume: false` is not a declaration, exactly as in Go. See
-  `protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md`.
+  zero value such as `resume: false` is not a declaration, exactly as in Go.
 
 ```ts nocheck
 endpoint()

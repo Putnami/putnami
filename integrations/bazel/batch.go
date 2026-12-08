@@ -94,7 +94,7 @@ func (r packageResult) passed(testing bool) bool {
 }
 
 // ReadBatch reads the build-event file a failed bazel test or bazel build over
-// several packages wrote in {batch} (ADR 0019 of tooling/stacks). A package's
+// several packages wrote in {batch}. A package's
 // targets are the labels //<package>:<name>. A package fails when one of its
 // tests ends other than passed or flaky, with Bazel's status and the end of
 // the test's log, or one of its targets failed or was aborted; it passes when

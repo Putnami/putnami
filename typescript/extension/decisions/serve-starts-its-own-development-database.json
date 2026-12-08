@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "serve-starts-its-own-development-database",
-  "statement": "putnami serve of a project that declares a database starts its own serve-labelled Postgres container, apart from the test server, and serve-app hands every datasource to the served process through DATABASE_BINDINGS; the runtime does not change",
-  "settled": "2026-11-30",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

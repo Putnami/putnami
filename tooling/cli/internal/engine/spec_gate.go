@@ -41,7 +41,7 @@ type specGateOutcome struct {
 	record *features.SpecVerificationRecord
 	// collected says the finalizer collected record, and clock that its
 	// verdicts read the instant of the evaluation (specgate.Reads): a machine
-	// worker holds a gate only when collected and not clock (CLI ADR 0116 §6a).
+	// worker holds a gate only when collected and not clock.
 	collected, clock bool
 }
 

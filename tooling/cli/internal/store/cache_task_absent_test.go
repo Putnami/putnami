@@ -11,7 +11,7 @@ import (
 // AbsentBeforeTreeReads answers true only for a destination that is absent
 // and whose closest existing directory has not changed since the run began to
 // read the tree: a removal since then, a present destination and a link above
-// it all answer false (ADR 0119).
+// it all answer false.
 func TestAbsentBeforeTreeReads(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("a platform without change times answers false for every destination")

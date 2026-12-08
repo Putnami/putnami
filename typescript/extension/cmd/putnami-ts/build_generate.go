@@ -355,8 +355,8 @@ func commitCapabilityManifest(projectPath, emittedPath string, optedIn bool) err
 const HTTPRoutesRelPath = "schema/http-routes.json"
 
 // commitHTTPRoutes makes the committed route inventory equal what the preBuild
-// hooks produced, in its committed form: the aggregate without its digest
-// (protocols/http-routes ADR 0003). The caller invokes it only after every hook returned with a
+// hooks produced, in its committed form: the aggregate without its digest.
+// The caller invokes it only after every hook returned with a
 // complete route evaluation and the aggregate validated
 // (hooks.Result.Unavailable is empty). emittedPath is that aggregate, promoted
 // in its committed form, including a known-empty one; it is "" when no hook wrote a

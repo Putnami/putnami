@@ -38,7 +38,7 @@ func discoverClients(view workspaceView, providers []provider) map[string][]Clie
 	byService := map[string]provider{}
 	clients := map[string][]ClientReport{}
 	for _, item := range providers {
-		// An empty contract generates no client (ADR 0004), so it has no
+		// An empty contract generates no client, so it has no
 		// binding to name.
 		if item.classification != ClassificationFirstParty || item.document == nil || item.emptyFirstPartyContract() {
 			continue

@@ -27,8 +27,7 @@ var removedRootSuccessors = map[string]string{
 	"contributor": "use `putnami doctor --machine` to read the machine load, " +
 		"and an extension may provide the language check under its own command group",
 	// compose left the core for an extension, which then removed it: serve
-	// starts a workload with the workloads it calls (ADR 0005 of the
-	// development extension).
+	// starts a workload with the workloads it calls.
 	"compose": "use `putnami serve <project>` to start a workload with the workloads it calls",
 }
 

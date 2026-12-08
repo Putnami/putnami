@@ -61,7 +61,7 @@ func startExiting(t *testing.T) *exec.Cmd {
 // TestAWorkerReapsTheDetachedChildItLetsGo pins ReleaseDetached: a CLI
 // process releases a detached child, which stays a zombie of its parent until
 // something waits it, and a worker, which outlives its runs, waits it so
-// none stays a zombie (CLI ADR 0116 §4).
+// none stays a zombie.
 func TestAWorkerReapsTheDetachedChildItLetsGo(t *testing.T) {
 	released := startExiting(t)
 	pid := released.Process.Pid

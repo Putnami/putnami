@@ -852,7 +852,7 @@ func ComputeJobCacheHashWith(
 		policy.RuntimeIdentity = append(policy.RuntimeIdentity, baseline)
 	}
 	// The tree facts the task declared, from the run's one read; the job
-	// context carries the same values (protocols/job ADR 0002).
+	// context carries the same values.
 	facts, err := treeFactIdentity(ws, job, cache, nil)
 	if err != nil {
 		return "", fmt.Errorf("cache key for %s: %w", job.Key(), err)
@@ -861,7 +861,7 @@ func ComputeJobCacheHashWith(
 
 	// Collect upstream hashes for dependencies. An edge to a producer whose
 	// artifact the job binds (an artifact input) folds the artifact's digest
-	// instead of the producer's key (artifact_inputs.go, CLI ADR 0043).
+	// instead of the producer's key (artifact_inputs.go).
 	var upstreamHashes []string
 	artifactProducers := job.ArtifactProducerKeys()
 	for _, depKey := range job.DependsOn {
@@ -967,7 +967,7 @@ func ComputeJobCacheHashWith(
 		return "", fmt.Errorf("hash extension implementation: %w", err)
 	}
 
-	// The line's base version is not a key input (ADR 0060): it comes from the
+	// The line's base version is not a key input: it comes from the
 	// tags and commit messages a checkout holds, which differ between lanes
 	// that build one tree. A task whose output embeds it declares it above.
 	if selection {
@@ -997,13 +997,13 @@ func ComputeJobCacheHashWith(
 	cacheKey.OSClass = hostOSClass(cacheKey.OSClass)
 	// A task whose directory outputs the scheduler empties before it executes
 	// keys apart from an engine that emptied nothing, whose entry for the same
-	// inputs can hold an earlier run's files (ADR 0064). A selection key carries
+	// inputs can hold an earlier run's files. A selection key carries
 	// the marker too: what a publication recorded under the other kind of entry
 	// is not known to be what this engine builds.
 	cacheKey.EmptiedOutputs = EmptiedOutputIDs(job)
 	if selection {
-		// The OS class keeps Windows cache entries apart from POSIX ones
-		// (D-W5). A selection key is compared with the one a publication
+		// The OS class keeps Windows cache entries apart from POSIX ones.
+		// A selection key is compared with the one a publication
 		// recorded on whatever host ran it, so it carries no OS class.
 		cacheKey.OSClass = ""
 	} else {
@@ -1022,7 +1022,7 @@ func ComputeJobCacheHashWith(
 }
 
 // KeysOnCandidateCut reports whether the job's task declares a key input on
-// the Git candidate cut (a `git:` pattern, ADR 0041), from the project, the
+// the Git candidate cut (a `git:` pattern), from the project, the
 // workspace or the dependency closure.
 func KeysOnCandidateCut(job *jobmodel.ScheduledJob) bool {
 	if job == nil || job.JobDef == nil ||

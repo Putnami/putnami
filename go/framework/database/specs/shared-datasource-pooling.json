@@ -52,8 +52,5 @@
         "a difference is a db.datasource declaration error naming both datasources and each differing field, never a larger ceiling or a second pool."
       ]
     }
-  ],
-  "decisions": [
-    "go/framework/database/doc/adr/0003-shared-physical-pool-per-database.md"
   ]
 }

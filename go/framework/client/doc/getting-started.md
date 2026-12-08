@@ -112,8 +112,7 @@ if err := verifyDigest(raw.Bytes()); err != nil { // the caller's own canonical-
 A cached answer delivers the stored bytes, as a copy. A failed call leaves
 `Bytes()` nil. The option is refused with `client.config` before anything is
 sent on Connect with the `proto` encoding, on a void or raw octet operation,
-and on a stream; a sink serves one call at a time. See
-[ADR 0008](adr/0008-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
+and on a stream; a sink serves one call at a time.
 
 ### Static non-secret headers
 
@@ -562,9 +561,7 @@ resp, err := c.Do(ctx, &client.Request{Path: "/api/slow"})
 ## Contract and compatibility
 
 See the [typed service clients
-specification](../specs/typed-service-clients.json), the [resilience-chain
-ADR](adr/0001-resilience-is-an-ordered-chain.md), the [producer-lineage
-ADR](../../api/doc/adr/0002-generated-clients-carry-producer-lineage.md), and
+specification](../specs/typed-service-clients.json) and
 [support evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

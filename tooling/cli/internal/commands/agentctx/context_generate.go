@@ -166,8 +166,7 @@ func ensureContextExtensions(ctx context.Context, wsRoot string, cfg *wsproto.Co
 			return fmt.Errorf("lock/store mismatch for extension %q (locked %s): cannot load the lock-pinned extension: %w", name, entry.Version, err)
 		}
 	}
-	// The locked dependencies of the declared extensions are inputs too
-	// (ADR 0066). One the lock does not pin is left to discovery, which
+	// The locked dependencies of the declared extensions are inputs too. One the lock does not pin is left to discovery, which
 	// reports it with its dependent, like an unpinned declared extension.
 	var restoreErr error
 	extension.WalkWorkspaceGraph(wsRoot, cfg, lf, extension.WalkOptions{

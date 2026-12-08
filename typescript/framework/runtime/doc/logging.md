@@ -258,8 +258,7 @@ if (logger.isEnabled('debug')) {
 }
 ```
 
-The rule is the same in Go; see
-[ADR 0002 of go.putnami.dev/logger](../../../../go/framework/logger/doc/adr/0002-the-log-level-is-live.md).
+The rule is the same in Go.
 
 ### Other Options
 

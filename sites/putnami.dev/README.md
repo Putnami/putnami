@@ -50,7 +50,7 @@ there:
 
 | Published under | Source of truth | Mechanism |
 |---|---|---|
-| `/docs/00-…06-`, `/docs/adr`, `/docs/09-frameworks/index.md`, `/docs/13-labs/**` (except the copies below) | `sites/putnami.dev/doc/` | `putnami.json` `generate.assets` copy |
+| `/docs/00-…06-`, `/docs/09-frameworks/index.md`, `/docs/13-labs/**` (except the copies below) | `sites/putnami.dev/doc/` | `putnami.json` `generate.assets` copy |
 | `/docs/13-labs/01-spec-driven-development` | `tooling/sdd-extension/doc/` | `putnami.json` `generate.assets` copy |
 | `/docs/08-tooling-&-workspace` | `tooling/doc/` | `putnami.json` `generate.assets` copy |
 | `/docs/13-labs/03-observe` | `tooling/observe/doc/` | `putnami.json` `generate.assets` copy |
@@ -306,8 +306,7 @@ on, so `putnami serve` needs no key.
 Every page here is `page().static()`, which is the case the package had listed
 as a non-goal: pre-rendered HTML is produced at build time, with no request, so
 the renderer writes no tracker into it. The page-view middleware now injects it
-into the response instead, carrying that request's own page-view id — see
-`typescript/framework/analytics/doc/adr/0005-pre-rendered-pages-get-the-tracker-at-serve-time.md`.
+into the response instead, carrying that request's own page-view id.
 
 `src/analytics.ts` is the whole action vocabulary. `/privacy` names every entry
 of it in plain language, and `test/privacy.test.ts` fails if the two drift or

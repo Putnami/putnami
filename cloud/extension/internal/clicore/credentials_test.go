@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestPutnamiHomeFollowsTheOSUserHomeRule pins decision D-W7: the Putnami home
+// TestPutnamiHomeFollowsTheOSUserHomeRule pins the home rule: the Putnami home
 // resolves through the os.UserHomeDir rule on every platform. On Windows that
 // is %USERPROFILE%, and a HOME that a POSIX shell exports there is ignored.
 func TestPutnamiHomeFollowsTheOSUserHomeRule(t *testing.T) {

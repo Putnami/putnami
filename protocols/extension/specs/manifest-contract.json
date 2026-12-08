@@ -242,25 +242,8 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0001-cli-foundation-boundaries.md",
-    "tooling/cli/doc/adr/0002-cli-vnext-contracts.md",
-    "protocols/extension/doc/adr/0001-ecosystem-profiles-declared-by-extensions.md",
-    "protocols/extension/doc/adr/0002-runtime-toolchains-are-lock-pinned-under-the-current-contract.md",
-    "protocols/extension/doc/adr/0003-a-declared-directory-output-may-cede-one-subpath.md",
-    "protocols/extension/doc/adr/0004-a-declared-output-may-police-its-own-drift.md",
-    "protocols/extension/doc/adr/0005-a-declared-directory-output-may-preserve-workspace-files.md",
-    "protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md",
-    "protocols/extension/doc/adr/0008-workspace-requirement-and-group-default-need-no-contract.md",
-    "protocols/extension/doc/adr/0009-an-optional-project-output-may-ask-to-be-emptied.md",
-    "protocols/extension/doc/adr/0021-an-emptied-file-output-is-removed.md",
-    "protocols/extension/doc/adr/0010-a-path-from-output-may-bound-its-path.md",
-    "protocols/extension/doc/adr/0011-a-publish-task-declares-the-channels-it-serves.md",
-    "protocols/extension/doc/adr/0012-a-provisioned-candidate-names-the-pinned-archive-executable.md",
-    "protocols/extension/doc/adr/0013-a-default-that-takes-positionals-requires-contract-15.md",
-    "protocols/extension/doc/adr/0014-a-declared-output-may-be-read-by-dependents.md",
-    "protocols/extension/doc/adr/0020-a-host-hook-may-run-at-the-prompt-in-the-background.md",
-    "tooling/cli/doc/adr/0105-a-toolchain-that-names-its-own-executable-is-recorded.md",
-    "protocols/collaboration/doc/adr/0004-a-provider-is-declared-under-providers-and-speaks-its-own-wire.md",
-    "protocols/collaboration/doc/adr/0007-a-declared-result-member-may-join-version-1.md"
+    "tooling/cli/doc/adr/cli-vnext-contracts.md",
+    "protocols/extension/doc/adr/ecosystem-profiles-declared-by-extensions.md",
+    "protocols/extension/doc/adr/agent-content-is-an-additive-contract.md"
   ]
 }

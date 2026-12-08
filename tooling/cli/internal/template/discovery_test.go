@@ -10,7 +10,7 @@ import (
 
 // A lock that cannot be read is noted once per workspace and reason in a
 // process, and once per run in a machine worker, which forgets the notices it
-// printed before each run (ForgetProcessMemos, CLI ADR 0116 §4).
+// printed before each run (ForgetProcessMemos).
 func TestAnUnreadableLockIsNotedOncePerRun(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "putnami.lock.json"), []byte("{not json"), 0o644); err != nil {

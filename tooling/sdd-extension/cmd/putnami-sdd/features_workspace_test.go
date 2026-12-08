@@ -21,7 +21,7 @@ import (
 // a workspace job context in; a result, a JSONL stream and the evidence
 // fragment file out. The step states findings and never decides, so its
 // whole verdict on the wire is the file: no diagnostic, and success whatever
-// the findings say (ADR 0006 of this extension, ADR 0134 of the CLI).
+// the findings say.
 
 // sddMember is ref as a member that names this extension, which the
 // per-project command's activation requires.

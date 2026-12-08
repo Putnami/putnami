@@ -295,7 +295,7 @@ func installedTsc(projectPath, workspaceRoot string) (string, bool) {
 // are checked in order, each for a tracked file first.
 //
 // The check reads the candidate cut the build's key holds, from the job
-// context when the task declares `candidateFiles` (doc/adr/0015): a path the
+// context when the task declares `candidateFiles`: a path the
 // index tracks carries its index mode, and an untracked path in the cut is one
 // Git does not ignore. It starts no Git. An output the build has not created
 // yet holds nothing, so a build whose outputs Git does not ignore is refused

@@ -30,7 +30,7 @@ func TestDisableHTTP2_SetsTheExplicitOptOut(t *testing.T) {
 }
 
 // A runtime block that states http2 is the workload's own opt-in (or opt-out):
-// the default never overrides it (ADR 0013).
+// the default never overrides it.
 func TestDisableHTTP2_KeepsAnAuthoredStatement(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		stated := want

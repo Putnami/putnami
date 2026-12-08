@@ -33,7 +33,7 @@ Supported scalar types: `string`, `int`, `int64`, `float64`, `bool`,
 YAML sources also recursively populate nested structs, slices, and typed maps
 when their keys and values can be mapped to the target types.
 
-Fields tagged `sensitive:"true"` are routed to the secrets store at publish time and surfaced via `config.SensitiveFields(def)` / `config.IsSensitiveField(def, name)` at runtime so loggers and serializers can redact them. See [ADR 0001: `sensitive` decides the store](../../../protocols/config/doc/adr/0001-sensitive-decides-the-store.md).
+Fields tagged `sensitive:"true"` are routed to the secrets store at publish time and surfaced via `config.SensitiveFields(def)` / `config.IsSensitiveField(def, name)` at runtime so loggers and serializers can redact them. See [`sensitive` decides the store](../../../protocols/config/doc/adr/sensitive-decides-the-store.md).
 
 ## Auto-Discovery
 
@@ -133,7 +133,6 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [typed
-configuration specification](specs/typed-configuration.json) and [precedence
-ADR](doc/adr/0001-precedence-and-fail-loud-mapping.md). Before v1.0, follow the
+configuration specification](specs/typed-configuration.json). Before v1.0, follow the
 workspace [migration-based compatibility policy](../../../RELEASE.md); do not
 infer strict compatibility between every `0.x` minor.

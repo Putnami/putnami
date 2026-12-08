@@ -26,18 +26,18 @@ type RemoteError struct {
 	RemoteCode  string
 	GRPCCode    *int
 	// Payload is the provider-declared, schema-validated `details` member of the
-	// first-party error envelope — never the envelope itself (ADR 0006). It is
-	// nil when details are undeclared or must be omitted to redact a credential
-	// while preserving the declared schema. A malformed declared body is
-	// surfaced as client.response instead of a RemoteError.
+	// first-party error envelope — never the envelope itself (clientcontract
+	// ADR a-declared-error-schema-describes-details). It is nil when details are undeclared or must be omitted to
+	// redact a credential while preserving the declared schema. A malformed
+	// declared body is surfaced as client.response instead of a RemoteError.
 	Payload json.RawMessage
-	// Message is the first-party envelope's free-text `message` member (ADR
-	// 0003), with every occurrence of this call's own credential material —
-	// raw, standard base64 or raw URL base64 — replaced inline by
-	// "[REDACTED]", so the surrounding prose survives; a message that is one
-	// opaque base64 value whose bytes disclose a secret is replaced whole. It
-	// is empty unless the binding sets ServiceBinding.CarryRemoteMessage, and
-	// empty when the response carried no message. The consumer opts in because
+	// Message is the first-party envelope's free-text `message` member
+	// (clientcontract ADR stable-error-codes-are-the-go-framework-vocabulary), with every occurrence of this call's own
+	// credential material — raw, standard base64 or raw URL base64 — replaced
+	// inline by "[REDACTED]", so the surrounding prose survives; a message
+	// that is one opaque base64 value whose bytes disclose a secret is replaced
+	// whole. It is empty unless the binding sets ServiceBinding.CarryRemoteMessage,
+	// and empty when the response carried no message. The consumer opts in because
 	// the prose is written for the human who made the request: a consumer that
 	// displays it owns what it logs, and one that only forwards the failure
 	// keeps the pre-opt-in exposure. Unlike Payload it needs no
@@ -148,10 +148,11 @@ func decodeRemoteError(identity callIdentity, response *Response, declared []cli
 		remote.GRPCCode = selected.GRPCCode
 		remote.retryable = selected.Retryable != nil && *selected.Retryable
 		if selected.Schema != nil {
-			// ADR 0006: the declared schema describes the `details` member, so it
-			// is checked against `details` alone and never against the envelope
-			// carrying it. An absent or non-conforming details body where a
-			// schema is declared is a contract violation, not a degradation.
+			// clientcontract ADR a-declared-error-schema-describes-details: the declared schema describes the `details`
+			// member, so it is checked against `details` alone and never against
+			// the envelope carrying it. An absent or non-conforming details body
+			// where a schema is declared is a contract violation, not a
+			// degradation.
 			var valid bool
 			remote.Payload, valid = sanitizedErrorPayload(envelope.Details, selected.Schema, schemas, secrets)
 			if !valid {
@@ -179,9 +180,10 @@ func selectDeclaredError(status int, code string, declared []clientcontract.Decl
 }
 
 // firstPartyErrorEnvelope is the error body every first-party endpoint writes in
-// either language: `{code, error, message, details?}` (ADR 0003). The stable
-// code and the declared detail body live in separate members, so a declared
-// schema is validated against Details alone (ADR 0006). `message` is read here
+// either language: `{code, error, message, details?}` (clientcontract
+// ADR stable-error-codes-are-the-go-framework-vocabulary). The stable code and the declared detail body live in separate
+// members, so a declared schema is validated against Details alone
+// (clientcontract ADR a-declared-error-schema-describes-details). `message` is read here
 // and, when the binding opted in, scrubbed of this call's own credential
 // material before reaching RemoteError.Message; `error` is never carried onto
 // RemoteError because every first-party writer sets it to

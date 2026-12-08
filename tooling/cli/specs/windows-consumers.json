@@ -92,7 +92,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0012-install-trust-and-release-smoke.md",
-    "tooling/cli/doc/adr/0052-windows-consumers-junctions-job-objects-lf-and-long-paths.md"
+    "tooling/cli/doc/adr/install-trust-and-release-smoke.md"
   ]
 }

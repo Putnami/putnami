@@ -9,7 +9,7 @@ import (
 )
 
 // TestValidateWorkspaceRunsTheFeaturesStep pins the move of the feature
-// validation (ADR 0006 of this extension): `validate` keeps no features step,
+// validation: `validate` keeps no features step,
 // `validate-workspace` runs it once, and the task declares the evidence
 // fragment file the CLI's verdict reads as a required file of its command
 // output.
@@ -63,11 +63,11 @@ func TestValidateWorkspaceRunsTheFeaturesStep(t *testing.T) {
 		t.Errorf("features-validate cache = %+v, want enabled and keeping its declared file", task.Cache)
 	}
 	// The key is the workspace's candidate cut, an interim the description
-	// states until the collector of ADR 0006 of protocols/evidence lands.
+	// states until an evidence collector keys each check on what it reads.
 	if repository := task.Inputs["repository"]; repository.From != "workspace" || len(repository.Files) != 1 || repository.Files[0] != "git:**" {
 		t.Errorf("features-validate repository input = %+v, want the workspace's git:**", repository)
 	}
-	if !strings.Contains(task.Description, "interim") || !strings.Contains(task.Description, "ADR 0006 of protocols/evidence") {
+	if !strings.Contains(task.Description, "interim") || !strings.Contains(task.Description, "until an evidence collector") {
 		t.Errorf("features-validate description does not state that its key is an interim: %q", task.Description)
 	}
 }

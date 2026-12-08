@@ -116,7 +116,7 @@ coordinated, so adding a language meant changing the protocol, the CLI and the
 distribution backend at once — and the shape of a registry entry lived in prose
 nobody could validate. An extension already owns the publish job of its
 ecosystem and the metadata it emits, so it owns the definition too
-([ADR 0001](doc/adr/0001-ecosystem-profiles-declared-by-extensions.md), D12/D29).
+([ADR ecosystem-profiles-declared-by-extensions](doc/adr/ecosystem-profiles-declared-by-extensions.md)).
 
 A profile, under `ecosystems`:
 
@@ -203,8 +203,8 @@ into the private directory the engine names in `PUTNAMI_PUBLICATION_OUTBOX`
 (`PublicationOutbox`) at its root, last. The engine reads the descriptor after
 the job exits and sends each member to the credential provider, which re-hashes
 every artifact and uploads with a bearer the job never holds
-([SDK ADR 0004](../../tooling/extension-sdk/doc/adr/0004-a-publication-job-packs-and-the-engine-uploads.md),
-[registry ADR 0004](../registry/doc/adr/0004-an-uploader-capability-on-the-provider-session.md)).
+([SDK ADR a-publication-job-packs-and-the-engine-uploads](../../tooling/extension-sdk/doc/adr/a-publication-job-packs-and-the-engine-uploads.md),
+[registry ADR publication-ops-behind-a-negotiated-capability](../registry/doc/adr/publication-ops-behind-a-negotiated-capability.md)).
 Members that a route does not manage publish themselves and are not listed.
 
 | Field | Meaning |
@@ -315,9 +315,8 @@ protocol v2, and lock format v2. Adaptation of contract ≤ 2 manifests is
 [`adaptation_ratchet_test.go`](adaptation_ratchet_test.go) parses this package's
 own source and fails if an adaptation function reappears, so the middle tier
 cannot come back by accident. The reasoning is recorded in
-[ADR 0002 of `@putnami/cli`](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md),
-whose scope explicitly covers this module; the boundaries it extends are in
-[ADR 0001](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md).
+[ADR cli-vnext-contracts of `@putnami/cli`](../../tooling/cli/doc/adr/cli-vnext-contracts.md),
+whose scope explicitly covers this module.
 
 Contract 4 adds `sessionPrerequisites`. Their selection, projected parameters
 and functional verification gates are part of the command's execution meaning,
@@ -399,8 +398,7 @@ first-party tests. They are not implementations of this contract and keep their
 own features, as do the CLI commands that deliver "my language works in
 Putnami".
 
-The spec lists every ADR under [`doc/adr`](doc/adr). Two more decisions scope
+The spec lists every ADR under [`doc/adr`](doc/adr). One more decision scopes
 `protocols/extension` explicitly:
 
-- [ADR 0001 — CLI foundation boundaries: catalog, result, engine](../../tooling/cli/doc/adr/0001-cli-foundation-boundaries.md)
-- [ADR 0002 — CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/0002-cli-vnext-contracts.md)
+- [CLI vNext: one contract with four surfaces, and the ratchets that hold it](../../tooling/cli/doc/adr/cli-vnext-contracts.md)

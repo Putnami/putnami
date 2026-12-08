@@ -262,9 +262,7 @@ may still require documented migrations; see the repository
 
 The durable backend and isolation contract is
 [`go/object-storage`](specs/object-storage.json). Provider and bucket isolation
-are recorded in [ADR 0001](doc/adr/0001-backend-and-bucket-isolation.md), and
-constraint enforcement in
-[ADR 0002](doc/adr/0002-enforce-constraints-on-the-plugin-backend.md). They are
+and constraint enforcement are
 protected by [`backend_test.go`](backend_test.go), [`constrain_test.go`](constrain_test.go),
 [`file_test.go`](file_test.go), [`binding_test.go`](binding_test.go), and
 [`stat_test.go`](stat_test.go).

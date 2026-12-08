@@ -199,8 +199,7 @@ revision and time when the binary was built with `-buildvcs`. A generated
 
 ## Contract and compatibility
 
-See the [platform endpoints specification](../specs/platform-endpoints.json), the
-[probe-discovery ADR](adr/0001-probe-discovery-happens-on-the-request-path.md),
+See the [platform endpoints specification](../specs/platform-endpoints.json)
 and [support evidence](../README.md#support-and-contract). The package is stable
 and maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

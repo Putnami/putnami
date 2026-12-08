@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The negotiated SSE wire of protocol v1 (ADR 0013). A runtime asks for it
+// The negotiated SSE wire of protocol v1 (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). A runtime asks for it
 // only on an operation whose SSE transport declares a continuation, and a
 // provider grants it only on a route that declares one. Everything else keeps
 // the legacy framing, byte for byte.

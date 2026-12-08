@@ -28,8 +28,7 @@ type PinMovementFunc func(ext *extension.ExtensionDescription, baseDir string) (
 // the workspace's install (extension.Installer.AdmitLocked).
 type PinArchiveAdmitter func(ctx context.Context, name string, lockEntry lockfile.LockEntry) (string, error)
 
-// CompareExtensionPins answers ImpactedSelectionOptions.ComparePins
-// (CLI ADR 0140): for each extension the run loaded as installed whose pin
+// CompareExtensionPins answers ImpactedSelectionOptions.ComparePins: for each extension the run loaded as installed whose pin
 // moved between the lock at diffBase and the tree's lock, whether every task
 // it declares re-keys, or which runtime entries re-key the tasks that run
 // them. A pin moves when its version, its manifest hash or its archive digest

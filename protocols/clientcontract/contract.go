@@ -235,7 +235,7 @@ type Transport struct {
 }
 
 // SSETransport records how a first-party server-sent event stream continues
-// after its connection breaks (ADR 0013).
+// after its connection breaks (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
 type SSETransport struct {
 	// Continuation is the provider half of the continuation agreement. The
 	// consumer half is the effective resilience.stream.reconnect.

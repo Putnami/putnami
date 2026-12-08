@@ -537,8 +537,8 @@ describe('capabilities producer', () => {
 
   // Twin of TestReconcileCapabilityManifestV2_SlottedLoadersAreSourceDiscoverersAndActivate
   // in the TypeScript extension: both runtimes keep route schemas for the
-  // first-slot keys only and classify every slotted key as a source discoverer
-  // (ADR 0006), so either side reconciles what the other emits.
+  // first-slot keys only and classify every slotted key as a source discoverer,
+  // so either side reconciles what the other emits.
   it('publishes the slotted loaders of a second api(), static() or events() as source discoverers', async () => {
     const root = projectRoot('slotted-loaders');
     mkdirSync(join(root, '.gen', 'src'), { recursive: true });

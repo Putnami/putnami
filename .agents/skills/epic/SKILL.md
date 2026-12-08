@@ -58,7 +58,7 @@ tokens, active minutes, sessions at once. Wait for the approval. One approval
 covers every child: a child starts its code without asking again, with its
 estimate's high bound as its share. A child stops for the owner only when it
 passes 150 % of its share, touches a sensitive zone its plan did not name,
-must change the approved design, or contradicts an ADR.
+or must change the approved design or a settled decision.
 
 ## 3. Create the tasks
 

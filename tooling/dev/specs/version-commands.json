@@ -85,8 +85,6 @@
     }
   ],
   "decisions": [
-    "tooling/dev/doc/adr/0002-the-dev-extension-serves-version-get-and-tag.md",
-    "tooling/dev/doc/adr/0004-version-notes-writes-every-line-in-one-commit.md",
-    "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
+    "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md"
   ]
 }

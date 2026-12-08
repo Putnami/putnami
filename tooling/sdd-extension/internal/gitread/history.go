@@ -14,7 +14,7 @@ import (
 // commit is read as its origin counterpart, origin/<base>. It is the reading of
 // a job whose context carries no change history; the CLI resolves the history
 // it carries as the impacted selection does, which also reads origin/<branch>
-// for a base that shares no commit with HEAD (protocols/job ADR 0003 point 4).
+// for a base that shares no commit with HEAD.
 // A base that names nothing, or that shares no commit with HEAD, is an error.
 func MergeBase(repoRoot, base string) (string, error) {
 	resolved, err := sdkgit.ResolveCommit(repoRoot, base)

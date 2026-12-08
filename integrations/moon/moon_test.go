@@ -291,8 +291,7 @@ func TestImportModeMapsAProjectToItsLanguageExtension(t *testing.T) {
 	// api's Vitest test and bare ESLint lint move to @putnami/typescript,
 	// which records the runner and the linter, with no type check the test
 	// did not run and no fix the lint did not write; its tsc -b is no package.json
-	// build script, so its build keeps running through moon (ADR 0017 of
-	// tooling/stacks).
+	// build script, so its build keeps running through moon.
 	api := readProjectFile(t, root, "apps/api")
 	if !reflect.DeepEqual(api["extensions"], []any{ExtensionName, "@putnami/typescript"}) ||
 		!reflect.DeepEqual(api["disable"], map[string]any{"jobs": []any{"@putnami/moon:lint", "@putnami/moon:test", "@putnami/typescript:build"}}) ||
@@ -322,7 +321,7 @@ func TestImportModeMapsAProjectToItsLanguageExtension(t *testing.T) {
 			"tasks": map[string]any{"test": map[string]any{"steps": []any{[]any{"moon", "run", "{component}:unit"}}, "batch": map[string]any{"steps": []any{[]any{"moon", "run", "{component}:unit"}}}}}}}) {
 		t.Errorf("packages/pricing = %v", pricing)
 	}
-	// D-066: api has no tsconfig*.json, so the import writes one.
+	// api has no tsconfig*.json, so the import writes one.
 	if config, _ := os.ReadFile(filepath.Join(root, "apps/api/tsconfig.json")); string(config) != "{\n  \"extends\": \"../../tsconfig.json\"\n}\n" {
 		t.Errorf("apps/api tsconfig = %q", config)
 	}
@@ -358,7 +357,7 @@ func TestImportModeMapsAProjectToItsLanguageExtension(t *testing.T) {
 		t.Errorf("a delegated api keeps the TypeScript options: %v", options)
 	}
 	// A workspace that records no mode imports, as putnami init does without
-	// a terminal (D-064).
+	// a terminal.
 	if mode, err := Mode(t.TempDir()); err != nil || mode != ModeImport {
 		t.Errorf("a workspace without a mode: %s %v", mode, err)
 	}

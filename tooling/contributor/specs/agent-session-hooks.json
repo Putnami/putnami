@@ -178,12 +178,5 @@
         "A Stop with nothing else to deliver continues the turn once for it, unless the host already continues a Stop. A sync that succeeds resets the count, and the next 3 failures in a row give a new notice."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/contributor/doc/adr/0007-the-contributor-declares-agent-session-hooks.md",
-    "tooling/contributor/doc/adr/0018-a-plan-change-syncs-within-the-turn.md",
-    "protocols/collaboration/doc/adr/0012-a-sync-carries-the-sessions-web-address.md",
-    "protocols/collaboration/doc/adr/0013-a-sync-carries-the-persons-last-request.md",
-    "protocols/collaboration/doc/adr/0009-a-declared-request-member-may-join-version-1.md"
   ]
 }

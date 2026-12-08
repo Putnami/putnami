@@ -123,7 +123,7 @@ api.Endpoint("GET", "/{namespace}/{package}/resolve").
 the only claim that lets a first-party client contract offer an anonymous
 alternative (`go/framework/api/AI.md`). A server-level or module-level rule that
 requires authentication still runs first. See
-`doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+`doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
 
 ## Custom Guards
 
@@ -176,5 +176,5 @@ See `doc/getting-started.md` for the full reference.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
 contract is `specs/authentication-authorization.json`, with the decisions in
-`doc/adr/0001-fail-closed-authorization-decisions.md` and
-`doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+`doc/adr/fail-closed-authorization-decisions.md` and
+`doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.

@@ -125,7 +125,7 @@ func TestPreserveMatchingVersionFilesKeepsCachedBuildTime(t *testing.T) {
 // TestRefreshVersionFileWritesOnlyAChangedIdentity holds that the first task of
 // a project that executes leaves a stamp whose identity matches the run's
 // byte for byte, its build time included, and writes this run's identity and
-// build time over a stamp whose identity differs (ADR 0121). A task that
+// build time over a stamp whose identity differs. A task that
 // executes on every run of an unchanged workspace therefore writes no stamp.
 func TestRefreshVersionFileWritesOnlyAChangedIdentity(t *testing.T) {
 	t.Parallel()
@@ -251,7 +251,7 @@ func TestGenerateVersionFiles_StampsTransitiveCapabilityPackageGraph(t *testing.
 	job := &ScheduledJob{Project: projects[0], Extension: &extension.ExtensionDescription{Name: "ext"}, JobDef: &extension.JobDefinition{Name: "build"}}
 
 	// Every project of the closure is stamped at the tree version, whatever
-	// version Git resolved for the line (ADR 0060).
+	// version Git resolved for the line.
 	versions := rootLineVersions(&cachekey.JobContextVersion{Base: "2.0.0", Full: "2.0.0-abc1234", Suffix: "abc1234"})
 	generateVersionFilesAt(ws, []*ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
 	data, err := os.ReadFile(filepath.Join(wsRoot, projects[0].Path, ".gen", "version.json"))
@@ -313,7 +313,7 @@ func TestGenerateVersionFiles_CapabilityStampsCoverWorkspaceProjectsOnly(t *test
 	job := &ScheduledJob{Project: projects[0], Extension: &extension.ExtensionDescription{Name: "ext"}, JobDef: &extension.JobDefinition{Name: "build"}}
 
 	// Every project of the closure is stamped at the tree version, whatever
-	// version Git resolved for the line (ADR 0060).
+	// version Git resolved for the line.
 	versions := rootLineVersions(&cachekey.JobContextVersion{Base: "2.0.0", Full: "2.0.0-abc1234", Suffix: "abc1234"})
 	generateVersionFilesAt(ws, []*ScheduledJob{job}, versions, "2026-07-20T12:00:00Z", false)
 	data, err := os.ReadFile(filepath.Join(wsRoot, projects[0].Path, ".gen", "version.json"))
@@ -487,7 +487,7 @@ func TestVersionStampOwnedFieldsMatchVersionInfo(t *testing.T) {
 		t.Fatalf("versionStampOwnedFields = %v, want the VersionInfo JSON names %v", versionStampOwnedFields, fromStruct)
 	}
 	// A restore holds a project stamp that differs in these fields alone, because
-	// the re-stamp after it writes every one of them (ADR 0121).
+	// the re-stamp after it writes every one of them.
 	restamped := make(map[string]bool, len(store.VersionStampRestampedFields))
 	for _, name := range store.VersionStampRestampedFields {
 		restamped[name] = true

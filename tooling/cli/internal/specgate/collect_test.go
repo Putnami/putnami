@@ -394,8 +394,7 @@ func TestCollectAcceptsBatchNormalizedArtifactPaths(t *testing.T) {
 // shapes a session's artifacts take besides a fresh solo run: a local cache
 // hit and a remote-restored hit (replayed events over materialized files),
 // and a batch member (typed Canonical records, no re-parsed event stream). A
-// hit that lost the report would silently disarm the gate, which is the
-// defect ADR 0002 names.
+// hit that lost the report would silently disarm the gate.
 func TestCollectReadsReusedAndBatchProjectedResults(t *testing.T) {
 	for _, reuse := range []jobs.ReuseKind{jobs.ReuseLocalCache, jobs.ReuseRemoteCache} {
 		fixture := newGateFixture(t, fixtureProjection, fixtureReport("passed"))

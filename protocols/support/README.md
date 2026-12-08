@@ -78,9 +78,7 @@ Protocol modules are classified with the same three statuses:
 
 The catalog also classifies the product-discovery protocol family —
 `go.putnami.dev/protocol/{agentcontext,capabilities,contracts,features,support}`,
-each `preview`. Each module's README carries its evidence, as
-[`doc/adr/0001-support-entry-ownership-and-evidence.md`](doc/adr/0001-support-entry-ownership-and-evidence.md)
-requires.
+each `preview`. Each module's README carries its evidence.
 
 Entries not present in the catalog have no reviewed public support status. The
 catalog does not infer or exhaustively classify other protocols, packages, or
@@ -89,9 +87,7 @@ features.
 ## Classifying a subject
 
 A classification needs three things: exactly one owner, one status, and
-objective evidence. Only the status is on the wire, and that is deliberate —
-[`doc/adr/0001-support-entry-ownership-and-evidence.md`](doc/adr/0001-support-entry-ownership-and-evidence.md)
-records the decision and the reasoning.
+objective evidence. Only the status is on the wire, and that is deliberate.
 
 - **Owner.** A `protocol` entry's `id` is the owning module's Go module path
   (`go.putnami.dev/protocol/<name>`), so exactly one in-repo project owns each
@@ -113,8 +109,7 @@ which is the only reason the wire keeps the kind.
 
 ## Promotion and demotion
 
-What earns each status, and what forces it back down, is
-[`doc/adr/0002-promotion-and-demotion-criteria.md`](doc/adr/0002-promotion-and-demotion-criteria.md).
+What earns each status, and what forces it back down, is stated below.
 Who approves the move is
 [GOVERNANCE.md](../../GOVERNANCE.md#support-status-promotion-and-demotion), and
 the decision's record is the entry in the root catalog. Two rules matter before
@@ -209,11 +204,8 @@ takes exactly the evidence the table above requires of anything else.
 - **Feature**: `support/support-catalog`, specified in
   [`specs/support-catalog.json`](specs/support-catalog.json). The module owns the
   feature of its contract; the extensions that gate a project on its status
-  prove the `stable-only-consumers` requirement in their own tests. The durable
-  decisions behind this module live in [`doc/adr/`](doc/adr/) and are linked
-  from the spec the way
-  [`protocols/features`](../features/README.md#specs-and-durable-decisions)
-  defines.
+  prove the `stable-only-consumers` requirement in their own tests. The module
+  records no ADR of its own.
 
 ### Owner and evidence live with the subject
 
@@ -246,11 +238,10 @@ with one trailing newline. The project gate (`conformance_test.go`) validates
 that the workspace-root catalog is strict and canonical, that every `protocol`
 entry resolves to a module in `protocols/`, that the four reviewed package
 decisions keep their exact status and their `default`/`parity` claims, and that
-the product-discovery protocol statuses still match
-[ADR 0001](doc/adr/0001-support-entry-ownership-and-evidence.md).
+the product-discovery protocol statuses still match the reviewed ones in
+`productDiscoveryProtocolDecisions`.
 
-It then applies the two checks
-[ADR 0002](doc/adr/0002-promotion-and-demotion-criteria.md) adds:
+It then applies two more checks:
 
 - the set of `stable` subjects matches `reviewedStableSubjects` exactly, in both
   directions, and each promise's `default` and `parity` claims match what was

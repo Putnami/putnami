@@ -126,8 +126,7 @@ func prepareReadOnly(ctx context.Context, wsRoot string, cfg *wsproto.Config) Re
 		})
 	}
 	// Each locked dependency of a prepared extension is prepared the same
-	// way, and one the lock does not pin is an issue that names its dependent
-	// (ADR 0066). A prepared dependency is not listed in Extensions: discovery
+	// way, and one the lock does not pin is an issue that names its dependent. A prepared dependency is not listed in Extensions: discovery
 	// loads it, without the reserved provider commands a dependency does not
 	// serve, and a read keeps that load.
 	walk := extension.WalkWorkspaceGraph(wsRoot, cfg, lf, extension.WalkOptions{

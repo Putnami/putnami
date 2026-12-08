@@ -56,7 +56,7 @@ func (cm *CacheManager) IngestTaskEntry(stagingRoot string, spec TaskEntrySpec) 
 // the restore must count as a write of dest: true when it wrote bytes, and
 // when dest already held the output but something there changed since this
 // run's reads of the tree began (SetTreeReadsSince), which another session may
-// have written after a read this run memoized (ADR 0119). A dest that held the
+// have written after a read this run memoized. A dest that held the
 // output, unchanged since then, is left untouched and reports false. An output
 // recorded empty leaves dest untouched. The
 // replacement is staged in stagingRoot when rename(2) can reach dest from
@@ -87,8 +87,7 @@ func (cm *CacheManager) SetTreeReadsSince(since time.Time) {
 // directory above it that exists has not changed since (SetTreeReadsSince).
 // Removing dest, or a directory above it, changes the directory that held it,
 // so an absence another session made after a read this run memoized reports
-// false, as do a link above dest and a platform that gives no change time
-// (ADR 0119).
+// false, as do a link above dest and a platform that gives no change time.
 func (cm *CacheManager) AbsentBeforeTreeReads(dest string) bool {
 	if _, err := os.Lstat(dest); !errors.Is(err, fs.ErrNotExist) {
 		return false

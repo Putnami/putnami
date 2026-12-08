@@ -17,10 +17,11 @@ import (
 
 const largeFramesFeature = "cloud/large-session-reporting-frames"
 
-// largeIngest is a session receiver for ADR 0131. advertise is the cap its
-// answers name (0: none, as today's receiver); store is the largest decoded
-// frame it stores, 413 past it (0: advertise, or 64 KiB). silentPost answers
-// every POST without the headers, as a receiver rolled back mid-run.
+// largeIngest is a session receiver that stores large frames. advertise is
+// the cap its answers name (0: none, as today's receiver); store is the
+// largest decoded frame it stores, 413 past it (0: advertise, or 64 KiB).
+// silentPost answers every POST without the headers, as a receiver rolled
+// back mid-run.
 type largeIngest struct {
 	mu         sync.Mutex
 	advertise  int

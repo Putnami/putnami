@@ -54,7 +54,7 @@ func TestTheEngineCounts(t *testing.T) {
 		}
 	}
 	// The candidate listings are read in-process; the one config call reads
-	// Git's configuration for them (tooling/cli ADR 0112).
+	// Git's configuration for them.
 	holdCeiling(t, "a run of 15 trivial tasks", coldLarge.Ledger(),
 		"engine job 15 · git 15 | engine git config 1 · diff 1 · for-each-ref 1 · ls-files 1 · rev-parse 6 · show 1 · status 2 · symbolic-ref 1 · tag 1 | jobs none | jobs git none")
 	holdCeiling(t, "a run of the unchanged workspace, every task in the cache", unchanged.Ledger(),
@@ -78,8 +78,8 @@ func total(counts map[string]int64) int64 {
 // report under the workspace's .putnami, which Git ignores: each project's
 // candidates are listed once, by its first task, whatever the tasks after it
 // wrote. The run asks Git once whether .putnami is excluded, and reads the
-// workspace's cut once to see that it lists nothing below it (tooling/cli ADR
-// 0106). The listings are read in-process (ADR 0112), and counted so.
+// workspace's cut once to see that it lists nothing below it. The listings
+// are read in-process, and counted so.
 func TestAWriteUnderAnIgnoredPutnamiListsNoCandidateAgain(t *testing.T) {
 	clitest.RequireShell(t)
 	clitest.UnsetHostRunEnvironment(t)
@@ -88,10 +88,10 @@ func TestAWriteUnderAnIgnoredPutnamiListsNoCandidateAgain(t *testing.T) {
 	clitest.ForgetTaskHistory(t, root)
 	reads := putnamigit.InProcessCutReads()
 	cold := clitest.RunCounts(t, root, "lint,test,build", "--all", "--max-parallel", "1", "--no-cache")
-	// The listings are read in-process (tooling/cli ADR 0112): one per
+	// The listings are read in-process: one per
 	// project's candidates, one of the workspace's cut, one of the source
 	// binding snapshot, whatever the tasks wrote under .putnami, and one for
-	// the witness of the work tree's Git answers the run keeps (ADR 0136).
+	// the witness of the work tree's Git answers the run keeps.
 	if reads = putnamigit.InProcessCutReads() - reads; reads > 6 {
 		t.Errorf("in-process reads of the cut = %d, above its ceiling 6\n%s", reads, countsHint)
 	}
@@ -101,8 +101,7 @@ func TestAWriteUnderAnIgnoredPutnamiListsNoCandidateAgain(t *testing.T) {
 
 // TestAnUnchangedRunStartsNoGitProcess holds that a run of an unchanged
 // workspace starts no git process: the Git reads an earlier run made are
-// answered from the input record while the files they read keep their stats
-// (tooling/cli ADR 0136). The runs before it leave the margin of the record's
+// answered from the input record while the files they read keep their stats. The runs before it leave the margin of the record's
 // clock between the fixture's writes and the run that records them.
 func TestAnUnchangedRunStartsNoGitProcess(t *testing.T) {
 	clitest.RequireShell(t)

@@ -23,7 +23,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/machineprobe"
 )
 
-// Idle bounds (CLI ADR 0116 §2).
+// Idle bounds.
 const (
 	workerIdle     = time.Hour
 	supervisorIdle = 3 * time.Hour
@@ -81,8 +81,7 @@ type supervisor struct {
 	started  time.Time
 	listener *net.UnixListener
 
-	// cpu shares the machine's CPU between the runs of the workers (CLI ADR
-	// 0116 §5).
+	// cpu shares the machine's CPU between the runs of the workers.
 	cpu *cpuLedger
 
 	mu      sync.Mutex
@@ -239,8 +238,7 @@ func (s *supervisor) route(c *conn, req request, files []*os.File) {
 // none runs, and marks it busy; or nil and the refusal's code. A request for a
 // worktree whose worker is busy waits for it, up to queueTimeout: two runs of
 // one worktree share its files and its held state, so they take turns, while
-// two worktrees each have a worker of their own and progress at once (CLI ADR
-// 0116 §1).
+// two worktrees each have a worker of their own and progress at once.
 func (s *supervisor) claim(req request) (*worker, string) {
 	// A worker serves one executable file: two files of one build can stand
 	// for different engines (a source workspace pins the file, not the build).
@@ -318,7 +316,7 @@ func worktreeRoot(dir string) string {
 }
 
 // trustedExecutable reports whether path is a regular file that this user or
-// root owns and no other user may write (CLI ADR 0116 §11).
+// root owns and no other user may write.
 func trustedExecutable(path string) bool {
 	if !filepath.IsAbs(path) {
 		return false
@@ -649,7 +647,7 @@ func (s *supervisor) workerPIDs() map[int]bool {
 
 // evictBeyondBudget stops idle workers, least recently used first, while the
 // workers' held memory together, with one more worker's, is past the
-// machine process's budget (CLI ADR 0116 §10). A worker that is running is
+// machine process's budget. A worker that is running is
 // never stopped: the budget bounds what is held between runs.
 func (s *supervisor) evictBeyondBudget() {
 	budget := memoryBudget()

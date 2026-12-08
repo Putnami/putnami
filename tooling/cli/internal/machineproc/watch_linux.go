@@ -23,8 +23,7 @@ const watchMask = unix.IN_CREATE | unix.IN_DELETE | unix.IN_MOVED_FROM | unix.IN
 	unix.IN_MODIFY | unix.IN_ATTRIB | unix.IN_CLOSE_WRITE | unix.IN_DELETE_SELF | unix.IN_MOVE_SELF |
 	unix.IN_ONLYDIR | unix.IN_DONT_FOLLOW | unix.IN_EXCL_UNLINK
 
-// skippedDirs are the directories the default walk never enters (ADR 0113
-// §1): no input is selected below them, so they are not watched.
+// skippedDirs are the directories the default walk never enters: no input is selected below them, so they are not watched.
 var skippedDirs = map[string]bool{"node_modules": true, ".git": true, ".putnami": true, "out": true, "dist": true, "vendor": true}
 
 // cookieDir is where a sync point writes its cookie: watched, not walked.
@@ -39,7 +38,7 @@ type watchedDir struct {
 }
 
 // Watcher watches worktrees with one inotify instance and keeps a journal per
-// worktree (CLI ADR 0116 §7). It never decides: a path it cannot vouch for is
+// worktree. It never decides: a path it cannot vouch for is
 // broken in the journal, and its reader takes the stat.
 type Watcher struct {
 	file *os.File
@@ -83,7 +82,7 @@ func NewWatcher(budget int) (*Watcher, error) {
 }
 
 // defaultWatchBudget is half of the user's inotify watch limit: the rest stays
-// for editors and other tools (CLI ADR 0116 §7).
+// for editors and other tools.
 func defaultWatchBudget() int {
 	data, err := os.ReadFile("/proc/sys/fs/inotify/max_user_watches")
 	if err != nil {
@@ -236,7 +235,7 @@ func (w *Watcher) Sync(root string, timeout time.Duration) error {
 	}
 }
 
-// FileSig is what a stat says of a path: the fields ADR 0009 compares.
+// FileSig is what a stat says of a path: the fields the file index compares.
 type FileSig struct {
 	Dev, Ino, Mode, Uid, Gid uint64
 	Size, ModNano, CtimeNano int64
@@ -257,7 +256,7 @@ func SigOf(path string) (FileSig, bool) {
 // SelfCheck takes the stat of the paths of recorded that the journal of root
 // from seq says held, and compares it with the signature recorded at seq. A
 // difference means the watcher missed a change: every worktree breaks, and
-// the watcher answers every later read as broken (CLI ADR 0116 §7).
+// the watcher answers every later read as broken.
 func (w *Watcher) SelfCheck(root string, seq uint64, recorded map[string]FileSig) bool {
 	j := w.Since(root, seq)
 	for path, sig := range recorded {

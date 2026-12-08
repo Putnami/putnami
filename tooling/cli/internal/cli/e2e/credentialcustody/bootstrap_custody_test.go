@@ -170,7 +170,7 @@ func runBootstrapBuild(t *testing.T, hosted bool) (log []string, output string) 
 	return readLog(t, logPath), output
 }
 
-// ADR 0055 part 4: a hosted `build` on a workspace no install
+// A hosted `build` on a workspace no install
 // has restored runs the implicit install, and succeeds with a remote cache
 // configured. The install runs the workspace-fetch first; then the run starts
 // its cache provider once, which authenticates with the run credential; then
@@ -201,7 +201,7 @@ func TestFlagOffBootstrapsAsBefore(t *testing.T) {
 	}
 }
 
-// ADR 0055: an extension command group resolves its remote cache only
+// An extension command group resolves its remote cache only
 // once its job command is known, after the implicit install ran repository
 // code, so a hosted run refuses it before anything starts: exit 2, the named
 // usage error, and no fetch, provider, hook or installer. Without

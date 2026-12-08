@@ -989,7 +989,7 @@ func applyDeclaredResume(route DiscoveredRoute, transports []clientcontract.Tran
 }
 
 // applyDeclaredSSEContinuation publishes the operation's declared continuation
-// on its SSE transport (clientcontract ADR 0013).
+// on its SSE transport (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
 //
 // A reopened connection reads the stream again from a position, so only a
 // safe server stream carried by SSE can declare one. Every other shape, and a
@@ -1229,13 +1229,14 @@ func clientIdempotency(route DiscoveredRoute) clientcontract.Idempotency {
 
 // clientErrors projects the errors a first-party operation declares.
 //
-// ADR 0006: `errors[].schema` describes the `details` member of the error
-// envelope, never the envelope itself. `{code, error, message, details?}` is
-// what every first-party endpoint writes (ADR 0003), so re-declaring it per
-// error would tell a generated client to validate that shape against `details`
-// — and a client reading a well-formed error would reject it. An error with no
-// declared details body therefore carries no schema at all; one declared with
-// MayThrowDetails carries the schema of that details type and nothing more.
+// clientcontract ADR a-declared-error-schema-describes-details: `errors[].schema` describes the `details` member of
+// the error envelope, never the envelope itself. `{code, error, message,
+// details?}` is what every first-party endpoint writes (clientcontract
+// ADR stable-error-codes-are-the-go-framework-vocabulary), so re-declaring it per error would tell a generated client to
+// validate that shape against `details` — and a client reading a well-formed
+// error would reject it. An error with no declared details body therefore
+// carries no schema at all; one declared with MayThrowDetails carries the
+// schema of that details type and nothing more.
 func clientErrors(g *schemaGen, route DiscoveredRoute) []clientcontract.DeclaredError {
 	errorsByKey := map[string]clientcontract.DeclaredError{}
 	add := func(status int, code string, retryable *bool, details *clientcontract.Schema) {
@@ -1293,14 +1294,14 @@ func clientErrors(g *schemaGen, route DiscoveredRoute) []clientcontract.Declared
 		// pair included: the codes discriminate the error a client receives
 		// there, and Throws only documents the status. Several codes on one
 		// status are valid: a generated client selects a declared error by
-		// code, not by status (ADR 0003). The TypeScript projection applies the
-		// same rule.
+		// code, not by status (clientcontract ADR stable-error-codes-are-the-go-framework-vocabulary). The TypeScript
+		// projection applies the same rule.
 		//
 		// A Throws schema describes the whole error response body, which it keeps
 		// documenting in `responses`. It is not a details schema, so it does not
 		// become one here: MayThrowDetails is the declaration of a details body,
-		// and inventing one from this schema would republish the defect ADR 0006
-		// closes, one level down.
+		// and inventing one from this schema would republish the defect
+		// clientcontract ADR a-declared-error-schema-describes-details closes, one level down.
 		if matches > 0 {
 			continue
 		}

@@ -101,7 +101,7 @@ func resolvePin(root string, request wsproto.ToolchainResolveRequest, profile st
 	}
 	if _, served := chosen.digests[request.Platform]; !served {
 		// No archive serves this host: the committed pin of the chosen release
-		// stays as committed, for the platforms it serves (ADR 0006).
+		// stays as committed, for the platforms it serves.
 		if locked && committed.Version == chosen.version {
 			return committed, true
 		}

@@ -9,7 +9,7 @@ import "strings"
 //
 // test-exec renders them into its `go test` arguments, and test-identity-exec
 // lists the binaries with the same ones, so the identity names the compile
-// actions of the binaries the run tests (ADR 0017).
+// actions of the binaries the run tests.
 type binaryFlags struct {
 	// cover reports that the run instruments coverage.
 	cover bool
@@ -53,7 +53,7 @@ func (f binaryFlags) args(profile string) []string {
 // coverage-scope project. Coverage names the packages the project's module
 // owns, listed with env (listModulePackages). A batch under coverage-scope
 // batch instruments its members' union instead, which depends on the batch
-// and on nothing a member's own key names (ADR 0008).
+// and on nothing a member's own key names.
 func projectBinaryFlags(options batchOptions, goBinary, dir string, env []string) (binaryFlags, error) {
 	flags := binaryFlags{
 		cover:     coverageEnabled(options),

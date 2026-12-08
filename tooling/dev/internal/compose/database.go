@@ -73,7 +73,7 @@ func keptDatabasePrefix(worktreeKey string) string {
 }
 
 // keptDatabaseName is the database putnami serve keeps for a member's
-// datasource in a worktree (ADR 0005 §6):
+// datasource in a worktree:
 // serve_<worktree>_<slug>_<datasource>_<hash>, where <worktree> is the
 // worktree record's key and hash is the first eight
 // hexadecimal digits of the SHA-256 of the project id, a NUL byte and the

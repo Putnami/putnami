@@ -15,13 +15,11 @@ command:
 | `putnami package` | `package-content` | `<command-output>/archives/<encoded-name>-<version>.tar.gz` for a template, `<command-output>/archives/<encoded-name>-<os>-<arch>.tar.gz` for each registry platform key of a content-only extension (identical bytes), plus the matching `template-archives` or `archives` entry in the project's package metadata index |
 
 A project carries one content form; two fail the job. Agent content ships only
-inside an extension: a bare `src/skills/` tree selects nothing
-([ADR 0004](doc/adr/0004-one-packager-for-every-content-project.md)). A content-only extension
+inside an extension: a bare `src/skills/` tree selects nothing. A content-only extension
 declares agent content and runs nothing: the SDK's `PackageExtension` builds
 its content with the declared policy, stamps the packaged form and
 `cliContract` 5, and refuses an extension that also has a runtime, commands,
-tools, tasks or hooks, which its language extension packages instead
-([ADR 0004](doc/adr/0004-one-packager-for-every-content-project.md)).
+tools, tasks or hooks, which its language extension packages instead.
 
 ```bash
 # Build the archive.
@@ -88,14 +86,7 @@ putnami test --projects @putnami/scaffold --enforce-coverage
 `@putnami/scaffold` is a public, documented, maintained package classified
 `stable` in the workspace [support catalog](../../putnami.support.json). The
 [project-scaffolding specification](specs/project-scaffolding.json) states the
-observable promise, and five accepted decisions explain the durable choices
-behind it:
-
-- [a template is a published artifact, not a directory to copy](doc/adr/0001-a-template-is-a-published-artifact.md);
-- [the committed templates are checked by their packager](doc/adr/0002-templates-are-checked-by-their-packager.md);
-- [what a default template promises](doc/adr/0003-what-a-default-template-promises.md);
-- [one packager for every content project](doc/adr/0004-one-packager-for-every-content-project.md);
-- [templates run against the workspace framework](doc/adr/0006-templates-run-against-the-workspace-framework.md).
+observable promise.
 
 The archive is **not** byte-reproducible: it is produced by the host `tar`,
 whose gzip header carries a timestamp, so a template's identity is its name and

@@ -239,8 +239,7 @@ operating systems even though `//go:build linux` files are only ever compiled on
 linux — so linux-only compile errors would pass CI.
 
 > `test-exec` had the same gap. It now keys on the test identity, which names
-> the platform its binaries are built for and folds the host platform
-> ([ADR 0017](adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md)).
+> the platform its binaries are built for and folds the host platform.
 
 ### The Go environment is in the cache key
 
@@ -270,8 +269,7 @@ above applies.
 The exclusion matters most on `build-describe`, which carries the `^describe`
 edge: every dependent reaches its dependencies through it, and a dependent's
 `compile` sits behind its own `describe`. `test-exec` no longer does: it keys on
-the identity of its test binaries and on describe's declared outputs
-([ADR 0017](adr/0017-a-test-run-keys-on-the-identity-of-its-test-binaries.md)). A test file in
+the identity of its test binaries and on describe's declared outputs. A test file in
 describe's key therefore moves the identity of a project's whole dependent
 closure. Measured on this repository with a warm cache, one blank line appended
 to a `go/framework/http` test file re-ran 12 cacheable tasks across four
@@ -397,8 +395,7 @@ those bytes.
 
 ## Execution Flow
 
-A step that the project gives no work is not planned
-([CLI ADR 0132](../../../tooling/cli/doc/adr/0132-a-plan-holds-only-the-steps-a-project-context-gives-work-to.md)): its gate is decided once per plan, from
+A step that the project gives no work is not planned: its gate is decided once per plan, from
 the project's files, and kept until one of them changes.
 
 - **Config merge** is planned when the project or a member of its dependency
@@ -415,8 +412,7 @@ the project's files, and kept until one of them changes.
    the default when the `CI` environment variable is set, build runs
    `go mod tidy -diff` instead and
    writes neither file: an untidy module fails with the diff and names
-   `putnami build --tidy --fix --projects <project>`
-   ([ADR 0014](adr/0014-a-check-run-in-ci-writes-no-source.md)). Otherwise:
+   `putnami build --tidy --fix --projects <project>`. Otherwise:
    - Scans Go imports for matches against workspace modules
    - Adds `replace` directives to `go.mod` for workspace dependencies
    - Runs `go mod tidy`, unless the environment disables module downloads
@@ -513,8 +509,7 @@ the project's files, and kept until one of them changes.
      project that joins or leaves the closure, moves the key. The key also
      moves with the project type and with the extension's code, which holds the
      runtime defaults. No commit, ref or checkout path reaches the key
-   - Both files declare `emptied`
-     ([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)):
+   - Both files declare `emptied`:
      the engine removes them before the step executes and on a cache hit of
      an entry that records them absent. A library and a workload that declares
      nothing report a skip, which is cached as the manifest's absence, so an
@@ -684,14 +679,12 @@ of widening the public edge route.
 
 `build-describe` is the one writer of the committed inventory. It commits the
 inventory without its `digest`, which stays in `.gen/schema/http-routes.json`
-for package and deploy; a reader derives it from the routes
-(protocols/http-routes ADR 0003). Two pull requests that change different
-routes therefore do not conflict on the file. The task fails on drift: when the inventory a build writes, or a cache hit restores, differs from
+for package and deploy; a reader derives it from the routes. Two pull requests
+that change different routes therefore do not conflict on the file. The task fails on drift: when the inventory a build writes, or a cache hit restores, differs from
 the committed `schema/http-routes.json`, the build fails with
 `generated-output-drift`. The worktree then holds the regenerated inventory:
 commit it. Outside CI, and without `--fail-on-drift`, a build, test or lint
-that stops only on that drift runs once more on the refreshed inventory (CLI
-ADR 0142). A stale inventory never lands silently. When two pull requests that
+that stops only on that drift runs once more on the refreshed inventory. A stale inventory never lands silently. When two pull requests that
 change the same route conflict on the file, rebuild the project rather than
 merging the file by hand.
 
@@ -852,9 +845,7 @@ nothing to merge writes no merged config file, a workload that authors
 `infra/runtime.json` gets no runtime defaults file,
 and a library's `bin/` is empty because its build evidence is a compile check.
 
-`build-describe`'s `.gen/schema/` also declares `emptied`
-([protocol ADR 0009](../../../protocols/extension/doc/adr/0009-an-optional-project-output-may-ask-to-be-emptied.md),
-[CLI ADR 0068](../../../tooling/cli/doc/adr/0068-an-emptied-optional-project-output-is-emptied-on-execution-and-on-an-empty-restore.md)).
+`build-describe`'s `.gen/schema/` also declares `emptied`.
 The engine empties it before the task executes, including a describe that
 skips because the project has no main package, and on a restore of an entry
 that records it empty. Nothing committed lives under it. The task itself
@@ -895,9 +886,8 @@ nothing because the task declared no output:
 | `.gen/.describe.lock` | nobody | none: a run-scoped `lockedfile` mutex |
 | `.gen/config-deps.json` | nobody | none: a fragment the same describe run folds into `schema/config.json` |
 
-A ceded subpath no task claims is captured by nobody, and
-[protocol ADR 0003](../../../protocols/extension/doc/adr/0003-a-declared-directory-output-may-cede-one-subpath.md)
-says that is the declaration's statement rather than a defect. Both unclaimed
+A ceded subpath no task claims is captured by nobody, and that is the
+declaration's statement rather than a defect. Both unclaimed
 rows are there for determinism: their presence in generate's entry depended on
 whether the tree happened to be clean, which alone makes a `cache.deterministic`
 task disagree with itself between two equivalent runs.
@@ -912,8 +902,7 @@ tasks are planned for every project under `build,test`. Both tasks also key on
 the dependency closure's `conf/.env.yaml` and `conf/.env.*.yaml` (a `closure`
 input), because the merged file is a function of the transitive closure's
 source config — a key blind to a dependency's change would restore a stale
-merged file on every later hit. See
-[ADR 0005](adr/0005-describe-owns-the-migration-bundle-inside-gen.md).
+merged file on every later hit.
 
 `.gen/schema/` is the one ceded region with TWO producers, resolved as
 **generate stages, describe converges**: `build-generate` writes its static
@@ -938,8 +927,7 @@ the contract with no durable home; `build-generate` refuses the combination and
 names the option, the project, the artifact and the reason. The refusal is raised
 only when a contract is actually about to be written: the option is inherited, so
 a workspace-level default must not fail every library and CLI that generates
-nothing. See
-[ADR 0005](adr/0005-describe-owns-the-migration-bundle-inside-gen.md).
+nothing.
 
 `build-compile` and `build-cross-compile` declare the same two paths. That is
 legal because they never appear in one command, so the per-command output

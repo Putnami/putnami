@@ -16,8 +16,7 @@ question; the architecture graph is a property of the whole workspace and
 answering it 82 times would be 82 identical answers. A project's features are
 a per-project question too, but their read set is the whole workspace, so one
 `features-validate` task answers it for every project and states its findings
-as evidence fragments the CLI judges per selected project
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+as evidence fragments the CLI judges per selected project.
 
 That split is scheduling reality, not a user-facing concept — nobody thinks
 "validate my work, per activation model". So `validate` declares
@@ -95,7 +94,7 @@ In every mode that runs, a committed `architecture.baseline.json` or
 `architecture.waivers.json` draws one `architecture.finding_ids_not_promised`
 warning that names the file. Both files list finding IDs, which the
 architecture protocol does not promise
-([ADR 0003](../../../protocols/architecture/doc/adr/0003-authored-documents-are-promised-findings-are-not.md)):
+([ADR authored-documents-are-promised-findings-are-not](../../../protocols/architecture/doc/adr/authored-documents-are-promised-findings-are-not.md)):
 an upgrade can rename an ID and turn its entry stale. The warning never changes
 the verdict.
 - **`specs-ratchet-validate`** — the rollout ratchet of the executable-spec
@@ -268,8 +267,9 @@ the verdict.
   and a breaking commit reverted later on the branch still declares its break.
   Rebase the branch onto the base and drop those commits. The step does not
   run when `--impacted` selects no project, because the run then plans no job. It is never cached (see
-  [below](#breaking-marker-validate--never-cached)). The decision is
-  [ADR 0001](adr/0001-the-squash-commit-keeps-the-breaking-marker.md).
+  [below](#breaking-marker-validate--never-cached)). The rule is the
+  requirement `squash-keeps-the-breaking-marker` of the
+  [specification](../specs/specification-driven-development.json).
 - **`agent-attribution-validate`** — the agent-attribution step. The squash
   commit is the only commit of a pull request that reaches the base branch,
   and a coding agent, or the service that hosts it, can sign its message.
@@ -312,8 +312,8 @@ the verdict.
   is never checked. It is cached under a key that holds the message and the
   workspace option (see
   [below](#agent-attribution-validate--keyed-by-the-message-and-the-option)).
-  The decision is
-  [ADR 0002](adr/0002-the-squash-commit-names-no-agent.md).
+  The rule is the requirement `squash-names-no-agent` of the
+  [specification](../specs/specification-driven-development.json).
 
 - **`feature-coverage-validate`** — the feature-coverage gate. Every project
   answers one question: which outcome does its code serve? A project answers
@@ -354,8 +354,9 @@ the verdict.
   `feature-coverage-ratchet-validate` refuses a new entry. This step reads no
   history. A manifest or a spec covers its project when it is a tracked or
   unignored file, and the step is cached on the input `git:**` (see
-  [Caching](#the-steps-cached-on-the-git-candidate-cut)). The decision is
-  [ADR 0003](adr/0003-every-project-carries-a-feature-a-spec-or-a-feature-authority.md).
+  [Caching](#the-steps-cached-on-the-git-candidate-cut)). The rule is the
+  requirement `every-project-carries-feature-coverage` of the
+  [specification](../specs/specification-driven-development.json).
 
 - **`feature-coverage-ratchet-validate`** — the shrink-only rule of the debt
   list. It reads `options.sdd.featureCoverage.debt` in `putnami.workspace.json`
@@ -385,7 +386,7 @@ the verdict.
 - **`verdict-policy-validate`** — the verdict policy gate. A
   `putnami.verdict-policy.json` file states what a gap and a declaration change
   cost in a verdict
-  ([ADR 0008 of the ci protocol](../../../protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md)).
+  ([ADR a-verdict-policy-states-what-a-gap-costs of the ci protocol](../../../protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md)).
   The step reads every such file of the workspace with the ci protocol's
   strict parser, and checks the directory each one sits in.
 
@@ -460,15 +461,13 @@ contract describes — and that relationship lives exactly one hop up. Beyond on
 hop a consumer exercises the contract only through the layer between, which is
 already a candidate, so transitive dependents stay out of scope. The direct set
 is bounded by fan-in: 31 projects for the widest spec owner in this workspace of
-147. See [ADR 0026](../../cli/doc/adr/0026-spec-gate-evidence-scope.md) for the
-measurements.
+147.
 
 A feature-authority project can attest because its own manifest declares that its
 user-facing feature is one the owner declares. It is a test-only project split out
 of the owner so that only the files its tests read key it, so it shares no
 dependency edge with the owner on purpose. A declaration that names another
-feature admits nothing. See
-[ADR 0095](../../cli/doc/adr/0095-a-feature-authority-project-attests-for-the-spec-owner.md).
+feature admits nothing.
 
 ## When nothing could be consulted
 
@@ -515,8 +514,7 @@ set is empty and a still-missing check blocks exactly as it did before.
 
 Under `--no-cache` with a narrowed selection no stored byte may be served, so
 every unresolved check falls to this path and warns. That is the accepted
-outcome; the reasoning is in
-[ADR 0026](../../cli/doc/adr/0026-spec-gate-evidence-scope.md).
+outcome.
 
 **An exhausted scope blocks, and says so.** When every project that could attest
 a check was already in the run and none reported it, the requirement stays
@@ -667,7 +665,7 @@ because `options.sdd.specFormats` and the verification mode decide its verdict.
 It keys on the workspace support catalog, `putnami.support.json`, because its
 completeness assessment reports a publishable project with no catalog entry:
 editing the catalog moves the key of every project's `specs-validate`.
-See [ADR 0006 of `protocols/features`](../../../protocols/features/doc/adr/0006-the-spec-source-contract.md).
+See [ADR the-spec-source-contract of `protocols/features`](../../../protocols/features/doc/adr/the-spec-source-contract.md).
 
 ### `architecture-validate` — cached, and it never reads git
 
@@ -729,8 +727,7 @@ implements one import, partial adoption inside it is exactly what this catches. 
 `planned` import is never expected to be implemented — it is a target.
 
 Neither finding can create a permission: evidence is derived fact, like an
-observed edge, and only a reviewed declaration authorizes anything
-([ADR 0001](../../../protocols/architecture/doc/adr/0001-declarations-are-authority-observations-are-evidence.md)).
+observed edge, and only a reviewed declaration authorizes anything.
 
 The coverage report says exactly what happened. `coverage.domainAccess` moves
 from `not-detected` to **`framework-evidence`**, and a transport category moves
@@ -771,7 +768,7 @@ The task is workspace-once, so its project is rooted at the workspace root.
 The project port names the root's own manifest only so that the project side
 of the key is not empty: the CLI keys an empty project side on every file under
 the project root, ignored build output included. The key on the whole cut is
-an interim: the collector of ADR 0006 of `protocols/evidence` keys each check
+an interim, until an evidence collector keys each check
 on the files it reads.
 
 The extension manifest that resolves a surface is a file of the cut, so
@@ -789,7 +786,7 @@ holds that cut:
 - A binding records each bound file's bytes or link text and its executable
   bit. The `git:` key holds the bit too, read where the binding reads it: from
   the file's mode, or on Windows, which stores none, from the mode the index
-  records (ADR 0063 of the CLI). A `chmod +x` of a bound file moves the key.
+  records. A `chmod +x` of a bound file moves the key.
 - A binding records a submodule's checked-out commit and refuses an unmerged
   path. The `git:` key holds neither and produces no key for either, so the
   task then runs uncached instead of replaying a verdict about another commit.
@@ -797,7 +794,7 @@ holds that cut:
   are neither read nor keyed, and staging changes nothing.
 - Package-root evidence matches a project by name and version. Every project
   is read at the tree base version `0.0.0`, the version the CLI gives a task
-  the cache can serve (ADR 0060 of the CLI) and every build stamp records, so
+  the cache can serve and every build stamp records, so
   no Git tag and no missing commit changes a verdict the key cannot see.
 - Nothing the task writes names a commit or a baseline ref, so a replayed
   entry is true of the run that replays it.
@@ -836,8 +833,7 @@ reads moves none. The memo never changes what the task writes: a memo that is
 absent, over 64 MiB, damaged, or written by another executable or for another
 view is ignored, and the task writes the bytes of a fresh evaluation. A run
 replaces the memo whole through a rename, and leaves it as it is when it
-reused every entry
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+reused every entry.
 
 It states every diagnostic of every evaluation as a `finding` fragment of
 source format `putnami-sdd` in `putnami-evidence.jsonl`, a required file of its
@@ -865,8 +861,7 @@ cache entry serves `--all`, `--impacted` and `--projects`. After the session,
 the CLI fails the run once per selected project with an error finding in its
 files, as `<project>:evidence~verdict`, counts a finding in a file no project
 owns under every selection, prints on stderr one line per counted project and
-rule with the count of its warnings, and records each warning in the session
-(ADR 0134 of the CLI).
+rule with the count of its warnings, and records each warning in the session.
 
 A finding counts for the project that owns the file it names. Some checks of
 one project's evaluation name another project's file: a manifest of any
@@ -874,8 +869,7 @@ project that does not parse, and a record followed across a project boundary.
 A run narrowed to the first project does not fail on those; a run that selects
 the owner does. A duplicate feature id and an unresolved contribution are
 stated at every file they concern, so a run that selects any project involved
-fails on them
-([ADR 0006](adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+fails on them.
 
 `putnami features validate`, the interactive command, still reads the disk,
 the version Git resolved, and the HEAD commit it reports.
@@ -938,8 +932,7 @@ differently before and after a build.
 
 The verdict reads an environment variable and the commits of the range, and
 the candidate cut holds neither. A key would need those commits, and a key
-describes the tree, never the commit
-([ADR 0059 of the CLI](../../cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md)).
+describes the tree, never the commit.
 So the task runs every time, and costs one `git log` of the range. The `env`
 port names the variable the step reads, and keys nothing.
 
@@ -961,8 +954,7 @@ runs the step again and an unchanged one is served from the cache. The
 again. The key holds the whole of `putnami.workspace.json`, not only the
 `sdd` options layer, so an edit of any other member of the file runs the step
 again too. The step reads no other file and no history, so the key needs
-nothing more. The decision is
-[ADR 0002](adr/0002-the-squash-commit-names-no-agent.md).
+nothing more.
 
 ### `feature-coverage-ratchet-validate` — never cached
 
@@ -1022,8 +1014,7 @@ needs a fact the context does not carry, the fix is an additive member in
 `protocols/job` — not a private read.
 
 One fact is still missing on the job wire, documented in
-`internal/wsview`'s package doc and in
-[ADR 0013](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#3-the-extension-gets-workspace-knowledge-from-the-wire-never-from-a-loader):
+`internal/wsview`'s package doc:
 
 | Missing | Consequence today |
 |---|---|

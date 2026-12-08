@@ -20,7 +20,7 @@ import (
 
 // CutReader reads the workspace's Git candidate cut and nothing else: the
 // tracked files and the untracked files no ignore rule excludes, which is what
-// the task input `git:**` keys (ADR 0041 of the CLI). The cached `validate`
+// the task input `git:**` keys. The cached `validate`
 // step reads through it, so its verdict is never about a file its key does not
 // hold: an ignored artifact, an ignored evidence fragment and an empty
 // directory are absent, as they are from a clone, and a symbolic link is
@@ -28,7 +28,7 @@ import (
 //
 // A source binding needs no cut of its own. ProjectSourceBinding enumerates
 // the same candidates with Git and records each one's path, bytes or link
-// text, and executable bit, which the key holds too (ADR 0063 of the CLI). A
+// text, and executable bit, which the key holds too. A
 // submodule and an unmerged path produce no key, so a run that meets one is
 // never served from the cache.
 type CutReader struct {
@@ -50,7 +50,7 @@ func NewTaskReader(root string) (Reader, error) {
 
 // NewTaskReaderFrom is NewTaskReader for a job whose context carries tree, its
 // tree facts: the cut comes from the context when the task declared it
-// (go.putnami.dev/protocol/job, doc/adr/0003), and from Git otherwise.
+// (go.putnami.dev/protocol/job), and from Git otherwise.
 func NewTaskReaderFrom(tree *job.Tree, root string) (Reader, error) {
 	reader, err := NewOSReader(root)
 	if err != nil {

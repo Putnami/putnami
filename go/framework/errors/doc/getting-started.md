@@ -425,7 +425,7 @@ Hooks must be goroutine-safe and non-blocking.
 ## Contract and compatibility
 
 See the [structured errors specification](../specs/structured-errors.json),
-[client-safe disclosure ADR](adr/0001-client-safe-error-disclosure.md), and
+[client-safe disclosure ADR](adr/client-safe-error-disclosure.md), and
 [support evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

@@ -107,8 +107,7 @@ source / duplicate runner all throw with descriptive messages — the
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
-[migration-orchestration specification](specs/migration-orchestration.json) with
-its [kinds-are-contracts ADR](doc/adr/0001-kinds-are-contracts-not-backends.md).
+[migration-orchestration specification](specs/migration-orchestration.json).
 
 Facts to rely on when generating code:
 

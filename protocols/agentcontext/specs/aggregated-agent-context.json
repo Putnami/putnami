@@ -85,6 +85,6 @@
     }
   ],
   "decisions": [
-    "protocols/agentcontext/doc/adr/0001-aggregate-by-reference-fail-closed.md"
+    "protocols/agentcontext/doc/adr/aggregate-by-reference-fail-closed.md"
   ]
 }

@@ -43,7 +43,7 @@
 //
 // A declared DIRECTORY output is captured as it stands after the run. So that
 // a required one holds only what that run wrote, the scheduler empties what
-// the task owns in it before the task executes (emptyOwnedOutputs, ADR 0064):
+// the task owns in it before the task executes (emptyOwnedOutputs):
 // every entry but the subpaths the declaration cedes or preserves
 // (cachekey.OutputSkippedSubpaths) and the scheduler's own build stamp. That is the set
 // a restore replaces, so an execution and a restore leave the same paths
@@ -53,8 +53,8 @@
 // TypeScript build-generate cedes the config-extract schema fallback.
 //
 // A directory output with a literal path is emptied when it is required, when
-// it lives under the command-output root (cachekey.EmptiedOutputDeclarations,
-// ADR 0065), or when it declares emptied (ADR 0068). The engine owns the
+// it lives under the command-output root (cachekey.EmptiedOutputDeclarations),
+// or when it declares emptied. The engine owns the
 // command-output directory and the plan gives each output one owner, so an
 // optionalEmpty output there holds only what its task wrote; an emptied one
 // states the same of its project or workspace path. A restore of an entry that
@@ -65,7 +65,7 @@
 // Any other optionalEmpty output under the project or the workspace root is
 // not emptied: it can hold a committed file no task writes, a run that writes
 // nothing there is recorded empty, and a restore of that record leaves the
-// path as it stands. A file is removed when it declares emptied (ADR 0107), so
+// path as it stands. A file is removed when it declares emptied, so
 // a run that writes none and a restore of its absent record leave no file;
 // any other file is not emptied because the task replaces it whole;
 // an invocation-scoped output because it lives in a private tree created for
@@ -220,7 +220,7 @@ func (s *Scheduler) emptyOwnedOutputs(job *ScheduledJob) error {
 //
 // It reports whether the emptying counts as a write of the destination: it
 // does not when the destination was absent before the run began to read the
-// tree, which it leaves absent (ADR 0119).
+// tree, which it leaves absent.
 func (s *Scheduler) emptyDeclaredOutput(job *ScheduledJob, declared cachekey.EmptiedOutputDeclaration) (bool, error) {
 	roots := s.outputRoots()
 	if roots.Root == "" {
@@ -252,7 +252,7 @@ func (s *Scheduler) emptyDeclaredOutput(job *ScheduledJob, declared cachekey.Emp
 	return written(), nil
 }
 
-// removeFileOutput removes the emptied file output at dest (ADR 0107). An
+// removeFileOutput removes the emptied file output at dest. An
 // absent path is already empty. A symlink is removed without following it. A
 // directory is no file the task wrote, so it is refused rather than removed
 // with whatever it holds: the caller fails the execution, or the restore,
@@ -563,7 +563,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 
 	result := cachekey.JobResultFromEntryResult(entry.Result)
 	// Every event the result holds so far is the entry's: a session recorder
-	// may record them by reference to it (ADR 0137). The events the restore
+	// may record them by reference to it. The events the restore
 	// appends below are this run's.
 	result.EntryRecords = &EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
 	if cachekey.DeclaredSourceRewriter(job) && result.SourceMutated {
@@ -588,7 +588,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 	// memoized input digests every one of those paths can move are dropped
 	// (cachekey/key_movement.go). One that completes drops only those of the
 	// outputs it wrote: an output the destination already held kept every byte
-	// and stat, so no digest of it moved (ADR 0119).
+	// and stat, so no digest of it moved.
 	written, err := s.materializeDeclaredOutputs(job, entry)
 	if err != nil {
 		s.invalidateCapabilitySourceBindingsForRestore(job, entry)
@@ -657,8 +657,7 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 // destination was not absent since before the run's reads of the tree, every
 // one the store wrote, and, when it detached the command's output directory
 // from a link or created it, every output under it. An output whose
-// destination already held it, or already lacked it, is not among them (ADR
-// 0108, ADR 0119).
+// destination already held it, or already lacked it, is not among them.
 func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.TaskEntry) (map[string]bool, error) {
 	if err := s.refuseTrackedEmptiedOutputs(job); err != nil {
 		return nil, err
@@ -700,7 +699,7 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 	for _, output := range entry.Outputs {
 		if declared, empties := emptied[output.ID]; empties {
 			// An output whose destination was already absent stays absent:
-			// the restore wrote nothing there (ADR 0119).
+			// the restore wrote nothing there.
 			present, err := s.emptyDeclaredOutput(job, declared)
 			if present {
 				written[output.ID] = true
@@ -730,7 +729,7 @@ func (s *Scheduler) materializeDeclaredOutputs(job *ScheduledJob, entry *store.T
 // cededSubpathsOf returns the subpaths a recorded directory output cedes or
 // preserves (cachekey.OutputSkippedSubpaths), output-relative and in slash form, so its
 // restore leaves them alone the way its capture skipped them. They come from the job's CURRENT declaration, not
-// from the entry: the entry never records them (protocol ADR 0003), and it does
+// from the entry: the entry never records them, and it does
 // not need to, because cache key v5 folds the task-contract digest — an entry
 // is only ever served to the exact declaration it was captured under, so the
 // carve-outs at restore are the carve-outs at capture.

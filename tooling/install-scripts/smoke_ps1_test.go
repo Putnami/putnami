@@ -244,9 +244,9 @@ func TestSmokePS1NeutralizesWhatTheShellSmokeNeutralizes(t *testing.T) {
 		"Set-SmokeEnv 'PUTNAMI_VERSION' $Channel",
 		"Set-SmokeEnv 'PUTNAMI_CHANNEL' $Channel",
 		"Set-SmokeEnv 'GIT_CONFIG_NOSYSTEM' '1'",
-		// Decision D-W7: the CLI's home is USERPROFILE on Windows.
+		// The CLI's home is USERPROFILE on Windows.
 		"Set-SmokeEnv 'USERPROFILE' $smokeHome",
-		// Decision D-W8: Git's long paths are a prerequisite, set here because
+		// Git's long paths are a prerequisite, set here because
 		// the system and global configuration are ignored.
 		"Set-SmokeEnv 'GIT_CONFIG_KEY_0' 'core.longpaths'",
 	} {
@@ -389,7 +389,7 @@ func TestSmokePS1NamesTheLegsOfTheShellSmoke(t *testing.T) {
 	}
 }
 
-// init writes the LF checkout policy (decision D-W4), and the Windows smoke
+// init writes the LF checkout policy, and the Windows smoke
 // requires it next to the files the shell smoke requires.
 func TestSmokePS1RequiresTheGeneratedWorkspaceOfTheShellSmoke(t *testing.T) {
 	src := readSmokePS1(t)
@@ -456,7 +456,7 @@ func TestSmokePS1NeverCopiesNpmrcIntoDiagnostics(t *testing.T) {
 	}
 }
 
-// The served starter stops the way Ctrl+C stops it (decision D-W9): the CLI
+// The served starter stops the way Ctrl+C stops it: the CLI
 // runs as the root of its own console process group, receives
 // CTRL_BREAK_EVENT, and a stop that needs TerminateProcess fails the release.
 func TestSmokePS1StopsTheServerTheWayCtrlCDoes(t *testing.T) {

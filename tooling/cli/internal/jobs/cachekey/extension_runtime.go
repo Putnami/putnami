@@ -349,7 +349,7 @@ type RuntimeTreeEntry struct {
 // generated client file the module's clientgen.json places: Git holds no
 // generated client, and the runtime builds before any client-generate job runs,
 // so a runtime generates that file itself from the module's committed contract
-// and clientgen.json, which the tree keeps (clientgen ADR 0007). A file a
+// and clientgen.json, which the tree keeps (clientgen ADR a-generated-client-is-built-not-committed). A file a
 // client-generate job wrote there must neither move the digest nor reach the
 // build.
 func CollectRuntimeTree(root string) ([]RuntimeTreeEntry, error) {
@@ -548,7 +548,7 @@ func runtimeReplacementFields(label, root string) ([]treeField, error) {
 
 // runtimeFileDigest is the raw SHA-256 of the file at full, read through the
 // machine-local file index (internal/fileindex): a file whose stat is the one
-// recorded with its digest is not read again (protocols/workspace ADR 0009).
+// recorded with its digest is not read again.
 // The runtime digest folds this per-file digest rather than the bytes, so an
 // unchanged run answers it with one stat per file.
 func runtimeFileDigest(full string) ([]byte, error) {

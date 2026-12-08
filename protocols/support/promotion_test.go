@@ -9,7 +9,7 @@ import (
 )
 
 // The promotion process is a public commitment, so it is pinned against the
-// code's vocabulary rather than left to review (ADR 0002).
+// code's vocabulary rather than left to review.
 //
 // A status the validator accepts but the documentation never explains is a
 // promise with no stated price: the entry validates, the catalog looks

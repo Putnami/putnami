@@ -1,6 +1,6 @@
 # AGENTS.md
 
-<!-- putnami:guidance v2 begin sha256:2e0a41681c85e093cb957b43020205a5a7dfa49ef25f1b7daa33a9730589dfe1 -->
+<!-- putnami:guidance v2 begin sha256:1ed1b444b514f831f546dc20cb1d8802d60f4a76db899a1dd3c8efbb8b1ba6c2 -->
 This is a Putnami workspace.
 - Build, test, lint, install, add dependencies, and generate with `./putnamiw` when present, otherwise `putnami`. Never call npm, bun, go, pip, or cargo directly for those.
 - While iterating, select the projects you changed with `--projects <a>,<b>`; unlike `--impacted`, it skips every project that depends on them. Before declaring work complete, run `putnami lint,test,build,validate --impacted --enforce-coverage` once, when feasible.
@@ -11,7 +11,7 @@ This is a Putnami workspace.
 - Before a common task (an endpoint, a table, a page, a migration, a client), read `.agents/skills/build/references/recipes.md`: each recipe names its primitives and shows its code.
 - Skills and agents that an extension's agent content installs under `.agents/`, `.claude/` and `.codex/` are managed by Putnami. To customize one, copy it under another name; edited managed files are preserved and reported, never overwritten.
 - Read `.agents/constraints.md` when it exists.
-- Settled decisions are recorded one per file in `decisions/<id>.json`: the root `decisions/` binds every project, a project's own binds that project. Read the decision before you change a settled choice, and never re-decide one: to change a settled value, change its file in the same pull request. Record a new decision in a new file named by a slug id.
+- Settled decisions are recorded one per file in `decisions/<id>.json`: the root `decisions/` binds every project, a project's own binds that project. Read the decision before you change a settled choice. A decision binds through its check: a change that does better changes its file in the same pull request, with the evidence. Record a new decision in a new file named by a slug id, only with a check that holds it.
 <!-- putnami:guidance v2 end -->
 
 No commit, pull request, comment or document names an agent, a model or a session link.

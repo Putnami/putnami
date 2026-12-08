@@ -23,9 +23,5 @@
         "A run of no such command refuses --env and --release as undeclared flags unless a task declares them."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0021-publish-version-and-deploy-follow-distribution-v2.md",
-    "tooling/cli/doc/adr/0074-deployment-follows-the-declared-release-set-trait.md"
   ]
 }

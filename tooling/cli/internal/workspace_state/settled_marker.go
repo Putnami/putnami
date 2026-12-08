@@ -10,7 +10,7 @@ import (
 // SettledMarker is a run marker the cache provider settled at a commit, with
 // the witness of the scope it named. While the witness holds, the provider's
 // answer for that commit is known, and the run starts no provider to publish
-// it again (tooling/cli ADR 0138).
+// it again.
 type SettledMarker struct {
 	SHA string `json:"sha"`
 	// Workspace is the run-marker workspace identity the marker was published

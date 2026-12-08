@@ -73,7 +73,7 @@ export const LoggerMiddleware = (options: LoggerOptions = {}): HttpMiddleware =>
       }
 
       // The http.server.* metrics count every served request, so the access
-      // line stays out of info (ADR 0002 of go.putnami.dev/logger).
+      // line stays out of info.
       const logger = httpLogger();
       if (logger.isEnabled('debug')) {
         logger.with('http', { status, durationMs: Date.now() - start, outcome: status < 500 ? 'success' : 'failure' });

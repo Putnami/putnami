@@ -117,8 +117,7 @@ under its own `the-dev-…` checks that it derives safe read-only requests,
 records every phase in order, folds the phases into the verdict state and binds
 the verdict to the build it proves. Its `tooling/workload-qualification`
 feature keeps what the tool adds: composing a local target, the command line,
-its exit codes and its output. The design intent is
-[ADR 0039](../../tooling/cli/doc/adr/0039-derived-smoke-contracts-and-fail-closed-verdicts.md).
+its exit codes and its output.
 
 ## Support
 

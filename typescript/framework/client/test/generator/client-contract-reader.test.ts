@@ -223,7 +223,7 @@ describe('first-party OpenAPI client contract reader', () => {
 
   it('keeps an optional credential as the credential then the anonymous alternative', () => {
     // A credentialed alternative followed by an empty allOf is the declared
-    // optional credential (ADR 0002 of go/framework/security): the reader keeps
+    // optional credential (ADR an-optional-rule-serves-a-caller-that-presents-no-credential of go/framework/security): the reader keeps
     // both, in order, so every emitter embeds what the provider declared.
     const spec = readOpenApiSource(
       readFileSync(join(SHARED_FIXTURE_ROOT, 'valid', 'optional-credential.openapi.json'), 'utf8'),
@@ -319,7 +319,7 @@ describe('first-party OpenAPI client contract reader', () => {
   });
 
   it('reads an sse continuation in either mode, and refuses one the Go reader refuses with the same code and field', () => {
-    // clientcontract ADR 0013: the shared corpus names each refusal's code; this
+    // clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly: the shared corpus names each refusal's code; this
     // pins the IR the reader keeps and the fields it names, like the Go tests.
     const source = readFileSync(join(SHARED_FIXTURE_ROOT, 'valid', 'sse-continuation.openapi.json'), 'utf8');
     const methods = new Map(

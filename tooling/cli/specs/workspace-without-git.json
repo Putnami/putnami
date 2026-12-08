@@ -49,8 +49,5 @@
         "A git failure inside a repository keeps its own detail."
       ]
     }
-  ],
-  "decisions": [
-    "protocols/features/doc/adr/0004-an-unavailable-binding-is-no-source-claim.md"
   ]
 }

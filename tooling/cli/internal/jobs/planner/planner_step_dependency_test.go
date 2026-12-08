@@ -11,7 +11,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// A command that depends on one step of another command (protocol ADR 0017)
+// A command that depends on one step of another command
 // plans the whole prerequisite command, depends on that step and reads its
 // files, and runs after the command's other leaves through order-only edges.
 // The fixtures follow the two language builds clientgen reads: a Go build whose

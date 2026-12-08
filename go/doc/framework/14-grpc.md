@@ -209,7 +209,7 @@ since their handlers are mounted elsewhere.
 
 `go.putnami.dev/grpc` and `go.putnami.dev/proto` are `stable` in the workspace
 support catalog. gRPC behavior is defined by the gRPC services specification and
-two accepted decision records under `go/framework/grpc/`; the Protobuf document
+an accepted decision record under `go/framework/grpc/`; the Protobuf document
 is one half of the API contracts specification under `go/framework/api/specs/`,
 with its own decision record under `go/framework/proto/doc/adr/`. Before v1.0.0 a
 minor `0.x` release may still contain a documented breaking change; strict

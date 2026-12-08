@@ -339,9 +339,8 @@ See `README.md` and `doc/`:
 `@putnami/document` is classified `stable` in the workspace support catalog and
 owns the modeled [`typescript/document-repository`](putnami.features.json)
 feature. Its [specification](specs/document-repository.json) is the canonical
-behavior summary; the accepted
-[adapter-capability decision](doc/adr/0001-portability-stops-at-explicit-adapter-capabilities.md)
-explains why unsupported backend behavior fails instead of being emulated.
+behavior summary: an adapter rejects an unsupported capability with a typed
+document error instead of emulating it.
 
 Do not infer a default-framework or cross-language parity promise from the
 shared infrastructure fixture. That fixture pins one emitted protocol document;

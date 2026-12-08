@@ -844,7 +844,7 @@ func TestCommittedConfigSchemaDoesNotCarryTheWorkspaceVersion(t *testing.T) {
 				t.Fatalf("mergeDependencyConfigSchema: %v", err)
 			}
 			// The fallback is cached on the project's tree too, so it never
-			// carries the line's version (tooling/cli ADR 0060).
+			// carries the line's version.
 			if got := readVersion(t, filepath.Join(genDir, "config-schema.json")); got != tc.want {
 				t.Fatalf("the .gen fallback carries %q, want %q", got, tc.want)
 			}

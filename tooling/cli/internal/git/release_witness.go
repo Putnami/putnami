@@ -20,11 +20,11 @@ type baselineWitness [sha256.Size]byte
 
 // historyRewriters are the variables under which Git reads a commit's history
 // other than as its objects name it: replace refs and grafts. With one set, no
-// baseline is recorded or answered (tooling/cli ADR 0113 §4).
+// baseline is recorded or answered.
 var historyRewriters = []string{"GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_GRAFT_FILE"}
 
 // releaseWitness returns the digest of what names the commits a baseline is
-// read from (tooling/cli ADR 0113 §4), and false when part of it has no
+// read from, and false when part of it has no
 // witness and nothing is recorded or answered:
 //
 //   - HEAD's commit and every tag with the object it peels to, as the

@@ -199,7 +199,7 @@ type ownerRow struct {
 	// emptied is whether the engine empties the output before the task
 	// executes and on a restore of an entry that records it empty.
 	emptied bool
-	// drift is the declaration's drift policy (protocols/extension ADR 0004).
+	// drift is the declaration's drift policy.
 	// The committed outputs build-generate writes carry it — the generated
 	// client and the OpenAPI contract: this task is the first writer of both
 	// in a session, so it is the only place the pre-write bytes can be
@@ -252,7 +252,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 
 	want := []ownerRow{
 		{task: "build-compile", id: "compile", kind: "directory", root: "command-output", path: "compile", optionalEmpty: true},
-		// The emit manifest test-run folds (ADR 0016).
+		// The emit manifest test-run folds.
 		{task: "build-emit", id: "manifest", kind: "file", root: "command-output", path: "emit-manifest.json"},
 		{task: "build-generate", id: "capabilities", kind: "file", root: "project", path: "schema/capabilities.json", optionalEmpty: true},
 		{task: "build-generate", id: "gen", kind: "directory", root: "project", path: ".gen"},
@@ -261,13 +261,12 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		// The aggregated deployability manifest and its runtime defaults
 		// sidecar, at the .gen/requirements.json and .gen/infra/runtime.json
 		// build-generate cedes. Both are emptied, so a run that writes none
-		// caches their absence and a hit removes an earlier run's (CLI ADR
-		// 0107).
+		// caches their absence and a hit removes an earlier run's.
 		{task: "build-infra", id: "requirements", kind: "file", root: "project", path: ".gen/requirements.json", optionalEmpty: true, emptied: true},
 		{task: "build-infra", id: "runtimeDefaults", kind: "file", root: "project", path: ".gen/infra/runtime.json", optionalEmpty: true, emptied: true},
 		{task: "build-transpile", id: "lib", kind: "directory", root: "command-output", path: "lib", optionalEmpty: true},
 		// The tsc build's outputs, at the paths its tsconfig names, which the
-		// task reports on its data ports (ADR 0010).
+		// task reports on its data ports.
 		{task: "build-tsc", id: "buildInfo", kind: "file", root: "project", path: "buildInfo", optionalEmpty: true},
 		{task: "build-tsc", id: "declarationDir", kind: "directory", root: "project", path: "declarationDir", optionalEmpty: true},
 		{task: "build-tsc", id: "outDir", kind: "directory", root: "project", path: "outDir", optionalEmpty: true},
@@ -275,7 +274,7 @@ func TestDeclaredOutputOwnerTable(t *testing.T) {
 		{task: "config-extract-exec", id: "jsonSchema", kind: "file", root: "project", path: "schema/config.jsonschema.json", optionalEmpty: true},
 		{task: "config-extract-exec", id: "schema", kind: "file", root: "project", path: "schema/config.json", optionalEmpty: true},
 		// The extension archive under each registry platform key, and the
-		// publication manifest the archive uploader reads (ADR 0012).
+		// publication manifest the archive uploader reads.
 		{task: "package-archives", id: "archives", kind: "directory", root: "command-output", path: "archives", optionalEmpty: true},
 		{task: "package-archives", id: "publication-manifest", kind: "file", root: "command-output", path: "metadata.json", optionalEmpty: true},
 		// The deployment declaration, inside the .gen/deployment.json
@@ -583,11 +582,11 @@ const typeScriptFeatureEvidencePath = ".gen/schema/feature-evidence/typescript-f
 // binding, which covers every project file, while the task's key reads
 // source and hook implementations, the public/ folders of its dependency
 // closure and package configuration.
-// The policy declares sourceBound (CLI ADR
-// 0069): the CLI stores and looks up the entry at a key that also binds the
-// binding, and an entry serves only at the binding its evidence names. The
-// evidence lives inside the .gen output this task owns and does not cede, so
-// a hit restores the evidence of the binding it was stored at.
+// The policy declares sourceBound: the CLI stores and looks up the entry at a
+// key that also binds the binding, and an entry serves only at the binding its
+// evidence names. The evidence lives inside the .gen output this task owns and
+// does not cede, so a hit restores the evidence of the binding it was stored
+// at.
 func TestGenerateIsSourceBound(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "source-bound-generate", "the-generate-cache-policy-is-source-bound")
 	m := loadExtensionManifest(t)
@@ -747,7 +746,7 @@ const siteContentDir = ".gen/site-content"
 //     cedes: the manifest, absent for a library and a workload that declares
 //     nothing (infraagg.Job reports SKIP), and the runtime defaults sidecar,
 //     absent for a workload that authors infra/runtime.json. Both are
-//     optionalEmpty and emptied (CLI ADR 0107), so a skip is cached as the
+//     optionalEmpty and emptied, so a skip is cached as the
 //     files' absence and a hit removes files an earlier run left; a failed
 //     write fails the task and caches nothing. The paths are the SDK's, so a hit restores exactly what
 //     infraagg.Aggregate writes (infraagg.TestAggregate_WritesOnlyTheDeclaredFiles).
@@ -1031,6 +1030,7 @@ func TestTestEnvironmentIsGatedAndKeyedOnTheDependencyClosure(t *testing.T) {
 // executable for the wrong architecture — a failure that only appears when the
 // container runs.
 func TestPackageDockerBindsTheCompileTarget(t *testing.T) {
+	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-local-compile-targets-the-host", "the-host-platform-keys-the-compile")
 	m := loadExtensionManifest(t)
 
 	pkg, ok := m.Commands["package"]
@@ -1275,7 +1275,7 @@ func TestCommandsDeclareTheTraitsOfTheirVerb(t *testing.T) {
 // TestLifecycleCommandsWaitForClientGenerate pins that every command that
 // reads a project's sources runs after that project's client-generate, so a
 // generated client's src/ exists before anything builds, tests, lints, serves
-// or packages it (tooling/clientgen-extension ADR 0007). A project without the
+// or packages it (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed). A project without the
 // command plans nothing more.
 func TestLifecycleCommandsWaitForClientGenerate(t *testing.T) {
 	m := loadExtensionManifest(t)
@@ -1364,14 +1364,13 @@ func TestThePortConfigKeysTheImageThroughTheCompileStep(t *testing.T) {
 }
 
 // TestTasksDeclareTheTreeFactsTheyRead pins the tree facts each task reads
-// from its job context (go.putnami.dev/protocol/job ADR 0002): a fact a task
-// reads and does not declare would answer from git, and one it declares and
-// does not read moves its key for nothing. The lint tasks declare none: the
-// skip guard reads the files their key holds (doc/adr/0014). build-tsc reads
-// its outputs' tracked and unignored paths from the candidate cut (doc/adr/0015).
-// build-emit lists its own project's files from the same cut (doc/adr/0016).
+// from its job context: a fact a task reads and does not declare would answer
+// from git, and one it declares and does not read moves its key for nothing.
+// The lint tasks declare none: the skip guard reads the files their key holds.
+// build-tsc reads its outputs' tracked and unignored paths from the candidate
+// cut. build-emit lists its own project's files from the same cut.
 // validate-api keeps the release
-// baseline of tooling/cli ADR 0062: releaseBaselineFiles adds nothing to a
+// baseline: releaseBaselineFiles adds nothing to a
 // key, and candidateFiles adds the working tree's candidate cut.
 func TestTasksDeclareTheTreeFactsTheyRead(t *testing.T) {
 	facts := map[string]bool{

@@ -13,7 +13,7 @@ import (
 // and tightens its log level, for a bounded time, and may slow a signal down
 // with a 429 and a Retry-After. Putnami Cloud renders the settings a person
 // stored, so a directive's trace settings win over the service's own, higher
-// or lower (ADR 0002). Every runtime parses the header and applies the
+// or lower. Every runtime parses the header and applies the
 // directive by the same rule, so a person tunes Go and TypeScript services
 // alike.
 //

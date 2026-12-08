@@ -39,7 +39,7 @@ The v2 resource kinds are:
 - `databases` — `{ name, engine ∈ {postgres, mysql, sqlite, firestore}, schemas? }`
 - `events` — `{ publishes: [topic], subscribes: [topic | { topic, delivery ∈ {pull, stream, push} }] }` — a subscribe is a bare topic string (delivery `pull`, the default) or an object carrying a non-default delivery; `push` tells the deployer to provision a provider push subscription. The bare-string default keeps pull/stream workloads byte-for-byte unchanged.
 - `storage` — `{ name, access? ∈ {read, write, readwrite}, public?, retention? }` — the deployer-facing projection of [`go.putnami.dev/protocol/storage`](../storage); `retention` is a free-form deployer-defined string
-- `secrets` — `[secret-name]` — a secret is named by the config key the application reads it at (`crm.apiKey`), so a secret name may contain uppercase letters; every other resource name is lowercase ([ADR 0004](doc/adr/0004-a-secret-is-named-by-its-config-key.md))
+- `secrets` — `[secret-name]` — a secret is named by the config key the application reads it at (`crm.apiKey`), so a secret name may contain uppercase letters; every other resource name is lowercase
 - `scheduledJobs` — `{ name, schedule (5-field Cloud Scheduler cron), entrypoint? }`
 - `runtime` — workload-only — `{ ingress?: { domain?, public? }, scaling?: { max?, concurrency? }, protocols?: { http2? } }`
 
@@ -210,9 +210,8 @@ TypeScript extension itself (`cmd/putnami-ts/build_infra.go`); the CLI does not
 recognize a TypeScript project from its tags and does not specialize the runtime
 block on any language's behalf.
 
-The rule that human intent is never overwritten by a generator — this defaults
-sidecar, `runtime.json`, and the overrides file below — is recorded in
-[`doc/adr/0002-human-intent-survives-every-generation.md`](doc/adr/0002-human-intent-survives-every-generation.md).
+Human intent lives in files a generator never writes: `runtime.json` and the
+overrides file below. The aggregator writes its defaults to this sidecar instead.
 
 ### Who aggregates
 
@@ -292,9 +291,7 @@ after their producers run. That sync writes deterministic JSON to
 declare requirements. It never touches `infra/runtime.json`.
 
 `SyncGeneratedRequirements` renders the committed file to match the repo's JSON
-formatter (Biome, `expand: "auto"`) instead of `encoding/json`'s `MarshalIndent`
-(the decision and its alternatives are in
-[`doc/adr/0001-committed-requirements-are-a-formatter-fixed-point.md`](doc/adr/0001-committed-requirements-are-a-formatter-fixed-point.md)):
+formatter (Biome, `expand: "auto"`) instead of `encoding/json`'s `MarshalIndent`:
 objects and arrays-of-objects stay expanded one element per line, but a scalar
 array (`schemas`, `secrets`, an events topic list) is collapsed onto a single
 line when it fits the 120-column print width and expanded otherwise. That makes
@@ -370,12 +367,7 @@ The command loads `<workload>/.gen/requirements.json` via `LoadAggregatedManifes
 
 ## Durable decisions
 
-- [`doc/adr/0001-committed-requirements-are-a-formatter-fixed-point.md`](doc/adr/0001-committed-requirements-are-a-formatter-fixed-point.md)
-  — why the committed requirements file is rendered in the repository
-  formatter's exact shape instead of `MarshalIndent`.
-- [`doc/adr/0002-human-intent-survives-every-generation.md`](doc/adr/0002-human-intent-survives-every-generation.md)
-  — why runtime intent and suppression live in files generators never rewrite.
-- [`doc/adr/0003-deployers-own-runtime-cost-policy.md`](doc/adr/0003-deployers-own-runtime-cost-policy.md)
+- [`doc/adr/deployers-own-runtime-cost-policy.md`](doc/adr/deployers-own-runtime-cost-policy.md)
   — why minimum residency and billing posture left the workload contract.
 
 ## Feature and spec
@@ -403,7 +395,7 @@ projections. Each implementer proves its part under checks named after it:
   refuses any other spelling.
 
 What each producer declares, and how the aggregator walks the dependency closure,
-stays in the features of those projects. The design intent is in the ADRs above.
+stays in the features of those projects. The design intent is in the ADR above.
 
 ## Support
 

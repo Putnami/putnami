@@ -303,7 +303,7 @@ func TestPrefetchNegotiatesResultOnlyKeysInMinimalModeAndFetchesOnlyFilesCoreRea
 
 // A session in minimal mode still restores the files of a key core does not
 // mark result-only: its prefetch negotiates that key in full, so the answer
-// names the downloads, and the result-only keys in minimal (ADR 0082).
+// names the downloads, and the result-only keys in minimal.
 func TestPrefetchInAMinimalSessionNegotiatesTheKeysCoreReadsInFull(t *testing.T) {
 	spectest.Proves(t, "cloud/cache-provider-configuration", "a-files-restore-receives-downloads",
 		"a-minimal-session-negotiates-the-keys-core-reads-in-full")

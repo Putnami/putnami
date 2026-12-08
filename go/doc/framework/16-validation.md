@@ -234,8 +234,7 @@ that reads the data map cannot act on a rejected value.
 ## Support and contract
 
 `go.putnami.dev/schema` is `stable` in the workspace support catalog. Its
-behavior is defined by the struct validation specification and its accepted
-decision record next to the package source (`go/framework/schema/specs/` and
-`go/framework/schema/doc/adr/`). Before v1.0.0 a minor `0.x` release may still
+behavior is defined by the struct validation specification next to the package
+source (`go/framework/schema/specs/`). Before v1.0.0 a minor `0.x` release may still
 contain a documented breaking change; strict compatibility between every pre-1.0
 minor is not promised.

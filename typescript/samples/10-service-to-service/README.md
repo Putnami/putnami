@@ -285,7 +285,7 @@ caller received** — not after the ones it had only decoded and queued — with
 credential resolved at that moment, on whichever instance answers. No consumer
 writes a reconnect loop and no consumer reads the cursor. The route also speaks
 the negotiated SSE wire (`X-Putnami-Stream-Wire: putnami.sse.v1`, clientcontract
-ADR 0013), so a consumer reads an explicit `complete` and never mistakes a cut
+ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), so a consumer reads an explicit `complete` and never mistakes a cut
 connection for the end of the feed.
 
 The feed is the catalog's durable change log (`src/change-log.ts`): one revision

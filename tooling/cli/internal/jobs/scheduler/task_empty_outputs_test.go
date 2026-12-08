@@ -20,7 +20,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// An executing task starts from an empty owned directory (ADR 0064). The cases
+// An executing task starts from an empty owned directory. The cases
 // here run a real generator through the real scheduler, because the claim is
 // about what the directory and the stored entry hold after a run, and nothing
 // smaller than a run answers it. The generator never deletes a file it wrote
@@ -667,7 +667,7 @@ func TestOptionalOutputKeepsAFileThroughAnExecutionThatWritesNothing(t *testing.
 }
 
 // An optionalEmpty project directory that declares emptied holds only what
-// its task writes (ADR 0068). The scheduler empties it before the task
+// its task writes. The scheduler empties it before the task
 // executes and when it restores an entry that records it empty, and keeps the
 // ceded and preserved subpaths under the same inode, so a contract an earlier
 // run left there survives neither an execution that writes nothing nor the

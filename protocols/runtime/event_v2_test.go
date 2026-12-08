@@ -467,10 +467,9 @@ func TestExtractReadyData(t *testing.T) {
 	}
 }
 
-// TestOuterSessionStreamIsNotOwnedHere pins the ownership boundary recorded in
-// doc/adr/0002-delete-the-producerless-stream-envelopes.md: this package owns
-// the INNER subprocess event only. The outer session-stream record is
-// protocols/cli's SessionStreamRecord (task:* records, protocolVersion 2).
+// TestOuterSessionStreamIsNotOwnedHere pins the ownership boundary: this
+// package owns the INNER subprocess event only. The outer session-stream record
+// is protocols/cli's SessionStreamRecord (task:* records, protocolVersion 2).
 //
 // It reads the package's own source because the thing being asserted is an
 // ABSENCE. The unversioned job:*/session:end envelopes this package used to
@@ -502,7 +501,7 @@ func TestOuterSessionStreamIsNotOwnedHere(t *testing.T) {
 				t.Errorf("%s declares the outer session-stream discriminator %s — that record is "+
 					"protocols/cli's SessionStreamRecord (task:*, protocolVersion 2). This package "+
 					"owns the inner subprocess event only; see "+
-					"doc/adr/0002-delete-the-producerless-stream-envelopes.md.", name, token)
+					"specs/event-stream.json#this-module-owns-only-the-inner-event.", name, token)
 			}
 		}
 	}

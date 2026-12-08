@@ -739,7 +739,7 @@ const windowsExecutableSuffix = ".exe"
 // Windows archive and compiled/<binaryName> in every other one. A name that
 // already ends in ".exe" keeps its spelling. This is the framework's
 // pkgmeta.ExecutableName rule, the one its packager writes into a Windows
-// archive (decision D-W2), so the publisher looks up exactly that entry and
+// archive, so the publisher looks up exactly that entry and
 // no other: a Windows archive without the .exe entry, and a Unix archive that
 // holds only an .exe, are both refused.
 func cliArchiveBinaryEntry(platform, binaryName string) string {

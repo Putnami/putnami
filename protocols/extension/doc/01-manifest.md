@@ -152,7 +152,7 @@ extension without its instructions. See [validation](04-validation.md).
 
 Installing an extension never activates its content. A workspace opts in with
 an `extension:<name>` entry in `agentArtifacts`; see the CLI's
-[agent-workflow lifecycle](../../../tooling/cli/doc/adr/0047-extension-owned-agent-content.md).
+agent-workflow lifecycle.
 
 ### Skills without a workspace
 
@@ -171,8 +171,7 @@ step refuses a name the built content does not ship as `skills/<name>/SKILL.md`.
 `putnami extensions install --user <name>` writes those skills, and only them,
 under the user's home; a workspace opt-in ignores the list. A listed skill runs
 from a workspace and from the user's home, so it is written to work in both.
-A non-empty list requires `cliContract` 20 (`UserScopeSkillsContract`). See
-[ADR 0018](adr/0018-an-extension-names-the-skills-that-work-without-a-workspace.md).
+A non-empty list requires `cliContract` 20 (`UserScopeSkillsContract`).
 
 ### Superseded artifacts
 
@@ -196,7 +195,7 @@ never the extension's own name (`invalid-agent-content-supersedes`). A
 workspace that opts into this content while it still declares, or still records
 as installed, a superseded artifact is refused instead of receiving two
 competing sets of instructions. See
-[ADR 0006](adr/0006-agent-content-is-an-additive-contract.md).
+[ADR agent-content-is-an-additive-contract](adr/agent-content-is-an-additive-contract.md).
 
 ## Option Namespaces
 

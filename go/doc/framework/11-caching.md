@@ -4,8 +4,7 @@
 
 It is a **stable** public package owned by the Go SDD surface. Built-in memory
 entries are not returned after expiration. See the cache-lifecycle
-specification and accepted expiration and capacity-eviction decision record
-next to the package source.
+specification next to the package source.
 
 ## Cache interface
 

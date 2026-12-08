@@ -165,7 +165,7 @@ A factory registers a value: `.provide(DbUrl, () => process.env.DB_URL)`.
 A preset, a function returning a fresh builder (one records each call), shares
 options; a scoped provider with a synchronous factory, read by `.inject()`,
 carries request data. App middleware types no `ctx` member beyond
-`ctx.user` (ADR 0012).
+`ctx.user`.
 
 ```ts
 import { application, endpoint, type HttpRequestContext } from '@putnami/application';

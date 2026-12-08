@@ -264,7 +264,7 @@ func TestMaterializeTaskOutput_RejectsUndeclaredOutputs(t *testing.T) {
 }
 
 // TestMaterializeTaskOutput_CededSubtreeSurvivesTheSwap pins the
-// restore half of a carve-out (protocol ADR 0003). A directory output that
+// restore half of a carve-out. A directory output that
 // cedes a subpath never captured it, so its entry has nothing to put there —
 // and the destination may hold, at exactly that path, bytes another task
 // produced while this one was served from cache (a remote-cache recurrence: a
@@ -863,7 +863,7 @@ func alwaysSwap(t *testing.T) {
 
 // A restore over a destination that already holds the output reports no
 // write, unless something there changed at or after the instant the caller
-// names: the restore then counts as a write (ADR 0119).
+// names: the restore then counts as a write.
 func TestMaterializeTaskOutput_HeldDestinationReportsNoWrite(t *testing.T) {
 	s := NewLocalStore(t.TempDir())
 	entry := ingestTree(t, s, "held-key", map[string]string{"main.js": "built", "nested/chunk.js": "chunk"})

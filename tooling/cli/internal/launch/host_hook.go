@@ -18,8 +18,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/workspace"
 )
 
-// The host hook relay: `putnami host-hook`, which an agent host's hook runs
-// (CLI ADR 0098). The host may start a hook in a directory that is not the
+// The host hook relay: `putnami host-hook`, which an agent host's hook runs. The host may start a hook in a directory that is not the
 // checkout its session works in: the Claude desktop app runs a worktree
 // session's hooks in the main checkout. Only the event's cwd names the right
 // checkout, so the relay reads the event, finds the workspace of its cwd, and

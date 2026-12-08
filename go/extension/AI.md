@@ -10,9 +10,6 @@ Before changing behaviour here, read what the change is allowed to move:
 | Artifact | Holds |
 | -------- | ----- |
 | [`specs/go-project-toolchain.json`](specs/go-project-toolchain.json) | The observable requirements, each protected by named tests |
-| [`doc/adr/0001`](doc/adr/0001-the-extension-owns-go-project-identity.md) | Why this extension — not the orchestrator — answers "what is a Go project", and why the replace closure is append-only |
-| [`doc/adr/0002`](doc/adr/0002-generated-contracts-have-one-committer.md) | Why exactly one producer commits each generated contract, and why manifest paths are project-relative |
-| [`doc/adr/0003`](doc/adr/0003-the-compile-matrix-is-declared-never-observed.md) | Why the compiled platform set never comes from the host |
 
 Three invariants are easy to break by accident:
 

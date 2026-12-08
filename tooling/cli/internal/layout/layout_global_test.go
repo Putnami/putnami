@@ -31,7 +31,7 @@ func TestLinkArtifactGlobal_AbsoluteTarget(t *testing.T) {
 		t.Errorf("target = %q, want %q", got, target)
 	}
 	// The link resolves to the real directory. dirlink.Resolve also follows
-	// the junction the link is on Windows (D-W6), which filepath.EvalSymlinks
+	// the junction the link is on Windows, which filepath.EvalSymlinks
 	// does not.
 	resolved, err := dirlink.Resolve(link)
 	if err != nil {

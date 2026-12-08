@@ -94,8 +94,7 @@ export interface LocalModel {
  *
  * A binding names two exact project IDs and nothing else. It is the reviewed
  * half of the system: no code and no generator may create one, because a
- * permission that a program can grant itself is not a permission (ADR 0001 of
- * `protocols/architecture`).
+ * permission that a program can grant itself is not a permission.
  */
 export interface Binding {
   readonly kind: BindingKind;

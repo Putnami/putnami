@@ -31,7 +31,7 @@
             "optionalEmpty": true,
             "preserves": ["putnami.json", "go.sum", "go.mod"],
             "drift": "fail",
-            "description": "The committed generated client. Its project document and module files are the workspace's: never captured, never replaced by a restore, never judged for drift (protocol ADR 0005)."
+            "description": "The committed generated client. Its project document and module files are the workspace's: never captured, never replaced by a restore, never judged for drift."
           }
         }
       }

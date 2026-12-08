@@ -414,8 +414,8 @@ func main() {
 
 ## Contract and compatibility
 
-See the [application lifecycle specification](../specs/application-lifecycle.json),
-[phase-major lifecycle ADR](adr/0001-phase-major-lifecycle.md), and [support
+See the [application lifecycle specification](../specs/application-lifecycle.json)
+and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

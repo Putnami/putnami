@@ -69,8 +69,5 @@
       "id": "decisions-demo",
       "text": "On a repository with three MADR files, one governing a path by its front matter scope, one by a Scope section and one accepted decision the change deletes, a change under the governed paths lists their decisions in the detailed summary and in the evidence document, which validates, and the deleted accepted decision is flagged."
     }
-  ],
-  "decisions": [
-    "protocols/evidence/doc/adr/0003-the-decision-records-a-change-concerns.md"
   ]
 }

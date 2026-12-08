@@ -15,7 +15,7 @@ import (
 // The struct itself is declared once, by the engine that consumes it
 // (engine.GlobalFlags): the parse layer fills the fields, the run lifecycle
 // reads them, and a second copy of the vocabulary here would be exactly the kind
-// of duplicate table ADR 0001 exists to prevent.
+// of duplicate table the single catalog exists to prevent.
 type GlobalFlags = engine.GlobalFlags
 
 // ParsedArgs is the result of parsing CLI arguments.
@@ -367,7 +367,7 @@ func resolveAliasOrSelf(name string, aliases commandAliases) string {
 
 // isStructuredCommand returns true for commands that take a subcommand.
 //
-// The set is the COMMAND CATALOG (ADR 0001 §1), not the handler registry.
+// The set is the COMMAND CATALOG, not the handler registry.
 // commandRegistry is only the dispatch table, and registerCommand rejects a
 // name the catalog does not declare, so the two sets stay identical by
 // construction.

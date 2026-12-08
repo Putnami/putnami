@@ -3,6 +3,7 @@
   "protocolVersion": 2,
   "executableRequirements": [
     "typescript/typescript-project-toolchain#a-check-only-lint-skips-what-putnami-writes",
+    "typescript/typescript-project-toolchain#a-local-compile-targets-the-host",
     "typescript/typescript-project-toolchain#a-passing-test-reports-its-counts",
     "typescript/typescript-project-toolchain#a-serve-the-watch-loop-restarts-runs-no-watcher",
     "typescript/typescript-project-toolchain#a-test-run-keys-on-the-javascript-its-dependencies-emit",
@@ -57,6 +58,7 @@
     "typescript/typescript-project-toolchain#package-channel-index",
     "typescript/typescript-project-toolchain#packaged-loadability",
     "typescript/typescript-project-toolchain#phase-isolation",
+    "typescript/typescript-project-toolchain#pre-build-hooks-run-through-the-framework-runner",
     "typescript/typescript-project-toolchain#publish-tasks-declare-their-channels",
     "typescript/typescript-project-toolchain#registries-drive-npmrc",
     "typescript/typescript-project-toolchain#runtime-manifest-parity",

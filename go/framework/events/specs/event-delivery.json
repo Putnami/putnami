@@ -80,9 +80,5 @@
         "The managed publisher sends both attributes as the W3C headers, outside the frame."
       ]
     }
-  ],
-  "decisions": [
-    "go/framework/events/doc/adr/0001-at-least-once-retry-and-terminal-outcomes.md",
-    "go/framework/http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md"
   ]
 }

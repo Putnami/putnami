@@ -55,9 +55,5 @@
       "id": "version-fallback",
       "text": "The version path returns the configured build metadata, and empty fields fall back to the binary's embedded build information rather than being reported as known-empty."
     }
-  ],
-  "decisions": [
-    "go/framework/http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md",
-    "go/framework/platform/doc/adr/0001-probe-discovery-happens-on-the-request-path.md"
   ]
 }

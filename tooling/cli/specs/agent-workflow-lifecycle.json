@@ -187,11 +187,7 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0004-agent-artifact-ownership.md",
-    "tooling/cli/doc/adr/0047-extension-owned-agent-content.md",
-    "protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md",
-    "tooling/cli/doc/adr/0081-the-core-writes-declared-host-hooks.md",
-    "protocols/extension/doc/adr/0020-a-host-hook-may-run-at-the-prompt-in-the-background.md",
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
+    "protocols/extension/doc/adr/agent-content-is-an-additive-contract.md",
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

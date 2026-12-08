@@ -75,7 +75,7 @@ This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It owns one public promise:
 
 - **[Object storage](specs/object-storage.json)**, with the
-  [one-bucket-contract ADR](doc/adr/0001-one-bucket-contract-across-backends.md).
+  [one-bucket-contract ADR](doc/adr/one-bucket-contract-across-backends.md).
   Code written against a bucket behaves the same on memory, filesystem, S3, and
   the remote service; declared types are the runtime types on every backend; and
   a user-supplied key cannot reach an object the bucket does not own.

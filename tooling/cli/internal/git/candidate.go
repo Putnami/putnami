@@ -20,7 +20,7 @@ import (
 // a slash path relative to root, matched literally, as a file or a directory.
 //
 // The listing is read in-process (inprocess_*.go) when the repository's state is
-// one the reader supports, and from Git otherwise (tooling/cli ADR 0112).
+// one the reader supports, and from Git otherwise.
 func CandidatePaths(root string, prefixes ...string) ([]string, error) {
 	if paths, err := candidatePathsInProcess(root, prefixes); !inProcessUnsupported(err) {
 		return paths, err
@@ -30,7 +30,7 @@ func CandidatePaths(root string, prefixes ...string) ([]string, error) {
 
 // CandidatePathsWitnessed is CandidatePaths with the paths whose stats
 // witness the listing when the reader read it in-process, nil when Git listed
-// it (CandidateFilesWitnessed, tooling/cli ADR 0113 §3).
+// it (CandidateFilesWitnessed).
 func CandidatePathsWitnessed(root string, prefixes ...string) ([]string, []string, error) {
 	repo, err := openLocal(root)
 	if err == nil {
@@ -80,7 +80,7 @@ func cutPaths(cut *localCut) []string {
 // CandidatePathsFromGit is CandidatePaths read from Git alone, with the
 // environment of every Git read of the cut (gitread.RepositoryEnvironment):
 // the in-process reader reads the configuration Git reads there, so a bound
-// listing is the same whichever of the two answers (tooling/cli ADR 0112).
+// listing is the same whichever of the two answers.
 func CandidatePathsFromGit(root string, prefixes ...string) ([]string, error) {
 	args := append([]string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}, literalPathspecs(prefixes)...)
 	stdout, stderr, err := gitread.RunCapture(root, args...)
@@ -118,7 +118,7 @@ func CandidatePathsFromGit(root string, prefixes ...string) ([]string, error) {
 // listed, and an untracked file is not. TrackedPathsUnder reads the paths
 // below one path from the list.
 // When Git does not manage dir, the error is an *UnmanagedError. It reads the
-// index in-process when it can (tooling/cli ADR 0112), and asks Git otherwise.
+// index in-process when it can, and asks Git otherwise.
 func TrackedPaths(dir string) ([]string, error) {
 	if paths, err := trackedPathsInProcess(dir); err == nil {
 		return paths, nil
@@ -231,7 +231,7 @@ type IndexModes struct {
 // binding reads it (ReadSourceBindingSnapshot). A `git:` cache key needs it for
 // two answers a binding gives: on a host that does not store the executable
 // bit, a tracked file takes its bit from the index mode, and an unmerged path
-// is refused (ADR 0063). With prefixes, it reads only the entries at or below
+// is refused. With prefixes, it reads only the entries at or below
 // one of them, as CandidatePaths lists them. It reads the index in-process
 // when it can, as CandidatePaths does.
 func ReadIndexModes(root string, prefixes ...string) (IndexModes, error) {
@@ -288,7 +288,7 @@ func ReadIndexModesFromGit(root string, prefixes ...string) (IndexModes, error) 
 
 // WorkTreeRoot is what `git rev-parse --show-toplevel` answers in dir: the
 // root of the work tree that holds it. It is read in-process when the
-// repository's layout is one the reader supports (tooling/cli ADR 0112), and
+// repository's layout is one the reader supports, and
 // from Git otherwise.
 func WorkTreeRoot(dir string) (string, error) {
 	if root, err := workTreeRootInProcess(dir); !inProcessUnsupported(err) {

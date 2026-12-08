@@ -33,7 +33,7 @@ const (
 	cloudArchivePackageOwner = "@putnami/go"
 	// A TypeScript extension (a package.json, no go.mod, and a manifest with
 	// tasks, commands or hooks) is packaged by @putnami/typescript, whose
-	// archives step bundles the entry points its manifest names (its ADR 0012).
+	// archives step bundles the entry points its manifest names.
 	cloudTypeScriptPackageOwner = "@putnami/typescript"
 	cloudPackageJSON            = "package.json"
 	// @putnami/scaffold's package-content task emits both archive content

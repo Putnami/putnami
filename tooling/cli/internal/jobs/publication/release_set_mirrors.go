@@ -42,12 +42,12 @@ func BuildMirrorTargets(policy *ciproto.Distribution) (map[string]distribution.M
 
 // ReleasedMirrorTargets keeps the destination of each ecosystem whose every
 // member in the released set carries a release version, and withholds the
-// others (ADR 0114). The provider copies every public member of the set to a
+// others. The provider copies every public member of the set to a
 // destination the request names, and a copy on an external registry cannot be
 // withdrawn: a canary or pull-request version must never reach it. The map is
 // per ecosystem, so one prerelease member withholds its whole ecosystem; an
-// omitted entry requests no copy and revokes none already accepted
-// (protocols/distribution ADR 0004, rule 6). It returns the kept targets and,
+// omitted entry requests no copy and revokes none already accepted. It
+// returns the kept targets and,
 // per withheld ecosystem, the first prerelease member in coordinate order.
 func ReleasedMirrorTargets(targets map[string]distribution.MirrorTarget, members []distribution.ReleaseSetMember) (map[string]distribution.MirrorTarget, map[string]distribution.ReleaseSetMember) {
 	if len(targets) == 0 {

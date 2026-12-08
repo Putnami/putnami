@@ -25,8 +25,5 @@
       "id": "experimental-disclosure",
       "text": "The template's catalog record and generated README state that it is experimental, not default, and has no Go or TypeScript parity promise."
     }
-  ],
-  "decisions": [
-    "python/extension/doc/adr/0001-experimental-python-surface.md"
   ]
 }

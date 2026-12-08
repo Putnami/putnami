@@ -75,9 +75,5 @@
       ]
     }
   ],
-  "decisions": [
-    "typescript/framework/database/doc/adr/0002-migration-order-is-the-name-not-the-clock.md",
-    "typescript/framework/database/doc/adr/0004-provision-applies-the-project-migration-bundle.md",
-    "typescript/framework/database/doc/adr/0009-provision-generates-the-bundle-it-applies.md"
-  ]
+  "decisions": ["typescript/framework/database/doc/adr/migration-order-is-the-name-not-the-clock.md"]
 }

@@ -30,7 +30,7 @@
             "pathFrom": "goClientOutput",
             "optionalEmpty": true,
             "readByDependents": true,
-            "description": "The generated client at the path the port reports. The projects that depend on this one compile it (protocol ADR 0014)."
+            "description": "The generated client at the path the port reports. The projects that depend on this one compile it."
           },
           "index": {
             "kind": "file",

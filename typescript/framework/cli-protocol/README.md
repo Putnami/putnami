@@ -127,8 +127,7 @@ named `the-typescript-…`.
 This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). What that promises is the
 behavior stated in the
-[CLI machine-output specification](specs/cli-machine-output.json) and the
-[shared-corpus ADR](doc/adr/0001-binding-validates-against-the-shared-corpus.md):
+[CLI machine-output specification](specs/cli-machine-output.json):
 this is a binding, not a second contract. The contract itself belongs to
 `go.putnami.dev/protocol/cli`; the types here are pinned field-by-field against
 its published schemas, and the same committed corpus that the Go reader executes

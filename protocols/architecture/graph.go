@@ -140,8 +140,7 @@ func CompareObserved(graph Graph, observed []ObservedEdge) []Finding {
 //     partial adoption inside one domain is the state this catches.
 //
 // Neither finding can create a permission. Evidence is derived fact, exactly
-// like an observed edge, and only a reviewed declaration authorizes anything
-// (ADR 0001).
+// like an observed edge, and only a reviewed declaration authorizes anything.
 func CompareEvidence(graph Graph, evidence []EvidenceRecord) []Finding {
 	graph = CanonicalGraph(graph)
 	evidence = canonicalEvidence(evidence)

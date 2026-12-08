@@ -10,7 +10,7 @@ import (
 // OpenFrom returns the candidate cut of root for the job whose context is ctx.
 // It answers from the context's candidate cut when it covers root, the
 // `candidateFiles` or `workspaceCandidateFiles` runtime input
-// (go.putnami.dev/protocol/job, doc/adr/0003), and starts no Git: the cut is
+// (go.putnami.dev/protocol/job), and starts no Git: the cut is
 // the one the task's key holds, read when the run started. Otherwise, when the
 // task declared neither, the orchestrator could not read the cut or an older
 // orchestrator wrote none, it is Open.

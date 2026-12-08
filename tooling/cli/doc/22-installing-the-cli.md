@@ -5,9 +5,8 @@ This document is the authority for three things: what
 [run form](#run-one-command-without-a-workspace), what
 `irm https://putnami.dev/install.ps1 | iex` does on Windows, and what the release
 smoke proves about them. Windows support is suspended since 2026-11-26: see
-[Windows is suspended](#windows-is-suspended). [ADR 0012](adr/0012-install-trust-and-release-smoke.md)
-and [ADR 0052](adr/0052-windows-consumers-junctions-job-objects-lf-and-long-paths.md)
-record why.
+[Windows is suspended](#windows-is-suspended). [ADR install-trust-and-release-smoke](adr/install-trust-and-release-smoke.md)
+records why.
 
 The installers are [`tooling/cli/scripts/install.sh`](../scripts/install.sh) and
 [`tooling/cli/scripts/install.ps1`](../scripts/install.ps1). The site publishes
@@ -690,8 +689,7 @@ elevates. The differences are Windows details:
 
 ### What differs on Windows
 
-These platform differences are decisions, recorded in
-[ADR 0052](adr/0052-windows-consumers-junctions-job-objects-lf-and-long-paths.md):
+These platform differences are deliberate:
 
 - **Links.** Where Unix uses a directory symbolic link, Windows uses a
   junction, which needs no Developer Mode. Each link the CLI replaces keeps a
@@ -716,17 +714,15 @@ These platform differences are decisions, recorded in
   ([`windows-support-is-suspended`](../decisions/windows-support-is-suspended.json)):
   no Windows build is published, and nothing verifies the Windows code.
 - **Scope when support is put back**: consumers who install published Putnami artifacts on
-  `windows/amd64`, on Windows 10 version 1803 or later or on Windows 11
-  ([D-W1](../decisions/D-W1.json)), with the
-  [prerequisites](#prerequisites) above: Git for Windows for `sh` (D-W3),
-  `LongPathsEnabled` and Git `core.longpaths` (D-W8), LF checkouts (D-W4),
-  and the Visual C++ runtime that Biome needs (D-W12).
+  `windows/amd64`, on Windows 10 version 1803 or later or on Windows 11, with the
+  [prerequisites](#prerequisites) above: Git for Windows for `sh`,
+  `LongPathsEnabled` and Git `core.longpaths`, LF checkouts,
+  and the Visual C++ runtime that Biome needs.
 - **Not covered**: `windows/arm64`, which the release does not build and
   `install.ps1` refuses. Contributors to this repository stay on macOS and
   Linux: `putnamiw` and the contributor gate do not run on Windows.
 - **Last verified**: on 2026-09-28, by four test runs on a Windows Server 2022
-  host created for each run and deleted after it
-  ([ADR 0052](adr/0052-windows-consumers-junctions-job-objects-lf-and-long-paths.md)).
+  host created for each run and deleted after it.
   The last run had 0 product failures across 145 Go test packages, and it
   passed the Go, TypeScript and junction-root consumer flows. Nothing has run
   on Windows since, and the contributor gate no longer runs
@@ -741,9 +737,8 @@ These platform differences are decisions, recorded in
 
 [`tooling/cli/scripts/smoke-check-release.sh`](../scripts/smoke-check-release.sh)
 runs the whole public golden path against a published channel. The repository's
-maintainer CI intentionally has no schedule or operating-system matrix: per
-[ADR 0011](adr/0011-release-governance-and-neutral-ci.md), an external release
-execution plane is the automation boundary for those post-publication
+maintainer CI intentionally has no schedule or operating-system matrix: an
+external release execution plane is the automation boundary for those post-publication
 invocations instead of adding a second GitHub Actions surface to this
 repository.
 
@@ -840,8 +835,7 @@ candidate channel, so a candidate run uses the candidate's release set while
 one, with no `--channel` flag, and a `latest` run sends the requests it sent
 without the variable. The smoke does not rely on the channel the CLI was
 installed from: on Windows the active `putnami.exe` is a copy whose name carries
-no channel. The argument is a channel; `init` refuses an exact version. See
-[ADR 0056](adr/0056-init-resolves-on-one-channel.md).
+no channel. The argument is a channel; `init` refuses an exact version.
 
 | Leg | What must hold | Regression guarded against |
 |---|---|---|
@@ -851,7 +845,7 @@ no channel. The argument is a channel; `init` refuses an exact version. See
 | `prerequisites` + `platform` + `stamp` | The actual runner has Bun v1.4.0 or later and git; the installed path is executable, hashes to the selected host asset, executes on that runner, and reports the resolved version. | A stale cross-compile cache hit shipped a binary with the wrong embedded version stamp. |
 | `init` | With `PUTNAMI_CHANNEL` set to the smoke's channel, the exact TypeScript command creates readable workspace/project state, extension/template locks, dependency lock/config, the assistant guidance block in `AGENTS.md`/`CLAUDE.md`, with no `.mcp.json`. Root `.npmrc` maps `@putnami` to the public registry and contains no auth directive; no generated config/package manifest names the private cloud dependency; an installed-CLI build plan validates the generated graph. | Init reported success after a required setup step actually failed. |
 | `serve` + `http` | The exact serve command emits canonical nested v2 typed readiness on an OS-assigned port and answers one non-empty explicit 2xx HTTP response. | Init reported success after a required setup step actually failed. |
-| `shutdown` | The CLI and starter exit within the graceful budget without the hard fallback, and no process whose command line names the smoke workdir, or whose working directory is below it, still runs. A host Bun serves `./src/serve.ts`, so only its directory names the tree; it is read from `/proc` on Linux and with `lsof` on macOS. On Windows the Job Object of ADR 0052 is the guarantee and this check is a sanity check. An answer on the freed port does not fail the leg: an unrelated listener can take the port, and the page of a webapp changes on every request. The answer is reported. | The CLI or starter failed to exit within the graceful budget. |
+| `shutdown` | The CLI and starter exit within the graceful budget without the hard fallback, and no process whose command line names the smoke workdir, or whose working directory is below it, still runs. A host Bun serves `./src/serve.ts`, so only its directory names the tree; it is read from `/proc` on Linux and with `lsof` on macOS. On Windows the CLI's Job Object is the guarantee and this check is a sanity check. An answer on the freed port does not fail the leg: an unrelated listener can take the port, and the page of a webapp changes on every request. The answer is reported. | The CLI or starter failed to exit within the graceful budget. |
 | `observe` | `@putnami/observe` and `@putnami/cloud` install in the user scope from the smoke's channel, and `putnami observe --base HEAD~1 --evidence <file>` writes the evidence of the head commit in a repository that is not a workspace. The leg uploads nothing: Putnami Cloud accepts evidence only from a GitHub Actions or GitLab CI job. | The stable channel lacks an extension, or `observe` fails outside a workspace. |
 | `run` (only with `SMOKE_RUN_COMMAND`) | The run form installs, pins, and runs the command with exit status 0, escalates nothing, and leaves the directory it ran in untouched. | [The run scenario](#the-run-scenario) |
 

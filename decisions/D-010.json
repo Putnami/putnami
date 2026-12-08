@@ -5,6 +5,5 @@
   "statement": "the core CLI computes a tree's version before any cache key; @putnami/dev owns the version noun",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
-  "adr": "tooling/dev/doc/adr/0002-the-dev-extension-serves-version-get-and-tag.md",
   "reviewOnly": true
 }

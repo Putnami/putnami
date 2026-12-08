@@ -120,7 +120,6 @@ explicitly. Folder names organize files; topic names come from `topic(...)`.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
-[event-messaging specification](specs/event-messaging.json) with its
-[at-least-once delivery ADR](doc/adr/0001-delivery-is-at-least-once-and-loss-is-recorded.md).
+[event-messaging specification](specs/event-messaging.json).
 Before v1.0, follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md).

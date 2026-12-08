@@ -42,9 +42,8 @@
     }
   ],
   "decisions": [
-    "protocols/clientcontract/doc/adr/0001-provider-metadata-is-the-generated-client-authority.md",
-    "protocols/clientcontract/doc/adr/0006-a-declared-error-schema-describes-details.md",
-    "protocols/clientcontract/doc/adr/0008-opaque-json-is-a-declaration.md",
-    "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
+    "protocols/clientcontract/doc/adr/provider-metadata-is-the-generated-client-authority.md",
+    "protocols/clientcontract/doc/adr/a-declared-error-schema-describes-details.md",
+    "protocols/clientcontract/doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
   ]
 }

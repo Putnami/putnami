@@ -15,8 +15,7 @@ import (
 // Deliberately absent: invalid invocations. A value-taking flag with no value,
 // a bad --retry, and a bad --max-parallel are usage errors in flags.go, and an
 // unknown flag no extension can own is a usage error in parse.go; this table
-// holds only invocations that succeed. See
-// doc/adr/0001-cli-foundation-boundaries.md.
+// holds only invocations that succeed.
 
 // parseAcceptanceCase is one valid invocation and the fields of the parse that
 // later slices must reproduce. Zero-valued expectations are asserted too, so a

@@ -100,7 +100,7 @@ func emptyContractWorkspace(t *testing.T, contract string) string {
 }
 
 // TestADeclaredEmptyFirstPartyContractNeedsNoClient pins the
-// empty-first-party-contract declaration described in ADR 0004. A provider may
+// empty-first-party-contract declaration. A provider may
 // declare its service identity and leave every route out of the client
 // contract; go.putnami.dev/api then generates no client at all. The guard reads
 // that as a satisfied declaration and names no client for it, and it reaches
@@ -261,8 +261,8 @@ const traceOperationContractDocument = `{
 }
 `
 
-// TestAConsumerOfAnEmptyContractIsToldToClassifyNotToRegenerate pins ADR 0004
-// decision 5, the consumer-facing half of the exemption. A Go module proxy is
+// TestAConsumerOfAnEmptyContractIsToldToClassifyNotToRegenerate pins the
+// consumer-facing half of the exemption. A Go module proxy is
 // exactly the provider whose callers hand-write transports, and the SDK drops a
 // job's data payload when the job fails, so this diagnostic sentence is the only
 // channel that reaches the developer. Telling them to regenerate a

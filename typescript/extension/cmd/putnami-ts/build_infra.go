@@ -21,7 +21,7 @@ func packageDeployment() cli.JobFunc {
 }
 
 // disableHTTP2 turns HTTP/2 off for a TypeScript workload's runtime block
-// unless the block already states it (ADR 0013).
+// unless the block already states it.
 //
 // A Bun-backed service accepts cleartext HTTP/2 with prior knowledge beside
 // HTTP/1.1 and its WebSocket upgrades, and serves Connect client and

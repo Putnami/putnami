@@ -85,9 +85,8 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 [release policy](../../../RELEASE.md) requires release notes and migration
 documentation rather than strict compatibility between every pre-1.0 minor.
 
-The [bounded parallel work specification](specs/bounded-parallel-work.json) and
-[ordered fan-out ADR](doc/adr/0001-ordered-all-or-nothing-fanout.md) define the
-contract. [Package tests](parallel_test.go) cover ordering, limits, cancellation,
+The [bounded parallel work specification](specs/bounded-parallel-work.json)
+defines the contract. [Package tests](parallel_test.go) cover ordering, limits, cancellation,
 errors, and panic recovery; the task API sample exercises the helper in a real
 handler.
 

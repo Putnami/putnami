@@ -196,7 +196,7 @@ proposal still publishes with the non-closing task reference, with no ready
 unit and no receipt.
 
 With a workflow record, a complete delivery of a change that carries no
-feature requirement, such as an ADR with a `decisions/<id>.json` file, passes
+feature requirement, such as a `decisions/<id>.json` file, passes
 a workflow record that names no source and
 one unit with no requirement, at `candidate`. The hosted checks complete that
 unit, and the command closes the task. A change whose files no project owns,
@@ -249,8 +249,7 @@ screenshots, and the two flags exclude each other.
 ### Upload
 
 The command sends each manifest it accepted to the bound proposals provider,
-so a reviewer sees the screenshots on the change
-([ADR 0015](adr/0015-finalize-uploads-its-screenshots-through-the-proposals-contract.md)).
+so a reviewer sees the screenshots on the change.
 It calls `proposals.screenshots` once per manifest, in project order, with the
 published proposal, the published head and the manifest's path. The upload
 runs after the proposal is published and its gate passed, and before the
@@ -346,7 +345,3 @@ restored verification reports through that one channel. A build job, a
 provider tool, a hosted run and a process putnami did not launch have no
 channel, so the command fails there and names the launch it needs. No Git
 command it starts receives the channel.
-
-[ADR 0006](adr/0006-the-contributor-executable-serves-change-finalize.md)
-records how the executable serves the command and where it differs from
-`putnami proposals finalize`, the core command it replaced.

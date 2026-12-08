@@ -36,6 +36,5 @@
       "id": "a-registry-scopes-the-framework-packages",
       "text": "With --registry <url>, the project receives a bunfig.toml that resolves the @putnami scope from that registry, so a project created from a canary installs the same channel; without it, the project resolves @putnami from the default registry."
     }
-  ],
-  "decisions": ["tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md"]
+  ]
 }

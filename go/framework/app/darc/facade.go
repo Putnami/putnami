@@ -11,7 +11,7 @@ import (
 // The runtime components live at `go.putnami.dev/protocol/architecture/darc`,
 // beside the contract vocabulary they enforce. They are framework-free on
 // purpose: enforcing a declared contract must not require being a Putnami
-// application (ADR 0002 of protocols/architecture).
+// application.
 //
 // This package re-exports them UNCHANGED — every name below is an alias, so a
 // value built here and a value built there are the same type — and adds the one

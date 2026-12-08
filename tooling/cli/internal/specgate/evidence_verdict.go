@@ -57,7 +57,7 @@ type Refusal struct {
 
 // CollectFindings reads the fragment file of every task of the session that
 // declares one and succeeded, whether it ran or was restored from the cache,
-// and returns its finding fragments located in the workspace (ADR 0134).
+// and returns its finding fragments located in the workspace.
 //
 // The declaration decides, on both paths: a task states evidence by declaring
 // putnami-evidence.jsonl as a required file of its command output, which every
@@ -375,8 +375,7 @@ func slashProjectPath(projectPath string) string {
 	return cleaned
 }
 
-// EvidenceVerdictFinalizer is the session finalizer of the evidence verdict
-// (CLI ADR 0134). After the session it reads the finding fragments every
+// EvidenceVerdictFinalizer is the session finalizer of the evidence verdict. After the session it reads the finding fragments every
 // result carries, run or restored from the cache, and decides under the run's
 // selection: each counted project with an error finding fails as
 // <project>:evidence~verdict. The counted projects' warnings go to warn as one

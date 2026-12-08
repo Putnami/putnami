@@ -183,9 +183,7 @@ engine starts are not affected, but a `GOGC` a user exports reaches every Go
 program among them. On unchanged runs of `lint,test,build,validate --all` of
 this repository, against Go's default of 100, the engine's CPU fell from 35.8 s
 to 31.3 s and its peak resident memory rose from 474 MB to 742 MB. A machine
-short of memory sets `GOGC=100`, or a `GOMEMLIMIT`. See
-[ADR 0111](adr/0111-the-cli-collects-garbage-at-200-percent.md), which gives
-the commits, the runs and where each number was read.
+short of memory sets `GOGC=100`, or a `GOMEMLIMIT`.
 
 ## Orchestration Counts
 
@@ -200,10 +198,8 @@ Each test runs the real CLI in a fixture workspace and reads the counts from its
 (`clitest.CountsFixture`) runs trivial `/bin/sh` tasks, so what it starts is the
 engine's alone. Its writing variant (`clitest.WritingCountsFixture`) keys each
 task on its project's Git candidates and writes a report under the ignored
-`.putnami`, so its counts show that such a write lists no candidate again
-([ADR 0106](adr/0106-a-write-under-an-excluded-putnami-keeps-the-candidate-digests.md)).
-The engine reads the index and the untracked files in-process
-([ADR 0112](adr/0112-the-engine-reads-the-git-index-and-the-work-tree-itself.md)),
+`.putnami`, so its counts show that such a write lists no candidate again.
+The engine reads the index and the untracked files in-process,
 so a listing is counted as an in-process read of the cut
 (`git.InProcessCutReads`), and a git call only where the reader steps aside.
 Each extension's fixture loads the extension from this tree with
@@ -214,8 +210,7 @@ runs measured under the machine's load. The Go and TypeScript fixtures declare t
 registries: the engine, or a job that resolves a registry credential itself,
 starts the CLI of the run, which answers with no token, so the start is counted
 and nothing leaves the host. The Go fixture's engine materializes the module
-origin's credential once for the run (`engine cli 1`), and its jobs start no CLI
-([ADR 0101](adr/0101-the-engine-materializes-a-native-registry-credential-once-per-origin.md)).
+origin's credential once for the run (`engine cli 1`), and its jobs start no CLI.
 
 The counts are the same on a developer's machine, in a Putnami job and in CI:
 
@@ -231,8 +226,7 @@ The counts are the same on a developer's machine, in a Putnami job and in CI:
   with empty `toolchains`, whose artifact store keeps the runs' records. The
   machine's pinned Go and Bun stay where it keeps them: each names its own
   executable through its probe's `self`, so it answers from a record once
-  probed, and the runs a case counts after its first run probe nothing
-  ([ADR 0105](adr/0105-a-toolchain-that-names-its-own-executable-is-recorded.md)).
+  probed, and the runs a case counts after its first run probe nothing.
   A dispatcher, which names another file, is probed once per run, so a case
   is skipped when the host's Go or Bun is a script or a hard link.
 - Nothing leaves the host. A case is skipped when a program it runs is not on
@@ -294,8 +288,8 @@ manifest, are inputs of `@putnami/cli`'s test task, so a pull request that chang
 
 | Count | What it is | How it is lowered |
 |---|---|---|
-| Git calls per job | The engine's git calls on runs of 6 and 15 tasks, each on the default store under a home of its own, whose difference, what 9 more jobs cost, is held under a ceiling of 0; the git calls of the SDK jobs, by subcommand. | The engine reads the tree once per run and hands its facts to jobs in the job context; a job reads them there instead of running git. The engine reads the index and the work tree in-process, and asks Git only for objects, `status`, refs and the states its reader does not read (ADR 0112); a run of the unchanged workspace answers those from the input record while their witnesses hold, and starts no git process (ADR 0136). |
-| Processes started by planning an unchanged workspace | Every process `--dry-run` starts on the workspace: git, toolchain probes, control processes. A plan reports no `run.orchestration`, so the test reads the process-wide ledger around it (`clitest.PlanCounts`). The engine's fixture also holds a whole run of the unchanged workspace, every task found in the cache. Each extension's plan is its git calls alone: a runtime handshake, a toolchain probe and an input-resolve answer are read from what the runs before recorded, and the workspace snapshot answers for the workspace probe ([ADR 0102](adr/0102-planning-reads-recorded-facts.md)), whether its toolchains are Putnami home releases or system toolchains that name their own executable ([ADR 0105](adr/0105-a-toolchain-that-names-its-own-executable-is-recorded.md)). | A probe or a read that does not depend on the change is answered from what the run already knows, or from state kept between runs. |
+| Git calls per job | The engine's git calls on runs of 6 and 15 tasks, each on the default store under a home of its own, whose difference, what 9 more jobs cost, is held under a ceiling of 0; the git calls of the SDK jobs, by subcommand. | The engine reads the tree once per run and hands its facts to jobs in the job context; a job reads them there instead of running git. The engine reads the index and the work tree in-process, and asks Git only for objects, `status`, refs and the states its reader does not read; a run of the unchanged workspace answers those from the input record while their witnesses hold, and starts no git process. |
+| Processes started by planning an unchanged workspace | Every process `--dry-run` starts on the workspace: git, toolchain probes, control processes. A plan reports no `run.orchestration`, so the test reads the process-wide ledger around it (`clitest.PlanCounts`). The engine's fixture also holds a whole run of the unchanged workspace, every task found in the cache. Each extension's plan is its git calls alone: a runtime handshake, a toolchain probe and an input-resolve answer are read from what the runs before recorded, and the workspace snapshot answers for the workspace probe, whether its toolchains are Putnami home releases or system toolchains that name their own executable. | A probe or a read that does not depend on the change is answered from what the run already knows, or from state kept between runs. |
 | Tasks a second run executes | The tasks a run of the unchanged workspace executes once a first run, on every worker in the order its tasks take there, filled the cache, read from its task records (`clitest.ExecutedTasks`). The Go, TypeScript, sdd and clientgen cases execute none, but the tasks a case names as never served from the cache, each with its reason: the sdd checks of the proposed squash message, which read an environment variable and Git history no key holds. A library's `build~infra` skip is cached as the manifest's absence. A `--no-cache` run stores nothing, so a run after it is served from what the runs before it stored. | A key reads only what the tree holds: a fixture ignores `.gen` as `putnami init` writes it, which also ignores Python's `__pycache__` and `*.egg-info`, no lint rewrites what another task generated, and a fixture's sources are written as its lint formats them, since a lint that fixes a source changes the tree the next run reads. |
 | CLI starts per job | The `putnami` processes the SDK jobs start, such as a registry credential a job resolves itself. The Go fixture's jobs start none: a task declares `nativeRegistryCredential`, and the engine materializes it once per origin and per 4-minute window, which its own ledger counts. | The engine materializes what jobs ask the CLI for once per run and hands it to them. |
 | Extension processes per run | The job, batch and control processes the engine starts. | Ready tasks share a batch process, or one extension process runs many jobs. |
@@ -396,7 +390,7 @@ Putnami collects a minimal, anonymous usage record to improve the CLI. It never
 collects code, paths, project names, environment variables, error text, user
 identity, or any identifier. The public disclosure and rights information live
 at [`putnami.dev/docs/concepts/cli-telemetry`](https://putnami.dev/docs/concepts/cli-telemetry).
-[ADR 0141](adr/0141-telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
+[ADR telemetry-counts-ci-and-agent-runs-and-sends-no-identifier](adr/telemetry-counts-ci-and-agent-runs-and-sends-no-identifier.md)
 records why.
 
 ### Enablement and opt-out

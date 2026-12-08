@@ -62,7 +62,7 @@
           "producerProject": "/tooling/extension-sdk"
         }
       ],
-      "justification": "This is an extension binary: it emits its phases, diagnostics, artifacts, and interactive result envelopes through the SDK runtime instead of writing the JSONL wire itself. The ADR 0013 boundary allows exactly this reference and forbids reaching into CLI internals."
+      "justification": "This is an extension binary: it emits its phases, diagnostics, artifacts, and interactive result envelopes through the SDK runtime instead of writing the JSONL wire itself. The ADR sdd-as-a-standalone-extension boundary allows exactly this reference and forbids reaching into CLI internals."
     },
     {
       "id": "sdd.protocol-contracts.v1",
@@ -144,7 +144,7 @@
           "producerProject": "/protocols/workspace"
         }
       ],
-      "justification": "The SDD extension validates features, specs, and architecture through the shared strict contract packages; the ADR 0013 boundary allows protocol and SDK references and forbids CLI internals."
+      "justification": "The SDD extension validates features, specs, and architecture through the shared strict contract packages; the ADR sdd-as-a-standalone-extension boundary allows protocol and SDK references and forbids CLI internals."
     }
   ]
 }

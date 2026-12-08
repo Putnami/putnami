@@ -482,47 +482,28 @@
     {
       "id": "a-workspace-hook-is-never-held-by-its-terminal",
       "text": "On Linux, a workspace hook starts as a job that is not interactive does: with SIGTTOU and SIGTTIN ignored, in a process group of its own, so it sets the attributes of the CLI's terminal or writes to it from the background, and a read of it fails with EIO. When a process of the hook restores them and job control stops it anyway, the CLI finds it within two seconds, ends the hook and fails it as stopped, with the hook, the process, its signal and what to do, not as timed out."
+    },
+    {
+      "id": "a-cycle-among-delegated-projects-loads",
+      "text": "A dependency cycle loads only when every project of its component names an extension and each one it names declares workspace.buildGraphEdges; a recorded view that holds such a cycle is adopted. The scheduler orders the components, a member waits for what its component depends on outside it, and the build tool orders the members' targets. Any other cycle fails the load, and a member's task of an extension that does not declare it fails the plan; each names the cycle and its projects."
+    },
+    {
+      "id": "the-machine-process-accelerates-and-never-decides",
+      "text": "A run through the machine process gives the plan, keys, outcomes and exit code a run in its own process gives, and a run whose worker ends runs again in its own process. The machine process is off where a run must be its own: in CI, in a job's CLI, and where its variable or setting turns it off; its variable never turns it on in CI."
+    },
+    {
+      "id": "a-registry-release-reads-no-entry-a-developer-machine-wrote",
+      "text": "A run whose command's loaded jobs declare registry side effects raises a remote cache trust of any to ci, so a release reads no cache entry a developer machine wrote. A cloud side effect, such as a deploy's, raises none; a command whose loaded jobs declare none keeps the trust, and no run lowers a trust."
+    },
+    {
+      "id": "a-supplied-flag-token-carries-one-value-to-every-command",
+      "text": "In a command list, a supplied flag token carries one value to every command that declares the flag, each applying it under its own declaration. Two declarations that read the token differently, by type, short alias or choices, fail the run with a usage error that names the flag and the commands and how to run them separately. A different default or description is no conflict, and an unsupplied flag never conflicts."
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0041-git-candidate-file-inputs.md",
-    "tooling/cli/doc/adr/0001-cli-foundation-boundaries.md",
-    "tooling/cli/doc/adr/0002-cli-vnext-contracts.md",
-    "tooling/cli/doc/adr/0006-cli-model-and-command-verticals.md",
-    "tooling/cli/doc/adr/0017-one-release-set-plan-against-the-channel-head.md",
-    "tooling/cli/doc/adr/0023-private-selected-publication-handoff.md",
-    "tooling/cli/doc/adr/0026-spec-gate-evidence-scope.md",
-    "tooling/cli/doc/adr/0072-the-spec-gate-and-task-scopes-follow-declared-outputs-and-command-kinds.md",
-    "tooling/cli/doc/adr/0090-a-failed-task-is-cached-until-its-inputs-change.md",
-    "tooling/cli/doc/adr/0031-scratch-generations-expire-between-consumers.md",
-    "tooling/cli/doc/adr/0034-a-declared-output-polices-its-own-drift.md",
-    "tooling/cli/doc/adr/0142-a-run-that-stops-only-on-drift-runs-again-outside-ci.md",
-    "tooling/cli/doc/adr/0084-a-first-generation-warns-outside-ci.md",
-    "tooling/cli/doc/adr/0143-a-first-generation-fails-in-ci-only-in-a-tracked-root.md",
-    "tooling/cli/doc/adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md",
-    "tooling/cli/doc/adr/0058-a-hit-no-job-reads-is-restored-without-its-files.md",
-    "tooling/cli/doc/adr/0059-a-cache-key-describes-the-tree-not-the-commit.md",
-    "tooling/cli/doc/adr/0061-channel-and-ci-commands-leave-the-core-cli.md",
-    "tooling/cli/doc/adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md",
-    "tooling/cli/doc/adr/0064-an-executing-task-starts-from-an-empty-owned-directory.md",
-    "tooling/cli/doc/adr/0065-an-optional-command-output-directory-is-emptied-on-execution-and-on-an-empty-restore.md",
-    "tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md",
-    "tooling/cli/doc/adr/0094-a-main-publication-releases-what-its-pull-request-published.md",
-    "tooling/cli/doc/adr/0067-putnami-dev-declares-the-development-verbs.md",
-    "tooling/cli/doc/adr/0073-the-core-declares-no-development-verb.md",
-    "tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
-    "tooling/cli/doc/adr/0069-a-source-bound-entry-is-stored-at-its-binding.md",
-    "tooling/cli/doc/adr/0075-an-interactive-command-knows-the-directory-it-was-typed-in.md",
-    "protocols/extension/doc/adr/0011-a-publish-task-declares-the-channels-it-serves.md",
-    "tooling/cli/doc/adr/0078-the-core-asks-extensions-to-expand-their-input-selectors.md",
-    "protocols/extension/doc/adr/0014-a-declared-output-may-be-read-by-dependents.md",
-    "protocols/extension/doc/adr/0015-a-step-reads-the-changed-files-from-contract-16.md",
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md",
-    "tooling/cli/doc/adr/0089-a-step-may-read-no-command-option-layer.md",
-    "tooling/cli/doc/adr/0097-a-project-names-what-a-command-waits-for.md",
-    "tooling/cli/doc/adr/0100-admission-charges-the-cpu-it-grants.md",
-    "tooling/cli/doc/adr/0102-planning-reads-recorded-facts.md",
-    "tooling/cli/doc/adr/0105-a-toolchain-that-names-its-own-executable-is-recorded.md",
-    "tooling/cli/doc/adr/0134-a-run-fails-on-the-findings-of-the-projects-it-selected.md"
+    "tooling/cli/doc/adr/cli-vnext-contracts.md",
+    "tooling/cli/doc/adr/the-core-declares-no-development-verb.md",
+    "tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md",
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

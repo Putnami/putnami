@@ -96,6 +96,63 @@ func TestSelectProviderPrefersTheNamedServer(t *testing.T) {
 	}
 }
 
+// DATABASE_URL names the application's own database, never a test server. With
+// it set and no server named, the run still selects the local default, and no
+// binding it writes points at the DATABASE_URL server: a test run never writes
+// its schemas into the database a developer serves from.
+func TestSelectProviderNeverReadsDatabaseURL(t *testing.T) {
+	spectest.Proves(t, "tooling/extension-authoring", "test-environment-policy", "database-url-is-never-read")
+	const (
+		applicationHost     = "10.9.8.7"
+		applicationPort     = 7654
+		applicationPassword = "application-only-secret"
+	)
+	t.Setenv("DATABASE_URL", "postgres://app:"+applicationPassword+"@"+applicationHost+":"+strconv.Itoa(applicationPort)+"/appdb?sslmode=disable")
+	t.Setenv(envProvidedServer, "")
+	t.Setenv(EnvCI, "")
+	t.Setenv(EnvBindings, "")
+
+	prov := SelectProvider()
+	local, isLocal := prov.(*LocalServer)
+	if !isLocal {
+		t.Fatalf("selected %T with DATABASE_URL set, want the LocalServer as the local default", prov)
+	}
+	// The selection is the real one; only the server it starts is a fake
+	// container, so the case needs no Docker daemon.
+	local.docker = stubProvisioner(nil)
+	local.dockerAnswers = func() bool { return true }
+
+	f := newFixture(t, nil)
+	f.declareDatabases(t, "svc", postgresRequirements)
+	if result := Up(f.ctx, local); result.Outcome != OutcomeProvisioned {
+		t.Fatalf("outcome = %q (%+v), want %q", result.Outcome, result.Diagnostics, OutcomeProvisioned)
+	}
+	binding, ok := BindingFrom(f.ctx)
+	if !ok {
+		t.Fatal("no bindings artifact was written")
+	}
+	tb, diags := pdb.ParseAndValidateTestBinding([]byte(binding))
+	if diag.HasErrors(diags) {
+		t.Fatalf("written binding failed strict validation: %v", diags)
+	}
+	if len(tb.Databases) == 0 {
+		t.Fatal("the binding names no datasource")
+	}
+	for name, db := range tb.Databases {
+		if db.Connection == nil {
+			t.Errorf("datasource %q has no connection", name)
+			continue
+		}
+		if db.Connection.Host == applicationHost || db.Connection.Port != 5599 {
+			t.Errorf("datasource %q connects to %s:%d, want the server this run started, never the DATABASE_URL server",
+				name, db.Connection.Host, db.Connection.Port)
+		}
+	}
+	if strings.Contains(binding, applicationHost) || strings.Contains(binding, applicationPassword) {
+		t.Error("the binding carries the DATABASE_URL server's address or credential")
+	}
+}
+
 // --- resource identity -----------------------------------------------------
 
 // The provided server owns no resource, so it names none. A lease over it must

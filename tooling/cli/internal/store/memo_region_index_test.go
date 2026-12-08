@@ -9,7 +9,7 @@ import (
 
 // The index answers, for any write, at least every entry whose region
 // overlaps it, so an invalidation that judges only those drops what a scan of
-// every entry drops (ADR 0119).
+// every entry drops.
 func TestMemoRegionIndexFindsEveryOverlappingEntry(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	segments := []string{"a", "b", "ab", "a.b", "c"}

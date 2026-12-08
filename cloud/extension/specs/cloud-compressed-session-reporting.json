@@ -32,6 +32,6 @@
     }
   ],
   "decisions": [
-    "cloud/extension/doc/adr/0001-a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md"
+    "cloud/extension/doc/adr/a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md"
   ]
 }

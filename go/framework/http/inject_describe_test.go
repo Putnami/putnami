@@ -8,6 +8,7 @@ import (
 	"go.putnami.dev/app"
 	"go.putnami.dev/errors"
 	"go.putnami.dev/inject"
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 // liveDependency stands for a dependency that needs a live system, such as
@@ -35,6 +36,7 @@ func liveHandler() *InjectedHandler {
 }
 
 func TestInject_DescribeBuildsNoInjectedDependency(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "describe-builds-no-injected-dependency", "describe-builds-no-injected-dependency")
 	var built atomic.Int32
 	server := NewServerPlugin(ServerConfig{})
 	server.GET("/live", liveHandler())
@@ -52,6 +54,7 @@ func TestInject_DescribeBuildsNoInjectedDependency(t *testing.T) {
 }
 
 func TestInject_StartupStillFailsFastOnAFailingDependency(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "describe-builds-no-injected-dependency", "start-up-fails-fast-on-a-dependency-it-cannot-build")
 	var built atomic.Int32
 	server := NewServerPlugin(ServerConfig{})
 	server.GET("/live", liveHandler())
@@ -176,6 +179,7 @@ type livePlugin struct {
 func (*livePlugin) Name() string { return "live-plugin" }
 
 func TestDescribeWiresNoPluginFieldThatNeedsAConstructor(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "describe-builds-no-injected-dependency", "describe-builds-no-injected-dependency")
 	var built atomic.Int32
 	plugin := &livePlugin{}
 	a := app.New("describe-wire")

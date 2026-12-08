@@ -99,8 +99,8 @@ func prepareCall(document collabDocument, resolution collabResolution, operation
 
 // dropUndeclaredMembers removes from a request each declared request member
 // that the provider's operation does not declare, so a provider never
-// receives a member it does not know (collaboration ADR 0009). The rest of
-// the request goes unchanged.
+// receives a member it does not know. The rest of the request goes
+// unchanged.
 func dropUndeclaredMembers(input any, declared []string) {
 	in, ok := input.(*collab.MissionsSyncInput)
 	if !ok {

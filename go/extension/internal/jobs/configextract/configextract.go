@@ -67,7 +67,7 @@ func DeclaredProjectVersion(projectPath string) string {
 // SchemaVersion is the version every config schema carries, committed or under
 // .gen: the version the project declares for itself, or "0.0.0". The tasks that
 // write a schema are cached on the project's tree, and a version from the line's
-// history would be restored stale on a hit (tooling/cli ADR 0060).
+// history would be restored stale on a hit.
 func SchemaVersion(projectPath string) string {
 	if version := DeclaredProjectVersion(projectPath); version != "" {
 		return version

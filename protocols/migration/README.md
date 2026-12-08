@@ -111,7 +111,7 @@ execution resolves environment bindings server-side.
 ### Determinism and the digest
 
 The rule below — and the alternatives that lost — is recorded in
-[`doc/adr/0001-bundle-digest-excludes-provenance.md`](doc/adr/0001-bundle-digest-excludes-provenance.md).
+[`doc/adr/bundle-digest-excludes-provenance.md`](doc/adr/bundle-digest-excludes-provenance.md).
 
 `ComputeBundleDigest` content-addresses a bundle: it normalizes the bundle,
 sorts operations canonically (kind → target → namespace → orderKey → name), and
@@ -155,9 +155,7 @@ Normalization infers `reversible` from a `down` payload, because a rollback
 payload is evidence of itself. It never infers `compatible`: nothing on the wire
 proves the previous image can read the new schema, so only the author may claim
 it. Both markers are `omitempty`, so a bundle that sets neither digests exactly
-as it did before they existed. The rule and the alternatives that lost are
-recorded in
-[`doc/adr/0002-compatible-migrations.md`](doc/adr/0002-compatible-migrations.md).
+as it did before they existed.
 
 ### How bundles are produced
 
@@ -271,12 +269,9 @@ contract asserted from Go (`bundle_equivalence_test.go`) and from TypeScript
 
 ## Durable decisions
 
-- [`doc/adr/0001-bundle-digest-excludes-provenance.md`](doc/adr/0001-bundle-digest-excludes-provenance.md)
+- [`doc/adr/bundle-digest-excludes-provenance.md`](doc/adr/bundle-digest-excludes-provenance.md)
   — why the bundle digest hashes only the migration-meaningful subset, so two
   builds of the same migrations address identically.
-- [`doc/adr/0002-compatible-migrations.md`](doc/adr/0002-compatible-migrations.md)
-  — why an operation may declare that the previous image can still run against
-  the schema it leaves, and why only the author may claim it.
 
 ## Feature and spec
 

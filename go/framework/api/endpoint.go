@@ -189,7 +189,7 @@ func (b *EndpointBuilder) MayThrowWith(code perrors.Code, options ErrorOptions) 
 // MayThrowDetails declares a stable error code this endpoint may emit and the
 // type of the `details` member its error envelope carries. The first-party
 // contract publishes that type as the error's schema, and generated clients
-// decode `details` onto the typed error for that code (ADR 0006).
+// decode `details` onto the typed error for that code (clientcontract ADR a-declared-error-schema-describes-details).
 //
 // It declares no retry classification; chain MayThrowWith for the same code
 // to add one. The HTTP status comes from errors.HTTPStatusForCode, the same

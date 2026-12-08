@@ -257,7 +257,7 @@ type ReleaseSetRun struct {
 	// session finalizer does not (Finalizer).
 	barrierAttached bool
 	// projectCommandDeps are the commands the workspace's projects name under
-	// commands.<command>.dependsOn (CLI ADR 0097). ScopePlanning follows them,
+	// commands.<command>.dependsOn. ScopePlanning follows them,
 	// as the planner does, to keep the provider of each command they reach.
 	projectCommandDeps map[string][]string
 }
@@ -329,7 +329,7 @@ type ReleaseSetOptions struct {
 	// BaselineChannel is the channel impact is measured against when the first
 	// advanced channel has no head yet. It is READ and never advanced, so a
 	// pull-request channel's first publish inherits the head `main` already
-	// produced instead of republishing every member (D14, ADR 0006). "" names
+	// produced instead of republishing every member (D14). "" names
 	// none, which is the unchanged behavior.
 	BaselineChannel string
 	// InheritChannel is the channel impact is measured against, and unchanged
@@ -343,7 +343,7 @@ type ReleaseSetOptions struct {
 	// ReuseChannel is one further channel the publication READS and never
 	// advances: a member the plan selects is released with the artifact that
 	// channel's head already carries when that record has the same selection
-	// fingerprint (protocols/distribution ADR 0007). It is never the baseline.
+	// fingerprint (protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). It is never the baseline.
 	// "" names none, which is the unchanged behavior, and so does a tagged
 	// publish, which moves the flag's value to IgnoredReuseChannel.
 	ReuseChannel string
@@ -398,8 +398,7 @@ type ReleaseSetOptions struct {
 // selects a single project: the commands, the flags a release-set publish
 // reads, and the run's version per line. It exists so the whole "what does this
 // run publish, and under which policy" question is answered in ONE call from
-// the engine, which assembles runs and owns no distribution policy (ADR 0001
-// §3).
+// the engine, which assembles runs and owns no distribution policy.
 type ReleaseSetRequest struct {
 	// Commands is the run's command list.
 	Commands []string
@@ -740,8 +739,7 @@ func releaseSetResolveChannels(options ReleaseSetOptions, channels []string) []s
 	return resolved
 }
 
-// releaseSetBaselineHead applies the precedence of D14 as amended by ADR 0006
-// and reports which channel the head came from ("" for an empty baseline):
+// releaseSetBaselineHead applies the baseline precedence and reports which channel the head came from ("" for an empty baseline):
 //
 //  0. the named inherit channel's head, whatever the advanced channels hold;
 //  1. otherwise the first advanced channel's own head, when it exists;
@@ -831,7 +829,7 @@ func ValidateReleaseSetSelection(options ReleaseSetOptions) error {
 // publication: it falls to the legacy per-package path, where nothing reads a
 // head and the flag would be a silent no-op. The document half refuses the
 // same shape — a `baseline` on a rule that publishes nothing is
-// `ci.invalid_baseline` (ADR 0004) — on the same grounds, that it is an
+// `ci.invalid_baseline` — on the same grounds, that it is an
 // authoring mistake rather than a no-op. Only a hand-typed invocation reaches
 // this: `Explain` sets `Baseline` only when the rule publishes something, so a
 // runner cannot render the combination.
@@ -1062,7 +1060,7 @@ func PlannedCommandProjects(planned []*jobmodel.ScheduledJob, include func(*jobm
 // republish. A deploy that names an environment takes its workload contract
 // from the set that environment follows, and only the planned deploy nodes say
 // which workloads this session synchronizes. Both are plan-shaped answers, so
-// both are answered after planning and neither is run assembly (ADR 0001 §3).
+// both are answered after planning and neither is run assembly.
 func PrepareDependentRun(
 	ctx context.Context,
 	prepared *ReleaseSetRun,
@@ -1114,7 +1112,7 @@ func prepareDependentReleaseSet(
 // The barrier is also where a same-session deploy receives its workload
 // contract: the set it synchronizes on is the one this release just stored, so
 // its ref and the member digests each workload owns are handed forward between
-// the commit and the first deploy task (T13, ADR 0021 §13).
+// the commit and the first deploy task.
 //
 // A run that publishes through a publication-v1 provider first gains its open
 // and upload nodes (attachPublication), and the barrier then waits for every
@@ -1496,7 +1494,7 @@ type ReleaseSetVerification struct {
 // every step of it is release-set policy — which ecosystems exist, which
 // members they yield, what identity decides a republication, which head each
 // channel is compared against, and which projects and extensions the planner is
-// left with — and none of it is run assembly (ADR 0001 §3).
+// left with — and none of it is run assembly.
 //
 // keying is the plan built over the session's own selection. It is read only to
 // derive one selection fingerprint per member: the execution key of the
@@ -1865,7 +1863,7 @@ func (run *ReleaseSetRun) ScopePlanning(
 		// finalizer releases the plan's set: the head unchanged, or a new set
 		// carrying the members the plan reuses. It runs over the selection that
 		// asked for the verification: the gate's when one exists, and otherwise
-		// the original selection ADR 0017 names.
+		// the original selection.
 		//
 		// A gate that selected nothing plans nothing. The original
 		// selection is the whole workspace the coordinator keyed its members
@@ -1985,8 +1983,8 @@ func mergeProjectsByID(members, verification []*workspace.Project) []*workspace.
 // that the build and package of @putnami/go depend on. The planner plans a
 // command dependency only with an extension in its scope, so without its
 // provider a build of a generated client's dependents compiled no client.
-// projectDeps are the commands projects name under commands.<command>.dependsOn
-// (CLI ADR 0097), which the planner follows too.
+// projectDeps are the commands projects name under commands.<command>.dependsOn,
+// which the planner follows too.
 func releaseVerificationExtensions(
 	extensions []*extension.ExtensionDescription,
 	selectedExtensions map[string]struct{},
@@ -2177,7 +2175,7 @@ func releaseSetPlanChannels(options ReleaseSetOptions) ([]string, error) {
 // The baseline is the head of the inherit channel when the publication named
 // one; otherwise the head of the FIRST listed channel, or — when that channel
 // is still empty and the publication named one — the head of the baseline
-// channel. Both are read and never advanced (D14, ADR 0006). Every other
+// channel. Both are read and never advanced. Every other
 // resolved head is carried in the plan for its own compare-and-swap expectation
 // and never contributes anything to inherit.
 func buildReleaseSetPlan(
@@ -2358,7 +2356,7 @@ func buildReleaseSetPlan(
 
 // reuseSelectedMembers returns, keyed by member, the reuse head's record of
 // every selected member this publication releases instead of building it
-// (protocols/distribution ADR 0007). Selection is already final: reuse only
+// (protocols/distribution ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). Selection is already final: reuse only
 // avoids a build the base selection asked for, it never selects or drops a
 // member, and an --all or tagged publication reuses nothing.
 //
@@ -2589,7 +2587,7 @@ func sameReleaseDependencies(computed, recorded []distribution.ReleaseSetDepende
 }
 
 // releaseMemberAttribution reports whether this publication records each
-// member's source project and artifact kind (protocols/distribution ADR 0005),
+// member's source project and artifact kind (protocols/distribution ADR member-attribution-project-and-kind),
 // on the members it republishes and on the ones it carries over alike. The
 // repository opts in through `distribution.memberAttribution` in putnami.ci.json, and the default is OFF, because every consumer of the
 // plan and of the released set decodes it strictly: the extensions that
@@ -2611,7 +2609,7 @@ func releaseMemberAttribution(policy *ciproto.Distribution) bool {
 }
 
 // releaseMemberSourceTree reports whether a member this publication republishes
-// records the git tree it was built from (protocols/distribution ADR 0005). The
+// records the git tree it was built from (protocols/distribution ADR member-attribution-project-and-kind). The
 // repository opts in through `distribution.memberSourceTree` in
 // putnami.ci.json, and the default is OFF for the reason attribution is: the
 // release-set provider and its backend refuse a member field they do not know.

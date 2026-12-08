@@ -12,8 +12,8 @@ import (
 )
 
 // jobTree returns the tree facts job's task declares, each the value its key
-// holds (cachekey.TreeFacts, the run's one read), or nil when it declares none
-// (protocols/job ADR 0002 and ADR 0003). A fact Git cannot answer is left out:
+// holds (cachekey.TreeFacts, the run's one read), or nil when it declares
+// none. A fact Git cannot answer is left out:
 // the task's key failed on it, so the task runs uncached, and the job asks Git
 // itself. selection is the job's resolved selection: the change history is the
 // one of its impacted baseline, written only to an uncached job.
@@ -53,7 +53,7 @@ func jobTree(facts *cachekey.TreeFacts, ws *workspace.Workspace, job *ScheduledJ
 			// The files are extracted only for a task that asks for them. An
 			// extraction that fails keeps the key, which holds the baseline
 			// and not the files, and leaves the whole fact out, so the job
-			// reads Git (protocols/job ADR 0002 point 6); it is logged.
+			// reads Git; it is logged.
 			files := cachekey.DeclaresRuntimeInput(job, extproto.RuntimeInputReleaseBaselineFiles)
 			extracted, err := "", error(nil)
 			if files {

@@ -183,4 +183,4 @@ it, exactly as the CLI prints it.
 | Host (server) | `tooling/cli/internal/hostrpc`, started by `tooling/cli/internal/cli` |
 
 The decision and its alternatives are recorded in
-[ADR 0071 of `@putnami/cli`](../../../tooling/cli/doc/adr/0071-an-extension-command-calls-the-core-over-a-host-rpc-channel.md).
+[ADR an-extension-command-calls-the-core-over-a-host-rpc-channel of `@putnami/cli`](../../../tooling/cli/doc/adr/an-extension-command-calls-the-core-over-a-host-rpc-channel.md).

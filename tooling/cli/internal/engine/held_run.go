@@ -27,8 +27,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
-// An unchanged run that a machine worker serves is answered from memory (CLI
-// ADR 0116 §6a). The worker decides whether a request is answerable, from its
+// An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable, from its
 // journal and the witnesses the journal does not see (internal/machineproc),
 // and the scheduler answers a plan from the record the held run's plan left
 // (scheduler.HeldRuns). This file is the engine's half. A run that may be
@@ -74,8 +73,8 @@ type HeldRuns interface {
 // answerable takes the one the held run's engine run at the same position
 // read, when that run read it itself: HEAD, the refs, the index's entries,
 // Git's configuration and the worktree it reads are what the decision
-// witnessed, and the worker checks them again before it offers it (CLI ADR
-// 0116 §6a). Anything missing, and every run outside a worker, reads Git.
+// witnessed, and the worker checks them again before it offers it. Anything
+// missing, and every run outside a worker, reads Git.
 func versionSnapshot(req *Request) (*git.VersionInfo, error) {
 	heldRuns.Lock()
 	memory := heldRuns.memory
@@ -102,7 +101,7 @@ var heldRuns struct {
 // ServeHeldRuns installs the memory of the machine worker this process is.
 // Only a worker calls it, before it serves its first run: a run in its own
 // process, in CI or with the machine process off is never answered from
-// memory (CLI ADR 0116 §6a).
+// memory.
 func ServeHeldRuns(memory HeldRuns) {
 	heldRuns.Lock()
 	heldRuns.memory = memory
@@ -225,7 +224,7 @@ func (h *heldRun) Witnesses() map[string]string { return h.witnesses }
 // read, would vouch for what the read may not have seen. Nor is a run that
 // discovered a local-source extension outside the workspace's own path
 // extensions whose runtime is prepared from its inputs: the runtime's digest
-// reads those inputs, which no witness covers (CLI ADR 0116 §6a).
+// reads those inputs, which no witness covers.
 func (req *Request) witnessDiscovery(discovered *extension.DiscoveryResult, probes map[string]string) {
 	heldRuns.Lock()
 	memory := heldRuns.memory
@@ -288,7 +287,7 @@ type heldFinalizers struct {
 // rolling window goes stale with time), and one whose recovery read a cache
 // entry, which the store or the remote cache answered and no witness of the
 // decision covers. Everything else the gate read is the held run's
-// workspace, plan and results (CLI ADR 0116 §6a).
+// workspace, plan and results.
 func holdFinalizers(onlyGate, gate bool, outcome *specGateOutcome, recovery *cachedObservationRecovery) *heldFinalizers {
 	switch {
 	case !onlyGate:
@@ -308,7 +307,7 @@ func holdFinalizers(onlyGate, gate bool, outcome *specGateOutcome, recovery *cac
 // gate's is. The evidence verdict, nil when the run attached none, then runs
 // on the answered results as it runs after the gate in any run: it reads
 // those results and the fragment files their tasks left in the worktree,
-// which the worker's journal covers (CLI ADR 0116 §6a, ADR 0134).
+// which the worker's journal covers.
 func (h *heldFinalizers) replay(req *Request, evidenceVerdict func(map[string]*scheduler.JobResult)) func(map[string]*scheduler.JobResult) {
 	return func(results map[string]*scheduler.JobResult) {
 		req.finalizersReplayed = true
@@ -398,7 +397,7 @@ func (h *heldRun) notices(w io.Writer, stderr bool) io.Writer {
 // selection or plan. It prints what a run of its own prints before phase 4
 // (the workspace's warnings, the command-scoped flag validation, the held
 // notices), sets on req what phases 1 to 3 resolved, and runs phase 4 on the
-// held values (CLI ADR 0116 §6a).
+// held values.
 func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, sink EventSink) (SessionResult, error) {
 	run := held.run
 	ApplyEnvOverrides(&req.Global, req.Config)
@@ -421,7 +420,7 @@ func (e *Engine) answerHeld(ctx context.Context, req *Request, held *heldRun, si
 	iox.Fprint(req.stdout(), held.stdout.String())
 	// The settings a toolchain declares follow the environment and its own
 	// configuration files, which no witness of the hold sees: ask them again
-	// before phase 4 keys the held plan (extension protocol ADR 0024).
+	// before phase 4 keys the held plan.
 	toolchain.RefreshRuntimeToolchainSettings(ctx, run.extensions, run.planned, os.Environ())
 	return e.executePlanned(ctx, req, run, newRunCacheManager(req, run.ws), sink), nil
 }

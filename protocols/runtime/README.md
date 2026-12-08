@@ -51,8 +51,7 @@ The **outer** session-stream record that wraps these events is owned by
 here. The unversioned envelopes this package used to declare beside it
 (`job:start` / `job:event` / `job:end` / `session:end`, `stream.go` +
 `schemas/stream.json`) were deleted once their last producer was removed:
-a producer-less, consumer-less protocol is deleted rather than frozen. See
-[`doc/adr/0002-delete-the-producerless-stream-envelopes.md`](doc/adr/0002-delete-the-producerless-stream-envelopes.md).
+a producer-less, consumer-less protocol is deleted rather than frozen.
 
 ## Producers and consumers
 
@@ -204,12 +203,6 @@ deliver.
 
 Durable decisions recorded here:
 
-- [`doc/adr/0001-one-stream-one-negotiated-version.md`](doc/adr/0001-one-stream-one-negotiated-version.md)
+- [`doc/adr/one-stream-one-negotiated-version.md`](doc/adr/one-stream-one-negotiated-version.md)
   — a stream speaks one version, resolved once from `PUTNAMI_RUNTIME_EVENTS`
   before its first line, with a total resolution that defaults to v2.
-- [`doc/adr/0002-delete-the-producerless-stream-envelopes.md`](doc/adr/0002-delete-the-producerless-stream-envelopes.md)
-  — this package owns the inner subprocess event only; the unversioned outer
-  envelopes were deleted rather than frozen once they had no producer.
-- [`doc/adr/0003-a-job-keeps-its-own-process.md`](doc/adr/0003-a-job-keeps-its-own-process.md)
-  — a runtime serves one job per process; a job worker is rejected while
-  runtime starts stay under 5 % of a gate's CPU and wall time.

@@ -252,10 +252,6 @@
     }
   ],
   "decisions": [
-    "protocols/evidence/doc/adr/0001-one-self-reported-change-evidence-document.md",
-    "protocols/evidence/doc/adr/0003-the-decision-records-a-change-concerns.md",
-    "protocols/evidence/doc/adr/0002-architecture-results-are-an-optional-member-of-version-1.md",
-    "protocols/evidence/doc/adr/0004-test-cases-are-an-optional-member-of-version-1.md",
-    "protocols/evidence/doc/adr/0005-version-1-changes-only-by-addition.md"
+    "protocols/evidence/doc/adr/one-self-reported-change-evidence-document.md"
   ]
 }

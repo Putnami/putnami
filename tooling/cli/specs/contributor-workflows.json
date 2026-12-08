@@ -106,7 +106,7 @@
       "text": [
         "The epic skill splits an outcome into issues with dependencies, gets one owner approval of the plan and its envelope, and launches one build session per issue, wave by wave, through a launch recipe whose target is a local workspace or a cloud session.",
         "It never codes.",
-        "A child stops at 50 % over its share, an unplanned sensitive zone, a design change or an ADR conflict.",
+        "A child stops at 50 % over its share, an unplanned sensitive zone, or a change to the approved design or a settled decision.",
         "A child stacks on at most one unmerged ready parent and rebases onto the base after the parent's squash merge."
       ]
     },
@@ -114,7 +114,7 @@
       "id": "review-cycle",
       "text": [
         "A fresh reviewer agent reviews the frozen candidate.",
-        "P1 and P2 findings block, P3 findings are listed in the proposal, and a contradiction with an ADR blocks.",
+        "P1 and P2 findings block, P3 findings are listed in the proposal, and a failed check blocks; a record never defends worse code, and a change that does better updates the record it contradicts.",
         "The main session fixes, a fresh reviewer checks only the P1 and P2 fixes, and after two rounds a disagreement goes to the owner with both positions."
       ]
     },
@@ -157,13 +157,6 @@
     }
   ],
   "decisions": [
-    "tooling/contributor/doc/adr/0001-one-contributor-extension.md",
-    "tooling/contributor/doc/adr/0002-build-and-versioned-workflow-record.md",
-    "tooling/contributor/doc/adr/0005-the-contributor-executable-serves-the-change-noun.md",
-    "tooling/contributor/doc/adr/0006-the-contributor-executable-serves-change-finalize.md",
-    "tooling/contributor/doc/adr/0008-build-pushes-its-intent-before-its-code.md",
-    "tooling/contributor/doc/adr/0010-an-epic-session-runs-issues-in-waves.md",
-    "tooling/contributor/doc/adr/0011-the-epic-session-publishes-a-cloud-child.md",
-    "tooling/cli/doc/adr/0082-putnami-serves-no-mcp-server.md"
+    "tooling/cli/doc/adr/putnami-serves-no-mcp-server.md"
   ]
 }

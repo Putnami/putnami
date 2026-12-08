@@ -25,7 +25,7 @@ import (
 
 // Host hooks: the hooks an extension declares (the manifest's `hostHooks`
 // member), and the core's client restore hook, written into the agent hosts'
-// own hook files (ADR 0081, ADR 0087).
+// own hook files.
 //
 // Only an explicit `putnami install`, `init` or `upgrade` writes them. An
 // extension's hooks are written when the workspace opts into its agent
@@ -38,7 +38,7 @@ import (
 // serves the event from the workspace of its cwd. The same run also writes the
 // extension hooks into the user's own hook file of each host, launched by
 // putnami, so a session whose host reads another checkout's settings, or none,
-// still runs them. A run never removes a hook from a user file (ADR 0098).
+// still runs them. A run never removes a hook from a user file.
 //
 // The files are shared with the person who edits them, and no record says
 // which entries Putnami wrote. A hook handler is Putnami's when its command

@@ -282,15 +282,14 @@ This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It carries two public
 promises:
 
-- **[Relational persistence](specs/relational-persistence.json)**, with the
-  [request-is-the-transaction-boundary ADR](doc/adr/0001-the-request-is-the-transaction-boundary.md).
+- **[Relational persistence](specs/relational-persistence.json)**.
   Transactional mode reserves nothing until the first write; the request-scoped
   `UnitOfWork` is the sole committer and finalizes at most once; a unit spanning
   several datasources is best-effort and reports a partial commit as an error,
   never as success; and a rollback cause is a classified code, never an error
   message, a bound parameter, or row data.
 - **[SQL migrations](specs/sql-migrations.json)**, with the
-  [order-is-the-name ADR](doc/adr/0002-migration-order-is-the-name-not-the-clock.md).
+  [order-is-the-name ADR](doc/adr/migration-order-is-the-name-not-the-clock.md).
   Migrations apply in byte order of their name — identical to the Go runner that
   shares the state store — roll back in the exact reverse of that order, commit
   their body and their bookkeeping row together, and refuse to run when an

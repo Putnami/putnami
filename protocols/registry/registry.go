@@ -30,7 +30,7 @@
 // That gate is deleted on both sides: nothing declares the command and nothing
 // looks for it. Advanced publishing is selected by the tasks a manifest
 // declares, and credentials by this seam, which is host-keyed and needs no
-// capability probe (doc/adr/0001-host-keyed-credential-seam.md).
+// capability probe (doc/adr/host-keyed-credential-seam.md).
 //
 // The name survives as a RESERVED spelling, not a live signal. Both repositories
 // assert its absence against this constant, so a reintroduced marker fails a
@@ -82,7 +82,7 @@ const (
 // `--materialize --for-run` writes stays valid, at least. The cloud reuses a
 // stored token for that shape only when it stays valid that long and 30
 // seconds more, and mints a fresh one otherwise. The engine materializes a host once for this
-// window, from the start of the call, and tells its jobs so (CLI ADR 0101): the
+// window, from the start of the call, and tells its jobs so: the
 // seam itself states no expiry.
 const NativeCredentialValidity = 4 * time.Minute
 

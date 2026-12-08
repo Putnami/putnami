@@ -6,7 +6,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/commands/shared"
 )
 
-// The client restore hook: a SessionStart handler the core owns (ADR 0087).
+// The client restore hook: a SessionStart handler the core owns.
 //
 // A generated client is built, not committed, so a fresh worktree holds none.
 // gopls, `go build` and `tsc` run before any Putnami command and need the

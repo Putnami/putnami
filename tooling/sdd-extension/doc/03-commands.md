@@ -77,8 +77,7 @@ of the same evaluation. Relationship direction follows fact flow
 (`producer → consumer`): inbound means the selected domain consumes the facts;
 outbound means it produces facts consumed by another domain. This is not the
 dependency-graph arrow convention. See the
-[protocol README](../../../protocols/architecture/README.md) and
-[ADR 0008](../../cli/doc/adr/0008-executable-architecture-command-boundary.md).
+[protocol README](../../../protocols/architecture/README.md).
 
 ### `init` and `sync` — the authoring half
 
@@ -134,8 +133,7 @@ authorization moment** for every binding sync proposes — the write is not.
 
 Sync succeeds even when it refuses: it is an authoring aid, and the verdict
 belongs to `architecture validate`. Like `contracts generate`, neither
-subcommand is a step of `validate`
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#5-contracts-stays-interactive-only)):
+subcommand is a step of `validate`:
 a gate does not write into the source tree.
 
 `init`, `sync` and `import` are additions made after the extraction, so none has a recorded parity oracle — see
@@ -151,8 +149,7 @@ A team that already describes its architecture in
 [Structurizr](https://structurizr.com) gets its manifests from the model
 instead of writing them. A Structurizr relationship is a declaration a person
 wrote and reviewed in the model, not an observed dependency, so `import` writes
-exports and imports where `sync` refuses to
-([ADR 0005](adr/0005-a-structurizr-model-is-an-authored-architecture.md)).
+exports and imports where `sync` refuses to.
 
 | Model element | Becomes |
 |---|---|
@@ -310,7 +307,7 @@ migration rules.
 ## `specs`
 
 The spec namespace reads the durable specifications defined by the
-[spec contract](../../../protocols/features/doc/adr/0001-minimal-spec-contract.md):
+[spec contract](../../../protocols/features/doc/adr/minimal-spec-contract.md):
 direct JSON children of `specs/` at the workspace root or at an exact project
 root, each detailing exactly one already-authored feature.
 
@@ -453,9 +450,8 @@ document and report keep the complete `billing/invoice-export` identity.
 Existing specs are never renamed. If another feature already occupies the same
 leaf path, init refuses that path instead of inventing a different filename.
 `--dry-run` prints the same target path and exact canonical bytes without
-writing. There is no batch or `--all` mode; see
-[ADR 0007](../../cli/doc/adr/0007-read-mostly-spec-surface.md) for why this
-surface stays read-mostly and non-destructive.
+writing. There is no batch or `--all` mode: this surface stays read-mostly
+and non-destructive.
 
 `init <feature-id> --from <format>:<path>` drafts the native spec of a feature
 whose `putnami.features.json` entry names an external spec, such as
@@ -468,8 +464,7 @@ refuse: a positional requirement such as `FR-001` with no anchor, because the
 native ID must not depend on order, and a text over the bound. It also refuses
 a feature that already has a native spec. It edits neither the external file
 nor the manifest: until you remove both in the same change, `specs validate`
-fails on two specs for one feature, so a half-done migration cannot merge. See
-[ADR 0004](adr/0004-a-spec-may-live-in-an-external-market-format.md).
+fails on two specs for one feature, so a half-done migration cannot merge.
 
 ## `contracts`
 
@@ -492,8 +487,7 @@ Both accept `--output=jsonl`.
 generic failure, and flattening the two would lose the distinction exactly where
 it matters. `generate` writes into the source tree, which a gate should not do.
 Both take a per-project positional target rather than the selection vocabulary.
-Revisit after the validation jobs have adoption
-([ADR 0013, decision 5](../../cli/doc/adr/0013-sdd-as-a-standalone-extension.md#5-contracts-stays-interactive-only)).
+Revisit after the validation jobs have adoption.
 
 ## Where the dispatcher answers instead of the extension
 

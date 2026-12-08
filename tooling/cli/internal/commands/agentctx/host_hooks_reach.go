@@ -15,7 +15,7 @@ import (
 )
 
 // HostHookGap is one way an agent host would run none of the extension hooks
-// a workspace's explicit install writes (ADR 0098).
+// a workspace's explicit install writes.
 type HostHookGap = shared.HostHookGap
 
 // hostHookLookPath finds putnami on the PATH. Tests replace it.

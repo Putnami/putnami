@@ -108,10 +108,7 @@ OTLP exporters' own requests are never traced.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [service
-telemetry specification](specs/service-telemetry.json), the [push-transport
-ADR](doc/adr/0001-push-otlp-json-without-an-exporter-sdk.md), the
-[span-ownership ADR](doc/adr/0002-the-middleware-owns-the-span.md), and the
-[default-telemetry ADR](doc/adr/0003-telemetry-is-on-by-default-from-the-environment.md).
+telemetry specification](specs/service-telemetry.json).
 Before v1.0,
 follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every

@@ -22,9 +22,9 @@ import (
 
 // Agent-content lifecycle: the wiring between the workspace's opt-in, the
 // extension release the lock pins, and the materializer that owns the file
-// rules (internal/agentartifacts, ADR 0004). This file adds NO ownership rule
+// rules (internal/agentartifacts). This file adds NO ownership rule
 // of its own; it holds the two guarantees the materializer cannot hold alone,
-// because both are about the RUN rather than one contribution (ADR 0047 §4):
+// because both are about the RUN rather than one contribution:
 //
 //   - every opted-in contribution is planned before any of them is written, so
 //     one collision aborts the whole run rather than the tail of it;

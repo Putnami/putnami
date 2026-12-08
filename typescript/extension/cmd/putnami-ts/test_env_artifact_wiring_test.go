@@ -13,7 +13,7 @@ import (
 // input. test-run folds test-env's action and what reaches it, so the edge to
 // generate binds generate's declared gen output as an artifact: the engine
 // then relays its digest on that edge, not generate's key, which moves with
-// every source of the closure (ADR 0016, decision 6).
+// every source of the closure.
 func TestTestEnvStepFoldsWhatGenerateWroteNotItsKey(t *testing.T) {
 	spectest.Proves(t, "typescript/typescript-project-toolchain", "a-test-run-keys-on-the-javascript-its-dependencies-emit", "the-test-environment-relays-what-generate-wrote")
 	m := loadExtensionManifest(t)

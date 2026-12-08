@@ -7,7 +7,7 @@ import (
 )
 
 // ValidateTreeFactInputs checks the tree-fact runtime inputs that bind a
-// task's other declarations (go.putnami.dev/protocol/job, doc/adr/0003): a
+// task's other declarations (go.putnami.dev/protocol/job): a
 // task that declares workspaceCandidateFiles keys the workspace's whole cut
 // through a workspace `git:**` input, and a task that declares changeHistory
 // is never cached, since a commit is state no cache key names.

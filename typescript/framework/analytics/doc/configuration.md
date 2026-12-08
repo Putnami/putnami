@@ -94,7 +94,7 @@ await flushAnalytics();   // the rows are in the database after this line
 
 Use it in a test that asserts on rows it has just produced, or before a
 maintenance stop. Never on a response path — that is the coupling the queue
-exists to remove. See `doc/adr/0004-writes-are-asynchronous-and-lossy.md`.
+exists to remove.
 
 ## Code-only options
 

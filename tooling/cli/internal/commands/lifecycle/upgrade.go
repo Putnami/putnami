@@ -221,7 +221,7 @@ func (selector upgradeSelector) releaseSetRequest() (*distribution.ResolveReques
 // Channels do not come through here at all: the channel name is passed to the
 // language extensions, and each one reads it from its own registry (an npm
 // dist-tag, a Go version query). That is what lets a workspace which is not the
-// publisher upgrade at all — see ADR 0020.
+// publisher upgrade at all.
 func resolveUpgradeReleaseSet(ctx context.Context, wsRoot string, cfg *wsproto.Config, selector upgradeSelector) (upgradeSelector, error) {
 	if !selector.ReleaseSetMode {
 		return selector, nil
@@ -425,7 +425,7 @@ func upgradeArtifactPhases(ctx context.Context, wsRoot string, cfg *wsproto.Conf
 		iox.Fprintf(os.Stdout, "  ✓ %s\n", removal.Description())
 	}
 	// The host hooks follow the extensions the upgrade resolved: a hook a
-	// new release declares is written, one it dropped is removed (ADR 0081).
+	// new release declares is written, one it dropped is removed.
 	if flags.DryRun {
 		for _, change := range agentctx.PlanHostHooks(wsRoot, wsproto.Load(wsRoot), os.Stderr) {
 			iox.Fprintf(os.Stdout, "  Would change %s: host hooks %s\n", change.File, change.Action)
@@ -451,7 +451,7 @@ func upgradeArtifactPhases(ctx context.Context, wsRoot string, cfg *wsproto.Conf
 //
 // Agent content follows the extensions the workspace already opts into:
 // upgrade never adds content a workspace did not ask for. The phase is
-// transactional (ADR 0047 §4) — a failure here leaves the previous files and
+// transactional — a failure here leaves the previous files and
 // ownership records — so joining the collect-and-report loop costs nothing in
 // partial state. A workspace that stopped opting into content still enters the
 // phase: removing the opt-in is how a user removes the content, and upgrade is

@@ -1,5 +1,5 @@
 // Package compose is the supervisor of `putnami serve` and the composition
-// `putnami qualify --target local` serves (ADR 0005 of @putnami/dev).
+// `putnami qualify --target local` serves.
 //
 // A composition's members are the selected serveable projects and the
 // transitive closure of their upstream: the projects each one's runsWith
@@ -165,7 +165,7 @@ func PlanFor(ws *Workspace, target *Project) (*Plan, error) {
 	return PlanSystem(ws, Selection{Selected: []string{target.ID}})
 }
 
-// PlanSystem resolves the members of a selection (ADR 0005 §3 and §4): the
+// PlanSystem resolves the members of a selection: the
 // selected serveable projects and the transitive closure of their upstream
 // within the serveable set, minus the excluded projects. A member's upstream
 // is the projects its runsWith names and the provider the core binds each

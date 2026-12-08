@@ -66,6 +66,6 @@
     }
   ],
   "decisions": [
-    "protocols/oci/doc/adr/0001-optional-registry-fast-paths.md"
+    "protocols/oci/doc/adr/optional-registry-fast-paths.md"
   ]
 }

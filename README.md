@@ -162,7 +162,7 @@ release lists the changes you must make in its release notes or migration
 documentation.
 [Compatibility and Migration](tooling/cli/doc/21-compatibility-and-migration.md)
 states, per file format, which versions the CLI reads and what migrates.
-[ADR 0010](tooling/cli/doc/adr/0010-compatibility-budget.md) records the
+[ADR compatibility-budget](tooling/cli/doc/adr/compatibility-budget.md) records the
 decision.
 
 ### Licensing

@@ -119,7 +119,7 @@ func (p *process) roundTrip(ctx context.Context, line []byte) ([]byte, error) {
 	}
 }
 
-// pipeline is a reporter process in package mode (ADR 0135): several lines
+// pipeline is a reporter process in package mode: several lines
 // are outstanding at once. Lines leave whole, one at a time under writeMu, and
 // a single reader hands every line the reporter writes back, a result of
 // some earlier line, to results in the order it wrote them. The worker matches

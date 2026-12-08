@@ -31,7 +31,7 @@ import (
 // current content digest with the recorded one.
 //
 // A current digest is read through the machine-local file index
-// (internal/fileindex, protocols/workspace ADR 0009): a file whose stat equals
+// (internal/fileindex): a file whose stat equals
 // the stat the index recorded with its digest is not read again, and a file
 // written in the same timestamp tick as the index's clock has no entry and is
 // read. The snapshot's own Size and ModUnixNano are not that stat: they are
@@ -344,8 +344,7 @@ func globInput(root, pattern string) SnapshotInput {
 	witness := &globWitness{ignored: ignored, paths: map[string]fileindex.Stat{}}
 	trusted := recursive && fileindex.TrustsStats(root)
 	// The clock is read before the first stat: a path whose time lies within
-	// the margin of it may change again with an equal stat (ADR 0009 §2 of
-	// protocols/workspace).
+	// the margin of it may change again with an equal stat.
 	// Round(0) drops the monotonic reading, so the comparisons below see a
 	// wall clock that went back.
 	start := time.Now().Round(0)
@@ -418,7 +417,7 @@ func globInput(root, pattern string) SnapshotInput {
 
 // globWitnesses holds, for the life of the process, each recursive glob
 // input's digest with its witness: the directories its walk listed and the
-// files it read, by their stats (the directory rule of CLI ADR 0113 §2). An
+// files it read, by their stats (the directory rule). An
 // unchanged probe is answered from it with a stat per path instead of a walk
 // and a digest per file; a stat that differs collects the input again.
 var globWitnesses sync.Map // root NUL pattern → *globWitness
@@ -446,8 +445,7 @@ func (w *globWitness) holds() bool {
 
 // settled reports whether every recorded time lies more than the file
 // index's margin before start, the clock read before the first stat: a path
-// written within it could change again with an equal stat (ADR 0009 §2 of
-// protocols/workspace).
+// written within it could change again with an equal stat.
 func (w *globWitness) settled(start time.Time) bool {
 	limit := start.Add(-fileindex.Margin).UnixNano()
 	for _, st := range w.paths {
@@ -892,7 +890,7 @@ func RefreshSnapshot(ws *Workspace, policy SnapshotWritePolicy) (*Snapshot, erro
 
 // ForgetProcessMemos drops what this package memoizes for the life of the
 // process. A CLI process serves one run; a machine worker serves many, and
-// a run must not read what an earlier one saw (CLI ADR 0116 §8).
+// a run must not read what an earlier one saw.
 func ForgetProcessMemos() {
 	// Load keeps a workspace under the index file's identity alone, and an
 	// edit of a configuration file moves no index: a run loads the one on disk.

@@ -70,7 +70,7 @@
     {
       "id": "import-adopts-typescript-conventions",
       "text": [
-        "In import mode, a TypeScript project gets the conventions of D-066: exports {\".\": \"./src/index.ts\"} when its build moves to the Bun build, its package.json is private and names a build output, and a tsconfig.json extending the root's when it holds no tsconfig*.json;",
+        "In import mode, a TypeScript project gets Putnami's TypeScript conventions: exports {\".\": \"./src/index.ts\"} when its build moves to the Bun build, its package.json is private and names a build output, and a tsconfig.json extending the root's when it holds no tsconfig*.json;",
         "the sync lists each write and a dry sync shows its diff."
       ]
     },
@@ -112,7 +112,7 @@
       "id": "a-moved-task-does-what-its-script-did",
       "text": [
         "In import mode, a TypeScript task that moves to @putnami/typescript does what it did: a test script moves with options[\"@putnami/typescript:test\"].types false, since the task type-checked nothing.",
-        "A bun build task moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or entries D-066 rewrites; otherwise it stays on moon and the sync says why.",
+        "A bun build task moves only when Putnami's Bun build writes the entries the package.json names: none outside src/, or rewritten entries; otherwise it stays on moon and the sync says why.",
         "When a lint moves, the sync says that putnami lint --impacted lints the projects a change touches, not their dependents."
       ]
     },
@@ -144,10 +144,5 @@
         "A moon command takes the job's CPU budget as MOON_CONCURRENCY, unless the environment sets it."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/stacks/doc/adr/0008-a-delegated-stack-keeps-its-tool-cache.md",
-    "tooling/stacks/doc/adr/0017-an-import-never-changes-the-tool-that-checks-the-code.md",
-    "tooling/stacks/doc/adr/0019-a-delegated-verb-runs-as-one-tool-command.md"
   ]
 }

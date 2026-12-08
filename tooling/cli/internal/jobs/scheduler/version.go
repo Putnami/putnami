@@ -41,7 +41,7 @@ type VersionInfo struct {
 
 // CapabilityPackageStamp is the deterministic, build-time package inventory
 // consumed by capability-manifest emitters. Version is the tree's base version,
-// 0.0.0, never one Git resolved: cached tasks read the stamp (ADR 0060).
+// 0.0.0, never one Git resolved: cached tasks read the stamp.
 // EvidencePath is workspace-relative. CapabilityManifestPath is relative to the
 // workload project root so language emitters can merge a dependency's shipped
 // static manifest without embedding a machine-specific workspace path.
@@ -337,7 +337,7 @@ func readVersionStampDocument(path string) map[string]any {
 // computation without changing a cache-restored version.json merely because a
 // new invocation has a later build time. An all-hit run should retain the
 // metadata of the build that produced its cached artifacts. An executing
-// project keeps a matching stamp too (refreshVersionFile, ADR 0121).
+// project keeps a matching stamp too (refreshVersionFile).
 func preserveMatchingVersionFiles(
 	ws *workspace.Workspace,
 	planned []*ScheduledJob,
@@ -601,7 +601,7 @@ func (s *Scheduler) invalidateCapabilitySourceBindingsForProject(job *ScheduledJ
 //
 // written, when not nil, names the outputs a completed restore wrote: one
 // whose destination already held it changed no byte a binding reads, so it
-// keeps the memo (ADR 0119). A failed restore passes nil: it may have written
+// keeps the memo. A failed restore passes nil: it may have written
 // any of them.
 func (s *Scheduler) invalidateCapabilitySourceBindingsForRestore(job *ScheduledJob, entry *store.TaskEntry) {
 	s.invalidateCapabilitySourceBindingsForWritten(job, entry, nil)
@@ -696,8 +696,7 @@ func capabilityPackageStamps(
 		evidence := capabilityPackageEvidence(ws, candidate)
 		stamp := CapabilityPackageStamp{
 			Package: candidate.Name,
-			// Cached tasks read this stamp, so it names the tree's version
-			// (ADR 0060). It equals the version the same tasks read in their
+			// Cached tasks read this stamp, so it names the tree's version. It equals the version the same tasks read in their
 			// context's project references, which evidence matching needs.
 			Version:      treeBaseVersion,
 			EvidencePath: filepath.ToSlash(evidence),

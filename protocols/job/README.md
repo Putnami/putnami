@@ -59,7 +59,7 @@ documents recorded by earlier builds and for non-Putnami producers.
 The compatibility rules — optional within v2, forbidden at v1, lenient
 consumers and strict producers, frozen v1 corpus — are recorded with their
 rejected alternatives in
-[`doc/adr/0001-v2-optional-members.md`](doc/adr/0001-v2-optional-members.md).
+[`doc/adr/v2-optional-members.md`](doc/adr/v2-optional-members.md).
 
 - **`identity`** (required at v2) is the typed task identity, reused
   **as the same type** from `protocols/cli` (`TaskIdentity`): the value a
@@ -296,7 +296,7 @@ defaults are) is the language extension's, the graph is core's.
   `code` and `message` (`job.missing_field`).
 
 - **`supervisor`** (v2 only) — what the launch of a verb's supervisor
-  supervises ([extension protocol ADR 0023](../extension/doc/adr/0023-a-verb-may-name-its-supervisor.md)):
+  supervises:
   `verb`, the verb whose invocation the supervisor runs, and three sets of
   project ids. `serveable` holds the projects for which the orchestrator plans
   a step of the verb when the project is named directly, whatever the
@@ -314,8 +314,7 @@ defaults are) is the language extension's, the graph is core's.
   and a v1 document carrying it is rejected (`job.unexpected_field`).
 
 - **`tree`** (v2 only) — the tree facts the task declares as runtime inputs,
-  each the value its cache key holds
-  ([ADR 0002](doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md)):
+  each the value its cache key holds:
   `directory`, the workspace-relative directory the listings cover;
   `repository.state` (`unmanaged`, `no-commit`, `shallow`, `complete`);
   `trackedFiles` and `ignoredDirectories`, sorted workspace-relative paths at
@@ -325,8 +324,7 @@ defaults are) is the language extension's, the graph is core's.
   `releaseBaselineFiles`. Absent for a task that declares no fact. A tree
   with no fact, a null listing, an unknown state, and a baseline member its
   state does not allow are refused (`job.invalid_value`, `job.missing_field`).
-  [ADR 0003](doc/adr/0003-a-job-reads-the-candidate-cut-and-the-change-history-from-its-context.md)
-  adds three facts: `candidateDirectories` and `candidateFiles`, the
+  The tree also carries three facts: `candidateDirectories` and `candidateFiles`, the
   candidate cut of a `git:` input at or below those directories, each entry a
   `{path, mode}` whose mode is the index mode (`100644`, `100755`, `120000`,
   `160000`), `untracked` or `unmerged`; `workspaceCandidates`, the absolute
@@ -458,7 +456,7 @@ them:
   whose provider attributed the edge to `module-graph`: a module graph needs
   them, such as a Go `// indirect` require or a replace alone, and no source
   of the project imports them, nor does a `putnami.json` entry, a contract or
-  a declared file input state them (workspace protocol ADR 0010). Sorted, free
+  a declared file input state them. Sorted, free
   of duplicates, and a subset of `dependencies`. The edge stays in
   `dependencies`; a rule about what the project's code depends on, such as
   the architecture contract's project dependencies, leaves these out. It is
@@ -569,7 +567,7 @@ own features.
 
 Durable decisions recorded here:
 
-- [`doc/adr/0001-v2-optional-members.md`](doc/adr/0001-v2-optional-members.md)
+- [`doc/adr/v2-optional-members.md`](doc/adr/v2-optional-members.md)
   — v2 members may be optional but never unconstrained; a v1 document may not
   carry one; consumers parse leniently while producers and conformance parse
   strictly; the v1 corpus is frozen.

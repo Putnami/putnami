@@ -1,6 +1,5 @@
 // Input-resolve transport: how the core ASKS an extension to expand its input
-// selectors and how the extension ANSWERS. The reasoning is recorded in
-// doc/adr/0004-extensions-expand-their-input-selectors.md.
+// selectors and how the extension ANSWERS.
 //
 // input_resolve.go fixes the shapes; this file fixes the exchange. It is the
 // probe's exchange (probe_transport.go) under another control command:

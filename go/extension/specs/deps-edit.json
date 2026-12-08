@@ -72,8 +72,5 @@
         "Apply within the existing rollback transaction."
       ]
     }
-  ],
-  "decisions": [
-    "go/extension/doc/adr/0012-the-extension-owns-the-go-steps-of-create-and-deps.md"
   ]
 }

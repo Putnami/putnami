@@ -178,8 +178,7 @@ func rushBuilds(t *testing.T, root, base, log string) ([]string, string) {
 			t.Errorf("rush build ran in %s, want the workspace root", dir)
 		}
 		// A project that runs alone takes --to <project>; the projects of
-		// one verb run as one command, each with --to=<project> (stacks ADR
-		// 0019).
+		// one verb run as one command, each with --to=<project>.
 		if pkg, ok := strings.CutPrefix(args, "--to "); ok {
 			built = append(built, pkg)
 			continue

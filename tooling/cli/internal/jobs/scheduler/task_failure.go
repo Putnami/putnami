@@ -59,8 +59,7 @@ import (
 // explicit escapes — --retry-failed, and a later SUCCESS at the same key, which
 // DELETES the record however the run was configured, including under a cache
 // bypass. There is no TTL and no clock: a failure the inputs cannot explain is
-// a determinism bug, and smoothing it over with an expiry would hide it. See
-// tooling/cli/doc/adr/0030.
+// a determinism bug, and smoothing it over with an expiry would hide it.
 //
 // --no-cache and --no-cache-projects only suppress the READ. They are not
 // invalidation on their own: a bypassed run that fails again leaves the

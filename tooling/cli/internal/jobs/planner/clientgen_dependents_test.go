@@ -19,7 +19,7 @@ import (
 // it, so none of its jobs runs while the client's generator rewrites it. The
 // client lies in its own project, and a resource conflicts only within one
 // project, so only the readByDependents output the generators declare orders
-// the two (protocols/extension ADR 0014).
+// the two.
 
 const (
 	dependentsClient    = "/clients/auth"

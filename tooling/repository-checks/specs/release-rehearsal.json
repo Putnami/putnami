@@ -84,8 +84,7 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0009-release-rehearsal-recorded-verdict.md",
-    "tooling/cli/doc/adr/0010-compatibility-budget.md",
-    "tooling/cli/doc/adr/0012-install-trust-and-release-smoke.md"
+    "tooling/cli/doc/adr/compatibility-budget.md",
+    "tooling/cli/doc/adr/install-trust-and-release-smoke.md"
   ]
 }

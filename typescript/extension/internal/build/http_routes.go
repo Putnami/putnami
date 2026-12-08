@@ -83,8 +83,7 @@ func AggregateHTTPRoutes(projectPath string) (string, error) {
 }
 
 // CommittedHTTPRoutes returns the committed form of an inventory: its
-// canonical bytes without the digest, which a reader derives from the routes
-// (protocols/http-routes ADR 0003).
+// canonical bytes without the digest, which a reader derives from the routes.
 func CommittedHTTPRoutes(artifact []byte) ([]byte, error) {
 	body, diags := httproutes.CommittedForm(artifact)
 	if diag.HasErrors(diags) {

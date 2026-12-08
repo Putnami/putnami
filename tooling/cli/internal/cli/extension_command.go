@@ -314,8 +314,7 @@ func (a *App) runExtensionStructuredCommand(
 			return ExitUsage
 		}
 		// The Git reads of the versions are answered from the workspace's
-		// input record while what they read keeps its stats, and kept there
-		// (tooling/cli ADR 0136), as a run's are.
+		// input record while what they read keeps its stats, and kept there, as a run's are.
 		versions, tree, err := interactiveCommandVersions(ws, group, sub, func(ws *workspace.Workspace) (cachekey.RunVersions, *git.VersionInfo, error) {
 			record := fileindex.OpenRecord(fileindex.RecordPath(wsRoot), fileindex.RecordIdentity())
 			restoreRecord, restoreReads := fileindex.UseRecord(record), git.UseHeldReads(record)
@@ -588,7 +587,7 @@ func interactiveExitCode(result *scheduler.JobResult, commandPath string, deadli
 //
 // Two seams are deliberately NOT the terminal path's:
 //
-//   - Observer stays nil (ADR 0001 §4). The alias dispatches from App.Run before
+//   - Observer stays nil. The alias dispatches from App.Run before
 //     runTerminalSession, so no telemetry client and no consent notice exist at
 //     this point; supplying an observer here would report a session the user was
 //     never told about. Only the terminal

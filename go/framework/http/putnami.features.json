@@ -333,6 +333,30 @@
               "a-large-body-is-gzipped-only-for-a-request-that-accepts-gzip"
             ]
           }
+        },
+        {
+          "id": "typed-injected-handlers",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-typed-handler-resolves-as-inject-does",
+              "a-typed-call-allocates-nothing"
+            ]
+          }
+        },
+        {
+          "id": "describe-builds-no-injected-dependency",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "describe-builds-no-injected-dependency",
+              "start-up-fails-fast-on-a-dependency-it-cannot-build"
+            ]
+          }
         }
       ]
     }

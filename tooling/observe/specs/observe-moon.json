@@ -54,8 +54,5 @@
       "id": "moon-change-analysis",
       "text": "On a moon workspace with apps/api, whose moon.yml depends on pricing, packages/pricing without a package.json, and apps/web, the summary lists the three projects of ecosystem moon, of source orchestrator with the export and workspace without it, with the edge from api to pricing, and a change to pricing marks api dependent and web unaffected."
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md"
   ]
 }

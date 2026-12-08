@@ -47,7 +47,7 @@ type DeclaredExtension struct {
 // manifest resolves to, exactly as discovery names it.
 //
 // A dependency of the workspace's graph answers to its name next: the
-// workspace chose it through the extension that requires it (ADR 0066).
+// workspace chose it through the extension that requires it.
 //
 // An extension the workspace does not declare, or declares twice, is an error:
 // agent content is only ever taken from an extension the workspace chose, and

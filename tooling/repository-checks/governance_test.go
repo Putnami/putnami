@@ -46,9 +46,9 @@ func TestGovernanceRecordAnswersItsQuestions(t *testing.T) {
 	}
 }
 
-// TestGovernanceCompletenessScannerFailsOnAnEmptyRecord is the non-vacuity pair
-// required by ADR 0002 §5 of the CLI (tooling/cli/doc/adr/0002-cli-vnext-contracts.md): a scan that matches nothing would pass forever and
-// report a guarded invariant that nothing guards.
+// TestGovernanceCompletenessScannerFailsOnAnEmptyRecord is the non-vacuity
+// pair: a scan that matches nothing would pass forever and report a guarded
+// invariant that nothing guards.
 func TestGovernanceCompletenessScannerFailsOnAnEmptyRecord(t *testing.T) {
 	t.Parallel()
 	empty := make(map[string]string)

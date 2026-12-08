@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// These tests pin ADR 0008: coverage-scope decides whose tests count toward a
+// These tests pin coverage-scope: it decides whose tests count toward a
 // batched project's coverage, and project scope makes a member's profile and
 // its `go test` arguments a function of the member alone.
 
@@ -138,7 +138,7 @@ func TestRunBatchProjectScopeArgumentsIgnoreBatchMates(t *testing.T) {
 }
 
 // TestRunBatchProjectScopeProfileIsIdenticalAloneAndInABatch is the acceptance
-// test of ADR 0008 against the real toolchain. Project b's tests call a
+// test of project scope against the real toolchain. Project b's tests call a
 // function of project a that a's own tests never reach. Under project scope
 // a's coverage.out holds the same bytes when a runs in a batch with b as when a
 // runs alone through the solo path. That byte equality, not equal `go test`

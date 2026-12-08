@@ -13,8 +13,7 @@ edit reaches the open page without a reload:
 | A client module that does not build | Bun's overlay shows the file and line, alone; the next good edit clears it. A page opened meanwhile shows Bun's build error page, which reloads once fixed. |
 | A server module that does not parse, a failed generate step, a server that fails to start | The page shows the error with its file and line, and the fix and documentation page a framework mistake names, until it is fixed. |
 
-The client is served by Bun's own dev server, not by the production bundle
-(see [ADR 0003](adr/0003-the-dev-client-is-served-by-bun-dev-server.md)). The
+The client is served by Bun's own dev server, not by the production bundle. The
 production build, and every production request, carry none of it.
 
 ## Keeping a page's state

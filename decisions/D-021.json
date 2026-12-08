@@ -5,6 +5,5 @@
   "statement": "an extension manifest declares the kind and traits of each command it adds; the core decides no behaviour from a verb name",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
-  "adr": "tooling/cli/doc/adr/0074-deployment-follows-the-declared-release-set-trait.md",
   "reviewOnly": true
 }

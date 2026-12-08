@@ -347,12 +347,8 @@ This package is `stable` in the workspace
 behavior stated in the
 [application-lifecycle specification](specs/application-lifecycle.json), the
 [server-streams specification](specs/server-streams.json), the
-[api-contracts specification](specs/api-contracts.json), the
-[build/runtime phase ADR](doc/adr/0001-build-and-runtime-are-disjoint-phases.md),
-the
-[server-stream admission ADR](doc/adr/0002-server-stream-admission-is-the-response-head.md)
-and the
-[WebSocket admission ADR](doc/adr/0003-websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md):
+[api-contracts specification](specs/api-contracts.json) and the
+[WebSocket admission ADR](doc/adr/websocket-admission-runs-the-security-chain-on-the-rebuilt-request.md):
 build generation and the runtime lifecycle are disjoint, a failed startup
 releases exactly what it acquired and is re-thrown to its caller, and shutdown
 drains on the framework's own deadline.

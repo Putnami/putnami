@@ -5,6 +5,7 @@
     "putnami-dev/cookieless-audience-measurement#what-the-site-records-is-what-the-notice-says",
     "putnami-dev/localized-pages#the-docs-stay-english",
     "putnami-dev/public-documentation#agent-surfaces-track-the-docs-tree",
+    "putnami-dev/public-documentation#an-overlay-version-is-keyed-by-its-sources",
     "putnami-dev/public-documentation#docs-enumeration-is-build-order-independent",
     "putnami-dev/public-documentation#documentation-sources-are-version-addressed-snapshots",
     "putnami-dev/public-documentation#door-pages-lead-to-their-docs",

@@ -5,8 +5,7 @@
 It is a **stable** public package owned by the Go SDD surface. Transaction
 atomicity is pool-scoped: a unit of work can coordinate several datasource
 transactions, but does not claim distributed all-or-nothing commit. See the
-persistence and transaction specification and accepted pool-scoped atomicity
-decision record next to the package source.
+persistence and transaction specification next to the package source.
 
 ## Connection pool
 

@@ -15,8 +15,7 @@ import (
 // GlobWitnessFilename is the file, under a workspace's `.putnami/`, that keeps
 // the probe's recursive glob inputs with their witnesses between runs: a run
 // whose witnesses hold validates those inputs with a stat per path instead of
-// a walk and a digest per match (the directory rule of CLI ADR 0113 §2, under
-// ADR 0009 §2 and §3 of protocols/workspace).
+// a walk and a digest per match.
 const GlobWitnessFilename = "probe-witness.json"
 
 // globWitnessVersion is the file's format.
@@ -32,7 +31,7 @@ type persistedWitnesses struct {
 	Program string `json:"program"`
 	// Stamp is the clock, in Unix nanoseconds, when the file was written: a
 	// file whose stamp lies ahead of the clock is not read, since the clock
-	// went back and a stat may repeat (ADR 0009 §4 of protocols/workspace).
+	// went back and a stat may repeat.
 	Stamp int64 `json:"stamp"`
 	// Ignored is the git-ignored set the inputs' walks skipped.
 	Ignored string             `json:"ignored"`

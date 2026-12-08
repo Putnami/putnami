@@ -12,7 +12,7 @@ import (
 // The schema artifact the test steps fold leaves the emitted feature evidence
 // out of its digest: the evidence names the project's source binding, which
 // every file of the project moves, a README included, and no test reads it.
-// The rest of the converged tree stays in the digest (ADR 0017).
+// The rest of the converged tree stays in the digest.
 func TestTheSchemaArtifactLeavesTheFeatureEvidenceOut(t *testing.T) {
 	m := loadExtensionManifest(t)
 	describe := m.Tasks["build-describe"]
@@ -46,7 +46,7 @@ func relativeTo(parent, child string) (string, bool) {
 
 // An unresolved identity is reported as a skip, which the engine stores only
 // for a deterministic task: test-identity-exec caches its listings, and is not
-// deterministic, so no unresolved manifest is ever replayed (ADR 0017).
+// deterministic, so no unresolved manifest is ever replayed.
 func TestAnUnresolvedIdentityIsNeverStored(t *testing.T) {
 	policy := loadExtensionManifest(t).Tasks["test-identity-exec"].Cache
 	if policy == nil || (policy.Enabled != nil && !*policy.Enabled) {

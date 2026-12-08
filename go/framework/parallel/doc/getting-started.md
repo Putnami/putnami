@@ -147,8 +147,8 @@ The Putnami framework avoids external dependencies in its core helpers. The boun
 
 ## Contract and compatibility
 
-See the [bounded parallel work specification](../specs/bounded-parallel-work.json),
-[ordered fan-out ADR](adr/0001-ordered-all-or-nothing-fanout.md), and [support
+See the [bounded parallel work specification](../specs/bounded-parallel-work.json)
+and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

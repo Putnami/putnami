@@ -14,7 +14,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/git"
 )
 
-// Workstation prerequisites (decisions D-W4 and D-W8). Unlike the
+// Workstation prerequisites. Unlike the
 // committed-artifact checks, these read the checkout and the host: the line
 // endings Git wrote, and on Windows the long-path settings and the Visual C++
 // runtime Biome needs. They run only in
@@ -53,7 +53,7 @@ type workstationProbe struct {
 	// Windows system directory.
 	vcRuntimeInstalled func() (bool, error)
 	// agentHookGaps reports where an agent host would run none of the hooks
-	// the workspace's install writes (CLI ADR 0098).
+	// the workspace's install writes.
 	agentHookGaps func() []shared.HostHookGap
 	// lastHookFailure answers the last agent session hook failure of the
 	// workspace less than a day old, and whether there is one.

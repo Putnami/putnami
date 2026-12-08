@@ -43,7 +43,7 @@ type EmptiedOutputDeclaration struct {
 // that the scheduler empties before the job executes: every durable directory
 // output whose path the declaration states, when it is required, lives under
 // the command-output root, or declares emptied, and every durable file output
-// whose path the declaration states and that declares emptied (ADR 0107).
+// whose path the declaration states and that declares emptied.
 //
 // A required output is recorded present in every entry, so a restore prunes
 // exactly what the emptying removes. An optionalEmpty output under the
@@ -54,7 +54,7 @@ type EmptiedOutputDeclaration struct {
 // record empties it the same way (materializeDeclaredOutputs).
 //
 // An optionalEmpty output under the project or the workspace root is emptied
-// when it declares emptied (ADR 0068): its task states that only it writes the
+// when it declares emptied: its task states that only it writes the
 // path, so the output holds what the task wrote and the subpaths it cedes or
 // preserves. Without the flag it is left out. It can hold a file no task
 // writes, such as a committed configuration the task reads when it writes
@@ -64,7 +64,7 @@ type EmptiedOutputDeclaration struct {
 // A file is removed instead of emptied, and only when it declares emptied:
 // the protocol admits the flag on an optionalEmpty file under the project or
 // workspace root, so a run that writes no file is cached as its absence, and
-// a restore of that record removes a file an earlier run left (ADR 0107). A
+// a restore of that record removes a file an earlier run left. A
 // required file is replaced whole by every execution and restore, and is
 // left out, as is a file without the flag.
 //
@@ -241,10 +241,10 @@ func declaredExcludesOf(output extension.DeclaredOutput) []string {
 
 // OutputSkippedSubpaths returns every output-relative subpath the engine
 // leaves alone for one declared output at rel: the subpaths it CEDES to another
-// task (protocol ADR 0003) and the ones it PRESERVES for the workspace (protocol
-// ADR 0005). Capture skips them, a restore keeps whatever the destination
-// holds at them, and a drift comparison judges neither side of them. Every one
-// of those three paths resolves the set here, so they cannot disagree.
+// task and the ones it PRESERVES for the workspace. Capture skips them, a
+// restore keeps whatever the destination holds at them, and a drift
+// comparison judges neither side of them. Every one of those three paths
+// resolves the set here, so they cannot disagree.
 func OutputSkippedSubpaths(rel string, output extension.DeclaredOutput) []string {
 	skipped := outputRelativeExcludes(rel, declaredExcludesOf(output))
 	preserved := extension.DecidablePreserves(output)

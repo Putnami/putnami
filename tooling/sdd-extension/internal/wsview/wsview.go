@@ -107,13 +107,13 @@ type Workspace struct {
 	// dependency rules over a graph it knows is partial.
 	Warnings     []string
 	WarningCodes []WarningCode
-	// Tree is the tree facts the job context carries (go.putnami.dev/protocol/job,
-	// doc/adr/0003): the candidate cut and the change history the task
-	// declared. Nil outside a job, and for a task that declares none.
+	// Tree is the tree facts the job context carries (go.putnami.dev/protocol/job):
+	// the candidate cut and the change history the task declared. Nil outside a
+	// job, and for a task that declares none.
 	Tree *job.Tree
 	// NamesNoCommit marks the view of a cached task: its report names the
-	// worktree and no commit, since its key reads no commit (ADR 0059 of the
-	// CLI) and a replayed entry would report the commit of another run.
+	// worktree and no commit, since its key reads no commit and a replayed
+	// entry would report the commit of another run.
 	NamesNoCommit bool
 
 	projectByID   map[string]*Project
@@ -153,7 +153,7 @@ type Project struct {
 	Extensions   []string
 	RunsWith     []string
 	// ModuleGraphDependencies are the ids among the resolved dependencies that
-	// only the project's module graph needs (protocols/workspace ADR 0010), as
+	// only the project's module graph needs, as
 	// the job context's workspaceProjects names them. Their edges stay in the
 	// graph; the architecture detector leaves them out of the project
 	// dependencies it observes, since no source of the project reads them.

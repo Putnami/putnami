@@ -3,7 +3,7 @@ import type { OpenApiSchema } from './openapi';
 
 /**
  * The JSON Schema of a Standard Schema validator, in the closed subset an
- * OpenAPI 3.0 document and the first-party client contract carry (ADR 0010).
+ * OpenAPI 3.0 document and the first-party client contract carry.
  *
  * The validator converts itself through the Standard JSON Schema interface:
  * `input` for a request slot, `output` for a response, with the `openapi-3.0`
@@ -14,8 +14,8 @@ import type { OpenApiSchema } from './openapi';
  * `oneOf`, a draft-07 numeric
  * `exclusiveMinimum` becomes a bound and a flag, a local `$ref` is inlined,
  * an empty schema becomes the opaque JSON value (`x-putnami-json`), and an
- * integer carries its declared width as the native `Int` does (ADR 0004 of
- * the client contract). Annotations a client does not read are dropped.
+ * integer carries its declared width as the native `Int` does. Annotations a
+ * client does not read are dropped.
  *
  * In a first-party document (`strict`), a keyword the contract cannot carry,
  * or a union whose branches may overlap, fails with the keyword named.
@@ -55,7 +55,7 @@ function convert(validator: StandardJSONSchemaV1, io: 'input' | 'output', where:
 
 type JsonObject = Record<string, unknown>;
 
-/** Integer widths a contract declares (client contract ADR 0004). */
+/** Integer widths a contract declares. */
 const INTEGER_WIDTHS = new Set(['int32', 'int64', 'uint32', 'uint64']);
 /** String and number formats the client contract reads; another format is a hint the contract drops. */
 const FORMATS = new Set(['float', 'double', 'byte', 'date', 'date-time', 'uuid', 'email', 'uri']);

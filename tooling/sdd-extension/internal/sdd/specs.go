@@ -23,8 +23,7 @@ import (
 // answer questions that need the filesystem and the workspace model:
 // which authored feature has no document, which publishable project has no
 // reviewed support status or no owning feature, and which linked decision
-// record is not actually on disk. ADR 0001 of protocols/features assigns that
-// last one to the CLI explicitly.
+// record is not actually on disk.
 const (
 	// SpecCodeMissingSpec reports an authored feature with no durable spec.
 	SpecCodeMissingSpec = "specs.missing_spec"
@@ -524,7 +523,7 @@ type SpecInitOptions struct {
 // authored outcome, an empty requirement list, and no decisions, because
 // inventing a requirement sentence or an ADR link would put words the team
 // never agreed to into a durable artifact. With --from it copies the text of
-// the external spec the feature's manifest entry names (D-046).
+// the external spec the feature's manifest entry names.
 func BuildSpecInitResult(ws *workspace.Workspace, selector string, options SpecInitOptions) (SpecInitReport, error) {
 	if !validSpecSelector(selector) {
 		return SpecInitReport{}, protocolcli.Usagef("specs init requires a valid <feature-id>")

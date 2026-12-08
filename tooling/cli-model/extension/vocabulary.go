@@ -110,7 +110,7 @@ func (v Vocabulary) Verb(name string) (VerbDefinition, bool) {
 
 // Supervisor returns the supervisor of the merged verb named name: the
 // extension that declares the verb and the command of that extension the verb
-// names to run its invocation (extension protocol ADR 0023). ok is false when
+// names to run its invocation. ok is false when
 // no vocabulary declares the verb or its declaration names no supervisor: a
 // later vocabulary's supervisor for the same verb never applies.
 func (v Vocabulary) Supervisor(name string) (extension, command string, ok bool) {

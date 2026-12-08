@@ -65,5 +65,4 @@ See `doc/getting-started.md` and `README.md` for the full reference.
   never alias caller-owned storage.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
-contract is `specs/cache-lifecycle.json`, with the decision in
-`doc/adr/0001-expiration-and-capacity-eviction.md`.
+contract is `specs/cache-lifecycle.json`.

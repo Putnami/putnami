@@ -16,7 +16,7 @@ import (
 
 // pinsDirName is the store directory that holds one pin per recorded session
 // whose event stream references task-owned entries of the store, and the
-// results those pins keep (CLI ADR 0137).
+// results those pins keep.
 const pinsDirName = "pins"
 
 // pinObjectsDirName, under pinsDirName, holds each pinned result.json once,

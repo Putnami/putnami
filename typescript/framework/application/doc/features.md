@@ -94,8 +94,7 @@ the manifest nor the evidence. `proves` is inert: it is read only during
 describe and never reaches composition or lifecycle.
 
 A contribution nobody proves stays `unclassified` in `putnami features validate`,
-which is the intended visible state — see
-[ADR 0003](../../../../protocols/features/doc/adr/0003-generated-feature-evidence.md).
+which is the intended visible state.
 Never hand-write an evidence fragment to clear one.
 
 A plugin that composes another plugin privately, instead of mounting it on the

@@ -33,4 +33,4 @@ failure. Its reader owns resource cleanup; consumers must drain or cancel it.
 Operation response caches are refused, and generated clients never replay a
 streamed upload after a retryable error or credential refresh.
 
-See [ADR 0011](../../../../go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md).
+See [ADR streamed-octets-carry-their-own-media-type](../../../../go/framework/api/doc/adr/streamed-octets-carry-their-own-media-type.md).

@@ -44,7 +44,7 @@ var dartArchiveURL = "https://storage.googleapis.com/dart-archive/channels/stabl
 
 // sdkReleasesJSON is the table of SDK releases the extension installs, which
 // scripts/sdk-releases.sh writes: a pin moves only when a release of the
-// extension ships a regenerated table (ADR 0003).
+// extension ships a regenerated table.
 //
 //go:embed sdkreleases.json
 var sdkReleasesJSON []byte
@@ -90,8 +90,7 @@ var stableVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 // Provide installs the SDK the toolchain of a package checks: the Dart SDK
 // for a dart command, the Flutter SDK for a flutter one. It picks the newest
 // release the extension pins that every check admits, an install of an
-// earlier task first, and checks the archive against the SHA-256 it pins
-// (ADR 0001, ADR 0003).
+// earlier task first, and checks the archive against the SHA-256 it pins.
 func Provide(ctx context.Context, toolchain stacks.Toolchain, expected []stacks.Expected, info func(string)) (stacks.Provided, error) {
 	checks := toolchain.Checks()
 	if len(expected) != len(checks) {

@@ -53,7 +53,7 @@ A response, stream message or declared error `details` carrying a property the
 schema does not declare is accepted and the property is dropped from the typed
 value; declared properties are fully validated. Adding an optional response
 property is therefore safe for deployed clients. Request bodies and client
-messages stay strict (protocols/clientcontract ADR 0014).
+messages stay strict (protocols/clientcontract ADR a-client-drops-a-response-property-it-does-not-declare).
 
 ## Registry lifetime
 
@@ -105,8 +105,8 @@ bindings.InvalidateResponses("identity", "effectiveAccess?")           // one op
 bindings.InvalidateResponses("identity", `effectiveAccess?body.principal=%22p1%22`)
 ```
 
-The key is `<operationId>?<field>=<value>&…` (ADR 0007 of the client contract),
-the same bytes the TypeScript runtime renders.
+The key is `<operationId>?<field>=<value>&…`, the same bytes the TypeScript
+runtime renders.
 
 A revocation often names a value the request never carried: an access answer
 names its `principalId` while the request named an issuer and a subject. When
@@ -133,8 +133,7 @@ access, err := identity.EffectiveAccess(client.WithoutResponseCache(ctx), input)
 ```
 
 A bypassed call neither reads nor stores an entry and never waits on a shared
-call in flight. No stored answer masks its failure. See ADR 0007 of the client
-contract.
+call in flight. No stored answer masks its failure.
 
 ## Typed remote errors
 
@@ -161,7 +160,7 @@ a CLI, for one — and that consumer then owns what it logs. The carried text is
 redacted of this call's own credential material, on a declared and an undeclared
 code alike, and on an HTTP answer and a WebSocket error frame alike. The
 envelope's `error` member is never carried: it is always the status text. See
-ADR 0006 of the client contract.
+ADR a-declared-error-schema-describes-details of the client contract.
 
 ## Retries and Retry-After
 
@@ -255,8 +254,6 @@ and a Connect transport, whose response carries one status.
   generation — a nullable member over `connect+proto`, because proto3 has one
   absence and a caller reading `Optional.IsNull()` can tell null from absent.
 
-See [ADR 0004](doc/adr/0004-the-connect-transport-is-a-projection-of-one-declaration.md).
-
 ### Declared preference and fallback
 
 The provider declares the order (`api.ClientOperationOptions.Transports`), and
@@ -299,7 +296,7 @@ not a grant, and is redeemed on any instance.
 
 ### Declared SSE continuation
 
-An SSE transport that declares `sse.continuation` (clientcontract ADR 0013)
+An SSE transport that declares `sse.continuation` (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly)
 speaks the negotiated wire on every connection: the request carries
 `X-Putnami-Stream-Wire: putnami.sse.v1`, and a response without that
 acknowledgment is a contract error before any message, with no fallback. The
@@ -348,7 +345,7 @@ blob, err := c.GetBlob(ctx, GetBlobInput{Path: GetBlobPath{Id: "1"}})
 - **Only `rest-json` carries octets.** A contract that dispatches them on
   Connect is refused, at generation and at dispatch.
 
-See [ADR 0005](../api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
+See [api ADR a-raw-octet-payload-is-declared-and-bounded](../api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md).
 
 For an explicitly streamed binary declaration, the generated upload accepts an
 `io.Reader` and caller-supplied concrete Content-Type without reading it first.
@@ -359,7 +356,7 @@ Unary deadlines continue through consumption; EOF, cancellation, Close and
 application stop release the body. Uploads are never replayed, including on a
 credential rejection, and streamed operations cannot use the response cache.
 These are raw HTTP bodies, without stream framing. Bounded `api.Binary` methods
-keep their existing behavior. See [ADR 0010](doc/adr/0010-unframed-binary-bodies-transfer-ownership.md).
+keep their existing behavior.
 
 ## Verbatim success bodies
 
@@ -397,8 +394,6 @@ if err != nil {
   `CallOperationBinary`.
 - **One sink, one call at a time**, and a callback's nested generated call
   neither fills the outer sink nor is refused because of it.
-
-See [ADR 0008](doc/adr/0008-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
 
 ## WebSocket streams
 
@@ -487,11 +482,7 @@ See `doc/getting-started.md` for full reference.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [typed
-service clients specification](specs/typed-service-clients.json), the
-[resilience-chain ADR](doc/adr/0001-resilience-is-an-ordered-chain.md), the
-[stream-lifecycle ADR](doc/adr/0002-stream-sessions-have-five-phases-and-four-budgets.md),
-and the
-[producer-lineage ADR](../api/doc/adr/0002-generated-clients-carry-producer-lineage.md).
+service clients specification](specs/typed-service-clients.json).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

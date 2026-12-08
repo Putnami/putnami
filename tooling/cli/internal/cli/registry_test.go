@@ -122,7 +122,7 @@ func TestRegisterCommandRejectsDuplicate(t *testing.T) {
 // diverge — a handler registered under a name the catalog never declares would
 // be a command with no help, no completion, no declared workspace requirement
 // and no structured-output capability, i.e. a second hand-maintained vocabulary
-// growing back one registerCommand call at a time (ADR 0001 §1).
+// growing back one registerCommand call at a time.
 //
 // TestCatalog_CoversCommandRegistry asserts the other direction (every catalog
 // structured root has a handler); together they are what replaced A0's deleted

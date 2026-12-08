@@ -19,11 +19,11 @@ import (
 
 // The input record is the machine-local record of values a run computed
 // from the work tree, each kept with its witness: the stats of the paths the
-// computation read (tooling/cli ADR 0113). The next run answers a value from
+// computation read. The next run answers a value from
 // the record when every part of its witness holds, and computes it otherwise.
 //
-// The record follows the rule of the file index (internal/fileindex,
-// protocols/workspace ADR 0009) and shares its envelope:
+// The record follows the rule of the file index (internal/fileindex) and
+// shares its envelope:
 //
 //   - A part is recorded only when both of its times are older than the
 //     filesystem clock the record read when it opened by more than
@@ -444,8 +444,8 @@ const recordMaxRecheckedValue = 1 << 16
 
 // PutRechecked records value in table at k with no part: a value whose
 // witness is not a set of stats but a digest the caller names in witness and
-// keys k by, such as the commits a release baseline names (tooling/cli ADR
-// 0113 §4). recheck takes that witness again: Save calls it once per witness
+// keys k by, such as the commits a release baseline names. recheck takes
+// that witness again: Save calls it once per witness
 // before it writes, and writes no value whose witness it does not hold, so a
 // value computed while its witness moved is not kept. A value over 64 KiB is
 // not recorded.

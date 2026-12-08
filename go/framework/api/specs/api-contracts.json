@@ -160,24 +160,11 @@
     }
   ],
   "decisions": [
-    "go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md",
-    "go/framework/api/doc/adr/0001-one-declaration-many-consumers.md",
-    "go/framework/openapi/doc/adr/0001-publish-the-final-route-set.md",
-    "go/framework/proto/doc/adr/0001-contract-artifacts-are-build-outputs.md",
-    "go/framework/api/doc/adr/0004-a-negotiated-websocket-admits-in-band-before-the-security-chain.md",
-    "go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md",
-    "go/framework/api/doc/adr/0003-the-generated-go-symbol-is-idiomatic-the-operation-id-is-the-identity.md",
-    "go/framework/api/doc/adr/0005-a-generated-stream-method-states-its-shape-not-its-transport.md",
-    "go/framework/api/doc/adr/0006-an-operation-declares-how-it-travels-and-whether-it-can-be-continued.md",
-    "go/framework/proto/doc/adr/0002-a-descriptor-states-the-wire-shape-the-schema-states.md",
-    "protocols/clientcontract/doc/adr/0007-a-response-cache-is-declared-per-operation.md",
-    "go/framework/api/doc/adr/0008-an-operation-with-several-success-statuses-returns-the-status.md",
-    "protocols/clientcontract/doc/adr/0008-opaque-json-is-a-declaration.md",
-    "go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md",
-    "protocols/clientcontract/doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md",
-    "go/framework/api/doc/adr/0010-a-provider-owned-wire-admits-on-the-upgrade.md",
-    "protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md",
-    "go/framework/api/doc/adr/0012-a-generated-go-client-can-bind-before-di.md",
-    "protocols/clientcontract/doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
+    "go/framework/api/doc/adr/streamed-octets-carry-their-own-media-type.md",
+    "go/framework/api/doc/adr/one-declaration-many-consumers.md",
+    "go/framework/api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md",
+    "go/framework/proto/doc/adr/a-descriptor-states-the-wire-shape-the-schema-states.md",
+    "go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md",
+    "protocols/clientcontract/doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md"
   ]
 }

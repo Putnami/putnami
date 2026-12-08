@@ -70,8 +70,7 @@ first channel the plan advances, or — when that channel is still empty and the
 publication named one — the head of `Plan.BaselineChannel`, a channel the plan
 READS and never releases. `Plan.BaselineChannelName()` reports which of the two
 it was. The baseline channel's head rides in `Heads` beside the advanced ones,
-because the publication resolved all of them in one exchange
-(`protocols/distribution` ADR 0006).
+because the publication resolved all of them in one exchange.
 
 `Plan.InheritChannel` names a channel the plan READS, never releases, and
 inherits from whatever its first channel holds: the publication is stacked on
@@ -90,7 +89,7 @@ unselected, so no package or publish step runs for it. It carries the reuse
 head's record of the member, rebound to `Plan.SourceRevision`, the commit the
 plan publishes, and to the run's source tree: every selected and reused member
 of such a plan records the same `SourceTree`, possibly none
-(`protocols/distribution` ADR 0007). `Plan.ReuseSourceRevision` is the commit
+(`protocols/distribution` ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint). `Plan.ReuseSourceRevision` is the commit
 whose build the reuse channel offered, the pull request's reviewed final head:
 `ValidatePlan` refuses a reused member whose record on the reuse head names
 another revision, so a record an earlier push left on that head is never
@@ -280,8 +279,7 @@ environment variable. Test for `-` (standard input) and for flags before you
 call it.
 
 `InvocationDir` does not say whether a workspace exists. `UserScope` and
-`PUTNAMI_CALLER_DIR` keep that meaning. See ADR 0075 of the CLI
-(`tooling/cli/doc/adr`).
+`PUTNAMI_CALLER_DIR` keep that meaning.
 
 ### The whole workspace membership
 

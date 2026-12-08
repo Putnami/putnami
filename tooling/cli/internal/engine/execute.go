@@ -114,7 +114,7 @@ func executionSessionRenderer(
 }
 
 // recordsReusedTasksByReference reports whether the run's session records a
-// task a task-owned entry served by reference to that entry (ADR 0137): only
+// task a task-owned entry served by reference to that entry: only
 // when every reader of the session resolves the reference in the workspace's
 // own store. Every reporter resolves it, the log reporter included. A bound
 // portable execution's sessions, nested ones included, travel to a machine
@@ -489,7 +489,7 @@ func (e *Engine) executeSession(
 		req.sessionRecorder.handler = sessionEvents
 	}
 
-	// The single execution site of the whole CLI (ADR 0001 §3): construction,
+	// The single execution site of the whole CLI: construction,
 	// remote-cache wiring and session wiring are one call, so no adapter can
 	// hold a half-configured scheduler.
 	// Framework resource/cache globals shape extension execution but not its

@@ -27,8 +27,5 @@
       "id": "ownership",
       "text": "Set and Get do not expose shared mutable byte slices between callers and cache state."
     }
-  ],
-  "decisions": [
-    "go/framework/cache/doc/adr/0001-expiration-and-capacity-eviction.md"
   ]
 }

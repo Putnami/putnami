@@ -293,7 +293,7 @@ func Model(model archproto.LocalModel) ImportOption {
 // project may depend on that producer project, and the reason is this declared
 // contract". It exists so the grant is read in a reviewed diff. No generator in
 // Putnami may call it from an observed edge: turning drift into authorization is
-// the anti-pattern ADR 0001 exists to forbid, and `architecture sync` refuses it
+// the "debt becomes permission" anti-pattern, and `architecture sync` refuses it
 // by design.
 //
 // The protocol allows a binding only on a non-planned import, so a target

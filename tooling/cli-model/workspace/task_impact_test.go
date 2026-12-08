@@ -142,9 +142,9 @@ func taskImpactIndex() fakeTaskIndex {
 }
 
 // A file no task declares as an input selects nothing at all — not its own
-// project, and therefore not its dependents. This is the whole point of ADR
-// 0044: before it, a README selected its project and every project that
-// imports it.
+// project, and therefore not its dependents. This is the whole point of
+// task-level selection: before it, a README selected its project and every
+// project that imports it.
 func TestTraceChangeImpact_AFileNoTaskReadsSelectsNothing(t *testing.T) {
 	spectest.Proves(t, "cli/workspace-model", "change-impact", "a-change-selects-only-the-tasks-that-read-it")
 	r := TraceChangeImpact(taskImpactWorkspace(), []string{"libs/http/README.md"},

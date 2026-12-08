@@ -178,7 +178,7 @@ starts no nested CLI. The provider resolves, opens and releases over its own
 session, each publication job packs into an outbox with no registry or cloud
 credential, and the provider uploads each member over the same session with a
 credential it holds itself
-([CLI ADR 0076](../../../tooling/cli/doc/adr/0076-publication-uploads-leave-the-engine.md)).
+([CLI ADR publication-uploads-leave-the-engine](../../../tooling/cli/doc/adr/publication-uploads-leave-the-engine.md)).
 
 The trusted runner must separately set `PUTNAMI_CLOUD_CAPABILITY_AFTER` to a
 comma-separated command list. The production release runner uses
@@ -191,7 +191,7 @@ manifests cannot represent. Every `registry` or `cloud` job must have **all
 planned leaf jobs of every listed command** as transitive `dependsOn`
 predecessors — except a **release-set member publication**, which flows from
 its own `package` chain; for it, the AFTER leaves gate the release-set stamp
-(the same-session barrier, or the finalizer) instead (CLI ADR 0023). `runOn:
+(the same-session barrier, or the finalizer) instead. `runOn:
 finally` steps are coordinator work, so they are excluded from the leaf set and
 can neither prove nor block a gate. `serializeAfter` ordering does not count.
 The scheduler grants the token only after those leaves **and every other
@@ -291,8 +291,7 @@ the core alone, as before.
 ### A verb's supervisor
 
 A verb may name its `supervisor`: a command of the extension that declares the
-verb, which runs the verb's invocation
-([ADR 0023](adr/0023-a-verb-may-name-its-supervisor.md)). `@putnami/dev`'s
+verb, which runs the verb's invocation. `@putnami/dev`'s
 `serve` verb names `serve-up`, which starts the whole system.
 
 ```json

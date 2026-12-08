@@ -128,8 +128,6 @@ protected `this.request(method, path, options)`; see `doc/03-transports.md`.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It owns the
-[service-clients specification](specs/service-clients.json) with its
-[one-latency-budget](doc/adr/0001-one-latency-budget-per-call.md) and
-[stream-session](doc/adr/0003-one-stream-session-owns-every-transport-lifecycle.md)
-ADRs. Before v1.0, follow the workspace
+[service-clients specification](specs/service-clients.json). Before v1.0,
+follow the workspace
 [migration-based compatibility policy](../../../RELEASE.md).

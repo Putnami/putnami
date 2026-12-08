@@ -675,7 +675,7 @@ func TestClosingAReopeningStreamReleasesItsConnectionAndEmitsOneMeasurement(t *t
 }
 
 // TestAReopeningNeverResetsTheIdleBudget proves the declared idle budget runs
-// across every connection of one session (clientcontract ADR 0013 §5): the
+// across every connection of one session (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly): the
 // admission of a reopening is not stream activity. Every reopening is admitted
 // and acknowledged, stays silent for half the budget and breaks, so five of
 // them outlast it; had an admission reset the budget, the session would have

@@ -138,7 +138,7 @@ var spawnSites = map[string]spawnSite{
 	"commands/agentctx/context_pack.go:resolveWorkspaceRevision": {spawns: 2, verdict: noRepositoryCode,
 		why: "git rev-parse; gitread.Executable asks /usr/bin/xcrun, a fixed program, for the git to run"},
 	"machineproc/client_unix.go:Start": {spawns: 1, verdict: noRepositoryCode,
-		why: "this CLI's own executable as the machine supervisor (CLI ADR 0116); a hosted run never starts it (servesThroughMachine)"},
+		why: "this CLI's own executable as the machine supervisor; a hosted run never starts it (servesThroughMachine)"},
 	"machineproc/memory_unix.go:gitDirs": {spawns: 2, verdict: noRepositoryCode,
 		why: "git rev-parse runs no hook; gitread.Executable asks /usr/bin/xcrun, a fixed program, for the git to run"},
 	"machineproc/memory_unix.go:gitConfigListing": {spawns: 2, verdict: noRepositoryCode,

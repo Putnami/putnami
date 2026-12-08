@@ -31,8 +31,8 @@ import (
 // block, and any change to a release input forces a human to re-record it.
 
 const (
-	// The plan and the recorded report stay in the CLI module: RELEASE.md and
-	// ADR 0009 link them by path. Both are declared cache-key inputs of THIS
+	// The plan and the recorded report stay in the CLI module: RELEASE.md
+	// links them by path. Both are declared cache-key inputs of THIS
 	// project, which is what TestReleaseRehearsalVerdictInputsAreDeclaredCacheKeyInputs
 	// checks.
 	releasePlanModulePath            = "internal/cli/testdata/release-plan.json"
@@ -53,7 +53,7 @@ const (
 	releaseContractPath              = "RELEASE.md"
 	releaseProvenancePolicyPath      = "tooling/cli/doc/release-provenance.md"
 	releaseMigrationGuidePath        = "tooling/cli/doc/21-compatibility-and-migration.md"
-	releaseCompatibilityDecisionPath = "tooling/cli/doc/adr/0010-compatibility-budget.md"
+	releaseCompatibilityDecisionPath = "tooling/cli/doc/adr/compatibility-budget.md"
 	releaseInstallerPath             = "tooling/cli/scripts/install.sh"
 	releaseSmokePath                 = "tooling/cli/scripts/smoke-check-release.sh"
 	releasePlanProtocolVersion       = 1
@@ -2083,7 +2083,7 @@ const releaseFixturePlanJSON = `{
       "evidence": "migration report",
       "requirements": [
         {"kind": "file", "target": "tooling/cli/doc/21-compatibility-and-migration.md", "input": "the public compatibility and migration guide", "owner": "release-rehearsal"},
-        {"kind": "file", "target": "tooling/cli/doc/adr/0010-compatibility-budget.md", "input": "the accepted per-format compatibility budget", "owner": "release-rehearsal"},
+        {"kind": "file", "target": "tooling/cli/doc/adr/compatibility-budget.md", "input": "the accepted per-format compatibility budget", "owner": "release-rehearsal"},
         {"kind": "tree-prefix", "target": "tooling/cli/internal/lockfile/testdata/prior-releases/", "input": "the immutable prior-release lock corpus", "owner": "release-rehearsal"},
         {"kind": "tree-prefix", "target": "protocols/cli/testdata/prior-releases/", "input": "the immutable prior-release machine-result corpus", "owner": "release-rehearsal"},
         {"kind": "tree-prefix", "target": "protocols/extension/testdata/prior-releases/", "input": "the immutable prior-release extension-contract corpus", "owner": "release-rehearsal"}
@@ -2227,7 +2227,7 @@ func releaseRehearsalFixture() *releaseRehearsalInput {
 		"putnami.workspace.json",
 		"tooling/cli/doc/release-provenance.md",
 		"tooling/cli/doc/21-compatibility-and-migration.md",
-		"tooling/cli/doc/adr/0010-compatibility-budget.md",
+		"tooling/cli/doc/adr/compatibility-budget.md",
 		"tooling/cli/internal/lockfile/testdata/prior-releases/lock-v2.json",
 		"tooling/cli/internal/lockfile/testdata/prior-releases/provenance.json",
 		"protocols/cli/testdata/prior-releases/result-v1.json",

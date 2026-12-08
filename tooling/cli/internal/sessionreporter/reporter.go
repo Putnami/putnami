@@ -25,7 +25,7 @@ import (
 const StateFile = "reporting.json"
 
 // checkpointBytes bounds a checkpoint read: twice the line of the largest
-// pending frame it may hold, a version 3 one (ADR 0131).
+// pending frame it may hold, a version 3 one.
 const checkpointBytes = 2 * protocolcli.SessionReportingMaxLineBytes
 
 // FinalizationProgressDeadline ends a capability's finalization once this long
@@ -243,7 +243,7 @@ type Run struct {
 	// (Holders.Start), so its process starts without one.
 	plain bool
 	// chunkBytes is the size the next frame is cut at: 64 KiB, or the cap the
-	// latest acknowledgement of a LargeFrames capability named (ADR 0131).
+	// latest acknowledgement of a LargeFrames capability named.
 	chunkBytes int
 	// pendingCutHere records that this process cut the pending frame, rather
 	// than reading it from a checkpoint: only such a frame, refused
@@ -253,8 +253,7 @@ type Run struct {
 	// reporter accepted, which drain reads to apply the progress deadline.
 	progressMu sync.Mutex
 	lastAck    time.Time
-	// pipe is the reporter process once the session sends packages
-	// (ADR 0135): several lines outstanding at once.
+	// pipe is the reporter process once the session sends packages: several lines outstanding at once.
 	pipe *pipeline
 }
 
@@ -1071,7 +1070,7 @@ func refusal(chunk protocolcli.SessionReportingChunk, code string) string {
 var errRetryBudget = errors.New("reporter retry budget exhausted")
 
 // errFrameUnsupported is a version 3 chunk the reporter refused with
-// frame_unsupported: its receiver stored nothing of it (ADR 0131).
+// frame_unsupported: its receiver stored nothing of it.
 var errFrameUnsupported = errors.New("reporter receiver does not accept the frame size")
 
 // errAckMismatch is an acknowledgement of another chunk than the one sent.
@@ -1164,7 +1163,7 @@ func (r *Run) observeCap(ack *protocolcli.SessionReportingAck) {
 	}
 }
 
-// observePackages switches the session to packages (ADR 0135) when an
+// observePackages switches the session to packages when an
 // acknowledgement of a Packages capability offers them while no events.jsonl,
 // session.json or spec-verification.json frame was framed: only a plan.json
 // frame, the one acknowledged, may be pending. The switch holds for the rest

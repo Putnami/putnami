@@ -133,8 +133,8 @@ func bufferedEventNames(t *testing.T, bufferPath string) []string {
 	return names
 }
 
-// TestSessionObserver_RecordsSessionStart is the positive half of the ADR 0001
-// §4 seam: the terminal adapter's observer records exactly the session:start it
+// TestSessionObserver_RecordsSessionStart is the positive half of the telemetry
+// seam: the terminal adapter's observer records exactly the session:start it
 // recorded before A3a, from the counts the engine hands it.
 func TestSessionObserver_RecordsSessionStart(t *testing.T) {
 	bufferPath := consentingTelemetryHome(t)
@@ -347,7 +347,7 @@ func TestApplyPublishDryRun_OtherShapesKeepThePreview(t *testing.T) {
 }
 
 // A terminal job run may return before its session reporting delivered: the
-// engine then hands what remains to a detached replay (ADR 0115).
+// engine then hands what remains to a detached replay.
 func TestTheTerminalRequestDetachesItsReporting(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/native-session-reporting", "detached-delivery", "a-local-run-returns-before-its-upload-and-a-detached-replay-delivers")

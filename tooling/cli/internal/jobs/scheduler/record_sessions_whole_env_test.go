@@ -12,7 +12,7 @@ import (
 
 // TestARunWhoseSessionsTravelTellsTheRunsItSpawns pins how a run nested in a
 // bound portable execution learns that its session travels to a machine whose
-// store does not hold its entries (CLI ADR 0137): the scheduler of such a run
+// store does not hold its entries: the scheduler of such a run
 // exports RecordSessionsWholeEnv into every task subprocess, --no-cache
 // included, a task cannot blank it, and the job context, whose members are
 // hashed, never carries it. A run whose sessions stay exports nothing.

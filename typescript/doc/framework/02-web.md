@@ -810,12 +810,12 @@ package propagates their server security decisions through the route graph.
 ## Support and compatibility
 
 `@putnami/web` is a public, documented, maintained package classified `stable`.
-Its web-application-delivery specification and accepted ADRs for separate
-render graphs and server-authoritative data/security live next to the package
-source. That contract covers explicit rendering modes, route generation,
-request-isolated document state, hydration containment, server loaders/actions,
-security propagation, safe default request headers/CSRF, cache isolation, and
-the deterministic render manifest.
+Its web-application-delivery specification and accepted ADR for
+server-authoritative data/security live next to the package source. That
+contract covers explicit rendering modes, route generation, request-isolated
+document state, hydration containment, server loaders/actions, security
+propagation, safe default request headers/CSRF, cache isolation, and the
+deterministic render manifest.
 
 OAuth identity, WebSocket/SSE transport, UI styling, and persistence remain
 owned by their respective packages. No default-framework or cross-language

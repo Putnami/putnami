@@ -130,7 +130,7 @@ const committedGeneratedContractCode = "clientgen.committed-generated-contract"
 
 // generatedContractTrees are the trees a provider build writes and empties:
 // the Go build-describe declares .gen/clientgen and .gen/schema emptied, and
-// the TypeScript build-generate owns .gen whole (CLI ADR 0068).
+// the TypeScript build-generate owns .gen whole.
 var generatedContractTrees = []string{".gen/clientgen", ".gen/schema"}
 
 // generatedContractHomes maps the project-relative path of each contract a
@@ -153,7 +153,7 @@ var generatedContractHomes = map[string]string{
 // A tracked file deleted from the worktree is not in the cut, and its key
 // equals the key of a tree that never tracked it, so the guard cannot report
 // it without serving one verdict to two trees; build-describe still fails on
-// it, because the index tracks it (CLI ADR 0068). Outside a Git
+// it, because the index tracks it. Outside a Git
 // work tree there is no cut, and every .gen file is a build's output.
 //
 // The key does not hold whether Git tracks a candidate: staging or unstaging

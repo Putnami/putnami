@@ -7,7 +7,7 @@ export const SESSION_REPORTING_CHUNK_BYTES = 65_536;
 export const SESSION_REPORTING_LINE_BYTES = 98_304;
 export const SESSION_REPORTING_SCHEMA_ID = 'https://putnami.dev/schemas/putnami-session-reporting.json';
 /**
- * Larger frames (ADR 0131). The engine names SESSION_REPORTING_LARGE_FRAME_VERSION
+ * Larger frames. The engine names SESSION_REPORTING_LARGE_FRAME_VERSION
  * in the session reporter's environment (SESSION_REPORTING_FRAMING_ENV); a
  * reporter that reads it puts chunkBytes on every acknowledgement, and the
  * engine cuts each new frame at that cap. A frame of more than
@@ -23,9 +23,9 @@ export const SESSION_REPORTING_FRAMING_ENV = 'PUTNAMI_SESSION_REPORTING_FRAMING'
 export const SESSION_REPORTING_CODE_FRAME_UNSUPPORTED = 'frame_unsupported';
 /**
  * The framing version an engine names when it reads packages in
- * acknowledgements and then sends packages (ADR 0135), and the one it names
+ * acknowledgements and then sends packages, and the one it names
  * when it also reads packagesRebuilt and then sends task packages whose header
- * names rebuilt records (CLI ADR 0137). Twins of the Go constants.
+ * names rebuilt records. Twins of the Go constants.
  */
 export const SESSION_REPORTING_PACKAGES_VERSION = 4;
 export const SESSION_REPORTING_REBUILT_PACKAGES_VERSION = 5;
@@ -117,13 +117,13 @@ export interface SessionReportingAck extends ReportingIdentity {
    */
   chunkBytes?: number;
   /**
-   * The reporter's destination accepts packages (ADR 0135). Only a reporter
+   * The reporter's destination accepts packages. Only a reporter
    * whose engine named framing version 4 sends it, and only true.
    */
   packages?: true;
   /**
    * The destination also accepts task packages whose header names rebuilt
-   * records (CLI ADR 0137). Only a reporter whose engine named framing
+   * records. Only a reporter whose engine named framing
    * version 5 sends it, only with `packages`, and only true.
    */
   packagesRebuilt?: true;

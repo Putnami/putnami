@@ -378,7 +378,7 @@ func TestImportConstructorsCannotStateAModeTheyDoNotMean(t *testing.T) {
 // takes two exact project IDs from the caller, and it reads nothing — no
 // workspace, no graph, no detector. There is no constructor that turns an
 // observed edge into an authorization, because that is the "debt becomes
-// permission" anti-pattern ADR 0001 forbids.
+// permission" anti-pattern.
 func TestAuthoringNeverMintsAPermission(t *testing.T) {
 	spectest.Proves(t, "tooling/extension-authoring", "architecture-authored-in-code",
 		"authoring-never-mints-a-permission")

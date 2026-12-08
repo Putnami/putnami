@@ -56,7 +56,7 @@ func RuntimeEntryExecutable(ext *extension.ExtensionDescription, entry string) (
 
 // runtimeEntryDigest is the implementation digest of a task of a local
 // extension whose runtime declares compiledInputs (protocols/extension
-// RuntimeDefinition.CompiledInputs, CLI ADR 0133): the runtime declaration,
+// RuntimeDefinition.CompiledInputs): the runtime declaration,
 // every prepare input that is not compiled, and the bytes of the executable
 // the task runs. A compiled input reaches the task only through that
 // executable, so an edit that rebuilds another entry, or rebuilds the same

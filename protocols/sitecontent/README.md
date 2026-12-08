@@ -7,7 +7,7 @@ The publishable blob is ONE `tar.gz` archive:
 - `bundle.json` at the archive root: the manifest, described by `schemas/site-content-bundle.json`. It is the reserved manifest carrier (`ManifestEntryName`), not a payload file — exempt from the files/mount rules.
 - every payload file (regular files only).
 
-Embedding the manifest is part of the contract: one digest addresses manifest and payload together, so the manifest cannot escape the consumer's content-address pin. A payload-only blob with a separately stored manifest is NOT a valid bundle. The reasoning and the rejected alternatives are recorded in [`doc/adr/0001-manifest-travels-inside-the-bundle.md`](doc/adr/0001-manifest-travels-inside-the-bundle.md).
+Embedding the manifest is part of the contract: one digest addresses manifest and payload together, so the manifest cannot escape the consumer's content-address pin. A payload-only blob with a separately stored manifest is NOT a valid bundle. The reasoning and the rejected alternatives are recorded in [`doc/adr/manifest-travels-inside-the-bundle.md`](doc/adr/manifest-travels-inside-the-bundle.md).
 
 Lifecycle: produce -> publish -> pin -> merge -> overlay. A producer assembles the archive with `BuildArchive` (deterministic bytes, self-verified) and publishes it by digest; the site pins that digest. The site verifies the blob with `VerifyArchive` (extract `bundle.json`, gate on `formatVersion` major, verify the payload against the manifest), validates URL-prefix ownership, and overlays files only when there are no collisions.
 

@@ -385,13 +385,11 @@ may still require documented migrations; see the repository
 [release policy](../../../RELEASE.md).
 
 The durable delivery contract is [`go/event-delivery`](specs/event-delivery.json).
-At-least-once retry and terminal outcomes are recorded in
-[ADR 0001](doc/adr/0001-at-least-once-retry-and-terminal-outcomes.md) and protected
+At-least-once retry and terminal outcomes are protected
 by [`events_test.go`](events_test.go), [`adapter_transports_test.go`](adapter_transports_test.go),
 and [`push_receiver_test.go`](push_receiver_test.go). The built-in Google Cloud
 Pub/Sub publisher is protected by
 [`google_pubsub_direct_test.go`](google_pubsub_direct_test.go) and
 [`google_pubsub_direct_retry_test.go`](google_pubsub_direct_retry_test.go). Under push delivery the
-plugin mounts its receiver on the application's single HTTP server, as the
-[route plugin ADR](../http/doc/adr/0003-a-route-plugin-mounts-itself-on-the-application-server.md)
-records; [`push_mount_test.go`](push_mount_test.go) protects it.
+plugin mounts its receiver on the application's single HTTP server;
+[`push_mount_test.go`](push_mount_test.go) protects it.

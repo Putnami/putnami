@@ -17,7 +17,8 @@ import type {
 
 /**
  * The query machinery behind every {@link SqlClient} the package hands out
- * (doc/adr/0005-bun-sql-is-the-driver.md).
+ * (requirement the-sql-client-is-putnami-owned of
+ * specs/relational-persistence.json).
  *
  * A {@link CapturedQuery} records a template and runs only when first awaited
  * or executed: its client's dispatch picks the connection (a reserved one with

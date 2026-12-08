@@ -170,7 +170,6 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 documentation rather than strict compatibility between every pre-1.0 minor.
 
 The behavior above is pinned by the [application lifecycle
-specification](specs/application-lifecycle.json) and its [phase-major lifecycle
-ADR](doc/adr/0001-phase-major-lifecycle.md). Regression evidence includes the
+specification](specs/application-lifecycle.json). Regression evidence includes the
 [module lifecycle](module_lifecycle_test.go), [start failure](start_errors_test.go),
 [start timeout](start_timeout_test.go), and [describe](describe_test.go) tests.

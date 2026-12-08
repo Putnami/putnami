@@ -6,7 +6,7 @@
  * a client project, with no running app. The client project's
  * `client-generate` command runs it, as the client, from committed files only:
  * the provider's contract and the client's own `generatedFrom`
- * (tooling/clientgen-extension ADR 0007). The provider may be written in any
+ * (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed). The provider may be written in any
  * language.
  *
  * Usage:

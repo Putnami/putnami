@@ -20,7 +20,7 @@ const sidecarSlug = "secrets"
 // generator syncs that fragment into committed infra/requirements.json.
 //
 // The schema's sensitive markers are the single source of truth for which
-// config values are secrets (protocols/config ADR 0001: `sensitive` decides
+// config values are secrets (protocols/config ADR sensitive-decides-the-store: `sensitive` decides
 // the store), so every secret a developer declares becomes an infra requirement without
 // being restated. When the schema declares no sensitive fields, any scratch
 // fragment left by a prior build is removed so sync never reads stale data.
@@ -48,8 +48,7 @@ func removeInfraRequirements(projectPath string) error {
 // collectSecretNames walks every config block, gathers the config key of each
 // sensitive field (nested objects, array elements, and map values included),
 // and returns them sorted and deduplicated. A secret is named by the key the
-// application reads it at, even when an env binding also sets the field
-// (protocols/infra ADR 0004).
+// application reads it at, even when an env binding also sets the field.
 func collectSecretNames(blocks []protocfg.Block) []string {
 	seen := make(map[string]bool)
 	var names []string

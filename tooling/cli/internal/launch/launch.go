@@ -142,7 +142,7 @@ const putnamiHomeEnv = "PUTNAMI_HOME"
 // would relaunch into the very engine it is meant to replace. `host-hook` is
 // exempt because the directory an agent host starts it in may be a stale
 // checkout: the relay hands the event to the workspace its cwd names, whose
-// launcher follows that workspace's pin (CLI ADR 0098).
+// launcher follows that workspace's pin.
 func IsExemptCommand(name string) bool {
 	return name == "pin" || name == HostHookCommand
 }
@@ -600,7 +600,7 @@ func engineProof(wsRoot, self, goos string) string {
 // where the old link check cost one deliberate write. Neither is a command prefix,
 // and neither stops somebody who can already overwrite `.putnami/bin/putnami`.
 // This is a guard against the shortcut, not against an adversary with write
-// access; ADR 0028 said so of the original pair and it is still true.
+// access.
 //
 // Compared by inode (os.SameFile), so /tmp and /private/tmp spellings of the
 // same blob, and a symlink that still resolves to it, are the same answer.

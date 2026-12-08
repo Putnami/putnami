@@ -84,7 +84,7 @@ func registerArtifactRoot(wsRoot string) {
 }
 
 // recordHostHookRepository records the workspace's repository as one the
-// host-hook relay serves (CLI ADR 0098): the person ran Putnami there, so its
+// host-hook relay serves: the person ran Putnami there, so its
 // code already ran. A hosted run, or one in CI, records nothing, and a failure
 // only leaves the relay refusing the repository.
 func recordHostHookRepository(wsRoot string) {
@@ -118,7 +118,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 
-	// An agent host's hook runs the relay (CLI ADR 0098). It is served before
+	// An agent host's hook runs the relay. It is served before
 	// anything reads the workspace of this process's directory: the host may
 	// have started it in a stale checkout, whose pin, extensions and bindings
 	// must not serve the event. The relay hands the event to the workspace of
@@ -201,8 +201,8 @@ func (a *App) Run(ctx context.Context, args []string) int {
 
 	// A machine worker answers a run of a request it decided answerable with
 	// what the held run's App.Run loaded before it dispatched: it then opens
-	// no index, loads no configuration and discovers no extension (CLI ADR
-	// 0116 §6a, takeHeldDispatch).
+	// no index, loads no configuration and discovers no extension
+	// (takeHeldDispatch).
 	held := takeHeldDispatch(wsRoot, args)
 
 	// The configuration this process loads before a run (the workspace
@@ -270,7 +270,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	aliases, aliasWarnings := processAliases(cfg, providerMode, extensions)
 	parsed := parseArgs(args, aliases, extensionGroups)
 	// The authoritative engine of this command is this process: the worker of
-	// its build may run it instead, warm (CLI ADR 0116). Anything the machine
+	// its build may run it instead, warm. Anything the machine
 	// process does not serve runs here as before.
 	if !providerChild && !providerMode && servesThroughMachine(parsed, aliases, extensionGroups) {
 		if code, served := machineproc.Serve(ctx, args); served {

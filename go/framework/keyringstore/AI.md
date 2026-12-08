@@ -17,5 +17,5 @@ the security module remains independent of database drivers.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
 contract is `specs/signing-key-rotation.json`, with the decision in
-`doc/adr/0001-atomic-overlap-key-rotation.md`. See `README.md` for schema and
+`doc/adr/atomic-overlap-key-rotation.md`. See `README.md` for schema and
 operational details.

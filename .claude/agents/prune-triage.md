@@ -30,7 +30,7 @@ Rules per typology:
 - `comment`: a justification paragraph is `apply` with the one sentence that states the contract kept, or nothing. A lint escape is `verdict`: option A changes the code, option B changes the lint rule in the repository's linter configuration; never a longer comment. Density rows are `verdict` unless the file is generated.
 - `test-scaffold`: a harness or fake is `verdict` when the real component could be used; a test-only package is `apply` when its tests can move next to what they test.
 - `config-surface`: `apply` when the variable duplicates a documented config key (say which), otherwise `verdict` between documenting and deleting.
-- `doc`: dangling links are `apply`; an ADR that records a rejected, superseded or never-adopted direction is `verdict` with delete as the default.
+- `doc`: dangling links are `apply`; an ADR that records a rejected, superseded or never-adopted direction, or a reversible choice, is `verdict` with delete as the default.
 
 Locate code through the CLI first (`putnami projects owner|deps|why`, `putnami context pack`, `putnami <verb> --impacted --dry-run`), then grep for literal text. Read the candidate in place; do not read whole files you do not need. Be the skeptic before every `apply`: does the code reach this path, does a caller or the framework provide the guard, does a test already pin the contract. An `apply` you cannot prove becomes `verdict`, never a guess.
 

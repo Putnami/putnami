@@ -179,15 +179,7 @@
     }
   ],
   "decisions": [
-    "tooling/stacks/doc/adr/0001-one-extension-per-stack-on-a-shared-core.md",
-    "tooling/stacks/doc/adr/0005-profile-variants-for-a-stack-with-several-builds.md",
-    "tooling/stacks/doc/adr/0006-a-pinned-toolchain-sets-its-home-and-tools-know-the-component.md",
-    "tooling/stacks/doc/adr/0014-a-stack-adapts-each-step-of-a-task.md",
-    "tooling/stacks/doc/adr/0016-a-stack-sets-the-environment-of-a-task.md",
-    "java/extension/doc/adr/0001-the-extension-installs-a-pinned-jdk.md",
-    "java/extension/doc/adr/0002-an-application-image-copies-onto-the-temurin-jre.md",
-    "java/extension/doc/adr/0003-a-test-filter-reaches-gradle-through-an-init-script.md",
-    "java/extension/doc/adr/0004-a-blank-machine-builds-after-putnami-install.md",
-    "java/extension/doc/adr/0005-an-android-build-gets-the-sdk-the-workspace-accepts.md"
+    "tooling/stacks/doc/adr/one-extension-per-stack-on-a-shared-core.md",
+    "java/extension/doc/adr/an-android-build-gets-the-sdk-the-workspace-accepts.md"
   ]
 }

@@ -12,4 +12,4 @@ putnami test @putnami/go-templates-proof  # render and run every template
 
 ## Documentation
 
-`doc.go` and `proof_test.go` describe each step. The design is recorded in [ADR 0006](../../../tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md). The templates themselves are documented by the README each one renders: [go-library](../go-library/README.md.template) and [go-server](../go-server/README.md.template).
+`doc.go` and `proof_test.go` describe each step. The templates themselves are documented by the README each one renders: [go-library](../go-library/README.md.template) and [go-server](../go-server/README.md.template).

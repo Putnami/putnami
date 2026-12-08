@@ -10,7 +10,7 @@ The wire contract lives in
 [`protocols/collaboration`](../../../protocols/collaboration/README.md), with
 [every operation](../../../protocols/collaboration/doc/01-operations.md) and a
 [provider-author guide](../../../protocols/collaboration/doc/02-provider-authoring.md).
-[ADR 0001 of the protocol](../../../protocols/collaboration/doc/adr/0001-collaboration-provider-contracts.md)
+[ADR collaboration-provider-contracts of the protocol](../../../protocols/collaboration/doc/adr/collaboration-provider-contracts.md)
 records why the contracts, the binding and the routing are shaped this way.
 
 ## Bind a provider

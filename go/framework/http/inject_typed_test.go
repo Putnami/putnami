@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/inject"
+	"go.putnami.dev/protocol/features/spectest"
 )
 
 // typedGreeter is an interface dependency: a typed handler receives the
@@ -35,6 +36,7 @@ func typedContainer(t testing.TB, providers ...inject.Registration) *inject.Cont
 }
 
 func TestInjectTyped_PassesEachSingletonInOrder(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "typed-injected-handlers", "a-typed-handler-resolves-as-inject-does")
 	cc := typedContainer(t,
 		inject.AutoProvide(newTestService),
 		inject.AutoProvide(func() typedGreeter { return englishGreeter{} }),
@@ -77,6 +79,7 @@ func TestInjectTyped_PassesEachSingletonInOrder(t *testing.T) {
 }
 
 func TestInjectTyped_DeclaresTheSameDependenciesAsInject(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "typed-injected-handlers", "a-typed-handler-resolves-as-inject-does")
 	typed := Inject2(func(_ *testService, _ typedGreeter, _ *Context) *Response { return nil })
 	reflective := Inject(func(_ *testService, _ typedGreeter, _ *Context) *Response { return nil })
 	if !reflect.DeepEqual(typed.DependencyTokens(), reflective.DependencyTokens()) {
@@ -85,6 +88,7 @@ func TestInjectTyped_DeclaresTheSameDependenciesAsInject(t *testing.T) {
 }
 
 func TestInjectTyped_ResolvesAScopedDependencyPerRequest(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "typed-injected-handlers", "a-typed-handler-resolves-as-inject-does")
 	scopedSeq = 0
 	cc := typedContainer(t, inject.AutoProvide(newTestService), inject.AutoProvideScoped(newScopedCounter))
 	var ids []int
@@ -223,6 +227,7 @@ func TestInjectTyped_FailsFinalizeOnAMissingProvider(t *testing.T) {
 // two singletons runs without an allocation. The reflective call of Inject
 // allocates its result slice.
 func TestInjectTyped_CallAllocatesNothing(t *testing.T) {
+	spectest.Proves(t, "go/http-services", "typed-injected-handlers", "a-typed-call-allocates-nothing")
 	cc := typedContainer(t,
 		inject.AutoProvide(newTestService),
 		inject.AutoProvide(func() typedGreeter { return englishGreeter{} }),

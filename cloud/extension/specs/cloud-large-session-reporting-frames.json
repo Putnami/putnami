@@ -8,7 +8,7 @@
   "nonGoals": [
     "Several frames in flight: every frame is still acknowledged before the next one leaves",
     "Larger frames for the log reporter, whose route is not the session receiver's",
-    "Changing the receiver, which Putnami Cloud owns; ADR 0131 lists what it must change"
+    "Changing the receiver, which Putnami Cloud owns"
   ],
   "requirements": [
     {
@@ -35,9 +35,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0131-a-session-reporter-sends-larger-frames-once-its-receiver-advertises-them.md",
-    "cloud/extension/doc/adr/0001-a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md",
-    "tooling/cli/doc/adr/0135-a-run-delivers-its-report-as-task-packages-sent-in-parallel.md",
-    "tooling/cli/doc/adr/0137-a-cached-task-is-recorded-by-its-cache-entry.md"
+    "cloud/extension/doc/adr/a-reporter-compresses-a-chunk-once-the-receiver-advertises-gzip.md"
   ]
 }

@@ -100,6 +100,6 @@
     }
   ],
   "decisions": [
-    "protocols/config/doc/adr/0001-sensitive-decides-the-store.md"
+    "protocols/config/doc/adr/sensitive-decides-the-store.md"
   ]
 }

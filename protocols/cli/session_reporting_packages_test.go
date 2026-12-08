@@ -22,7 +22,7 @@ func taskPackage(t *testing.T, key string, records ...string) []byte {
 	return EncodeSessionReportingPackage(SessionReportingPackageHeader{Kind: SessionReportingPackageTask, Key: &key, Offsets: offsets}, body.Bytes())
 }
 
-// TestSessionReportingPackagesRoundTrip pins ADR 0135's wire: a put carries a
+// TestSessionReportingPackagesRoundTrip pins the packages wire: a put carries a
 // package addressed by its bytes, its header names one offset per record, a
 // manifest lists addresses once, and results echo the address in any order.
 func TestSessionReportingPackagesRoundTrip(t *testing.T) {

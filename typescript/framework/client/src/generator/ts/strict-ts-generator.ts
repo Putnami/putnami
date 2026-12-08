@@ -143,7 +143,7 @@ function validateStrictRestSpec(spec: SpecIR): void {
       }
       // Reconnect asks the provider to continue a stream. A provider that
       // declares no continuable transport — a WebSocket with resume, or an
-      // SSE transport with a continuation (ADR 0013) — cannot: continuing
+      // SSE transport with a continuation (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly) — cannot: continuing
       // would be re-opening, and re-opening a stream that already delivered
       // messages delivers them a second time.
       if (
@@ -449,7 +449,7 @@ function requiresResponseCache(service: ServiceIR): boolean {
  * The client runtime capabilities the service's operations need, in ascending
  * order, derived exactly as the Go emitter and the manifest derive them: the
  * response cache when an operation declares a cache policy, and SSE
- * continuation when one of its transports declares a continuation (ADR 0013).
+ * continuation when one of its transports declares a continuation (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
  */
 function serviceRuntimeCapabilities(service: ServiceIR): string[] {
   const cache = requiresResponseCache(service);
@@ -652,7 +652,7 @@ function renderMethod(method: MethodIR, spec: SpecIR): string[] {
   return lines;
 }
 
-/** The operation's provider-owned WebSocket wire (ADR 0010), if it declares one. */
+/** The operation's provider-owned WebSocket wire, if it declares one. */
 function providerWireOf(method: MethodIR): ClientTransportContract | undefined {
   return method.client?.transports.find(
     (transport) => transport.protocol === 'websocket' && transport.websocket?.wire === 'provider',
@@ -797,7 +797,7 @@ function schemaType(schema: ClientSchema, spec: SpecIR, field: string): string {
     assertSafeIdentifier(name, field);
     return `${name}${nullable}`;
   }
-  // An opaque value is carried without interpretation (clientcontract ADR 0008).
+  // An opaque value is carried without interpretation.
   if (isOpaqueJson(schema)) return 'unknown';
   if (schema.oneOf) return `${schema.oneOf.map((branch) => schemaType(branch, spec, field)).join(' | ')}${nullable}`;
   if (schema.enum) {

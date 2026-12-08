@@ -192,7 +192,7 @@ not `source.commit` or whose tracked files differ from it, and a planned task
 whose cwd leaves the checkout. The session it
 records states the remote placement and no `placement.provenance`, because
 the `protocols/cli` provenance block requires a source digest, which this
-request does not have. [ADR 0006](doc/adr/0006-commit-addressed-engine-planned-request.md)
+request does not have. [ADR commit-addressed-engine-planned-request](doc/adr/commit-addressed-engine-planned-request.md)
 records the decision.
 
 ## Provider RPC (v1)

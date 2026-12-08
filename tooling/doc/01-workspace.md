@@ -204,7 +204,7 @@ Selection is task-level. A changed file selects the TASKS whose declared inputs 
 
 Impact then propagates over task edges: a project that depends on a selected one runs the tasks whose `^` step reference names a task the other runs, plus the tasks that depend on those inside it. `^generate` in a step of `build` names the `build~generate` of every dependency, so a changed source reaches every importer's `generate` and what sits behind it, while a changed `_test.go` reaches no importer — nothing references a `test` step. A claim Putnami cannot attribute to a task keeps its whole project, and every task of it runs.
 
-`tooling/cli/doc/06-workspace-and-projects.md` states the full rule, and `tooling/cli/doc/adr/0044-selection-is-task-level.md` the decision.
+`tooling/cli/doc/06-workspace-and-projects.md` states the full rule.
 
 ```bash
 # Build only what changed

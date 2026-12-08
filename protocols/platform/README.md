@@ -141,7 +141,7 @@ Tooling and compliance suites key off these codes. Do not invent new **wire-shap
 
 ### Non-Goals
 
-- **Metrics exposition** — `/metrics` is deliberately not in this protocol and not on the roadmap for it. Putnami targets serverless runtimes first, where scrape-model endpoints don't fit: instances scale to zero, are not externally addressable, and live too briefly to register with a collector. Telemetry must push (OTLP/JSON over HTTP) to a collector that owns aggregation. A workload that wants ad-hoc metrics during local development can mount its own handler — the platform plugin does not. The reasoning and the rejected alternatives are recorded in [`doc/adr/0001-no-metrics-scrape-endpoint.md`](doc/adr/0001-no-metrics-scrape-endpoint.md).
+- **Metrics exposition** — `/metrics` is deliberately not in this protocol and not on the roadmap for it. Putnami targets serverless runtimes first, where scrape-model endpoints don't fit: instances scale to zero, are not externally addressable, and live too briefly to register with a collector. Telemetry must push (OTLP/JSON over HTTP) to a collector that owns aggregation. A workload that wants ad-hoc metrics during local development can mount its own handler — the platform plugin does not.
 - **Authentication / authorisation** of operational endpoints — workloads typically expose these on an admin port or behind a sidecar. Protecting them is out of scope.
 - **Custom dashboarding / alerting** — workload concern.
 - **Multi-tenant probe partitioning** — deliberately unmodelled until a workload needs it.
@@ -185,5 +185,4 @@ handling are checked against this package, and the TypeScript `platform()`
 plugin of `@putnami/application`, which gives every envelope fixture the same
 verdict. The endpoint set and the probe rules moved here from the Go plugin's
 own feature, `go/platform-endpoints`, which keeps self-mounting, the lifecycle
-and when discovery walks the module tree. The design intent lives in
-[`doc/adr/0001-no-metrics-scrape-endpoint.md`](doc/adr/0001-no-metrics-scrape-endpoint.md).
+and when discovery walks the module tree.

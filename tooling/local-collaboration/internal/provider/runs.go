@@ -12,7 +12,7 @@ import (
 	"go.putnami.dev/tooling/local-collaboration/internal/store"
 )
 
-// The missions v2 runs (ADR 0010 of the collaboration protocol). The store
+// The missions v2 runs of the collaboration protocol. The store
 // keeps every run in the missions document. Its one caller is the person who
 // works in the workspace, so every run is the caller's and no report is
 // refused as run.denied.

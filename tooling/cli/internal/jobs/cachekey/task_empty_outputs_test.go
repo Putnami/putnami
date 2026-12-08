@@ -71,7 +71,7 @@ func emptyingShapesJob() *jobmodel.ScheduledJob {
 // The emptied set is every durable directory output whose path the
 // declaration states and that is required, lives under the command-output
 // root, or declares emptied, and every optionalEmpty project or workspace file
-// that declares emptied (ADR 0107), in id order. An optionalEmpty directory
+// that declares emptied, in id order. An optionalEmpty directory
 // under the project or the workspace root that does not declare emptied, any
 // other file, a
 // pathFrom output, an invocation-scoped output, a path that escapes or names

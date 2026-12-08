@@ -67,9 +67,5 @@
         "It states the ladder from experimental to preview to stable, has Promotion and Demotion subsections, and names default: false, GOVERNANCE.md and the standing @putnami/python decision."
       ]
     }
-  ],
-  "decisions": [
-    "protocols/support/doc/adr/0001-support-entry-ownership-and-evidence.md",
-    "protocols/support/doc/adr/0002-promotion-and-demotion-criteria.md"
   ]
 }

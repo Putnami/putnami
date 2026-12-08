@@ -43,7 +43,7 @@ const smokeRunOKLine = "smoke: OK - channel 'latest' passes irm install -> TypeS
 
 // smokeWindowsEnvironment is what the Windows smoke sets for every program it
 // runs, in place of the shell smoke's smokeExpectedEnvironment: Git's long
-// paths are on (decision D-W8), through the command-line configuration, and
+// paths are on, through the command-line configuration, and
 // init resolves on the channel the smoke was started on (PUTNAMI_CHANNEL).
 var smokeWindowsEnvironment = map[string]string{
 	"GIT_CONFIG_COUNT":           "1",

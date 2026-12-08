@@ -240,7 +240,7 @@ func BuildFeatureValidationResult(ws *workspace.Workspace, selection Selection) 
 }
 
 // treeBaseVersion is the base version the CLI gives every project reference
-// of a task the cache can serve (ADR 0060 of the CLI), and the version every
+// of a task the cache can serve, and the version every
 // build stamp records for a capability package.
 const treeBaseVersion = "0.0.0"
 
@@ -252,7 +252,7 @@ const treeBaseVersion = "0.0.0"
 //
 //   - It reads the cut (features.NewTaskReader): an ignored file is absent,
 //     and a source binding records what the key holds, the executable bit
-//     included (ADR 0063 of the CLI).
+//     included.
 //   - Every project carries the tree base version, whatever the wire says. A
 //     package-root selector matches a project by name and version, and the
 //     CLI gives a cacheable task 0.0.0, or no version at all where Git has no

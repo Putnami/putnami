@@ -121,7 +121,7 @@ func UnsetHostRunEnvironment(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// No test run reaches the user's machine process (CLI ADR 0116), nor
+	// No test run reaches the user's machine process, nor
 	// sends usage telemetry.
 	t.Setenv(machineproc.Env, "off")
 	t.Setenv(TelemetryOffEnv, "1")
@@ -234,11 +234,11 @@ func PlanCounts(t *testing.T, wsRoot string, args ...string) Counts {
 // AntedateGitState dates the repository's configuration and HEAD at wsRoot an
 // hour back, as a clone's are when a run starts. A process keeps a reading of
 // Git's configuration only when its files changed no less than a second
-// before (tooling/cli ADR 0112); a fixture built a moment before its run
+// before; a fixture built a moment before its run
 // would read it again at each in-process read of the cut. A file whose
 // modification time already lies 59 minutes back or more is left as it is:
 // setting its times again would change it, and the Git answers an earlier
-// run kept with its stat would no longer hold (tooling/cli ADR 0136).
+// run kept with its stat would no longer hold.
 func AntedateGitState(t *testing.T, wsRoot string) {
 	t.Helper()
 	past := time.Now().Add(-time.Hour)
@@ -265,8 +265,7 @@ func AntedateGitState(t *testing.T, wsRoot string) {
 // ago, waiting no more than settleMaxWait at a time for a time ahead of the
 // clock, then has Git refresh the index as the CLI's own reads do, and returns
 // once a refresh leaves the index as it is. A run keeps a value in the input
-// record only when every file it read changed before that margin (tooling/cli
-// ADR 0113), and Git rewrites an index whose entries changed in the second it
+// record only when every file it read changed before that margin, and Git rewrites an index whose entries changed in the second it
 // was written at its next status: without the wait, a run that follows the
 // runs that prepared a fixture keeps none of the values it reads, unlike a
 // run of a workspace left unchanged for a while.

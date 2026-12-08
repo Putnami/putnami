@@ -75,7 +75,7 @@ func contractPlan(t *testing.T, providerDependsOnClient bool) []*jobmodel.Schedu
 // in the plan: a client bound to its provider through generatedFrom generates
 // from the provider's committed contract, so none of its jobs waits for a
 // provider job, by a functional edge or an ordering one, and the provider
-// contributes nothing to the client's cache keys (CLI ADR 0087).
+// contributes nothing to the client's cache keys.
 func TestPlan_TheContractEdgeOrdersNoJob(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/workspace-discovery-selection", "a-client-binds-from-generated-from", "the-contract-edge-orders-no-job")

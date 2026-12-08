@@ -456,8 +456,7 @@ environment and arguments as before.
 ### Project setup and dependency edits
 
 `putnami projects create` and `putnami deps add|remove|prune` run their Go
-steps in this extension, as two lifecycle jobs
-([ADR 0012](./adr/0012-the-extension-owns-the-go-steps-of-create-and-deps.md)):
+steps in this extension, as two lifecycle jobs:
 
 - `project-setup` runs after a Go template renders a project. It adds the
   project to `go.work`, creating `go.work` when the workspace has none. It gives

@@ -1,4 +1,4 @@
-// A setup task starts when its first consumer misses the cache (CLI ADR 0129).
+// A setup task starts when its first consumer misses the cache.
 //
 // A lazy relation's producer is PARKED when it becomes ready: the coordinator
 // completes it in the DAG, so its consumers become ready, and dispatches
@@ -12,7 +12,7 @@
 //
 // The decision is taken at run time, from the key each consumer computes when
 // it starts: nothing is predicted before the first task, unlike the plan-time
-// pruning this replaces (ADR 0113 §8 measured it).
+// pruning this replaces.
 //
 // Every member this file moves is a field of invocationRelation guarded by its
 // mutex, except waiting, which only the coordinator touches.

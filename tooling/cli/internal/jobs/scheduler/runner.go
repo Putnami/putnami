@@ -448,8 +448,7 @@ func prepareJobInvocation(
 	}
 
 	// The registry credential the task declares is materialized once per run
-	// and validity window, before the job starts and before its deadline runs
-	// (CLI ADR 0101).
+	// and validity window, before the job starts and before its deadline runs.
 	nativeCredential := nativeCredentialEnv(ctx, job)
 
 	cancel := context.CancelFunc(func() {})

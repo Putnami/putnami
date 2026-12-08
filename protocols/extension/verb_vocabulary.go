@@ -33,7 +33,7 @@ type VerbDefinition struct {
 	// Related are the commands `putnami help <verb>` suggests, in order.
 	Related []string `json:"related,omitempty"`
 	// Supervisor names a command of the same manifest, other than the verb
-	// itself, that runs the verb's invocation (ADR 0023). The CLI runs it once,
+	// itself, that runs the verb's invocation. The CLI runs it once,
 	// as an interactive command, when the verb is typed alone outside a
 	// supervised run, and hands it the projects it supervises in its job
 	// context. The verb combined with other commands plans as before. Empty

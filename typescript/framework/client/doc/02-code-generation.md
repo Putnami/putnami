@@ -334,7 +334,7 @@ redirect status the operation does not declare and, in a browser, which hides
 the redirect it did not follow, every redirect. Every other operation still refuses every redirect. A redirect
 beside a raw octet success, or on a stream, stays documentation; generation
 fails for a redirect dispatched on Connect, which answers every success with
-HTTP 200. The rule is the Go client's, ADR 0008 of `go.putnami.dev/api`.
+HTTP 200. The rule is the Go client's.
 
 ### Embedded Proto Metadata
 

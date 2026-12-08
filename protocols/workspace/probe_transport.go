@@ -1,5 +1,5 @@
 // Probe transport: how core ASKS and how a provider ANSWERS. The reasoning is
-// recorded in doc/adr/0001-core-owns-identity-providers-own-language.md.
+// recorded in doc/adr/core-owns-identity-providers-own-language.md.
 //
 // probe.go fixes the shapes and the digest; this file fixes the exchange, in
 // the protocol rather than in either consumer, because the two ends are written

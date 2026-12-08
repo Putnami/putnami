@@ -326,8 +326,8 @@ func RemoteURL(repoRoot, remote string) string {
 }
 
 // commonDirInProcess answers `git rev-parse --git-common-dir` in dir from the
-// nearest .git at or above it, as the in-process reader discovers it (ADR
-// 0112), and false for any layout it does not read, or past a file system
+// nearest .git at or above it, as the in-process reader discovers it, and
+// false for any layout it does not read, or past a file system
 // boundary: Git answers then.
 func commonDirInProcess(dir string) (string, bool) {
 	current, err := filepath.Abs(dir)
@@ -665,7 +665,7 @@ func diffBase(repoRoot, baseline string) (string, error) {
 // with HEAD, otherwise origin/<branch> when that remote-tracking ref exists
 // (remoteFallbackRef), otherwise baseline. When git finds no merge base for
 // the ref it returns, err and stderr are its failure. The change history reads
-// the same ref (ReadChangeHistory, protocols/job ADR 0003 point 4).
+// the same ref (ReadChangeHistory).
 func impactedBaseline(repoRoot, baseline string) (ref, mergeBase, stderr string, err error) {
 	out, stderr, err := gitread.RunCapture(repoRoot, "merge-base", baseline, "HEAD")
 	if err == nil {

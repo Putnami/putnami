@@ -1,4 +1,4 @@
-// Package machineproc_test checks CLI ADR 0116 §8: a run through the machine
+// Package machineproc_test checks that a run through the machine
 // process gives the plan, keys, outcomes and exit code a run in its own
 // process gives. The test binary plays the CLI: TestMain answers the
 // supervisor's and the worker's own commands, which the client starts from
@@ -20,6 +20,7 @@ import (
 	"time"
 
 	features "go.putnami.dev/protocol/features"
+	"go.putnami.dev/protocol/features/spectest"
 	"go.putnami.dev/tooling/cli/internal/cli"
 	"go.putnami.dev/tooling/cli/internal/cli/clitest"
 	"go.putnami.dev/tooling/cli/internal/engine"
@@ -177,6 +178,7 @@ func startSupervisor(t *testing.T) {
 // command through a worker and in its own process after each round of writes,
 // and compares every task's identity, input digest, status and exit code.
 func TestARunThroughTheMachineProcessGivesTheSameKeysAndResults(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-through-it-gives-the-same-keys-and-results")
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")
 	}
@@ -286,9 +288,10 @@ func normalize(tasks []string) []string {
 
 // TestARunWhoseWorkerEndsRunsAgainInItsOwnProcess kills the worker during a
 // run: the client runs the command itself, and gets the result and the exit
-// code a run in its own process gets (CLI ADR 0116 §2, a crash never fails a
+// code a run in its own process gets (a crash never fails a
 // run).
 func TestARunWhoseWorkerEndsRunsAgainInItsOwnProcess(t *testing.T) {
+	spectest.Proves(t, "cli/job-planning-execution", "the-machine-process-accelerates-and-never-decides", "a-run-whose-worker-ends-runs-in-its-own-process")
 	if runtime.GOOS != "linux" {
 		t.Skip("the worker's orphans are ended on Linux only")
 	}
@@ -358,7 +361,7 @@ func TestARunWhoseWorkerEndsRunsAgainInItsOwnProcess(t *testing.T) {
 // through a worker after a settled run: once the worker holds a run of the
 // unchanged worktree, the next one is answerable from memory; a write in the
 // worktree, or a commit, which the worktree's journal does not see, makes it
-// unanswerable (CLI ADR 0116 §6a).
+// unanswerable.
 func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("a run is answered from memory only where the platform has a watcher")
@@ -434,7 +437,7 @@ func TestAnUnchangedRequestIsDecidedAnswerableFromMemory(t *testing.T) {
 // same tree. Once an entry a task was served from is evicted from the store,
 // after a write in the worktree, and for a request with other arguments, the
 // next request is not answered from memory, runs its plan, and still gives
-// what a run in its own process gives (CLI ADR 0116 §6a).
+// what a run in its own process gives.
 func TestAnUnchangedRunIsAnsweredFromMemory(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("a run is answered from memory only where the platform has a watcher")
@@ -465,7 +468,7 @@ func TestAnUnchangedRunIsAnsweredFromMemory(t *testing.T) {
 	// A task served from the local cache is held under the witness of its
 	// entry, taken once the entry's files are the file index's margin old.
 	// The second settling run is the first to serve the entries, and the pin
-	// its session record takes links each result.json (CLI ADR 0137), which
+	// its session record takes links each result.json, which
 	// moves its status-change time: the margin runs from that run's end.
 	settled := time.Now().Add(fileindex.Margin)
 	startSupervisor(t)
@@ -586,7 +589,7 @@ func TestAnUnchangedRunIsAnsweredFromMemory(t *testing.T) {
 }
 
 // TestABeforeHookThatWritesTheWorktreeWithdrawsTheHeldRun pins the re-check
-// after the decision (CLI ADR 0116 §6a): a before-hook that writes a file of
+// after the decision: a before-hook that writes a file of
 // the worktree after the worker decided a request answerable withdraws
 // everything the held run offers, so neither the engine nor the scheduler
 // answers the run from it, and the run gives what a run in its own process
@@ -640,7 +643,7 @@ func TestABeforeHookThatWritesTheWorktreeWithdrawsTheHeldRun(t *testing.T) {
 	// A task served from the local cache is held under the witness of its
 	// entry, taken once the entry's files are the file index's margin old.
 	// The second settling run is the first to serve the entries, and the pin
-	// its session record takes links each result.json (CLI ADR 0137), which
+	// its session record takes links each result.json, which
 	// moves its status-change time: the margin runs from that run's end.
 	settled := time.Now().Add(fileindex.Margin)
 	startSupervisor(t)
@@ -730,8 +733,7 @@ func machineLastMemory(t *testing.T) string {
 
 // TestEachWorktreeIsServedByAWorkerOfItsOwn serves two worktrees in turn:
 // each gets a worker of its own, which serves it again on its next request,
-// so the two can progress at once instead of one refusing the other (CLI ADR
-// 0116 §1).
+// so the two can progress at once instead of one refusing the other.
 func TestEachWorktreeIsServedByAWorkerOfItsOwn(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the machine process runs on Linux and macOS only")
@@ -904,8 +906,7 @@ func gateWarnings(out string) string {
 // once more: that run replays what the held run's finalizers did instead of
 // collecting the gate again, and records the session, the gate's record and
 // its warnings, the tasks and the exit code a run in its own process gives on
-// the same tree. After a write in the worktree, nothing is held (CLI ADR 0116
-// §6a).
+// the same tree. After a write in the worktree, nothing is held.
 func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("a run is answered from memory only where the platform has a watcher")
@@ -936,7 +937,7 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 	// A task served from the local cache is held under the witness of its
 	// entry, taken once the entry's files are the file index's margin old.
 	// The second settling run is the first to serve the entries, and the pin
-	// its session record takes links each result.json (CLI ADR 0137), which
+	// its session record takes links each result.json, which
 	// moves its status-change time: the margin runs from that run's end.
 	settled := time.Now().Add(fileindex.Margin)
 	if own.record == "" || len(own.tasks) != 4 || gateWarnings(own.out) == "" {

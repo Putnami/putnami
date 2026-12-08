@@ -8,7 +8,7 @@ It is the operational half of the
 [First Public-Release Contract](../../../README.md#first-public-release-contract).
 That section says pre-1.0 compatibility is *migration-based*. This document says
 what that means per format, and
-[ADR 0010](adr/0010-compatibility-budget.md) records why the numbers are what
+[ADR compatibility-budget](adr/compatibility-budget.md) records why the numbers are what
 they are.
 
 Every number below is pinned by a test. Moving a number without editing this
@@ -66,7 +66,7 @@ rejected; they are ratchets, not compatibility support.
 | Go/TypeScript `FeatureEvidenceContributor` metadata writers | Capability evidence is now derived only from concrete plugin registrations, module graphs, package inventory, and authored `putnami.features.json`; no owned workload needs a second metadata-writing API. | **Removed.** Hand-authored contributor identities and provenance overrides no longer enter generated capability manifests. | Go `app` and `@putnami/application`; capability producer tests prove native and authored evidence remain sufficient. |
 | Forwarding APIs (TypeScript `grpc.plugin` status helpers, default `ThemeProvider`, `RouteTreeNode`, and extension `RunPreBuildHooks`) | Every owned import/call already reaches the gRPC protocol helper directly, uses the named `ThemeProvider`, consumes `BaseRouteNode`, or calls the hook-kind-aware `RunHooks`. | **Removed.** | `@putnami/application`, `@putnami/ui`, `@putnami/web`, and the TypeScript extension; public-surface and package tests reject reintroduction. |
 | Config-extraction compatibility calls (`extractFromFile`, positional `extractConfigSchema`, and `PUTNAMI_CONFIG_SCHEMA_PATH`) | Go and TypeScript extension hooks now receive the project contract and use the configured `configSchema` path or the canonical `schema/config.json` default. No producer sets the environment variable. | **Removed.** | Go/TypeScript extensions and `@putnami/application`; hook and extraction tests cover project-configured and default paths. |
-| Extension task `cache.restoreMode` | No in-tree manifest sets it (`TestNoPackageTaskDeclaresARestoreMode` in the Go and TypeScript extensions); published manifests stamped before the field was dropped still carry it, and `ParseManifest` rejects unknown fields. | **Retained and ignored.** Cache eligibility is the task's own declaration, in every command (ADR 0038). | Extension protocol. Remove the field once no pinned manifest declares it; removing it earlier makes a CLI one release ahead of its extensions refuse to load them. |
+| Extension task `cache.restoreMode` | No in-tree manifest sets it (`TestNoPackageTaskDeclaresARestoreMode` in the Go and TypeScript extensions); published manifests stamped before the field was dropped still carry it, and `ParseManifest` rejects unknown fields. | **Retained and ignored.** Cache eligibility is the task's own declaration, in every command. | Extension protocol. Remove the field once no pinned manifest declares it; removing it earlier makes a CLI one release ahead of its extensions refuse to load them. |
 | Build-result alias and Docker host-flat fallback (`binaryPath` and Docker consumption of `bin/<artifact>`) | Ordinary host builds still write `bin/<artifact>` and emit `binaryPaths`. Docker packaging consumes only the selected `bin/<platform>/<artifact>` cross-compile output; its flat-layout rescue path is gone. | **Removed:** the singular `binaryPath` result and Docker's flat-layout fallback. **Retained:** the ordinary host `bin/<artifact>` output. | `@putnami/go`; build-result and Docker packaging ratchets reject the singular field and packaging fallback, while host-build tests pin the flat output. |
 | Extension/site misspellings (`fromStep.path` and `/dl` query `taget`) | Extension manifests use `fromStep` + `output`; download clients send the required `target` query member. No current producer emits either old spelling. | **Removed and rejected.** | Extension protocol / CLI model and `putnami.dev`; schema, strict-reader, and route tests are the rejection boundary. |
 | Framework behavioral adapters (rate-limit `get`/`set` stores, binding-only events factories, anonymous `*` HTTP wildcards, database `CodeMigration`, OAuth `retrieveToken`, and PEM-array public keys) | Owned consumers use atomic `consume`, `RegisterBindingTransportFactory`, named `{param...}` catch-alls, current database codes, `getToken`, and JWKS. | **Removed.** | Go and TypeScript framework packages; replacement-focused unit tests and negative syntax/key-shape tests pin the canonical paths. |
@@ -205,7 +205,7 @@ Contract 5 is additive: only a manifest that declares `agentContent` is stamped
 5, so every other extension keeps contract 4 and keeps loading in a contract-4
 CLI. A contract-4 CLI refuses a contract-5 package with `extension requires a
 newer putnami`; its permissive decode would otherwise drop the agent content
-silently. See the protocol's [agent-content ADR](../../../protocols/extension/doc/adr/0006-agent-content-is-an-additive-contract.md).
+silently. See the protocol's [agent-content ADR](../../../protocols/extension/doc/adr/agent-content-is-an-additive-contract.md).
 
 One manifest is outside the ladder: a manifest declaring **no contract surface**
 — no commands, no command groups, no tools, for example a framework package that
@@ -228,8 +228,8 @@ manifest the CLI disagreed with, which is safe only while the disagreement is
 confined to flag surface — and contract 3 asserts things about an extension's
 runtime halves that no adapter can verify. An increment now ships a
 **migration** instead: a command that moves a workspace or an extension onto the
-new contract. See [ADR 0002](adr/0002-cli-vnext-contracts.md) §1 and
-[ADR 0010](adr/0010-compatibility-budget.md).
+new contract. See [ADR cli-vnext-contracts](adr/cli-vnext-contracts.md) §1 and
+[ADR compatibility-budget](adr/compatibility-budget.md).
 
 ## Support catalog — `putnami.support.json`
 
@@ -314,7 +314,7 @@ installed, and the compatibility window for them has ended:
   names them; run `putnami install` without the run credential and commit
   the lock.
 - **No command moves them.** `putnami migrate agent-content` is deleted, with
-  no transition window ([ADR 0047](adr/0047-extension-owned-agent-content.md)); its rollback is gone with it.
+  no transition window; its rollback is gone with it.
 - **Older CLIs** fail on an updated workspace instead of skipping its
   content. A CLI before contract 5 refuses the extension package with
   `extension requires a newer putnami`. A CLI that predates the `extension:`
@@ -324,7 +324,7 @@ installed, and the compatibility window for them has ended:
   no extension entry`. The remedy for both is a CLI release that carries the
   opt-in.
 
-See [ADR 0047](adr/0047-extension-owned-agent-content.md) and
+See
 [Replacing separate artifacts](18-agent-workflows.md#replacing-separate-artifacts-with-an-extensions-content).
 
 ## Evidence

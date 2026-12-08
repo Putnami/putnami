@@ -24,8 +24,8 @@ import (
 
 // The deps-edit job is what `putnami deps add`, `deps remove` and `deps
 // prune` run for a TypeScript project: it edits the project's package.json,
-// keeps the workspace catalog the package manager reads consistent with it
-// (ADR 0002), then installs with the workspace's package manager. A failed
+// keeps the workspace catalog the package manager reads consistent with it,
+// then installs with the workspace's package manager. A failed
 // install puts every file the job wrote back as it was.
 //
 // The CLI sends the same params it sends the Go extension's deps-edit job:

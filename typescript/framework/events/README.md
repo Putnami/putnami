@@ -75,8 +75,7 @@ only — no broker, transport, or server code is reachable from a browser bundle
 This package is `stable` in the workspace
 [support catalog](../../../putnami.support.json). It owns one public promise:
 
-- **[Event messaging](specs/event-messaging.json)**, with the
-  [at-least-once delivery ADR](doc/adr/0001-delivery-is-at-least-once-and-loss-is-recorded.md).
+- **[Event messaging](specs/event-messaging.json)**.
   Delivery is at-least-once and duplicates are normal; retries are bounded and
   end in a dead letter or a recorded drop; a terminal outcome emits exactly one
   record for the message, never one per refusing subscriber; and stopping the

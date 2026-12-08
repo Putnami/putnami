@@ -4,10 +4,7 @@ End-to-end sample of per-feature migration ownership.
 
 The owner contracts are
 [`go/migration-execution`](../../framework/migration/specs/migration-execution.json)
-and [`go/migration-cli`](../../framework/migration/migratecli/specs/migration-cli.json),
-with their durable decisions in the
-[registry ADR](../../framework/migration/doc/adr/0001-deterministic-per-migration-atomicity.md)
-and [CLI ADR](../../framework/migration/migratecli/doc/adr/0001-prepare-production-graph-without-runtime-start.md).
+and [`go/migration-cli`](../../framework/migration/migratecli/specs/migration-cli.json).
 
 ## Layout
 

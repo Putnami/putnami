@@ -17,7 +17,7 @@ afterEach(() => {
 /**
  * Provider declaration → generation → loaded emitted client → real bound call,
  * for an optional credential: a public package read that answers more to a
- * caller holding the registry key (ADR 0002 of go/framework/security). The
+ * caller holding the registry key (ADR an-optional-rule-serves-a-caller-that-presents-no-credential of go/framework/security). The
  * generated client presents the key when its binding holds one and calls
  * anonymously when it does not, instead of failing with a credential error.
  */

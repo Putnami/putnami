@@ -8,7 +8,7 @@ import (
 
 // A versionRange is a version constraint in Composer's syntax, such as
 // ">=8.4", "^8.2 || ^9.0" or "8.1 - 8.3": a disjunction of conjunctions of
-// bounds. See ADR 0002.
+// bounds.
 type versionRange [][]bound
 
 // bound is one comparison against a numeric release.
@@ -217,7 +217,7 @@ var (
 const pubSyntax = "pub-syntax"
 
 // parseStated reads a version a file states, in the dialect: Composer's
-// syntax, or pub's for a Dart or Flutter SDK constraint (ADR 0013).
+// syntax, or pub's for a Dart or Flutter SDK constraint.
 func (t Toolchain) parseStated(version, dialect string) (versionRange, bool) {
 	if dialect != "" {
 		version = pubZeroCaret.ReplaceAllString(version, ">=0.0.$1 <0.1.0")

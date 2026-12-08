@@ -17,8 +17,7 @@ package runtime
 // see doc/05-event-v2.md. The unversioned job:* envelopes this package used to
 // declare beside it were deleted rather than frozen once their last producer was
 // removed, so the outer record now has exactly one owner rather than one live
-// owner and one frozen one — see
-// doc/adr/0002-delete-the-producerless-stream-envelopes.md.
+// owner and one frozen one.
 //
 // Readiness REPLACED the log-substring probe the CLI's watch adapter used to
 // decide a server was up by matching human text ("listening http(s)://"). The

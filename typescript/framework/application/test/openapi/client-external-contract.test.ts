@@ -22,7 +22,7 @@ import type { TestApp } from '../../src/testing/test-app';
 /**
  * A provider that serves a standard protocol beside its own routes marks the
  * standard legs with `.client({ external })`: they stay served and documented,
- * and they leave the first-party contract (clientcontract ADR 0011).
+ * and they leave the first-party contract.
  */
 
 const OCI = 'OCI Distribution Specification v1.1';

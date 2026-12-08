@@ -47,8 +47,7 @@ func (run *ReleaseSetRun) capabilityPlan() (releasePlanHandoff, error) {
 		return zero, fmt.Errorf("release capability requires a valid immutable plan")
 	}
 	// A plan that selects nothing is still a publication: the finalizer
-	// releases the head set unchanged so the provider confirms every channel
-	// (ADR 0017) and carries the declared mirror intent (ADR 0021 §6). The broker
+	// releases the head set unchanged so the provider confirms every channel and carries the declared mirror intent. The broker
 	// must therefore arm for it, with an empty member list: the capability it
 	// obtains grants the release-set authority alone, no registry write.
 	if !sourceRevisionPattern.MatchString(run.sourceRevision) {

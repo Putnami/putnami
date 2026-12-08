@@ -154,7 +154,7 @@ func TestWorkspaceBuildEnv_NoGoWorkDropsGoWork(t *testing.T) {
 
 func TestWorkspaceBuildEnv_SymlinkedWorkspaceKeepsGoPathIdentity(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("a workspace reached through a directory symbolic link: Windows links directories with junctions (D-W6), which the EvalSymlinks audit (F17) covers")
+		t.Skip("a workspace reached through a directory symbolic link: Windows links directories with junctions, which the EvalSymlinks audit (F17) covers")
 	}
 
 	parent := t.TempDir()

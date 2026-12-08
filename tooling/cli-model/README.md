@@ -52,4 +52,3 @@ observation without moving effectful engine tests across the boundary.
 ## Documentation
 
 - [Overview](doc/01-overview.md) — what belongs here and what does not
-- [ADR 0006 — cli-model and command verticals](../cli/doc/adr/0006-cli-model-and-command-verticals.md) — why this module exists, the rules used to extract it, and the ratchets that hold the boundary

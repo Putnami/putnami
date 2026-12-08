@@ -372,9 +372,8 @@ export abstract class BaseClient {
    * callers waiting on it, but its answer is never stored, so the next call
    * goes upstream. An empty prefix drops every answer of the service.
    *
-   * The key is `<operationId>?<field>=<value>&…` as ADR 0007 of
-   * protocols/clientcontract defines it, identical in the Go runtime: an
-   * event subscriber drops one operation with `'effectiveAccess?'` and one
+   * The key is `<operationId>?<field>=<value>&…`, identical in the Go runtime:
+   * an event subscriber drops one operation with `'effectiveAccess?'` and one
    * principal's answers with `'effectiveAccess?body.principal=%22p1%22'` when
    * `body.principal` is the operation's first key field.
    */
@@ -394,10 +393,10 @@ export abstract class BaseClient {
    *
    * It revokes by a value the request never carried — a principal id the
    * answer names while the request named an issuer and a subject. The provider
-   * lists the field in `resilience.cache.invalidationFields` (ADR 0007 of
-   * protocols/clientcontract). The value is compared in the canonical form the
-   * Go runtime renders too, so the string `'42'` and the integer `42` are
-   * different values. A value no runtime can compare — a fraction, an unsafe
+   * lists the field in `resilience.cache.invalidationFields`. The value is
+   * compared in the canonical form the Go runtime renders too, so the string
+   * `'42'` and the integer `42` are different values. A value no runtime can
+   * compare — a fraction, an unsafe
    * integer number, null — throws a `TypeError` instead of silently matching
    * nothing. A field no operation declares drops nothing.
    */
@@ -905,7 +904,7 @@ export abstract class BaseClient {
     const forward = (): void => observer.onMessage((value) => relay.deliver(value));
     if (transport.protocol === 'sse' && transport.sse?.continuation) {
       // A declared continuation resumes after the last value the caller
-      // received (clientcontract ADR 0013), so the session hands values over
+      // received (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), so the session hands values over
       // only once the caller can receive them: a value retained for a caller
       // who has not subscribed yet was not received, and the position never
       // includes it.
@@ -950,7 +949,7 @@ export abstract class BaseClient {
                   output,
                   continuation,
                   // Automatic continuation needs a safe stream, the provider's
-                  // declaration and effective reconnect (ADR 0013).
+                  // declaration and effective reconnect (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
                   reconnect: operation.idempotency.kind === 'safe' && resolveClientResilience(request).stream.reconnect,
                 }
               : { output },

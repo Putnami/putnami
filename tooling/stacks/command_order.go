@@ -3,7 +3,7 @@ package stacks
 import "slices"
 
 // CommandOrderTasks are the commands whose dependsOn an adoption sync owns in
-// a project's putnami.json (CLI ADR 0097): the build, test and lint a tool
+// a project's putnami.json: the build, test and lint a tool
 // task maps to.
 var CommandOrderTasks = []string{TaskBuild, TaskTest, TaskLint}
 

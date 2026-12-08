@@ -2,15 +2,15 @@ package support
 
 import "regexp"
 
-// Promotion and demotion criteria are product policy, not wire. ADR 0002 states
-// the full checklist per subject kind and status; this file implements only the
+// Promotion and demotion criteria are product policy, not wire. The README states
+// the full checklist per status; this file implements only the
 // share a machine can decide from the subject's own documentation, so a
 // classification and the document that justifies it cannot drift apart.
 //
 // It is unexported on purpose: it is the module gate's reader, not a second
 // public contract on top of a package whose whole point is that policy stays off
-// the wire. Export it when the package half of ADR 0002 §4 needs it from
-// tooling/cli, and not before.
+// the wire. Export it when tooling/cli needs it to gate package READMEs, and
+// not before.
 //
 // Nothing here reads the filesystem: callers supply the document text, and the
 // gate that walks the workspace lives in the test that owns the workspace.

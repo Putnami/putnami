@@ -6,7 +6,7 @@ publication produced, the channels that name them, and the visibility they are
 released under.
 
 The design is fixed in
-[ADR 0001](doc/adr/0001-immutable-release-sets-and-channel-cas.md).
+[ADR immutable-release-sets-and-channel-cas](doc/adr/immutable-release-sets-and-channel-cas.md).
 
 ## Release set
 
@@ -94,7 +94,7 @@ run in the loop:
   in the `put` ecosystem and written by the package step `deployment`. A publisher that
   cannot classify an artifact records no kind; the protocol never invents one.
   A new token is appended, readers learn it before any publisher emits it, and
-  the addition is one-way (ADR 0005, rule 7).
+  the addition is one-way (ADR member-attribution-project-and-kind).
 
 Both are optional, so a set accepted before they existed keeps validating and
 keeps deriving the same `rs_` reference: `omitempty` omits them, and an
@@ -108,12 +108,12 @@ states more about the same artifacts, and its reference must say so. An
 opted-in publisher records both on every member of the set it releases,
 carried-over members included: attribution is the plan's statement about a
 member, while the rest of an unchanged member's record is inherited from the
-head verbatim (ADR 0005, rule 3).
+head verbatim (ADR member-attribution-project-and-kind).
 
 A publisher emits them only when the repository opts in with
 `distribution.memberAttribution: true` in `putnami.ci.json`: every consumer
 decodes strictly, so the extensions the workspace pins and its release-set
-provider must know the fields before they appear (ADR 0005, rule 7).
+provider must know the fields before they appear (ADR member-attribution-project-and-kind).
 
 ### Source tree: the content a member was built from
 
@@ -132,14 +132,14 @@ lets a publication skip republishing is the consumer's decision; the protocol
 only records it. A member a publication reuses from another channel's head
 records that publication's tree, the one its built members record: its
 selection fingerprint vouches that this content holds the artifact's inputs
-([ADR 0007](doc/adr/0007-a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
+([ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint](doc/adr/a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
 
 A publisher records it only on a clean checkout, where HEAD's tree is what it
 built (it reads the tree again when it commits the set and drops a tree the
 checkout no longer holds), and only when the repository opts in with
 `distribution.memberSourceTree: true` in `putnami.ci.json`, for the same reason
 as attribution: every strict reader must know the field first
-([ADR 0005](doc/adr/0005-member-attribution-project-and-kind.md)).
+([ADR member-attribution-project-and-kind](doc/adr/member-attribution-project-and-kind.md)).
 
 ### Frameworks: the framework versions an artifact was built with
 
@@ -161,8 +161,7 @@ omitted when empty so an older set keeps its `rs_` reference, part of the
 canonical bytes after `sourceTree` when present, and inherited verbatim by an
 unchanged or reused member. The CLI records it on a republished image member
 only when the repository opts in with `distribution.memberFrameworks: true` in
-`putnami.ci.json`, for the same reason as attribution
-([ADR 0008](doc/adr/0008-a-member-records-the-framework-versions-its-artifact-was-built-with.md)).
+`putnami.ci.json`, for the same reason as attribution.
 
 ### Identity
 
@@ -248,8 +247,7 @@ never resolves to nothing. Every present head carries its full snapshot, and its
 names, the requested id, the requested namespace.
 
 A publication resolves in one call every channel it advances AND the one channel
-it only reads: the head a first publish into an empty channel measures against
-(D14 as amended by [ADR 0006](doc/adr/0006-a-publication-measures-against-a-channel-it-does-not-advance.md)).
+it only reads: the head a first publish into an empty channel measures against.
 That baseline channel is a requested name here and nowhere else — it is never a
 `release` channel, so nothing advances it — and the bound of 16 names covers the
 whole list, advanced and read together.
@@ -259,7 +257,7 @@ member the plan selects is released with the artifact that channel's head
 already carries for it with the same selection fingerprint, built at the
 reuse source revision the runner states, rebound to the publishing commit,
 instead of being built again
-([ADR 0007](doc/adr/0007-a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
+([ADR a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint](doc/adr/a-publication-may-reuse-a-member-another-channel-published-with-the-same-fingerprint.md)).
 It is a requested name like the baseline, never a `release` channel, and the
 same bound covers it.
 

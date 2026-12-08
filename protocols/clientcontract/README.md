@@ -38,7 +38,7 @@ resilience hints. A client takes the first security alternative its binding
 satisfies; an empty `allOf` is the anonymous alternative and is always
 satisfied. A credentialed alternative followed by an anonymous one is an
 optional credential: presented when the binding holds it, omitted otherwise
-(`go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`). Credential profiles contain acquisition and injection
+(`go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`). Credential profiles contain acquisition and injection
 metadata only; tokens, API keys, client secrets, and other credential values
 are invalid contract data.
 
@@ -83,7 +83,7 @@ encoding agreement, and resume agreement between the `init` request, the `ready`
 frame and the transport declaration. Every first-party runtime consumes that
 table; none restates it. The state machine, admission rules and corrected
 transitions are recorded in
-[ADR 0002](doc/adr/0002-websocket-admission-uses-a-first-frame-state-machine.md).
+[ADR websocket-admission-uses-a-first-frame-state-machine](doc/adr/websocket-admission-uses-a-first-frame-state-machine.md).
 The sockets themselves — the RFC 6455 framing, the provider upgrade handler and
 the generated client transports — stay outside this foundation.
 
@@ -97,9 +97,7 @@ provider must name (such as `putnami.events.v1`). A provider-owned wire carries 
 `resume`, and never names a token in the `putnami.service.` namespace. It has no
 envelope and no in-band admission: the upgrade request carries the declared
 credentials. `wire` is absent on the first-party conversation, so its transports
-keep their exact bytes. The rules, their diagnostic codes and the runtime
-behavior both languages share are recorded in
-[ADR 0010](doc/adr/0010-a-provider-owned-websocket-wire-is-declared-not-inferred.md).
+keep their exact bytes.
 
 A value the provider does not interpret has two closed spellings.
 `{"x-putnami-json": "any"}` declares any JSON value; only `title` and
@@ -109,8 +107,7 @@ other keyword value, a type or constraint beside the keyword, and an
 `x-putnami-json` map value are refused. Generated clients carry these values
 without interpreting them: `json.RawMessage` and `map[string]json.RawMessage`
 in Go, `unknown` and `Record<string, unknown>` in TypeScript. They have no
-Connect form. See
-[ADR 0008](doc/adr/0008-opaque-json-is-a-declaration.md).
+Connect form.
 
 An operation that an external authority owns — a standard protocol a provider
 serves beside its own routes, such as the OCI Distribution Specification —
@@ -125,8 +122,7 @@ that is not a string (`client_contract.parse_error`) and a blank authority
 `x-putnami-client` stays refused. `ExternalContractAuthority` classifies one
 operation, and `$defs.externalContract` in
 [`x-putnami-client-v1.json`](schemas/x-putnami-client-v1.json) publishes the
-value. See
-[ADR 0011](doc/adr/0011-an-external-authority-can-own-an-operation.md).
+value.
 
 `resilience.cache` declares a per-operation response cache: `freshMs`, an
 optional `staleMs` that must exceed it, `maxEntries` and `keyFields`. Only a
@@ -140,8 +136,7 @@ any other way must be a declared input kept in the key, which the provider
 owns. A generated client that carries a policy requires the `response-cache`
 runtime capability (`RequiredRuntimeCapabilities`). It fails to load on a
 runtime of its language that does not implement that capability
-(`RuntimeCapabilitiesImplementedBy`). See
-[ADR 0007](doc/adr/0007-a-response-cache-is-declared-per-operation.md).
+(`RuntimeCapabilitiesImplementedBy`).
 
 `resilience.cache.invalidationFields` names top-level properties of the JSON
 success body that tag each stored answer. Each must be a `string`, `integer` or
@@ -155,16 +150,14 @@ needs the provider's current answer bypasses the cache for one call:
 `client.WithoutResponseCache(ctx)` in Go, `{ withoutResponseCache: true }` in
 TypeScript. A bypassed call neither reads, stores nor joins a call in flight.
 The value rendering and the property schemas a field may name are pinned by
-[`fixtures/cache/invalidation.json`](fixtures/cache/invalidation.json). See
-[ADR 0007](doc/adr/0007-a-response-cache-is-declared-per-operation.md).
+[`fixtures/cache/invalidation.json`](fixtures/cache/invalidation.json).
 
 A consumer binding may carry static non-secret request headers beside its
 credentials: `ServiceBinding.Headers` in Go, `ServiceBinding.headers` in
 TypeScript, and `clients.services.<id>.headers` in the shared configuration.
 [`fixtures/binding/headers.json`](fixtures/binding/headers.json) pins what both
 runtimes accept, how they canonicalize it, what they refuse with `client.config`,
-and the exact reserved name and prefix sets. See the
-[Go client ADR 0007](../../go/framework/client/doc/adr/0007-static-binding-headers-are-non-credential-defaults.md).
+and the exact reserved name and prefix sets.
 
 Transport entries describe provider alternatives; they do not assert that a
 current language runtime implements each cardinality or reconnect behavior. A
@@ -193,7 +186,7 @@ legacy framing. A generated target that declares a continuation requires the
 `sse-continuation` runtime capability, which both the Go and the TypeScript
 runtimes implement. The declaration rules, the delivered
 position, negotiation, mixed-version behavior and session bounds are in
-[ADR 0013](doc/adr/0013-an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md).
+[ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly](doc/adr/an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly.md).
 
 ## Schemas and conformance corpus
 
@@ -222,7 +215,7 @@ how the transport ended. It expects the outcome, the delivered messages, the
 delivered position and the reopened query. Old and new runtimes against old and
 new providers are all covered. `sse_wire_test.go` replays both files against
 the exported wire vocabulary in [`sse.go`](sse.go). Each provider and runtime
-that implements ADR 0013 must replay the same files against real connections.
+that implements ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly must replay the same files against real connections.
 
 [`fixtures/ir/full.ir.json`](fixtures/ir/full.ir.json) is a canonical neutral
 projection for future cross-language reader conformance. Keeping it next to the
@@ -231,7 +224,7 @@ claim that a Go or TypeScript production reader is already integrated.
 
 A generated client is built, not committed, and Git holds no generated client
 file
-([clientgen ADR 0007](../../tooling/clientgen-extension/doc/adr/0007-a-generated-client-is-built-not-committed.md)).
+([clientgen ADR a-generated-client-is-built-not-committed](../../tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md)).
 
 Two inventories carry the exceptions to first-party generation, and this
 package publishes their schemas so the strict parser and the documents a
@@ -262,15 +255,13 @@ the vocabulary, and the corpus is guarded against drifting from them.
 - **Error codes** are the dotted snake_case vocabulary of `go/framework/errors`
   — `not_found`, `unavailable`, `http.bad_request` — in both languages and on
   every transport
-  ([ADR 0003](doc/adr/0003-stable-error-codes-are-the-go-framework-vocabulary.md)).
+  ([ADR stable-error-codes-are-the-go-framework-vocabulary](doc/adr/stable-error-codes-are-the-go-framework-vocabulary.md)).
 - **Integer width is declared, never inferred**: every `type: "integer"` schema
   carries a `format` from `int32 | int64 | uint32 | uint64` and exact bounds, and
-  a contract `int` is 64 bits on every transport
-  ([ADR 0004](doc/adr/0004-integer-width-is-declared-not-inferred.md)).
+  a contract `int` is 64 bits on every transport.
 - **Stream sessions have five phases and four budgets**, with admission defined
   identically for SSE, WebSocket, Connect and unary REST. This is where
-  `resilience.stream.handshakeTimeoutMs` comes from
-  ([ADR 0005](doc/adr/0005-stream-sessions-have-five-phases-and-four-budgets.md)).
+  `resilience.stream.handshakeTimeoutMs` comes from.
 
 ## Compatibility
 
@@ -324,6 +315,7 @@ Leave `OwnerConfirmedAt` at its zero value when an owner cannot provide a
 confirmation clock; the JSON property is omitted. A zero `Watermark` stays
 present because it is part of every page.
 
-The [shared page decision](doc/adr/0012-a-shared-page-protocol-is-bound-by-the-consumer.md)
-defines cursor termination, int64 watermark and authoritative clock semantics,
-owner bounds and caller binding lifetime.
+The `shared-page-transport` requirement of
+[`specs/first-party-generated-clients.json`](specs/first-party-generated-clients.json)
+states cursor termination, the int64 watermark, the authoritative clock, owner
+bounds and caller path bindings.

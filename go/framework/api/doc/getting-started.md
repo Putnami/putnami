@@ -369,8 +369,7 @@ server.GET("/.well-known/putnami/events", manifestHandler)
 ## Contract and compatibility
 
 See the [API contracts specification](../specs/api-contracts.json), the
-[one-declaration ADR](adr/0001-one-declaration-many-consumers.md), the
-[producer-lineage ADR](adr/0002-generated-clients-carry-producer-lineage.md), and
+[one-declaration ADR](adr/one-declaration-many-consumers.md), and
 [support evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

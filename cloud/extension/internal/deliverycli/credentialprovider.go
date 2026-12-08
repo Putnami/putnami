@@ -20,7 +20,7 @@ import (
 )
 
 // Refusal codes the credential provider answers. Each one fails every request
-// of its purpose for the rest of the engine process (registry ADR 0002).
+// of its purpose for the rest of the engine process (registry ADR one-credential-call-per-purpose).
 const (
 	// refusalInstallRefused is Delivery's refusal without a usable code.
 	refusalInstallRefused = "install_refused"
@@ -71,7 +71,7 @@ type ReadCredentialSource func(ctx context.Context) (*registry.Credential, error
 //
 // A hosted run whose launcher exported its publication origins
 // (CI_LIBRARY_PUBLISH_*) also serves publication-v1 when the engine offers
-// it (registry ADR 0003, see publisher): resolve, open, the publish
+// it (registry ADR publication-ops-behind-a-negotiated-capability, see publisher): resolve, open, the publish
 // credential and release. When the engine also offers uploader-v1, the
 // session serves upload too: it uploads each member of the open plan to its
 // publication origin with the plan's write bearer, which stays in this

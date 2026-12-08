@@ -64,8 +64,5 @@
       "id": "the-typescript-adapter-classifies-postgres-errors",
       "text": "The TypeScript adapter of @putnami/database classifies a Postgres error by its SQLSTATE: 40001 and 40P01 are retryable-serialization-failure, 23505 is already-consumed-conflict, and any other code, an error that does not come from Postgres and an absent error stay unclassified."
     }
-  ],
-  "decisions": [
-    "protocols/transaction/doc/adr/0001-closed-outcome-taxonomy.md"
   ]
 }

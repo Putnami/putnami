@@ -10,7 +10,7 @@
     "A tool finds the pages that prove a feature requirement, and the path that renders each, with one read of the inventory"
   ],
   "nonGoals": [
-    "OpenAPI as an input: it cannot describe file-system routes, static outputs or public files, as ADR 0001 records",
+    "OpenAPI as an input: it cannot describe file-system routes, static outputs or public files, as ADR route-inventory-is-not-openapi records",
     "Framework-specific route discovery, which each framework owns",
     "Cloud release ingestion, load-balancer reconciliation and provider resources"
   ],
@@ -73,8 +73,6 @@
     }
   ],
   "decisions": [
-    "protocols/http-routes/doc/adr/0001-route-inventory-is-not-openapi.md",
-    "protocols/http-routes/doc/adr/0002-optional-members-fail-closed-on-old-consumers.md",
-    "protocols/http-routes/doc/adr/0003-the-committed-inventory-derives-its-digest.md"
+    "protocols/http-routes/doc/adr/route-inventory-is-not-openapi.md"
   ]
 }

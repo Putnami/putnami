@@ -65,8 +65,8 @@ project-relative `path` values. Other generated server loaders are emitted as
 StaticPlugin without `skipLoading`, and each `events()` that scans a handler
 folder exports its own loader: `<family>-loader` for the first of its family in
 module-tree registration order, `<family>-<n>-loader` (a `source` discoverer) for
-the others, and each plugin resolves only its own key in the packaged binary
-(ADR 0006). A StaticPlugin at slot `n` stages its files under
+the others, and each plugin resolves only its own key in the packaged binary.
+A StaticPlugin at slot `n` stages its files under
 `.gen/public/.static-<n>/`. The TypeScript extension reconciles the merged
 exports of every pre-build hook into the manifest, so loaders the producer
 never saw — such as `@putnami/web`'s `react-loader` — are included; conflicts

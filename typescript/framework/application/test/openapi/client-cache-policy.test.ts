@@ -53,10 +53,10 @@ function jsonBody(properties: Record<string, unknown>, mediaType = 'application/
 }
 
 /**
- * A provider declares a response cache beside the endpoint (ADR 0007 of
- * protocols/clientcontract). These tests build real providers, publish their
- * OpenAPI document through the real plugin, and read what the contract says,
- * mirroring go/framework/openapi/client_cache_policy_test.go.
+ * A provider declares a response cache beside the endpoint. These tests build
+ * real providers, publish their OpenAPI document through the real plugin, and
+ * read what the contract says, mirroring
+ * go/framework/openapi/client_cache_policy_test.go.
  */
 
 const FEATURE = 'typescript/api-contracts';

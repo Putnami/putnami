@@ -12,8 +12,7 @@ package extension
 // Intentional exact matching is the thing being preserved here. The budget in
 // tooling/cli/doc/21-compatibility-and-migration.md says a manifest below the
 // current contract does NOT load and the error names the side that has to move;
-// contract 3 retired the older "ship adaptation for contract N-1" rule
-// (ADR 0002 §1, ADR 0003).
+// contract 3 retired the older "ship adaptation for contract N-1" rule.
 
 import (
 	"crypto/sha256"

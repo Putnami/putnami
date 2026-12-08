@@ -5,8 +5,7 @@ The Putnami Put registry **immutable write** protocol: `put-write/v1`.
 ## Why
 
 A release set names Put registry members: release archives, config members,
-migrations and site-content bundles. Under `publication-v1` and `uploader-v1`
-([registry ADR 0004](../registry/doc/adr/0004-an-uploader-capability-on-the-provider-session.md)),
+migrations and site-content bundles. Under `publication-v1` and `uploader-v1`,
 the credential provider uploads every managed member with a bearer no other
 process holds, and only its `release` moves a channel. The credential
 provider, the extension SDK and the Put registry therefore need one
@@ -54,8 +53,7 @@ GET  {base}/{namespace}/{package}/versions/{version}/manifest
 | `deployment` | `application/vnd.putnami.infra.deployment.v2+json` | none |
 
 An `archive` blob is `application/gzip`, except the CLI's own release, whose
-platform assets may be raw executables (`application/octet-stream`, CLI
-decision D-W2). A release archive is a member of ecosystem `archive`; a config, migration,
+platform assets may be raw executables (`application/octet-stream`). A release archive is a member of ecosystem `archive`; a config, migration,
 doc or deployment member is a member of ecosystem `put`. Both live on the Put registry.
 
 A `deployment` manifest is a workload's deployment declaration: the canonical
@@ -198,4 +196,4 @@ publisher (`tooling/extension-sdk/putpublish`) proves the rest in its own
 tests: it stores each kind at its payload digest, reuses only the same
 manifest, refuses a member before any request, sends its bearer, and checks
 each answer against its request. The design intent lives in
-[`doc/adr/0001-immutable-write-without-a-channel.md`](doc/adr/0001-immutable-write-without-a-channel.md).
+[`doc/adr/immutable-write-without-a-channel.md`](doc/adr/immutable-write-without-a-channel.md).

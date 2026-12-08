@@ -18,7 +18,7 @@ const emitManifestFile = "emit-manifest.json"
 // runBuildEmit writes the emit manifest of the project's dependency closure:
 // each TypeScript module keyed on the JavaScript Bun emits for it, every other
 // file on its bytes, less the files of its dependencies that no test reaches
-// (internal/emit, ADR 0016). A project whose tests another
+// (internal/emit). A project whose tests another
 // runner than Bun runs keys every module on its bytes.
 func runBuildEmit(ctx *pctx.Context, emitter *jsonl.Emitter, _ []string) (string, map[string]any, error) {
 	bunBin, err := resolveBunBin()
@@ -91,7 +91,7 @@ func emitMembers(ctx *pctx.Context) []emit.Member {
 
 // emitFiles lists a member's candidate cut, the files Git does not ignore: from
 // the job context when it carries the member's cut, which is the cut the key
-// holds (ADR 0014), else from Git, and from the disk when Git does not manage
+// holds, else from Git, and from the disk when Git does not manage
 // the member, as the key reads it there.
 func emitFiles(ctx *pctx.Context) func(root string) ([]string, error) {
 	return func(root string) ([]string, error) {

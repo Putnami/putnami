@@ -9,7 +9,7 @@ import (
 // The run's reader answers every directory of its work tree with the
 // baseline ReadReleaseBaseline reads there, and a directory it cannot place
 // in that work tree, a nested repository, a link or a path outside the root,
-// is read there as ReadReleaseBaseline reads it (tooling/cli ADR 0110).
+// is read there as ReadReleaseBaseline reads it.
 func TestTheReleaseBaselineReaderReadsWhatEachDirectoryReads(t *testing.T) {
 	root, _ := releasedAPIRepo(t)
 	writeCommit(t, root, "web/a.go", "feat(web)!: break the web")

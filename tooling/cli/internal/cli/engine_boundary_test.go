@@ -16,7 +16,7 @@ import (
 
 // The engine boundary, enforced.
 //
-// ADR 0001 §3 says the scheduler is an internal execution stage and no adapter
+// The scheduler is an internal execution stage and no adapter
 // constructs or configures one. Slices A3a–A5b made that TRUE (five run loops
 // collapsed to one); this test makes it ENFORCED, so the sixth run loop cannot
 // appear the first time someone needs to execute jobs and does not know the
@@ -162,7 +162,7 @@ var restrictedJobSymbols = map[string]map[string]string{
 	schedulerImportPath: {
 		"RunPlan":         "the ONE execution entry (engine/execute.go); a second caller is a run without the session file, run markers, profiler or remote cache",
 		"RunRequest":      "RunPlan's argument; naming it outside the engine means assembling a run elsewhere",
-		"Scheduler":       "ADR 0001 §3: no adapter constructs or configures a scheduler.Scheduler",
+		"Scheduler":       "no adapter constructs or configures a scheduler.Scheduler",
 		"SchedulerConfig": "scheduler tuning is derived from the engine Request's global flags, in one place",
 		"SchedulerResult": "the raw scheduler result; adapters read the canonical engine.SessionResult instead",
 	},
@@ -241,7 +241,7 @@ func TestEngineBoundary_OnlyTheEngineRunsJobs(t *testing.T) {
 	sort.Strings(violations)
 	if len(violations) > 0 {
 		t.Errorf("%d reference(s) to the jobs execution surface outside %s:\n    %s\n"+
-			"  ADR 0001 §3: the scheduler is an internal execution stage. Route the work through\n"+
+			"  The scheduler is an internal execution stage. Route the work through\n"+
 			"  engine.Engine.Run instead — it owns selection, planning, preflight, the cache, the\n"+
 			"  session file, run markers and the canonical result. Adding a case here is a new ADR.",
 			len(violations), enginePackageDir, strings.Join(violations, "\n    "))
@@ -502,7 +502,7 @@ func TestEngineBoundary_SchedulerSeamIsPackagePrivate(t *testing.T) {
 		if unexported, isForbidden := forbidden[fn.Name.Name]; isForbidden {
 			t.Errorf("internal/jobs/scheduler/scheduler.go declares exported %s — it must be %s.\n"+
 				"  Exporting it hands every package a way to build a run without the engine's\n"+
-				"  session, run markers, profiler and remote cache (ADR 0001 §3).", fn.Name.Name, unexported)
+				"  session, run markers, profiler and remote cache.", fn.Name.Name, unexported)
 		}
 	}
 	for name, found := range want {

@@ -16,7 +16,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runnersource"
 )
 
-// This file is the ADMISSION LAYER ADR 0032 defers to ADR 0037:
+// This file is the ADMISSION LAYER of a hosted run:
 // the snapshot carries tracked and non-ignored untracked bytes, and a planned
 // task may still need more — a git-ignored file its cache key selects, or an
 // environment variable its key reads. Nothing here plans or schedules; it

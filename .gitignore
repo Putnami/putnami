@@ -81,7 +81,7 @@ samples/bun.lock
 
 # Generated Go clients. client-generate writes client.gen.go from the provider's
 # committed contract, and Git holds none
-# (tooling/clientgen-extension/doc/adr/0007-a-generated-client-is-built-not-committed.md).
+# (tooling/clientgen-extension/doc/adr/a-generated-client-is-built-not-committed.md).
 client.gen.go
 
 # BEGIN PUTNAMI AUDIT MANAGED

@@ -145,8 +145,7 @@ func ensureLockedExtensions(
 			note(name, err)
 		}
 	}
-	// Each locked dependency of a restored extension restores the same way
-	// (ADR 0066). A dependency the lock does not pin is never resolved here:
+	// Each locked dependency of a restored extension restores the same way. A dependency the lock does not pin is never resolved here:
 	// discovery reports it with its dependent, and the run plan's
 	// missing-extension check names it.
 	walk := extension.WalkWorkspaceGraph(wsRoot, cfg, lf, extension.WalkOptions{

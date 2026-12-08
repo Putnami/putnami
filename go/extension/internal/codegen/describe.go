@@ -855,8 +855,8 @@ func acquireDescribeLock(genDir string) (func(), error) {
 // resetCededSchemaToGenerateStaging rebuilds .gen/schema from build-generate's
 // staged output before this run observes that tree.
 //
-// .gen/schema is build-describe's declared output and build-generate cedes it
-// (ADR 0005). collectArtifacts merges the two OpenAPI producers against the
+// .gen/schema is build-describe's declared output and build-generate cedes it.
+// collectArtifacts merges the two OpenAPI producers against the
 // BEFORE snapshot, and stagedSchemaArtifacts promotes what generate staged but
 // the describe binary never rewrote. Generate keeps its own copy under
 // .gen/generate-staging/schema, and this rebuilds .gen/schema from it.
@@ -1054,8 +1054,8 @@ func collectArtifacts(projectPath, genDir string, commit bool, before schemaSnap
 					//
 					// Promotion is deliberately VERBATIM, here as for every artifact
 					// but the route inventory, whose committed form is the .gen
-					// artifact without its digest (protocols/http-routes ADR 0003):
-					// the committed copy is otherwise byte-identical to the .gen one. The
+					// artifact without its digest: the committed copy is otherwise
+					// byte-identical to the .gen one. The
 					// single-project stability contract is enforced where the
 					// manifest is produced (the emitter scopes packages[] to the
 					// project's capability surface, and canonical emission drops
@@ -1108,8 +1108,8 @@ func collectArtifacts(projectPath, genDir string, commit bool, before schemaSnap
 }
 
 // committedRouteInventory answers the committed form of the route inventory
-// collectArtifacts would promote, the .gen artifact without its digest
-// (protocols/http-routes ADR 0003), or nil when it promotes none. It reads the
+// collectArtifacts would promote, the .gen artifact without its digest, or nil
+// when it promotes none. It reads the
 // artifact with the protocol's strict parser before any schema is promoted, so
 // an inventory the parser refuses fails the run and leaves every committed
 // file as it was.
@@ -1344,7 +1344,7 @@ func mergeIntoManifest(projectPath string, artifacts []string) error {
 // leaves a file that already holds body untouched, and replaces any other
 // through a rename, so a reader never sees a partial file. A generated
 // client's client-generate reads its provider's committed contract with no
-// ordering on this build (clientgen ADR 0007): an in-place rewrite of the same
+// ordering on this build (clientgen ADR a-generated-client-is-built-not-committed): an in-place rewrite of the same
 // bytes could hand it a truncated contract.
 func promoteCommittedArtifact(dst string, body []byte) error {
 	if current, err := os.ReadFile(dst); err == nil && bytes.Equal(current, body) { //nolint:gosec // G304: the project's own artifact

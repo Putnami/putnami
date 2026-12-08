@@ -41,7 +41,7 @@ func HoldNativeCredentialsForTest(window time.Duration) (restore func()) {
 var materializeNativeCredential = registrycred.MaterializeNativeCredential
 
 // nativeCredentials holds the run's answer for each host whose native registry
-// credential a job declared (CLI ADR 0101). The engine calls the seam once per
+// credential a job declared. The engine calls the seam once per
 // host and per validity window, before the first job that needs it; the jobs
 // that need the host while a call runs wait for it and share its answer.
 type nativeCredentials struct {
@@ -72,7 +72,7 @@ func withNativeCredentials(ctx context.Context, credentials *nativeCredentials) 
 // the answer that holds for the host its task declares, materialized first
 // when the run holds none. It returns "" when the job declares no host, the
 // context carries no run answers (a job run outside the scheduler), or the run
-// is hosted: a hosted run calls nothing (ADR 0055), and its jobs skip the
+// is hosted: a hosted run calls nothing, and its jobs skip the
 // credential themselves.
 func nativeCredentialEnv(ctx context.Context, job *ScheduledJob) string {
 	credentials, _ := ctx.Value(nativeCredentialsKey{}).(*nativeCredentials)
@@ -116,7 +116,7 @@ func (c *nativeCredentials) ensure(ctx context.Context, host string) (extensionp
 	}
 	start := c.now()
 	// The child is a CLI that loads the workspace's extensions, as
-	// `putnami cloud release-set` is (ADR 0055 §4).
+	// `putnami cloud release-set` is.
 	runcredential.MarkRepositoryCodeStarted("putnami " + registryproto.SeamParentCommand + " " + registryproto.SeamSubcommand)
 	// A job canceled while the call runs does not cut it short for the jobs
 	// waiting on the same host: the seam bounds the call itself, at its 10 s

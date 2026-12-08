@@ -117,9 +117,7 @@ a crate cargo's home lacks fails the step rather than reaching the network.
 | `publish --crates` | Keeps the network: `cargo publish` uploads to its registry. |
 
 An offline task installs no Rust and no test tool: a hosted run runs the
-`rustc`, cargo-nextest and cargo-llvm-cov on its runner's `PATH`. The choices
-behind these jobs are in
-[ADR 0001](https://github.com/Putnami/putnami/blob/main/rust/extension/doc/adr/0001-cargo-runs-offline-from-the-fetched-home.md).
+`rustc`, cargo-nextest and cargo-llvm-cov on its runner's `PATH`.
 
 ## Crates and stack roots
 

@@ -18,7 +18,7 @@ import (
 )
 
 // frameworksPolicy is the putnami.ci.json distribution section of a
-// repository that opted into recording member frameworks (protocols/distribution ADR 0008).
+// repository that opted into recording member frameworks.
 func frameworksPolicy() *ciproto.Distribution {
 	return &ciproto.Distribution{Namespace: "putnami", MemberFrameworks: true}
 }
@@ -109,7 +109,7 @@ func releasedMember(t *testing.T, set *distribution.ReleaseSet, ecosystem distri
 }
 
 // TestReleaseSetFrameworksAreOffUntilTheRepositoryOptsIn pins the rollout
-// contract of protocols/distribution ADR 0008: without
+// contract of member frameworks: without
 // `distribution.memberFrameworks`, the commit reads no module graph and the
 // released set carries no frameworks, whatever other provenance is declared.
 func TestReleaseSetFrameworksAreOffUntilTheRepositoryOptsIn(t *testing.T) {

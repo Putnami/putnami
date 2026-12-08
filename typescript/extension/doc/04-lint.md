@@ -49,7 +49,7 @@ Each project lints with one linter, Biome or ESLint, chosen in this order:
 2. **The `lint` script** of the project's `package.json`: ESLint when its first command runs `eslint`, plainly, by a `node_modules/.bin` path, or through `npx`, `bunx`, `pnpm exec`, `yarn` or `npm exec`.
 3. **Biome** otherwise.
 
-A configuration file never chooses: an `eslint.config.js` alone leaves a project on Biome. `putnami deps install` writes a root `biome.json` only when a project lints with Biome, so a workspace whose projects all lint with ESLint, or keep their lint on another tool, gets none. The `lint` script only names the linter: its arguments do not run, so a flag such as `--max-warnings 0` belongs in the ESLint configuration. An ESLint lint whose script carries arguments other than `.`, or chains another command, reports a `typescript.lint_script_arguments_ignored` warning that names them. [ADR 0009](./adr/0009-a-project-lints-with-biome-or-eslint.md) records the choice.
+A configuration file never chooses: an `eslint.config.js` alone leaves a project on Biome. `putnami deps install` writes a root `biome.json` only when a project lints with Biome, so a workspace whose projects all lint with ESLint, or keep their lint on another tool, gets none. The `lint` script only names the linter: its arguments do not run, so a flag such as `--max-warnings 0` belongs in the ESLint configuration. An ESLint lint whose script carries arguments other than `.`, or chains another command, reports a `typescript.lint_script_arguments_ignored` warning that names them.
 
 ## ESLint
 
@@ -178,8 +178,7 @@ it: those are the files the lint's key holds, since the key's file walk
 follows no ignore rule either. So the guard starts no git, and building the
 project into `dist` or `out` does not move the lint's key; an output directory
 of another name is in the key, and the guard reads the test files compiled
-into it
-([ADR 0014](adr/0014-a-typescript-job-reads-the-tree-from-its-context.md)).
+into it.
 
 A skip or focus that stays on purpose carries a reviewed exception, on the same
 line or on a comment line of its own just above:

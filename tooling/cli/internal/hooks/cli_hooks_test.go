@@ -349,7 +349,7 @@ func TestRunCLIHooks_InjectsWorkspaceEnv(t *testing.T) {
 	}
 }
 
-// TestShellNotFound_NamesGitForWindows pins D-W3: on Windows the missing-sh
+// TestShellNotFound_NamesGitForWindows pins that on Windows the missing-sh
 // error names Git for Windows as the prerequisite; elsewhere it is unchanged.
 func TestShellNotFound_NamesGitForWindows(t *testing.T) {
 	spectest.Proves(t, "cli/windows-consumers", "windows-prerequisites-are-named", "a-missing-sh-names-git-for-windows")

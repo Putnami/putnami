@@ -5,6 +5,5 @@
   "statement": "a project names what a command waits for under commands.<command>.dependsOn of putnami.json, as command or ^command",
   "settled": "2026-11-26",
   "settledBy": "fdumay",
-  "adr": "tooling/cli/doc/adr/0097-a-project-names-what-a-command-waits-for.md",
   "reviewOnly": true
 }

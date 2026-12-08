@@ -171,4 +171,4 @@ Two implementations prove the rest in their own tests. The SDK publisher
 zip the registry stored and that a 409 is a reuse only when the caller allows
 it. The Go extension's publish job (`go/extension`) proves that a publish sets
 no channel and calls no release. The design intent lives in
-[`doc/adr/0001-bespoke-write-standard-read.md`](doc/adr/0001-bespoke-write-standard-read.md).
+[`doc/adr/bespoke-write-standard-read.md`](doc/adr/bespoke-write-standard-read.md).

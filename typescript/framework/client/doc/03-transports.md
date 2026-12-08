@@ -162,7 +162,7 @@ HTTP/JSON transport using the Fetch API. Used for OpenAPI-generated clients.
 - Appends query parameters as URL search params
 - Throws `ClientRequestError` for 4xx responses and `ClientServerError` for 5xx
 - The error message is extracted from a `message` field in the JSON response body, or defaults to `HTTP {status}`
-- Validates the response body against the provider's published schema. A property the schema does not declare is dropped from the returned value, not refused, so a provider can add an optional response property and roll out before its consumers; every declared property is still validated. Stream messages and declared error `details` follow the same rule, and a request body with an undeclared property is still refused. See [ADR 0014](../../../../protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md).
+- Validates the response body against the provider's published schema. A property the schema does not declare is dropped from the returned value, not refused, so a provider can add an optional response property and roll out before its consumers; every declared property is still validated. Stream messages and declared error `details` follow the same rule, and a request body with an undeclared property is still refused. See [ADR a-client-drops-a-response-property-it-does-not-declare](../../../../protocols/clientcontract/doc/adr/a-client-drops-a-response-property-it-does-not-declare.md).
 
 ### Direct Usage (Custom Clients)
 
@@ -220,7 +220,7 @@ const blob = await client.getBlob({ path: { id: '1' } });
 - **Only `rest-json` carries octets.** A contract that dispatches them on
   Connect is refused at generation.
 
-See [ADR 0005](../../../../go/framework/api/doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md).
+See [ADR a-raw-octet-payload-is-declared-and-bounded](../../../../go/framework/api/doc/adr/a-raw-octet-payload-is-declared-and-bounded.md).
 
 ### Raw HTTP streams
 
@@ -247,7 +247,7 @@ are refused for streamed operations. Authentication, cancellation and deadlines
 still apply. This remains unary HTTP and adds no message or WebSocket framing.
 Existing bounded `Binary(...)` declarations retain their previous behavior.
 
-See [ADR 0011](../../../../go/framework/api/doc/adr/0011-streamed-octets-carry-their-own-media-type.md).
+See [ADR streamed-octets-carry-their-own-media-type](../../../../go/framework/api/doc/adr/streamed-octets-carry-their-own-media-type.md).
 
 ## Verbatim success bodies
 
@@ -270,8 +270,6 @@ const item = await items.getItems_id({ path: { id: '123' } }, { successBody: raw
   operation declares nothing to deliver.
 - **A cached answer delivers the stored bytes**, copied, so the sink never
   aliases the cache. A failed call leaves the sink empty.
-
-See [ADR 0007](adr/0007-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
 
 ## Provider-owned WebSocket wires
 
@@ -478,8 +476,7 @@ If the provider does not echo the subprotocol, the client refuses with
 
 ### One session for every transport
 
-SSE and WebSocket streams both run through `StreamSession`
-([ADR 0003](adr/0003-one-stream-session-owns-every-transport-lifecycle.md)):
+SSE and WebSocket streams both run through `StreamSession`:
 
 - five phases — `connecting → admitted → active → terminal → closed` — always
   reaching `closed`;

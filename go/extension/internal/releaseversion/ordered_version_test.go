@@ -8,7 +8,7 @@ import (
 )
 
 // TestOrderedPrereleaseIsValidAndSortsByCommitTime pins the version shape the
-// CLI stamps (ADR 0018) against the Go module rules: it is a valid module
+// CLI stamps (ADR ordered-prerelease-versions) against the Go module rules: it is a valid module
 // version, a newer commit sorts after an older one whatever its SHA, and the
 // prior <base>-<sha> shape stays valid.
 func TestOrderedPrereleaseIsValidAndSortsByCommitTime(t *testing.T) {

@@ -11,7 +11,7 @@ verified change. It uses public CLI surfaces only.
    declares the `@putnami/sdd` extension, add `putnami features inspect
    <feature>`, `putnami specs list`, and `putnami specs inspect <feature>`;
    those four command groups are not part of the CLI
-   ([ADR 0013](adr/0013-sdd-as-a-standalone-extension.md)). Feature maturity
+   ([ADR sdd-as-a-standalone-extension](adr/sdd-as-a-standalone-extension.md)). Feature maturity
    describes evidence; package support describes the compatibility promise.
    They are independent.
 3. Select projects by exact project, scope, target expression, current

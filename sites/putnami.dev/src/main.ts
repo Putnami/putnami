@@ -68,7 +68,7 @@ export const app = () => {
       // this registers the file as a shipped asset.
       .use(supportCatalog())
       .use(prerenderDocs(documentation))
-      // Evidence, never authority (ADR 0001): one machine row per contract the
+      // Evidence, never authority: one machine row per contract the
       // components above enforced. `putnami architecture validate` joins those
       // rows to the declarations in putnami.architecture.json; registering the
       // plugin cannot create a permission, only a reviewed manifest edit can.

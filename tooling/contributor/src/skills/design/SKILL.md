@@ -1,14 +1,15 @@
 ---
 name: design
-description: Settle a technical choice against native project and architecture contracts, with a bounded prototype or a durable decision record when the choice needs one
+description: Settle a technical choice against native project and architecture contracts, with a bounded prototype when the choice needs one, and a decision only when a check holds it
 ---
 
 # Design
 
 Resolve a material implementation choice from the accepted outcome and spec.
-Reuse a current design when the change is settled. A native architecture
-declaration or ADR is its own authoritative source; do not mint a parallel
-architecture registry.
+Reuse a current design when the change is settled. Only a check carries
+authority: a decision's check, an architecture declaration, or a spec
+requirement a test proves. An ADR explains a past choice and binds nothing. Do
+not mint a parallel architecture registry.
 
 Resolve the consumer CLI in each shell:
 
@@ -19,8 +20,8 @@ if [ -x ./putnamiw ]; then
 fi
 ```
 
-Read repository instructions, mandate, spec, settled decisions, existing
-ADRs and design. Discover with the CLI first: `context map`, `context pack`,
+Read repository instructions, mandate, spec, settled decisions and
+design. Discover with the CLI first: `context map`, `context pack`,
 `projects describe`, `specs` and `features`. Use native project, dependency
 and scope selection to identify affected contracts and contributors; backlog
 labels do not assign ownership. Follow [build](../build/SKILL.md) and the
@@ -69,24 +70,35 @@ and is reported unavailable when it cannot move. Avoid a new runtime or
 dependency merely to show a result. Reused prototype code enters build as
 ordinary source, subject to review, gate and local proof.
 
-## A durable decision
+## A decision
 
-Record an ADR only when the change rests on a durable choice; a routine
-correction needs none. Read the owning project's existing decisions first: a
-settled value stays settled unless the same authorized change updates its
-decision source. An ADR cannot settle a choice outside the mandate or one
-reserved to another owner: record it as pending, with the responsible
-authority. In the owning project's ADR location, state the decision, its
-observable consequences, the alternatives, the affected contracts, the
-migration and the reversal. A machine-checkable rule goes in its own
-`decisions/<id>.json` file, named by a slug id that says what it settles,
-pointing to its ADR.
+The design lives in the proposal body, which the squash commit keeps; a
+routine choice needs no other record. Record a rule only where a check holds
+it, in the project that owns it:
+
+- a declared value: a `decisions/<id>.json` file with a `json-value` check,
+  named by a slug id that says what it settles;
+- a boundary or a dependency: the domain's `putnami.architecture.json`;
+- a behavior: a requirement of the feature's spec, proved by a test;
+- a measured objective, in a benchmark run or an environment: a `threshold`
+  requirement of the feature, with its metric, target and window.
+
+A rule no check can hold is not recorded: write no review-only decision.
+Write an ADR only for a one-way door, such as a public wire contract, a data
+format, a security model or a cost commitment: a short record of why, and of
+the condition that reopens it. It never restates a rule a check holds.
+
+A record never defends worse code. When the change does better than a
+decision, a spec or an ADR says, it changes that record in the same change,
+with the evidence; a one-way door also needs its owner. A choice outside the
+mandate, or reserved to another owner, stays pending with the responsible
+authority.
 
 ## Challenge and return
 
 Ask a distinct [review](../review/SKILL.md) to challenge a material design,
-prototype conclusion or ADR against the exact versions it examined. Preserve
-original objections and append evidence-backed resolutions. Return the design
+prototype conclusion, decision or ADR against the exact versions it examined.
+Preserve original objections and append evidence-backed resolutions. Return the design
 source reference, the decision status, acceptance and proof path, scope
 positions, open findings and the next result. No design, prototype or ADR
 proves the implementation, grants publication, or waives a producer check.

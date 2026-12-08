@@ -18,7 +18,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 )
 
-// Extension dependencies (ADR 0066).
+// Extension dependencies.
 //
 // The extensions putnami.workspace.json declares are the roots of a graph. The
 // graph also holds every registry extension (@scope/name) that the manifest of

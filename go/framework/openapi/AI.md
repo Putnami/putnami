@@ -55,7 +55,7 @@ api.Endpoint("POST", "/users").
 ```
 
 `MayThrowDetails(code, api.Type[T]())` publishes `T` as the declared error's
-`x-putnami-client` schema — the `details` member, never the envelope (ADR 0006)
+`x-putnami-client` schema — the `details` member, never the envelope (clientcontract ADR a-declared-error-schema-describes-details)
 — and documents `details` on the error response for that status: `T`, or
 `anyOf` the declared types in error-code order when several codes share the
 status. `MayThrow` and `Throws` publish no details schema.
@@ -84,7 +84,7 @@ its fixed media entry and positive byte-bound extension.
 `map[string]json.RawMessage` → `{type: object, additionalProperties: true}`.
 Generated clients carry them as `json.RawMessage` / `unknown`. The error
 envelope's `details` member uses the same declaration, so no error response
-publishes `{}`. See `protocols/clientcontract/doc/adr/0008-opaque-json-is-a-declaration.md`. Self-referential
+publishes `{}`. Self-referential
 types are emitted under `components.schemas` and referenced via `$ref`.
 Struct field selection matches `encoding/json`, including anonymous promotion,
 dominance, ambiguity omission, and exact Go-name fallback for absent or invalid
@@ -134,7 +134,7 @@ route:
   that reports `OptionalAuthentication()` true (`security.Options{Optional:
   true}`) publishes its credential alternatives first and the anonymous
   alternative last, and the plain OpenAPI operation adds the empty requirement
-  `{}`. See `go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+  `{}`. See `go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
 - **External operations.** A route declared with
   `Client(api.ClientOperationOptions{External: "OCI Distribution Specification v1.1"})`
   carries `x-putnami-external-contract` with that authority and no
@@ -144,7 +144,6 @@ route:
   document shares them. Every first-party reader skips the operation. A blank
   authority, `External` combined with another client option, or `External` in
   a document without a client contract fails generation with the route named.
-  See `protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md`.
 
 ## Build-time generation (Describer)
 
@@ -176,8 +175,7 @@ This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). It renders one half of the
 [`go/api-contracts`](../api/putnami.features.json) feature, whose
 [specification](../api/specs/api-contracts.json) is owned by
-[`go.putnami.dev/api`](../api); this package's own durable decision is the
-[final-route-set ADR](doc/adr/0001-publish-the-final-route-set.md). Before v1.0,
+[`go.putnami.dev/api`](../api). Before v1.0,
 follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

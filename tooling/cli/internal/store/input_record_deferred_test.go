@@ -40,8 +40,7 @@ func plantedRecord(t *testing.T, root, p string, patterns []string) (*fileindex.
 // In a machine worker a sampled answer is not collected while the run uses
 // it: the run uses the answer, and the worker collects it once the run
 // returned. One that differs then empties the record on disk, so the next
-// run answers nothing from it and collects every digest (tooling/cli ADR
-// 0113 §1).
+// run answers nothing from it and collects every digest.
 func TestAWorkerChecksASampledAnswerOnceTheRunReturned(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	must(t, err)

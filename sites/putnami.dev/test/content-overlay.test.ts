@@ -23,6 +23,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { specTest } from '@putnami/spectest';
 import { fileExists } from '@putnami/utils';
 import { authorizeRefresh, type RefreshTokenVerifier } from '../src/plugins/content-overlay.plugin';
 import { ingestBundle, overlayVersionDir } from '../src/lib/content/ingest';
@@ -364,81 +365,99 @@ describe('ingest pipeline', () => {
     expect(existsSync(join(active, 'stale.md'))).toBe(false); // replaced wholesale, never merged
   });
 
-  it('never serves a version built from another baked docs tree (two worktrees, one machine)', async () => {
-    const blob = blobFor(CLOUD_FILES);
-    const digest = sha256Hex(blob);
-    // Both servers share the machine's versions directory, as under the OS temp dir.
-    const versionsDir = mkTmp('versions');
-    const worktreeA = bakedRootWithIntro();
-    const worktreeB = mkTmp('baked');
-    writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nworktree B intro\n');
-    const converge = (baked: string) =>
-      ingestBundle({
-        bundle: IDENTITY,
-        digest,
-        bakedDocsRoot: baked,
-        sizeCapBytes: SIZE_CAP,
-        versionsDir,
-        fetchBlob: async () => blob,
-        onSwap: async () => {},
-        log: () => {},
-      });
+  specTest(
+    'never serves a version built from another baked docs tree (two worktrees, one machine)',
+    {
+      feature: 'putnami-dev/public-documentation',
+      requirement: 'an-overlay-version-is-keyed-by-its-sources',
+      check: 'overlay-version-never-crosses-baked-trees',
+    },
+    async () => {
+      const blob = blobFor(CLOUD_FILES);
+      const digest = sha256Hex(blob);
+      // Both servers share the machine's versions directory, as under the OS temp dir.
+      const versionsDir = mkTmp('versions');
+      const worktreeA = bakedRootWithIntro();
+      const worktreeB = mkTmp('baked');
+      writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nworktree B intro\n');
+      const converge = (baked: string) =>
+        ingestBundle({
+          bundle: IDENTITY,
+          digest,
+          bakedDocsRoot: baked,
+          sizeCapBytes: SIZE_CAP,
+          versionsDir,
+          fetchBlob: async () => blob,
+          onSwap: async () => {},
+          log: () => {},
+        });
 
-    // Server A activates the overlay first.
-    expect((await converge(worktreeA)).outcome).toBe('updated');
-    const activeA = getActiveDocsRoot(worktreeA);
+      // Server A activates the overlay first.
+      expect((await converge(worktreeA)).outcome).toBe('updated');
+      const activeA = getActiveDocsRoot(worktreeA);
 
-    // Server B, a separate process with another baked tree, converges to the same bundle.
-    resetOverlayForTest();
-    expect((await converge(worktreeB)).outcome).toBe('updated');
-    const activeB = getActiveDocsRoot(worktreeB);
-    expect(activeB).not.toBe(activeA);
-    expect(readFileSync(join(activeB, '01-intro.md'), 'utf8')).toBe('# Intro\nworktree B intro\n');
-    // B's activation leaves A's version alone: A keeps serving its own pages.
-    expect(readFileSync(join(activeA, '01-intro.md'), 'utf8')).toBe('# Intro\nbaked intro\n');
+      // Server B, a separate process with another baked tree, converges to the same bundle.
+      resetOverlayForTest();
+      expect((await converge(worktreeB)).outcome).toBe('updated');
+      const activeB = getActiveDocsRoot(worktreeB);
+      expect(activeB).not.toBe(activeA);
+      expect(readFileSync(join(activeB, '01-intro.md'), 'utf8')).toBe('# Intro\nworktree B intro\n');
+      // B's activation leaves A's version alone: A keeps serving its own pages.
+      expect(readFileSync(join(activeA, '01-intro.md'), 'utf8')).toBe('# Intro\nbaked intro\n');
 
-    // A rebuild of worktree B after a docs edit does not reuse its previous version.
-    writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nedited intro\n');
-    resetOverlayForTest();
-    expect((await converge(worktreeB)).outcome).toBe('updated');
-    const rebuilt = getActiveDocsRoot(worktreeB);
-    expect(readFileSync(join(rebuilt, '01-intro.md'), 'utf8')).toBe('# Intro\nedited intro\n');
-    expect(existsSync(activeB)).toBe(false); // the superseded version is collected
-  });
+      // A rebuild of worktree B after a docs edit does not reuse its previous version.
+      writeFileSync(join(worktreeB, '01-intro.md'), '# Intro\nedited intro\n');
+      resetOverlayForTest();
+      expect((await converge(worktreeB)).outcome).toBe('updated');
+      const rebuilt = getActiveDocsRoot(worktreeB);
+      expect(readFileSync(join(rebuilt, '01-intro.md'), 'utf8')).toBe('# Intro\nedited intro\n');
+      expect(existsSync(activeB)).toBe(false); // the superseded version is collected
+    },
+  );
 
-  it('collects the scope of a removed worktree, and keys a version by the baked mounts', async () => {
-    const blob = blobFor(CLOUD_FILES);
-    const digest = sha256Hex(blob);
-    const versionsDir = mkTmp('versions');
-    const worktreeA = bakedRootWithIntro();
-    const worktreeB = bakedRootWithIntro();
-    const converge = (baked: string, bakedMounts: string[] = []) =>
-      ingestBundle({
-        bundle: IDENTITY,
-        digest,
-        bakedDocsRoot: baked,
-        bakedMounts,
-        sizeCapBytes: SIZE_CAP,
-        versionsDir,
-        fetchBlob: async () => blob,
-        onSwap: async () => {},
-        log: () => {},
-      });
+  specTest(
+    'collects the scope of a removed worktree, and keys a version by the baked mounts',
+    {
+      feature: 'putnami-dev/public-documentation',
+      requirement: 'an-overlay-version-is-keyed-by-its-sources',
+      check: 'overlay-version-is-keyed-by-baked-mounts-and-scoped-per-root',
+    },
+    async () => {
+      const blob = blobFor(CLOUD_FILES);
+      const digest = sha256Hex(blob);
+      const versionsDir = mkTmp('versions');
+      const worktreeA = bakedRootWithIntro();
+      const worktreeB = bakedRootWithIntro();
+      const converge = (baked: string, bakedMounts: string[] = []) =>
+        ingestBundle({
+          bundle: IDENTITY,
+          digest,
+          bakedDocsRoot: baked,
+          bakedMounts,
+          sizeCapBytes: SIZE_CAP,
+          versionsDir,
+          fetchBlob: async () => blob,
+          onSwap: async () => {},
+          log: () => {},
+        });
 
-    expect((await converge(worktreeA)).outcome).toBe('updated');
-    const scopeA = dirname(overlayVersionDir(versionsDir, digest, worktreeA));
-    // Same tree content, other baked mounts: another version.
-    expect(overlayVersionDir(versionsDir, digest, worktreeA, ['/docs/99-cloud'])).not.toBe(
-      overlayVersionDir(versionsDir, digest, worktreeA),
-    );
+      expect((await converge(worktreeA)).outcome).toBe('updated');
+      const scopeA = dirname(overlayVersionDir(versionsDir, digest, worktreeA));
+      // Same tree content, other baked mounts: another version.
+      expect(overlayVersionDir(versionsDir, digest, worktreeA, ['/docs/99-cloud'])).not.toBe(
+        overlayVersionDir(versionsDir, digest, worktreeA),
+      );
 
-    // Worktree A is removed; server B's next activation collects A's scope.
-    rmSync(worktreeA, { recursive: true, force: true });
-    resetOverlayForTest();
-    expect((await converge(worktreeB, ['/docs/99-cloud'])).outcome).toBe('updated');
-    expect(existsSync(scopeA)).toBe(false);
-    expect(existsSync(join(overlayVersionDir(versionsDir, digest, worktreeB, ['/docs/99-cloud']), 'docs'))).toBe(true);
-  });
+      // Worktree A is removed; server B's next activation collects A's scope.
+      rmSync(worktreeA, { recursive: true, force: true });
+      resetOverlayForTest();
+      expect((await converge(worktreeB, ['/docs/99-cloud'])).outcome).toBe('updated');
+      expect(existsSync(scopeA)).toBe(false);
+      expect(existsSync(join(overlayVersionDir(versionsDir, digest, worktreeB, ['/docs/99-cloud']), 'docs'))).toBe(
+        true,
+      );
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

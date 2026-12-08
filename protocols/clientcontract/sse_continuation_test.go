@@ -317,7 +317,7 @@ func TestAContinuationRequiresTheSSEContinuationRuntimeCapability(t *testing.T) 
 	if !reflect.DeepEqual(ImplementedRuntimeCapabilities, common) {
 		t.Fatalf("shared capabilities = %v, want the intersection %v", ImplementedRuntimeCapabilities, common)
 	}
-	// Both runtimes implement ADR 0013, so the shared set is the full set.
+	// Both runtimes implement ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly, so the shared set is the full set.
 	if !reflect.DeepEqual(ImplementedRuntimeCapabilities, want) {
 		t.Fatalf("shared capabilities = %v, want %v", ImplementedRuntimeCapabilities, want)
 	}

@@ -64,8 +64,7 @@ func recordSuccessfulBuild(
 	recorded := err == nil
 	workspaceID, provider := remotecache.RunMarkerWorkspaceID(ws), remote.ProviderIdentity()
 	// A marker the provider settled at this commit, under a scope that still
-	// holds, has nothing to advance: the run starts no provider for it
-	// (tooling/cli ADR 0138).
+	// holds, has nothing to advance: the run starts no provider for it.
 	if settled, err := sessStore.SettledMarker(branch, commands, params); recorded && err == nil && settled.Holds(sha, workspaceID, provider) {
 		return
 	}

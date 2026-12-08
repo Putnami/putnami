@@ -32,6 +32,6 @@
     }
   ],
   "decisions": [
-    "go/framework/errors/doc/adr/0001-client-safe-error-disclosure.md"
+    "go/framework/errors/doc/adr/client-safe-error-disclosure.md"
   ]
 }

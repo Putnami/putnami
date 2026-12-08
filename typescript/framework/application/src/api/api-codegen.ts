@@ -46,7 +46,7 @@ export const FILE_METHOD_MAP: Record<string, HttpMethod | 'ws' | 'multi'> = {
 
 /**
  * Export key of the first scanning `api()` plugin's generated route loader. The
- * others take `generatedLoaderKey('api', slot)` (see ApiPlugin and ADR 0006).
+ * others take `generatedLoaderKey('api', slot)` (see ApiPlugin).
  */
 const API_LOADER_KEY = 'api-loader';
 

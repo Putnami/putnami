@@ -586,7 +586,7 @@ func TestWorkspaceInitWritesAReadme(t *testing.T) {
 }
 
 // TestWorkspaceInitWritesTheLFPolicy: a new workspace carries the
-// .gitattributes rule that checks text out with LF on every platform (D-W4).
+// .gitattributes rule that checks text out with LF on every platform.
 func TestWorkspaceInitWritesTheLFPolicy(t *testing.T) {
 	spectest.Proves(t, "cli/windows-consumers", "lf-checkout-policy", "init-writes-the-lf-policy")
 	dir := t.TempDir()

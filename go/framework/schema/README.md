@@ -134,8 +134,7 @@ release notes and migration documentation rather than strict compatibility betwe
 every pre-1.0 minor.
 
 The [struct validation specification](specs/struct-validation.json) defines the
-contract, backed by [a broken constraint declaration is a fault, not a passing
-field](doc/adr/0001-declaration-faults-are-not-validation-results.md).
+contract.
 
 Regression evidence covers [constraints, defaults, coercion, and
 labels](schema_test.go), [the exported API contract](contract_test.go), [the

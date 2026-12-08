@@ -72,14 +72,14 @@ type initSource struct {
 	starter initExtensionConfig
 	markers []string
 	// modes are the adoption modes the extension offers, the default first:
-	// import, delegate, or both, which makes init ask (D-064).
+	// import, delegate, or both, which makes init ask.
 	modes []string
 	// importList reports that the extension reads options import, the
 	// projects a delegated workspace imports, which --import adds to.
 	importList bool
 	// syncExtensions are the extensions the tool's sync declares for the
-	// projects it imports, each only when a target moves to it (ADR 0017
-	// of tooling/stacks): init installs them after the sync, so an import
+	// projects it imports, each only when a target moves to it: init
+	// installs them after the sync, so an import
 	// that moves no target installs nothing.
 	syncExtensions []string
 }
@@ -519,7 +519,7 @@ func withInitProjectArgument(flags initFlags) (initFlags, error) {
 }
 
 // initProposes reports whether init chooses the languages itself: no
-// --extension, --from or --project names what to declare (D-067).
+// --extension, --from or --project names what to declare.
 func initProposes(flags initFlags) bool {
 	return !flags.extensionSet && !flags.fromSet && flags.project == ""
 }
@@ -665,7 +665,7 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		}
 	}
 
-	// Create .gitattributes with the LF policy (D-W4) if it doesn't exist, so
+	// Create .gitattributes with the LF policy if it doesn't exist, so
 	// every checkout, Windows included, hashes the committed bytes. An existing
 	// file is the team's and stays untouched; `putnami doctor` reports a
 	// checkout that converts line endings without the policy.
@@ -762,7 +762,7 @@ func WorkspaceInit(ctx context.Context, wsRoot string, args []string, env Lifecy
 		}
 	}
 
-	// Write the host hooks the opted-in extensions declare (ADR 0081). It
+	// Write the host hooks the opted-in extensions declare. It
 	// runs here, not beside the guidance block, because the workspace
 	// config and the extensions exist only now. A new workspace binds no
 	// collaboration contract, so this writes nothing until one is bound.

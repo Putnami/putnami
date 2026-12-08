@@ -33,8 +33,8 @@ type runReport struct {
 // interactive and persistent forms.
 var runTaskLabel = regexp.MustCompile(`^Run(?:Interactive|Persistent)?Task\((.+)\)$`)
 
-// ReadBatch reads the run report a failed moon run of several projects wrote
-// (ADR 0019 of tooling/stacks): each component's target the command named,
+// ReadBatch reads the run report a failed moon run of several projects
+// wrote: each component's target the command named,
 // passed or cached, or failed with moon's error and the end of the output
 // moon kept for it.
 func ReadBatch(report stacks.BatchReport) map[string]stacks.BatchOutcome {

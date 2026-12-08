@@ -38,7 +38,7 @@ describe('the @putnami/web extension manifest', () => {
       expect(entries.map(({ entry }) => entry)).toContain('bin/i18n');
       for (const { owner, entry } of entries) {
         // A name with its extension resolves in the source only: the archive
-        // holds the bundle under .js (typescript/extension ADR 0012).
+        // holds the bundle under .js.
         expect({ owner, extension: extname(entry) }).toEqual({ owner, extension: '' });
         expect({ owner, source: existsSync(join(projectRoot, `${entry}.ts`)) }).toEqual({ owner, source: true });
       }

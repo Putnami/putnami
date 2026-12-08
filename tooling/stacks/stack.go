@@ -134,8 +134,8 @@ type Stack struct {
 	// RunWith and RunFiltered read the adapted last step. Nil runs each step
 	// as the profile states it.
 	Step func(ctx context.Context, task string, meta Metadata, root RootStep, step []string, info func(string)) ([]string, error)
-	// ReadBatch reads the tool's report once a batch command failed
-	// (ADR 0019): each component it names, with its outcome. A component it
+	// ReadBatch reads the tool's report once a batch command failed: each
+	// component it names, with its outcome. A component it
 	// does not name did not run; a report that names none fails every
 	// component with the command's error. Nil names none.
 	ReadBatch func(report BatchReport) map[string]BatchOutcome

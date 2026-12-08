@@ -792,8 +792,7 @@ func withGeneratePrerequisite(t *testing.T, wsRoot string) {
 // and a `--no-cache` run with nothing in the store. The production-representative
 // proof is the repository itself — `test,validate --projects
 // go.putnami.dev/protocol/architecture`, whose requirement is attested by
-// @putnami/sdd's real suite — and it is recorded in
-// tooling/cli/doc/adr/0026-spec-gate-evidence-scope.md.
+// @putnami/sdd's real suite.
 func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 	clitest.RequireShell(t)
 	wsRoot := t.TempDir()

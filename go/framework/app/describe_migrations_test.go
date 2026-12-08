@@ -163,7 +163,7 @@ func TestDescribe_SkipsMigrationsJSONWhenNoSources(t *testing.T) {
 }
 
 // The Go extension declares <project>/.gen/migrations.json as a build-describe
-// output (go/extension ADR 0005), so its presence has to be a function of what
+// output, so its presence has to be a function of what
 // the current sources contribute. An app that stops contributing migrations must
 // have the earlier view removed, or describe's cache entry would carry a view
 // this run never produced and every later hit would restore it.

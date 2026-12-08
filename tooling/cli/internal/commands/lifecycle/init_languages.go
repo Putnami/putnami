@@ -22,7 +22,7 @@ import (
 // initLanguagesJSON is the language index `putnami init` reads before it has
 // installed anything: a copy of the workspace adapter of every language
 // extension this repository ships, generated from their manifests and held to
-// them by TestInitLanguagesFollowTheExtensionManifests (ADR 0086).
+// them by TestInitLanguagesFollowTheExtensionManifests.
 //
 //go:embed init_languages.json
 var initLanguagesJSON []byte
@@ -73,12 +73,10 @@ var starterNPMRegistries = map[string]json.RawMessage{
 // name instead, and the registries their dependencies install from. Which
 // template greets a new user is init's choice, not language knowledge, so it
 // lives here. TypeScript greets with its web application, which a new user
-// sees answer in a browser; Go and Python with their server (decision
-// init-defaults-to-the-typescript-web-template). typescript-web-database is the
-// web application with one table and no examples (decision
-// a-web-app-starter-may-ship-its-database). The TypeScript starter of an app
-// opts into the app skills its extension ships (decision
-// app-starters-opt-into-their-app-skills).
+// sees answer in a browser; Go and Python with their server.
+// typescript-web-database is the web application with one table and no
+// examples, as its template's spec requires. The TypeScript
+// starter of an app opts into the app skills its extension ships.
 // TestInitStartersNameTheirExtension holds each one to its language's extension
 // and templates.
 var initStarters = map[string]initExtensionConfig{
@@ -317,8 +315,8 @@ func detectInitSources(root string) [][2]string {
 	return found
 }
 
-// proposeInitLanguages is init without --extension, --from or --project
-// (D-067). A monorepo tool marker at the root fails with a usage error that
+// proposeInitLanguages is init without --extension, --from or --project.
+// A monorepo tool marker at the root fails with a usage error that
 // points at init --from. Languages whose markers root holds are asked in a
 // terminal, all preselected, and fail with a usage error that names the
 // --extension command without one. No marker returns nil: the default stands.

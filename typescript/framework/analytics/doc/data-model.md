@@ -233,8 +233,7 @@ An application that composes no `sql()` gets the metrics sink instead of the
 tables. It stores nothing. Each accepted event adds to an OTel counter or
 histogram of `@putnami/application`, which leaves the process only when the
 application exports telemetry (`OTEL_EXPORTER_OTLP_ENDPOINT`, or
-`telemetry()`). See
-[ADR 0006](adr/0006-without-a-database-the-sink-counts-in-metrics.md).
+`telemetry()`).
 
 | Metric | Kind | Attributes |
 |---|---|---|
@@ -307,8 +306,7 @@ Collection is therefore **at-most-once with bounded loss**:
 - a crash, or a drain that outlives its deadline, loses what was queued.
 
 Nothing above is a bug: analytics is not allowed to perturb serving, and a gap
-in a dashboard is cheaper than a slow page
-(`doc/adr/0004-writes-are-asynchronous-and-lossy.md`). What is *delivered* is
+in a dashboard is cheaper than a slow page. What is *delivered* is
 still exactly once — `ON CONFLICT (event_id)` makes a retried event idempotent.
 
 Anything that reads rows back immediately after producing them — a test, a

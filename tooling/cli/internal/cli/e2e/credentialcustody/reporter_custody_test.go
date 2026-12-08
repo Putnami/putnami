@@ -214,7 +214,7 @@ func runReporterBuild(t *testing.T, role string, hosted, install bool) (output s
 	if install {
 		autoInstall = "PUTNAMI_NO_AUTO_INSTALL="
 	}
-	// CI keeps a local run's reporting in the foreground (ADR 0115), so the
+	// CI keeps a local run's reporting in the foreground, so the
 	// log is whole once the run returns, wherever the test runs.
 	code, output := runEngine(t, self, wsRoot, home, hosted, autoInstall, "CI=true",
 		protocolcli.SessionReporterEnv+"=@fixture/reporter", protocolcli.SessionReporterTokenEnv+"="+reporterEnvToken)

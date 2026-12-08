@@ -100,7 +100,7 @@ semantic scope coverage and material decisions. A local checkpoint that was
 not transferred cannot promise another workspace a working asset.
 
 Hosted publication with a parent task and no `--workflow-file` writes its own
-delivery record ([ADR 0019](adr/0019-the-hosted-gate-writes-its-delivery-record.md)):
+delivery record:
 the stages the session recorded, and the final gate and the merge as owed to
 the hosted checks, the merge queue or auto-merge, never as passed. It advances
 no unit and produces no workflow receipt. Pass the exact `--workflow-file` to
@@ -114,7 +114,7 @@ a unit still at `building`, still publishes with its non-closing task
 reference. It names no ready unit and produces no receipt, and the unit keeps
 its stage. The hosted checks never stand for a unit's native proof.
 
-A change that carries no feature requirement, such as an ADR with a
+A change that carries no feature requirement, such as a
 `decisions/<id>.json` file, names no source, and its unit lists no requirement. That unit
 is current: it passes every final check of a current unit (stage at least
 `candidate`, no unresolved decision, no stage blocker, its required receipt)

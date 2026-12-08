@@ -354,20 +354,7 @@
     }
   ],
   "decisions": [
-    "protocols/collaboration/doc/adr/0001-collaboration-provider-contracts.md",
-    "protocols/collaboration/doc/adr/0002-the-contracts-are-published-as-preview.md",
-    "protocols/collaboration/doc/adr/0003-missions-contract.md",
-    "tooling/contributor/doc/adr/0008-build-pushes-its-intent-before-its-code.md",
-    "protocols/collaboration/doc/adr/0004-a-provider-is-declared-under-providers-and-speaks-its-own-wire.md",
-    "protocols/collaboration/doc/adr/0005-missions-status-reads-a-missions-sessions.md",
-    "protocols/collaboration/doc/adr/0006-version-1-is-stable.md",
-    "tooling/contributor/doc/adr/0015-finalize-uploads-its-screenshots-through-the-proposals-contract.md",
-    "protocols/collaboration/doc/adr/0007-a-declared-result-member-may-join-version-1.md",
-    "protocols/collaboration/doc/adr/0008-a-session-leaves-no-empty-mission-behind.md",
-    "protocols/collaboration/doc/adr/0009-a-declared-request-member-may-join-version-1.md",
-    "protocols/collaboration/doc/adr/0010-missions-version-2-adds-typed-runs.md",
-    "protocols/collaboration/doc/adr/0011-a-proposal-carries-its-change-page-as-a-declared-member.md",
-    "protocols/collaboration/doc/adr/0012-a-sync-carries-the-sessions-web-address.md",
-    "protocols/collaboration/doc/adr/0013-a-sync-carries-the-persons-last-request.md"
+    "protocols/collaboration/doc/adr/collaboration-provider-contracts.md",
+    "protocols/collaboration/doc/adr/version-1-is-stable.md"
   ]
 }

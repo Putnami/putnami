@@ -92,8 +92,7 @@ wait on `/readyz`, and `/_/health` serves clients that probe it.
 
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [platform
-endpoints specification](specs/platform-endpoints.json) and the
-[probe-discovery ADR](doc/adr/0001-probe-discovery-happens-on-the-request-path.md).
+endpoints specification](specs/platform-endpoints.json).
 Before v1.0, follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

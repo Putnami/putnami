@@ -21,7 +21,7 @@ const EVENT_STREAM = 'text/event-stream';
 /** What the generated operation declares about a continuable SSE stream. */
 export interface SseContinuationOptions {
   readonly output: ClientSchema;
-  /** The SSE transport's `sse.continuation` (clientcontract ADR 0013). */
+  /** The SSE transport's `sse.continuation` (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). */
   readonly continuation: ClientSseContinuation;
   /**
    * The operation's effective `resilience.stream.reconnect` on a safe stream:
@@ -53,7 +53,7 @@ type SseConnectionOutcome =
   | { readonly kind: 'ended' };
 
 /**
- * The negotiated wire of clientcontract ADR 0013, run over one
+ * The negotiated wire of clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly, run over one
  * {@link StreamSession}. Mirrors `openNegotiatedSSE` in the Go runtime.
  *
  * The wire ends only at an explicit terminal: `complete` ends the session

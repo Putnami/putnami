@@ -355,7 +355,6 @@ may still require documented migrations; see the repository
 
 The durable transaction and unit-of-work contract is
 [`go/persistence-transactions`](specs/persistence-transactions.json). Pool-scoped
-boundaries and the absence of cross-datasource atomicity are recorded in
-[ADR 0001](doc/adr/0001-pool-scoped-transaction-boundaries.md) and protected by
+boundaries and the absence of cross-datasource atomicity are protected by
 [`database_test.go`](database_test.go), [`repository_test.go`](repository_test.go),
 and [`unit_of_work_test.go`](unit_of_work_test.go).

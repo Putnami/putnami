@@ -20,7 +20,7 @@ import (
 // --exclude-standard --directory`) is a function of the names in the
 // directories the untracked walk reads, not of their stats: a run that
 // writes its outputs again under the same names leaves it as it was. Its
-// answer is kept with a witness of three parts (tooling/cli ADR 0136, the
+// answer is kept with a witness of three parts (the
 // ignored listing):
 //
 //   - the stats the repository class reads, and the stats of the rule and
@@ -281,8 +281,7 @@ func (h heldReads) answerIgnoredListing(k string) (string, string, bool) {
 // askingIgnoredListing takes the listing's witness before Git answers, and
 // keeps the answer when the witness is the same once Git answered. The
 // directories it reads are stated before and after too, and the answer is
-// kept only when none moved and each changed outside the record's margin
-// (ADR 0113 §2): a name removed and written again while Git read the
+// kept only when none moved and each changed outside the record's margin: a name removed and written again while Git read the
 // directory leaves the same names, not the same stat.
 func (h heldReads) askingIgnoredListing(dir, k string) func(stdout, stderr string) {
 	before, listing, ok := ignoredListingWitness(dir)

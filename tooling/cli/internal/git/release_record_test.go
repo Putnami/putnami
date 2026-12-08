@@ -78,7 +78,7 @@ func recordPath(t *testing.T) string {
 // A recorded baseline is the baseline Git answers: over every shape of
 // baseline a run records, the run after it answers each one from the record,
 // with no read past a last release, and the same value, commit and prefix
-// as a fresh read (tooling/cli ADR 0113 §4).
+// as a fresh read.
 func TestRecordedReleaseBaselinesAreTheFreshOnes(t *testing.T) {
 	root, _ := releasedAPIRepo(t)
 	writeCommit(t, root, "web/a.go", "feat(web)!: break the web")

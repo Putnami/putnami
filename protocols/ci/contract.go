@@ -157,7 +157,7 @@ type Distribution struct {
 	Visibility string `json:"visibility,omitempty"`
 	// MemberAttribution opts the repository into recording each member's
 	// source project and artifact kind on the sets it publishes
-	// (protocols/distribution ADR 0005). It is off by default because every
+	// (protocols/distribution ADR member-attribution-project-and-kind). It is off by default because every
 	// consumer of a set decodes it strictly: the extensions that publish its
 	// members read the plan, and the release-set provider and its backend read
 	// the released set, and each refuses a field it does not know. Turn it on
@@ -166,7 +166,7 @@ type Distribution struct {
 	MemberAttribution bool `json:"memberAttribution,omitempty"`
 	// MemberSourceTree opts the repository into recording, on each member it
 	// republishes, the git tree of the checkout the member was built from
-	// (protocols/distribution ADR 0005). It is off by default for the same
+	// (protocols/distribution ADR member-attribution-project-and-kind). It is off by default for the same
 	// reason as MemberAttribution: the provider and its backend refuse a
 	// member field they do not know, and an extension built before the field
 	// refuses a plan whose carried-over member records it. Turn it on only
@@ -174,7 +174,7 @@ type Distribution struct {
 	MemberSourceTree bool `json:"memberSourceTree,omitempty"`
 	// MemberFrameworks opts the repository into recording, on each image member
 	// it republishes, the framework versions the member's project resolved
-	// (protocols/distribution ADR 0008). It is off by default for the same
+	// (protocols/distribution ADR member-attribution-project-and-kind). It is off by default for the same
 	// reason as MemberAttribution. Turn it on only once every extension the
 	// workspace pins and its provider know the field.
 	MemberFrameworks bool `json:"memberFrameworks,omitempty"`
@@ -297,8 +297,7 @@ func (r Rule) RetainDays() (int, bool) {
 
 // retainDaysPattern is the accepted duration spelling: a whole number of days.
 // Days are the unit a channel lifetime is authored in, and the only one, so
-// one intent has exactly one spelling and therefore one canonical digest
-// (ADR 0003).
+// one intent has exactly one spelling and therefore one canonical digest.
 var retainDaysPattern = regexp.MustCompile(`^([1-9][0-9]{0,2})d$`)
 
 // Trigger reports which event the rule selects, and whether it selects one.

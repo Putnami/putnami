@@ -434,7 +434,7 @@ The repository must be explainable, not merely green. Its consumers are this rep
 | `comment` | a comment that justifies the code instead of describing it; a lint escape (`//nolint`, `as any`, `@ts-ignore`, `biome-ignore`); a file over 30 % comment lines | a comment states the contract; a lint escape means the code or the rule changes | justification comments auto; escapes and density need the owner |
 | `test-scaffold` | test-only packages, fakes, mocks, harnesses; a project with test lines above twice its source | tests through the public contract, on the real component | owner |
 | `config-surface` | a `PUTNAMI_*` variable read in code and documented nowhere (the scan knows only this prefix) | a documented config key, or deletion | owner |
-| `doc` | an ADR that is superseded, rejected or never adopted; a page linking to a path that no longer exists | ADRs describe the released product, one per settled decision; dangling links go | dangling links auto; ADRs need the owner |
+| `doc` | an ADR that is superseded, rejected or never adopted, or that records a reversible choice; a page linking to a path that no longer exists | an ADR records a one-way door the released product holds; dangling links go | dangling links auto; ADRs need the owner |
 
 Module granularity and god files are reported as observations in the umbrella issue, never as prune proposals: splitting is design work.
 

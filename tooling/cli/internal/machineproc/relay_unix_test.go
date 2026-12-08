@@ -10,7 +10,7 @@ import (
 
 // A relay's close returns only once its resize loop returned: the loop reads
 // the master's and the client's descriptors, which close then closes and the
-// client gives back (CLI ADR 0116 §4).
+// client gives back.
 func TestARelayClosesOnlyOnceItsResizeLoopReturned(t *testing.T) {
 	pipe := func() (*os.File, *os.File) {
 		t.Helper()

@@ -9,16 +9,15 @@ import (
 )
 
 // TypeScriptExtension is the extension an import hands a TypeScript
-// project's targets to (ADR 0017).
+// project's targets to.
 const TypeScriptExtension = "@putnami/typescript"
 
 // TypeScriptPrograms are the programs the TypeScript extension's task of the
 // same name runs. A script that runs one, and nothing chained to it, keeps
 // its tool when the extension takes the task over: the test task runs the
 // Vitest or Jest the script runs, and the lint task the ESLint the script
-// runs, from the project's configuration (ADR 0008 and ADR 0009 of
-// typescript/extension). A build that runs tsc alone is the tscscript
-// package's rule (ADR 0010 of typescript/extension).
+// runs, from the project's configuration. A build that runs tsc alone is the
+// tscscript package's rule.
 var TypeScriptPrograms = map[string][]string{
 	TaskBuild: {"bun build"},
 	TaskTest:  {"bun test", "vitest", "jest", "npx vitest", "npx jest"},
@@ -61,7 +60,7 @@ func TypeScriptRuns(task, script string) bool {
 // test runs the same without: they choose no configuration and no subset of
 // the suite. Any other argument, such as --config, --project or a path,
 // changes what the runner checks, and the extension passes none of the
-// script's arguments (ADR 0008 of typescript/extension).
+// script's arguments.
 var testFlags = map[string]bool{
 	"--run": true, "--coverage": true, "--passWithNoTests": true, "--silent": true,
 	"--ci": true, "--runInBand": true, "-i": true, "--detectOpenHandles": true, "--forceExit": true,

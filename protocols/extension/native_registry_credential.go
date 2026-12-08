@@ -8,7 +8,7 @@ import (
 
 // NativeRegistryCredentialsEnv names the variable that tells a job which
 // native registry credentials the engine materialized for it, and until when
-// each answer holds (CLI ADR 0101). Its value is NativeRegistryCredentials as
+// each answer holds. Its value is NativeRegistryCredentials as
 // JSON. It names hosts, instants and outcomes, never a credential: the token
 // stays in the file the cloud wrote. The engine sets it only for a job whose
 // task declares TaskDefinition.NativeRegistryCredential, and never on a

@@ -19,7 +19,7 @@ import (
 )
 
 // selectionWitness is what a memoized input digest read, kept so that a write
-// inside its region drops it only when the write can move it (ADR 0109): the
+// inside its region drops it only when the write can move it: the
 // directory and patterns it was collected with and the files it selected.
 //
 // A digest gets a witness only when its selection is decided by the names of
@@ -50,7 +50,7 @@ type selectionWitness struct {
 	// unstaged deletion is.
 	cut    string
 	absent []string
-	// record is what the input record witnesses of the digest (ADR 0113),
+	// record is what the input record witnesses of the digest,
 	// nil when it records nothing; recordOnly marks a witness that holds
 	// only that, for a digest the names alone do not decide, which no memo
 	// keeps under this rule.
@@ -295,7 +295,7 @@ const (
 	writeKeeps witnessAnswer = iota
 	// writeMovesIfCandidate: only a "git:" pattern could select a file the
 	// write left, so the write moves the digest unless it lies where Git
-	// lists no candidate (ADR 0106).
+	// lists no candidate.
 	writeMovesIfCandidate
 	// writeMoves: the write moves the digest.
 	writeMoves
@@ -432,7 +432,7 @@ func globDoubleStarReaches(rel, prefix string) bool {
 
 // InputDigestTable is the table of the input record (fileindex.Record) that
 // holds the input digests of cache keys, keyed by their memo key
-// (lookupFileHash), each with its witness (tooling/cli ADR 0113 §1).
+// (lookupFileHash), each with its witness.
 const InputDigestTable = "input-digest"
 
 // recordKey is the input record's key of a digest of patterns, and false
@@ -441,7 +441,7 @@ const InputDigestTable = "input-digest"
 // selectors is keyed by what their answers depend on beside their basis
 // (recordIdentity), and one that reads Git candidates by the environment
 // that selects the repository, its index and its configuration: their values
-// decide the cut as much as the files do (ADR 0113 §1, §3). Whether a
+// decide the cut as much as the files do (§3). Whether a
 // collected digest is recorded is decided from its witness
 // (recordInputDigest).
 func recordKey(key string, patterns []string, expander InputExpander) (string, bool) {
@@ -477,7 +477,7 @@ func recordKey(key string, patterns []string, expander InputExpander) (string, b
 }
 
 // recordedInputDigest answers the digest the input record holds at key when
-// every part of its witness holds now, with the in-run witness of ADR 0109
+// every part of its witness holds now, with the in-run witness
 // rebuilt from the files it recorded, and the record's witness, its parts:
 // its value is the digest and how many of the witness's first parts are the
 // files it selected.
@@ -537,7 +537,7 @@ func recordedInputDigest(record *fileindex.Record, key, dir string, patterns []s
 }
 
 // recordInputDigest offers a collected digest to the input record with its
-// witness (ADR 0113 §1): the lstat of each file it selected, then of each
+// witness: the lstat of each file it selected, then of each
 // path it read to select them. A path the collection found absent is
 // witnessed by staying absent; a listed path that is missing, by the nearest
 // directory above it that exists. A digest of Git candidates adds the witness

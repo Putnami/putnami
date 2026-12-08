@@ -253,8 +253,7 @@ write.
   unknown mission answers its empty view and no session, and that a session
   leaves no empty mission behind: the mission it left reads empty unless
   another session, a decision, a message or, on a provider that also serves
-  memory, a memory record holds it
-  ([ADR 0008](adr/0008-a-session-leaves-no-empty-mission-behind.md)). The
+  memory, a memory record holds it. The
   memory-record case runs only when the target's `Handlers` also serve
   `memory.checkpoint`, and it needs the target's `Workspace`. A target whose
   `MissionsVersion` is 2 runs the same scenarios on version 2.

@@ -66,7 +66,7 @@ var resourceNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_./-]{0,63}$`)
 
 // secretNamePattern matches a secret name. It is the resource-name grammar
 // with uppercase letters, so a secret can be named by the config key the
-// application reads it at ("crm.apiKey"). See doc/adr/0004.
+// application reads it at ("crm.apiKey").
 var secretNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_./-]{0,63}$`)
 
 // ParsePerProjectManifest decodes a per-project requirements manifest

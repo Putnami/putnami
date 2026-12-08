@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Operations of missions version 2 that record runs (ADR 0010).
+// Operations of missions version 2 that record runs.
 const (
 	// OperationStart starts a run of one kind inside a mission.
 	OperationStart = "start"

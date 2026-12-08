@@ -73,6 +73,6 @@
     }
   ],
   "decisions": [
-    "sites/telemetry.putnami.dev/doc/adr/0002-the-receiver-counts-in-platform-metrics.md"
+    "sites/telemetry.putnami.dev/doc/adr/the-receiver-counts-in-platform-metrics.md"
   ]
 }

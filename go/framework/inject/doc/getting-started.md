@@ -470,8 +470,8 @@ if errors.Is(err, inject.CodeNotRegistered) {
 
 ## Contract and compatibility
 
-See the [dependency injection specification](../specs/dependency-injection.json),
-[lifetime ADR](adr/0001-lifetimes-own-construction-and-cleanup.md), and [support
+See the [dependency injection specification](../specs/dependency-injection.json)
+and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

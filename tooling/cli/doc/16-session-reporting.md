@@ -37,14 +37,12 @@ job run from the terminal, leaves it to a background replay (see
 `delivered`, `partial` or `lost`, the last acknowledged position, and how many
 records it never acknowledged. `putnami sessions inspect <id>` prints it. A replay
 rewrites only the entries of the reporters it replays. See the
-[evidence contract](../../../protocols/cli/doc/05-session-subscribers.md) and
-[ADR 0033](adr/0033-native-session-reporting.md).
+[evidence contract](../../../protocols/cli/doc/05-session-subscribers.md).
 
 ## Trimmed events
 
 The session reporter's `events.jsonl` frames carry a trimmed view of the
-stream, not its bytes
-([ADR 0083](adr/0083-the-session-reporter-uploads-a-trimmed-view-of-the-event-stream.md)).
+stream, not its bytes.
 `events.jsonl` on disk keeps every record but those a reused task replays from
 its cache entry, which the view puts back ([Reused tasks](#reused-tasks)), and
 the [log reporter](#log-reporter) receives every record, untrimmed. The view:
@@ -96,8 +94,7 @@ tasks by reference.
 A task that a task-owned entry of the local store served (a local hit, a
 remote hit, a coalesced restore) is recorded in `events.jsonl` as its
 `task:start`, the records the hit added in this run, and its `task:end`, whose
-`cacheReference` names the entry
-([ADR 0137](adr/0137-a-cached-task-is-recorded-by-its-cache-entry.md)). The
+`cacheReference` names the entry. The
 events the entry holds and the task's `test:case` records stay in the entry.
 Such a session says so in `references.json`, which names the store its
 references resolve in, and every reader rebuilds the records right before the
@@ -223,13 +220,12 @@ extension may implement both. Each has its own provider process, its own
 checkpoint (`log-reporting.json` for the log reporter) and its own
 `subscribers.json` entry. A log reporter that is unavailable, refuses a chunk
 or crashes produces one diagnostic, and changes neither the session reporter's
-delivery nor the exit code. The reverse also holds. See
-[ADR 0033](adr/0033-native-session-reporting.md).
+delivery nor the exit code. The reverse also holds.
 
 ## Hosted runs
 
 A hosted run (`--credential-fd`, see
-[ADR 0055](adr/0055-run-credentials-stay-out-of-repository-processes.md))
+[ADR run-credentials-stay-out-of-repository-processes](adr/run-credentials-stay-out-of-repository-processes.md))
 keeps every reporter token out of every process environment:
 
 1. At start, the CLI removes `PUTNAMI_SESSION_REPORTER_TOKEN` and
@@ -289,8 +285,7 @@ exits: a hosted run (`--credential-fd`), a CI job (`CI`, `JENKINS_URL`,
 finalized, and every command that is not a job run from the terminal. Set
 `CI=true` to keep the delivery in the foreground anywhere else, for example
 in a container reclaimed as soon as its command ends; `CI` also selects
-the CI defaults of the flags that declare one. See
-[ADR 0115](adr/0115-a-local-run-hands-its-report-upload-to-a-detached-replay.md).
+the CI defaults of the flags that declare one.
 
 ## Replay
 
@@ -384,9 +379,7 @@ engine cuts each new frame at that cap instead of 64 KiB. A frame above
 64 KiB frames as before. A version 3 frame a receiver does not take, which
 it stored nothing of, is refused `frame_unsupported`, and the engine cuts it
 again at 64 KiB at the same offset and sequence; a frame an earlier attempt
-may have delivered is retried as it is. The log reporter keeps 64 KiB frames. The decision and
-what the receiver changes are in
-[ADR 0131](adr/0131-a-session-reporter-sends-larger-frames-once-its-receiver-advertises-them.md).
+may have delivered is retried as it is. The log reporter keeps 64 KiB frames.
 
 ## Task packages
 
@@ -407,8 +400,8 @@ as a `task:event` of the same identity and time whose event is
 session is delivered, and `events.jsonl` keeps the record whole. Any other
 record that large stops the delivery. A
 receiver that advertises no packages keeps the session on frames. The
-decision and the receiver's contract are in
-[ADR 0135](adr/0135-a-run-delivers-its-report-as-task-packages-sent-in-parallel.md).
+receiver's contract is in
+[the session-reporting protocol](../../../protocols/cli/doc/04-session-reporting.md).
 A session that records [reused tasks](#reused-tasks) by reference goes on
 packages only with a receiver that also advertises
 `X-Putnami-Session-Packages-Rebuilt: 1`: it stores the packages whose header

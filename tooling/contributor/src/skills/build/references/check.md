@@ -19,9 +19,9 @@ Launch one fresh reviewer, the worker the profile names for review
 Review always runs in a separate agent with an empty context, even when the
 profile sets `runs` to `main` for it. Its
 brief: the objective, the base, head and fingerprint, the diff, the slice
-contracts and the impact, the specs, architecture and ADRs of the touched
-projects, the gate records, and for a web change the screenshots manifest and
-the path of each capture it lists. Never the expected verdict or your private
+contracts and the impact, the specs, architecture and decisions of the
+touched projects, the gate records, and for a web change the screenshots
+manifest and the path of each capture it lists. Never the expected verdict or your private
 reasoning. It writes its report to `.putnami/<issue>/` and returns its path.
 
 | Severity | Meaning | Blocks |
@@ -30,9 +30,11 @@ reasoning. It writes its report to `.putnami/<issue>/` and returns its path.
 | P2 | A substantiated design, edge-case or performance defect | yes |
 | P3 | Polish | no: name it in the proposal body |
 
-A contradiction with an ADR blocks: fix the code, or write a new ADR the owner
-decides. A one-way door, or a sensitive zone the diff touches, adds one pass
-per named risk: security, performance or design.
+A failed check blocks, whatever record holds it. A record never defends worse
+code: when the change does better than a decision, a spec or an ADR says, it
+changes that record in the same change, with the evidence, and a one-way door
+goes to its owner. A one-way door, or a sensitive zone the diff touches, adds
+one pass per named risk: security, performance or design.
 
 ## Repair
 

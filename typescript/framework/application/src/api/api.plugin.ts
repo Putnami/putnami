@@ -343,7 +343,7 @@ export class ApiPlugin implements Plugin {
       // which would silence an SSE heartbeat nobody asked to remove.
       //
       // A first-party stream that declares a continuation also speaks the
-      // negotiated SSE wire (ADR 0013 of protocols/clientcontract); every
+      // negotiated SSE wire (ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly of protocols/clientcontract); every
       // other route keeps the legacy framing for every request. The drain a
       // negotiated stream follows is the serving HTTP plugin's, read from the
       // request: a scanned route folder is loaded once per process and merged

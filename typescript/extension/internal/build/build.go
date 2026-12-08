@@ -23,12 +23,12 @@ import (
 // out of .gen/generate-result.json: the build and test generate tasks of a
 // project declare the same .gen output, and a mode in that file made their
 // cache entries differ by it alone, so each restore of one rewrote the tree
-// the other left (CLI ADR 0121). Nothing reads the mode back from the file.
+// the other left. Nothing reads the mode back from the file.
 //
 // Hash, the content hash of the project's sources, stays out of the file too:
-// a test run folds the bytes of its closure's .gen trees (typescript/extension
-// ADR 0016), and a hash of the sources there moved every dependent's key on an
-// edit that emits the same JavaScript. Nothing reads the hash back from the
+// a test run folds the bytes of its closure's .gen trees, and a hash of the
+// sources there moved every dependent's key on an edit that emits the same
+// JavaScript. Nothing reads the hash back from the
 // file; the task's data output reports it.
 type GenerateResult struct {
 	Hash    string            `json:"-"`

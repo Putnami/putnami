@@ -24,7 +24,7 @@ const extensionScopeSeparator = "#"
 const closureScopePrefix = "closure:"
 
 // narrowToTaskScopes applies an --impacted selection's task scopes to a plan
-// (workspace.ImpactedSelection.TaskScopes, ADR 0044).
+// (workspace.ImpactedSelection.TaskScopes).
 //
 // A job is kept when any of these holds:
 //
@@ -34,7 +34,7 @@ const closureScopePrefix = "closure:"
 //   - its resolved traits declare side effects: the release-set coordinator
 //     decides which members a session releases, and a scope narrows what the
 //     diff VERIFIES, never what the session RELEASES;
-//   - its command's resolved traits declare the criteria kind (ADR 0072), and
+//   - its command's resolved traits declare the criteria kind, and
 //     the scope names a task of a command that declares a kind
 //     (scopeReachesAResult): a criteria command checks the results the
 //     commands with a kind record, including the spec gate's criteria
@@ -49,7 +49,7 @@ const closureScopePrefix = "closure:"
 //
 // A kept criteria job keeps what it depends on and nothing else. The spec gate
 // reads the report of a verification job the plan dropped from that task's
-// cache entry, and a check no entry answers warns and never blocks (ADR 0026).
+// cache entry, and a check no entry answers warns and never blocks.
 //
 // A write-serialization edge (ScheduledJob.SerializeAfter) orders two jobs and
 // keeps neither. A kept job's edge to a dropped job becomes edges to the kept
@@ -232,8 +232,8 @@ func scopeReachesAResult(scope []string, kinded map[string]bool) bool {
 // and an extension-consumer scope names only the tasks the rebuilt tool runs.
 //
 // An entry that is a bare project id is the whole of an extension's tasks —
-// the scope a selection computed without a task index produces (ADR 0042,
-// ImpactTrace.Scopes). Matching it is what keeps such a selection narrowing
+// the scope a selection computed without a task index produces
+// (ImpactTrace.Scopes). Matching it is what keeps such a selection narrowing
 // what it always narrowed.
 func jobInScope(ws *workspace.Workspace, job *scheduler.ScheduledJob, scope []string) bool {
 	task := jobTaskScope(job)

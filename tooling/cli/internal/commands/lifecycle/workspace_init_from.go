@@ -20,7 +20,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jsonutil"
 )
 
-// Adoption modes of `putnami init --from` (D-064).
+// Adoption modes of `putnami init --from`.
 const (
 	// initModeImport hands the targets Putnami can map to its own runner and
 	// cache.
@@ -342,8 +342,8 @@ func rerunInitFrom(ctx context.Context, wsRoot string, flags initFlags, source i
 	}
 	modeChanges := source.offersBothModes() && recorded != mode
 	// A workspace that leaves import mode, with no import list, drops the
-	// extensions the import declared once no project names them (ADR 0017
-	// of tooling/stacks). A workspace that records no mode imported.
+	// extensions the import declared once no project names them. A
+	// workspace that records no mode imported.
 	var leaving []string
 	if modeChanges && mode == initModeDelegate && len(imports) == 0 && slices.Contains(declared, ext) {
 		for _, e := range source.syncExtensions {

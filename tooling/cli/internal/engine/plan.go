@@ -31,7 +31,7 @@ import (
 // exported only while adapters were still being migrated onto Engine.Run.
 // Planning is an engine STAGE, not a service other packages call — an adapter
 // that could plan on its own could fork the lifecycle again, which is exactly
-// the duplication class ADR 0001 §3 closes.
+// the duplication class the engine closes.
 //
 // extensions is the PLANNING scope: the providers whose jobs this plan may
 // contain. discovered is what discovery loaded and skipped. The
@@ -110,7 +110,7 @@ func buildPlan(
 		return nil, ExitError
 	}
 	// The plan's step activation answers are kept with their witnesses for
-	// the next run, as the probe's are (CLI ADR 0132); a `--plan` or a
+	// the next run, as the probe's are; a `--plan` or a
 	// preview-only `--dry-run` records none.
 	internalworkspace.SaveActivationWitnesses(ws.Root, internalworkspace.SnapshotWritePolicy{
 		Plan:   req.Global.Plan,
@@ -341,7 +341,7 @@ func skipReasonFor(name string, skipped []extension.SkippedExtension) (error, bo
 // missingRegistryExtensions returns the workspace-declared registry extensions
 // (named like "@scope/name") that are neither loaded nor explicitly disabled,
 // with each of dependencies, the graph's dependencies that did not load
-// (DiscoveryResult.MissingDependencies, ADR 0066), that is not disabled.
+// (DiscoveryResult.MissingDependencies), that is not disabled.
 // extensions must be what discovery loaded, never a planning scope: an
 // extension the plan leaves out on purpose is not missing (see buildPlan).
 // A non-empty result means the declared toolchain is not installed, so a run

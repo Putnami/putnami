@@ -115,7 +115,7 @@ func machineLocalRefresh(prior lockfile.LockEntry, hadPrior bool, entry lockfile
 // refuseHostedLockChange fails a hosted install whose requested lock differs
 // from the committed one: a configured artifact the lock does not pin, a
 // moved version or a format the lock must migrate. A hosted run installs only
-// what the committed lock pins (ADR 0055), so the change must be made and
+// what the committed lock pins, so the change must be made and
 // committed by an install without the run credential.
 func refuseHostedLockChange(wsRoot string, requested *lockfile.LockFile, ops artifactOps) error {
 	if !runcredential.Hosted() || ops.materialize {
@@ -371,8 +371,7 @@ func (ops artifactOps) persistsLock(ctx context.Context) bool {
 	if ops.materialize {
 		return false
 	}
-	// A hosted run installs from the committed lock and writes none of it
-	// (ADR 0055); refuseHostedLockChange fails the install that would need to.
+	// A hosted run installs from the committed lock and writes none of it; refuseHostedLockChange fails the install that would need to.
 	if runcredential.Hosted() {
 		return false
 	}
@@ -1299,7 +1298,7 @@ type artifactActionEntry struct {
 	// that Version moves away from. That file is not edited, so the pin
 	// disagrees with the lock until someone updates it.
 	GlobalPin string `json:"globalPin,omitempty"`
-	// RequiredBy is the dependent a dependency resolved for (ADR 0066).
+	// RequiredBy is the dependent a dependency resolved for.
 	RequiredBy string `json:"requiredBy,omitempty"`
 	// Channel and ChannelVersion name the channel whose answer did not
 	// replace the pin, and the build it serves (holdPin). Version is then the

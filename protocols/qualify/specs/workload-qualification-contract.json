@@ -94,8 +94,5 @@
         "a changed or unreadable tree is digest_mismatch and no request is sent."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0039-derived-smoke-contracts-and-fail-closed-verdicts.md"
   ]
 }

@@ -47,7 +47,7 @@ variable vocabulary, template discovery, the archive format, or the install
 layout. Those are engine behaviour owned by `@putnami/cli`, documented in
 [`doc/`](doc/) as behaviour rather than as wire, and free to change without a
 protocol version. The reasoning is in
-[ADR 0001](doc/adr/0001-manifest-declares-identity-only.md).
+[ADR manifest-declares-identity-only](doc/adr/manifest-declares-identity-only.md).
 
 ## Producers and consumers
 
@@ -159,4 +159,4 @@ name and a description, and that rendering and packaging leave the root
 exclusions out. `@putnami/scaffold` (`tooling/scaffold`) proves under its own
 `the-scaffold-…` check that its template archive leaves them out too. The
 design intent is
-[ADR 0001 — The template manifest declares identity, not behaviour](doc/adr/0001-manifest-declares-identity-only.md).
+[The template manifest declares identity, not behaviour](doc/adr/manifest-declares-identity-only.md).

@@ -33,8 +33,7 @@ var testTools = []testTool{
 // Tools makes tojunit and format_coverage available to the test task, each
 // only when the PATH of env holds none: it activates their package with the
 // task's dart into a pub cache under the Putnami home, and returns the
-// directory of the scripts that run them from that cache with that dart
-// (ADR 0001).
+// directory of the scripts that run them from that cache with that dart.
 func Tools(ctx context.Context, task string, meta stacks.Metadata, env []string, info func(string)) ([]string, error) {
 	if task != stacks.TaskTest {
 		return nil, nil

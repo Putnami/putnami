@@ -230,9 +230,7 @@ The package exports:
 
 `@putnami/document` is a public, documented, maintained package classified
 `stable`. The [document-repository specification](specs/document-repository.json)
-and its accepted
-[adapter-capability ADR](doc/adr/0001-portability-stops-at-explicit-adapter-capabilities.md)
-define the promise: repository operations keep one meaning across adapters that
+defines the promise: repository operations keep one meaning across adapters that
 advertise them, unsupported capabilities fail explicitly, cursor order is
 deterministic, writes return stored state, and transactions never pretend to be
 atomic across named stores.

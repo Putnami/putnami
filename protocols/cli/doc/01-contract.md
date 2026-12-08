@@ -362,14 +362,14 @@ Contract `28` (`ContextActivationContract`) is additive for a step activation
 that declares `projectTypes` or `anyOf`. From 28 on, the planner plans such a
 step only where the project's type is listed, or one of the alternatives
 holds, and keeps each
-answer under the witnesses of the files it read (CLI ADR 0132). A reader below
+answer under the witnesses of the files it read. A reader below
 28 refuses the members, so the floor binds a manifest wherever it loads from.
 Only a manifest with such a gate is stamped 28.
 Contract `29` (`RuntimeEntriesContract`) is additive for runtime `entries`,
 `compiledInputs` and a task that names a `runtimeEntry`. From 29 on, a task
 runs its entry where its command says `{extensionRuntime}`, and a
-workspace-local runtime that declares compiled inputs keys each task on the executable it runs (CLI ADR
-0133). A reader below 29 would run the main executable, so the floor binds a
+workspace-local runtime that declares compiled inputs keys each task on the executable it runs.
+A reader below 29 would run the main executable, so the floor binds a
 manifest wherever it loads from. Only a manifest with such a runtime or task
 is stamped 29.
 
@@ -386,8 +386,8 @@ that declares `moduleGraphEdges`: its probe attributes edges to
 the project imports, such as a Go `// indirect` require or a replace alone.
 From 31 on, the CLI accepts that source in a probe answer, names those edges in
 the job context's `workspaceProjects[].moduleGraphDependencies`, and the
-architecture contract does not count them as project dependencies
-(workspace protocol ADR 0010). A reader below 31 would reject every probe
+architecture contract does not count them as project dependencies.
+A reader below 31 would reject every probe
 answer that names the source, so it refuses the stamp instead. The floor binds
 a manifest wherever it loads from. Only a manifest whose adapter declares the
 member is stamped 31.
@@ -397,14 +397,14 @@ that declares `fold` and for a task output port that declares
 folds into the consumer's cache key the digest of the producer output its step
 binds, instead of the producer's key, less the subpaths the producer's port
 excludes, and a `^step` binding of such a port binds that step in every direct
-dependency that runs it (CLI ADR 0043). A reader below 32 would fold the
+dependency that runs it. A reader below 32 would fold the
 producer's key and plan no edge for the binding, so the floor binds a manifest
 wherever it loads from. Only a manifest with such a port is stamped 32. A
 `^step` binding of a port that folds no artifact stays inert, as contracts
 below 32 read it, and raises no stamp.
 Contract `33` (`VerbSupervisorContract`) is additive for a verb vocabulary
-whose verb names a `supervisor`, a command of the same manifest
-(extension protocol ADR 0023). From 33 on, the verb typed alone, outside a
+whose verb names a `supervisor`, a command of the same manifest.
+From 33 on, the verb typed alone, outside a
 `--serve-env` run, runs that command once as an interactive command whose job
 context names the projects it supervises; the verb combined with other
 commands plans as before. A reader below 33 would plan the verb's steps
@@ -412,8 +412,8 @@ itself, so the floor binds a manifest wherever it loads from. Only a manifest
 whose verb names a supervisor is stamped 33.
 Contract `34` (`RuntimeToolchainSettingsContract`) is additive for a runtime
 toolchain that declares `settings`, a command whose answer describes the
-settings that change what the toolchain produces (extension protocol ADR
-0024). From 34 on, the CLI runs it once per run with the environment the
+settings that change what the toolchain produces.
+From 34 on, the CLI runs it once per run with the environment the
 toolchain's jobs receive and keys every task that uses the toolchain on the
 answer. A reader below 34 would key those tasks without it and serve a result
 built under other settings, so the floor binds a manifest wherever it loads
@@ -466,4 +466,4 @@ The ladder above is one row of the repository's compatibility budget,
 which states the supported version window, the migration and the user-facing
 remedy for every public artifact format:
 [Compatibility and Migration](../../../tooling/cli/doc/21-compatibility-and-migration.md)
-([ADR 0010](../../../tooling/cli/doc/adr/0010-compatibility-budget.md)).
+([ADR compatibility-budget](../../../tooling/cli/doc/adr/compatibility-budget.md)).

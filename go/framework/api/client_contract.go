@@ -55,7 +55,7 @@ type ClientOperationOptions struct {
 	// side effects cannot be continued without either a gap or a duplicate.
 	Resume bool
 	// SSEContinuation declares how this operation's SSE transport continues
-	// after its connection breaks (clientcontract ADR 0013). Build it with
+	// after its connection breaks (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly). Build it with
 	// SSECursorContinuation or SSEBestEffortContinuation. Only a safe server
 	// stream may declare one; the projection publishes it on the SSE transport
 	// and refuses every other shape with the route named. A first-party route

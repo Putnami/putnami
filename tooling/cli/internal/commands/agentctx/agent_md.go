@@ -19,7 +19,7 @@ const (
 
 // WriteAgentEntrypoints places the Putnami guidance block in the assistant
 // entrypoints at the workspace root. Context generation writes these two files
-// and nothing else (ADR 0055).
+// and nothing else.
 func WriteAgentEntrypoints(wsRoot string) error {
 	_, err := writeAgentEntrypoints(wsRoot, false)
 	return err

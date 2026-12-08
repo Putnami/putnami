@@ -444,8 +444,7 @@ COPY putnami-buildinfo.json /app/.gen/version.json
   the project's own. A dependency that is not installed fails
   with `typescript.dependency_not_installed`, which names `putnami install`.
   A native addon ships as the install built it, for the build host's
-  platform. See ADR
-  [0011](adr/0011-a-node-image-ships-the-installed-production-dependencies.md).
+  platform.
 
 ### Caching
 
@@ -535,8 +534,7 @@ member with package publisher `@putnami/typescript` and package step
    has errors either, and reports the findings as warnings. In both cases the
    engine removes a declaration an earlier run left, and the skip is cached as
    the file's absence: the output declares `emptied`, so a cache hit of that
-   skip removes the file too
-   ([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)).
+   skip removes the file too.
    A publication that needs the file finds none, never an old one. A failed
    write or removal fails the step.
 
@@ -587,8 +585,7 @@ A TypeScript project that is also a Putnami extension, such as
 archive: `putnami extensions install <name>` downloads it from the registry,
 and the CLI loads its manifest from the artifact store. The `archives` step
 writes that archive for a project whose `putnami.extension.json` declares
-tasks, commands or hooks, and skips any other project (see
-[ADR 0012](./adr/0012-an-extension-archive-bundles-the-entry-points-its-manifest-names.md)).
+tasks, commands or hooks, and skips any other project.
 
 1. Stages the manifest with the archive's version, the workspace's `LICENSE`
    files as the npm channel does, and the project's `README.md`, `AI.md` and

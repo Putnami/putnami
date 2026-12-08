@@ -292,7 +292,7 @@ func treeKeyedBaseline(t *testing.T, lane *treeKeyedLane, job *ScheduledJob) str
 // first stored. A task keyed on the release baseline shares its key exactly
 // when the two lanes hold one baseline: the squash title declares a break the
 // pull request head does not, so the baseline of the project the squash
-// touches moves (CLI ADR 0062). The npm package task, which declares that its output embeds the
+// touches moves. The npm package task, which declares that its output embeds the
 // publish version, keeps one key per commit.
 //
 // The test builds the projects in place of workspace discovery, gives each

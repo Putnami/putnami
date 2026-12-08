@@ -16,9 +16,8 @@ reflection. Two of those shapes were greenfield across the codebase: **enums**
 idiom is the REST client IR's mutually-exclusive `Body`/`BodyType` split; this
 package generalizes that concept into a real discriminated union.
 
-The decision to author the IR once and treat every artifact as a lowering — and
-why only the JSON Schema is byte-compared across languages — is recorded in
-[`doc/adr/0001-one-ir-many-lowerings.md`](doc/adr/0001-one-ir-many-lowerings.md).
+The IR is authored once and every artifact is a lowering of it; only the JSON
+Schema is byte-compared across languages.
 
 ## What
 
@@ -173,7 +172,7 @@ outside this workspace stamps the wire yet.
 - **Status**: `preview` — recorded in the workspace-root
   [`putnami.support.json`](../../putnami.support.json) under the classification
   contract in
-  [`protocols/support`](../support/doc/adr/0001-support-entry-ownership-and-evidence.md).
+  `protocols/support`.
 - **Evidence**: shipped `contracts generate` / `contracts check` builtins, an
   authored in-repo manifest (`protocols/identity`), consumers in the Go OpenAPI
   plugin and `@putnami/application`, a valid/invalid fixture corpus, golden
@@ -202,6 +201,4 @@ The implementations prove the same contract under checks of their own:
   generator projects contract types, and its validation refuses an invalid
   union value.
 
-The durable decisions for this module live in [`doc/adr/`](doc/adr/):
-
-- [`doc/adr/0001-one-ir-many-lowerings.md`](doc/adr/0001-one-ir-many-lowerings.md)
+This module records no ADR of its own.

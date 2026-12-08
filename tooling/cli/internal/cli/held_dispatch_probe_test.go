@@ -12,7 +12,7 @@ import (
 )
 
 // TestADispatchIsHeldOnlyUnderWitnessesTakenBeforeDiscoveryRead pins the
-// witnesses of a held dispatch (CLI ADR 0116 §6a): those discovery took
+// witnesses of a held dispatch: those discovery took
 // before it read each path, absent ones included. A manifest written after
 // discovery read it moves its witness, an extension that arrives where
 // discovery found none moves the witness of that absence, and a dispatch

@@ -1033,7 +1033,7 @@ func TestClientDescriptorCarriesPresenceMapsAndKinds(t *testing.T) {
 
 // The route walker produces no oneof today: a Go declaration has no proto-shaped
 // oneof, and a first-party tagged union carries a JSON discriminator a proto3
-// oneof does not (ADR 0002). The Document type and the renderer still carry the
+// oneof does not (ADR a-descriptor-states-the-wire-shape-the-schema-states). The Document type and the renderer still carry the
 // shape, because the descriptor a Connect client decodes with does, so this
 // locks in how a oneof renders and projects for whoever supplies one.
 func TestRenderAndProject_CarryADeclaredOneOf(t *testing.T) {

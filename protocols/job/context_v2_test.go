@@ -295,7 +295,7 @@ func TestV1FixturesStayV1(t *testing.T) {
 // They may be INERT — a producer emits each only for work that declares the
 // corresponding lifecycle — but they are not unconstrained: the rules below are
 // what a later producer wires into rather than re-negotiates. See
-// doc/adr/0001-v2-optional-members.md.
+// doc/adr/v2-optional-members.md.
 func TestValidate_V2LifecycleMembers(t *testing.T) {
 	cases := []struct {
 		name  string

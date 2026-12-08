@@ -174,8 +174,7 @@ The pinned metadata is `sdkreleases.json`, which `scripts/sdk-releases.sh`
 writes from Microsoft's: the newest stable SDK of each feature band and the
 newest ASP.NET Core runtime of every channel from 8.0. The same extension
 release installs the same SDK on every machine, and a pin moves with the next
-extension release
-([ADR 0002](https://github.com/Putnami/putnami/blob/main/dotnet/extension/doc/adr/0002-the-extension-pins-the-sdk-and-runtime-releases-it-installs.md)).
+extension release.
 A `global.json` that admits only an SDK the extension does not pin finds none
 to install, and the task says to put that SDK on `PATH`: `rollForward:
 disable` on an SDK that is not the newest of its feature band, a prerelease,

@@ -8,7 +8,7 @@ import (
 	"go.putnami.dev/protocol/features/spectest"
 )
 
-// TestTreeFactInputsBindTheirTask pins the two rules of ADR 0003 of
+// TestTreeFactInputsBindTheirTask pins the two tree-fact rules of
 // protocols/job a manifest can break: the workspace's cut is read only by a
 // task whose key holds it, and history only by an uncached task.
 func TestTreeFactInputsBindTheirTask(t *testing.T) {

@@ -6,8 +6,7 @@ It is a **stable** public package owned by the Go SDD surface. Managed bindings
 map logical buckets to provider buckets and prefixes; missing bindings and
 unavailable capabilities fail closed instead of crossing an isolation boundary
 or silently degrading. See the
-object-storage specification and the accepted decision records next to the
-package source: backend and bucket isolation, and constraint enforcement.
+object-storage specification next to the package source.
 
 ## Buckets
 

@@ -66,10 +66,10 @@ var reviewedPackageDecisions = map[string]Status{
 	"@putnami/typescript": StatusStable,
 }
 
-// productDiscoveryProtocolDecisions are the protocol classifications recorded
-// by doc/adr/0001-support-entry-ownership-and-evidence.md. Pinning them here
-// makes a promotion a deliberate edit in both the reviewed catalog and the
-// module gate, never a one-line status change nobody had to justify.
+// productDiscoveryProtocolDecisions are the reviewed classifications of the
+// product-discovery protocol family. Pinning them here makes a promotion a
+// deliberate edit in both the reviewed catalog and the module gate, never a
+// one-line status change nobody had to justify.
 var productDiscoveryProtocolDecisions = map[string]Status{
 	"go.putnami.dev/protocol/agentcontext": StatusPreview,
 	"go.putnami.dev/protocol/capabilities": StatusPreview,
@@ -101,8 +101,8 @@ type reviewedClaims struct {
 // only status that makes a promise an outside consumer can rely on, so it is
 // the only one pinned exhaustively: promoting a subject, dropping a promise, or
 // changing what a promise claims fails here until the same pull request updates
-// this map, which is the review that
-// doc/adr/0002-promotion-and-demotion-criteria.md requires. Preview and
+// this map, which is the review the README's promotion and demotion rules
+// require. Preview and
 // experimental stay unpinned on purpose — a subject that is still moving must
 // be able to move.
 var reviewedStableSubjects = map[subjectIdentity]reviewedClaims{
@@ -218,8 +218,8 @@ func validateRootCatalogDecisions(t *testing.T, workspaceRoot string, catalog *C
 				t.Fatalf("root stable-package decision makes an unreviewed default or parity claim: %#v", entry)
 			}
 		case SubjectKindProtocol:
-			// ADR 0001: a protocol entry id is the owning module's Go module
-			// path, so exactly one in-repo project owns every classification.
+			// A protocol entry id is the owning module's Go module path, so
+			// exactly one in-repo project owns every classification.
 			requireProtocolModule(t, workspaceRoot, entry.ID)
 		default:
 			// Feature ids name product behavior rather than a workspace path,
@@ -250,7 +250,7 @@ func validateRootCatalogDecisions(t *testing.T, workspaceRoot string, catalog *C
 			t.Fatalf("root authority lost the reviewed classification of protocol %q", id)
 		}
 		if got != want {
-			t.Fatalf("protocol %q is classified %q, but the reviewed decision is %q; promotion needs new evidence in doc/adr/", id, got, want)
+			t.Fatalf("protocol %q is classified %q, but the reviewed decision is %q; promotion needs new evidence in the module's README", id, got, want)
 		}
 	}
 	requireReviewedStableSet(t, catalog)
@@ -263,7 +263,7 @@ func validateRootCatalogDecisions(t *testing.T, workspaceRoot string, catalog *C
 // promise whose default or parity claim changed underneath it.
 func requireReviewedStableSet(t *testing.T, catalog *Catalog) {
 	t.Helper()
-	const criteria = "doc/adr/0002-promotion-and-demotion-criteria.md"
+	const criteria = "README.md#promotion-and-demotion"
 	promised := make(map[subjectIdentity]bool, len(reviewedStableSubjects))
 	for _, entry := range catalog.Entries {
 		if entry.Status != StatusStable {
@@ -309,7 +309,7 @@ func (claims reviewedClaims) drift(entry Entry) string {
 }
 
 // TestClassifiedProtocolsDeclareTheirReviewedStatus keeps the catalog and the
-// modules it classifies from drifting apart. ADR 0001 put evidence in the owning
+// modules it classifies from drifting apart. Evidence lives in the owning
 // module's documentation rather than on the wire; that only stays trustworthy
 // while the module repeats the status the catalog actually records.
 func TestClassifiedProtocolsDeclareTheirReviewedStatus(t *testing.T) {

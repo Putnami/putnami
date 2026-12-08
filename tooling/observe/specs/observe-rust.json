@@ -62,7 +62,6 @@
     }
   ],
   "decisions": [
-    "tooling/cli/doc/adr/0051-user-scope-extensions-run-without-a-workspace.md",
-    "protocols/evidence/doc/adr/0001-one-self-reported-change-evidence-document.md"
+    "protocols/evidence/doc/adr/one-self-reported-change-evidence-document.md"
   ]
 }

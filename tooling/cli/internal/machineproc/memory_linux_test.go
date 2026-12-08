@@ -32,7 +32,7 @@ func armMemory(t *testing.T, w *Watcher, root string, run runMemory) {
 
 // TestAnEngineRunIsHeldAndOfferedOnlyWithItsPlansRecord pins how the worker
 // pairs what an engine run computed with the record of the plan it handed the
-// scheduler (CLI ADR 0116 §6a). An engine run whose plan was answered from a
+// scheduler. An engine run whose plan was answered from a
 // record is held, one whose plan ran is not; a later run is offered what the
 // held engine run computed only at the same plan position, before any plan of
 // it ran, and while nothing the decision witnessed moved.
@@ -110,7 +110,7 @@ func TestAnEngineRunIsHeldAndOfferedOnlyWithItsPlansRecord(t *testing.T) {
 // answerable whose plan the scheduler refused to answer from the held record,
 // because an entry a task of the held run was served from moved since: the
 // decision is not answered, and gives the first reason the scheduler told for
-// this worktree (CLI ADR 0116 §6a).
+// this worktree.
 func TestARefusedAnswerRecordsWhy(t *testing.T) {
 	dir, err := os.MkdirTemp("", "pm")
 	if err != nil {
@@ -138,8 +138,7 @@ func TestARefusedAnswerRecordsWhy(t *testing.T) {
 }
 
 // TestPeekRunOffersWhatTakeRunWouldWithoutTakingIt pins how an engine run
-// reads the version snapshot the held run read before its hooks (CLI ADR 0116
-// §6a): it is offered what TakeRun would offer, under the same check of what
+// reads the version snapshot the held run read before its hooks: it is offered what TakeRun would offer, under the same check of what
 // the decision witnessed, and the engine run still takes its position after.
 func TestPeekRunOffersWhatTakeRunWouldWithoutTakingIt(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
@@ -217,7 +216,7 @@ func TestADecisionSaysAStepWasHeldOnlyWhenEveryEngineRunTookIt(t *testing.T) {
 
 // TestTheWitnessTakesGitsConfigurationAndWhatItNames pins what the decision
 // witnesses of Git beyond HEAD, the refs and the index, which a held version
-// snapshot depends on (CLI ADR 0116 §6a): the global configuration, a file it
+// snapshot depends on: the global configuration, a file it
 // includes, the excludes file it names, the default global ignore file, the
 // repository's own exclude file and the directory of its packs.
 func TestTheWitnessTakesGitsConfigurationAndWhatItNames(t *testing.T) {
@@ -272,7 +271,7 @@ func TestTheWitnessTakesGitsConfigurationAndWhatItNames(t *testing.T) {
 
 // TestAHeldDispatchIsOfferedOnlyBeforeTheRunComputedAnything pins how the
 // worker offers App.Run what the held run's App.Run loaded before it
-// dispatched (CLI ADR 0116 §6a): to a run decided answerable, before any
+// dispatched: to a run decided answerable, before any
 // engine run or plan of it, and while nothing the decision witnessed moved. A
 // file App.Run read that no witness covers and that moved withdraws every
 // offer of the run, and the decision says why.
@@ -336,7 +335,7 @@ func TestAHeldDispatchIsOfferedOnlyBeforeTheRunComputedAnything(t *testing.T) {
 }
 
 // TestAWriteAfterTheDecisionWithdrawsEveryOffer pins the re-check after the
-// decision (CLI ADR 0116 §6a): once the worktree was written since the
+// decision: once the worktree was written since the
 // decision was taken, as a first-use bootstrap or a before-hook can, the first
 // re-check, App.Run's, an engine run's or the scheduler's, withdraws
 // everything the held run offers the run, and the decision says why. A plan's
@@ -393,7 +392,7 @@ type heldRecord struct {
 func (r heldRecord) Witnesses() map[string]string { return r.witnesses }
 
 // TestAHeldRunIsRefusedOnceAnExtensionItsDiscoveryReadMoved pins the
-// witnesses a held record carries of its own (CLI ADR 0116 §6a): the stats of
+// witnesses a held record carries of its own: the stats of
 // the extension manifests and roots the held run's discovery read, which no
 // journal sees outside the worktree or in its .putnami. A request is not
 // answerable once one moved, and a run decided answerable is offered nothing

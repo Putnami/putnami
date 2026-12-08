@@ -47,8 +47,8 @@ type Options struct {
 	// Selection is what the composition serves: its members are the selected
 	// serveable projects and their upstream (PlanSystem).
 	Selection Selection
-	// Home is the Putnami home whose serve state the composition uses (ADR
-	// 0005 §7). With a home, the run that takes the worktree's serve lock is
+	// Home is the Putnami home whose serve state the composition uses. With a
+	// home, the run that takes the worktree's serve lock is
 	// its primary run: its members' addresses are on the ports the worktree's
 	// record remembers, its front proxy routes their names, and their
 	// databases are kept for the worktree under KeepDatabases. Without one, or

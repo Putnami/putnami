@@ -5,7 +5,7 @@
   "statement": "serverless workloads scale to zero when idle",
   "settled": "2026-09-03",
   "settledBy": "fdumay",
-  "adr": "protocols/infra/doc/adr/0003-deployers-own-runtime-cost-policy.md",
+  "adr": "protocols/infra/doc/adr/deployers-own-runtime-cost-policy.md",
   "check": {
     "kind": "json-value",
     "files": [

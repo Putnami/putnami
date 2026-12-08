@@ -17,7 +17,7 @@ import (
 
 // publication-v1 is the capability through which the engine's one credential
 // provider session also resolves channel heads, opens a publication plan and
-// releases its set (doc/adr/0003-publication-ops-behind-a-negotiated-capability.md).
+// releases its set (doc/adr/publication-ops-behind-a-negotiated-capability.md).
 // The engine offers CapabilityPublicationV1 at initialize; a provider that
 // echoes it answers these ops on the same JSONL session:
 //

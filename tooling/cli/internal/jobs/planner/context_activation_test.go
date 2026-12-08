@@ -15,7 +15,7 @@ import (
 )
 
 // These tests read the REAL Go and TypeScript manifests: a plan holds only the
-// steps a project's context gives work to (CLI ADR 0132), so a gate that stops
+// steps a project's context gives work to, so a gate that stops
 // matching what its task reads would drop real work while its own unit tests
 // still pass.
 
@@ -175,7 +175,8 @@ func TestAnIdleLibraryStillCarriesItsSourcesToItsDependents(t *testing.T) {
 // activation answers with their witnesses.
 func settle() { time.Sleep(fileindex.Margin + 100*time.Millisecond) }
 
-// TestAStepThatGainsWorkIsPlannedInTheNextRun is the guard of CLI ADR 0132: an
+// TestAStepThatGainsWorkIsPlannedInTheNextRun is the guard of the activation
+// witness: an
 // answer kept with its witnesses never outlives the file that changes it.
 func TestAStepThatGainsWorkIsPlannedInTheNextRun(t *testing.T) {
 	repotest.Require(t)

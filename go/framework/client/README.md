@@ -17,7 +17,6 @@ are never automatically replayed; streamed operations cannot use the response
 cache. The operation's attempt and total deadlines remain active while a
 download is consumed. EOF, cancellation, Close and application stop release it.
 Bounded binary operations retain their existing byte limits and buffered result.
-See [the ownership decision](doc/adr/0010-unframed-binary-bodies-transfer-ownership.md).
 
 ## Response validation
 
@@ -28,7 +27,7 @@ roll out before its consumers; every declared property is still validated. The
 same rule applies to stream messages and declared error details. A request body
 or client message with an undeclared property is still refused before dispatch,
 and the `WithSuccessBody` sink still receives the provider's bytes unchanged.
-See [ADR 0014](../../../protocols/clientcontract/doc/adr/0014-a-client-drops-a-response-property-it-does-not-declare.md).
+See [ADR a-client-drops-a-response-property-it-does-not-declare](../../../protocols/clientcontract/doc/adr/a-client-drops-a-response-property-it-does-not-declare.md).
 
 ## Generated client binding
 
@@ -266,8 +265,7 @@ Four declarations are refused rather than carried lossily: a `proto` transport
 with no published descriptor, a repeated query parameter over Connect, a
 non-object request body over Connect, and — refused at generation — a nullable
 member over `connect+proto`, because proto3 has one absence and a caller reading
-`Optional.IsNull()` can tell null from absent. The decision is recorded in [ADR
-0004](doc/adr/0004-the-connect-transport-is-a-projection-of-one-declaration.md).
+`Optional.IsNull()` can tell null from absent.
 
 ## WebSocket streams
 
@@ -547,14 +545,7 @@ every pre-1.0 minor.
 
 The [typed service clients specification](specs/typed-service-clients.json) covers
 both halves of the outcome: the generator in [`go.putnami.dev/api`](../api) and this
-runtime. Durable decisions: [resilience is an ordered
-chain](doc/adr/0001-resilience-is-an-ordered-chain.md), [stream sessions have five
-phases and four
-budgets](doc/adr/0002-stream-sessions-have-five-phases-and-four-budgets.md), [the
-service registry is scoped to the
-application](doc/adr/0005-the-service-registry-is-scoped-to-the-application.md),
-and [generated clients carry producer
-lineage](../api/doc/adr/0002-generated-clients-carry-producer-lineage.md).
+runtime.
 
 Regression evidence covers [the builder, retries, circuit breaker, and interceptor
 chain](client_test.go), [the HTTP transport and its error

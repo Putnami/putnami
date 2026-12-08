@@ -54,7 +54,6 @@
     }
   ],
   "decisions": [
-    "protocols/job/doc/adr/0001-v2-optional-members.md",
-    "protocols/job/doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md"
+    "protocols/job/doc/adr/v2-optional-members.md"
   ]
 }

@@ -220,7 +220,7 @@ const (
 )
 
 // Declared-output drift policies and the diagnostic code the engine reports a
-// difference under (protocol ADR 0004).
+// difference under.
 const (
 	OutputDriftWarn           = proto.OutputDriftWarn
 	OutputDriftFail           = proto.OutputDriftFail
@@ -288,7 +288,7 @@ var DecidableExcludes = proto.DecidableExcludes
 var DecidablePreserves = proto.DecidablePreserves
 
 // LiesWithin reports whether a canonical root-relative path equals a pathFrom
-// output's within bound or lies under it (protocol ADR 0010).
+// output's within bound or lies under it.
 var LiesWithin = proto.LiesWithin
 
 // --- Resolved types (CLI-specific, used by the planner) ---
@@ -418,7 +418,7 @@ type JobDefinition struct {
 	Resources map[string]int
 	// NativeRegistryCredential is the task's manifest member: the registry
 	// endpoint whose native credential the engine materializes before the job
-	// starts (CLI ADR 0101). Nil declares none.
+	// starts. Nil declares none.
 	NativeRegistryCredential *TaskRegistryCredential
 	Cache                    bool
 	Priority                 int

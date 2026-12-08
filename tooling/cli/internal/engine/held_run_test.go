@@ -118,7 +118,7 @@ func heldRunFixture(t *testing.T) (string, Request) {
 }
 
 // TestAWorkerAnswersARunFromWhatTheHeldRunLoadedAndPlanned pins the engine's
-// side of CLI ADR 0116 §6a: in a worker, a run leaves what its phases 1 to 3
+// side of a held run: in a worker, a run leaves what its phases 1 to 3
 // computed; a later run of the same request offered it takes it instead of
 // loading and planning, records its session as any run does, and leaves it
 // again; a run of another request, or of a shape that cannot be held, loads
@@ -188,7 +188,7 @@ func TestAWorkerAnswersARunFromWhatTheHeldRunLoadedAndPlanned(t *testing.T) {
 }
 
 // TestAHeldRunWitnessesTheExtensionsItsDiscoveryRead pins what a run that
-// may be held takes of its discovery for the worker (CLI ADR 0116 §6a): the
+// may be held takes of its discovery for the worker: the
 // stat of each extension manifest and root discovery read, and of each
 // skipped extension's, taken before discovery read them, which the worker
 // checks before it offers the held run. A run that discovered a local-source
@@ -267,7 +267,7 @@ func TestAHeldRunRecordsWhatPhasesOneToThreePrint(t *testing.T) {
 }
 
 // TestAnAnsweredRunTakesTheVersionSnapshotTheHeldRunRead pins the version
-// snapshot's part of CLI ADR 0116 §6a: in a worker, an engine run that reads
+// snapshot's part of a held run: in a worker, an engine run that reads
 // its version snapshot from Git leaves it with what it computed; a later run
 // the worker offers that run takes the snapshot instead of asking Git, and
 // says so. A held run whose snapshot its adapter gave, or none, and a run
@@ -347,12 +347,12 @@ func TestAnAnsweredRunTakesTheVersionSnapshotTheHeldRunRead(t *testing.T) {
 }
 
 // TestAnAnsweredRunReplaysWhatTheHeldRunsFinalizersDid pins what an answer
-// holds of phase 4's finalizers (CLI ADR 0116 §6a): the spec gate alone, or
+// holds of phase 4's finalizers: the spec gate alone, or
 // none, and a gate only when its verdicts are a function of what the decision
 // witnessed; and what the replay does: the held record with the answer's
 // time, written beside the session, and its warnings and sanctions applied to
 // the answered results as the gate applied them, then the evidence verdict
-// run on them, as it runs after the gate in any run (ADR 0134).
+// run on them, as it runs after the gate in any run.
 func TestAnAnsweredRunReplaysWhatTheHeldRunsFinalizersDid(t *testing.T) {
 	record := &features.SpecVerificationRecord{GeneratedAt: "2020-01-01T00:00:00Z",
 		Groups: []features.SpecVerificationGroup{{Project: "/app", Feature: "app/f", Blocked: true}}}

@@ -108,7 +108,7 @@ func TestConformance_GRPCProtoIsNonNormativeReference(t *testing.T) {
 	content := string(data)
 
 	// The proto is a non-normative reference: the JSON schemas and fixtures are
-	// the canonical source of truth (doc/adr/0001-schemas-are-the-source-of-truth.md).
+	// the canonical source of truth.
 	// Guard the demotion so the proto cannot silently regress into a second
 	// source of truth or get rewired to code generation without a deliberate
 	// decision — either would make one endpoint profile's description authoritative

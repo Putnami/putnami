@@ -176,9 +176,8 @@ rule. See [Source-Bound Tasks](../../../tooling/cli/doc/10-caching.md#source-bou
 `build-generate` also rewrites committed files the binding covers:
 `schema/openapi.json`, `schema/http-routes.json` and `infra/requirements.json`.
 An execution that changes one of them moves its own project's
-binding after the hook wrote the evidence. ADR
-[0069](../../../tooling/cli/doc/adr/0069-a-source-bound-entry-is-stored-at-its-binding.md)
-states how the CLI settles that entry.
+binding after the hook wrote the evidence, and the CLI settles that entry
+([caching](../../../tooling/cli/doc/10-caching.md)).
 
 #### Pre-build hook order
 
@@ -233,7 +232,7 @@ the path the Go extension commits, so a consumer reads what a TypeScript
 application serves from the repository without running a build. The hooks are
 its only authors: the task commits the aggregate without its `digest`, which
 stays in `.gen/schema/http-routes.json` for package and deploy and which a
-reader derives from the routes (protocols/http-routes ADR 0003), so two pull
+reader derives from the routes, so two pull
 requests that change different routes do not conflict on the file. It runs
 after bundled serve, so a generate that fails changes no committed inventory.
 
@@ -247,8 +246,7 @@ the hook runner adds no default, so a hook that omits it fails the run. The
 first-party hooks set it with `completeHttpRoutesEvaluation()` and
 `unavailableHttpRoutesEvaluation(reason)` from
 `@putnami/application/http-routes`. Other hook kinds, such as `configExtract`,
-do not report it. See
-[ADR 0005](./adr/0005-a-hook-certifies-its-route-evaluation-before-facts-are-committed.md).
+do not report it.
 
 | The run | The committed `schema/http-routes.json` |
 |---------|-----------------------------------------|
@@ -288,8 +286,7 @@ differs from the committed one, the task fails with `generated-output-drift`,
 and the worktree holds the new inventory to commit. The first build of a
 project nobody committed yet, such as the first `putnami serve` after
 `putnami init`, reports nothing. Once Git tracks the project, a missing
-inventory warns and asks for the commit, and fails in CI
-([CLI ADR 0144](../../../tooling/cli/doc/adr/0144-a-first-generation-in-an-untracked-root-reports-nothing.md)).
+inventory warns and asks for the commit, and fails in CI.
 
 The committed contract `schema/openapi.json` follows the same rule. On a
 developer's machine, a `putnami build`, `test` or `lint` in text output that
@@ -496,8 +493,7 @@ runs `@nx/js:node`.
 A library whose `package.json` `build` script runs `tsc` alone keeps that
 `tsc` and gains Putnami's cache: Putnami runs the script's command into the
 `outDir` its `tsconfig` names, where the packages that depend on it resolve
-its `main` and `exports`, instead of transpiling with Bun
-([ADR 0010](adr/0010-a-tsc-build-declares-its-outdir-through-pathfrom.md)).
+its `main` and `exports`, instead of transpiling with Bun.
 
 The `compiler` parameter chooses, in `options["@putnami/typescript"].compiler`
 of the project's `putnami.json` or with `--compiler`:
@@ -585,8 +581,7 @@ the project to the index, or removing one, moves the key. A project inside a
 repository nested in the workspace's, such as a submodule, and a CLI that
 writes no cut, are checked with Git: the tracked files listed and one
 `git check-ignore` for every output, which also tells a work tree from a
-directory outside every repository
-([ADR 0015](adr/0015-the-tsc-output-check-reads-the-candidate-cut-its-key-holds.md)).
+directory outside every repository.
 
 ### Phase 3: Types
 
@@ -774,8 +769,7 @@ Emits the workload's deployability manifest at `<project>/.gen/requirements.json
 
 Findings (a malformed contribution, a merge conflict, an unused override) are
 reported as task warnings and never fail the build. A failed write or removal
-fails it. The phase is not planned for a library
-([CLI ADR 0132](../../../tooling/cli/doc/adr/0132-a-plan-holds-only-the-steps-a-project-context-gives-work-to.md)), unless the library holds a `.gen/requirements.json` or a
+fails it. The phase is not planned for a library, unless the library holds a `.gen/requirements.json` or a
 `.gen/infra/runtime.json` an earlier workload build left, which its run clears.
 Generate stays planned for every project: it stamps the sources' content hash
 into `.gen/version.json`, which `getBuildInfo()` reads, and its result feeds
@@ -787,8 +781,7 @@ path, and the workload's `infra/runtime.json` and `infra/overrides.json`. A
 change to a dependency's requirements, or a project that joins or leaves the
 closure, moves the key. The key also moves with the project type and with the
 extension's code, which holds the runtime defaults and the HTTP/2 rule. No
-commit, ref or checkout path reaches the key. Both files declare `emptied`
-([CLI ADR 0107](../../../tooling/cli/doc/adr/0107-an-emptied-file-output-is-removed-on-execution-and-on-an-empty-restore.md)):
+commit, ref or checkout path reaches the key. Both files declare `emptied`:
 the engine removes them before the phase executes and on a cache hit of an
 entry that records them absent. A library and a workload that declares nothing
 report a skip, which is cached as the manifest's absence, so an unchanged
@@ -826,7 +819,7 @@ The value reaches `.gen/requirements.json` and the deployment declaration as
 written; `"http2": false` is kept the same way.
 
 The server must accept HTTP/2: the workload runs an `@putnami/application`
-release whose `http()` accepts cleartext HTTP/2 (its ADR 0008), and does not
+release whose `http()` accepts cleartext HTTP/2, and does not
 call `http({ http2: false })`. Otherwise the deploy target sends HTTP/2 with
 prior knowledge to a server that speaks HTTP/1.1 only, and every request fails.
 
@@ -841,7 +834,7 @@ client and bidirectional streams over WebSocket with no Connect fallback, so
 those streams then fail too.
 
 The default stays off until a deployment test shows the WebSocket transport
-survives ([ADR 0013](./adr/0013-a-workload-states-http2-in-its-own-runtime-file.md)).
+survives.
 To run that test:
 
 1. Take a sample workload that serves a unary RPC, a bidirectional Connect
@@ -922,8 +915,7 @@ after generate.
 
 Every packaging task declares everything it writes, including the channel record
 it leaves inside its own output directory, which is what keeps `package` under
-ordinary declared capture
-([ADR 0038](../../../tooling/cli/doc/adr/0038-package-tasks-use-ordinary-declared-capture.md)).
+ordinary declared capture.
 
 ## API Reference
 

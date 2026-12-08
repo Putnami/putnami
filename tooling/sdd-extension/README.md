@@ -21,10 +21,8 @@ Support status: **experimental** — no compatibility promise yet. See
 | [doc/03-commands.md](doc/03-commands.md) | The sixteen interactive subcommands |
 | [doc/05-parity.md](doc/05-parity.md) | How parity with the replaced surface is proven |
 
-The decisions behind all of it are in
-[ADR 0013 — SDD is a standalone extension](../cli/doc/adr/0013-sdd-as-a-standalone-extension.md),
-[ADR 0007 — the spec surface](../cli/doc/adr/0007-read-mostly-spec-surface.md), and
-[ADR 0008 — the architecture boundary](../cli/doc/adr/0008-executable-architecture-command-boundary.md).
+Why SDD is a standalone extension is in
+[ADR sdd-as-a-standalone-extension](../cli/doc/adr/sdd-as-a-standalone-extension.md).
 This README stays the implementer's map of the tree; the pages above are the
 user's.
 
@@ -318,14 +316,14 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   before. It reads the same Git candidate cut: the feature manifests and
   evidence at every root, the capability manifests evidence reaches, and every
   file a source binding hashes. A binding records each bound file's bytes or
-  link text and its executable bit, and the `git:` key holds the bit too (ADR
-  0063 of the CLI). A submodule or an unmerged path produces no key, so the
+  link text and its executable bit, and the `git:` key holds the bit too. A
+  submodule or an unmerged path produces no key, so the
   task then runs uncached rather than replay a verdict about another commit.
   Every project is read at the tree base version `0.0.0`, the version the CLI
-  gives a task the cache can serve (ADR 0060 of the CLI), and nothing it
+  gives a task the cache can serve, and nothing it
   writes names a commit or a baseline ref. Two runs on one tree share one
   entry, whatever the commit, the ref or the checkout. The key on the whole cut
-  is an interim, until the collector of ADR 0006 of `protocols/evidence` keys
+  is an interim, until an evidence collector keys
   each check on the files it reads. The task states each finding as an
   evidence fragment in `putnami-evidence.jsonl`, located at the file it names,
   and succeeds whatever they say: the CLI fails a run on the error findings of
@@ -333,8 +331,7 @@ A task may be cacheable only when its declared inputs COVER what it reads.
   `selection: none`, so the CLI keys it on no selected project and one entry
   serves every selection. Across runs it evaluates again only the projects
   whose reads moved, from a memo under the job's `cacheRoot` that never
-  changes what it writes
-  ([ADR 0006](doc/adr/0006-feature-validation-runs-once-and-states-its-findings.md)).
+  changes what it writes.
 - `breaking-marker-validate` is never cached. It compares the proposed squash
   message in `PUTNAMI_PROPOSAL_MESSAGE` with the commits since the run's
   impacted baseline, and the candidate cut holds neither the variable nor the
@@ -377,8 +374,7 @@ rather than enforcing the entries that happened to parse. There is **no
 verification-mode knob**: `architecture` has one because a workspace adopts a
 graph gradually, while a decision a repository wrote down and dated is either
 held or re-decided. The wire and the check semantics live in
-`protocols/features`; see
-[ADR 0030](../cli/doc/adr/0030-settled-decisions-are-a-registry-validate-reads.md).
+`protocols/features`.
 
 ### The recipe gate
 
@@ -403,7 +399,7 @@ into the `build` skill's `references/recipes.md`.
 
 A `putnami.verdict-policy.json` file states what a gap and a declaration change
 cost in a verdict
-([ADR 0008 of the ci protocol](../../protocols/ci/doc/adr/0008-a-verdict-policy-states-what-a-gap-costs.md)).
+([ADR a-verdict-policy-states-what-a-gap-costs of the ci protocol](../../protocols/ci/doc/adr/a-verdict-policy-states-what-a-gap-costs.md)).
 `verdict-policy-validate` checks every such file of the workspace:
 
 - The ci protocol's strict parser checks the content. An unknown kind, value,
@@ -444,8 +440,7 @@ impacted baseline and `HEAD`, and fails each new entry with
 `options.sdd.featureCoverage` has not adopted the gate and passes with a note.
 The task reads the manifests and specs through the Git candidate cut and is
 cached on the input `git:**`. See
-[the validation jobs](doc/02-validation-jobs.md) and
-[ADR 0003](doc/adr/0003-every-project-carries-a-feature-a-spec-or-a-feature-authority.md).
+[the validation jobs](doc/02-validation-jobs.md).
 
 ### CODEOWNERS
 

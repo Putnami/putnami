@@ -19,8 +19,7 @@ func CommandDependencyClosure(
 
 // CommandDependencyClosureWith is CommandDependencyClosure that also follows
 // projectDeps, the commands some project's putnami.json names under
-// commands.<command>.dependsOn, by the command that names them (CLI ADR
-// 0097).
+// commands.<command>.dependsOn, by the command that names them.
 func CommandDependencyClosureWith(
 	extensions []*extension.ExtensionDescription,
 	commands []string,

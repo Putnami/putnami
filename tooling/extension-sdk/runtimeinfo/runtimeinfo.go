@@ -60,8 +60,7 @@ func HandleFromManifest(args []string, w io.Writer, extension string) (bool, err
 // ExecutableVersion is ManifestVersion of the running executable: the version
 // of the manifest it is installed under as the runtime of extension, or "".
 // A runtime that reads its version here links none of its own, so its bytes
-// do not change with the version its packager stamps into the manifest (CLI
-// ADR 0139).
+// do not change with the version its packager stamps into the manifest.
 func ExecutableVersion(extension string) string {
 	executable, err := os.Executable()
 	if err != nil {

@@ -126,7 +126,7 @@ func runSourceBuiltBuild(t *testing.T, prepare bool) (code int, output, log stri
 	return code, output, fx.log
 }
 
-// ADR 0055: in a source workspace, a hosted `build` starts the cache provider
+// In a source workspace, a hosted `build` starts the cache provider
 // of a path extension from the runtime `putnami extensions prepare` prepared
 // before the run, which `./putnamiw --print-engine` runs. The provider starts
 // before the first hook and authenticates with the run credential; the run
@@ -146,7 +146,7 @@ func TestAHostedRunOfASourceWorkspaceStartsThePreparedProviderBeforeRepositoryCo
 	}
 }
 
-// ADR 0055: in a source workspace whose provider runtime was not prepared
+// In a source workspace whose provider runtime was not prepared
 // before the run, a hosted `build` neither prepares it nor starts the provider:
 // the failure names `./putnamiw --print-engine`, and no prepare or provider
 // runs. The fixture's build does not run that runtime, so the remote cache

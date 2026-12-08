@@ -470,7 +470,7 @@ func TestCaptureProcessOutput_DrainsBothStreamsBeyondPipeCapacity(t *testing.T) 
 // its own environment, and before the next it forgets the process memos
 // (ForgetProcessMemos), so its next run in a workspace evaluates the
 // lock-pinned artifacts and the first-use bootstrap again, as a run in its own
-// process does (CLI ADR 0116 §4). A process that keeps the memos skips both.
+// process does. A process that keeps the memos skips both.
 func TestAWorkerRunEvaluatesTheBootstrapAgain(t *testing.T) {
 	resetBootstrapEnv(t)
 	t.Setenv(artifactsEnsuredEnv, "")

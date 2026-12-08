@@ -98,6 +98,6 @@
     }
   ],
   "decisions": [
-    "protocols/put/doc/adr/0001-immutable-write-without-a-channel.md"
+    "protocols/put/doc/adr/immutable-write-without-a-channel.md"
   ]
 }

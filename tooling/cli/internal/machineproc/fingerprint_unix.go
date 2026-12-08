@@ -26,7 +26,7 @@ var fingerprintLimits = []struct {
 // beyond its environment, working directory, umask and descriptors: its
 // identity, groups, limits, priority and control group. A worker serves a
 // client only when both have the same, so a run's jobs start as they would
-// from the client (CLI ADR 0116 §4).
+// from the client.
 func processFingerprint() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "uid=%d gid=%d euid=%d egid=%d", os.Getuid(), os.Getgid(), os.Geteuid(), os.Getegid())

@@ -7,8 +7,8 @@ import type { DomainAccessEnforcementV2, DomainAccessTransportV2 } from './manif
  * a `putnami.architecture.json`; a declaration here only states that a running
  * component was configured with it, so `putnami architecture validate` can tell a
  * declared import nothing implements from an implemented one nobody declared.
- * Emitting a row never creates a permission — that is the anti-pattern ADR 0001
- * of `protocols/architecture` exists to forbid.
+ * Emitting a row never creates a permission: only a reviewed manifest edit
+ * grants one.
  *
  * Every member is carried VERBATIM from the declared contract. This module does
  * not restate the ARC/DARC vocabulary and never validates it: what a mode or a

@@ -173,7 +173,7 @@ export async function buildOptions(config: InferConfig<typeof PostgresConfig>): 
  * `search_path` is NOT a startup parameter the connection factory sets any
  * more: several datasources share one physical pool, which has no single
  * `search_path`, so the datasource-bound client sets it per operation instead
- * (see postgres/datasource-client.ts and doc/adr/0003). The `searchPath`
+ * (see postgres/datasource-client.ts). The `searchPath`
  * argument remains for callers that render one datasource's options on their
  * own; the factory passes `undefined`.
  */

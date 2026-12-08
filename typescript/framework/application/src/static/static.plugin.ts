@@ -30,7 +30,7 @@ import type { GeneratedHttpRoute } from '../http-routes/generation';
 /** Name of the plugin variable the generated static loader declares and default-exports. */
 const LOADER_VARIABLE = 'staticPlugin';
 
-/** Loader family: `static-loader` for the first loading StaticPlugin, `static-<n>-loader` after it (ADR 0006). */
+/** Loader family: `static-loader` for the first loading StaticPlugin, `static-<n>-loader` after it. */
 const LOADER_FAMILY = 'static';
 
 /**

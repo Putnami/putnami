@@ -10,7 +10,7 @@ import type { HttpRequestContext } from '../../src/http/http-context.type';
  * callers alike — a public package read that answers more to an authorized
  * caller. `.secure({ optional: true })` says so; the contract then offers the
  * credential first and the anonymous alternative last. Mirrors
- * go/framework/openapi/optional_credential_test.go (ADR 0002 of
+ * go/framework/openapi/optional_credential_test.go (ADR an-optional-rule-serves-a-caller-that-presents-no-credential of
  * go/framework/security).
  */
 

@@ -5,8 +5,7 @@ package job
 // `tree` carries what Git says about the tree the job runs in, as the
 // orchestrator read it once for the run: the directories Git ignores entirely,
 // the paths the index tracks, the repository state and the project's release
-// baseline. The rule that decides which job receives which fact is recorded
-// with its rejected alternatives in doc/adr/0002-a-job-reads-the-tree-facts-its-key-holds.md:
+// baseline. The rule that decides which job receives which fact:
 // a task declares each fact as a runtime input, the orchestrator folds the fact
 // into the task's cache key, and only then writes it here. A job never reads a
 // fact its key does not hold.
@@ -47,8 +46,7 @@ var RepositoryStates = []string{
 }
 
 // Release baseline states: the closed vocabulary of ReleaseBaseline.State.
-// They are the states the orchestrator's release-baseline runtime input keys
-// (tooling/cli ADR 0062), read in this order: outside a work tree, without a
+// They are the states the orchestrator's release-baseline runtime input keys, read in this order: outside a work tree, without a
 // commit, in a shallow clone, without a release of the line, tagged.
 const (
 	ReleaseBaselineUnmanaged = RepositoryUnmanaged
@@ -97,7 +95,7 @@ type Tree struct {
 	// CandidateDirectories are the directories CandidateFiles covers,
 	// relative to the workspace root in slash form ("." for the root), sorted
 	// and unique: the task's directory, and each member of its dependency
-	// closure when a closure input holds a `git:` pattern (doc/adr/0003).
+	// closure when a closure input holds a `git:` pattern.
 	// Present exactly when CandidateFiles is.
 	CandidateDirectories []string `json:"candidateDirectories,omitzero"`
 	// CandidateFiles is the candidate cut at or below CandidateDirectories:
@@ -191,7 +189,7 @@ type TreeRepository struct {
 }
 
 // ReleaseBaseline is what Git says about the project's last release: the
-// value the task's cache key holds (tooling/cli ADR 0062), plus the directory
+// value the task's cache key holds, plus the directory
 // that holds the project as the release tag holds it.
 type ReleaseBaseline struct {
 	// State is one of ReleaseBaselineStates.

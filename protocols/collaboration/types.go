@@ -1059,18 +1059,18 @@ type MissionsSyncInput struct {
 	// MaxSessionURLLength characters, with no credentials. Absent keeps the
 	// address the provider holds; an empty string clears it. It is a
 	// declared member (MissionMemberSessionURL): the CLI sends it only to a
-	// provider whose sync operation declares it (ADR 0012).
+	// provider whose sync operation declares it.
 	SessionURL *string `json:"sessionUrl,omitempty"`
 	// LastPrompt is the last request the person sent the session, at most
 	// MaxLastPromptLength characters. Absent keeps the request the provider
 	// holds. It is a declared member (MissionMemberLastPrompt): the CLI sends
-	// it only to a provider whose sync operation declares it (ADR 0013).
+	// it only to a provider whose sync operation declares it.
 	LastPrompt string `json:"lastPrompt,omitempty"`
 }
 
 // ProposalMemberPageURL is the declared member of the proposals operations
 // that answer a proposal: find, upsert, status, merge and automerge. It names
-// Proposal.PageURL (ADR 0007).
+// Proposal.PageURL.
 const ProposalMemberPageURL = "pageUrl"
 
 // ProposalMembers is the closed vocabulary of the declared members of the
@@ -1078,15 +1078,15 @@ const ProposalMemberPageURL = "pageUrl"
 var ProposalMembers = []string{ProposalMemberPageURL}
 
 // MissionMemberMissedSyncs is the declared member of missions.sync and
-// missions.status that reports a session's failed syncs (ADR 0009).
+// missions.status that reports a session's failed syncs.
 const MissionMemberMissedSyncs = "missedSyncs"
 
 // MissionMemberSessionURL is the declared member of missions.sync that
-// carries the session's web address (ADR 0012).
+// carries the session's web address.
 const MissionMemberSessionURL = "sessionUrl"
 
 // MissionMemberLastPrompt is the declared member of missions.sync that
-// carries the person's last request (ADR 0013).
+// carries the person's last request.
 const MissionMemberLastPrompt = "lastPrompt"
 
 // MissionMembers is the closed vocabulary of the declared members of

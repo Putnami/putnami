@@ -211,7 +211,7 @@ directories and nested modules and projects, which the key's file walk never
 enters or Go never builds, and follows no ignore rule. It starts no git, and a
 directory git ignores is scanned, as `go test ./...` runs it: building a
 project, which fills `bin/`, `dist/` or `.gen/`, moves neither the key nor the
-verdict ([ADR 0016](adr/0016-a-go-job-reads-the-tree-from-its-context.md)).
+verdict.
 
 A skip that stays on purpose carries a reviewed exception, on the same line or
 on a comment line of its own just above:

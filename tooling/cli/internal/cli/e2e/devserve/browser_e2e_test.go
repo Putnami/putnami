@@ -21,7 +21,7 @@ import (
 // TestServeReloadsThePageABrowserHoldsOpenAfterAnEdit opens /app's page in a
 // headless Chromium through the front proxy, changes /app's files, and waits
 // for the page to show the new serve step's pid: the page reloads by itself,
-// and the test never navigates again (ADR 0006 of @putnami/dev). A host
+// and the test never navigates again. A host
 // without a Chromium skips it; the headless tests of @putnami/dev's member
 // address and serve-up prove the reload on every host.
 func TestServeReloadsThePageABrowserHoldsOpenAfterAnEdit(t *testing.T) {

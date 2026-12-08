@@ -88,4 +88,4 @@ with `LINEAR_API_KEY`. The team's description must contain
 `putnami-collaboration-live-test`; the run deletes the issues and `pt-` labels
 it created.
 
-Decisions: [ADR 0001](doc/adr/0001-linear-collaboration-provider.md).
+Decisions: [ADR linear-collaboration-provider](doc/adr/linear-collaboration-provider.md).

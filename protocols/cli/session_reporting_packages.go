@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Session reporting packages (ADR 0135). Once a session reporter acknowledges
+// Session reporting packages. Once a session reporter acknowledges
 // a frame with Packages, the engine stops sending frames and sends its
 // sealed packages in SessionReportingPut lines, several at once; the
 // reporter answers each with a SessionReportingResult of the same address, in
@@ -39,7 +39,7 @@ const (
 // SessionReportingRebuiltPackagesVersion is the framing version an engine
 // names in SessionReportingFramingEnv when it also reads PackagesRebuilt in
 // acknowledgements, and then sends the task packages whose header names
-// rebuilt records (CLI ADR 0137). It says everything
+// rebuilt records. It says everything
 // SessionReportingPackagesVersion says, and its puts and manifests remain
 // version SessionReportingPackagesVersion lines. An engine that names
 // SessionReportingPackagesVersion refuses PackagesRebuilt.
@@ -72,7 +72,7 @@ func SessionReportingPackageKind(kind string) bool {
 //
 // Rebuilt lists, in increasing order, the indexes of the records that
 // events.jsonl does not hold: those the engine rebuilt from the cache entry a
-// reused task's task:end names (CLI ADR 0137). Each carries the raw offset of
+// reused task's task:end names. Each carries the raw offset of
 // that task:end, which follows them, so offsets never decrease, and two are
 // equal only after a rebuilt record. A receiver places the rebuilt records
 // before the task:end at their offset.

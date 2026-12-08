@@ -58,7 +58,7 @@ type inputHashMemo struct {
 	generation uint64
 	log        []invalidatedRegion
 	// index names the entries whose region can overlap a written region, so
-	// an invalidation judges those and no others (ADR 0119).
+	// an invalidation judges those and no others.
 	index memoRegionIndex
 }
 
@@ -67,7 +67,7 @@ type memoizedInputHash struct {
 	hash   string
 	region InputRegion
 	// witness, when set, is what the digest read: a write inside region
-	// drops it only when the write can move it (ADR 0109).
+	// drops it only when the write can move it.
 	witness *selectionWitness
 	// pending marks a digest a write moves only if the cut read after it
 	// lists other candidates than the read the digest listed from: the next
@@ -106,7 +106,7 @@ type invalidatedRegion struct {
 // A digest with a witness is decided by its witness instead when the write
 // lies at or under the directory it was collected in: the write moves it only
 // when a file it read lies at or under a written path, or a file the write
-// left there could be selected by its patterns (ADR 0109).
+// left there could be selected by its patterns.
 //
 // The effect tells a digest the write drops from one it pends: one whose
 // witness answers that the write moves it only if the cut moved.
@@ -328,7 +328,7 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 	}
 
 	// A digest the input record holds is answered when its witness holds,
-	// without collecting it (ADR 0113).
+	// without collecting it.
 	record := fileindex.CurrentRecord()
 	recorded, recordable := "", false
 	if record != nil {
@@ -337,7 +337,7 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 	if recordable {
 		forgets := record.Forgets()
 		if hash, witness, parts, memoize, ok := recordedInputDigest(record, recorded, dir, patterns); ok {
-			// A sample of the answers is collected again (ADR 0113 §1): one
+			// A sample of the answers is collected again: one
 			// that differs, or that no longer collects, shows a witness the
 			// record should not have trusted, unless a write of the run came
 			// between the two. The record is then discarded for good, with
@@ -408,7 +408,7 @@ func (cm *CacheManager) lookupFileHash(dir string, patterns []string, expander I
 
 // confirmPending reports whether the cut, read now, lists what the read a
 // pending digest listed its candidates from listed: the writes since then
-// added, removed and changed no candidate it reads (ADR 0109). A run with no
+// added, removed and changed no candidate it reads. A run with no
 // read of the cut for the digest's directory confirms nothing.
 func (cm *CacheManager) confirmPending(witness *selectionWitness) bool {
 	source := cm.candidateSource()
@@ -486,7 +486,7 @@ func (cm *CacheManager) InvalidateFileHashes() {
 // A digest that reads Git candidates where the paths lie, and nothing else
 // there, also keeps its entry when the run's CandidateExclusion answers that
 // the paths lie where Git lists no candidate, such as the workspace's .putnami
-// directory when Git ignores it (tooling/cli ADR 0106). The exclusion is asked
+// directory when Git ignores it. The exclusion is asked
 // only for such a digest.
 func (cm *CacheManager) InvalidateFileHashesUnder(paths []string) {
 	if cm == nil || len(paths) == 0 {
@@ -688,7 +688,7 @@ type CacheKey struct {
 	SourceState string
 
 	// EmptiedOutputs lists the ids of the declared directory outputs the engine
-	// empties before the task executes (ADR 0064, ADR 0065). An entry captured
+	// empties before the task executes. An entry captured
 	// from an emptied directory holds only what its own run wrote; one
 	// captured from a directory left as it stood can hold an earlier run's
 	// files. The second kind must never serve a run that expects the first, so
@@ -745,7 +745,7 @@ type CacheKey struct {
 	// reaches a key, apart from a build stamp a generate asset copies into the
 	// output (ExtraFiles). Every other field describes the tree, so a task that
 	// leaves it empty keys the same at two commits that share one tree, whatever
-	// base version their histories and tags resolve (ADR 0060).
+	// base version their histories and tags resolve.
 	EmbeddedVersion string
 
 	// SelectedProjects identifies the resolved command selection for a
@@ -803,8 +803,8 @@ type CacheKey struct {
 // key format is never served as a hit under another. It changes when a key
 // computation change could serve an existing address under a different
 // meaning. It stays when the change only moves keys to addresses no earlier
-// entry occupies (ADR 0059). Each change is a one-time whole-cache miss. v9
-// removed the line's base version, which moved every key (ADR 0060).
+// entry occupies. Each change is a one-time whole-cache miss. v9
+// removed the line's base version, which moved every key.
 const cacheKeyVersion = "v9"
 
 // ComputeHashUsing computes a SHA-256 cache key from all CacheKey fields,

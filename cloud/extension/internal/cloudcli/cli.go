@@ -83,7 +83,7 @@ const cloudSourceVersion = "0.1.0"
 
 // cloudRuntimeVersion returns the version of the manifest the runtime is
 // installed under, read at run time so a packaged binary links no version of
-// its own and its bytes move only with its code (CLI ADR 0139), or
+// its own and its bytes move only with its code, or
 // cloudSourceVersion outside an installed tree.
 var cloudRuntimeVersion = sync.OnceValue(func() string {
 	return cmp.Or(runtimeinfo.ExecutableVersion(cloudRuntimeIdentity), cloudSourceVersion)

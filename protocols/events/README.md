@@ -69,9 +69,7 @@ proto/putnami/events/v1/event_server.proto
 
 It is reference documentation only: no code generation is wired to it, and it
 must not be treated as a second source of truth. If the proto and the schemas
-disagree, the schemas win. The reasoning, and the alternatives that were
-rejected, are in
-[`doc/adr/0001-schemas-are-the-source-of-truth.md`](doc/adr/0001-schemas-are-the-source-of-truth.md).
+disagree, the schemas win.
 
 Compatible Event Servers expose discovery at:
 
@@ -208,13 +206,8 @@ Their own features, `go/event-delivery` and `typescript/event-messaging`, keep
 what each framework adds: delivery, retry, dead-letter and shutdown semantics,
 and the logs each outcome writes.
 
-Durable decisions recorded here:
-
-- [`doc/adr/0001-schemas-are-the-source-of-truth.md`](doc/adr/0001-schemas-are-the-source-of-truth.md)
-  — the JSON Schemas and the fixture corpus are canonical; the protobuf file is
-  non-normative reference documentation for the gRPC endpoint profile, and the
-  schemas win any disagreement.
-
 The prose specification of each shape lives in [`doc/`](doc), from the envelope
 (`01-envelope.md`) through push delivery and the managed-publish profile
 (`11`, `12`).
+
+This module records no ADR of its own.

@@ -310,8 +310,7 @@ func bindingAdvice(report Report, consumerProject, language, serviceID string, b
 		if provider.Classification == ClassificationFirstParty && provider.ServiceID == serviceID && provider.EmptyContract {
 			// No client of this provider can ever carry this call: its contract
 			// declares no first-party operation, so no binding exists. The only
-			// honest instruction is the one the inventory exists for (ADR 0004
-			// decision 5).
+			// honest instruction is the one the inventory exists for.
 			return fmt.Sprintf("%s declares no first-party operation, so no %s client is generated for it; "+
 				"classify this callsite in %s under the authority that owns the wire",
 				serviceID, languageName(language), projectInventoryPath(consumerProject, externalInventoryFile))

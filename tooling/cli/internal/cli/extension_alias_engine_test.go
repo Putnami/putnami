@@ -35,7 +35,7 @@ import (
 //
 // The Observer seam is deliberately absent: the alias passes nil, which
 // internal/engine/seam_test.go's TestOnlyTheTerminalAdapterSuppliesAnObserver
-// enforces module-wide (ADR 0001 §4).
+// enforces module-wide.
 
 // TestAppRun_ExtensionAlias_CtrlCExitsSignalReceived is the user-visible fix:
 // an earlier executor mapped every unsuccessful run onto ExitError, so

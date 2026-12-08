@@ -51,7 +51,6 @@ stored bytes, as a copy. A failed call leaves `bytes` undefined, never an
 earlier call's body. The option is refused before anything is sent on Connect
 with the proto encoding, on a void or raw octet operation and on every stream
 shape, and a sink serves one call at a time. It survives endpoint selection.
-See [ADR 0007](adr/0007-a-call-delivers-its-success-body-through-a-caller-owned-sink.md).
 
 ## Quick Start
 

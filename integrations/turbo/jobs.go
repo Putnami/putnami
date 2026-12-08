@@ -119,7 +119,7 @@ func Report(r Result, dryRun bool) []string {
 		lines = append(lines, fmt.Sprintf("Test result from the exit code alone, no JUnit report named: %s", strings.Join(r.Unreported, ", ")))
 	}
 	if len(r.Conventions) > 0 {
-		lines = append(lines, "TypeScript conventions (D-066):")
+		lines = append(lines, "TypeScript conventions:")
 		for _, note := range r.Conventions {
 			lines = append(lines, "  "+note)
 		}

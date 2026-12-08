@@ -18,7 +18,7 @@ import (
 )
 
 // PublicationProvider is the publication-v1 and uploader-v1 surface of the
-// run's credential provider (registry ADR 0003). A release-set publish that
+// run's credential provider (registry ADR publication-ops-behind-a-negotiated-capability). A release-set publish that
 // obtains one resolves, opens, uploads and releases through it, in that
 // order, and asks no other authority: no nested provider process starts, no
 // publication job receives a credential, and the engine asks for none.

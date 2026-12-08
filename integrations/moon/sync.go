@@ -177,7 +177,7 @@ func synchronize(ctx context.Context, root string, dry bool, given string) (Sync
 			continue
 		}
 		// An imported project: each task its extension runs moves, every
-		// other one keeps running through moon (ADR 0017 of tooling/stacks).
+		// other one keeps running through moon.
 		// The workspace declares a language extension only when a task moves
 		// to it.
 		plan := planImport(root, p, mapped)
@@ -306,7 +306,7 @@ func retractSteps(doc map[string]any) {
 }
 
 // withOrder runs edit, then writes the order of the project's tasks that
-// moved (CLI ADR 0097), and removes it where order names none.
+// moved, and removes it where order names none.
 func withOrder(edit func(map[string]any), order map[string][]string) func(map[string]any) {
 	return func(doc map[string]any) {
 		edit(doc)

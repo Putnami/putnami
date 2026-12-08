@@ -268,7 +268,7 @@ export class StreamSession<T> {
    * session — a declared SSE continuation, a WebSocket resume — ends its own
    * here, without admitting the session again. It resets no other budget: the
    * idle budget and the declared duration run across every connection
-   * (clientcontract ADR 0013), and only what a connection reads touches the
+   * (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly), and only what a connection reads touches the
    * idle budget.
    */
   endHandshake(): void {

@@ -487,7 +487,7 @@ func TestFoldsCaseComparesTheSwappedName(t *testing.T) {
 }
 
 // The check reads the candidate cut its key holds from the job context and
-// starts no Git (doc/adr/0015): a tracked path in an output refuses it, an
+// starts no Git: a tracked path in an output refuses it, an
 // untracked one, which Git does not ignore, refuses it too, and an output that
 // holds nothing yet passes.
 func TestCheckTscOutputsReadsTheCandidateCutOfItsContext(t *testing.T) {

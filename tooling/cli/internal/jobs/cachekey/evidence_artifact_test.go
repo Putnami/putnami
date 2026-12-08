@@ -10,7 +10,7 @@ import (
 
 // TestACacheHitRestoresTheEvidenceArtifact pins that a cache hit gives a task
 // its putnami-evidence artifact back when the entry holds the reserved
-// fragment file, as a run's report lists it (CLI ADR 0134). Any task may state
+// fragment file, as a run's report lists it. Any task may state
 // evidence, so no command kind gates it.
 func TestACacheHitRestoresTheEvidenceArtifact(t *testing.T) {
 	job := &jobmodel.ScheduledJob{}

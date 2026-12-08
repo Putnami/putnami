@@ -1,9 +1,0 @@
-{
-  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
-  "protocolVersion": 1,
-  "id": "an-engine-cost-test-reads-no-absolute-time",
-  "statement": "a test of the engine's cost holds no absolute time on any host: a ratio of readings of one run, or a machine-independent count on a fixed workload against a committed baseline that moves only within a stated bound",
-  "settled": "2026-12-01",
-  "settledBy": "fdumay",
-  "reviewOnly": true
-}

@@ -168,8 +168,7 @@ type FeatureProof struct {
 // a `putnami.architecture.json`; a row here only states that a running component
 // was configured with it, so `putnami architecture validate` can tell a declared
 // import nothing implements from an implemented one nobody declared. Emitting a
-// row never creates a permission — that is the anti-pattern ADR 0001 of
-// protocols/architecture exists to forbid.
+// row never creates a permission.
 //
 // Every member is carried VERBATIM from the declared contract. This package does
 // not restate the ARC/DARC vocabulary and never validates it: what a mode or a

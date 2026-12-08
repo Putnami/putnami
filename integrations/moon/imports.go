@@ -18,8 +18,8 @@ import (
 // runs the same without: they choose the whole project or only change the
 // output. A moon task of an imported project moves to the extension only
 // when it runs one of them with no other argument, since the extension runs
-// the program under its own arguments and drops the task's (ADR 0017 of
-// tooling/stacks); TypeScript reads the shared rule instead.
+// the program under its own arguments and drops the task's; TypeScript
+// reads the shared rule instead.
 var languagePrograms = map[string]map[string][]program{
 	// The Go lint runs golangci-lint with staticcheck and the docs-links
 	// check beside it, and the Rust lint cargo fmt --check before clippy -D
@@ -140,8 +140,8 @@ func moves(root string, p detect.Project, command, line string) (bool, string) {
 
 // typeScriptMoves applies the TypeScript rule to a moon task. The
 // TypeScript extension reads the package.json scripts of the project to
-// choose its compiler and its linter (ADR 0009 and ADR 0010 of
-// typescript/extension), so a task moves only when those scripts lead it to
+// choose its compiler and its linter, so a task moves only when those
+// scripts lead it to
 // the same tool: a tsc build only as the build script, a Bun build only when
 // the build script runs no tsc, a Biome lint only when the lint script runs
 // no ESLint. A test records its runner, bun, vitest or jest, so it moves
@@ -270,8 +270,8 @@ func planImport(root string, p detect.Project, mapped map[string]string) importP
 	}
 	switch {
 	case len(moved) == 0:
-		// A project none of whose tasks moves runs on moon alone (ADR 0017
-		// of tooling/stacks): it names no language extension.
+		// A project none of whose tasks moves runs on moon alone: it names
+		// no language extension.
 		plan.extension = ExtensionName
 		return plan
 	case len(plan.kept) == 0:

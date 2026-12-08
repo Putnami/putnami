@@ -385,7 +385,7 @@ func TestNetrcPathHonorsNETRC(t *testing.T) {
 	}
 }
 
-// TestNativeHomeRootUsesUSERPROFILEOnWindows pins decision D-W7 for the native
+// TestNativeHomeRootUsesUSERPROFILEOnWindows pins the Windows home rule for the native
 // credential files: npm, go and Docker find them under %USERPROFILE% on
 // Windows, so a HOME exported there by a POSIX shell must not redirect them.
 func TestNativeHomeRootUsesUSERPROFILEOnWindows(t *testing.T) {

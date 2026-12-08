@@ -8,8 +8,7 @@ source.
 
 The inventory is its own protocol, not a field of the HTTP route inventory: a
 native gRPC service has no HTTP route, and a Connect service is reached through
-a route that `putnami.http-routes.v1` already lists. That decision is recorded
-in [`doc/adr/0001-grpc-services-is-its-own-protocol.md`](doc/adr/0001-grpc-services-is-its-own-protocol.md).
+a route that `putnami.http-routes.v1` already lists.
 
 The normative artifacts are the JSON Schema
 [`schemas/grpc-services.json`](schemas/grpc-services.json) (its `$id` is
@@ -205,5 +204,3 @@ that describe refuses an inventory the parser refuses. Which surfaces the
 framework composes, and when it describes them, stays in the producer's
 `service-inventory` requirement in
 [`go/framework/grpc/specs/grpc-services.json`](../../go/framework/grpc/specs/grpc-services.json).
-The design intent is
-[ADR 0001](doc/adr/0001-grpc-services-is-its-own-protocol.md).

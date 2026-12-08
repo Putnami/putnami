@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 
 /**
- * The physical pool the package runs on (doc/adr/0005-bun-sql-is-the-driver.md):
+ * The physical pool the package runs on:
  * single-connection `Bun.SQL` instances, created as concurrent demand needs
  * them, up to `max`.
  *
@@ -17,7 +17,7 @@ import { SQL } from 'bun';
  * A datasource operation names the `search_path` it needs. Once every member
  * is in use, it shares the least busy member whose session holds that path,
  * and its statement follows the others on that connection, as on `Bun.SQL`'s
- * own pool (doc/adr/0007-datasource-operations-share-a-connection.md). A set,
+ * own pool. A set,
  * a reservation, a transaction and a template call hold their member alone.
  *
  * It answers the members the clients use on a driver pool: the builders
@@ -44,8 +44,7 @@ import { SQL } from 'bun';
  * retires, and giving one back reads no clock for its lifetime. The pool
  * retires the member itself, once no operation runs on it: `Bun.SQL` would
  * retire a busy connection and run the statements queued on it on a new
- * session at the server-default `search_path`
- * (doc/adr/0007-datasource-operations-share-a-connection.md).
+ * session at the server-default `search_path`.
  */
 
 /** The `Bun.SQL` options of the whole pool; `max` is its size. */
@@ -205,8 +204,8 @@ function isTemplateStringsArray(value: unknown): value is TemplateStringsArray {
 }
 
 /**
- * The members of one pool and who uses them: the lease state machine of
- * doc/adr/0007-datasource-operations-share-a-connection.md.
+ * The members of one pool and who uses them: the lease state machine that
+ * lets datasource operations share a connection.
  */
 class MemberSet {
   readonly members: Member[] = [];

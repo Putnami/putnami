@@ -35,7 +35,7 @@ func (e *NativeHolderError) Error() string {
 // Windows, not a script or a link. It returns nil without a run credential.
 //
 // Custody covers the executable a holder starts as, not the files it reads
-// later (ADR 0055, part 4). A shell launcher or an interpreted entry, such as
+// later (part 4). A shell launcher or an interpreted entry, such as
 // bun or node with a script, reads more store files after it starts, when a
 // repository process may have rewritten them. A native runtime reads none.
 // Call it where StartHolder runs start, so that no repository code starts

@@ -70,7 +70,7 @@ const (
 // same for the package the e2e tests were carved out of.
 func Main(m *testing.M) int {
 	AnswerRegistryTokenSeam()
-	// No test run reaches the user's machine process (CLI ADR 0116).
+	// No test run reaches the user's machine process.
 	_ = os.Setenv(machineproc.Env, "off")
 	// No test run records or sends usage telemetry, nor prints its notice,
 	// unless the test turns telemetry on itself; the endpoint refuses, so
@@ -85,8 +85,7 @@ func Main(m *testing.M) int {
 
 // AnswerRegistryTokenSeam answers `cloud registry-token` when the test binary
 // was started as the CLI of a run: an engine the test runs in process, or a
-// job it starts, calls its own executable for a native registry credential
-// (CLI ADR 0101). It answers as a CLI signed in to no cloud, exit 3 and no
+// job it starts, calls its own executable for a native registry credential. It answers as a CLI signed in to no cloud, exit 3 and no
 // token, and exits, so the start is counted and nothing leaves the host. A
 // TestMain that dispatches on other roles calls it first.
 func AnswerRegistryTokenSeam() {

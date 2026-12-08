@@ -9,8 +9,7 @@ import (
 
 // `putnami machine status` says how many sampled answers of the input record
 // the last worker run used and the worker checked once it returned, and, when
-// one differed, why the worker withdrew what it held (tooling/cli ADR 0113
-// §1).
+// one differed, why the worker withdrew what it held.
 func TestMachineStatusSaysWhyTheWorkerWithdrewWhatItHeld(t *testing.T) {
 	t.Parallel()
 	reason := "the input record answered planted for /w/p src/**/*.go, which a collection gives as right"

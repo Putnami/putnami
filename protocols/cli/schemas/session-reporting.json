@@ -18,7 +18,7 @@
   ],
   "$defs": {
     "chunk": {
-      "description": "One frame of a persisted session artifact. A plan.json frame starts at or before 16777216 decoded bytes, and a spec-verification.json frame at or before 8388608; the Go and TypeScript parsers also refuse one whose offset plus decoded data length exceeds its bound. A frame of more than 65536 decoded bytes is version 3 and carries at most 4194304 (ADR 0131); every other frame is version 1. The base64 lengths below bound that rule loosely, and the Go and TypeScript parsers apply it exactly.",
+      "description": "One frame of a persisted session artifact. A plan.json frame starts at or before 16777216 decoded bytes, and a spec-verification.json frame at or before 8388608; the Go and TypeScript parsers also refuse one whose offset plus decoded data length exceeds its bound. A frame of more than 65536 decoded bytes is version 3 and carries at most 4194304; every other frame is version 1. The base64 lengths below bound that rule loosely, and the Go and TypeScript parsers apply it exactly.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -220,11 +220,11 @@
           "maximum": 4194304
         },
         "packages": {
-          "description": "The reporter's destination accepts packages (ADR 0135). Only a reporter whose engine named framing version 4 sends it, and only true.",
+          "description": "The reporter's destination accepts packages. Only a reporter whose engine named framing version 4 sends it, and only true.",
           "const": true
         },
         "packagesRebuilt": {
-          "description": "The destination also accepts task packages whose header names rebuilt records (CLI ADR 0137). Only a reporter whose engine named framing version 5 sends it, only with packages, and only true.",
+          "description": "The destination also accepts task packages whose header names rebuilt records. Only a reporter whose engine named framing version 5 sends it, only with packages, and only true.",
           "const": true
         }
       },

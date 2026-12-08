@@ -164,4 +164,4 @@ publishing an aggregate outside the team that operates the application.
 - [Configuration](configuration.md) — the option table and the fail-closed checks.
 - [Data model](data-model.md) — the columns, the sentinels, the daily fold.
 - [Privacy notice template](privacy-notice-template.md) — the paragraph to paste into your privacy page.
-- [ADR 0001 — cookieless by default](adr/0001-cookieless-by-default.md).
+- [cookieless by default](adr/cookieless-by-default.md).

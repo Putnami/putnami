@@ -4,8 +4,7 @@
 # the newest SDK of each feature band and the newest ASP.NET Core runtime,
 # with the archive and the SHA-512 Microsoft publishes for each platform the
 # extension installs on. A
-# pin moves only when a release of the extension ships a regenerated file
-# (ADR 0002 of @putnami/dotnet).
+# pin moves only when a release of the extension ships a regenerated file.
 #
 #   dotnet/extension/scripts/sdk-releases.sh
 #

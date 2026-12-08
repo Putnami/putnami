@@ -277,13 +277,12 @@ Use `useBackend()`, `closeBackend()`, and `closeAllBackends()` when you need man
 ## Support and compatibility
 
 `@putnami/document` is a public, documented, maintained package classified
-`stable`. Its document-repository specification and accepted adapter-capability
-ADR live next to the package source. The supported contract is the structured
-repository vocabulary described here: adapters either implement an operation
-with the same observable meaning or reject an unsupported capability
-explicitly; transactions never span named stores; pagination stays cursor-based
-and deterministic; and credential values never enter generated manifests or
-errors.
+`stable`. Its document-repository specification lives next to the package
+source. The supported contract is the structured repository vocabulary described
+here: adapters either implement an operation with the same observable meaning or
+reject an unsupported capability explicitly; transactions never span named
+stores; pagination stays cursor-based and deterministic; and credential values
+never enter generated manifests or errors.
 
 The package does not claim to be the default persistence framework and makes no
 cross-language parity promise. Before v1.0.0, minor `0.x` releases may contain

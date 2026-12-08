@@ -60,7 +60,7 @@
 // reads the declaration. It empties an optionalEmpty directory under the
 // command-output root, where the plan gives each output one owner, with the
 // same EmptyTaskOutput an execution uses, and leaves every other empty output
-// as it stands (scheduler.Scheduler.materializeDeclaredOutputs, CLI ADR 0065).
+// as it stands (scheduler.Scheduler.materializeDeclaredOutputs).
 //
 // # Merge points: the model deliberately cannot express them (finding from B3c)
 //
@@ -403,7 +403,7 @@ func statTaskEntry(blobDir string) taskEntryStats {
 }
 
 // settled reports whether every file of stats is a tick older than now, by
-// the file index's margin (protocols/workspace ADR 0009): a write after the
+// the file index's margin: a write after the
 // load then moves a recorded time, whatever the filesystem's tick.
 func (stats taskEntryStats) settled(now time.Time) bool {
 	limit := now.Add(-fileindex.Margin).UnixNano()
@@ -435,8 +435,8 @@ type taskEntryMemo struct {
 // again on each lookup. The caller holds the store's shared lock.
 //
 // The entry it returns carries those stats as its witness when they answer
-// for what was read, the condition under which the memo holds it (CLI ADR
-// 0116 §6a, EntryWitness).
+// for what was read, the condition under which the memo holds it
+// (EntryWitness).
 func (s *LocalStore) loadTaskEntryOnce(blobDir, address string) *TaskEntry {
 	now := time.Now()
 	stats := statTaskEntry(blobDir)
@@ -506,7 +506,7 @@ func loadTaskEntry(blobDir, address string) *TaskEntry {
 	return entry
 }
 
-// The witness of a served entry (CLI ADR 0116 §6a).
+// The witness of a served entry.
 //
 // A machine worker answers an unchanged run from what the held run computed,
 // and reports each task the held run served from the local cache as served
@@ -570,7 +570,7 @@ const witnessParallelFloor = 64
 // all of them, and returns the stamping of their last use, which the caller
 // runs once its answer returned. It returns the index
 // of a witness whose entry moved, with a stamping that stamps nothing, or -1
-// when every entry holds (CLI ADR 0116 §6a).
+// when every entry holds.
 //
 // Each witness costs what a hit's lookup of a memoized entry costs, the stat
 // of its files and one last-use write, without the lock and the generation
@@ -646,7 +646,7 @@ func (s *LocalStore) ServeWitnessed(witnesses []EntryWitness) (int, func()) {
 	// A stamp that is late or never written can only cost a later miss, should
 	// a collection run first, never a wrong answer. Each entry is checked
 	// again under the lock before its stamp, so an entry evicted in between is
-	// not stamped (CLI ADR 0116 §6a).
+	// not stamped.
 	return -1, func() {
 		release := s.lockShared()
 		defer release()

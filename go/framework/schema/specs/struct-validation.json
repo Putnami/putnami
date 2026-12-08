@@ -56,8 +56,5 @@
       "id": "custom-constraints",
       "text": "A workload can register a constraint by name, replacing a built-in of the same name, and the registered function is what subsequent validation dispatches to."
     }
-  ],
-  "decisions": [
-    "go/framework/schema/doc/adr/0001-declaration-faults-are-not-validation-results.md"
   ]
 }

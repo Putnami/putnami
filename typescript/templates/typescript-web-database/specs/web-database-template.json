@@ -9,7 +9,7 @@
   ],
   "nonGoals": [
     "Packaging the template, its archive contents and the render rules, which tooling/project-scaffolding owns",
-    "Resolving packages from a registry: the proof links this repository's framework sources, so a rendered project is proven against the framework it is released with (ADR 0006)",
+    "Resolving packages from a registry: the proof links this repository's framework sources, so a rendered project is proven against the framework it is released with",
     "Starting a PostgreSQL server: the proof runs the template's tests on the server putnami test provisions for it, or the one PUTNAMI_TEST_PG_URL names",
     "Running putnami serve, which the proof does not run"
   ],
@@ -38,9 +38,5 @@
       "id": "its-agent-guidance-starts-here",
       "text": "The AGENTS.md of a project rendered from typescript-web-database gives one rule for the commands, putnami inside a Putnami workspace and the package.json scripts outside one, points to the learning page of a server-rendered app with a table and names the files to rename; every path it names exists once its packages are installed. It stays under 3 KB."
     }
-  ],
-  "decisions": [
-    "tooling/scaffold/doc/adr/0003-what-a-default-template-promises.md",
-    "tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md"
   ]
 }

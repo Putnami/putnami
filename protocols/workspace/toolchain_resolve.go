@@ -1,5 +1,5 @@
 // Toolchain-resolve protocol v1. The reasoning is recorded in
-// doc/adr/0003-extensions-answer-toolchain-pins.md.
+// doc/adr/extensions-answer-toolchain-pins.md.
 //
 // The core asks an extension for the toolchain pins of the lock identities the
 // extension's manifest lists in runtime.resolves, and the extension answers
@@ -292,7 +292,7 @@ func ParseAndValidateToolchainResolveResult(data []byte) (*ToolchainResolveResul
 // so the extension answers a problem for that identity instead, unless the pin
 // is the identity's locked entry kept as it was sent: an extension that cannot
 // pin for the host leaves the committed pin to the platforms it serves rather
-// than removing it from the lock (ADR 0006).
+// than removing it from the lock.
 //
 // It checks only the relation between the two documents and expects each to
 // have passed its own validation. Diagnostics come out in identity order.

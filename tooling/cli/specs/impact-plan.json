@@ -40,7 +40,6 @@
     }
   ],
   "decisions": [
-    "protocols/ci/doc/adr/0005-a-change-plan-projects-an-impact-plan.md",
-    "tooling/cli/doc/adr/0061-channel-and-ci-commands-leave-the-core-cli.md"
+    "protocols/ci/doc/adr/a-change-plan-projects-an-impact-plan.md"
   ]
 }

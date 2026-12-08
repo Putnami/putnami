@@ -16,7 +16,7 @@ import (
 )
 
 // viewHeldCap is the most records the view holds at once, a record several
-// owners hold counted once (ADR 0083 point 8). Past it, the owner that holds the most
+// owners hold counted once. Past it, the owner that holds the most
 // releases them, as a failure would, and sends live from then on. Only tests
 // lower it.
 var viewHeldCap = 1_000_000
@@ -34,7 +34,7 @@ const (
 var errViewOutside = errors.New("position outside the event stream view")
 
 // view is the trimmed view of a session's events.jsonl that the session
-// reporter frames (ADR 0083). It reads the stream by raw offset through the
+// reporter frames. It reads the stream by raw offset through the
 // subscription, splits it into records itself, and decides each record once,
 // whole, from the records before it: it drops progress events, holds an
 // owner's task:event records from its first debug line to its task:end, and
@@ -79,7 +79,7 @@ type view struct {
 	done bool
 	// resolve, when set, returns the bytes that leave in place of a task:end
 	// record that names a cache entry and its LF: the records the entry holds
-	// and the task:end without its reference (ADR 0137), or the error that
+	// and the task:end without its reference, or the error that
 	// keeps this CLI from rebuilding them as their producer would have.
 	resolve func(line []byte) ([]byte, error)
 	// whole: the view trims nothing; it only puts references back.
@@ -120,7 +120,7 @@ type viewGroup struct {
 	debug, other []viewEntry
 }
 
-// viewOwner is one owner of records (ADR 0083, rule 2): one that holds, from
+// viewOwner is one owner of records (rule 2): one that holds, from
 // its first debug log line to its task:end, or one the cap made live.
 type viewOwner struct {
 	// groups are the groups the owner holds records in.
@@ -412,7 +412,7 @@ func (v *view) taskEnd(key, status string) {
 }
 
 // releaseLargest releases every record of the owner that holds the most, as
-// a failure would, and makes it live (ADR 0083 point 8). A tie goes to the owner whose
+// a failure would, and makes it live. A tie goes to the owner whose
 // first held record comes first, then to the smaller owner key.
 func (v *view) releaseLargest() {
 	var largest *viewOwner

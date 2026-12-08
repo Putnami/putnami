@@ -54,6 +54,6 @@
     }
   ],
   "decisions": [
-    "tooling/observe/doc/adr/0002-a-fork-evidence-is-relayed-by-the-base-repository.md"
+    "tooling/observe/doc/adr/a-fork-evidence-is-relayed-by-the-base-repository.md"
   ]
 }

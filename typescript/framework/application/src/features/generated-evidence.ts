@@ -23,8 +23,6 @@ import type {
  * derivation, and identity live in one algorithm implemented twice, and the
  * shared `generated-evidence.golden.json` conformance vector pins the two
  * against each other. Change one side and the vector fails in the other.
- *
- * See `protocols/features/doc/adr/0003-generated-feature-evidence.md`.
  */
 
 /** How much of the contribution digest enters a generated evidence ID. */

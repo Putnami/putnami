@@ -20,13 +20,13 @@ import (
 )
 
 // sourceTreePolicy is the putnami.ci.json distribution section of a repository
-// that opted into recording each member's source tree (protocols/distribution ADR 0005).
+// that opted into recording each member's source tree (protocols/distribution ADR member-attribution-project-and-kind).
 func sourceTreePolicy() *ciproto.Distribution {
 	return &ciproto.Distribution{Namespace: "putnami", MemberSourceTree: true}
 }
 
 // TestReleaseSetSourceTreeIsOffUntilTheRepositoryOptsIn pins the rollout
-// contract of protocols/distribution ADR 0005: without `distribution.memberSourceTree`, neither the
+// contract of protocols/distribution ADR member-attribution-project-and-kind: without `distribution.memberSourceTree`, neither the
 // plan a publishing extension receives nor the set the provider releases
 // carries the field, so a reader built before it decodes both strictly.
 func TestReleaseSetSourceTreeIsOffUntilTheRepositoryOptsIn(t *testing.T) {

@@ -89,12 +89,12 @@ func TestFrozenV1AuthoredDocumentsKeepTheirBytes(t *testing.T) {
 	}
 	sort.Strings(pinned)
 	if !slices.Equal(files, pinned) {
-		t.Fatalf("fixtures/v1 holds %v, the pin lists %v: a frozen version 1 document is never added, removed or renamed (ADR 0003)", files, pinned)
+		t.Fatalf("fixtures/v1 holds %v, the pin lists %v: a frozen version 1 document is never added, removed or renamed (ADR authored-documents-are-promised-findings-are-not)", files, pinned)
 	}
 	for _, name := range files {
 		sum := sha256.Sum256(readFixture(t, filepath.Join("fixtures", "v1", name)))
 		if got := hex.EncodeToString(sum[:]); got != frozenV1Digests[name] {
-			t.Errorf("fixtures/v1/%s changed (sha256 %s): a valid version 1 document stays valid; open protocol version 2 with a migration command instead (ADR 0003)", name, got)
+			t.Errorf("fixtures/v1/%s changed (sha256 %s): a valid version 1 document stays valid; open protocol version 2 with a migration command instead (ADR authored-documents-are-promised-findings-are-not)", name, got)
 		}
 	}
 }

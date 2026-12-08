@@ -48,8 +48,5 @@
       "text": "Sanitized links opened in a new browsing context receive noopener, while rejected URLs lose the target attribute without dropping their visible text."
     }
   ],
-  "decisions": [
-    "typescript/framework/ui/doc/adr/0001-color-mode-is-a-css-state-not-a-render-branch.md",
-    "typescript/framework/ui/doc/adr/0002-rich-content-crosses-one-allowlist-boundary.md"
-  ]
+  "decisions": ["typescript/framework/ui/doc/adr/rich-content-crosses-one-allowlist-boundary.md"]
 }

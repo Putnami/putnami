@@ -15,6 +15,7 @@ import (
 // side effect keeps it.
 func TestRaiseReleaseCacheTrust(t *testing.T) {
 	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "a-registry-release-reads-no-entry-a-developer-machine-wrote", "a-registry-side-effect-raises-any-to-ci")
 	spectest.Proves(t, "cli/job-planning-execution", "vocabulary-default-traits", "side-effects-come-only-from-loaded-jobs")
 	loaded := func(command, sideEffects string) []*extension.ExtensionDescription {
 		job := &extension.JobDefinition{Name: command}

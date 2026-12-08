@@ -4,17 +4,16 @@ The registry credential seams between the framework and the credential issuer:
 
 - `credential-provider/v1`: the engine asks the workspace's credential provider
   for one credential per purpose, over a JSONL RPC, when the process enables
-  it (`--providers`). See [ADR 0002](doc/adr/0002-one-credential-call-per-purpose.md).
+  it (`--providers`). See [ADR one-credential-call-per-purpose](doc/adr/one-credential-call-per-purpose.md).
 - `publication-v1`: a capability of that RPC. A session that negotiates it also
   resolves channel heads, opens a publication plan and releases its set. See
-  [ADR 0003](doc/adr/0003-publication-ops-behind-a-negotiated-capability.md).
+  [ADR publication-ops-behind-a-negotiated-capability](doc/adr/publication-ops-behind-a-negotiated-capability.md).
 - `uploader-v1`: a capability beside `publication-v1`. A session that
   negotiates it also uploads each member of the opened plan, so no publish
-  credential crosses the session. See
-  [ADR 0004](doc/adr/0004-an-uploader-capability-on-the-provider-session.md).
+  credential crosses the session.
 - `registry-token/v1`: publishers and installs run
   `putnami cloud registry-token --host <host>` and read a bare bearer. See
-  [ADR 0001](doc/adr/0001-host-keyed-credential-seam.md).
+  [ADR host-keyed-credential-seam](doc/adr/host-keyed-credential-seam.md).
 
 ## Why
 
@@ -55,7 +54,7 @@ the process ends:
 | Failure | A provider that cannot start, crashes, answers out of protocol or does not answer in time fails the request, with no fallback. The failure answers for 30 seconds; the next request after that asks again and starts an exited provider, or one that did not answer in time, again, at most once per 30 seconds. |
 | Lifecycle | The engine ends the session with `shutdown` and closes the provider's stdin. The provider exits when its stdin reaches EOF, whether or not it received `shutdown`. |
 | Strictness | Unknown or duplicate members, member names that differ only in case, `null`, trailing data, and nesting deeper than the protocol are refused; so is an answer to a request that was never sent, which ends the session. |
-| Run credential | On a hosted run, `initialize` also carries `runCredential`, the run's opaque bearer: 1 to 16384 bytes of UTF-8 with no whitespace. Without one, the member is absent and the line is the one above. The provider keeps the value in memory only; [ADR 0002](doc/adr/0002-one-credential-call-per-purpose.md) states the rules. |
+| Run credential | On a hosted run, `initialize` also carries `runCredential`, the run's opaque bearer: 1 to 16384 bytes of UTF-8 with no whitespace. Without one, the member is absent and the line is the one above. The provider keeps the value in memory only; [ADR one-credential-call-per-purpose](doc/adr/one-credential-call-per-purpose.md) states the rules. |
 
 Two declaring extensions are an error (`ErrProviderAmbiguous` in the CLI) that
 fails the first request needing a credential; no declaring extension means the
@@ -330,12 +329,12 @@ needs no capability probe.
 The name survives as a **reserved spelling**. Both repositories assert its
 absence against this constant, so a reintroduced marker fails a conformance test
 instead of quietly becoming a second capability mechanism. The reasoning is in
-[ADR 0001](doc/adr/0001-host-keyed-credential-seam.md).
+[ADR host-keyed-credential-seam](doc/adr/host-keyed-credential-seam.md).
 
 The credential provider does not reuse it: an old CLI would read a new
 declaration of `publish-provider` as the marker it deleted. The new command is
 `credential-provider`, and `TestConformance_CredentialProvider` asserts the two
-names differ ([ADR 0002](doc/adr/0002-one-credential-call-per-purpose.md)).
+names differ ([ADR one-credential-call-per-purpose](doc/adr/one-credential-call-per-purpose.md)).
 
 ## Versioning and compatibility
 
@@ -347,7 +346,7 @@ migration story rather than a silent edit.
 a new capability negotiated at `initialize`, never a silent addition, because
 both sides decode strictly. The one exception is `initialize`'s optional
 `runCredential`, added before any producer shipped; the amendment to
-[ADR 0002](doc/adr/0002-one-credential-call-per-purpose.md) records why.
+[ADR one-credential-call-per-purpose](doc/adr/one-credential-call-per-purpose.md) records why.
 `publication-v1` and `uploader-v1` are such capabilities: a session that does
 not negotiate them reads and writes exactly the v1 lines above, under the v1
 bounds.
@@ -486,7 +485,6 @@ the rest in its own tests, under checks named after it:
 
 Durable decisions:
 
-- [ADR 0001 — Registry credentials come from a host-keyed cloud command](doc/adr/0001-host-keyed-credential-seam.md)
-- [ADR 0002 — One credential call per purpose, from the workspace's credential provider](doc/adr/0002-one-credential-call-per-purpose.md)
-- [ADR 0003 — Publication ops behind a negotiated capability](doc/adr/0003-publication-ops-behind-a-negotiated-capability.md)
-- [ADR 0004 — An uploader capability on the provider session](doc/adr/0004-an-uploader-capability-on-the-provider-session.md)
+- [Registry credentials come from a host-keyed cloud command](doc/adr/host-keyed-credential-seam.md)
+- [One credential call per purpose, from the workspace's credential provider](doc/adr/one-credential-call-per-purpose.md)
+- [Publication ops behind a negotiated capability](doc/adr/publication-ops-behind-a-negotiated-capability.md)

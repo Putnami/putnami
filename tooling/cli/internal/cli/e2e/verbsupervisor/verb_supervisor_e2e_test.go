@@ -1,7 +1,7 @@
 // Package verbsupervisor drives a verb whose vocabulary names a supervisor
 // through the real CLI: the verb typed alone runs the supervisor once, as an
-// interactive command, with the projects it supervises in its job context
-// (extension protocol ADR 0023). The supervisor here is a test fixture, a
+// interactive command, with the projects it supervises in its job context.
+// The supervisor here is a test fixture, a
 // shell script that prints its arguments and its context; @putnami/dev's
 // serve-up replaces it in a real workspace. The tests change the working
 // directory and swap the process streams, so they run in their own test

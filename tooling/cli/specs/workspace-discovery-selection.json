@@ -124,19 +124,5 @@
         "The contract edge selects the client under change impact and orders no job."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/cli/doc/adr/0001-cli-foundation-boundaries.md",
-    "tooling/cli/doc/adr/0006-cli-model-and-command-verticals.md",
-    "tooling/cli/doc/adr/0042-impacted-plans-from-the-commit-and-records-why.md",
-    "tooling/cli/doc/adr/0045-a-project-declares-who-may-import-it.md",
-    "tooling/cli/doc/adr/0046-a-declared-edge-no-import-backs-is-a-finding.md",
-    "tooling/cli/doc/adr/0053-a-registry-pin-wins-over-a-same-name-project-manifest.md",
-    "tooling/cli/doc/adr/0070-a-task-scope-keeps-a-job-by-its-declared-side-effects.md",
-    "tooling/cli/doc/adr/0072-the-spec-gate-and-task-scopes-follow-declared-outputs-and-command-kinds.md",
-    "tooling/cli/doc/adr/0087-a-fresh-worktree-restores-its-generated-clients.md",
-    "tooling/cli/doc/adr/0103-an-unchanged-extension-runtime-reaches-no-consumer.md",
-    "tooling/cli/doc/adr/0104-a-hosted-run-compares-runtimes-prepared-before-it.md",
-    "tooling/cli/doc/adr/0140-an-impacted-selection-runs-the-tasks-a-pin-move-re-keys.md"
   ]
 }

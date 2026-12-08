@@ -55,8 +55,7 @@ func TestMain(m *testing.M) {
 
 // collaborationLauncher runs the harness CLI with no Putnami variable an
 // enclosing run exported (a workspace root, a session, a selection), its own
-// Putnami home, and telemetry, automatic installs and the machine process (CLI
-// ADR 0116) off, so the suites' temporary workspaces are the only workspaces it
+// Putnami home, and telemetry, automatic installs and the machine process off, so the suites' temporary workspaces are the only workspaces it
 // sees and no run reaches the user's machine process.
 const collaborationLauncher = `#!/usr/bin/env bash
 for name in $(compgen -e); do

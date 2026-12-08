@@ -48,7 +48,7 @@ type operation struct {
 }
 
 // ReadBatch reads the summary a failed rush command over several projects
-// printed (ADR 0019 of tooling/stacks). A project's operations are named
+// printed. A project's operations are named
 // <project>, or <project> (<phase>) in a phased command. A project with a
 // failed operation, or one with warnings, which fail the command, fails with
 // the details Rush printed; one whose operations all succeeded, were restored

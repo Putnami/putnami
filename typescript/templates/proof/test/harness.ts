@@ -9,8 +9,7 @@
  * under one temporary directory.
  *
  * Each step replays code that lives elsewhere, and names it, so a change there
- * can be followed here. The design and its limits are recorded in
- * tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md.
+ * can be followed here.
  */
 import {
   existsSync,
@@ -90,7 +89,7 @@ export interface Template {
   features: TemplateFeature[];
 }
 
-/** A feature a template declares about itself (tooling/scaffold ADR 0003). */
+/** A feature a template declares about itself. */
 export interface TemplateFeature {
   id: string;
   relations?: { kind: string; target: string }[];
@@ -697,7 +696,7 @@ function defaultTypeRoots(dir: string): string[] {
   }
 }
 
-/** Links `target` at `path`: a directory symlink, or a junction on Windows (D-W6). */
+/** Links `target` at `path`: a directory symlink, or a junction on Windows. */
 /**
  * Links the dependency `name` this proof project installed into the project's
  * node_modules, and each bin its package.json declares into node_modules/.bin,

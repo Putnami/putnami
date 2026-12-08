@@ -272,7 +272,7 @@ export class EventsPlugin implements Plugin, DesignContributor, InfraContributor
    * The key this plugin's generated handler loader is exported and registered
    * under: `events-loader` for the application's first scanning plugin in
    * module-tree registration order, `events-<n>-loader` for the others, so two
-   * scanning plugins never share one (@putnami/application ADR 0006).
+   * scanning plugins never share one.
    */
   private loaderKey(owner: Module | undefined): string {
     return generatedLoaderKey('events', this.loaderSiblings(owner).indexOf(this));

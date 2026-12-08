@@ -1,6 +1,6 @@
 package extension
 
-// Credential custody on a hosted run (ADR 0055).
+// Credential custody on a hosted run (ADR run-credentials-stay-out-of-repository-processes).
 //
 // A hosted run starts the engine with `--credential-fd <n>`. From then on no
 // repository-controlled process — `./putnamiw`, a `postinstall` script, a

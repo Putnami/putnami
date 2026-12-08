@@ -16,8 +16,8 @@ import (
 // ActivationWitnessFilename is the file, under a workspace's `.putnami/`, that
 // keeps the plan's step activation answers with their witnesses between runs:
 // a run whose witnesses hold answers a step's gate with a stat per path
-// instead of a walk and a read per file (the directory rule of CLI ADR 0113
-// §2, the probe witness's rule, applied to activation by CLI ADR 0132).
+// instead of a walk and a read per file (the directory rule of the probe
+// witness, applied to activation).
 const ActivationWitnessFilename = "activation-witness.json"
 
 // activationWitnessVersion is the file's format.

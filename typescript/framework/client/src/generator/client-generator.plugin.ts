@@ -8,7 +8,7 @@ import type { ClientOperationAttribution, Plugin } from '@putnami/application';
  * It names no target, output or package, and writes no file. A client project
  * names this provider in its own `generatedFrom` and generates itself from the
  * provider's committed `schema/openapi.json`
- * (tooling/clientgen-extension ADR 0007). The generated client carries each
+ * (tooling/clientgen-extension ADR a-generated-client-is-built-not-committed). The generated client carries each
  * operation's producer into its design declaration.
  *
  * @example

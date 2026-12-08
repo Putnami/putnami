@@ -311,4 +311,4 @@ repository when it grows large.
 
 ## Decisions
 
-- [ADR 0001 — GitHub collaboration provider](doc/adr/0001-github-collaboration-provider.md)
+- [GitHub collaboration provider](doc/adr/github-collaboration-provider.md)

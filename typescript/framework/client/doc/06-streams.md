@@ -77,7 +77,7 @@ frame budget, a normal close completes and any other close fails with its code.
 
 ## Declared SSE continuation
 
-An SSE transport that declares `sse.continuation` (clientcontract ADR 0013)
+An SSE transport that declares `sse.continuation` (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly)
 speaks the negotiated wire on every connection: the request carries
 `X-Putnami-Stream-Wire: putnami.sse.v1`, and a response without that
 acknowledgment is a contract error before any message, with no fallback. The

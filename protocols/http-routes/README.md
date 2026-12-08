@@ -8,7 +8,7 @@ OpenAPI is deliberately **not** an input to this protocol. It can be used as a
 parity check for typed API endpoints, but it cannot describe file-system web
 routes, static build outputs, or exact public files. That decision and the
 fail-closed posture behind it are recorded in
-[`doc/adr/0001-route-inventory-is-not-openapi.md`](doc/adr/0001-route-inventory-is-not-openapi.md).
+[`doc/adr/route-inventory-is-not-openapi.md`](doc/adr/route-inventory-is-not-openapi.md).
 
 The normative artifacts are the JSON Schema
 [`schemas/http-routes.json`](schemas/http-routes.json) (published at its `$id`,
@@ -212,8 +212,6 @@ form carries; a present digest must match, and an empty one is
 `http_routes.invalid_digest`. A consumer built before this rule refuses a
 committed inventory as a whole, which fails safe toward deny: upgrade every
 reader of committed inventories before its producers write the committed form.
-[ADR 0003](doc/adr/0003-the-committed-inventory-derives-its-digest.md)
-records this choice.
 
 The golden under `fixtures/equivalence/` pins the exact cross-language byte
 form, and `http-routes.committed.golden.json` beside it pins the committed
@@ -244,8 +242,6 @@ A consumer that predates it rejects a manifest carrying it as
 `http_routes.unknown_field` and refuses the whole inventory, which fails safe
 toward deny. Upgrade every consumer of an inventory before a producer writes
 `proves` into it.
-[ADR 0002](doc/adr/0002-optional-members-fail-closed-on-old-consumers.md)
-records this choice.
 
 `digest` became optional under the same rule, so a project commits its
 inventory without it (see [the committed form](#the-committed-form)). Its
@@ -299,4 +295,4 @@ corpus and the golden; `@putnami/web`, whose page, action and asset routes pass
 the strict parser; and the TypeScript extension (`typescript/extension`), which
 merges the framework fragments into it. The workloads that declare routes keep the features of what
 they deliver. The design intent lives in
-[`doc/adr/0001-route-inventory-is-not-openapi.md`](doc/adr/0001-route-inventory-is-not-openapi.md).
+[`doc/adr/route-inventory-is-not-openapi.md`](doc/adr/route-inventory-is-not-openapi.md).

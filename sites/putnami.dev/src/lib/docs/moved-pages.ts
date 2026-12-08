@@ -39,6 +39,32 @@ export const MOVED_DOCS_PAGES: ReadonlyMap<string, string> = new Map([
   ['platform/factory/validation', '/docs/platform/factory/validate-a-change'],
   ['platform/factory/verdict-policy', '/docs/platform/reference/verdict-policy'],
   ['platform/security', '/docs/platform/how-it-works/security-and-data'],
+  // Design records the site published: a spec requirement now holds each
+  // rule, and the page the rule shapes answers instead.
+  ['adr/the-support-catalog-is-rendered-never-restated', '/docs/support'],
+  ['adr/the-system-model-is-a-navigation-axis', '/docs/concepts'],
+  ['adr/labs-holds-what-is-not-stable', '/docs/labs'],
+  [
+    'labs/spec-driven-development/adr/a-spec-may-live-in-an-external-market-format',
+    '/docs/labs/spec-driven-development/bring-your-external-specs',
+  ],
+  [
+    'labs/spec-driven-development/adr/a-structurizr-model-is-an-authored-architecture',
+    '/docs/labs/spec-driven-development',
+  ],
+  [
+    'labs/spec-driven-development/adr/every-project-carries-a-feature-a-spec-or-a-feature-authority',
+    '/docs/labs/spec-driven-development',
+  ],
+  [
+    'labs/spec-driven-development/adr/feature-validation-runs-once-and-states-its-findings',
+    '/docs/labs/spec-driven-development',
+  ],
+  [
+    'labs/spec-driven-development/adr/the-squash-commit-keeps-the-breaking-marker',
+    '/docs/labs/spec-driven-development',
+  ],
+  ['labs/spec-driven-development/adr/the-squash-commit-names-no-agent', '/docs/labs/spec-driven-development'],
 ]);
 
 /** What a docs URL path answers: a published page, a moved page, or nothing. */

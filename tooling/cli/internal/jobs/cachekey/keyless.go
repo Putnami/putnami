@@ -10,7 +10,7 @@ import (
 )
 
 // A job whose cache is off by its own contract publishes no key. A cacheable
-// job that waits for one still folds what that job stands for (CLI ADR 0097),
+// job that waits for one still folds what that job stands for,
 // or a test that waits for a build a monorepo tool runs keeps one key while
 // the build's sources change, and replays a stored result against a rebuilt
 // dependency:

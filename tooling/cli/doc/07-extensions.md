@@ -264,11 +264,9 @@ runs without a workspace:
   Inside a workspace the member changes nothing.
 
 Neither `default` nor `workspace` raises the manifest's `cliContract`: a CLI
-that predates them reads the group as it read it before, which is safe. See
-the extension protocol's [ADR 0008](../../../protocols/extension/doc/adr/0008-workspace-requirement-and-group-default-need-no-contract.md).
+that predates them reads the group as it read it before, which is safe.
 A `default` that declares positionals requires contract 15, because an older
-CLI answers "unknown subcommand" for the word it takes; see
-[ADR 0013](../../../protocols/extension/doc/adr/0013-a-default-that-takes-positionals-requires-contract-15.md).
+CLI answers "unknown subcommand" for the word it takes.
 
 ## Collaboration Providers
 
@@ -531,7 +529,7 @@ Tasks are atomic executable units. Commands reference tasks in their pipeline st
 | `writes` | `ResourceRef[]` | Resources this task writes (see [Write Resources](#write-resources)) |
 | `reads` | `ResourceRef[]` | Resources this task reads |
 | `resources` | `map[string]int` | Units of a named scarce resource one execution holds (see [Resource Budgets](#resource-budgets)) |
-| `nativeRegistryCredential` | `{registry, endpoint}` | The registry endpoint whose native credential the job reads; the engine materializes it once per host and per 4-minute window before the job starts ([ADR 0101](adr/0101-the-engine-materializes-a-native-registry-credential-once-per-origin.md)) |
+| `nativeRegistryCredential` | `{registry, endpoint}` | The registry endpoint whose native credential the job reads; the engine materializes it once per host and per 4-minute window before the job starts |
 | `cache` | `CachePolicy` | Cache behavior and key specification |
 | `declares` | `TaskDeclaration` | Task contract v3: the task's exact outputs, its effects, and whether it mutates sources. A publish task lists the publish channels it serves in `publishChannels`, in the grammar of a project's `publish` list and with the `registry` effect; a manifest with such a task requires CLI contract 12 — see [Publish Channels](../../../protocols/extension/doc/02-commands-and-tasks.md#publish-channels) |
 
@@ -863,7 +861,7 @@ Rules worth internalizing before writing one:
   A plan that holds no consumer leaves the finalizer inert.
 - Nothing may bind an input from a finalizer, and neither a finalizer task nor
   its command may export a result: cleanup reports lifecycle status, not data.
-- The producer starts when its first consumer misses the cache (ADR 0129).
+- The producer starts when its first consumer misses the cache.
   A frontier served entirely from the cache starts neither the producer nor
   its finalizer; the first consumer miss starts the producer, once, and arms
   exactly one finalizer, and that consumer runs after it. A false or invalid
@@ -977,8 +975,7 @@ extension (`@scope/name`) that a member's manifest names is a dependency, and
 so on down the graph. A name follows the package grammar: the scope and the
 name each hold lowercase letters, digits, `.`, `_` and `-` and start with a
 letter or digit, so the registry route and the lock key the CLI builds from
-them hold nothing else; strict validation refuses any other key. See
-[ADR 0066](adr/0066-an-extension-installs-and-loads-its-extension-dependencies.md).
+them hold nothing else; strict validation refuses any other key.
 
 - **Install.** `putnami install` installs each dependency and pins it with an
   ordinary `putnami.lock.json` entry. It never writes a dependency into
@@ -1106,7 +1103,6 @@ not downloaded again.
 
 `remove --user` removes the skills its install wrote, keeps a file you edited
 and names it, deletes the ownership record, then drops the pin and its link.
-See [ADR 0085](adr/0085-a-user-scope-install-writes-the-skills-its-extension-names.md).
 
 Outside a workspace, `putnami <group> <subcommand>` resolves against the user
 scope only. A pinned extension whose link is missing is repaired the way a
@@ -1126,7 +1122,7 @@ The job runs in the directory you invoked it from. Its scratch space, job
 context file, output directory and caches live under `~/.putnami/user/` or in
 the machine-wide caches, so the CLI writes nothing in the invoking directory.
 The extension command writes there only what its own flags or its documented
-defaults name ([ADR 0051](adr/0051-user-scope-extensions-run-without-a-workspace.md)). The job
+defaults name. The job
 context carries `userScope.callerDir`, and the environment carries
 `PUTNAMI_CALLER_DIR`. Either tells the extension that no workspace exists; see
 [Process Setup](04-job-execution.md#process-setup).
@@ -1395,7 +1391,7 @@ pinned release the machine lacks. The job then runs once, and after it, when a
 toolchain the extension locks gained or changed a pin, the workspace installers
 run, once the job rewrote the template's placeholder requirements. A
 pinned toolchain that is not installed ends that run with an error that names
-`putnami install`. See ADR 0019 and ADR 0077. When the job fails, create keeps
+`putnami install`. When the job fails, create keeps
 the project and exits non-zero, naming the create command to run again with
 `--force`.
 
@@ -1554,8 +1550,7 @@ comes from the directory the extension's commands and providers load from:
   authored source.
 
 Declare an extension once. An extension that only the root `package.json`
-declares in `devDependencies` is not declared at all
-([ADR 0047](adr/0047-extension-owned-agent-content.md)).
+declares in `devDependencies` is not declared at all.
 
 ## Hooks
 

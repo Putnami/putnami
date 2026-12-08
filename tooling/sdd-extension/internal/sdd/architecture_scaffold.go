@@ -19,7 +19,7 @@ import (
 // `architecture init` scaffolds the first manifest of a domain, and nothing
 // else.
 //
-// It is the ARC counterpart of `specs init` (ADR 0007): an exclusive create that
+// It is the ARC counterpart of `specs init`: an exclusive create that
 // states only what the caller already stated — the domain identity, its owner,
 // and the projects the caller selected — and invents no export, no import, and
 // no binding. Exports and imports are agreements between two domains, and a

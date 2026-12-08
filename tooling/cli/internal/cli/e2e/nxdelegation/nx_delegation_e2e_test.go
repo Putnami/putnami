@@ -231,7 +231,7 @@ func nxTests(t *testing.T, root, base, log string) ([]string, string) {
 		dir, call, _ := strings.Cut(line, " npx ")
 		var targets []string
 		if many, ok := strings.CutPrefix(call, "--no nx run-many "); ok {
-			// One command over the verb's projects (stacks ADR 0019).
+			// One command over the verb's projects.
 			args := strings.Fields(many)
 			if len(args) < 4 || args[0] != "-t" || args[2] != "-p" {
 				t.Errorf("nx run-many ran %q, want -t <target> -p <projects>", many)

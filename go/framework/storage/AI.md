@@ -294,6 +294,4 @@ See `doc/getting-started.md` for the full reference.
   by explicit ownership and close semantics.
 
 Support is **stable** in `../../../putnami.support.json`; the normative feature
-contract is `specs/object-storage.json`, with the decision in
-`doc/adr/0001-backend-and-bucket-isolation.md` and
-`doc/adr/0002-enforce-constraints-on-the-plugin-backend.md`.
+contract is `specs/object-storage.json`.

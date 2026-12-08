@@ -1,5 +1,4 @@
-// Input-resolve protocol v1. The reasoning is recorded in
-// doc/adr/0004-extensions-expand-their-input-selectors.md.
+// Input-resolve protocol v1.
 //
 // A task file pattern can name an input selector, `<scheme>:<name>`, such as
 // go-embed:build. The extension that declares the task lists the selector in

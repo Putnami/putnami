@@ -10,7 +10,7 @@
 # leg that fails, fails the release and prints the evidence for that leg.
 #
 # It guards the same regressions smoke-check-release.sh names, on Windows,
-# plus the Windows contract of ADR 0052: the LF policy file
+# plus the Windows contract: the LF policy file
 # init writes, and a stop request that ends the served starter.
 #
 # The observe leg installs @putnami/observe and @putnami/cloud in the user scope
@@ -670,7 +670,7 @@ function Remove-Workdir {
 
 # Processes that still run an executable from the smoke workdir, or whose command
 # line names it, after the CLI stopped. On Windows, every process the CLI starts
-# ends with it: ADR 0052 puts it in a Job Object, and that is the guarantee. This
+# ends with it: the CLI puts it in a Job Object, and that is the guarantee. This
 # check is a sanity check on it. It cannot see a host bun.exe that serves
 # "./src/serve.ts", because Win32_Process reports no working directory.
 function Get-OrphanedProcesses {
@@ -706,7 +706,7 @@ function Invoke-Smoke {
     [IO.File]::WriteAllText($emptyNpmConfig, '')
     Set-Location -LiteralPath $Workspace
 
-    # One home rule on Windows (D-W7): the CLI reads USERPROFILE. Git for
+    # One home rule on Windows: the CLI reads USERPROFILE. Git for
     # Windows and Bun also read HOME. %USERPROFILE%\.putnami\bin is deliberately
     # absent: the installer must create it.
     Set-SmokeEnv 'USERPROFILE' $smokeHome
@@ -722,7 +722,7 @@ function Invoke-Smoke {
     Set-SmokeEnv 'SHELL' ''
     Set-SmokeEnv 'GIT_CONFIG_GLOBAL' $emptyGitConfig
     Set-SmokeEnv 'GIT_CONFIG_NOSYSTEM' '1'
-    # Git's long-path support is a documented prerequisite (D-W8). With the
+    # Git's long-path support is a documented prerequisite. With the
     # system and global configuration ignored, it is set here, and nothing else.
     Set-SmokeEnv 'GIT_CONFIG_COUNT' '1'
     Set-SmokeEnv 'GIT_CONFIG_KEY_0' 'core.longpaths'
@@ -795,13 +795,13 @@ function Invoke-Smoke {
         Stop-Smoke "prerequisites leg: $bunPath reports unsupported version '$bunVersion'; Bun v1.4.0 or later is required"
     }
     Write-Smoke "smoke: prerequisites include Bun $bunVersion at $bunPath"
-    # Workspace hooks run through sh -c, from Git for Windows (D-W3).
+    # Workspace hooks run through sh -c, from Git for Windows.
     foreach ($tool in @('git', 'sh')) {
         if ($null -eq (Get-Command -Name $tool -CommandType Application -ErrorAction SilentlyContinue)) {
             Stop-Smoke "prerequisites leg: '$tool' is not on PATH; install Git for Windows, which provides git and sh"
         }
     }
-    # Store paths exceed 260 characters (D-W8).
+    # Store paths exceed 260 characters.
     $longPaths = $null
     $fileSystem = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\FileSystem', $false)
     if ($null -ne $fileSystem) {

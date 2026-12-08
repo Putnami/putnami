@@ -506,7 +506,7 @@ func extensionInstallHookTarget(wsRoot string, args []string) func(*extension.Ex
 }
 
 // withInstallHookDependencies widens the hook target of a specific install to
-// the extension dependencies its extensions reach (ADR 0066): installing an
+// the extension dependencies its extensions reach: installing an
 // extension installs its dependencies, so their onInstall hooks run too. A
 // dependency is reached when one of its dependents (GraphDependency.RequiredBy)
 // is. A nil target, which runs every hook, stays nil.

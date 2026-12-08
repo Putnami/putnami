@@ -248,8 +248,7 @@ application, so a request that an inner middleware refuses is still counted. It
 builds the tracer and meter providers that push to the collector, unless the
 application installs its own `NewPlugin`: that plugin then owns the providers.
 A server that also adds `HTTPMiddleware` itself counts each request once. The
-plugin registers nothing in the DI container. See [ADR
-0003](adr/0003-telemetry-is-on-by-default-from-the-environment.md).
+plugin registers nothing in the DI container.
 
 ## HTTP Middleware
 
@@ -346,10 +345,7 @@ This requires no manual instrumentation. Any code that creates errors via the `e
 
 ## Contract and compatibility
 
-See the [service telemetry specification](../specs/service-telemetry.json), the
-[push-transport ADR](adr/0001-push-otlp-json-without-an-exporter-sdk.md), the
-[span-ownership ADR](adr/0002-the-middleware-owns-the-span.md), the
-[default-telemetry ADR](adr/0003-telemetry-is-on-by-default-from-the-environment.md), and [support
+See the [service telemetry specification](../specs/service-telemetry.json) and [support
 evidence](../README.md#support-and-contract). The package is stable and
 maintained, with the workspace's [pre-1.0 migration
 policy](../../../../RELEASE.md), not strict compatibility between every `0.x`

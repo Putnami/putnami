@@ -3,7 +3,7 @@ package runtime
 // Runtime event protocol negotiation.
 //
 // The decision this file implements, including the alternatives that were
-// rejected, is recorded in doc/adr/0001-one-stream-one-negotiated-version.md.
+// rejected, is recorded in doc/adr/one-stream-one-negotiated-version.md.
 //
 // A subprocess cannot know which event vocabulary its invoker understands, and
 // the stream rules forbid guessing: one stream speaks ONE version

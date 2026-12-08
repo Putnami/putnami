@@ -34,7 +34,7 @@ const goTimeout = 30 * time.Second
 // Work runs a worker on the control channel its supervisor passed as
 // descriptor 3, until that channel closes. A worker serves one run at a
 // time, and applies the client's environment, working directory, umask and
-// standard streams to its own process for that run (CLI ADR 0116 §4).
+// standard streams to its own process for that run.
 func Work(run RunFunc) int {
 	inWorker = true
 	// The input record's sampled answers are checked once a run returned,
@@ -240,12 +240,12 @@ func serve(run RunFunc, req request, files []*os.File, free func()) {
 	_ = client.send(event{Exit: &code})
 	// The sampled answers the run used are checked, and what the run leaves
 	// to hold is decided, once the client has its exit: they cost the client
-	// nothing (tooling/cli ADR 0113 §1, CLI ADR 0116 §6a). The worker reads
+	// nothing. The worker reads
 	// its next request once serve returned, so no run starts before them.
 	checkSamples(req)
 	afterRun(check, decision, code)
 	// A run leaves garbage; give the memory back so an idle worker keeps
-	// about its held state (CLI ADR 0116 §10).
+	// about its held state.
 	debug.FreeOSMemory()
 }
 

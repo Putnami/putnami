@@ -66,7 +66,7 @@ type sourceBindingIndexEntry struct {
 // ReadSourceBindingSnapshot enumerates the repository once, using the same Git
 // tracked/untracked semantics as an individual project lookup. It reads the
 // index and the untracked files in-process when the repository's state is one
-// the reader supports (tooling/cli ADR 0112), and asks Git otherwise. Stage validation
+// the reader supports, and asks Git otherwise. Stage validation
 // remains project-local: a conflict in an unrelated project cannot poison every
 // binding merely because the enumeration is shared.
 func ReadSourceBindingSnapshot(repoRoot string) (*SourceBindingSnapshot, SourceBindingMetrics, error) {
@@ -215,8 +215,8 @@ func SourceBindingExcludes(path string) bool {
 }
 
 // indexedSourceDigest answers a source file's raw SHA-256 through the
-// machine-local file index (internal/fileindex), under protocols/workspace ADR
-// 0009: a file whose stat is the one recorded with its digest is not read
+// machine-local file index (internal/fileindex): a file whose stat is the
+// one recorded with its digest is not read
 // again. The record is the one a read would produce.
 func indexedSourceDigest(absPath string, read func() ([]byte, error)) ([]byte, error) {
 	return fileindex.Digest(absPath, fileindex.RawContent, read)

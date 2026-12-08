@@ -173,7 +173,7 @@ func agencyFailure(err error, operation, reconcile, conflict string) *collab.Fai
 		return failure
 	}
 	// The member a refusal names reaches the caller, so a sync refused for a
-	// declared member can go once without it (collaboration ADR 0013).
+	// declared member can go once without it.
 	if answer.field != "" {
 		return collab.Fail(collab.OutcomeInvalid, reason(collab.ReasonRequestInvalid), "Putnami Agency refused the %s as invalid: %s: %s",
 			operation, answer.field, answer.problem)

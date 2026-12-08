@@ -23,7 +23,7 @@ Transport-agnostic endpoint definitions and orchestrator for the Putnami Go fram
   streaming endpoints, `Responses.ErrorCodes` from `.MayThrow()`, and
   `Responses.ErrorDetails` from `.MayThrowDetails()`
 - `.MayThrowDetails(code, api.Type[T]())` — declares a stable error code and the type
-  of its envelope's `details` member (ADR 0006: the schema is `details`, never the
+  of its envelope's `details` member (clientcontract ADR a-declared-error-schema-describes-details: the schema is `details`, never the
   envelope). It adds no retry classification; chain `.MayThrowWith()` for one. The
   status is `errors.HTTPStatusForCode(code)`, the table the provider answers with, so
   register a custom code once with `errors.RegisterHTTPStatus(code, status)`. The
@@ -52,7 +52,7 @@ the body is read, and both refusals are published as declared errors. The
 handler reads the octets with `api.BinaryBody(ctx)` and answers with
 `api.BinaryResponse(status, mediaType, data)`. Base64 bytes inside a JSON
 document stay `format: byte` and change nothing; `format: binary` inside a JSON
-document is a generation failure (ADR 0007).
+document is a generation failure (ADR a-raw-octet-payload-is-declared-and-bounded).
 
 `Body(api.BinaryStream(maxBytes))` / `Returns(api.BinaryStream(maxBytes))` instead declare one
 unbuffered HTTP body with a sender-chosen concrete Content-Type. The contract
@@ -64,7 +64,7 @@ type survive unchanged; even JSON-labelled octets remain opaque. The provider
 enforces the declared bound on that route without changing the global JSON body
 limit. Generated Go inputs carry `ContentType` and `Body io.Reader`; outputs
 carry `Body io.ReadCloser`, which the caller must close. Uploads are not replayed
-and streamed operations cannot declare a response cache (ADR 0011).
+and streamed operations cannot declare a response cache (ADR streamed-octets-carry-their-own-media-type).
 
 `Returns(type)` declares the compatible HTTP 200 primary response.
 `ReturnsStatus(status, description, type)` declares a different 2xx primary
@@ -74,7 +74,7 @@ remains for additional success responses. An operation with more than one
 success status generates a Go method returning `*<Method>Result`: `Status` is
 the status the provider answered, and the body is `Body` when every
 body-carrying status declares the same schema (nil on a bodyless status), or
-`Body<status>` per status otherwise (ADR 0008). Connect dispatch and a raw octet
+`Body<status>` per status otherwise. Connect dispatch and a raw octet
 response are refused beside several success statuses.
 
 A redirect is declared with `Response(3xx, description, nil)` and answered with
@@ -83,7 +83,7 @@ A redirect is declared with `Response(3xx, description, nil)` and answered with
 generated Go method returns `*<Method>Result` with `Status` and `Location`, the
 answered target: the client never follows it, and Connect dispatch is refused.
 An endpoint that also declares `Returns` gets the same result type, with `Body`
-on its 2xx (ADR 0008). A unary
+on its 2xx. A unary
 route that declares a redirect advertises no Connect transport; a stream
 publishes no 3xx. Beside a raw octet
 success, a declared redirect stays documentation: the client keeps the octet
@@ -106,7 +106,7 @@ idiom (`GET /users/{id}` → `GetUsers`), which drops path parameters. When rout
 differ only by a path parameter and would share that name, the one with fewer
 path parameters keeps it and the other takes its operationId's exported form
 (`GET /x/{a}/deploy/{b}` → `GetXADeployB`), the TypeScript method name with an
-upper-case first letter. Registration order never changes a name (ADR 0003).
+upper-case first letter. Registration order never changes a name.
 
 ## Path syntax
 
@@ -197,7 +197,7 @@ from the handler's error status, `1003` for the wrong message kind, `1007` for a
 frame that is not JSON, `1001` on shutdown). `ByteStreamContext.Read` returns
 `io.EOF` when the client closes normally. The published contract carries the
 wire (`wire: "provider"`, encoding `binary` or `json`) as the operation's only
-transport. See `protocols/clientcontract` ADR 0010 and this module's ADR 0010.
+transport.
 
 ### Declaring how an operation travels
 
@@ -221,7 +221,7 @@ route itself cannot express. Four fields decide the wire:
   **server** stream declared **safe**: continuing is re-reading a position the
   caller already consumed, which is only harmless there.
 - `SSEContinuation` states how this operation's SSE transport continues after a
-  broken connection (clientcontract ADR 0013).
+  broken connection (clientcontract ADR an-sse-stream-declares-how-it-continues-and-a-negotiated-stream-ends-explicitly).
   `api.SSECursorContinuation(outputField, queryParameter)` declares **cursor
   mode**: every output message carries the provider's opaque position after it
   in `outputField`, a required plain-string property, and a reopened connection
@@ -297,8 +297,7 @@ served and published, with `x-putnami-external-contract` and no
 client method, and it keeps the standard request pipeline (lenient body
 decoding, the standard error body, the raw stream transport). `External` stands
 alone: blank, combined with any other field, or declared on an API without
-`WithClientService`, it fails `Configure` before any route is bound. See
-`protocols/clientcontract/doc/adr/0011-an-external-authority-can-own-an-operation.md`.
+`WithClientService`, it fails `Configure` before any route is bound.
 
 ```go
 apiPlugin.Register(api.Endpoint("GET", "/v2/{name}/manifests/{reference}").
@@ -307,13 +306,13 @@ apiPlugin.Register(api.Endpoint("GET", "/v2/{name}/manifests/{reference}").
 ```
 
 `Resilience.Cache` declares a response cache that every generated client
-honors (ADR 0007 of `protocols/clientcontract`). It is independent of
+honors. It is independent of
 `.Cache(http.CacheOptions)`, which still only sets `Cache-Control` for HTTP
 intermediaries. Only a unary operation whose idempotency is safe or idempotent
 may declare it; a key field that names no declared path, query or header
 parameter or body property fails publication with the route named. So does an
 invalidation field that names no string, integer or boolean top-level property
-of the success body (a `format: byte` or `binary` string is octets, not a string) (ADR 0007 of `protocols/clientcontract`): consumers drop every answer that carries one
+of the success body (a `format: byte` or `binary` string is octets, not a string): consumers drop every answer that carries one
 value of it with `InvalidateResponsesByField`.
 
 ```go
@@ -368,8 +367,7 @@ status and code the endpoint would answer on a unary call.
 
 `resilience.stream` on the operation (or the document default) supplies the
 handshake, idle, heartbeat, frame and queue bounds. A heartbeat that is not
-declared is not sent. See
-[ADR 0004](doc/adr/0004-a-negotiated-websocket-admits-in-band-before-the-security-chain.md).
+declared is not sent.
 
 One wire rule is worth knowing before you shape a stream message: the published
 frame vocabulary refuses a JSON `null` anywhere in a frame, application payloads
@@ -412,7 +410,7 @@ bytes, never a decode into `any`. An optional opaque member is a
 `json.RawMessage` with `omitempty`, so an explicit `null` and an absent member
 stay two values. A route that carries opaque JSON keeps REST and declares no
 Connect transport; the emitter refuses an opaque parameter and a Connect
-dispatch. See `protocols/clientcontract/doc/adr/0008-opaque-json-is-a-declaration.md`.
+dispatch.
 
 ### Optional credential
 
@@ -439,7 +437,7 @@ contract derives the same two alternatives. Publication fails, naming the route,
 for an anonymous alternative on a rule that requires authentication, for an
 anonymous alternative before a credentialed one, and for credential
 alternatives on a route with no rule. See
-`go/framework/security/doc/adr/0002-an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
+`go/framework/security/doc/adr/an-optional-rule-serves-a-caller-that-presents-no-credential.md`.
 
 ## Lifecycle
 
@@ -469,9 +467,8 @@ runtime types only; the http package does not depend on api.
 This public package is `stable` in the workspace [support
 catalog](../../../putnami.support.json). Its behavior is defined by the [API
 contracts specification](specs/api-contracts.json), the [one-declaration
-ADR](doc/adr/0001-one-declaration-many-consumers.md), the [producer-lineage
-ADR](doc/adr/0002-generated-clients-carry-producer-lineage.md), and the
-[raw-octet ADR](doc/adr/0007-a-raw-octet-payload-is-declared-and-bounded.md). Before v1.0,
+ADR](doc/adr/one-declaration-many-consumers.md), and the
+[raw-octet ADR](doc/adr/a-raw-octet-payload-is-declared-and-bounded.md). Before v1.0,
 follow the workspace [migration-based compatibility
 policy](../../../RELEASE.md); do not infer strict compatibility between every
 `0.x` minor.

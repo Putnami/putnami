@@ -55,8 +55,7 @@ only their entries and keeps the others.
 | `lost` | `stream.records` minus `acknowledged.records`: the records never acknowledged within the subscriber's budget. |
 
 The session reporter at `reporting.json` version 2 sends a trimmed view of the
-stream
-([ADR 0083](../../../tooling/cli/doc/adr/0083-the-session-reporter-uploads-a-trimmed-view-of-the-event-stream.md)).
+stream.
 It acknowledges the raw stream only up to the first record that a task still
 holds. Its `lost` counts every record after that point, so it is an upper
 bound: it also counts the records that left live after a held record, and
@@ -83,6 +82,5 @@ sets to the schema.
 Evidence is written after delivery ends, so it cannot live inside the
 `session.json` the reporter delivers. The telemetry observer is not a
 subscriber: it reports runs that record no session, such as `--dry-run` and the
-outer `--watch` loop (`tooling/cli` ADR 0001 §4). The failed-task record is not
-one either: it is written and forgotten with task finalization (`tooling/cli`
-ADR 0030).
+outer `--watch` loop. The failed-task record is not
+one either: it is written and forgotten with task finalization.

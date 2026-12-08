@@ -138,7 +138,7 @@ func producerGap(job *jobmodel.ScheduledJob, port string, present map[string]boo
 //
 // A task input port that declares `fold: "artifact"` keys its consumer on the
 // digest of the producer output its step binds, not on the producer's cache
-// key (CLI ADR 0043). The manifest names the producer by step: one of the same
+// key. The manifest names the producer by step: one of the same
 // command, extension and project, or `^step`, that step of the same command in
 // every direct dependency that runs it, the jobs a `^step` dependency resolves
 // to (resolveExternalDeps). The binding is an edge

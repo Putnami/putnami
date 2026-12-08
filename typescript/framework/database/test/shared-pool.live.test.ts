@@ -91,7 +91,7 @@ describe.skipIf(!dockerAvailable)('shared physical pool — two datasources, one
   });
 
   it('runs builders and nested fragments on the connection of the statement, with camelCase rows and SQLSTATE codes', async () => {
-    // The Bun.SQL behaviors the client relies on (doc/adr/0003 and 0005): a
+    // The Bun.SQL behaviors the client relies on: a
     // builder made by the pool and a query used as a fragment both work inside
     // a statement of a reserved connection.
     const a = await database('shared_a');

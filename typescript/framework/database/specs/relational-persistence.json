@@ -69,7 +69,13 @@
         "sql() provides the application's ScheduleLock on its primary datasource, unless the application already provides one.",
         "A lease takes pg_try_advisory_lock on hashtext('putnami.schedule:' || datasource || ':' || job) on the one connection the lock reserves while it holds any lease; a key held elsewhere or by this lock yields no lease, and releasing the last lease returns the connection."
       ]
+    },
+    {
+      "id": "the-sql-client-is-putnami-owned",
+      "text": [
+        "A row query of the package's SqlClient returns camelCase keys where the driver gives the column names, plain arrays where it gives typed arrays, a byte buffer kept as one, and the result's count and command.",
+        "A server error carries its SQLSTATE in code and the driver's own code in driverCode."
+      ]
     }
-  ],
-  "decisions": ["typescript/framework/database/doc/adr/0001-the-request-is-the-transaction-boundary.md"]
+  ]
 }

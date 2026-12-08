@@ -171,9 +171,5 @@
         "A rerun that finds both listed writes and says nothing of it."
       ]
     }
-  ],
-  "decisions": [
-    "tooling/stacks/doc/adr/0008-a-delegated-stack-keeps-its-tool-cache.md",
-    "tooling/stacks/doc/adr/0017-an-import-never-changes-the-tool-that-checks-the-code.md"
   ]
 }

@@ -5,7 +5,4 @@
 // pinned versions and with the Go extension's configuration. Each step is a
 // test bound with spectest to the check the template's feature declares for
 // it.
-//
-// The design is recorded in
-// tooling/scaffold/doc/adr/0006-templates-run-against-the-workspace-framework.md.
 package proof

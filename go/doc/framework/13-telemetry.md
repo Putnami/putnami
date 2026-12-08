@@ -384,9 +384,8 @@ func (s *PaymentService) Process(ctx context.Context, amount float64) error {
 ## Support and contract
 
 `go.putnami.dev/telemetry` is `stable` in the workspace support catalog. Its
-behavior is defined by the service telemetry specification and two accepted
-decision records next to the package source (`go/framework/telemetry/specs/` and
-`go/framework/telemetry/doc/adr/`). Export failures are dropped rather than
+behavior is defined by the service telemetry specification next to the package
+source (`go/framework/telemetry/specs/`). Export failures are dropped rather than
 propagated, so an unreachable collector degrades observability and nothing else.
 Before v1.0.0 a minor `0.x` release may still contain a documented breaking
 change; strict compatibility between every pre-1.0 minor is not promised.

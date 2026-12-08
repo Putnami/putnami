@@ -296,8 +296,7 @@ squash title that adds or drops the breaking marker (`!` or a
 last release, a moved release tag, a commit that adds or drops a marker, or a
 shallow clone changes the key. A skip for a project the catalog does not list as stable is
 cached as well. The input needs a CLI that implements CLI contract 7; an older
-CLI refuses this extension. See CLI
-[ADR 0062](../../../tooling/cli/doc/adr/0062-a-release-baseline-input-names-the-baseline-not-the-commit.md).
+CLI refuses this extension.
 
 ## Limits
 
@@ -348,5 +347,5 @@ CLI refuses this extension. See CLI
     as completion candidates, so a value removed from a global flag such as
     `--output` is not caught.
 
-The choice of a source-level comparison over `apidiff` or `gorelease` is
-recorded in [ADR 0010](adr/0010-the-api-check-compares-source-not-types.md).
+The check compares source rather than calling `apidiff` or `gorelease`: both
+type-check the API at the tag, which needs every module that revision selects.

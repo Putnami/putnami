@@ -211,7 +211,7 @@ Before v1.0.0, a minor `0.x` release may still contain a breaking change; the
 documentation rather than strict compatibility between every pre-1.0 minor.
 
 The [structured errors specification](specs/structured-errors.json) and
-[client-safe disclosure ADR](doc/adr/0001-client-safe-error-disclosure.md) define
+[client-safe disclosure ADR](doc/adr/client-safe-error-disclosure.md) define
 the package contract. Regression evidence covers [creation, wrapping, and
 inspection](errors_test.go), [HTTP disclosure and error-tree behavior](audit_fixes_test.go),
 and [concurrent hooks](concurrent_test.go).
