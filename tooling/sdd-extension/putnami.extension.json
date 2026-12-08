@@ -1529,6 +1529,12 @@
             "specs/*.json"
           ]
         },
+        "spec-length-allowance": {
+          "from": "workspace",
+          "files": [
+            "specs.length-allowance.json"
+          ]
+        },
         "support-catalog": {
           "from": "workspace",
           "files": [

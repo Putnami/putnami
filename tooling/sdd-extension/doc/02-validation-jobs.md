@@ -58,7 +58,9 @@ putnami lint,test,build,validate --impacted --enforce-coverage
   surface as declared, and `features snapshot` does not resolve it.
 - **`specs-validate`** — runs the spec protocol's own parser and repository
   validator. It fails on an invalid document, an unresolvable or duplicated
-  feature reference, an unsafe decision path, or two specs for one feature. It
+  feature reference, an unsafe decision path, or two specs for one feature,
+  and on a native spec over 500 words that `specs.length-allowance.json` at
+  the workspace root does not allow (`features.spec_too_long`). It
   warns, without changing the exit code, on the authoring gaps:
   `specs.missing_spec`, `specs.missing_support_entry`,
   `specs.missing_feature_link`, `specs.unresolved_decision`. It
@@ -641,7 +643,8 @@ A task may be cacheable only when its declared inputs cover what it reads.
   "specs":    { "from": "project",   "files": ["specs/*.json"] },
   "identity": { "from": "workspace", "files": ["**/putnami.features.json", "**/features/*.json", "**/specs/*.json", "**/putnami.json", "putnami.workspace.json", "!**/.gen/**"] },
   "externalSpecs": { "from": "workspace", "files": ["git:**/*.md", "git:**/*.feature"] },
-  "support-catalog": { "from": "workspace", "files": ["putnami.support.json"] }
+  "support-catalog": { "from": "workspace", "files": ["putnami.support.json"] },
+  "spec-length-allowance": { "from": "workspace", "files": ["specs.length-allowance.json"] }
 }
 ```
 

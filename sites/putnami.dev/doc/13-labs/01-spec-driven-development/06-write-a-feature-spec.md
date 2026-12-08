@@ -93,6 +93,8 @@ Specs are direct JSON children of `specs/` at your workspace root or at an exact
 
 A long requirement `text` may be an array of sentences, `"text": ["An export states its format in the response content type.", "It never guesses the format from the file name."]`, so a diff names the sentence that changed. The statement is the sentences joined by one space, at most 512 bytes.
 
+A spec reads in two minutes: `putnami specs validate` refuses one over 500 words, counted across its outcomes, non-goals and requirement texts, with `features.spec_too_long`. Keep what survives a rewrite of the implementation, the outcomes, acceptance examples and budgets, and leave ports, caches and file names to the code. A workspace that adopts the limit with longer specs lists them in `specs.length-allowance.json` at its root, each with its current word count as a ceiling: a listed spec cannot grow past it, a shortened one lowers its ceiling to its new count, and an entry whose spec fits in 500 words, or no longer exists, fails until it is removed.
+
 That is the whole contract. Six fields:
 
 | Field | What it holds |

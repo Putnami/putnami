@@ -491,6 +491,7 @@ func buildSpecValidationFromRepository(repository *specRepository) (SpecValidati
 		_, findings := resolveSpecDecisions(repository.workspace, discovered)
 		diagnostics = append(diagnostics, findings...)
 	}
+	diagnostics = append(diagnostics, specLengthFindings(repository)...)
 	completeness, assessed, findings := assessSpecCompleteness(repository)
 	diagnostics = append(diagnostics, findings...)
 
@@ -870,6 +871,53 @@ func supportKindForProject(project *workspace.Project) supportproto.SubjectKind 
 		}
 	}
 	return supportproto.SubjectKindPackage
+}
+
+// specLengthFindings bounds every native spec the selection owns to the word
+// limit, against the workspace's allowance. A finding names a spec path, so it
+// fails only the run that owns that spec; an entry whose spec no longer
+// exists belongs to no project and fails every run until it is removed.
+func specLengthFindings(repository *specRepository) []diag.Diagnostic {
+	allowance, findings := readSpecLengthAllowance(repository.workspace)
+	if findings != nil {
+		return findings
+	}
+	var scoped []diag.Diagnostic
+	for _, finding := range featureproto.ValidateSpecLengths(repository.discovery.Sources(), allowance) {
+		if repository.discovery.InScope(finding.Field) {
+			scoped = append(scoped, finding)
+		}
+	}
+	return scoped
+}
+
+// readSpecLengthAllowance reads the workspace-root list of the specs allowed
+// over the word limit. A workspace without the file lists none. An unreadable
+// or invalid file is an error, and the length check waits for it to be fixed
+// rather than refusing every listed spec.
+func readSpecLengthAllowance(ws *workspace.Workspace) (*featureproto.SpecLengthAllowance, []diag.Diagnostic) {
+	data, err := os.ReadFile(filepath.Join(ws.Root, featureproto.SpecLengthAllowanceFilename))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, []diag.Diagnostic{diag.Errorf(featureproto.ErrorCodeParseError, featureproto.SpecLengthAllowanceFilename,
+			"the spec length allowance could not be read")}
+	}
+	allowance, findings := featureproto.ParseSpecLengthAllowance(data)
+	if allowance == nil {
+		prefixed := make([]diag.Diagnostic, 0, len(findings))
+		for _, finding := range findings {
+			if finding.Field == "" {
+				finding.Field = featureproto.SpecLengthAllowanceFilename
+			} else {
+				finding.Field = featureproto.SpecLengthAllowanceFilename + "#" + finding.Field
+			}
+			prefixed = append(prefixed, finding)
+		}
+		return nil, prefixed
+	}
+	return allowance, nil
 }
 
 // readSupportCatalog reads the reviewed support authority through the support

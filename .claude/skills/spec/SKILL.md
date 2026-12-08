@@ -142,6 +142,18 @@ changes, edit its requirement in place, and remove a requirement the system no
 longer holds; prefer changing a requirement to adding one. Never append an
 amendment, a history or a rationale: the proposal body carries the why.
 
+A spec holds what must not change when the implementation is rewritten: the
+outcomes, acceptance examples (this input gives that result) and budgets (a
+number the system stays within). Ports, caches, file names and call sequences
+stay in the code. A native spec reads in two minutes: `specs validate` refuses
+one over 500 words across its outcomes, non-goals and requirement texts with
+`features.spec_too_long`. A spec listed in `specs.length-allowance.json` at the
+workspace root may not grow past the ceiling its entry records; lower the
+ceiling to the new count when you shorten it, and once a rewrite brings it
+within 500 words, remove its entry in the same change. Rewrite a
+listed spec into this shape when you change it, keeping each requirement ID a
+check proves, so the proof follows it.
+
 For a material new or changed proposal, request an independent
 [review](../review/SKILL.md) of the exact spec and relevant context versions.
 Preserve its original report, findings and resolution references. A small

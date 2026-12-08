@@ -59,6 +59,7 @@ const (
 	ErrorCodeDecisionsUnreadable          = "features.decisions_unreadable"
 	ErrorCodeUnresolvedRequirement        = "features.unresolved_requirement"
 	ErrorCodeVerificationUnreadable       = "features.verification_unreadable"
+	ErrorCodeSpecTooLong                  = "features.spec_too_long"
 	WarningCodeRatchetGrowth              = "features.ratchet_growth"
 	WarningCodeSpecScenarioMismatch       = "features.spec_scenario_mismatch"
 	WarningCodeSpecDerivedFact            = "features.spec_derived_fact"
@@ -99,8 +100,8 @@ var ValidDiagnosticCodes = map[string]bool{
 	ErrorCodeRatchetRegression: true, WarningCodeRatchetGrowth: true,
 	ErrorCodeInvalidDecisionRegistry: true, ErrorCodeDecisionViolated: true,
 	ErrorCodeDecisionsUnreadable: true, ErrorCodeUnresolvedRequirement: true,
-	ErrorCodeVerificationUnreadable: true,
-	WarningCodeMissingEvidence:      true, WarningCodeStaleEvidence: true,
+	ErrorCodeVerificationUnreadable: true, ErrorCodeSpecTooLong: true,
+	WarningCodeMissingEvidence: true, WarningCodeStaleEvidence: true,
 	WarningCodeContradictedEvidence: true, WarningCodeMissingHumanAuthority: true,
 	WarningCodeUnclassifiedContribution: true, WarningCodeUnresolvedFeatureAuthority: true,
 	WarningCodeUnobservedRequirement: true, WarningCodeSpecScenarioMismatch: true,

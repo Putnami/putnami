@@ -3,68 +3,46 @@
   "protocolVersion": 1,
   "feature": "typescript/shared-datasource-pooling",
   "outcomes": [
-    "A workload that owns several schemas of one physical database holds one connection pool for that database, so its idle backends and connection ceiling scale with databases, not with datasources",
-    "Every unqualified query a datasource issues resolves in that datasource's schema, whichever datasource last used the pooled connection",
-    "Reserved connections and driver transactions stay bound to their datasource, so the transaction machinery and the migrator keep their search_path on the shared pool",
-    "Closing one datasource never interrupts another datasource of the same database"
+    "Datasources on several schemas of one database share one pool, so connections scale with databases, not datasources",
+    "Every unqualified query runs in its own datasource's schema, whatever the connection served before",
+    "Closing one datasource never interrupts another"
   ],
   "nonGoals": [
-    "Sharing a pool across different connection identities (different host, database, user, or password source)",
-    "Reconciling different pool tunings declared for one database by taking the largest",
-    "Guarding user code that issues a session-level SET search_path, RESET, or DISCARD ALL on a framework connection",
-    "Changing how transactions are keyed: useTxConnection and UnitOfWork stay keyed by datasource"
+    "Sharing a pool across different hosts, databases or users",
+    "Guarding user code that changes search_path itself"
   ],
   "requirements": [
     {
       "id": "acquire-time-search-path",
-      "text": [
-        "The pool carries no search_path startup parameter and records the search_path each connection's session holds, forgetting it on a close, a reserve() or a transaction;",
-        "an operation sends its statement alone when its connection holds the datasource's path, else first awaits set_config('search_path', $1, false), or RESET search_path for the server default;",
-        "a failed set rejects the operation before its statement is sent."
-      ]
+      "text": "A connection whose session holds the datasource's search_path runs the query alone; otherwise one set_config, or RESET for the server default, precedes it, and a failed set rejects the query unsent."
     },
     {
       "id": "datasource-bound-acquire",
-      "text": [
-        "database(name) returns a datasource-bound client, never the shared driver pool: tagged-template queries, unsafe, file and notify set the path when their connection does not hold it;",
-        "reserve() and begin() set it on the pinned connection they hand out;",
-        "a query used as a fragment of another runs on that other query's connection;",
-        "cancel and query modes reach the inner driver query;",
-        "identifier and row builders are made by the physical pool and touch no connection."
-      ]
+      "text": "database(name) returns a client bound to its datasource: its queries, reserve(), begin() and fragments run under its search_path, and cancel reaches the inner query."
     },
     {
       "id": "one-pool-per-physical-database",
-      "text": "Physical pools are keyed by the effective connection identity of each datasource — host, port, database, resolved username, password source, ssl and the remaining startup parameters — never by datasource name: byte-identical identities share one physical pool, distinct identities open distinct pools, and concurrent first opens of one identity connect once."
+      "text": "Two datasources with the same host, port, database, user, password source, ssl and remaining startup parameters share one pool, opened once even when both open at once; a different connection identity opens its own pool."
     },
     {
       "id": "shared-pool-lifetime",
-      "text": "Datasource-bound clients hold references on their physical pool: closing one datasource leaves the shared pool open for the others, closing the last handle ends it, a closed client rejects its operations with an error, closeAllDatabases ends every pool, and a later database(name) re-opens."
+      "text": "Closing one of two datasources on a pool keeps it open, closing the last ends it, a closed client rejects queries, and a later database(name) reopens."
     },
     {
       "id": "tuning-agreement",
-      "text": [
-        "Datasources that resolve to one physical pool must declare the same poolSize, connectTimeout, idleTimeout, maxLifetime, statementTimeoutMs, idleInTransactionTimeoutMs and debug;",
-        "a difference rejects database(name) with an error naming both datasources and each differing field, never a larger ceiling or a second pool."
-      ]
+      "text": "Two datasources on one pool that declare a different tuning, such as poolSize, fail database(name) naming both and each differing field."
     },
     {
       "id": "connections-on-demand",
-      "text": [
-        "A physical pool opens a connection only when every connection it holds is in use and it holds fewer than poolSize;",
-        "an operation that finds poolSize connections in use and none it may share waits for one to be released; an idle connection whose session holds the operation's path is reused first, else the most recently released."
-      ]
+      "text": "A pool opens a connection only when all of its connections are busy and it holds fewer than poolSize; at poolSize, a query with no connection to share waits. The most recently released connection holding the path is reused first."
     },
     {
       "id": "operations-share-a-connection",
-      "text": [
-        "Once poolSize connections are in use and no operation waits, a datasource operation joins the least busy connection whose session holds its search_path and on which a statement finished, or sharing began, under 100 ms ago;",
-        "a set, a reserve(), a transaction and a template call hold their connection alone; a freed connection serves the waiters in order, sharing it only with the same-path waiters right behind the first, up to an even share."
-      ]
+      "text": "With poolSize connections busy, a query joins the least busy connection holding its path on which a statement finished, or sharing began, under 100 ms ago; reserve(), begin() and a set hold a connection alone, and freed connections serve waiters in order."
     },
     {
       "id": "connection-lifetime",
-      "text": "Each connection of a physical pool retires after maxLifetime seconds, once no operation runs on it, and takes no new operation past that time; when maxLifetime is 0, each connection draws a lifetime between 45 and 90 minutes, so a long-running workload recycles its connections and the prepared statements they hold; a negative maxLifetime turns the lifetime off, so a connection never retires and giving it back reads no clock for its lifetime."
+      "text": "A connection retires after maxLifetime seconds once idle; maxLifetime 0 draws 45 to 90 minutes per connection, and a negative value never retires it."
     }
   ]
 }

@@ -3,79 +3,52 @@
   "protocolVersion": 1,
   "feature": "typescript/relational-persistence",
   "outcomes": [
-    "A request that writes several rows commits them together or not at all, without the handler naming a transaction",
-    "A read-only request pays nothing for transactional mode: no reserved connection, no BEGIN",
-    "A cancelled request stops its database work rather than finishing it on a connection nobody is waiting for",
-    "A wedged handler cannot pin a pooled connection for ever",
-    "An operator can tell why a transaction rolled back without any log line carrying an error message, a bound parameter, or row data"
+    "A request's writes commit together or not at all, without the handler naming a transaction",
+    "A read-only request reserves no connection and sends no BEGIN",
+    "A cancelled or timed-out request stops its database work and frees its connection",
+    "A rolled-back transaction's record and counter carry a cause code, never an error message, a bound parameter or row data"
   ],
-  "nonGoals": [
-    "Two-phase commit or any cross-datasource atomicity guarantee",
-    "Deriving the schema from the database: the table declarations in code are the source of truth",
-    "Hiding SQL — the query builder narrows what is easy to express, it does not replace the driver",
-    "Promising that a pre-1.0 minor release keeps the previous persistence contract"
-  ],
+  "nonGoals": ["Atomicity across datasources", "Hiding SQL behind the query builder"],
   "requirements": [
     {
       "id": "lazy-transaction",
-      "text": [
-        "Entering transactional mode reserves no connection and issues no BEGIN.",
-        "A connection is reserved and BEGIN is issued on the first write to a datasource, once per datasource, and concurrent writers await the same opening rather than opening twice.",
-        "A query sent on the transaction's connection once a commit or rollback has started, including a write still opening the transaction, fails instead of running outside it."
-      ]
+      "text": "A request that writes twice to one datasource sends one BEGIN, on the first write, and a read-only request sends none. A query sent once a commit or rollback started fails instead of running outside the transaction."
     },
     {
       "id": "single-committer",
-      "text": "The request-scoped unit of work finalizes at most once: a second commit or rollback is a no-op, a nested `runInTransaction` joins the outer unit instead of committing it, and finalizing after the ambient state was already resolved is a no-op rather than an error."
+      "text": "A unit finalizes once: a second commit or rollback does nothing, and a nested runInTransaction joins the outer unit instead of committing it."
     },
     {
       "id": "partial-commit-is-an-error",
-      "text": "A unit spanning several datasources is best-effort, never two-phase: every reserved connection is released, and any COMMIT failure is surfaced as an error — as an AggregateError when more than one datasource failed — so a partial commit is never reported as success."
+      "text": "When a COMMIT fails on one of two datasources, the unit raises an error, an AggregateError when both fail, and releases every connection."
     },
     {
       "id": "timeout-rollback",
-      "text": [
-        "A transaction that exceeds its timeout is rolled back exactly once.",
-        "A commit racing that timeout awaits the in-flight rollback and then fails, instead of committing connections the timeout already released.",
-        "A query sent on the transaction's connection after the timeout fired, including a write still opening the transaction, fails instead of running after the rollback outside any transaction."
-      ]
+      "text": "A transaction past its timeout rolls back once; a commit racing it fails, and so does a later query on its connection."
     },
     {
       "id": "cancellation",
-      "text": "A query started after the request signal aborted raises `QueryAbortError`, and a query already in flight is cancelled at the PostgreSQL protocol level rather than left running. The caller unwinds at the abort even when the connection never answers, and the database session store's reads and writes cancel the same way."
+      "text": "Once the request signal aborts, a new query raises QueryAbortError without being sent, and a query in flight is cancelled and unwinds at once, even when the connection never answers, including the session store's."
     },
     {
       "id": "secret-free-telemetry",
-      "text": [
-        "The transaction boundary record and the `sql.tx.rollback.<cause>` counter carry a classified cause code only.",
-        "No error message, bound parameter value, or row datum is read or emitted, and a rollback record never carries an error object."
-      ]
+      "text": "A rollback counts sql.tx.rollback.<cause> and logs a cause code only: no error message, parameter or row datum."
     },
     {
       "id": "declared-infrastructure",
-      "text": "A project that declares tables emits the database and schemas it needs into its own infra requirements sidecar, including tables that live only in a dependency package, so deployment requirements are derived from code rather than restated by hand."
+      "text": "Declaring a table, including one from a dependency package, adds its database and schema to the project's infra requirements sidecar, deduplicated and sorted."
     },
     {
       "id": "connection-url",
-      "text": [
-        "A datasource's connection can be given as one postgres:// URL: the `url` key of its config section, or, for the primary datasource only, the `DATABASE_URL` environment variable, read after every binding transport and after the section's `url`.",
-        "Each part the URL carries replaces the matching structured key; the section's tuning keys still apply.",
-        "A URL that does not parse fails naming where it came from, never repeating its value."
-      ]
+      "text": "DATABASE_URL=postgres://user@host/db configures the primary datasource, read after the section's url key, which configures any datasource. A malformed URL fails naming where it came from, never its value."
     },
     {
       "id": "schedule-lock",
-      "text": [
-        "sql() provides the application's ScheduleLock on its primary datasource, unless the application already provides one.",
-        "A lease takes pg_try_advisory_lock on hashtext('putnami.schedule:' || datasource || ':' || job) on the one connection the lock reserves while it holds any lease; a key held elsewhere or by this lock yields no lease, and releasing the last lease returns the connection."
-      ]
+      "text": "sql() provides a ScheduleLock unless the application has one. A lease holds a session advisory lock on its job key, leases share one connection, a held key yields no lease, and the last release returns the connection."
     },
     {
       "id": "the-sql-client-is-putnami-owned",
-      "text": [
-        "A row query of the package's SqlClient returns camelCase keys where the driver gives the column names, plain arrays where it gives typed arrays, a byte buffer kept as one, and the result's count and command.",
-        "A server error carries its SQLSTATE in code and the driver's own code in driverCode."
-      ]
+      "text": "A row query returns camelCase keys and plain arrays, and a server error carries its SQLSTATE in code."
     }
   ]
 }

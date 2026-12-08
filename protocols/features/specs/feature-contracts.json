@@ -134,6 +134,13 @@
       ]
     },
     {
+      "id": "specs-read-in-two-minutes",
+      "text": [
+        "A native spec holds at most 500 words, counted as runs of non-space characters across its outcomes, non-goals and requirement texts; a longer one is refused with features.spec_too_long.",
+        "A spec that specs.length-allowance.json at the workspace root lists passes only at the ceiling its entry records; a count over or under it is refused, as is an entry whose spec is missing or fits in 500 words."
+      ]
+    },
+    {
       "id": "external-spec-reference",
       "text": [
         "A version 3 manifest entry may name an external spec with a closed {format, path} object.",

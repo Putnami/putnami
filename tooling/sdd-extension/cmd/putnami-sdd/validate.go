@@ -209,9 +209,9 @@ func boundedString(value string) string {
 //
 // Its declared inputs are the project's own authored features, in
 // putnami.features.json or features/*.json, and its direct specs/*.json
-// children, beside three workspace ports: the identity tier it resolves
-// against, the external specs and decision records it reads, and the support
-// catalog its completeness assessment reads. Together they are exactly the
+// children, beside four workspace ports: the identity tier it resolves
+// against, the external specs and decision records it reads, the support
+// catalog its completeness assessment reads, and the spec length allowance. Together they are exactly the
 // documents this evaluation reads, which is what makes it cacheable at all. The narrowing that follows is stated
 // rather than hidden: a workspace-wide question ("is this feature id declared
 // twice ANYWHERE?") is not this task's to answer, because answering it would

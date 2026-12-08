@@ -223,6 +223,21 @@
           }
         },
         {
+          "id": "specs-read-in-two-minutes",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-spec-over-500-words-is-refused",
+              "an-allowance-entry-caps-a-listed-spec",
+              "a-stale-allowance-entry-is-refused"
+            ]
+          }
+        },
+        {
           "id": "external-spec-reference",
           "stage": "coded",
           "evidenceKinds": [

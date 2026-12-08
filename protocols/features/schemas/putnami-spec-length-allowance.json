@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://putnami.dev/schemas/putnami-spec-length-allowance.json",
+  "title": "Putnami spec length allowance v1",
+  "$comment": "The workspace-root specs.length-allowance.json: the native specs allowed over the 500-word limit, each with the most words it may hold. Each ceiling equals its spec's current count. A listed spec cannot grow: a listed spec over or under its ceiling, an entry whose spec fits in 500 words, and an entry whose spec no longer exists all fail specs validate with features.spec_too_long.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "specs"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "protocolVersion": {
+      "$comment": "Readers require the exact JSON integer token 1; 1.0 and 1e0 are invalid.",
+      "type": "integer",
+      "const": 1
+    },
+    "specs": {
+      "type": "object",
+      "maxProperties": 4096,
+      "propertyNames": {
+        "$comment": "A canonical workspace-relative specs/<name>.json path.",
+        "pattern": "^(?:[^/]+/)*specs/[^/]+\\.json$"
+      },
+      "additionalProperties": { "type": "integer", "minimum": 501 }
+    }
+  }
+}

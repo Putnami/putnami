@@ -205,6 +205,9 @@ func authoredManifest(t *testing.T) *proto.Manifest {
 				// a publishable project with no catalog entry is a reported gap,
 				// so editing the catalog changes this verdict.
 				"support-catalog": {From: "workspace", Files: []string{supportproto.CatalogFilename}},
+				// The workspace-root list of the specs allowed over the word
+				// limit: editing an entry changes which spec is refused.
+				"spec-length-allowance": {From: "workspace", Files: []string{featureproto.SpecLengthAllowanceFilename}},
 			},
 			// Serialized after the project's source writers for the same reason
 			// as features-validate — and here it also protects the KEY: a
@@ -972,6 +975,8 @@ func TestCachePolicyMatchesTheDeclaredReadSet(t *testing.T) {
 			"externalSpecs": "workspace",
 			// The support catalog sits at the workspace root.
 			"support-catalog": "workspace",
+			// The spec length allowance sits at the workspace root.
+			"spec-length-allowance": "workspace",
 		},
 		// Project-rooted patterns here would key a workspace verdict on one
 		// project's files. The policy port covers the committed mode that changes

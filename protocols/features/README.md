@@ -656,6 +656,16 @@ that have them), and one-spec-per-feature uniqueness. Whether a linked decision
 record exists on disk is a filesystem fact for tooling, not part of the wire
 contract.
 
+**Length.** A native spec reads in two minutes. `SpecWords` counts the runs of
+non-space characters across its outcomes, non-goals and requirement texts, and
+`ValidateSpecLengths` refuses a spec over `SpecWordLimit` (500) with
+`features.spec_too_long`. The workspace-root `specs.length-allowance.json`
+([`schemas/putnami-spec-length-allowance.json`](schemas/putnami-spec-length-allowance.json))
+lists the specs allowed over it, each with its current count as its ceiling.
+A listed spec cannot grow: it may not pass its ceiling, a spec
+shortened under it must lower it, and an entry whose spec fits the limit, or
+names no native spec, is refused until it is removed. Adding an entry, or raising a ceiling, is a reviewed edit of the file. External specs are not bounded here.
+
 The reasoning, including the alternatives that were rejected, is recorded in
 [`doc/adr/minimal-spec-contract.md`](doc/adr/minimal-spec-contract.md).
 
