@@ -1246,20 +1246,46 @@ describe('putnami.dev', () => {
       expect(res.status).toBe(404);
     });
 
-    it('should render the not-found page for non-existent doc pages', async () => {
+    /**
+     * Expect the not-found page inside the site layout: its stylesheet in the
+     * head, then the site header, the not-found page and the site footer, in
+     * that order, and the not-found page's noindex.
+     */
+    function expectNotFoundInsideTheSiteLayout(html: string): void {
+      const head = html.slice(0, html.indexOf('</head>'));
+      expect(head).toContain('@font-face');
+      expect(head).toContain('<meta name="robots" content="noindex"');
+      const header = html.indexOf('<header');
+      const notFound = html.indexOf('Page not found');
+      const footer = html.indexOf('<footer');
+      expect({ header: header >= 0, notFound: notFound >= 0, footer: footer >= 0 }).toEqual({
+        header: true,
+        notFound: true,
+        footer: true,
+      });
+      expect(header).toBeLessThan(notFound);
+      expect(notFound).toBeLessThan(footer);
+    }
+
+    it('should render the not-found page inside the site layout for non-existent doc pages', async () => {
       const res = await fetch(`${baseUrl}/docs/this-page-does-not-exist`);
       // The static catch-all renders live for unenumerated paths; the loader's
-      // thrown 404 Response is caught and the not-found boundary renders.
+      // thrown 404 Response renders the not-found page in place of the doc
+      // page, inside the site layout.
       expect(res.status).toBe(404);
-      const html = await res.text();
-      expect(html).toContain('Page not found');
+      expectNotFoundInsideTheSiteLayout(await res.text());
     });
 
-    it('should render the not-found page for deeply nested non-existent doc paths', async () => {
+    it('should render the not-found page inside the site layout for deeply nested non-existent doc paths', async () => {
       const res = await fetch(`${baseUrl}/docs/foo/bar/baz/nonexistent`);
       expect(res.status).toBe(404);
-      const html = await res.text();
-      expect(html).toContain('Page not found');
+      expectNotFoundInsideTheSiteLayout(await res.text());
+    });
+
+    it('should render the not-found page inside the site layout for a path no route matches', async () => {
+      const res = await fetch(`${baseUrl}/this-page-does-not-exist`);
+      expect(res.status).toBe(404);
+      expectNotFoundInsideTheSiteLayout(await res.text());
     });
   });
 
