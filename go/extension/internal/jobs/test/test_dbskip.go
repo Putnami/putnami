@@ -152,15 +152,37 @@ func reportSkippedWithoutTestDatabase(emit *jsonl.Emitter, output, modulePath st
 const testDatabaseModule = "go.putnami.dev/database"
 
 // unreadSkipsHostDependence is the host dependence of a run whose transcript
-// is plain text (`--test-json=false`), whose skips cannot be read: a module
-// that requires testDatabaseModule, tested under an env in which a suite
-// whose database does not answer is skipped rather than failed, is marked as
-// if one was. "" otherwise.
+// is plain text (`--test-json=false`), whose skips cannot be read: a run that
+// may skip a suite without its test database (mayRunWithoutTestDatabase) is
+// marked as if one was. "" otherwise.
 func unreadSkipsHostDependence(env []string, projectPath string) string {
-	if !requiresModule(projectPath, testDatabaseModule) || !skipsWithoutTestDatabase(env) {
+	if !mayRunWithoutTestDatabase(env, projectPath) {
 		return ""
 	}
 	return "suites may have skipped without a test database, which --test-json=false does not name"
+}
+
+// mayRunWithoutTestDatabase reports whether a `go test` of the module at
+// projectPath, under env, may skip a suite because its test database did not
+// answer: the module is or requires testDatabaseModule, and env has the test
+// provider skip such a suite rather than fail it (skipsWithoutTestDatabase).
+func mayRunWithoutTestDatabase(env []string, projectPath string) bool {
+	if readModulePath(projectPath) != testDatabaseModule && !requiresModule(projectPath, testDatabaseModule) {
+		return false
+	}
+	return skipsWithoutTestDatabase(env)
+}
+
+// goTestCount is the `-count` of a `go test` whose suites may be skipped
+// without their test database: "1", unless the run states its own count. Go's
+// test cache keys on the binding a suite reads, not on whether its database
+// answered, so without it a run once the database answers would replay the
+// skip instead of running the suite.
+func goTestCount(count string, env []string, projectPath string) string {
+	if count == "" && mayRunWithoutTestDatabase(env, projectPath) {
+		return "1"
+	}
+	return count
 }
 
 // reportUnreadSkips marks the result of a plain-text run with
@@ -191,10 +213,12 @@ func requiresModule(moduleRoot, module string) bool {
 }
 
 // skipsWithoutTestDatabase reports whether the test provider, under env,
-// skips a suite whose database does not answer rather than failing it, as
-// testprovider.ForTest decides: not on CI, and with no binding or one in the
-// auto mode. A binding that states no mode requires its database, and one the
-// provider cannot read fails the suite.
+// skips a suite whose database does not answer rather than failing it, with
+// noTestDatabaseMarker, as testprovider.ForTest decides: not on CI, and with
+// no binding, one in the auto mode, or one in the skip mode that names a
+// database. A binding that states no mode requires its database, one in the
+// skip mode that names none skips without the marker, and one the provider
+// cannot read fails the suite.
 func skipsWithoutTestDatabase(env []string) bool {
 	if strings.TrimSpace(envValue(env, "CI")) != "" {
 		return false
@@ -204,12 +228,20 @@ func skipsWithoutTestDatabase(env []string) bool {
 		return true
 	}
 	var binding struct {
-		Mode pdb.TestMode `json:"mode"`
+		Mode      pdb.TestMode               `json:"mode"`
+		Databases map[string]json.RawMessage `json:"databases"`
 	}
 	if json.Unmarshal([]byte(raw), &binding) != nil {
 		return false
 	}
-	return binding.Mode == pdb.TestModeAuto
+	switch binding.Mode {
+	case pdb.TestModeAuto:
+		return true
+	case pdb.TestModeSkip:
+		return len(binding.Databases) > 0
+	default:
+		return false
+	}
 }
 
 // envValue is the value env holds for key, the last one when it holds more.

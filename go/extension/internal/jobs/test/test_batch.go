@@ -369,7 +369,7 @@ func executeBatchGroup(
 	// Invocations run one after another: the batch holds one scheduler slot,
 	// and each `go test` already spreads its own packages over the CPUs.
 	for _, invocation := range invocations {
-		args := batchTestArgs(options, tempDir, invocation.coverFile, invocation.coverPackages, invocation.patterns)
+		args := batchTestArgs(invocationTestOptions(options, invocation), tempDir, invocation.coverFile, invocation.coverPackages, invocation.patterns)
 		output, commandErr := runGoCommand(goBinary, args, group.root, runEnv)
 		runOutputs, runFailed, unattributedFailure := splitBatchTestOutput(string(output), invocation.projects, commandErr != nil)
 		timedOut := parse.TestTimedOut(string(output))
@@ -554,6 +554,16 @@ type batchInvocation struct {
 	patterns      []string
 	coverPackages []string
 	coverFile     string
+}
+
+// invocationTestOptions are the options of one invocation: the group's, with
+// Go's test cache off when a member may skip a suite without its test
+// database (goTestCount).
+func invocationTestOptions(options batchOptions, invocation batchInvocation) batchOptions {
+	for _, project := range invocation.projects {
+		options.count = goTestCount(options.count, project.env, project.fullPath)
+	}
+	return options
 }
 
 // planBatchInvocations decides how many `go test` processes one group needs.

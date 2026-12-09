@@ -480,7 +480,7 @@ suites skipped that way are read from the `go test -json` transcript. A plain
 run names them at the end of the project's summary line, within its module:
 
 ```text
-go.putnami.dev/svc test~test done  4.2s  11/13 passed, 2 skipped, 71.0% coverage; 2 suite(s) skipped without a test database: store.TestRepo, store.TestTx
+example.com/svc test~test done  4.2s  11/13 passed, 2 skipped, 71.0% coverage; 2 suite(s) skipped without a test database: store.TestRepo, store.TestTx
 ```
 
 The result carries the same text as its host dependence (`hostDependence` on
@@ -496,13 +496,19 @@ project. The run's JSON output and session also carry one
 with `--verbose`:
 
 ```text
-2 suite(s) skipped because their test database did not answer, so their SQL did not run: go.putnami.dev/svc/store.TestRepo, go.putnami.dev/svc/store.TestTx. The result is not cached: the next run runs them again. Start the database, or pass --require-test-db to fail them.
+2 suite(s) skipped because their test database did not answer, so their SQL did not run: example.com/svc/store.TestRepo, example.com/svc/store.TestTx. The result is not cached: the next run runs them again. Start the database, or pass --require-test-db to fail them.
 ```
 
+A run may skip such a suite when its module is or requires
+`go.putnami.dev/database` and the binding has the provider skip rather than
+fail it: off CI, with no binding, one in the `auto` mode, or one in the `skip`
+mode that names a database. Go's own test cache keys on the binding a suite
+reads, not on whether its database answered, so such a run passes `-count 1`
+unless `--count` is set, and a run once the database answers runs the suite
+instead of replaying the skip.
+
 `--test-json=false` leaves no transcript to read the skips from, so it names
-no suite and emits no warning. A module that requires `go.putnami.dev/database`
-is marked all the same when its suites would be skipped rather than failed:
-off CI, with no binding or one in the `auto` mode.
+no suite and emits no warning. A run that may skip one is marked all the same.
 
 Use the canonical test binding shape when you need full control:
 

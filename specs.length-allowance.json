@@ -11,7 +11,7 @@
     "cloud/runtime/typescript/specs/typescript-runtime-destination.json": 1237,
     "dart/extension/specs/stack-extension.json": 1360,
     "dotnet/extension/specs/stack-extension.json": 1375,
-    "go/extension/specs/go-project-toolchain.json": 2567,
+    "go/extension/specs/go-project-toolchain.json": 2584,
     "go/framework/api/specs/api-contracts.json": 2351,
     "go/framework/app/specs/application-lifecycle.json": 527,
     "go/framework/client/specs/typed-service-clients.json": 2581,

@@ -289,7 +289,7 @@
     },
     {
       "id": "test-database-binding",
-      "text": "A test gets its configuration's binding with the resolved mode; --require-test-db without a binding hands an empty require binding. Suites skipped without a test database are named in the plain summary, and their result is marked host-dependent, never cached."
+      "text": "A test gets its configuration's binding with the resolved mode; --require-test-db without a binding hands an empty require binding. Suites skipped without a test database are named in the plain summary, and their result is marked host-dependent, never cached. A run that may skip one turns off Go's test cache, and under --test-json=false is marked unnamed."
     },
     {
       "id": "worktree-vcs-stamp",

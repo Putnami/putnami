@@ -259,8 +259,9 @@ func hostDependentChainFixture(t *testing.T, probeLog, dependentLog, databasePat
 // would key without it and be served, after the producer's inputs changed,
 // the entry it stored against the earlier ones. It inherits the dependence
 // instead: while the database does not answer, it executes on every run, even
-// once only the producer's inputs changed; once it answers, both execute, and
-// the next run serves both.
+// when an entry sits at the key it computes without the producer's, and once
+// only the producer's inputs changed; once it answers, both execute, and the
+// next run serves both.
 func TestHostDependentResult_ItsDependentIsNotServed(t *testing.T) {
 	t.Parallel()
 	spectest.Proves(t, "cli/job-planning-execution", "a-host-dependent-result-is-never-cached",
@@ -293,24 +294,36 @@ func TestHostDependentResult_ItsDependentIsNotServed(t *testing.T) {
 		}
 	}
 
-	// No database: the dependent inherits the probe's dependence and stores
-	// nothing.
+	// An entry already sits at the key the dependent computes without the
+	// probe's: a plan without the probe stores it there.
+	alone := *planned[1]
+	alone.DependsOn = nil
+	seeded := resultOf(t, runSharedScheduler(context.Background(), ws, []*ScheduledJob{&alone}, SchedulerConfig{MaxParallel: 1}, newCache()),
+		[]*ScheduledJob{&alone}, 0)
+	runs(0, 1)
+	if entry, _ := newCache().LookupTaskEntry(seeded.CacheKey); entry == nil {
+		t.Fatalf("the seeding run stored no entry at %s", seeded.CacheKey)
+	}
+
+	// No database: the dependent inherits the probe's dependence, so it is not
+	// served the entry at that key, and stores nothing.
 	_, dependent := run()
-	runs(1, 1)
+	runs(1, 2)
+	if dependent.CacheKey != seeded.CacheKey {
+		t.Fatalf("dependent key = %s, want the seeded %s: the seed must sit where a lookup would read", dependent.CacheKey, seeded.CacheKey)
+	}
+	if dependent.ReuseKind().CacheHit() {
+		t.Fatal("the dependent of a host-dependent result was served the entry at its key")
+	}
 	if !strings.Contains(dependent.HostDependence, planned[0].Key()) {
 		t.Fatalf("dependent host dependence = %q, want it to name %s", dependent.HostDependence, planned[0].Key())
-	}
-	if dependent.CacheKey != "" {
-		if entry, _ := newCache().LookupTaskEntry(dependent.CacheKey); entry != nil {
-			t.Fatalf("the dependent of a host-dependent result was stored at %s", dependent.CacheKey)
-		}
 	}
 
 	// Still no database, and only the probe's inputs changed: the dependent's
 	// own inputs did not, and it runs again rather than being served.
 	writeTestFile(t, filepath.Join(ws.Root, "app", "main.go"), "package main\n\nfunc changed() {}\n")
 	_, dependent = run()
-	runs(2, 2)
+	runs(2, 3)
 	if dependent.ReuseKind().CacheHit() {
 		t.Fatal("the dependent of a host-dependent result was served from the cache")
 	}
@@ -320,14 +333,14 @@ func TestHostDependentResult_ItsDependentIsNotServed(t *testing.T) {
 		t.Fatal(err)
 	}
 	probe, dependent := run()
-	runs(3, 3)
+	runs(3, 4)
 	if probe.HostDependence != "" || dependent.HostDependence != "" {
 		t.Fatalf("host dependence with the database: probe %q, dependent %q, want none", probe.HostDependence, dependent.HostDependence)
 	}
 
 	// Both results are stored, and the next run serves them.
 	probe, dependent = run()
-	runs(3, 3)
+	runs(3, 4)
 	if !probe.ReuseKind().CacheHit() || !dependent.ReuseKind().CacheHit() {
 		t.Fatalf("run after the complete results: probe hit = %v, dependent hit = %v, want both served",
 			probe.ReuseKind().CacheHit(), dependent.ReuseKind().CacheHit())

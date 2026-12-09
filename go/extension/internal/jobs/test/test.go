@@ -124,7 +124,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	if short {
 		testArgs = append(testArgs, "-short")
 	}
-	count = resolveCount(count, coverageThreshold)
+	count = goTestCount(resolveCount(count, coverageThreshold), testEnv, ctx.Project.FullPath)
 	if count != "" {
 		testArgs = append(testArgs, "-count", count)
 	}

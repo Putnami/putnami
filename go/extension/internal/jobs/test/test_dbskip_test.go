@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -328,6 +329,8 @@ func TestUnreadSkipsHostDependence(t *testing.T) {
 		"module example.com/store\n\ngo 1.21\n\nrequire (\n\tgo.putnami.dev/database v0.0.0\n)\n")
 	noDatabase := t.TempDir()
 	mustWrite(t, filepath.Join(noDatabase, "go.mod"), "module example.com/pure\n\ngo 1.21\n")
+	databaseModule := t.TempDir()
+	mustWrite(t, filepath.Join(databaseModule, "go.mod"), "module go.putnami.dev/database\n\ngo 1.21\n")
 	binding := func(mode string) string {
 		return envDatabaseTestBindings + `={"protocolVersion":1` + mode + `,"databases":{}}`
 	}
@@ -342,6 +345,11 @@ func TestUnreadSkipsHostDependence(t *testing.T) {
 		{name: "a binding in the require mode", project: usesDatabase, env: []string{binding(`,"mode":"require"`)}},
 		{name: "a binding that states no mode", project: usesDatabase, env: []string{binding("")}},
 		{name: "a binding in the skip mode", project: usesDatabase, env: []string{binding(`,"mode":"skip"`)}},
+		{
+			name: "a binding in the skip mode that names a database", project: usesDatabase, marked: true,
+			env: []string{envDatabaseTestBindings + `={"protocolVersion":1,"mode":"skip","databases":{"main":{"dsn":"postgres://localhost/x"}}}`},
+		},
+		{name: "the test provider's own module", project: databaseModule, env: nil, marked: true},
 		{name: "a binding the provider cannot read", project: usesDatabase, env: []string{envDatabaseTestBindings + "=not json"}},
 		{name: "on CI", project: usesDatabase, env: []string{"CI=true"}},
 		{name: "a module without the test provider", project: noDatabase, env: nil},
@@ -405,5 +413,102 @@ func TestRun_APlainTranscriptThatMaySkipADatabaseSuiteIsMarked(t *testing.T) {
 	data = run("module example.com/pure\n\ngo 1.21\n")
 	if _, marked := data["hostDependence"]; marked {
 		t.Errorf("a module without the test provider is marked: %v", data)
+	}
+}
+
+// goTestArgs returns the arguments of every `go test` a run makes. `go list`
+// answers listed, or the fixture module of its directory when listed is "".
+func goTestArgs(t *testing.T, listed, output string) *[][]string {
+	t.Helper()
+	var calls [][]string
+	mockGoCommandRaw(t, func(_ string, args []string, dir string, _ []string) ([]byte, error) {
+		switch args[0] {
+		case "list":
+			if listed != "" {
+				return []byte(listed + "\n"), nil
+			}
+			return []byte("example.com/" + filepath.Base(dir) + "\n"), nil
+		case "env":
+			return json.Marshal(map[string]string{"GOOS": "linux", "CC": "gcc"})
+		}
+		calls = append(calls, append([]string(nil), args...))
+		return []byte(output), nil
+	})
+	return &calls
+}
+
+// countOf is the value of -count in args, or "" when it has none.
+func countOf(args []string) string {
+	if i := slices.Index(args, "-count"); i >= 0 && i+1 < len(args) {
+		return args[i+1]
+	}
+	return ""
+}
+
+// Go's test cache keys on the binding a suite reads, not on whether its
+// database answered, so a run that may skip a suite without its test
+// database turns it off: the solo, batched and race runs of a module that
+// requires the test provider pass -count 1, unless the run states a count;
+// a module that does not keeps the cache.
+func TestGoTestCacheIsOffWhereASuiteMaySkipWithoutItsDatabase(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "a-result-that-skipped-a-database-suite-is-not-cached")
+	t.Setenv("CI", "")
+	t.Setenv(envDatabaseTestBindings, "")
+	const usesDatabase = "require go.putnami.dev/database v0.0.0\n"
+	output := event("pass", "example.com/x", "", "") + "\n"
+
+	solo := func(goModExtra string, params pctx.Params) string {
+		t.Helper()
+		dir := t.TempDir()
+		mustWrite(t, filepath.Join(dir, "go.mod"), "module example.com/"+filepath.Base(dir)+"\n\ngo 1.21\n\n"+goModExtra)
+		calls := goTestArgs(t, "", output)
+		params["coverage"] = json.RawMessage(`false`)
+		ctx := &pctx.Context{WorkspaceRoot: dir, OutputPath: t.TempDir(), Project: pctx.Project{Name: "x", FullPath: dir}, Params: params}
+		captureJobEvents(t, func(emit *jsonl.Emitter) {
+			if _, _, err := Run(ctx, emit, nil); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+		})
+		if len(*calls) != 1 {
+			t.Fatalf("go test calls = %v, want one", *calls)
+		}
+		return countOf((*calls)[0])
+	}
+	if got := solo(usesDatabase, pctx.Params{}); got != "1" {
+		t.Errorf("solo -count = %q, want 1", got)
+	}
+	if got := solo(usesDatabase, pctx.Params{"count": json.RawMessage(`"3"`)}); got != "3" {
+		t.Errorf("solo -count with --count 3 = %q, want 3", got)
+	}
+	if got := solo("", pctx.Params{}); got != "" {
+		t.Errorf("solo -count without the test provider = %q, want none", got)
+	}
+
+	ctx := makeBatchTestContext(t, false)
+	mustWrite(t, filepath.Join(ctx.WorkspaceRoot, "a", "go.mod"), "module example.com/a\n\ngo 1.25.7\n\n"+usesDatabase)
+	calls := goTestArgs(t, "", output)
+	captureJobEvents(t, func(emit *jsonl.Emitter) {
+		if _, _, err := runBatch(ctx, emit); err != nil {
+			t.Fatalf("runBatch: %v", err)
+		}
+	})
+	if len(*calls) == 0 {
+		t.Fatal("the batch ran no go test")
+	}
+	for _, args := range *calls {
+		if got := countOf(args); got != "1" {
+			t.Errorf("batch go test %v: -count = %q, want 1", args, got)
+		}
+	}
+
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "go.mod"), "module racemod\n\ngo 1.21\n\n"+usesDatabase)
+	onHost(t, "linux", true)
+	calls = goTestArgs(t, "racemod/internal/x", event("pass", "racemod/internal/x", "", "")+"\n")
+	if status, _, jobErr := runRaceForResult(t, raceContext(t, dir, []string{"internal/x/y.go"}, nil)); status != "OK" || jobErr != nil {
+		t.Fatalf("RunRace = %q, error %v; want OK", status, jobErr)
+	}
+	if len(*calls) != 1 || countOf((*calls)[0]) != "1" {
+		t.Errorf("race go test calls = %v, want one with -count 1", *calls)
 	}
 }
