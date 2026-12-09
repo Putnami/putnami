@@ -2,11 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
+
+	"go.putnami.dev/go/extension/internal/workspacejob/jobtest"
 )
 
 type entriesManifest struct {
@@ -85,22 +90,7 @@ func TestRuntimeEntries_EachTaskRunsAnExecutableThatHoldsItsJob(t *testing.T) {
 // build tag that selects its half of the dispatch table.
 func TestRuntimeEntries_TheArchiveBuildsEveryEntry(t *testing.T) {
 	m := readEntriesManifest(t)
-	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var project struct {
-		Options map[string]struct {
-			Executables []struct {
-				Name    string   `json:"name"`
-				Package string   `json:"package"`
-				Tags    []string `json:"tags"`
-			} `json:"executables"`
-		} `json:"options"`
-	}
-	if err := json.Unmarshal(data, &project); err != nil {
-		t.Fatal(err)
-	}
+	project := readRuntimeProject(t)
 	for name, entry := range m.Runtime.Entries {
 		if filepath.Dir(filepath.FromSlash(entry.Executable)) != "compiled" {
 			t.Errorf("entry %s executable %q is not under compiled/, where the archive stages declared executables", name, entry.Executable)
@@ -119,4 +109,77 @@ func TestRuntimeEntries_TheArchiveBuildsEveryEntry(t *testing.T) {
 			t.Errorf("runtime entry %s (%s) is not a declared executable of the archive", name, file)
 		}
 	}
+}
+
+// runtimeProject is the slice of the Go extension's putnami.json that says
+// how its archive builds the runtime: the entrypoint's own build tags and the
+// declared executables.
+type runtimeProject struct {
+	Options map[string]struct {
+		EntrypointTags []string `json:"entrypointTags"`
+		Executables    []struct {
+			Name    string   `json:"name"`
+			Package string   `json:"package"`
+			Tags    []string `json:"tags"`
+		} `json:"executables"`
+	} `json:"options"`
+}
+
+func readRuntimeProject(t *testing.T) runtimeProject {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "putnami.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var project runtimeProject
+	if err := json.Unmarshal(data, &project); err != nil {
+		t.Fatal(err)
+	}
+	return project
+}
+
+// listDeps returns the import paths of every package a build of this
+// package with tags compiles.
+func listDeps(t *testing.T, goBinary string, tags []string) []string {
+	t.Helper()
+	cmd := exec.Command(goBinary, "list", "-deps", "-tags", strings.Join(tags, ","), ".")
+	out, err := cmd.Output()
+	if err != nil {
+		var stderr []byte
+		exit := &exec.ExitError{}
+		if errors.As(err, &exit) {
+			stderr = exit.Stderr
+		}
+		t.Fatalf("go list -deps -tags %s: %v\n%s", strings.Join(tags, ","), err, stderr)
+	}
+	return strings.Fields(string(out))
+}
+
+// The main executable the archive ships is built with the entrypoint tags
+// putnami.json declares, the tags bin/prepare builds it with, so it links no
+// codegen package: a release that changes only the codegen leaves its bytes,
+// and the keys of the tasks that run it, unchanged. The codegen entry still
+// links the codegen.
+func TestRuntimeEntries_TheArchiveMainExecutableLinksNoCodegen(t *testing.T) {
+	goBinary := jobtest.RequireGo(t)
+	options := readRuntimeProject(t).Options["@putnami/go"]
+	if !slices.Contains(options.EntrypointTags, "putnami_runtime_main") {
+		t.Fatalf(`options["@putnami/go"].entrypointTags = %v, want putnami_runtime_main`, options.EntrypointTags)
+	}
+	for _, pkg := range listDeps(t, goBinary, options.EntrypointTags) {
+		if strings.Contains(pkg+"/", "/codegen/") {
+			t.Errorf("the main executable links codegen package %s", pkg)
+		}
+	}
+	const codegen = "go.putnami.dev/go/extension/internal/codegen"
+	for _, e := range options.Executables {
+		if e.Name != "putnami-go-codegen" {
+			continue
+		}
+		if !slices.Contains(listDeps(t, goBinary, e.Tags), codegen) {
+			t.Errorf("the codegen entry built with tags %v does not link %s", e.Tags, codegen)
+		}
+		return
+	}
+	t.Fatal("putnami.json declares no putnami-go-codegen executable")
 }

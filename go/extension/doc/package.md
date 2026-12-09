@@ -542,6 +542,28 @@ runtime package with the `putnami_runtime_codegen` tag. An extension archive
 must carry the executable of every `runtime.entries` entry its manifest
 declares, or packaging fails.
 
+`entrypointTags` does the same for the entrypoint: build tags added to the
+entrypoint's build only, by `build`, by the cross-compile `package` runs and
+by the describe step that compiles the entrypoint, never to a declared
+executable's. It needs an explicit `entrypoint`. The Go extension builds its main runtime
+executable with `putnami_runtime_main`, so the program its archive ships links
+no codegen, and a release that changes only the codegen leaves the main
+executable's bytes, and the cache keys of the tasks that run it, unchanged:
+
+```json
+{
+  "options": {
+    "@putnami/go": {
+      "entrypoint": "./cmd/putnami-go",
+      "entrypointTags": ["putnami_runtime_main"],
+      "executables": [
+        { "name": "putnami-go-codegen", "package": "./cmd/putnami-go", "tags": ["putnami_runtime_codegen"] }
+      ]
+    }
+  }
+}
+```
+
 To obtain a tool binary for a platform other than the machine you are on — for
 example when assembling a `linux/amd64` image from a Mac — materialize the
 archive for that platform and read it out of `compiled/tools/`:

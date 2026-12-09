@@ -522,6 +522,46 @@ func ReadGoExecutables(projectRoot string) ([]Executable, error) {
 	return opts.Executables, nil
 }
 
+// ReadGoEntrypointTags reads `options["@putnami/go"].entrypointTags` from the
+// project's config: build tags added to the entrypoint's build only, never to
+// a declared executable's. The Go extension builds its main runtime
+// executable with putnami_runtime_main this way, so the program its archive
+// ships links no codegen. A project that declares none returns nil.
+//
+// The list is read from putnami.json, which the build and package tasks key
+// on, so a change to it invalidates the binaries it shapes.
+func ReadGoEntrypointTags(projectRoot string) ([]string, error) {
+	data, err := os.ReadFile(resolveProjectConfig(projectRoot))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read project config: %w", err)
+	}
+	var rc struct {
+		Options map[string]json.RawMessage `json:"options"`
+	}
+	if err := json.Unmarshal(data, &rc); err != nil {
+		return nil, fmt.Errorf("parse project config: %w", err)
+	}
+	goOpts, ok := rc.Options["@putnami/go"]
+	if !ok {
+		return nil, nil
+	}
+	var opts struct {
+		EntrypointTags []string `json:"entrypointTags"`
+	}
+	if err := json.Unmarshal(goOpts, &opts); err != nil {
+		return nil, fmt.Errorf(`parse options["@putnami/go"].entrypointTags: %w`, err)
+	}
+	for _, tag := range opts.EntrypointTags {
+		if tag == "" || strings.ContainsAny(tag, ", \t") {
+			return nil, fmt.Errorf(`options["@putnami/go"].entrypointTags: invalid build tag %q`, tag)
+		}
+	}
+	return opts.EntrypointTags, nil
+}
+
 // DeriveBinaryName extracts the binary name from the entrypoint path.
 // Falls back to deriving from the package name (e.g. "@putnami/ci" → "putnami-ci").
 func DeriveBinaryName(entrypoint, packageName string) string {

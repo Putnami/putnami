@@ -1,6 +1,8 @@
 package toolchain
 
 import (
+	"strings"
+
 	pctx "go.putnami.dev/sdk/extension/context"
 )
 
@@ -235,4 +237,35 @@ func flagBool(v string) bool {
 		return true
 	}
 	return false
+}
+
+// WithBuildTags returns flags with tags added to its build tags: appended to
+// the value of a -tags flag flags already holds, or as a -tags flag of their
+// own. flags is not modified. It is how one target of a build, such as the
+// entrypoint with its declared entrypointTags, takes tags the others do not.
+func WithBuildTags(flags, tags []string) []string {
+	out := append([]string(nil), flags...)
+	if len(tags) == 0 {
+		return out
+	}
+	extra := strings.Join(tags, ",")
+	for i, flag := range out {
+		switch {
+		case (flag == "-tags" || flag == "--tags") && i+1 < len(out):
+			out[i+1] = joinBuildTags(out[i+1], extra)
+			return out
+		case strings.HasPrefix(flag, "-tags=") || strings.HasPrefix(flag, "--tags="):
+			name, value, _ := strings.Cut(flag, "=")
+			out[i] = name + "=" + joinBuildTags(value, extra)
+			return out
+		}
+	}
+	return append(out, "-tags", extra)
+}
+
+func joinBuildTags(existing, extra string) string {
+	if strings.TrimSpace(existing) == "" {
+		return extra
+	}
+	return existing + "," + extra
 }

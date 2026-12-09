@@ -300,7 +300,11 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 
 	// Determine packages to compile.
 	// Priority: explicit entrypoint > auto-detect cmd/*/ > root package "."
-	targets := resolveCompileTargets(ctx, entrypoint, outputPath, binExt)
+	targets, err := withEntrypointTags(ctx, resolveCompileTargets(ctx, entrypoint, outputPath, binExt), entrypoint)
+	if err != nil {
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, nil
+	}
 
 	// Build environment: the host build's own, which resolves the workspace
 	// go.work explicitly so an inherited GOWORK=off (leaked from a parent that
@@ -319,7 +323,7 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	for _, t := range targets {
 		buildArgs := make([]string, 0, len(commonFlags)+4)
 		buildArgs = append(buildArgs, "build", "-o", t.binaryPath)
-		buildArgs = append(buildArgs, commonFlags...)
+		buildArgs = append(buildArgs, withTargetTags(commonFlags, t.tags)...)
 		buildArgs = append(buildArgs, t.pkg)
 
 		emit.Log("debug", "Building "+t.pkg+"...")
@@ -389,7 +393,11 @@ func runCrossCompile(ctx *pctx.Context, emit *jsonl.Emitter, goBinary, entrypoin
 	os.MkdirAll(ctx.OutputPath, 0o755)
 
 	// Detect entrypoints (packages to compile).
-	targets := resolveCompileTargets(ctx, entrypoint, "", "")
+	targets, err := withEntrypointTags(ctx, resolveCompileTargets(ctx, entrypoint, "", ""), entrypoint)
+	if err != nil {
+		emit.Diagnostic("error", err.Error(), "", 0)
+		return "FAILED", nil, nil
+	}
 
 	emit.PhaseStart("cross-compile")
 
@@ -674,37 +682,34 @@ func platformNames(platforms []platform.Target) []string {
 type compileTarget struct {
 	pkg        string   // Go package path (e.g., "./cmd/build", ".")
 	binaryPath string   // output binary path (without platform prefix for cross-compile)
-	tags       []string // build tags of this target only (a declared executable's tags)
+	tags       []string // build tags of this target only (a declared executable's, or the entrypoint's entrypointTags)
 }
 
-// withTargetTags returns flags with tags added to its build tags: appended to
-// the value of a -tags flag flags already holds, or as a -tags flag of their
-// own. flags is not modified.
+// withTargetTags returns flags with a target's own tags added to its build
+// tags (toolchain.WithBuildTags). flags is not modified.
 func withTargetTags(flags, tags []string) []string {
-	out := append([]string(nil), flags...)
-	if len(tags) == 0 {
-		return out
+	return toolchain.WithBuildTags(flags, tags)
+}
+
+// withEntrypointTags adds the project's declared entrypoint build tags
+// (options["@putnami/go"].entrypointTags) to the target that compiles
+// entrypoint, and to no other: a declared executable built from the same
+// package keeps its own tags alone. Without an explicit entrypoint, targets
+// are returned as they are.
+func withEntrypointTags(ctx *pctx.Context, targets []compileTarget, entrypoint string) ([]compileTarget, error) {
+	if entrypoint == "" {
+		return targets, nil
 	}
-	extra := strings.Join(tags, ",")
-	for i, flag := range out {
-		switch {
-		case (flag == "-tags" || flag == "--tags") && i+1 < len(out):
-			out[i+1] = joinTags(out[i+1], extra)
-			return out
-		case strings.HasPrefix(flag, "-tags=") || strings.HasPrefix(flag, "--tags="):
-			name, value, _ := strings.Cut(flag, "=")
-			out[i] = name + "=" + joinTags(value, extra)
-			return out
+	tags, err := platform.ReadGoEntrypointTags(ctx.Project.FullPath)
+	if err != nil || len(tags) == 0 {
+		return targets, err
+	}
+	for i := range targets {
+		if targets[i].pkg == entrypoint {
+			targets[i].tags = append(append([]string(nil), targets[i].tags...), tags...)
 		}
 	}
-	return append(out, "-tags", extra)
-}
-
-func joinTags(existing, extra string) string {
-	if strings.TrimSpace(existing) == "" {
-		return extra
-	}
-	return existing + "," + extra
+	return targets, nil
 }
 
 // resolveCompileTargets determines which Go packages to compile and their output binary paths.

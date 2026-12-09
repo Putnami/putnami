@@ -16,6 +16,9 @@
     "@putnami/go": {
       "entrypoint": "./cmd/putnami-go",
       "buildvcs": false,
+      "entrypointTags": [
+        "putnami_runtime_main"
+      ],
       "executables": [
         {
           "name": "putnami-go-codegen",

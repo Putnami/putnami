@@ -1675,6 +1675,32 @@ func TestCompileHostBinaryReusesAnUpToDateTargetAndRebuildsOnSourceChange(t *tes
 	}
 }
 
+// describe compiles the build's entrypoint with its declared entrypointTags,
+// as build~compile does, so it describes the program build ships.
+func TestCompileHostBinaryTagsTheBuildEntrypoint(t *testing.T) {
+	if _, err := toolchain.ResolveGo(); err != nil {
+		t.Skipf("go toolchain unavailable: %v", err)
+	}
+	projectDir := t.TempDir()
+	mustWriteDescribeFile(t, filepath.Join(projectDir, "go.mod"), "module example.com/describehost\n\ngo 1.24.0\n")
+	mustWriteDescribeFile(t, filepath.Join(projectDir, "main.go"), "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Print(half) }\n")
+	mustWriteDescribeFile(t, filepath.Join(projectDir, "half_main.go"), "//go:build probe_main\n\npackage main\n\nconst half = \"main\"\n")
+	mustWriteDescribeFile(t, filepath.Join(projectDir, "half_all.go"), "//go:build !probe_main\n\npackage main\n\nconst half = \"all\"\n")
+	mustWriteDescribeFile(t, filepath.Join(projectDir, "putnami.json"),
+		`{"name":"svc","options":{"@putnami/go":{"entrypoint":".","entrypointTags":["probe_main"]}}}`)
+	ctx := &pctx.Context{Project: pctx.Project{Path: "svc"}, Params: pctx.Params{"entrypoint": json.RawMessage(`"."`)}}
+
+	binPath, release, err := compileHostBinary(ctx, projectDir)
+	if err != nil {
+		t.Fatalf("compileHostBinary: %v", err)
+	}
+	defer release()
+	output, err := exec.Command(binPath).CombinedOutput()
+	if err != nil || string(output) != "main" {
+		t.Errorf("describe binary ran the %q half (%v), want the one probe_main admits", output, err)
+	}
+}
+
 func TestCompileHostBinaryFallsBackToATemporaryFileWithoutAScratchRoot(t *testing.T) {
 	if _, err := toolchain.ResolveGo(); err != nil {
 		t.Skipf("go toolchain unavailable: %v", err)

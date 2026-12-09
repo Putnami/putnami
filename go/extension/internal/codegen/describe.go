@@ -25,6 +25,7 @@ import (
 	"go.putnami.dev/go/extension/internal/codegen/openapiutil"
 	"go.putnami.dev/go/extension/internal/jobs/configextract"
 	"go.putnami.dev/go/extension/internal/parse"
+	"go.putnami.dev/go/extension/internal/platform"
 	"go.putnami.dev/go/extension/internal/toolchain"
 	protocfg "go.putnami.dev/protocol/config"
 	diag "go.putnami.dev/protocol/diagnostic"
@@ -633,6 +634,16 @@ func compileHostBinary(ctx *pctx.Context, projectPath string) (string, func(), e
 	// what describe just compiled instead of linking it. The flags exclude
 	// -ldflags on purpose — see toolchain.HostBuild.
 	buildFlags, buildEnv := toolchain.HostBuildInvocation(ctx, nil, os.Environ(), projectPath, goBin)
+	// build~compile adds the declared entrypointTags to the entrypoint's build
+	// alone; describe compiling that package takes them too, so it describes
+	// the program build ships.
+	if entrypoint := ctx.Params.String("entrypoint"); entrypoint != "" && pkg == entrypoint {
+		tags, err := platform.ReadGoEntrypointTags(projectPath)
+		if err != nil {
+			return fail(err)
+		}
+		buildFlags = toolchain.WithBuildTags(buildFlags, tags)
+	}
 	buildArgs := append([]string{"build", "-o", outPath}, buildFlags...)
 	buildArgs = append(buildArgs, pkg)
 	// goBin is resolved by the toolchain and pkg by the describe entrypoint

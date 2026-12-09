@@ -1067,6 +1067,53 @@ func TestRunCrossCompileBuildsDeclaredExecutables(t *testing.T) {
 	}
 }
 
+// The archive's cross-compile builds the entrypoint with its declared
+// entrypointTags and a declared executable of the same package with its own
+// tags alone, as the Go extension builds its main runtime and its codegen
+// entry from one package.
+func TestRunCrossCompileTagsTheEntrypointAlone(t *testing.T) {
+	projectDir := t.TempDir()
+	outputDir := t.TempDir()
+	mustWriteBuildFile(t, filepath.Join(projectDir, "go.mod"), "module example.com/runtime\n\ngo 1.24.0\n")
+	mustWriteBuildFile(t, filepath.Join(projectDir, "main.go"), "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Print(half) }\n")
+	mustWriteBuildFile(t, filepath.Join(projectDir, "half_main.go"), "//go:build probe_main\n\npackage main\n\nconst half = \"main\"\n")
+	mustWriteBuildFile(t, filepath.Join(projectDir, "half_entry.go"), "//go:build probe_entry\n\npackage main\n\nconst half = \"entry\"\n")
+	mustWriteBuildFile(t, filepath.Join(projectDir, "half_all.go"), "//go:build !probe_main && !probe_entry\n\npackage main\n\nconst half = \"all\"\n")
+	mustWriteBuildFile(t, filepath.Join(projectDir, "putnami.json"), `{
+		"name": "@putnami/runtime-test",
+		"options": {"@putnami/go": {
+			"entrypointTags": ["probe_main"],
+			"executables": [{"name": "runtime-entry", "package": ".", "tags": ["probe_entry"]}]
+		}}
+	}`)
+
+	target := runtime.GOOS + "/" + runtime.GOARCH
+	ctx := &pctx.Context{
+		WorkspaceRoot: projectDir,
+		OutputPath:    outputDir,
+		Project:       pctx.Project{Name: "@putnami/runtime-test", FullPath: projectDir},
+		Params:        pctx.Params{},
+	}
+	status, data, err := Run(ctx, jsonl.New(), []string{"--phase", "cross-compile", "--target", target, "--entrypoint", "."})
+	if err != nil || status != "OK" {
+		t.Fatalf("Run cross-compile = (%q, %v), want OK", status, err)
+	}
+	selected, err := selectDistributionPlatforms(ctx, nil, target)
+	if err != nil || len(selected) != 1 {
+		t.Fatalf("selectDistributionPlatforms(%q) = %#v, %v", target, selected, err)
+	}
+	binaries := data["platformBinaries"].(map[string][]string)[selected[0].Suffix]
+	if len(binaries) != 2 {
+		t.Fatalf("platform binaries = %#v, want the entrypoint and the declared executable", binaries)
+	}
+	for i, want := range []string{"main", "entry"} {
+		output, err := exec.Command(binaries[i]).CombinedOutput()
+		if err != nil || string(output) != want {
+			t.Errorf("%s ran the %q half (%v), want %q", filepath.Base(binaries[i]), output, err, want)
+		}
+	}
+}
+
 // A declared executable that reuses the entrypoint's name would overwrite the
 // runtime in bin/<platform>/, so the cross-compile refuses it.
 func TestRunCrossCompileRefusesAnExecutableNamedLikeTheEntrypoint(t *testing.T) {
