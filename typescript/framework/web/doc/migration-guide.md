@@ -2,6 +2,51 @@
 
 This guide helps you migrate from React v1 to v2 in Putnami. The v2 release includes significant improvements to routing, SSR, and client-side features.
 
+## Router API of its own (breaking)
+
+`@putnami/web` no longer re-exports React Router's API: hooks, components and types carry the framework's own types, and `react-router` is not imported by an application.
+
+### Removed hooks
+
+| Removed | Use instead |
+|---------|-------------|
+| `useSubmit` | `useFetcher().submit`, or `<Form>` |
+| `useOutletContext`, `useOutlet` | A React context around `<Outlet />` (it takes no props), or `useRouteLoaderData(routeId)` |
+| `useBlocker`, `useBeforeUnload` | A `beforeunload` listener in a `useEffect`; blocking an in-app navigation is not offered |
+| `useNavigationType` | Not offered; `useNavigation()` gives the state of a navigation in flight |
+| `useResolvedPath`, `useFormAction`, `useLinkClickHandler` | `<Link to>` and the `action` of `<Form>`, which resolve relative paths themselves |
+| `useRoutes` | File-based routes |
+
+### Types from `@putnami/web`
+
+`Location`, `To`, `Params`, `Path`, `NavigateFunction`, `NavigateOptions`, `SubmitOptions`, `Fetcher`, `FetcherWithComponents`, `FormProps`, `PathMatch`, `Revalidator`, `ErrorResponse`, `LoaderFunction`, `ActionFunction`, `ShouldRevalidateFunction`, `RouteObject`, `RouteMatch` and `RouterState` are exported by `@putnami/web`. An application that imported them from `react-router` switches:
+
+```ts
+// Before
+import type { Location, To } from 'react-router';
+// After
+import type { Location, To } from '@putnami/web';
+```
+
+### Submission without revalidation
+
+`defaultShouldRevalidate: false` makes a submission skip the page's loaders. It applies to `fetcher.submit`, `useFetcher().Form`, `Form`, `Link` and `navigate`. React Router 7.14 named it `unstable_defaultShouldRevalidate`; use the name without the prefix.
+
+### Options and fields no longer typed
+
+The framework's types leave out what its router will not keep:
+
+- `fetcher.reset()`: load or submit again instead.
+- `formEncType`, `json` and `text` on a fetcher: read `formData` of a form submission. A JSON or text submission exposes no body while it runs; keep the value you submitted in the component's state.
+- `useFetcher<typeof loader>()`: name the data type, `useFetcher<Data>()`; the data is no longer inferred from a loader.
+- `viewTransition` and `flushSync` on `navigate`, `Link` and `Form`: no replacement.
+- `discover`, `mask` and `prefetch="viewport"` on `Link`: use `prefetch="intent"` or `"render"`.
+- `formEncType`, `json` and `text` on `useNavigation()`: read `formData` of a form submission. A `<Form encType="text/plain">` navigation exposes no body while it runs; keep the value you submitted in the component's state.
+
+### React Router
+
+`@putnami/web` requires `react-router` `^7.18.1`.
+
 ## Overview of Changes
 
 ### Breaking Changes

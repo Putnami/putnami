@@ -1,6 +1,6 @@
 import type { HttpMiddleware } from '@putnami/application';
 import React, { type ReactNode } from 'react';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../shared/router.types';
 import { LazyNotFoundErrorBoundary, NotFoundErrorBoundary } from './error-boundaries';
 import type {
   ErrorModule,

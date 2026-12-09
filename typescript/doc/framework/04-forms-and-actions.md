@@ -343,19 +343,21 @@ export default action(async (ctx) => {
 
 ## Programmatic submission
 
-### useSubmit
+### Submit with a fetcher
+
+`useFetcher().submit` submits without navigating:
 
 ```tsx
-import { useSubmit } from '@putnami/web';
+import { useFetcher } from '@putnami/web';
 
 function AutoSaveForm() {
-  const submit = useSubmit();
+  const fetcher = useFetcher();
   const formRef = useRef<HTMLFormElement>(null);
 
   // Auto-save on change
   const handleChange = () => {
     if (formRef.current) {
-      submit(formRef.current, { replace: true });
+      fetcher.submit(formRef.current, { defaultShouldRevalidate: false });
     }
   };
 
@@ -371,14 +373,14 @@ function AutoSaveForm() {
 ### Submit with custom data
 
 ```tsx
-import { useSubmit } from '@putnami/web';
+import { useFetcher } from '@putnami/web';
 
 function DeleteButton({ id }: { id: string }) {
-  const submit = useSubmit();
+  const fetcher = useFetcher();
 
   const handleDelete = () => {
     if (confirm('Are you sure?')) {
-      submit(
+      fetcher.submit(
         { id, action: 'delete' },
         { method: 'post', action: '/api/items' }
       );
@@ -388,6 +390,16 @@ function DeleteButton({ id }: { id: string }) {
   return <button onClick={handleDelete}>Delete</button>;
 }
 ```
+
+### Submit without revalidation
+
+A submission runs the page's loaders again after its action. `defaultShouldRevalidate: false` skips that, on `fetcher.submit`, `useFetcher().Form`, `Form`, `Link` and `navigate`:
+
+```tsx
+fetcher.submit(formData, { method: 'post', defaultShouldRevalidate: false });
+```
+
+A route's `shouldRevalidate` still decides, and receives the value as `defaultShouldRevalidate`.
 
 ## Action patterns
 

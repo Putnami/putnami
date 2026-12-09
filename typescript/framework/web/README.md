@@ -232,25 +232,26 @@ function ChildComponent() {
 }
 ```
 
-### Other Re-exported Hooks
+### Other Router Hooks
 
-All standard React Router hooks are re-exported:
+The router hooks come in the framework's own types:
 
 - `useNavigation` - Navigation state
 - `useNavigate` - Programmatic navigation
 - `useParams` - Route parameters
 - `useLocation` - Current location
 - `useSearchParams` - Query parameters
-- `useFetcher` - Data fetching without navigation
-- `useSubmit` - Form submission
+- `useFetcher` - Data fetching and submission without navigation
 - And more...
+
+The router types (`Location`, `To`, `RouteObject`, `FetcherWithComponents`, `SubmitOptions`, ...) are exported by `@putnami/web`; import them from there, never from `react-router`.
 
 ## Dependencies
 
 This package relies on the following key dependencies:
 
 - **React** (`^19.2.3`) - React rendering and component model
-- **React Router** (`^7.14.2`) - Client-side routing and SSR support
+- **React Router** (`^7.18.1`) - Client-side routing and SSR support
 - **React DOM** (`^19.2.3`) - DOM rendering and hydration
 
 ## Conditional Exports

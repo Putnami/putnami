@@ -1,8 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createMemoryRouter, type RouteObject } from 'react-router';
 
 const realUtils = { ...(await import('@putnami/utils')) };
+// The development entry writes files under the project root: a directory of its own.
+const projectRoot = mkdtempSync(join(tmpdir(), 'react-client-generator-'));
 const mockAppend = mock();
 const mockAppendHead = mock();
 const mockAddImportModule = mock((file: string) => `mod_${file.replace(/[^\w]/g, '_')}`);
@@ -44,7 +49,7 @@ mock.module('@putnami/utils', () => ({
     }
   },
   getDirectoryName: (path: string) => path.split('/').slice(0, -1).join('/'),
-  getProjectRoot: () => '/project',
+  getProjectRoot: () => projectRoot,
   joinPath: (...parts: string[]) =>
     parts
       .filter(Boolean)
@@ -57,6 +62,7 @@ mock.module('@putnami/utils', () => ({
 }));
 
 const { ReactClientGenerator } = await import('../../src/ssr/generator/react-client.generator');
+const { exportedNames, interfaceKeys } = await import('../utils/package-api');
 
 type Generator = InstanceType<typeof ReactClientGenerator>;
 
@@ -114,6 +120,7 @@ async function submit(routes: RouteObject[], href: string): Promise<{ posted?: s
 describe('ReactClientGenerator', () => {
   afterAll(() => {
     mock.module('@putnami/utils', () => realUtils);
+    rmSync(projectRoot, { recursive: true, force: true });
   });
 
   beforeEach(() => {
@@ -252,6 +259,64 @@ describe('ReactClientGenerator', () => {
     expect(lazyLine('dashboard/not-found')).toContain(plainComponent);
     expect(mockAppendHead.mock.calls.some(([line]) => String(line).includes('createPageElement,'))).toBe(true);
   });
+
+  specTest(
+    'imports only what the package exports, in the production and the development entry',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'router-api',
+      check: 'the-generated-client-imports-only-package-exports',
+    },
+    () => {
+      const exported = {
+        '@putnami/web': exportedNames('@putnami/web (browser)'),
+        '@putnami/web/dev': exportedNames('@putnami/web/dev'),
+      };
+      for (const dev of [false, true]) {
+        mockAppendHead.mockReset();
+        mockAppend.mockReset();
+        const generator = new ReactClientGenerator('/client.tsx', './src/app', '/scanned', dev);
+        generator.routeStylesheets = true;
+        generator.addLayout('layout.tsx');
+        generator.addPage('page.tsx');
+        generator.write();
+
+        const imported = mockAppendHead.mock.calls.flatMap(([line]) =>
+          [...String(line).matchAll(/import\s*\{([^}]*)\}\s*from\s*'(@putnami\/web(?:\/dev)?)'/g)].flatMap(
+            ([, names, from]) =>
+              (names ?? '')
+                .split(',')
+                .map((name) => name.replace(/^\s*type\s+/, '').trim())
+                .filter(Boolean)
+                .map((name) => ({ name, from: from as keyof typeof exported })),
+          ),
+        );
+
+        expect(imported.length).toBeGreaterThan(0);
+        // Every module the head imports is the package's, React Refresh's or the application's own.
+        const sources = mockAppendHead.mock.calls.flatMap(([line]) =>
+          [...String(line).matchAll(/(?:from|import)\s*['"]([^'"]+)['"]/g)].map(([, from]) => from as string),
+        );
+        expect(
+          sources.filter(
+            (from) =>
+              !['@putnami/web', '@putnami/web/dev', 'react-refresh/runtime'].includes(from) && !from.startsWith('.'),
+          ),
+        ).toEqual([]);
+        expect(imported.filter(({ name, from }) => !exported[from].includes(name))).toEqual([]);
+
+        // Each field the routes set is one the package's route type declares.
+        const keys = interfaceKeys('@putnami/web (browser)', 'RouteObject');
+        const written = mockAppend.mock.calls.flatMap(([line]) => {
+          const field = /^\s*(\w+):/.exec(String(line))?.[1];
+          return field ? [field] : [];
+        });
+        expect(written.length).toBeGreaterThan(0);
+        expect([...new Set(written)].filter((field) => !keys.includes(field))).toEqual([]);
+      }
+    },
+    30_000,
+  );
 
   it('writes forward-slash lazy imports and routes from Windows-separated paths', () => {
     // On Windows the scan and the generated directory carry native separators.

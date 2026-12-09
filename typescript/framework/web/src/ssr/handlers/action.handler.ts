@@ -84,32 +84,33 @@ export function recordActionFailure(ctx: HttpRequestContext, error: unknown): vo
  * action's data on the request and returns it, in the shape the client action
  * gives it, with the action's status, instead of running the action again.
  */
-export const actionHandler = (handler: (ctx: HttpRequestContext) => unknown | HttpResponse) => async () => {
-  const ctx = useContext<HttpRequestContext>();
-  const submitted = contextSlots(ctx)[DOCUMENT_ACTION_RESULT_CONTEXT_KEY] as DocumentActionResult | undefined;
-  if (submitted) {
-    const { status } = submitted;
-    return data({ status, ok: status >= 200 && status < 300, ...submitted.data }, { status });
-  }
-  try {
-    const result = await handler(ctx);
-    recordActionOutcome(ctx, result);
+export const actionHandler =
+  (handler: (ctx: HttpRequestContext) => unknown | HttpResponse) => async (): Promise<unknown> => {
+    const ctx = useContext<HttpRequestContext>();
+    const submitted = contextSlots(ctx)[DOCUMENT_ACTION_RESULT_CONTEXT_KEY] as DocumentActionResult | undefined;
+    if (submitted) {
+      const { status } = submitted;
+      return data({ status, ok: status >= 200 && status < 300, ...submitted.data }, { status });
+    }
+    try {
+      const result = await handler(ctx);
+      recordActionOutcome(ctx, result);
 
-    if (result instanceof HttpResponse || result instanceof Response) {
-      return result;
+      if (result instanceof HttpResponse || result instanceof Response) {
+        return result;
+      }
+      if (!result) {
+        return new HttpResponse(undefined, { status: 204 });
+      }
+      if (Array.isArray(result) || typeof result === 'object') {
+        return HttpResponse.json(result);
+      }
+      return undefined;
+    } catch (e) {
+      recordActionFailure(ctx, e);
+      if (e instanceof HttpException) {
+        return HttpResponse.json(e.getResponse(), { status: e.getStatus() });
+      }
+      throw e;
     }
-    if (!result) {
-      return new HttpResponse(undefined, { status: 204 });
-    }
-    if (Array.isArray(result) || typeof result === 'object') {
-      return HttpResponse.json(result);
-    }
-    return undefined;
-  } catch (e) {
-    recordActionFailure(ctx, e);
-    if (e instanceof HttpException) {
-      return HttpResponse.json(e.getResponse(), { status: e.getStatus() });
-    }
-    throw e;
-  }
-};
+  };

@@ -1,7 +1,7 @@
 import type { RouteHandler } from '@putnami/application';
 import { getBuildInfo, getProjectRoot, joinPath } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../shared/router.types';
 import type { LocaleServing } from '../shared/i18n/locale';
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';

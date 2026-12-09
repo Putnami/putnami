@@ -407,11 +407,11 @@ function Page() {
 Returns an object of key/value pairs of URL parameters.
 
 ```typescript
-useParams<Params extends Record<string, string> = Record<string, string>>(): Params
+useParams<ParamsOrKey extends string | Record<string, string | undefined> = string>(): Readonly<[ParamsOrKey] extends [string] ? Params<ParamsOrKey> : Partial<ParamsOrKey>>
 ```
 
 **Type Parameters:**
-- `Params` - The expected params type
+- `ParamsOrKey` - The param names (`'id'`) or the params as a record (`{ id: string }`); each param may be missing
 
 **Returns:** Object of route parameters
 
@@ -451,41 +451,20 @@ function SearchPage() {
 
 ### Form Hooks
 
-#### `useSubmit()`
-
-Returns a function to submit forms programmatically.
-
-```typescript
-useSubmit(): SubmitFunction
-```
-
-**Returns:** Submit function
-
-**Example:**
-```typescript nocheck
-function Page() {
-  const submit = useSubmit();
-  const handleSubmit = () => {
-    const formData = new FormData();
-    formData.set('name', 'John');
-    submit(formData, { method: 'post' });
-  };
-  return <button onClick={handleSubmit}>Submit</button>;
-}
-```
-
 #### `useFetcher()`
 
 Returns a fetcher object for data fetching without navigation.
 
 ```typescript
-useFetcher<TData = unknown>(): FetcherWithComponents<TData>
+useFetcher<TData = any>(options?: { key?: string }): FetcherWithComponents<TData>
 ```
 
 **Type Parameters:**
 - `TData` - The expected data type
 
 **Returns:** Fetcher object with `Form`, `load`, `submit`, `data`, and `state`
+
+`fetcher.submit(target, options)` submits programmatically: `target` is a form, `FormData`, `URLSearchParams` or a JSON value, and `options` is `SubmitOptions`. A submission runs the page's loaders again; `defaultShouldRevalidate: false` skips that, on `fetcher.submit`, `useFetcher().Form`, `Form`, `Link` and `navigate`.
 
 **Example:**
 ```typescript nocheck
@@ -495,6 +474,15 @@ function LikeButton({ postId }: { postId: string }) {
     <fetcher.Form method="post" action={`/posts/${postId}/like`}>
       <button type="submit">Like</button>
     </fetcher.Form>
+  );
+}
+
+function SaveDraft({ draft }: { draft: FormData }) {
+  const fetcher = useFetcher();
+  return (
+    <button onClick={() => fetcher.submit(draft, { method: 'post', defaultShouldRevalidate: false })}>
+      Save
+    </button>
   );
 }
 ```
@@ -519,16 +507,9 @@ function Page() {
 
 ### Other Hooks
 
-All standard React Router hooks are re-exported:
-- `useOutlet()` - Render child route content
-- `useOutletContext<T>()` - Access context from parent layout
-- `useMatch(pattern)` - Check if route matches pattern
-- `useResolvedPath(to)` - Resolve a path relative to current location
-- `useNavigationType()` - Get navigation type (POP, PUSH, REPLACE)
-- `useBlocker(blocker)` - Block navigation
-- `useBeforeUnload(handler)` - Handle before unload
-- `useLinkClickHandler(to, options?)` - Handle link clicks
-- `useFormAction(action?, method?)` - Get form action URL
+- `useMatch(pattern)` - Check if route matches pattern; a literal pattern types its params (`useMatch('/posts/:id')?.params.id`)
+
+The router types (`Location`, `To`, `Params`, `RouteObject`, `FetcherWithComponents`, `SubmitOptions`, `ErrorResponse`, ...) are exported by `@putnami/web`; import them from there, never from `react-router`.
 
 ## Components
 
@@ -1095,7 +1076,7 @@ isMiddlewareDefinition(value: unknown): value is MiddlewareDefinition
 
 If you're migrating from React Router, most APIs are compatible:
 
-1. **Hooks** - All React Router hooks are re-exported with improved types
+1. **Hooks** - The router hooks an application uses are exported with the framework's own types; the ones it does not keep are listed in the [migration guide](migration-guide.md)
 2. **Components** - `Link`, `Form`, `Outlet` work the same way
 3. **Loaders/Actions** - Use `HttpRequestContext` instead of React Router's context
 4. **Error Boundaries** - Use `useRouteError()` hook (same as React Router)

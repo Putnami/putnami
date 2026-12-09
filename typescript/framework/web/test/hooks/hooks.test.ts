@@ -124,26 +124,17 @@ describe('React Hooks Exports', () => {
   });
 
   describe('Other Hooks', () => {
-    it('exports standard React Router hooks', async () => {
+    it('exports the router hooks the framework keeps', async () => {
       const hooks = await import('../../src/client/hooks');
 
       expect(typeof hooks.useNavigate).toBe('function');
       expect(typeof hooks.useLocation).toBe('function');
       expect(typeof hooks.useParams).toBe('function');
       expect(typeof hooks.useSearchParams).toBe('function');
-      expect(typeof hooks.useSubmit).toBe('function');
       expect(typeof hooks.useNavigation).toBe('function');
       expect(typeof hooks.useMatch).toBe('function');
-      expect(typeof hooks.useOutlet).toBe('function');
-      expect(typeof hooks.useOutletContext).toBe('function');
-      expect(typeof hooks.useResolvedPath).toBe('function');
       expect(typeof hooks.useRevalidator).toBe('function');
-      expect(typeof hooks.useRoutes).toBe('function');
-      expect(typeof hooks.useBlocker).toBe('function');
-      expect(typeof hooks.useBeforeUnload).toBe('function');
-      expect(typeof hooks.useFormAction).toBe('function');
-      expect(typeof hooks.useLinkClickHandler).toBe('function');
-      expect(typeof hooks.useNavigationType).toBe('function');
+      expect(typeof hooks.useFetcher).toBe('function');
       expect(typeof hooks.useRouteError).toBe('function');
       expect(typeof hooks.isRouteErrorResponse).toBe('function');
     });

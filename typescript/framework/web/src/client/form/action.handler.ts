@@ -1,8 +1,8 @@
-import type { ActionFunction } from 'react-router';
 import { ACTION_REQUEST_HEADER } from '../../shared/client-redirect';
 import { getCsrfToken } from './csrf';
 import { clientFetchTimeoutMs } from './fetch-timeout';
 import { routerRedirect } from './follow-redirect';
+import type { ActionFunction } from '../../shared/router.types';
 
 export const actionHandler: ActionFunction = async ({ request }) => {
   const headers: Record<string, string> = { [ACTION_REQUEST_HEADER]: '1' };

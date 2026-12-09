@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import type { RouterState } from 'react-router';
+import type { RouterState } from '../../src/shared/router.types';
 import type { NavigationDetail } from '../../src/client/router/navigation-event';
 import { PUTNAMI_NAVIGATION_EVENT } from '../../src/client/router/navigation-event';
 import { createNavigationTracker, routeOf } from '../../src/client/router/navigation-tracking';

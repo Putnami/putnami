@@ -1,6 +1,8 @@
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createBrowserRouter, matchRoutes, type RouteObject, RouterProvider, type RouterState } from 'react-router';
+import { createBrowserRouter, matchRoutes, type RouteObject, RouterProvider } from 'react-router';
+import { fromReactRouterState, toReactRouterRoutes } from '../../shared/react-router.types';
+import type { RouteObject as PutnamiRouteObject } from '../../shared/router.types';
 import { I18nProvider } from '../../shared/i18n/messages';
 import { readI18nPayload } from '../../shared/i18n/payload';
 import { localeRoutes } from '../../shared/i18n/route-aliases';
@@ -11,12 +13,12 @@ import { createNavigationTracker } from './navigation-tracking';
 import { setRouterRoutes } from './router-routes';
 import { restoreScrollAtRoot } from './scroll-restoration';
 
-/**
- * Type definition for the hydration data injected by the server.
- * This data is used to hydrate the React Router state on the client.
- * Matches the expected shape of React Router's hydration data.
- */
-type StaticRouterHydrationData = Partial<Pick<RouterState, 'loaderData' | 'actionData' | 'errors'>>;
+/** The data the server writes for hydration, by route id. */
+interface StaticRouterHydrationData {
+  loaderData?: Record<string, unknown>;
+  actionData?: Record<string, unknown> | null;
+  errors?: Record<string, unknown> | null;
+}
 
 declare global {
   interface Window {
@@ -62,13 +64,15 @@ function scheduleServerContentGuard(check: () => void): void {
   }
 }
 
-export async function hydratePage(containerId: string, generatedRoutes: RouteObject[]) {
+export async function hydratePage(containerId: string, generatedRoutes: PutnamiRouteObject[]) {
   const basename = window.__basename;
   // A localized page carries its locale and catalog; the tree must read the
   // same text and match the same translated paths the server rendered, or
   // hydration mismatches.
   const i18nState = readI18nPayload(document);
-  const routes = i18nState ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale) : generatedRoutes;
+  const routes = toReactRouterRoutes(
+    i18nState ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale) : generatedRoutes,
+  );
 
   // Read security context injected by SSR (roles, scopes, authenticated status).
   // Falls back to anonymous if no context was serialized.
@@ -149,7 +153,8 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   // navigation without patching the router. Priming the tracker with the
   // current location means hydration itself dispatches nothing: the server
   // already rendered — and already recorded — this view.
-  router.subscribe(createNavigationTracker(router.state.location));
+  const trackNavigation = createNavigationTracker(router.state.location);
+  router.subscribe((state) => trackNavigation(fromReactRouterState(state)));
 
   const routerElement = React.createElement(RouterProvider, { router });
 

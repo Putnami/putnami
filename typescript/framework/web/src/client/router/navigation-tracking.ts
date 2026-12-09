@@ -1,4 +1,4 @@
-import type { RouterState } from 'react-router';
+import type { RouterState } from '../../shared/router.types';
 import { dispatchNavigation } from './navigation-event';
 
 /**

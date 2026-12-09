@@ -3,7 +3,7 @@ import type { HttpPlugin, RouteHandler } from '@putnami/application';
 import { type HttpRequestContext, HttpResponse, redirect } from '@putnami/application';
 import { HttpException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../src/shared/router.types';
 import { runInContext } from '../../runtime/src/context/context.utils';
 import { actionHandler } from '../src/ssr/handlers/action.handler';
 import { registerRouteAction } from '../src/ssr/route-registration.utils';

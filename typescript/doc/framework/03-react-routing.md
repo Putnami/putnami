@@ -247,27 +247,38 @@ Layout and page middleware compose: layout middleware runs first (outermost), th
 
 ### Sharing context
 
-Pass data to child routes via outlet context:
+`<Outlet />` takes no props. Pass data to child routes through a React context around it:
+
+```tsx
+// src/app/dashboard/dashboard-context.ts
+import { createContext, useContext } from 'react';
+
+export const DashboardContext = createContext<DashboardData | null>(null);
+export const useDashboard = () => useContext(DashboardContext)!;
+```
 
 ```tsx
 // src/app/dashboard/layout.tsx
 import { layout, Outlet, useLoaderData } from '@putnami/web';
+import { DashboardContext } from './dashboard-context';
 
 export default layout().render(function DashboardLayout() {
   const { user, permissions } = useLoaderData();
 
   return (
-    <Outlet context={{ user, permissions }} />
+    <DashboardContext.Provider value={{ user, permissions }}>
+      <Outlet />
+    </DashboardContext.Provider>
   );
 });
 ```
 
 ```tsx
 // src/app/dashboard/settings/page.tsx
-import { useOutletContext } from '@putnami/web';
+import { useDashboard } from '../dashboard-context';
 
 export default function SettingsPage() {
-  const { user, permissions } = useOutletContext<DashboardContext>();
+  const { user, permissions } = useDashboard();
 
   return (
     <div>
@@ -517,57 +528,22 @@ function Analytics() {
 }
 ```
 
-## Preventing navigation
+## Unsaved changes
 
-### useBlocker
+`@putnami/web` does not block in-app navigation. To warn before the tab closes or the page reloads, listen to `beforeunload`:
 
 ```tsx
-import { useBlocker } from '@putnami/web';
+import { useEffect, useState } from 'react';
 
 function EditForm() {
   const [isDirty, setIsDirty] = useState(false);
 
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      isDirty && currentLocation.pathname !== nextLocation.pathname
-  );
-
-  return (
-    <div>
-      <form onChange={() => setIsDirty(true)}>
-        {/* form fields */}
-      </form>
-
-      {blocker.state === 'blocked' && (
-        <dialog open>
-          <p>You have unsaved changes. Leave anyway?</p>
-          <button onClick={() => blocker.proceed()}>Leave</button>
-          <button onClick={() => blocker.reset()}>Stay</button>
-        </dialog>
-      )}
-    </div>
-  );
-}
-```
-
-### useBeforeUnload
-
-```tsx
-import { useBeforeUnload } from '@putnami/web';
-
-function EditForm() {
-  const [isDirty, setIsDirty] = useState(false);
-
-  useBeforeUnload(
-    useCallback(
-      (event) => {
-        if (isDirty) {
-          event.preventDefault();
-        }
-      },
-      [isDirty]
-    )
-  );
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDirty]);
 
   return <form onChange={() => setIsDirty(true)}>{/* ... */}</form>;
 }

@@ -42,13 +42,14 @@
     "@putnami/utils": "workspace:*",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "react-router": "^7.14.2"
+    "react-router": "catalog:"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
     "happy-dom": "^20.14.5",
-    "react-refresh": "^0.18.0"
+    "react-refresh": "^0.18.0",
+    "typescript": "^6.0.2"
   },
   "private": false
 }

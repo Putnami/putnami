@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../router.types';
 import { type LocaleSettings, normalizePath } from './locale';
 
 function childPath(parent: string, path: string | undefined): string {

@@ -12,7 +12,8 @@ import {
 import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { restoreEnv } from '@putnami/utils';
-import { data, UNSAFE_ErrorResponseImpl, useRouteError, type RouteObject } from 'react-router';
+import { data, UNSAFE_ErrorResponseImpl, useRouteError } from 'react-router';
+import type { RouteObject } from '../../src/shared/router.types';
 import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { runInContext } from '../../../runtime/src/context/context.utils';

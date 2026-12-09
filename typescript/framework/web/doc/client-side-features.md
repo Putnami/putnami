@@ -256,29 +256,27 @@ export default function SearchPage() {
 
 ### Form Hooks
 
-#### `useSubmit()`
+#### `useFetcher()`
 
-Programmatic form submission:
+Fetch data or submit without navigation. `fetcher.submit` submits programmatically; `defaultShouldRevalidate: false` keeps the page's loaders from running again after the action:
 
 ```tsx
-import { useSubmit } from '@putnami/web';
+import { useFetcher } from '@putnami/web';
 
 export default function Page() {
-  const submit = useSubmit();
+  const fetcher = useFetcher();
 
   const handleSubmit = () => {
     const formData = new FormData();
     formData.set('name', 'John');
-    submit(formData, { method: 'post' });
+    fetcher.submit(formData, { method: 'post', defaultShouldRevalidate: false });
   };
 
   return <button onClick={handleSubmit}>Submit</button>;
 }
 ```
 
-#### `useFetcher()`
-
-Fetch data without navigation:
+A form bound to a fetcher:
 
 ```tsx
 import { useFetcher } from '@putnami/web';
@@ -316,9 +314,9 @@ export default function Page() {
 
 ### Other Hooks
 
-#### `useOutlet()`
+#### `Outlet`
 
-Render child route content:
+Render child route content. `<Outlet />` takes no props; share data with child routes through a React context around it, or read a layout's loader data with `useRouteLoaderData`:
 
 ```tsx
 import { Outlet } from '@putnami/web';
@@ -332,26 +330,6 @@ export default function Layout() {
       </main>
     </div>
   );
-}
-```
-
-#### `useOutletContext<T>()`
-
-Access context from parent layout:
-
-```tsx
-// Layout
-export default function Layout() {
-  const theme = 'dark';
-  return <Outlet context={{ theme }} />;
-}
-
-// Child page
-import { useOutletContext } from '@putnami/web';
-
-export default function Page() {
-  const { theme } = useOutletContext<{ theme: string }>();
-  return <div className={theme}>Content</div>;
 }
 ```
 

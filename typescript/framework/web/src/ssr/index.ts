@@ -17,6 +17,40 @@ export {
   PUTNAMI_NAVIGATION_EVENT,
   type NavigationDetail,
 } from '../client/router/navigation-event';
+// The router API's types, which pages and their tests name on both entries.
+export type {
+  ActionFunction,
+  ActionFunctionArgs,
+  Fetcher,
+  FetcherFormProps,
+  FetcherWithComponents,
+  FormMethod,
+  JsonValue,
+  LoaderFunction,
+  LoaderFunctionArgs,
+  Location,
+  NavigateFunction,
+  NavigateOptions,
+  Navigation,
+  Params,
+  Path,
+  PathMatch,
+  PathParam,
+  PathParamKey,
+  RelativeRoutingType,
+  Revalidator,
+  RouteMatch,
+  RouteObject,
+  RouterLinkProps,
+  RouterState,
+  SetURLSearchParams,
+  ShouldRevalidateFunction,
+  ShouldRevalidateFunctionArgs,
+  SubmitOptions,
+  SubmitTarget,
+  To,
+  URLSearchParamsInit,
+} from '../shared/router.types';
 // SSR-specific exports
 export * from './action';
 export * from './csp';

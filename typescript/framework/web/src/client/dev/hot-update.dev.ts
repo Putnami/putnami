@@ -13,7 +13,8 @@
  *   line until it is fixed, reloads one stylesheet, or reloads the page.
  */
 import { createElement, type ComponentType, useEffect } from 'react';
-import { Outlet, type RouteObject, useRevalidator } from 'react-router';
+import { Outlet, useRevalidator } from 'react-router';
+import type { RouteObject } from '../../shared/router.types';
 
 /** The events channel the dev server serves. */
 export const DEV_EVENTS_PATH = '/_putnami/dev/events';

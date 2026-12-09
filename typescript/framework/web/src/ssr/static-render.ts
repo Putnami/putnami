@@ -2,7 +2,9 @@ import { HttpResponse } from '@putnami/application';
 import { runInContext } from '@putnami/runtime';
 import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
-import type { RouteObject, StaticHandlerContext } from 'react-router';
+import type { StaticHandlerContext } from 'react-router';
+import { toReactRouterRoutes } from '../shared/react-router.types';
+import type { RouteObject } from '../shared/router.types';
 import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
 import { DocumentMetaContext } from '../client/document/document-context';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
@@ -43,7 +45,7 @@ export interface StaticRenderResult {
 }
 
 interface StaticRenderOptions {
-  /** The composed React-Router route tree (layouts + pages). */
+  /** The composed route tree (layouts + pages). */
   routes: RouteObject[];
   /** The route pattern being rendered (for diagnostics), e.g. `/tasks/:id`. */
   route: string;
@@ -175,7 +177,8 @@ export function inlineDeferredBoundaries(html: string): string {
  * nonce, the result lists the hashes of the inline scripts of its head.
  */
 export async function renderStaticDocument(options: StaticRenderOptions): Promise<StaticRenderResult> {
-  const { routes, route, pathname, params = {}, timeoutMs = 10_000 } = options;
+  const { route, pathname, params = {}, timeoutMs = 10_000 } = options;
+  const routes = options.routes;
   // The pathname carries the locale prefix; the router basename takes it off,
   // and a page served at its locale's domain is requested without it.
   const i18nState = options.i18n
@@ -184,7 +187,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   const basename = i18nState ? localeBasename(i18nState, options.basename) : options.basename;
 
   const localeTree = i18nState ? localeRoutes(routes, i18nState.settings, i18nState.locale) : routes;
-  const staticHandler = createStaticHandler(localeTree, basename ? { basename } : undefined);
+  const staticHandler = createStaticHandler(toReactRouterRoutes(localeTree), basename ? { basename } : undefined);
   const prefix = i18nState?.served === 'domain' ? localePrefix(i18nState.settings, i18nState.locale) : '';
   const url = new URL(pathname.slice(prefix.length) || '/', 'http://localhost');
   const request = new Request(url.toString(), { method: 'GET' });

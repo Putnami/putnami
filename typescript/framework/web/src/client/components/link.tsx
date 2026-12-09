@@ -1,13 +1,8 @@
 import React, { useContext } from 'react';
-import {
-  createPath,
-  Link as RouterLink,
-  type LinkProps as RouterLinkProps,
-  useInRouterContext,
-  useLocation,
-} from 'react-router';
+import { createPath, Link as RouterLink, useInRouterContext, useLocation } from 'react-router';
 import { isLocalizedPath, localeHref, splitLocalePath, translatePath } from '../../shared/i18n/locale';
 import { I18nContext, type I18nState } from '../../shared/i18n/messages';
+import type { RouterLinkProps } from '../../shared/router.types';
 import { type PrefetchBehavior, usePrefetch } from '../hooks/use-prefetch.hook';
 
 export type LinkProps = RouterLinkProps & { prefetch?: PrefetchBehavior };
@@ -117,15 +112,12 @@ const PlainLink = /* @__PURE__ */ named(
       {
         to,
         prefetch: _prefetch,
-        discover: _discover,
         reloadDocument: _reloadDocument,
         replace: _replace,
         state: _state,
         preventScrollReset: _preventScrollReset,
         relative: _relative,
-        viewTransition: _viewTransition,
         defaultShouldRevalidate: _defaultShouldRevalidate,
-        mask: _mask,
         ...anchorProps
       },
       ref,

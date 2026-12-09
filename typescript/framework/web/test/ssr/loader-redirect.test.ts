@@ -7,7 +7,7 @@ import {
   type RouteHandler,
   redirect,
 } from '@putnami/application';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../../src/shared/router.types';
 import {
   CLIENT_REDIRECT_HEADER,
   CLIENT_REDIRECT_STATUS_HEADER,

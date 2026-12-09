@@ -1,18 +1,11 @@
-import { useRouteError as _useRouteError } from 'react-router';
+import { isRouteErrorResponse as isRouterErrorResponse, useRouteError as _useRouteError } from 'react-router';
+import type { ErrorResponse } from '../../shared/router.types';
 
-/**
- * The shape React Router gives a thrown `Response` — a 4xx/5xx raised by a
- * loader, an action, or the router itself. Re-exported so an error boundary
- * can name the type without depending on `react-router`.
- */
-export type { ErrorResponse } from 'react-router';
+export type { ErrorResponse } from '../../shared/router.types';
 
 /**
  * Narrows an error-boundary value to a thrown `Response`, making `status`,
  * `statusText`, and `data` readable.
- *
- * Re-exported so an error boundary never has to import `react-router`
- * directly.
  *
  * @example
  * ```tsx
@@ -22,7 +15,9 @@ export type { ErrorResponse } from 'react-router';
  * }
  * ```
  */
-export { isRouteErrorResponse } from 'react-router';
+export function isRouteErrorResponse(error: unknown): error is ErrorResponse {
+  return isRouterErrorResponse(error);
+}
 
 /**
  * Returns the error caught by the nearest error boundary.

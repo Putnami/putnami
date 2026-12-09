@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
-import { matchRoutes, parsePath, type To, UNSAFE_DataRouterContext, useHref } from 'react-router';
+import { matchRoutes, parsePath, UNSAFE_DataRouterContext, useHref, useResolvedPath } from 'react-router';
+import type { FetcherWithComponents, To } from '../../shared/router.types';
 import { escapeCssAttrValue } from '../document/tag.utils';
 import { useFetcher } from './use-fetcher.hook';
-import { useResolvedPath } from './use-resolved-path.hook';
 
 export type PrefetchBehavior = 'intent' | 'render' | 'none';
 
@@ -20,7 +20,7 @@ export function usePrefetch(
 ): {
   load: () => void;
   /** @deprecated The prefetch no longer loads this fetcher; it stays idle. */
-  fetcher: ReturnType<typeof useFetcher>;
+  fetcher: FetcherWithComponents;
 } {
   const fetcher = useFetcher();
   const path = useResolvedPath(to);

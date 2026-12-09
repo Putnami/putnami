@@ -54,7 +54,6 @@ const flushMicrotasks = async () => {
 const useActionDataMock = mock(() => ({ ok: true, status: 201, message: 'saved' }));
 const useLoaderDataMock = mock(() => ({ page: 'docs' }));
 const useRouteLoaderDataMock = mock((id: string) => ({ id, title: 'root-data' }));
-const useFormActionMock = mock((action?: string) => (action ? `/resolved${action}` : '/resolved/current'));
 const fetcherLoadMock = mock(() => undefined);
 const useFetcherMock = mock(() => ({
   state: 'idle',
@@ -116,7 +115,6 @@ mock.module('react-router', () => ({
   useActionData: () => useActionDataMock(),
   useLoaderData: () => useLoaderDataMock(),
   useRouteLoaderData: (id: string) => useRouteLoaderDataMock(id),
-  useFormAction: (action?: string) => useFormActionMock(action),
   useFetcher: () => useFetcherMock(),
   useResolvedPath: (to: string | { pathname?: string }) => useResolvedPathMock(to),
   useHref: (to: string) => useHrefMock(to),
@@ -161,7 +159,6 @@ describe('hook runtime behavior', () => {
     useActionDataMock.mockClear();
     useLoaderDataMock.mockClear();
     useRouteLoaderDataMock.mockClear();
-    useFormActionMock.mockClear();
     useFetcherMock.mockClear();
     useResolvedPathMock.mockClear();
     useHrefMock.mockClear();
@@ -177,11 +174,10 @@ describe('hook runtime behavior', () => {
     (globalThis as unknown as BrowserGlobals).window = undefined;
   });
 
-  it('proxies typed router hooks and form actions', () => {
+  it('proxies typed router hooks', () => {
     expect<unknown>(hooks.useLoaderData()).toEqual({ page: 'docs' });
     expect<unknown>(hooks.useActionData()).toEqual({ ok: true, status: 201, message: 'saved' });
     expect<unknown>(hooks.useRouteLoaderData('root')).toEqual({ id: 'root', title: 'root-data' });
-    expect(hooks.useFormAction('/users')).toBe('/resolved/users');
   });
 
   it('fetches JSON data and re-fetches on explicit refetch', async () => {

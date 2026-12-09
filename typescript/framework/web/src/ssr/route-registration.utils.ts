@@ -6,7 +6,7 @@ import {
   type RouteOptions,
 } from '@putnami/application';
 import type { ReactNode } from 'react';
-import type { LoaderFunction, RouteObject } from 'react-router';
+import type { LoaderFunction, RouteObject } from '../shared/router.types';
 import { ACTION_REQUEST_HEADER } from '../shared/client-redirect';
 import { generatePageId, notFoundCatchAll, type RouteTreeHelper } from '../shared/route-tree.utils';
 import type { ActionDefinition } from './action';

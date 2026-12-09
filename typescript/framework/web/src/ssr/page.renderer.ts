@@ -18,8 +18,10 @@ import { HttpException, type Logger, shouldExposeErrorStack, useConfig, useConte
 import type { ClientSecurityContext } from '../shared/security.types';
 import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
-import type { RouteObject, StaticHandlerContext } from 'react-router';
+import type { StaticHandlerContext } from 'react-router';
 import { createStaticHandler, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
+import { toReactRouterRoutes } from '../shared/react-router.types';
+import type { RouteObject } from '../shared/router.types';
 import { answerLoaderExceptions, followedRedirect, fromWebResponse, isClientErrorException } from './loader-exceptions';
 import { requestStaticRouter, type StaticHandlerCache } from './static-handler.cache';
 import { DocumentMetaContext } from '../client/document/document-context';
@@ -106,8 +108,10 @@ export const pageRenderer = (
         )
       : undefined;
     const resolvedBasename = i18nState ? localeBasename(i18nState, moduleBase) : moduleBase;
-    const source = routes();
-    const tree = () => (i18nState ? localeRoutes(source, i18nState.settings, i18nState.locale) : source);
+    const own = routes();
+    const source = toReactRouterRoutes(own);
+    const tree = () =>
+      i18nState ? toReactRouterRoutes(localeRoutes(own, i18nState.settings, i18nState.locale)) : source;
     // Localized applications keep one handler per locale tree and basename.
     const reactStaticHandler = staticHandlers
       ? staticHandlers.handler(

@@ -16,6 +16,7 @@ import {
 } from '../../../src/shared/router/route-table';
 import type { RouteMatch, RouteObject } from '../../../src/shared/router/types';
 import { localeRoutes } from '../../../src/shared/i18n/route-aliases';
+import type { RouteObject as PageRouteObject } from '../../../src/shared/router.types';
 
 /** A tree with the shapes the generated route graph produces, ids included. */
 function tree(): RouteObject[] {
@@ -251,7 +252,8 @@ describe('route table', () => {
   });
 
   it('matches the path aliases of a locale tree beside their source routes', () => {
-    const routes: RouteObject[] = [
+    // The generated routes, in the type the package exports and `localeRoutes` takes.
+    const routes: PageRouteObject[] = [
       {
         id: 'root-layout',
         path: '/',
@@ -262,7 +264,7 @@ describe('route table', () => {
       },
     ];
     const settings = { paths: { fr: { '/about': '/a-propos' } } } as unknown as Parameters<typeof localeRoutes>[1];
-    const fr = localeRoutes(routes as ReactRouterRoute[], settings, 'fr') as RouteObject[];
+    const fr = localeRoutes(routes, settings, 'fr');
     expect(matchRoutes(fr, '/a-propos')?.map((m) => m.route.id)).toEqual(['root-layout', 'about-page@fr']);
     expect(matchRoutes(fr, '/about')?.map((m) => m.route.id)).toEqual(['root-layout', 'about-page']);
   });

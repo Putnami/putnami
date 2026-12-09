@@ -389,6 +389,20 @@
           }
         },
         {
+          "id": "router-api",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-fetcher-submission-without-revalidation-runs-no-loader",
+              "no-public-export-names-a-react-router-type",
+              "the-dropped-router-hooks-are-not-exported",
+              "the-generated-client-imports-only-package-exports"
+            ]
+          }
+        },
+        {
           "id": "link-navigation",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

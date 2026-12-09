@@ -45,6 +45,10 @@
       "text": "A loader or action redirect, whether the server signals it or fetch already followed it, stays in the router when the router renders its target, and loads the target as a new document when it is a same-origin path the router does not render, such as a server-only page, a path outside the basename, or a path only a not-found catch-all matches."
     },
     {
+      "id": "router-api",
+      "text": "Its router API names no React Router type in any entry or the generated client routes, exports no dropped hook, and a fetcher submission skips revalidation with `defaultShouldRevalidate: false`."
+    },
+    {
       "id": "link-navigation",
       "text": "A Link that changes only the query or the hash navigates, a Link to the current URL replaces the entry and re-runs the route loaders, a `#` or empty target is a placeholder that runs its own click handler without navigating, intent prefetch loads the target route, and outside a router a Link renders a plain anchor with the same props."
     },
@@ -70,20 +74,20 @@
       "id": "react-options-have-an-effect-or-warn",
       "text": [
         "Each option react() accepts either reaches the application that serves the pages or logs one warning that says it has no effect and, when it lives elsewhere, where to set it: minify, sourcemap, splitting, buildEnable, scriptsFolder, scanFolder and autoScan, which nothing applies, port, skipLoading, scanPath and scanRoots, and a publicFolder other than the served folder.",
-        "The generation configuration logs the same warning for each of those retired keys it is given, instead of dropping it unseen."
+        "The generation configuration logs the same warning for each of those retired keys it is given."
       ]
     },
     {
       "id": "served-folder-from-configuration-files",
       "text": [
-        "The generate step, the client build and the server read publicFolder and the other putnami: settings from the configuration files alike, so the prerendered pages, the client scripts and the route manifest land in the folder the server serves them from.",
+        "The generate step, the client build and the server read publicFolder and the other putnami: settings from the configuration files alike, so the prerendered pages, client scripts and route manifest land in the served folder.",
         "publicFolder, assetsDir, port or skipLoading given in putnami.json#options[\"@putnami/web:generate\"] or package.json#putnami has no effect and logs one warning that names putnami: in a configuration file."
       ]
     },
     {
       "id": "pages-folder-from-configuration-files",
       "text": [
-        "The generate step and the server read the pages folder from putnami.react.scanPath or putnami.react.scanRoots in the configuration files alone, resolved against the project root and src/app by default, so the server loads the routes the generate step wrote from that folder.",
+        "The generate step and the server read the pages folder from putnami.react.scanPath or putnami.react.scanRoots in the configuration files alone, resolved against the project root and src/app by default, so the server loads the generated routes from that folder.",
         "scanPath or scanRoots given in putnami.json#options[\"@putnami/web:generate\"], package.json#putnami or react() has no effect and logs one warning that names putnami.react: in a configuration file."
       ]
     },
@@ -135,7 +139,7 @@
     },
     {
       "id": "static-build-version",
-      "text": "When a pre-rendered page shows a build version that ends with its commit suffix, static prerender records that version beside the static HTML, and serving the SSG or ISR page at its route replaces it with the running build's version, so a page restored from the build cache or deployed under another release id shows the running version."
+      "text": "When a pre-rendered page shows a build version that ends with its commit suffix, static prerender records that version beside the static HTML, and serving the SSG or ISR page replaces it with the running build's version, whether the page came from the build cache or another release."
     },
     {
       "id": "static-route-middleware",
@@ -199,7 +203,7 @@
     },
     {
       "id": "dev-aids-stay-out-of-production",
-      "text": "A production client bundle includes no development-only module: no module marked as development-only (a `.dev.*` file), no package development build and no development JSX runtime. React Router, whose exports select its development build under every condition, resolves to the production build it ships beside it."
+      "text": "A production client bundle includes no development-only module: no `.dev.*` module, no package development build and no development JSX runtime. React Router, whose exports select its development build under every condition, resolves to the production build it ships beside it."
     },
     {
       "id": "dev-hot-update",

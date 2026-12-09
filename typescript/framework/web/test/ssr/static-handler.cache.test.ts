@@ -12,6 +12,7 @@ import {
   StaticRouterProvider,
 } from 'react-router';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
+import { fromReactRouterRoutes } from '../../src/shared/react-router.types';
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { pageRenderer } from '../../src/ssr/page.renderer';
@@ -76,7 +77,7 @@ describe('static handler cache', () => {
   it('builds the handler of a page renderer once across requests', async () => {
     const { cache, builds } = countingCache();
     const handler = pageRenderer(
-      () => tree,
+      () => fromReactRouterRoutes(tree),
       () => RootHtml,
       () => 'hydrate.js',
       500,

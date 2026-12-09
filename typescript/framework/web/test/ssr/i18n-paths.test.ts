@@ -3,7 +3,7 @@ import { application, HttpPlugin } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
 import { resolve } from 'node:path';
 import React from 'react';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../../src/shared/router.types';
 import { Link } from '../../src/client/components/link';
 import { LocaleSwitcher } from '../../src/client/i18n/locale-switcher';
 import { localizePath, parseLocaleSettings, splitLocalePath } from '../../src/shared/i18n/locale';

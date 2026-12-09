@@ -333,33 +333,46 @@ export default loader(async () => {
 });
 ```
 
-### Sharing data with outlet context
+### Sharing data with child routes
+
+`<Outlet />` takes no props. A layout shares data with its pages through a React context around the outlet.
+
+```tsx
+// src/app/dashboard/user-context.ts
+import { createContext, useContext } from 'react';
+
+export const UserContext = createContext<User | null>(null);
+export const useUser = () => useContext(UserContext);
+```
 
 ```tsx
 // src/app/dashboard/layout.tsx
 import { Outlet, useLoaderData } from '@putnami/web';
+import { UserContext } from './user-context';
 
 export default function DashboardLayout() {
   const { user } = useLoaderData<{ user: User }>();
 
   return (
-    <div>
+    <UserContext.Provider value={user}>
       <header>Welcome, {user.name}</header>
-      <Outlet context={{ user }} />
-    </div>
+      <Outlet />
+    </UserContext.Provider>
   );
 }
 ```
 
 ```tsx
 // src/app/dashboard/settings/page.tsx
-import { useOutletContext } from '@putnami/web';
+import { useUser } from '../user-context';
 
 export default function SettingsPage() {
-  const { user } = useOutletContext<{ user: User }>();
-  return <div>Settings for {user.email}</div>;
+  const user = useUser();
+  return <div>Settings for {user?.email}</div>;
 }
 ```
+
+A page can also read a layout's loader data with `useRouteLoaderData(routeId)`.
 
 ## Document and SEO
 
@@ -555,32 +568,24 @@ function Navigation() {
 }
 ```
 
-### Blocking navigation
+### Unsaved changes
+
+`@putnami/web` does not block in-app navigation. To warn before the tab closes or the page reloads, listen to `beforeunload`.
 
 ```tsx
-import { useBlocker } from '@putnami/web';
+import { useEffect, useState } from 'react';
 
 function FormWithUnsavedChanges() {
   const [isDirty, setIsDirty] = useState(false);
 
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      isDirty && currentLocation.pathname !== nextLocation.pathname
-  );
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDirty]);
 
-  return (
-    <div>
-      <input onChange={() => setIsDirty(true)} />
-
-      {blocker.state === 'blocked' && (
-        <div>
-          <p>You have unsaved changes. Leave anyway?</p>
-          <button onClick={() => blocker.proceed()}>Leave</button>
-          <button onClick={() => blocker.reset()}>Stay</button>
-        </div>
-      )}
-    </div>
-  );
+  return <input onChange={() => setIsDirty(true)} />;
 }
 ```
 

@@ -11,7 +11,7 @@ import {
 import { useConfig } from '@putnami/runtime';
 import { joinPath } from '@putnami/utils';
 import React, { type ReactNode } from 'react';
-import type { RouteObject } from 'react-router';
+import type { RouteObject } from '../shared/router.types';
 import {
   isLocalizedPath,
   type LocaleSettings,
