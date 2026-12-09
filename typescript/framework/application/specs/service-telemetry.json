@@ -3,218 +3,120 @@
   "protocolVersion": 1,
   "feature": "typescript/service-telemetry",
   "outcomes": [
-    "A TypeScript service pushes its metrics, spans and log records to the OTLP/HTTP collector its environment, its telemetry plugin or its log sink names, with the same resource and authenticated for that collector, and sends nothing when none names one",
-    "An unreachable or failing collector degrades observability and never fails a request, a log call or a shutdown",
-    "Metric series stay bounded whatever paths callers request",
-    "Every instance of a scaled-out service writes its own metric series, so the collector accepts what each instance pushes",
-    "A span a TypeScript service records joins the caller's trace",
-    "An operator tightens or caps the traces and logs of every service from its OTLP endpoint, without a redeploy, and an overloaded endpoint slows its senders down"
+    "A service pushes metrics, spans and logs to the OTLP collector its environment or plugin names, else sends nothing",
+    "A failing collector degrades observability, never a request, a log call or a shutdown",
+    "Metric series stay bounded, distinct per instance, and spans join the caller's trace",
+    "An operator tightens traces and logs from the collector without a redeploy"
   ],
-  "nonGoals": [
-    "Defining the OTLP/JSON envelope, its signal paths, its resource keys or its golden bytes, which telemetry/otlp-push-contract owns",
-    "Running a collector, or defining collector-side retention, sampling or routing",
-    "A /metrics scrape endpoint or an OpenTelemetry exporter SDK dependency",
-    "Minting a credential: a runtime package registers the token source for its platform"
-  ],
+  "nonGoals": ["Defining the OTLP envelope", "Running a collector"],
   "requirements": [
     {
       "id": "opt-in-with-explicit-endpoint",
-      "text": [
-        "An explicit telemetry() plugin is off by default and when disabled, and enabling it without an endpoint leaves it inert, so no collector is installed and nothing leaves the process.",
-        "Enabling it with an endpoint installs a collector at warmup that records every HTTP request without further wiring."
-      ]
+      "text": "telemetry() without an endpoint sends nothing; with one it records every HTTP request without further wiring."
     },
     {
       "id": "default-from-environment",
-      "text": [
-        "An application whose environment sets OTEL_EXPORTER_OTLP_ENDPOINT records every HTTP request and pushes its metrics and spans to that collector, with no telemetry() plugin in its composition.",
-        "Without that endpoint, or with OTEL_SDK_DISABLED=true, the application installs no collector and sends nothing.",
-        "An application that installs telemetry() keeps that plugin's configuration, and the environment adds no second collector, so a request is counted once."
-      ]
+      "text": "OTEL_EXPORTER_OTLP_ENDPOINT alone enables metrics and spans, OTEL_SDK_DISABLED=true disables them, and an installed plugin is never doubled."
     },
     {
       "id": "logs-from-environment",
-      "text": [
-        "An application whose environment sets OTEL_EXPORTER_OTLP_ENDPOINT, without OTEL_SDK_DISABLED=true, routes its root logger, and every logger derived from it, to an OTLP log sink when it starts, instead of its stdout sinks, so its records reach <endpoint>/v1/logs with no sink in its code.",
-        "A root logger that already holds an OTLP log sink keeps its sinks, and the environment attaches no second one."
-      ]
+      "text": "With that endpoint, the root logger exports to <endpoint>/v1/logs instead of stdout, never through a second sink."
     },
     {
       "id": "readiness-on-stdout",
-      "text": [
-        "While the root logger exports its records, a record that carries the putnami.ready readiness marker also reaches its stdout sinks, so a process that reads the workload's stdout still learns it is ready."
-      ]
+      "text": "While logs export, the putnami.ready record still reaches stdout."
     },
     {
       "id": "logs-flushed-on-stop",
-      "text": [
-        "Applications in one process share the log sink: the last to stop, or to fail its start, flushes and closes it and gives the root logger its sinks back; a failed start does so before it logs its error, so the error reaches stdout.",
-        "A run() runner flushes the sink when it returns."
-      ]
+      "text": "The last application to stop, or fail its start, flushes the log sink and restores stdout before logging its error."
     },
     {
       "id": "logs-flushed-on-forced-exit",
-      "text": [
-        "A forced exit after a shutdown that timed out or failed flushes the log sink before the process exits, and writes its error to stdout."
-      ]
+      "text": "A forced exit flushes the log sink and writes its error to stdout."
     },
     {
       "id": "service-identity-from-environment",
-      "text": [
-        "The resource of every metrics, traces and logs request names the service from OTEL_SERVICE_NAME, then the service.name pair of OTEL_RESOURCE_ATTRIBUTES, then the plugin's app option or the log sink's serviceName option, then unknown.",
-        "Every other key=value pair of OTEL_RESOURCE_ATTRIBUTES reaches the resource of every metrics, traces and logs request; putnami.framework keeps the value the framework sets."
-      ]
+      "text": "The resource names the service from OTEL_SERVICE_NAME, then OTEL_RESOURCE_ATTRIBUTES, then the options, else unknown."
     },
     {
       "id": "process-instance-identity",
-      "text": [
-        "Every metrics, traces and logs request carries a service.instance.id unique to the process, so two processes started from one environment push distinct series.",
-        "A service.instance.id that OTEL_RESOURCE_ATTRIBUTES sets is kept."
-      ]
+      "text": "Each process carries its own service.instance.id unless OTEL_RESOURCE_ATTRIBUTES sets one."
     },
     {
       "id": "outermost-request-instrumentation",
-      "text": [
-        "The telemetry middleware runs before every other middleware of every HTTP server the application composes, in a sub-module too, so a request an inner middleware refuses is still counted and traced.",
-        "Telemetry starts no HTTP server of its own: an application without one keeps its collector for custom metrics and listens on no port."
-      ]
+      "text": "Telemetry runs before every other middleware, so a refused request is still counted."
     },
     {
       "id": "request-step-spans",
-      "text": [
-        "An asynchronous session store is read and written inside the request's span, each step under its own internal child span, `session load` and `session commit`. A step runs on the request's own context, so what it writes there stays, and its span ends `canceled` when the request stopped it and `error` when it failed.",
-        "A request whose work fails or stops after it ended, at its deadline or because its client left, counts as 408 on its span, as its answer does."
-      ]
+      "text": "Session load and commit get child spans of the request, and a request stopped by its deadline or client counts as 408."
     },
     {
       "id": "per-push-credential",
-      "text": [
-        "Each push of metrics, spans or log records asks the token source registered for the collector endpoint for its bearer, and a static bearer wins over the source.",
-        "When the source fails, the batch is dropped and nothing is sent without a credential.",
-        "The first collector refusal (401 or 403) and the first credential failure each log one warning per plugin or log sink; later ones stay silent and no failure reaches the application."
-      ]
+      "text": "Each push asks the endpoint's token source for a bearer; on failure the batch drops, warning once."
     },
     {
       "id": "exporter-diagnostics",
-      "text": [
-        "The warnings the plugin and the log sink write about their own pushes, a refused push, a failed credential or records dropped at shutdown, go as JSON lines to stderr, never through a logger the OTLP log sink exports, so a failing export cannot feed itself.",
-        "A batch the collector refuses or never answers is dropped: it is not written to stdout and not retried."
-      ]
+      "text": "Exporter warnings go to stderr, never through an exported logger, and a refused batch is dropped, not retried."
     },
     {
       "id": "per-second-aggregation",
-      "text": [
-        "The collector buckets every measurement by Unix second: a counter sums its increments, a gauge keeps its last value, and a histogram keeps count, sum, min, max and its count in each bucket of the bounds telemetry/otlp-push-contract sets for http.server.duration.",
-        "Attributed counters and histograms aggregate by name and attribute set.",
-        "A periodic drain returns only completed seconds, in time order, and the shutdown drain returns every bucket, the current second included."
-      ]
+      "text": "Measurements aggregate per Unix second by name and attributes; a periodic drain returns completed seconds, shutdown all."
     },
     {
       "id": "bounded-http-metrics",
-      "text": [
-        "The HTTP middleware counts each request in http.server.request_count and records its duration in http.server.duration, in ms, labeled http.method, http.route and http.status_code as telemetry/otlp-push-contract defines.",
-        "http.route is the route pattern, never the resolved path: an unmatched request takes __unmatched__ and a nonstandard method takes _OTHER, so no request adds a series of its own, and no metric name carries a route or status."
-      ]
+      "text": "Request count and duration are labelled by route pattern, __unmatched__ and _OTHER bounding the series."
     },
     {
       "id": "otlp-metrics-rendering",
-      "text": [
-        "The sender renders drained buckets as one OTLP/JSON metrics request whose resource carries the service name and putnami.framework typescript, under the putnami scope.",
-        "A counter becomes a monotonic delta sum with an integer point, a gauge a double point, a histogram a point with its count, sum, min, max, bounds and bucket counts, and a metric seen in several buckets one point per bucket.",
-        "A metric the collector describes carries its unit and description.",
-        "No buckets render an empty request."
-      ]
+      "text": "Buckets render as one OTLP/JSON request: counters as delta sums, histograms with their bounds."
     },
     {
       "id": "push-transport",
-      "text": [
-        "The sender posts metrics to <endpoint>/v1/metrics and spans to <endpoint>/v1/traces, collapsing trailing slashes on the base URL.",
-        "It sends the body verbatim with the configured extra headers, adds an Authorization bearer header only when a token is set, and resolves a non-2xx response or a network error as not ok instead of throwing."
-      ]
+      "text": "Pushes post to <endpoint>/v1/metrics and /v1/traces, and a failure resolves not ok instead of throwing."
     },
     {
       "id": "export-cadence",
-      "text": [
-        "The plugin pushes metrics every 60 s and spans at most 30 s apart, or at once when 512 wait; stopping pushes the rest of both.",
-        "metricIntervalS and spanBatchDelayS override the defaults, then OTEL_METRIC_EXPORT_INTERVAL and OTEL_BSP_SCHEDULE_DELAY in ms; OTEL_BSP_MAX_EXPORT_BATCH_SIZE sets the batch size.",
-        "An environment value other than a positive integer of digits is ignored, and a period beyond a timer's limit is capped.",
-        "The defaults equal the protocol's export contract fixture."
-      ]
+      "text": "Metrics push every 60 s, spans within 30 s or at 512, both overridable and flushed on stop."
     },
     {
       "id": "log-record-mapping",
-      "text": [
-        "The OTLP log sink posts its buffered records as one logs request to <endpoint>/v1/logs on close.",
-        "Each record carries its severity, message, logger name and error type.",
-        "Its context and a single structured data object flatten into dotted attributes, the data object winning over the context, and arrays, cyclic values and BigInt values serialize as strings."
-      ]
+      "text": "Log records post to /v1/logs with severity, message, logger and flattened attributes."
     },
     {
       "id": "log-sink-is-best-effort",
-      "text": "The log sink posts nothing when its buffer is empty, drops its oldest records once its queue cap is reached, and resolves close even when the collector is unreachable, so a wedged collector never fails the logging path."
+      "text": "A full queue drops the oldest records and close resolves with the collector unreachable."
     },
     {
       "id": "collector-ownership",
-      "text": [
-        "incCounter, setGauge and observeHistogram record into the active collector and do nothing when none is installed.",
-        "Stopping an application clears the process-global collector only when it still points at that application's own, so a second application in the same process keeps its telemetry."
-      ]
+      "text": "Recording without a collector does nothing, and stopping one application keeps another's collector."
     },
     {
       "id": "trace-propagation",
-      "text": [
-        "A framework span continues a valid ambient W3C trace context as its child, injects its own traceparent over any existing header along with the caller's tracestate and baggage, and, when sampled, records exactly once with its kind, status and attributes.",
-        "A remote context with an all-zero trace ID is refused, and an oversized tracestate or baggage is dropped rather than propagated."
-      ]
+      "text": "A span continues a valid W3C parent, injects its traceparent, and refuses an all-zero trace or oversized tracestate."
     },
     {
       "id": "trace-budget",
-      "text": [
-        "A framework span without a parent samples by the telemetry/otlp-push-contract rule, from the traces option of telemetry() or the protocol defaults, and each telemetry.traces config key overrides its field.",
-        "A span with a parent takes the parent's sampled flag unless the parent policy decides for it.",
-        "A span records only when sampled, and injects its flag either way.",
-        "Each root decision counts in trace.decisions on the active collector."
-      ]
+      "text": "A root span samples by the protocol rule and its configured budget, a child follows its parent, and decisions are counted."
     },
     {
       "id": "parent-policy",
-      "text": [
-        "The parent policy is the parent field of the traces option, overridden by the telemetry.traces.parent config key, then by an export directive while it holds; follow is the default.",
-        "Under decide, the server span of a request whose traceparent comes from outside, by the telemetry/otlp-push-contract rule, takes a root decision counted in trace.decisions and keeps the parent's trace and parent span IDs.",
-        "A parent a Putnami client sent is followed under either policy."
-      ]
+      "text": "Under decide, a request with an outside traceparent takes a root decision; a Putnami client's parent is always followed."
     },
     {
       "id": "live-sampling-settings",
-      "text": [
-        "While it runs, the plugin reloads the config sources every 30 seconds with readConfig() and applies a changed telemetry.traces value to the next root decision, without a restart; a source that keeps its first load for the process, such as CONFIG_DATA or a Cloud remote source, shows no change.",
-        "A value out of range, or a section that fails to load, keeps the settings in force and warns.",
-        "The sampler's update() applies settings the same way at runtime, and they hold until the config section itself changes."
-      ]
+      "text": "A changed telemetry.traces config applies within 30 seconds without restart; an invalid value keeps the current settings."
     },
     {
       "id": "export-directives",
-      "text": [
-        "Every OTLP push, the log sink included, reads the Putnami-Export-Directive header of each collector response and applies it by the telemetry/otlp-push-contract rule until its ttl ends: its trace settings replace those of the installed trace sampler, higher or lower, and its log level tightens the level of every logger that checks it.",
-        "trace.decisions and log.records keep counting the roots and records a directive drops.",
-        "A 429 response with a Retry-After delays the next push of its own signal only."
-      ]
+      "text": "A collector's Putnami-Export-Directive sets traces and log levels until its ttl, and a 429 delays that signal only."
     },
     {
       "id": "per-push-headers",
-      "text": [
-        "Each push of metrics, spans or log records asks the header source registered with @putnami/runtime for headers to add for the collector endpoint; a header it answers never replaces Content-Type or Authorization.",
-        "A header source that fails or answers nothing adds no header and drops no batch.",
-        "A push that carries a header from the source follows no redirect."
-      ]
+      "text": "A registered header source adds headers to each push, never Content-Type or Authorization, and a failure drops nothing."
     },
     {
       "id": "outbound-http-spans",
-      "text": [
-        "tracedFetch records a request as the telemetry/otlp-push-contract HTTP client span, child of the active span, whose context it sends in traceparent and x-putnami-traceparent.",
-        "Outside a span it records nothing and leaves the request unchanged; in an unsampled trace it records nothing.",
-        "Framework calls use it, except the OTLP exporter's pushes and a request another span stands for (a generated client's operation, an Event Server publish, a remote storage object operation) and a breaker health probe."
-      ]
+      "text": "tracedFetch records a client span in a sampled trace, propagating its context, and changes nothing otherwise."
     }
   ]
 }

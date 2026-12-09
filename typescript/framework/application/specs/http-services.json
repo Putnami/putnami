@@ -3,214 +3,112 @@
   "protocolVersion": 1,
   "feature": "typescript/http-services",
   "outcomes": [
-    "A service registers routes, middleware and static files once and serves them through one router that tries the most specific match first",
-    "Every response leaves with hardened security headers unless a route opts out explicitly, and a failure leaves without its stack outside development",
-    "A client cannot widen the rate limit by spoofing a forwarded address, and the server, not the handler, cuts off an oversized or stalled request",
-    "An operator reads one record per request, correlated by its trace ID, and a supervising tool learns the address the server bound from the record the server already logs",
-    "A build reports every route the server and its static folders answer, so a deployment edge never has to guess one"
+    "Routes, middleware and static files register once and one router serves the most specific match",
+    "Responses carry hardened headers unless a route opts out, and no failure leaks a stack outside development",
+    "A spoofed forwarded address cannot widen a rate limit, and the server cuts off oversized or stalled requests",
+    "A build reports every route the server answers, so a deployment edge never guesses one"
   ],
-  "nonGoals": [
-    "Terminating TLS: the server listens in cleartext and reads X-Forwarded-Proto from the TLS-terminating proxy in front of it",
-    "Refusing cross-site requests and caching responses, which the origin guard, the CSRF middleware and the cache middleware own",
-    "Declaring API operations and streams and publishing their contracts, which typescript/api-contracts and typescript/server-streams own",
-    "Validating and canonicalizing the route inventory a deployment edge consumes, which http-routes/route-inventory-contract owns"
-  ],
+  "nonGoals": ["Terminating TLS"],
   "requirements": [
     {
       "id": "routing",
-      "text": [
-        "A [param] segment matches exactly one path segment and may sit before a literal suffix such as .json; a trailing slash on the request is ignored.",
-        "When several routes match, the most specific runs first, a static route before a parameter route before a wildcard, and the others stay available for fallthrough.",
-        "A route that declares accept types matches only a request that accepts one of them or accepts anything.",
-        "Middleware wraps the handler in registration order, the first registered outermost."
-      ]
+      "text": "Static beats parameter beats wildcard routes, the rest stay for fallthrough, and middleware nests first-registered outermost."
     },
     {
       "id": "wildcard-accept",
-      "text": "A route that declares */* among its accept types matches a request whatever its Accept header; a match through that */* alone runs after every other route that matches the request."
+      "text": "A route accepting */* matches any Accept, but only after every other matching route."
     },
     {
       "id": "malformed-json-body",
-      "text": "A request whose JSON body does not parse answers 400 Bad Request in the route's error body, never 500, as soon as the handler reads the body."
+      "text": "A JSON body that does not parse answers 400 when read, never 500."
     },
     {
       "id": "method-fallbacks",
-      "text": [
-        "A HEAD request to a GET route answers the GET response's status and headers with no body, or the route's headMeta answer without running the handler.",
-        "An OPTIONS request to a routed path answers 204 with an Allow header naming its methods, HEAD and OPTIONS, unless a CORS middleware answers the preflight.",
-        "A routed path called with an unrouted method answers 405 with that Allow header, and an unknown path answers 404.",
-        "TRACE answers 404 unless enabled, and its echo omits Cookie and Authorization."
-      ]
+      "text": "HEAD answers GET without body, OPTIONS 204 with Allow, an unrouted method 405, an unknown path 404, TRACE 404 unless enabled."
     },
     {
       "id": "request-bounds",
-      "text": [
-        "A request body past maxBodySizeBytes, or the route's own limit, answers 413 whatever API reads it, and a Content-Length past the bound is refused from the header alone.",
-        "A handler that outlives requestTimeoutMs answers 408 Request Timeout.",
-        "Stopping the application lets an in-flight request finish instead of aborting it.",
-        "The idle timeout is the request timeout plus five seconds, 35 seconds when the request timeout is off, and stays within the 1 to 255 seconds Bun accepts."
-      ]
+      "text": "A body past its limit answers 413, from Content-Length when known; a handler past requestTimeoutMs answers 408."
     },
     {
       "id": "request-timeout-cancels-work",
-      "text": [
-        "At requestTimeoutMs the request context's signal aborts with a TimeoutError and its deadlineAt names that deadline, so the request's queries, client calls and server render stop instead of running on after the 408. Once the response is sent, a stream that runs on is no longer held to that deadline.",
-        "A request that ended, at its deadline or because its client left, answers 408: the stop of its work logs and records no error, and any other failure is logged and reported as it would be during the request."
-      ]
+      "text": "At the request deadline the context signal aborts, stopping the request's queries, calls and render, without logging an error."
     },
     {
       "id": "deferred-work",
-      "text": [
-        "A handler, middleware, page loader or action hands work to ctx.defer(fn); the work starts once the response is handed to the server, in registration order, inside the request's async context, so its logger and trace are the request's, and the request's DI scope closes after it. A failure is logged with that context and never changes the response.",
-        "A request that defers nothing pays nothing for it.",
-        "A graceful stop waits for pending deferred work within the drain deadline, then logs the work it abandons."
-      ]
+      "text": "ctx.defer(fn) runs after the response in the request's context, never changes the response, and is awaited by a graceful stop."
     },
     {
       "id": "error-answers",
-      "text": [
-        "A thrown HttpException answers its own status, and a thrown HttpResponse is sent as is.",
-        "The value an onError handler returns, awaited when async, becomes the 500 body; an onError that returns undefined or throws falls through to the default answer.",
-        "In production, or with PUTNAMI_DEV_ERRORS=false, a failure answers Internal Server Error with no stack and no HTML page.",
-        "In development, a browser receives an HTML page with the stack and the request."
-      ]
+      "text": "An HttpException answers its status; production answers no stack, development an HTML page."
     },
     {
       "id": "problem-details",
-      "text": [
-        "http({ problemDetails: true }) or an endpoint's .problemDetails() answers its errors as RFC 9457 application/problem+json: a declared ctx.error body whole, with type, title and status added where absent; another exception with its message as detail.",
-        "App-wide, the framework's own refusals answer so too.",
-        "Off, errors keep the default envelope.",
-        "The contract declares exactly those problem responses."
-      ]
+      "text": "With problemDetails, errors answer RFC 9457 application/problem+json, and the contract declares exactly those responses."
     },
     {
       "id": "secure-by-default",
-      "text": [
-        "A pipeline response, refusals included, carries nosniff, and HSTS when the URL or X-Forwarded-Proto is https; a JSON one adds only CSP frame-ancestors 'none', any other X-Frame-Options DENY, a self-only CSP and a strict referrer policy.",
-        "A header the handler set wins, an option overrides or removes one header, and secure false removes them with the origin guard.",
-        "A minimal route skips them and the origin guard only when every matched route is minimal, and a native route bypasses the whole pipeline."
-      ]
+      "text": "Responses carry nosniff, HSTS over https and strict CSP and framing; handler headers win, secure false, minimal and native routes skip them."
     },
     {
       "id": "endpoint-middleware",
-      "text": [
-        "An endpoint's .use() middlewares run for its route only, after the application's, in builder order with .cors(), .cache(), .rateLimit() and .secure(), first declared outermost, before validation and the handler.",
-        "One can answer without next, and the handler does not run, or call next and change the answer.",
-        "A raw WebSocket upgrade runs the .use() middlewares too, as stream-upgrade-admission states.",
-        "A route that declares none keeps its unwrapped handler, compiled validators and chain-free compiled path."
-      ]
+      "text": "An endpoint's .use() runs for its route only, after the application's, and may answer without calling the handler."
     },
     {
       "id": "stream-upgrade-admission",
-      "text": [
-        "The raw WebSocket upgrade of a stream without a first-party client contract runs the endpoint's .use(), .secure() and .rateLimit() in builder order, first declared outermost.",
-        "A refusal made before next() answers the upgrade with its status, such as 401 or 403 from .secure() or 429 from .rateLimit(), before any socket opens, wherever the SSE request is refused.",
-        ".cors() and .cache() do not run on it, since neither refuses a request.",
-        "A stream that declares none of the three upgrades with no middleware chain."
-      ]
+      "text": "A raw WebSocket upgrade runs .use(), .secure() and .rateLimit(), so a refusal answers its status before any socket opens."
     },
     {
       "id": "cross-origin",
-      "text": [
-        "The CORS middleware answers a preflight with 204 and the allowed methods, and adds Access-Control-Allow-Origin to an actual response: * by default, or the request origin with Vary: Origin when the configured list or predicate allows it, and nothing for any other origin.",
-        "Credentials with a wildcard origin fail when the middleware is built."
-      ]
+      "text": "CORS answers preflights with 204 and echoes only an allowed origin with Vary: Origin; credentials with a wildcard fail at build."
     },
     {
       "id": "rate-limit",
-      "text": [
-        "The rate limiter admits max requests per key and window and answers the next with 429, Retry-After and RateLimit-Remaining 0.",
-        "Concurrent requests never pass more than max, with the memory store or an asynchronous one.",
-        "The key is the socket peer address;",
-        "X-Forwarded-For counts only when the peer matches a trusted proxy address or CIDR, an IPv4-mapped IPv6 peer included, and an empty trusted list trusts nothing."
-      ]
+      "text": "Past max per window the limiter answers 429 with Retry-After, even concurrently; X-Forwarded-For counts only from a trusted proxy."
     },
     {
       "id": "response-encoding",
-      "text": [
-        "negotiateResponse serializes a value as JSON by default and for */*, or as text, HTML, XML or YAML when Accept asks for one, turns object keys into valid XML tag names, and refuses any other type as not acceptable.",
-        "The compression middleware gzips a body above its threshold, or deflates it when only deflate is accepted, adds Vary: Accept-Encoding and keeps the downstream headers;",
-        "a smaller body or an identity request leaves uncompressed."
-      ]
+      "text": "Responses serialize as JSON by default or the format Accept asks; compression applies above its threshold, adding Vary."
     },
     {
       "id": "content-coding-negotiation",
-      "text": [
-        "negotiateContentEncoding reads Accept-Encoding as RFC 9110 does: no header or an empty one accepts no coding, a coding the request weights q=0 is refused, x-gzip names gzip, the acceptable coding of highest quality wins, the first offered on a tie, and identity wins when the request weights it higher.",
-        "The compression middleware negotiates by it, and adds Accept-Encoding to Vary, keeping the fields already named, whether it compresses a large body or not."
-      ]
+      "text": "Accept-Encoding follows RFC 9110: no header accepts no coding, q=0 refuses, highest quality wins."
     },
     {
       "id": "request-log-and-trace",
-      "text": [
-        "The logger writes one record per request: message [METHOD] route; status, method, route path, duration, outcome.",
-        "A 5xx or thrown error logs at ERROR, outcome failure, the error on the record, never in the message;",
-        "any other status, a missing response as 404, at DEBUG, outcome success.",
-        "An excluded path logs nothing; below DEBUG, an error-free request builds no http log context unless a record is written.",
-        "The trace ID is X-Cloud-Trace-Context, then X-Correlation-ID, else new, and returns in X-Correlation-ID."
-      ]
+      "text": "One record per request, ERROR for a 5xx, else DEBUG; the trace ID, read or new, returns in X-Correlation-ID."
     },
     {
       "id": "readiness-marker",
-      "text": [
-        "The listening log record keeps its human-readable message and carries, at its top level, the reserved readiness marker with the server target and the port the listener actually bound.",
-        "A listener that is not addressable writes no marker.",
-        "The plugin reports that endpoint from start until stop, and none before or after."
-      ]
+      "text": "The listening record carries the readiness marker with the port actually bound."
     },
     {
       "id": "static-assets",
-      "text": [
-        "A static file answers GET and HEAD under its prefix, and only there, whatever the Accept header, with the MIME type its extension names, application/octet-stream when unknown, Cache-Control public with the configured max-age, one day by default, and a content ETag.",
-        "A request whose If-None-Match matches that ETag answers 304."
-      ]
+      "text": "A static file answers GET and HEAD under its prefix with its MIME type, Cache-Control and an ETag; a matching If-None-Match answers 304."
     },
     {
       "id": "precompressed-files",
-      "text": [
-        "A file generate compressed answers its gzip copy, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip, and the plain file to any other.",
-        "Both answers carry Vary: Accept-Encoding and an ETag of their own, and a 304 answers only the ETag of the body the request gets.",
-        "precompressedFile answers a file the build wrote gzipped by the same rule, decompressing it for a request that refuses gzip."
-      ]
+      "text": "A precompressed file answers gzip only when accepted, each variant with its own ETag and Vary: Accept-Encoding."
     },
     {
       "id": "static-scan-root",
-      "text": [
-        "Generate stages a static folder only from these real paths: under the public/ of the built project or of a workspace project (not a scope), in an installed package, or under the project's generated public folder.",
-        "A scan root elsewhere, or outside the workspace during a build, fails generate, naming the scan root and where to move it, and stages nothing.",
-        "A missing scan root stages nothing and fails nothing."
-      ]
+      "text": "Generate stages static folders only from public or package paths; a scan root elsewhere fails, naming where to move it."
     },
     {
       "id": "route-fragments",
-      "text": [
-        "build() reports each pipeline route with GET and HEAD, or GET alone under secure false, and each native route with its own method, or every method when it names none.",
-        "A static folder reports its root files as exact routes and its directories as bounded prefixes, never a root prefix;",
-        "a declared mount reports one prefix;",
-        "and framework assets already in the generated public output are not claimed."
-      ]
+      "text": "build() reports every pipeline, native and static route, static directories as bounded prefixes, never a root prefix."
     },
     {
       "id": "cleartext-http2",
-      "text": [
-        "The server accepts HTTP/2 in cleartext from a client that opens with the HTTP/2 preface, on the same port where HTTP/1.1 requests and WebSocket upgrades keep working, and an HTTP/2 request body reaches the handler as it arrives, so a response can stream while the caller still sends."
-      ]
+      "text": "The port also accepts cleartext HTTP/2, streaming request bodies."
     },
     {
       "id": "request-rewrite",
-      "text": [
-        "A request rewrite registered on the HTTP plugin runs before route matching, in registration order, and may replace the request's path;",
-        "the first rewrite whose path a route serves wins and the query stays.",
-        "Route matching, middleware and the handler then see the rewritten URL while the client's request keeps its own, a path no route serves is ignored, and a rewrite merged from another plugin runs in the root plugin."
-      ]
+      "text": "A request rewrite runs before matching, the first served path winning, and the handler sees the rewritten URL."
     },
     {
       "id": "request-scoped-providers-carry-per-request-data",
-      "text": [
-        "A provider declared with scope 'scoped' whose factory reads the request is built once per request, only in a request whose endpoint injects it, directly or through a provider that depends on it, and the handler reads it on ctx.deps through .inject().",
-        "A preset, a function that returns a configured endpoint() builder, gives each route a fresh builder with the preset's options and the route's own tokens."
-      ]
+      "text": "A 'scoped' provider is built once per request, only when its endpoint injects it, and read on ctx.deps."
     }
   ]
 }

@@ -3,157 +3,115 @@
   "protocolVersion": 1,
   "feature": "typescript/application-lifecycle",
   "outcomes": [
-    "An application composes plugins, child modules, dependency providers, and shutdown hooks under one lifecycle owner",
-    "Build-time generation produces every artifact a packaged workload needs without opening a runtime resource",
-    "A failed startup releases exactly what it acquired and reports the failure to its caller instead of ending the host process",
-    "A stop signal drains the application on the framework's own deadline instead of waiting to be killed"
+    "Build-time generation produces every artifact a packaged workload needs, without opening a runtime resource",
+    "A failed start releases exactly what it acquired and throws to its caller",
+    "A stop signal drains the application within the framework's deadline"
   ],
-  "nonGoals": [
-    "Restarting a failed plugin or supervising a crashed process",
-    "Generating code, routes, or manifests while the application is running",
-    "Promising that a pre-1.0 minor release keeps the previous lifecycle contract"
-  ],
+  "nonGoals": ["Restarting a failed plugin"],
   "requirements": [
     {
       "id": "phase-order",
-      "text": "start() warms plugins up sequentially in module-tree order, collects migration sources, builds the dependency container, runs migrate hooks, starts plugins concurrently, and only then runs the application runner."
+      "text": "start() warms plugins up in module order, builds the container, migrates, starts plugins concurrently, then runs the runner."
     },
     {
       "id": "build-only-generation",
-      "text": "generate() and postGenerate() run only from build(); postGenerate observes every artifact the generate barrier produced, and start() never invokes generate()."
+      "text": "generate() and postGenerate() run only from build(), postGenerate after every generate; start() never generates."
     },
     {
       "id": "generate-runner",
-      "text": [
-        "The putnami-generate Bun command runs a project's preBuild hooks without the Putnami CLI or a workspace, in declared order, with the context the CLI hands a hook, and refuses one export at two paths.",
-        "It writes the route inventory the CLI writes, and keeps the committed one when a hook reports its routes unavailable. The CLI runs the hooks through it."
-      ]
+      "text": "putnami-generate runs a project's preBuild hooks without the CLI, in declared order, and writes the CLI's route inventory."
     },
     {
       "id": "test-app-generation",
-      "text": [
-        "createTestApp runs the project's generate step in process, in test mode and through the putnami-generate runner, before the app builds, when a plugin of the app reads a generated output that is missing or older than the project's sources, so bun test alone serves the pages a web app renders.",
-        "It generates nothing when every such output is fresh, such as after the generate step of putnami test, or when no plugin reads one."
-      ]
+      "text": "createTestApp generates first when an output a plugin reads is missing or stale, and nothing when all are fresh."
     },
     {
       "id": "test-generation-optional-outputs",
-      "text": "An output a plugin declares optional, which the generate step writes only when the project has something to put in it, may be absent and still be fresh. The test generation stamp keeps one fingerprint per set of declared inputs, so two callers that declare different inputs do not make each other stale."
+      "text": "An absent optional output counts as fresh, and two callers declaring different inputs never make each other stale."
     },
     {
       "id": "dev-command",
-      "text": [
-        "The putnami-dev Bun command serves a project in development without the Putnami CLI: it runs the generate runner, then serves the project's serve entry.",
-        "The server runs under Bun's watch, which reloads an edited module. Each change under src/ generates again, so a new route answers without a manual restart; the dev server restarts the server itself only when generation changed what Bun's watch cannot see, and never after a failed generation."
-      ]
+      "text": "putnami-dev generates then serves under watch; a new route under src/ answers without restart, never after failed generation."
     },
     {
       "id": "dev-update-channel",
-      "text": [
-        "When generation writes a development client (.gen/putnami-dev/client.json), putnami-dev serves one port: pages load it from Bun's dev server, with hot updates, in place of the hydrate script; other requests and WebSocket upgrades reach the child, waiting out a restart.",
-        "An events channel tells the page when the server answers again, shows a source that does not parse, a failed cycle or a stopped server with its file and line until fixed, and carries stylesheet updates. Without a dev client, nothing changes."
-      ]
+      "text": "With a dev client, one port serves hot updates and proxies the rest, and the page shows a failing file and line until fixed."
     },
     {
       "id": "missing-generated-routes",
-      "text": "start() fails, before migrations run, when a scanned api() or react() folder holds a route file and neither a preloaded module, a registered loader nor its generated loader under .gen/ is present, and the error names the command that generates it. prepare() alone serves no route and does not fail."
+      "text": "start() fails before migrating when a scanned folder holds a route file but no loader, naming the generating command; prepare() does not fail."
     },
     {
       "id": "build-runner",
-      "text": [
-        "The putnami-build Bun command builds a project's production binary without the Putnami CLI: it runs putnami-generate, writes the bundled serve entry the CLI writes for the same activation, and compiles it with NODE_ENV=production.",
-        "A type error fails it before it compiles, with the compiler's diagnostic, as in build~types.",
-        "It writes a Dockerfile that builds the CLI's distroless image from that binary, and a shell that exports NODE_ENV=development builds the same production bundles on both paths."
-      ]
+      "text": "putnami-build compiles the production binary without the CLI, fails on a type error first, and writes its Dockerfile."
     },
     {
       "id": "compile-script",
-      "text": "putnami-build and putnami build --compile run one compile script, bun-compile.ts. It applies the build keys of the project's bunfig.toml as bun build --config does, and an ES module that imports a CommonJS module of react, react-dom or react-router reads its exports as plain values, as under bun run."
+      "text": "Both build paths compile through bun-compile.ts, honour bunfig.toml build keys, and import React's CommonJS exports as plain values."
     },
     {
       "id": "build-config-guard",
-      "text": "Without the CLI's build stamp, the generate step writes the config definition paths the capability manifest declares from the project's plugin tree and config registry, and the putnami-build binary's start guard asserts them: it refuses to start on the same missing one as the binary putnami build compiles. A definition the CLI merges from a dependency's capability manifest is not asserted."
+      "text": "Without the CLI stamp, the binary refuses to start on the same missing config definition as a CLI-built one."
     },
     {
       "id": "capability-publication",
-      "text": "build() invalidates the capability manifest before generation and writes it only after generation succeeds, so a failed build leaves no manifest that appears to describe it."
+      "text": "A failed build leaves no capability manifest; it is written only after generation succeeds."
     },
     {
       "id": "composition-invalidation",
-      "text": "Registering a provider or mounting a module after the container context was first read rebuilds that context, so the started application contains every declared registration."
+      "text": "A provider or module registered after the container was read is still in the started application."
     },
     {
       "id": "requirement-validation",
-      "text": "A module requirement that no visible provider satisfies fails when the container is composed, not when the missing dependency is first resolved."
+      "text": "An unsatisfied module requirement fails when the container is composed, not on first resolution."
     },
     {
       "id": "shutdown-order",
-      "text": "stop() runs shutdown hooks in reverse registration order, stops plugins in reverse module-tree order, closes the container last, and does nothing when the application is not running."
+      "text": "stop() runs hooks, then plugins, in reverse order, closes the container last, and is a no-op when stopped."
     },
     {
       "id": "failed-start-unwind",
-      "text": [
-        "A startup failure stops only the plugins whose start() resolved, closes the container, leaves the application not running, and re-throws to the caller;",
-        "every additional concurrent start failure is logged rather than discarded."
-      ]
+      "text": "A start failure stops only started plugins, closes the container, rethrows, and logs every other concurrent failure."
     },
     {
       "id": "completed-startup-readiness",
-      "text": [
-        "start() calls every plugin's startupCompleted(), then writes its ready record: a runtime-protocol workload readiness claim under the reserved putnami.ready key, with the endpoints every plugin's readyEndpoints() reports, such as the HTTP listener.",
-        "Both happen only after every plugin start() resolved and before the runner runs, and the platform plugin's /readyz answers ready only from then on.",
-        "A start() that is still pending delays all of it, and a start() that rejects means none of it happens."
-      ]
+      "text": "Only after every plugin started does startupCompleted() run and the ready record and /readyz answer ready."
     },
     {
       "id": "bootstrap-guard",
-      "text": "bootstrapServe builds the application inside its failure guard and reports a construction-time or start-time failure as exactly one structured log line before exiting non-zero, never logging the same failure twice."
+      "text": "bootstrapServe logs a construction or start failure exactly once, then exits non-zero."
     },
     {
       "id": "signal-shutdown",
-      "text": "SIGTERM and SIGINT drive one graceful stop per process, exit zero only when the drain resolves, exit non-zero when it rejects, and force-exit non-zero once the shutdown deadline elapses."
+      "text": "SIGTERM or SIGINT drives one graceful stop: exit zero on drain, non-zero on rejection or past the deadline."
     },
     {
       "id": "darc-runtime-enforcement",
-      "text": [
-        "A TypeScript workload enforces a Domain Access & Replication Contract from the declaration itself: construction applies the architecture protocol's own verdict, and every read, write, rebuild, and deletion follows the declared freshness bound, ordering, late-event, single-writer, and deletion rules.",
-        "Neither runtime is its own oracle: Go and TypeScript answer one shared conformance corpus, so a behavior that differs between them fails on one side instead of shipping as two runtimes."
-      ]
+      "text": "A declared data-access contract is enforced at runtime, and Go and TypeScript pass one shared conformance corpus."
     },
     {
       "id": "darc-runtime-evidence",
-      "text": [
-        "A component that enforces a contract contributes one capability-manifest row carrying the declared contract verbatim, under the identity and provenance every other contribution carries.",
-        "The row is evidence and never authority: emitting it cannot create a cross-domain permission, only a reviewed manifest edit can.",
-        "A project that enforces nothing emits no rows, and the bytes TypeScript emits are the bytes the Go detector reads back."
-      ]
+      "text": "An enforcing component emits one manifest row with its contract verbatim, readable by the Go detector; it grants nothing."
     },
     {
       "id": "route-loader-activation",
-      "text": [
-        "Every api() plugin that scans a route folder (a scanPath or autoScan on), every StaticPlugin without skipLoading, and every events() plugin that scans a handler folder exports its generated loader under its own key: <family>-loader for the first in module-tree registration order, <family>-<n>-loader for the others.",
-        "The packaged entrypoint registers each key and each plugin resolves only its own, so a packaged workload serves every instance.",
-        "A plugin that owns no loader resolves none."
-      ]
+      "text": "Each scanning plugin exports its own loader key, so a packaged workload serves every plugin instance."
     },
     {
       "id": "no-source-claim",
-      "text": [
-        "A scheduler stamp whose capability packages all carry sourceBindingUnavailable with an empty sourceBinding and a sourceRoot makes no source claim: build() emits the capability manifest bytes it emits for a bound stamp, writes no feature evidence, and removes stale scratch evidence.",
-        "A marked package that carries a binding, a mix of marked and bound packages, an unmarked package without a valid binding, and a package without sourceRoot are refused, with the wording the Go producer uses."
-      ]
+      "text": "A stamp whose packages are all marked unbound makes no source claim; mixed or malformed stamps are refused as in Go."
     },
     {
       "id": "test-app-runs-the-project-application",
-      "text": "createTestApp({ app }) builds and starts the application the project composes, the app() of src/main.ts, on an ephemeral port in place of the port its http() plugin reads, so a test proves what the application does at start, such as applying its migrations; plugins given beside it are added to it."
+      "text": "createTestApp({ app }) starts the project's app() on an ephemeral port, adding any plugins given beside it."
     },
     {
       "id": "test-app-submits-a-form-as-a-browser",
-      "text": "The app createTestApp returns has submitForm(path, fields, options?), which submits a form as a browser without JavaScript does: it loads the form's page first with the caller's headers, then posts the fields urlencoded, or a copy of a FormData as multipart, asking for HTML, with the page's cookies and hidden _csrf field; the caller's Cookie wins on a shared name and no redirect is followed."
+      "text": "submitForm loads the page, then posts the fields with its cookies and _csrf, following no redirect."
     },
     {
       "id": "bun-only-generate-declares-infra",
-      "text": "putnami-generate merges the infra fragments the hooks wrote under .gen/infra into the committed infra/requirements.json in the bytes putnami build writes, and removes the file when no fragment declares a resource, so a project generated with Bun alone declares its database."
+      "text": "putnami-generate merges hook infra fragments into infra/requirements.json in the bytes putnami build writes."
     }
   ]
 }

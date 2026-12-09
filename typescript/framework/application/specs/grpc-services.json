@@ -3,100 +3,56 @@
   "protocolVersion": 1,
   "feature": "typescript/grpc-services",
   "outcomes": [
-    "An application that declares HTTP endpoints serves them as gRPC and Connect RPCs on the same port, with no second handler to write and no second server to run",
-    "A gRPC or Connect call is admitted, traced and counted the way the equivalent REST call is, and a failure tells the caller no more than its category",
-    "A caller or a tool learns which services exist and whether the instance still serves through the standard gRPC health and reflection services",
-    "A malformed, oversized or newer-schema message never crashes the provider and never corrupts the fields it does know"
+    "HTTP endpoints are also served as gRPC and Connect RPCs on the same port, with no second handler or server",
+    "An RPC is admitted, traced and counted as its REST call is, and a failure reveals only its category",
+    "Standard health and reflection tell a caller which services exist and whether the instance serves",
+    "A malformed, oversized or newer-schema message never crashes the provider nor corrupts known fields"
   ],
-  "nonGoals": [
-    "Defining the Connect wire itself: its codes, status pairs, envelopes, Connect-Timeout-Ms and error-detail layout belong to typescript/api-contracts",
-    "Carrying client or bidirectional streams over HTTP/1.1 or gRPC-Web; there those RPCs are answered unimplemented and the endpoint serves them over WebSocket",
-    "Writing the grpc-services service inventory document, which only the Go provider emits today",
-    "Preserving unknown fields for re-serialization, because the provider is a leaf service and not a proxy",
-    "Turning server reflection off"
-  ],
+  "nonGoals": ["Client or bidirectional streams over HTTP/1.1", "Preserving unknown fields for re-serialization"],
   "requirements": [
     {
       "id": "route-derived-services",
-      "text": [
-        "The proto plugin derives one service per first path segment and one RPC per route, named from the HTTP method and the path, and emits the same document whatever order the routes are discovered in.",
-        "The gRPC plugin resolves an RPC name back to exactly the route it came from and resolves an unknown name to none.",
-        "A nullable collection member, which protobuf cannot represent, fails generation."
-      ]
+      "text": "One service per first path segment and one RPC per route, in a document independent of discovery order; an RPC name resolves to its route only."
     },
     {
       "id": "request-envelope",
-      "text": [
-        "An RPC request message carries params, query and body as separate sections, numbered in that order with an absent section skipped, so a body member keeps its own value beside a path parameter of the same name.",
-        "Snake_case path and query keys reach the handler in camelCase, and a section that is not an object is refused."
-      ]
+      "text": "An RPC request carries params, query and body as separate sections, so a body member and a same-named path parameter both survive."
     },
     {
       "id": "stream-shapes",
-      "text": [
-        "A route's stream mode is declared on its generated RPC: a server stream returns a stream, a client stream takes one, and a bidirectional stream does both.",
-        "Over HTTP/1.1, which cannot carry a client stream, the gRPC plugin answers a client or bidirectional RPC unimplemented: HTTP 501 with the code unimplemented for a Connect caller, and grpc-status 12 in the trailer of a 200 for a gRPC-Web caller."
-      ]
+      "text": "Each RPC declares its stream mode; over HTTP/1.1 a client or bidirectional RPC answers unimplemented, to Connect and gRPC-Web."
     },
     {
       "id": "duplex-streams-over-http2",
-      "text": [
-        "Over HTTP/2 the gRPC plugin serves a client or bidirectional RPC as a Connect stream: each request envelope's body section is one stream message, the first envelope carries the params and query, and the response ends with exactly one end-of-stream message.",
-        "A client stream answers its declared result as its one message, and a bidirectional stream answers each message as the handler sends it, while the caller still sends. A caller reset is read as canceled within a bounded grace, not as an end."
-      ]
+      "text": "Over HTTP/2 a client or bidirectional RPC runs as a Connect stream ending with one end-of-stream message, and a caller reset reads as canceled."
     },
     {
       "id": "duplex-stream-budgets",
-      "text": [
-        "A Connect client or bidirectional stream runs under the budgets its endpoint declares for WebSocket: a request message past maxFrameBytes ends it resource_exhausted, and no message in either direction for idleTimeoutMs ends it deadline_exceeded.",
-        "Request messages are read one at a time as the handler pulls them, in time linear in their size, so the idle budget counts from the last message the handler took or sent; a caller that leaves 16 MiB of answers unread ends the stream resource_exhausted."
-      ]
+      "text": "A message past maxFrameBytes, or 16 MiB left unread, ends the stream resource_exhausted; idleTimeoutMs without a message ends it deadline_exceeded."
     },
     {
       "id": "endpoint-pipeline",
-      "text": [
-        "A gRPC or Connect call runs through the global HTTP middleware and the endpoint's own security chain.",
-        "A refused unary call answers the Connect error under its HTTP status, never a 200, and a refused server stream yields only the terminal frame that carries the error.",
-        "The handler sees the caller's trace ID from X-Correlation-ID or X-Cloud-Trace-Context, or a generated one, and telemetry counts the call under its RPC path."
-      ]
+      "text": "An RPC runs the HTTP middleware and the endpoint's security chain; a refusal never answers 200, and the handler sees the caller's trace ID."
     },
     {
       "id": "error-projection",
-      "text": [
-        "A plain Error is answered internal with the message Internal error, never with the text it was thrown with.",
-        "Validation errors become a binary google.rpc.BadRequest detail whose bytes alone decode to the field violations.",
-        "An exception that carries a 2xx status is answered unknown, never as a success.",
-        "A server error is logged and a client error is not."
-      ]
+      "text": "A plain Error answers internal without its message, a validation error a BadRequest detail, and a 2xx exception unknown."
     },
     {
       "id": "transport-negotiation",
-      "text": [
-        "Accept matching honours lists, quality factors and wildcards, and a response with no descriptor falls back to JSON.",
-        "A unary response is gzipped only when grpc-accept-encoding or accept-encoding accepts gzip, a stream message only when Connect-Accept-Encoding does (q=0 refuses), never a tiny body; a compressed request inflating past its bound is refused as resource_exhausted.",
-        "A grpc-timeout in any unit becomes a deadline of at least one millisecond, and a malformed one sets none."
-      ]
+      "text": "Accept honours quality factors, gzip is used only when accepted, an inflating request past its bound is refused, and grpc-timeout becomes a deadline."
     },
     {
       "id": "health-and-reflection",
-      "text": [
-        "grpc.health.v1.Health/Check answers SERVING while the application runs and NOT_SERVING once the gRPC plugin stops, while the HTTP server still answers.",
-        "Server reflection encodes the generated schema as the FileDescriptorProto of api.proto, with method types fully qualified and every enum carrying its UNSPECIFIED zero member, and a document with no service and no message still encodes."
-      ]
+      "text": "Health answers SERVING while running and NOT_SERVING once the plugin stops; reflection serves api.proto's descriptor."
     },
     {
       "id": "binary-codec",
-      "text": [
-        "The binary codec skips an unknown field of every wire type and still decodes the known ones, decodes a truncated message without throwing, and never lets a __proto__ map key change the decoded object's prototype.",
-        "A 64-bit value past the safe integer range comes back as an exact bigint, a negative int32 is sign-extended to ten bytes, an unknown enum number is kept, and an undeclared enum member is refused on encode."
-      ]
+      "text": "Decoding skips unknown fields, survives truncation, ignores __proto__ keys and keeps 64-bit values exact; encoding refuses an undeclared enum member."
     },
     {
       "id": "proto-output",
-      "text": [
-        "The proto plugin writes api.proto to schema/api.proto in the project by default, to .gen/schema/api.proto when output is false, and to the path output names otherwise, and publishes it as the build asset schema/api.proto.",
-        "The default package name derives from the npm package name, so @putnami/application becomes putnami.application.v1, and a missing name becomes api.v1."
-      ]
+      "text": "api.proto is written to schema/api.proto by default and published as a build asset, its package derived from the npm name."
     }
   ],
   "decisions": ["typescript/framework/application/doc/adr/connect-carries-the-first-party-error-as-a-typed-detail.md"]

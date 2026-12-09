@@ -3,24 +3,15 @@
   "protocolVersion": 1,
   "feature": "typescript/cache-lifecycle",
   "outcomes": [
-    "A service wraps a loader with the cache-aside call shape and runs it once per cold key, however many callers miss at the same time",
-    "A cached value stops being served once its TTL elapses or a caller evicts its key, in memory, on disk and through the layered storage",
-    "A disk cache survives a restart and keeps only the most recent build versions",
-    "An HTTP route publishes its Cache-Control policy and answers a matching conditional request with 304 and no body"
+    "A loader runs once per cold key, however many callers miss at once",
+    "A value stops being served once its TTL elapses or its key is evicted, in memory, on disk and layered",
+    "An HTTP route publishes its Cache-Control and answers a matching conditional request with 304"
   ],
-  "nonGoals": [
-    "Providing distributed cache coherence or a network cache backend",
-    "Bounding the number of in-memory entries or counting hits and misses",
-    "Matching glob patterns against individual disk keys, which the disk storage hashes"
-  ],
+  "nonGoals": ["Distributed cache coherence"],
   "requirements": [
     {
       "id": "cache-aside-fetch",
-      "text": [
-        "cache(name).fetch runs the loader on a miss and returns the stored value on a hit, without running the loader again.",
-        "The stored key is the cache name, a colon and the key: a static string, the result of a key function over the fetch arguments, or the JSON of the arguments when no key is set.",
-        "A synchronous loader is cached the same way."
-      ]
+      "text": "cache(name).fetch runs the loader on a miss and serves the stored value on a hit, keyed by name and key, key function or argument JSON."
     },
     {
       "id": "single-flight",
@@ -28,48 +19,35 @@
     },
     {
       "id": "expiration",
-      "text": [
-        "An entry stored with a positive TTL is not served once the TTL elapses, in memory and on disk, and the next fetch runs the loader again.",
-        "An entry stored without a TTL carries no expiration and stays served."
-      ]
+      "text": "An entry with a positive TTL is not served once it elapses, and the next fetch reloads; one without TTL never expires."
     },
     {
       "id": "eviction",
-      "text": "evictCache deletes the keys that match its glob pattern and returns their count, clearCache deletes every key, and the next fetch of an evicted key runs the loader again."
+      "text": "evictCache deletes the keys matching its pattern and returns their count, clearCache deletes all, and the next fetch reloads."
     },
     {
       "id": "value-isolation",
-      "text": "InMemoryCacheStorage stores a copy of each value: mutating a value after set, or mutating a value that get returned, never changes what later readers receive."
+      "text": "Mutating a value after set, or one get returned, never changes what later in-memory readers receive."
     },
     {
       "id": "disk-storage",
-      "text": "DiskCacheStorage serves a value to a new instance that uses the same directory, reads a corrupted cache file as a miss, deletes exactly one entry for a pattern without wildcards, and clears its whole namespace for a pattern with a wildcard."
+      "text": "A disk value survives a new instance, a corrupted file reads as a miss, and a wildcard pattern clears the namespace."
     },
     {
       "id": "build-version-retention",
-      "text": [
-        "evictOldVersionsInDir keeps the five most recently modified build-version directories and removes the older ones.",
-        "It removes nothing when the directory holds five or fewer, and it resolves without error when the directory does not exist."
-      ]
+      "text": "evictOldVersionsInDir keeps the five newest build-version directories, and succeeds on a missing directory."
     },
     {
       "id": "layered-storage",
-      "text": [
-        "LayeredCacheStorage refuses an empty layer list.",
-        "It reads layers in order and returns the first hit, copies a hit from a slower layer into the faster layers with its remaining TTL, and writes every set to all layers."
-      ]
+      "text": "Layered storage refuses no layers, returns the first hit, copies it to faster layers with its remaining TTL, and writes all layers."
     },
     {
       "id": "http-cache-control",
-      "text": [
-        "CacheMiddleware sets the Cache-Control header built from its options: a raw cacheControl string wins over every shorthand, privateMaxAge wins over maxAge, and s-maxage and stale-while-revalidate are appended.",
-        "When no option applies, the response carries no Cache-Control header.",
-        "A response its handler marks in PRIVATE_RESPONSE_CONTEXT_KEY is sent private: public, s-maxage and proxy-revalidate are dropped, and no-cache is added when no max-age remains."
-      ]
+      "text": "CacheMiddleware builds Cache-Control from its options, a raw string winning, none when no option applies, and private for a private response."
     },
     {
       "id": "http-conditional-request",
-      "text": "With etag enabled, a request whose If-None-Match equals the response ETag receives a 304 that carries the ETag and no body, and a streamed body that the 304 replaces is canceled. computeETag returns a quoted value that is the same for the same body and differs for different bodies."
+      "text": "With etag, a matching If-None-Match answers 304 with the ETag and no body, cancelling a streamed body."
     }
   ]
 }

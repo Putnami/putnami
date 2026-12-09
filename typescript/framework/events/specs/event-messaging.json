@@ -3,92 +3,67 @@
   "protocolVersion": 1,
   "feature": "typescript/event-messaging",
   "outcomes": [
-    "A publisher and a handler agree on a payload shape at compile time, and a message that does not match it fails the delivery instead of reaching the handler",
-    "A failing handler is retried a bounded number of times and then dead-lettered, without the application writing a retry loop",
-    "A message that is genuinely lost always leaves exactly one record saying so, so 'nothing was lost' is checkable rather than assumed",
-    "Local development behaves like production — competing consumers, retries, dead letters, backpressure — with no broker installed",
-    "Shutting down does not discard work the broker already admitted"
+    "Publisher and handler agree on a payload at compile time, and a mismatched message never reaches the handler",
+    "A failing handler is retried boundedly, then dead-lettered, and every genuine loss leaves exactly one record",
+    "Local development behaves as production without a broker, and shutdown keeps admitted work"
   ],
-  "nonGoals": [
-    "Exactly-once delivery: handlers must be idempotent, and the in-memory broker can be told to prove it by redelivering",
-    "Ordering guarantees across messages or partitions",
-    "Depending on a vendor SDK: Redis, Google Pub/Sub, and Postgres transports are structural interfaces the application supplies",
-    "Owning the outbox table, its transaction, or its relay loop — `outbox()` is a declaration, not a runtime",
-    "Promising that a pre-1.0 minor release keeps the previous messaging contract"
-  ],
+  "nonGoals": ["Exactly-once delivery or ordering", "Owning the outbox runtime"],
   "requirements": [
     {
       "id": "at-least-once",
-      "text": [
-        "Delivery is at-least-once and duplicates are a normal outcome.",
-        "The in-memory broker can deliberately redeliver a sample of handled messages when a developer opts in, so a non-idempotent handler is found locally rather than in production."
-      ]
+      "text": "Delivery is at-least-once, and the in-memory broker can redeliver on purpose to expose non-idempotent handlers."
     },
     {
       "id": "payload-validation",
-      "text": "A delivery whose payload does not satisfy the topic's declared schema fails through the ordinary failure path — validated inside the dispatch pipeline — instead of reaching the handler with the wrong shape."
+      "text": "A payload failing the topic schema fails the delivery and never reaches the handler."
     },
     {
       "id": "bounded-retry",
-      "text": "A failed delivery is retried with exponential backoff and jitter up to the handler's configured maximum, and each retry increments the delivery attempt so the handler can see it."
+      "text": "A failure retries with jittered exponential backoff up to the handler's maximum, the attempt visible to it."
     },
     {
       "id": "dead-letter-or-drop",
-      "text": [
-        "Once retries are exhausted, a handler that declared a dead-letter queue routes the message to `<topic>.dlq` with the original topic, attempt, and error as attributes;",
-        "a handler that did not declares the message dropped."
-      ]
+      "text": "Exhausted retries route to <topic>.dlq with topic, attempt and error, or drop when no queue is declared."
     },
     {
       "id": "no-silent-loss",
-      "text": "A dead-letter with no `<topic>.dlq` subscriber is captured in a bounded in-memory buffer with its full envelope and error, rather than being reduced to a log line, so an operator can inspect or replay it."
+      "text": "A dead-letter nobody subscribes to is kept whole in a bounded buffer for inspection or replay."
     },
     {
       "id": "one-record-per-message",
-      "text": "A terminal outcome emits exactly one record for the message, never one per refusing subscriber: a dead-letter record only once the dead-letter has been accepted, a drop record only when nothing accepted it, and never both."
+      "text": "A terminal outcome emits exactly one record per message: dead-letter once accepted, else drop, never both."
     },
     {
       "id": "bounded-concurrency",
-      "text": "Each handler admits at most its configured concurrency, parks the rest in a bounded queue, and on overflow either drops with a recorded reason or throws according to its declared policy — a queue-full drop is recorded like every other drop."
+      "text": "A handler admits its concurrency, queues the rest boundedly, and drops or throws on overflow as declared, recorded."
     },
     {
       "id": "graceful-drain",
-      "text": [
-        "Stopping the broker refuses new publishes but keeps draining both in-flight and queued deliveries until they finish or the drain timeout elapses, and reports what was still pending when it timed out.",
-        "Each queued delivery still waiting at the deadline and each retry that stop cancels is recorded dropped with reason `broker_stopped`."
-      ]
+      "text": "Stop refuses new publishes and drains until the timeout, recording what remains as broker_stopped."
     },
     {
       "id": "isolated-invocation",
-      "text": "Every handler invocation runs in its own async context carrying the trace id, topic, message id, and attempt, and in its own dependency-injection scope which is closed when the invocation ends — including when the scope factory itself fails."
+      "text": "Each invocation gets its own async context and DI scope, closed even when the scope factory fails."
     },
     {
       "id": "residual-failures-are-routed",
-      "text": "A rejection that escapes the dispatch pipeline is routed to the failure router rather than surfacing as an unhandled rejection, and a failure of the routing itself is logged as an independent operational signal instead of escaping again."
+      "text": "A rejection escaping dispatch reaches the failure router, never an unhandled rejection."
     },
     {
       "id": "browser-surface",
-      "text": "The browser entry point exposes only the topic declarations, the client, and the wire protocol; no broker, transport, or server code is reachable from it."
+      "text": "The browser entry exposes only topics, the client and the wire protocol."
     },
     {
       "id": "cross-language-records",
-      "text": "The delivery lifecycle records match the shared cross-language corpus, so the TypeScript and Go brokers cannot drift on record vocabulary, ordering, or the attempt numbers they report."
+      "text": "Lifecycle records match the shared corpus, so TypeScript and Go cannot drift."
     },
     {
       "id": "event-trace-context",
-      "text": [
-        "A publish inside a telemetry span writes its traceparent and tracestate event attributes by the telemetry/otlp-push-contract rule.",
-        "Every dispatch runs its handler in a consumer span that continues that trace, or starts a new root without it; work inside the handler is that span's child.",
-        "The managed publisher sends both attributes as the W3C headers, outside the frame."
-      ]
+      "text": "A publish carries its trace context, and each handler runs in a consumer span continuing it."
     },
     {
       "id": "publish-spans",
-      "text": [
-        "A publish inside a span records a producer span, publish and the topic, of the telemetry/otlp-push-contract convention, the child of that span, and the traceparent the event carries names it.",
-        "A failed transport publish ends the span with status error and a transport error type, never the transport's message.",
-        "A publish outside a span records no span, and one in an unsampled trace records none while its event carries the unsampled flag."
-      ]
+      "text": "A publish inside a sampled span records a producer span; a failure records a type, never the transport message."
     }
   ]
 }
