@@ -127,7 +127,8 @@
               "an-absent-registry-is-adoption",
               "an-unusable-registry-fails-closed",
               "a-decision-file-is-the-file-to-edit",
-              "a-scope-with-both-forms-fails"
+              "a-scope-with-both-forms-fails",
+              "a-review-only-decision-warns-with-its-ways-out"
             ]
           }
         },

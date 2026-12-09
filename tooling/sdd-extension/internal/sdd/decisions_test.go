@@ -479,3 +479,46 @@ func TestDecisionsFindingsAreOrdered(t *testing.T) {
 		}
 	}
 }
+
+// TestDecisionsReviewOnlyWarnsWithItsWaysOut: a decision no check holds passes
+// the gate with one warning, anchored on its file, that names every way out
+// in plain words; a decision with a check draws none.
+func TestDecisionsReviewOnlyWarnsWithItsWaysOut(t *testing.T) {
+	spectest.Proves(t, "tooling/specification-driven-development", "settled-decisions-are-enforced", "a-review-only-decision-warns-with-its-ways-out")
+	root := decisionsWorkspace(t)
+	decisionFile(t, root, "", "D-001", scaleToZeroBody)
+	decisionFile(t, root, "", "pull-requests-name-deletions", reviewOnlyBody)
+	writeFixtureFile(t, filepath.Join(root, "sites", "site", "infra", "requirements.json"), `{"scaling":{"minInstances":0}}`)
+
+	report, err := BuildDecisionsResult(fixtureWorkspace("w", root))
+	if err != nil {
+		t.Fatalf("a review-only decision failed the task: %v", err)
+	}
+	if len(report.Diagnostics) != 1 {
+		t.Fatalf("diagnostics = %+v, want one warning for the review-only decision and none for the checked one", report.Diagnostics)
+	}
+	warning := report.Diagnostics[0]
+	if warning.Severity != diag.Warning || warning.Code != ErrorCodeReviewOnlyDecision ||
+		warning.Field != "decisions/pull-requests-name-deletions.json#reviewOnly" {
+		t.Fatalf("warning = %+v, want a %s warning on the decision file", warning, ErrorCodeReviewOnlyDecision)
+	}
+	for _, want := range []string{
+		`decision pull-requests-name-deletions "every pull request names what it deletes" is review-only: no check holds it`,
+		"a json-value check in decisions/pull-requests-name-deletions.json, which validate proves",
+		"an architecture declaration in putnami.architecture.json, which validate proves",
+		"a spec requirement a test proves, which the project's tests prove",
+		"a threshold requirement, which a benchmark run or an environment's telemetry proves",
+		"delete it",
+	} {
+		if !strings.Contains(warning.Message, want) {
+			t.Errorf("warning %q does not say %q", warning.Message, want)
+		}
+	}
+
+	checked := decisionsWorkspace(t)
+	decisionFile(t, checked, "", "D-001", scaleToZeroBody)
+	report, err = BuildDecisionsResult(fixtureWorkspace("w", checked))
+	if err != nil || len(report.Diagnostics) != 0 {
+		t.Fatalf("a checked decision drew %+v (%v), want nothing", report.Diagnostics, err)
+	}
+}

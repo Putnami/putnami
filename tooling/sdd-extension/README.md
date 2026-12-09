@@ -369,6 +369,14 @@ decision scale-to-zero "serverless workloads scale to zero when idle" is violate
 Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/scale-to-zero.json, not the code.
 ```
 
+A decision binds through its check. A `reviewOnly` decision passes with one
+`sdd.review_only_decision` warning that names the ways out: a `json-value`
+check (`validate` proves a declared value), an architecture declaration
+(`validate` proves a boundary), a spec requirement a test proves (the
+project's tests prove a behavior), a `threshold` requirement (a benchmark run
+or an environment's telemetry proves a measured objective), or deletion. A
+later minor refuses the mark.
+
 An absent registry is adoption, never a failure; an unusable one fails closed
 rather than enforcing the entries that happened to parse. There is **no
 verification-mode knob**: `architecture` has one because a workspace adopts a

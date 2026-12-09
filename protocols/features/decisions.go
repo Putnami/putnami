@@ -105,7 +105,9 @@ type DecisionCheckKind string
 // what the decisions this registry was built for need — a scaling floor, a
 // replica count, a flag — and a vocabulary invented ahead of a real decision is
 // a vocabulary nobody can validate against a real failure. Anything the kind
-// cannot express is `reviewOnly` until a decision that needs more exists.
+// cannot express is held by an architecture declaration, a spec requirement a
+// test proves or a threshold requirement, or is deleted; `reviewOnly` holds
+// nothing, and validate warns on it.
 const DecisionCheckKindJSONValue DecisionCheckKind = "json-value"
 
 // DecisionRule is the comparison a json-value check applies.

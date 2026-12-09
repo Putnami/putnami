@@ -248,3 +248,27 @@ func TestBlockLineFollowsTheRegistryForm(t *testing.T) {
 		t.Fatalf("a workspace with both forms got:\n%s", got)
 	}
 }
+
+// TestBlockLineSaysADecisionBindsThroughItsCheck: whatever form its registries
+// take, the line an adopting workspace reads states that a decision binds
+// through its check, with no contributor skill installed.
+func TestBlockLineSaysADecisionBindsThroughItsCheck(t *testing.T) {
+	spectest.Proves(t, "cli/context-discovery", "settled-decisions-guidance", "the-block-line-says-a-decision-binds-through-its-check")
+	for name, line := range map[string]string{
+		"decision files":       decisionsFilesLine,
+		"decisions.json files": decisionsRegistryLine,
+		"both forms":           decisionsMixedLine,
+	} {
+		if !strings.Contains(line, "A decision binds through its check") {
+			t.Errorf("the %s line does not say a decision binds through its check:\n%s", name, line)
+		}
+	}
+	dir := t.TempDir()
+	writeDecisionFile(t, dir, "D-001")
+	if err := WriteAgentEntrypoints(dir); err != nil {
+		t.Fatalf("WriteAgentEntrypoints: %v", err)
+	}
+	if agent := readGuidance(t, dir, agentEntrypointPath); !strings.Contains(agent, "A decision binds through its check") {
+		t.Fatalf("the generated AGENTS.md does not say a decision binds through its check:\n%s", agent)
+	}
+}

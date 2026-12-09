@@ -751,8 +751,11 @@ settled and who settled it, plus **exactly one** of:
   decision — while a matched file that is not valid JSON is a **violation**
   naming the parse error, never a skip. `whenMissing` decides a file whose
   pointer resolves to nothing and defaults to `satisfied`.
-- `"reviewOnly": true` — the mark of a statement no check can prove. It is
-  injected into the generated agent guidance and never fails a build.
+- `"reviewOnly": true` — the mark of a statement no check holds. A decision
+  binds through its check, so `validate` warns on the mark and names the ways
+  out: a `json-value` check, an architecture declaration, a spec requirement a
+  test proves, a `threshold` requirement, or deletion. It never fails a build;
+  a later minor refuses it.
 
 `adr` is optional and is **justification only**: the record explains why the
 decision was taken and never restates the statement, so there is no second copy

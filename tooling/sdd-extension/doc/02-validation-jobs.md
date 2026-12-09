@@ -139,9 +139,21 @@ the verdict.
   Settled 2026-09-03 by fdumay. To change it, change the decision in decisions/scale-to-zero.json, not the code.
   ```
 
-  One diagnostic per violating file, anchored on that file. An entry marked
-  `"reviewOnly": true` is carried, counted, injected into the generated agent
-  guidance by `putnami context generate`, and never changes an exit code. An
+  One diagnostic per violating file, anchored on that file. A decision binds
+  through its check. An entry marked `"reviewOnly": true` is carried and
+  counted, and never changes an exit code, but it draws one
+  `sdd.review_only_decision` warning, anchored on its `reviewOnly` member,
+  that names the ways out; a later minor refuses the mark. Each way out is a
+  check that runs somewhere:
+
+  | What the decision settles | The check that holds it | Where it runs |
+  |---|---|---|
+  | A value declared in a JSON file | a `json-value` check in the decision | `validate` |
+  | A boundary between projects | an architecture declaration in `putnami.architecture.json` | `validate` |
+  | A behavior | a spec requirement a test proves | the project's tests |
+  | A measured objective | a `threshold` requirement | a benchmark run or an environment's telemetry |
+
+  A choice none of these can hold is deleted. An
   **absent** registry is adoption, never a failure. An unusable one — duplicate
   ids, within a registry or across two, a missing field, a `settled` date that is not `YYYY-MM-DD`, an unknown
   `kind`/`rule`/`whenMissing`, a check with no glob, or an `adr` that does not

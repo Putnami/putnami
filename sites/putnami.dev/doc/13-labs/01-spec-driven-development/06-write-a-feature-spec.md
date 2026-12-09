@@ -118,7 +118,22 @@ Keep it to three short sections:
 - **Why** — what makes the choice a one-way door;
 - **What would reopen it** — the condition under which the choice is reconsidered.
 
-Then link it from the spec by workspace-relative path. The spec never embeds the decision, and there is no JSON decision format to learn: the markdown record *is* the durable decision.
+Then link it from the spec by workspace-relative path. The spec never embeds the decision: the markdown record explains it, and a value a check can hold also goes in a decision file, below.
+
+## Settle a value a check holds
+
+A choice the team must not re-decide by accident, such as a scaling floor or a flag, goes in a decision file: `decisions/<id>.json` at the workspace root binds every project, and the one in a project directory binds that project. A decision binds through its check: `validate` fails a change that breaks it, naming the decision and the file to edit. The generated `AGENTS.md` says so to every assistant, with no skill installed.
+
+A decision marked `"reviewOnly": true` has no check, so nothing stops a change that breaks it. `validate` passes it with an `sdd.review_only_decision` warning that names the ways out, and a later minor refuses the mark. Pick the check that fits what the decision settles:
+
+| What the decision settles | The check that holds it | Where it runs |
+|---|---|---|
+| A value declared in a JSON file | a `json-value` check in the decision | `validate` |
+| A boundary between projects | an architecture declaration in `putnami.architecture.json` | `validate` |
+| A behavior | a spec requirement a test proves | the project's tests |
+| A measured objective | a `threshold` requirement | a benchmark run or an environment's telemetry |
+
+A choice none of these can hold is not a decision to keep: delete its file.
 
 ## What is checked for you
 

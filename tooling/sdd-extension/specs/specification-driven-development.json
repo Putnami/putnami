@@ -70,7 +70,7 @@
     },
     {
       "id": "settled-decisions-are-enforced",
-      "text": "validate-workspace proves the root and every project registry, a decisions/<id>.json file per decision or one decisions.json but never both, against the worktree: a json-value check judges the files its globs name inside the scope directory, a violation fails naming the decision's id, statement, settled date and file, ids are unique across registries ignoring case, a reviewOnly decision reaches the agent context and never fails, an absent registry is adoption, and an unusable one fails closed."
+      "text": "validate-workspace proves the root and every project registry, decisions/<id>.json files or one decisions.json but never both, against the worktree: a json-value check judges the files its globs name in the scope directory, a violation fails naming the decision's id, statement, settled date and file, ids are unique across registries ignoring case, a reviewOnly decision reaches the agent context and warns with its ways out, an absent registry is adoption, and an unusable one fails closed."
     },
     {
       "id": "recipe-indexes-are-checked",

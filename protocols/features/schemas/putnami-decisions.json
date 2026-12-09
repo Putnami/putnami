@@ -58,7 +58,7 @@
           "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?/)*doc/adr/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\\.md$"
         },
         "reviewOnly": {
-          "$comment": "The mark of a decision no check can prove. It is injected into the generated agent context and never fails a build. Only `true` is meaningful: `false` states neither a check nor a review-only decision and is refused.",
+          "$comment": "The mark of a decision no check holds. A decision binds through its check, so `validate` warns on this mark and names the ways out: a `json-value` check, an architecture declaration, a spec requirement a test proves, a `threshold` requirement, or deletion. It never fails a build; a later minor refuses it. Only `true` is meaningful: `false` states neither a check nor a review-only decision and is refused.",
           "type": "boolean",
           "const": true
         },
@@ -66,7 +66,7 @@
       }
     },
     "jsonValueCheck": {
-      "$comment": "v1 has exactly ONE check kind, and the boundary is deliberate: `json-value` expresses \"this declared value is (not) X\", which is what the decisions this registry was built for need. Anything it cannot express stays `reviewOnly` until a real decision needs more. Rules nobody has a decision for are not added.",
+      "$comment": "v1 has exactly ONE check kind, and the boundary is deliberate: `json-value` expresses \"this declared value is (not) X\", which is what the decisions this registry was built for need. A decision it cannot express is held by an architecture declaration, a spec requirement a test proves or a `threshold` requirement, or deleted. Rules nobody has a decision for are not added.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "files", "pointer", "rule", "value"],

@@ -101,7 +101,8 @@
           "kind": "acceptance",
           "checks": [
             "the-block-names-the-decision-files-and-lists-no-decision",
-            "the-block-line-follows-the-registry-form"
+            "the-block-line-follows-the-registry-form",
+            "the-block-line-says-a-decision-binds-through-its-check"
           ]
         }
       },

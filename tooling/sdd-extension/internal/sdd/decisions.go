@@ -78,7 +78,8 @@ type DecisionsReport struct {
 	// Findings are the violations, one per violating file, each anchored on
 	// that file's workspace-relative path.
 	Findings []DecisionFinding `json:"findings,omitempty"`
-	// Diagnostics carries the registries' own errors.
+	// Diagnostics carries the registries' own errors, and one warning per
+	// review-only decision.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
 }
 
@@ -246,6 +247,7 @@ func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 			decision := sourced.Decision
 			if decision.IsReviewOnly() {
 				report.Summary.ReviewOnly++
+				report.Diagnostics = append(report.Diagnostics, reviewOnlyWarning(sourced))
 				continue
 			}
 			report.Summary.Enforced++
@@ -301,6 +303,48 @@ func BuildDecisionsResult(ws *workspace.Workspace) (DecisionsReport, error) {
 			protocolcli.ErrInvalidConfig), report)
 	}
 	return report, nil
+}
+
+// ErrorCodeReviewOnlyDecision is the warning a decision no check holds draws.
+const ErrorCodeReviewOnlyDecision = "sdd.review_only_decision"
+
+// reviewOnlyWarning is the one warning a review-only decision draws.
+//
+// A decision binds through its check: one only a reviewer holds is re-decided
+// the day nobody reads it. The CLI is what every workspace runs, with or
+// without the contributor skills, so the warning itself names every way out
+// and where each kind of check runs. It never changes the verdict; a later
+// minor refuses the mark.
+func reviewOnlyWarning(sourced featureproto.SourcedDecision) diag.Diagnostic {
+	decision := sourced.Decision
+	return diag.Warningf(ErrorCodeReviewOnlyDecision,
+		documentField(sourced.Source, decisionMember(sourced, "reviewOnly")),
+		"decision %s %q is review-only: no check holds it, so nothing stops a change that breaks it. "+
+			"Give it a check, or delete it: "+
+			"a value declared in a JSON file takes a json-value check in %s, which validate proves; "+
+			"a boundary between projects takes an architecture declaration in putnami.architecture.json, which validate proves; "+
+			"a behavior takes a spec requirement a test proves, which the project's tests prove; "+
+			"a measured objective takes a threshold requirement, which a benchmark run or an environment's telemetry proves; "+
+			"a choice none of these can hold is not a decision to keep, so delete it. "+
+			"A later minor refuses a review-only decision.",
+		decision.ID, decision.Statement, sourced.Source)
+}
+
+// ReviewOnlyNotice is what the default output of a run shows about the
+// review-only decisions: one line per decision, its file and its warning, or
+// "" when every decision carries a check. A warning of a passing task shows
+// only in verbose and machine output, and a workspace that adopts the CLI
+// alone must still read the ways out, so the task publishes this text as a
+// summary every output shows.
+func ReviewOnlyNotice(report DecisionsReport) string {
+	var lines []string
+	for _, diagnostic := range report.Diagnostics {
+		if diagnostic.Code != ErrorCodeReviewOnlyDecision {
+			continue
+		}
+		lines = append(lines, "  "+diagnostic.Field+": warning: "+diagnostic.Message)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // decisionMember names member of one decision inside the file that holds it:

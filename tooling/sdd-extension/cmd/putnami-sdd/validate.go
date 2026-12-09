@@ -402,6 +402,9 @@ func runDecisionsValidate(ctx *pctx.Context, emit *jsonl.Emitter, _ []string) (s
 		emit.DiagnosticWithCode(string(diag.Error), finding.Message, finding.Path, 0, 0,
 			featureproto.ErrorCodeDecisionViolated)
 	}
+	if notice := sdd.ReviewOnlyNotice(report); notice != "" {
+		emit.SummaryWithData(notice, map[string]any{"visibility": "always"})
+	}
 	emit.Summary(fmt.Sprintf("decisions: %d registr(ies), %d settled (%d enforced, %d review-only), %d file(s) checked, %d violation(s)",
 		len(report.Registries), report.Summary.Decisions, report.Summary.Enforced, report.Summary.ReviewOnly,
 		report.Summary.FilesChecked, report.Summary.Violations))
