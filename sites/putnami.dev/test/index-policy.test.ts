@@ -218,8 +218,9 @@ describe('deployed composition', () => {
 /**
  * The configuration the platform publishes for an environment, computed by the
  * Cloud extension's own `config publish --dry-run`: it merges the shared
- * `conf/.env.yaml` and `conf/env.<env>.yaml` in publish order, fills the
- * schema defaults and writes nothing. No value of the files read alone says
+ * `conf/.env.yaml` and `conf/env.<env>.yaml` in publish order, stores no field
+ * the files leave out, even when the schema gives it a default, and writes
+ * nothing. No value of the files read alone says
  * what the environment gets: a value in the shared file reaches them all.
  */
 function publishedConfig(environment: string): Record<string, Record<string, unknown>> {
@@ -240,6 +241,13 @@ function publishedConfig(environment: string): Record<string, Record<string, unk
   return Object.fromEntries(plan.data.configs.map((config) => [config.path, config.values]));
 }
 
+function schemaDefault(path: string, name: string): unknown {
+  const schema = JSON.parse(readFileSync(joinPath(PROJECT_ROOT, 'schema', 'config.json'), 'utf8')) as {
+    configs: { path: string; fields: { name: string; default?: unknown }[] }[];
+  };
+  return schema.configs.find((config) => config.path === path)?.fields.find((field) => field.name === name)?.default;
+}
+
 describe('deployed environments', () => {
   specTest(
     'publishes staging off the index and without audience measurement, and prod indexable',
@@ -253,9 +261,14 @@ describe('deployed environments', () => {
       expect(staging['app']?.['indexable']).toBe(false);
       expect(staging['analytics']?.['enabled']).toBe(false);
 
-      // Prod keeps the default and the measurement it had.
+      // Prod keeps the default and the measurement it had. Publish stores no
+      // field the files leave out, so prod may store no `indexable` and then
+      // serves its default, `true`; a stored value must be `true`.
       const prod = publishedConfig('prod');
-      expect(prod['app']?.['indexable']).toBe(true);
+      const storedIndexable = prod['app']?.['indexable'];
+      const prodIndexable =
+        storedIndexable === undefined ? schemaDefault('app', 'indexable') === 'true' : storedIndexable === true;
+      expect(prodIndexable).toBe(true);
       expect(prod['analytics']?.['enabled']).toBe(true);
     },
     // Two runs of the CLI, each a few seconds on a loaded machine: well past bun's 5 s default.
