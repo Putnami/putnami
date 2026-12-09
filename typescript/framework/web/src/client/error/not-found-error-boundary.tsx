@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { isRouteErrorResponse, useRouteError } from '../bindings/route-data';
 import { ErrorBoundary } from './error-boundary';
 
 export function NotFoundErrorBoundary({

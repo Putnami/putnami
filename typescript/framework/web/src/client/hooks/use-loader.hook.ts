@@ -1,9 +1,9 @@
-import { useLoaderData as _useLoaderData } from 'react-router';
+import { useLoaderData as _useLoaderData } from '../bindings/route-data';
 
 /**
  * Returns the loader data for the current route.
  *
- * This hook is a typed wrapper around React Router's `useLoaderData`.
+ * This hook is the router's `useLoaderData`, typed by the reader.
  *
  * @template R - The expected return type of the loader data
  * @returns The loader data cast to type R
@@ -27,4 +27,4 @@ import { useLoaderData as _useLoaderData } from 'react-router';
  * const data = useLoaderData<LoaderData>();
  * ```
  */
-export const useLoaderData = <R = unknown>(): R => _useLoaderData() as R;
+export const useLoaderData = <R = unknown>(): R => _useLoaderData<R>();

@@ -89,18 +89,19 @@ export interface NavigateFunction {
   (delta: number): void | Promise<void>;
 }
 
-/** What a submission sends: a form, a button or input of a form, its data, or a JSON value. */
+/**
+ * What a submission sends, always as form fields: a form, a button or input of
+ * a form, its data, or a record of field names to values. A JSON or text body
+ * is not sent: post a `FormData` instead.
+ */
 export type SubmitTarget =
   | HTMLFormElement
   | HTMLButtonElement
   | HTMLInputElement
   | FormData
   | URLSearchParams
-  | JsonValue
+  | Record<string, string>
   | null;
-
-/** A JSON value. */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 /** The options of a fetcher's submission. */
 export interface SubmitOptions {
@@ -108,8 +109,8 @@ export interface SubmitOptions {
   method?: FormMethod;
   /** The address the submission posts to, the current route's by default. */
   action?: string;
-  /** How the body is encoded. */
-  encType?: 'application/x-www-form-urlencoded' | 'multipart/form-data' | 'application/json' | 'text/plain';
+  /** How the form fields are encoded; a JSON or text body is not sent. */
+  encType?: 'application/x-www-form-urlencoded' | 'multipart/form-data';
   /** Keeps the scroll position after the submission. */
   preventScrollReset?: boolean;
   /** Whether a relative `action` resolves from the route hierarchy or the URL's segments. */
@@ -147,9 +148,11 @@ export interface FetcherWithComponents<TData = any> extends Fetcher<TData> {
 }
 
 /** The props of a router form. */
-export interface FormProps extends Omit<React.FormHTMLAttributes<HTMLFormElement>, 'method' | 'action'> {
+export interface FormProps extends Omit<React.FormHTMLAttributes<HTMLFormElement>, 'method' | 'action' | 'encType'> {
   /** The method, `get` by default. */
   method?: FormMethod;
+  /** How the form fields are encoded; a JSON or text body is not sent. */
+  encType?: SubmitOptions['encType'];
   /** The address the form posts to, the current route's by default. */
   action?: string;
   /** Whether a relative `action` resolves from the route hierarchy or the URL's segments. */
@@ -279,8 +282,6 @@ export interface RouteObject {
   lazy?(): Promise<Partial<Omit<RouteObject, 'id' | 'path' | 'index' | 'caseSensitive' | 'children' | 'lazy'>>>;
   element?: React.ReactNode | null;
   errorElement?: React.ReactNode | null;
-  /** What a lazy route renders while its module loads during hydration. */
-  hydrateFallbackElement?: React.ReactNode | null;
   Component?: React.ComponentType | null;
   ErrorBoundary?: React.ComponentType | null;
   handle?: unknown;

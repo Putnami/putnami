@@ -4,7 +4,7 @@ This guide helps you migrate from React v1 to v2 in Putnami. The v2 release incl
 
 ## Router API of its own (breaking)
 
-`@putnami/web` no longer re-exports React Router's API: hooks, components and types carry the framework's own types, and `react-router` is not imported by an application.
+`@putnami/web` runs on a router of its own and no longer depends on React Router: hooks, components and types carry the framework's own types, and `react-router` is not imported by an application.
 
 ### Removed hooks
 
@@ -41,11 +41,26 @@ The framework's types leave out what its router will not keep:
 - `useFetcher<typeof loader>()`: name the data type, `useFetcher<Data>()`; the data is no longer inferred from a loader.
 - `viewTransition` and `flushSync` on `navigate`, `Link` and `Form`: no replacement.
 - `discover`, `mask` and `prefetch="viewport"` on `Link`: use `prefetch="intent"` or `"render"`.
-- `formEncType`, `json` and `text` on `useNavigation()`: read `formData` of a form submission. A `<Form encType="text/plain">` navigation exposes no body while it runs; keep the value you submitted in the component's state.
+- `formEncType`, `json` and `text` on `useNavigation()`: read `formData` of a form submission.
 
-### React Router
+### Submissions send form fields
 
-`@putnami/web` requires `react-router` `^7.18.1`.
+A submission sends form fields, URL-encoded or multipart: `SubmitOptions.encType` takes `application/x-www-form-urlencoded` or `multipart/form-data`, and `fetcher.submit` takes a form, a submit button or input, a `FormData`, a `URLSearchParams` or a record of strings. The `JsonValue` type is gone. A JSON or text submission, `encType: 'application/json'` or `'text/plain'` on a call, a `<Form>` or a submit button's `formEncType`, is refused with an error. Post a `FormData`, and parse it in the action:
+
+```ts
+// Before
+fetcher.submit({ ids: [1, 2] }, { method: 'post', encType: 'application/json' });
+// After
+const body = new FormData();
+body.set('ids', JSON.stringify([1, 2]));
+fetcher.submit(body, { method: 'post' });
+```
+
+### React Router leaves the dependencies
+
+`@putnami/web` no longer depends on `react-router`. The router it runs keeps the API listed above and React Router's behavior for it: route matching and ranking, revalidation, fetchers, scroll restoration and error boundaries. An application that imported `react-router` itself declares it as its own dependency, and its components do not read the framework's router.
+
+A history entry's state is `{ usr, key }`: an application that read `history.state.idx`, which React Router wrote, no longer finds it. The hydration payload and the generated client change: rebuild the application, as for any release of `@putnami/web`. A generated route no longer carries `hydrateFallbackElement`, and `RouteObject` drops it: the router loads a page's lazy routes before it hydrates.
 
 ## Overview of Changes
 
@@ -104,7 +119,7 @@ router.add('/docs/[package]/[topic]', 'topic-handler');
 
 ### 3. Update Link Components
 
-If you're using React Router's `Link` directly, consider switching to Putnami's enhanced `Link`:
+A `Link` imported from `react-router` throws while it renders under the framework's own router, which is no React Router, so the page shows its error boundary: use the `Link` of `@putnami/web`:
 
 **Before (v1):**
 ```tsx
@@ -215,7 +230,7 @@ run `putnami-web-manifest-diff` in CI to review rendering changes.
 
 ### Issue: Prefetching not working
 
-**Solution**: Make sure you're using the `Link` component from `@putnami/web`, not directly from `react-router`.
+**Solution**: Make sure you're using the `Link` component from `@putnami/web`. A `Link` from `react-router` throws while it renders under the framework's router, so the page shows its error boundary.
 
 ## Need Help?
 

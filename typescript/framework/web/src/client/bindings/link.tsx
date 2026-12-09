@@ -17,6 +17,17 @@ export type LinkProps = RouterLinkProps & { prefetch?: PrefetchBehavior };
 const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
 /**
+ * Names a component for React DevTools within the expression that creates it.
+ * Called as `/* @__PURE__ *\/ named(...)`, a bundle that never renders the
+ * component drops it, with the modules only it imports: an islands bundle
+ * whose islands render no link carries neither this file nor the router.
+ */
+function named<T extends { displayName?: string }>(displayName: string, component: T): T {
+  component.displayName = displayName;
+  return component;
+}
+
+/**
  * Loads the route modules of `to` and warms its JSON loader endpoint, so a
  * navigation to it has both ready. It does not run the route's loader: a
  * loader that redirects would navigate on a hover.
@@ -74,11 +85,14 @@ const isModifiedClick = (event: React.MouseEvent) =>
  * path served in the default locale only (`i18n.exclude`), and a path that
  * names a locale (`/fr/pricing`), link to it as written.
  */
-export const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(function Link(props, ref) {
-  return useInRouterContext() ? <RoutedLink {...props} ref={ref} /> : <PlainLink {...props} ref={ref} />;
-});
+export const Link = /* @__PURE__ */ named(
+  'Link',
+  /* @__PURE__ */ React.forwardRef<HTMLAnchorElement, LinkProps>(function Link(props, ref) {
+    return useInRouterContext() ? <RoutedLink {...props} ref={ref} /> : <PlainLink {...props} ref={ref} />;
+  }),
+);
 
-const RoutedLink = React.forwardRef<HTMLAnchorElement, LinkProps>(function RoutedLink(
+const RoutedLink = /* @__PURE__ */ React.forwardRef<HTMLAnchorElement, LinkProps>(function RoutedLink(
   {
     to,
     prefetch = 'none',
@@ -160,7 +174,7 @@ const RoutedLink = React.forwardRef<HTMLAnchorElement, LinkProps>(function Route
   );
 });
 
-const PlainLink = React.forwardRef<HTMLAnchorElement, LinkProps>(function PlainLink(
+const PlainLink = /* @__PURE__ */ React.forwardRef<HTMLAnchorElement, LinkProps>(function PlainLink(
   {
     to,
     prefetch: _prefetch,

@@ -1,8 +1,10 @@
 import { describe, expect } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { renderToString } from 'react-dom/server';
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { Outlet, RouterProvider } from '../../src/client/bindings/provider';
 import { useActionData } from '../../src/client/hooks/use-action-data.hook';
+import type { RouteObject } from '../../src/shared/router.types';
+import { createMemoryRouter } from '../utils/memory-router';
 
 /** The page reads what its post answered. */
 function Page() {
@@ -11,7 +13,7 @@ function Page() {
 }
 
 /** The routes the generated client writes for `n/layout.tsx`, `n/page.tsx` and `n/action.ts`. */
-function routes() {
+function routes(): RouteObject[] {
   const action = async () => ({ ok: true, status: 200, saved: 'n' });
   return [
     {
@@ -42,7 +44,6 @@ describe('useActionData under a layout at the same address', () => {
     async () => {
       for (const to of ['/n', '/n?index']) {
         const router = createMemoryRouter(routes(), { initialEntries: ['/n'] });
-        await router.initialize();
         expect(renderToString(<RouterProvider router={router} />)).toContain('idle');
 
         await router.navigate(to, { formMethod: 'post', formData: new FormData() });

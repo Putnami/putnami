@@ -48,7 +48,8 @@ for (const [attribute, value, content] of [
 }
 
 const { createRoot } = await import('react-dom/client');
-const { createMemoryRouter, Outlet, RouterProvider } = await import('react-router');
+const { createMemoryRouter } = await import('../../utils/memory-router');
+const { Outlet, RouterProvider } = await import('../../../src/client/bindings/provider');
 const { Meta, Title } = await import('../../../src/client/document');
 
 const errors: string[] = [];

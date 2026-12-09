@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
+import { specTest } from '@putnami/runtime/spectest';
 import { resolve } from 'node:path';
 import type { BindingsReport } from '../fixtures/router-bindings/browser';
 
@@ -84,9 +85,17 @@ describe('React bindings of the Putnami router in a browser', () => {
     expect(report.form['index']).toEqual({ form: 'page data ?q=x&index=', load: 'page data ?index' });
   });
 
-  it('prefetches the route module and the loader endpoint on intent', () => {
-    expect(report.link['intent']).toEqual({ lazy: ['lazy'], prefetched: ['/lazy.json'] });
-  });
+  specTest(
+    'prefetches the route module and the loader endpoint on intent',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'link-navigation',
+      check: 'a-link-prefetches-its-route-on-intent',
+    },
+    () => {
+      expect(report.link['intent']).toEqual({ lazy: ['lazy'], prefetched: ['/lazy.json'] });
+    },
+  );
 
   it('submits a form and a fetcher form through the route action, with the CSRF header', () => {
     expect(report.form['form']).toEqual({
@@ -103,13 +112,25 @@ describe('React bindings of the Putnami router in a browser', () => {
     expect(report.form['pathRelative']).toEqual({ data: 'x', posted: 1 });
   });
 
-  it('refuses a form encoded as plain text, and posts nothing', () => {
-    // A form's encType, or its submitter's formEncType.
-    expect(report.form['plain']).toEqual({
-      posted: 0,
-      errors: ['Unsupported encType text/plain', 'Unsupported encType text/plain'],
-    });
-  });
+  specTest(
+    'refuses a form encoded as plain text, and posts nothing',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'router-api',
+      check: 'a-json-or-text-submission-is-refused',
+    },
+    () => {
+      // A form's encType, then a `text/plain` submitter of a multipart form: the submitter's formEncType wins.
+      expect(report.form['plain']).toEqual({
+        posted: 0,
+        errors: ['Unsupported encType text/plain', 'Unsupported encType text/plain'],
+      });
+      // A fetcher submission that asks for JSON.
+      expect(report.form['json']).toBe('Unsupported encType application/json');
+      // A submitter whose encoding the browser does not know posts with its multipart form's encoding.
+      expect(report.form['bogus']).toEqual({ encodings: ['multipart/form-data'] });
+    },
+  );
 
   it('skips the revalidation of a fetcher submission that says defaultShouldRevalidate false', () => {
     expect(report.form['fetcher']).toEqual({
@@ -134,6 +155,10 @@ describe('React bindings of the Putnami router in a browser', () => {
       restoration: 'manual',
       // The layout's restoration and the page's own, which mounted after hydration.
       mountedLater: [0, 0],
+      // Under <StrictMode> React runs the effects of the hydrated page twice: it still keeps the reader's
+      // scroll, through a revalidation too, and the next navigation scrolls to the top.
+      strictHydration: [],
+      strictPush: [0],
     });
   });
 

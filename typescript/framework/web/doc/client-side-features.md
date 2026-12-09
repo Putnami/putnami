@@ -655,7 +655,7 @@ function AdminNav() {
 
 ### `getSecurityContext()`
 
-Access the security context outside React components (e.g. in React Router loaders):
+Access the security context outside React components (e.g. in route loaders):
 
 ```typescript nocheck
 import { getSecurityContext } from '@putnami/web';

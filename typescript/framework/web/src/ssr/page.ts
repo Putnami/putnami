@@ -63,7 +63,7 @@ export interface PageDefinition {
   readonly static?: StaticConfig;
   /**
    * Declarative security requirement, populated when `.secure()` was called.
-   * Surfaced for the SSR generator so it can attach it to React Router's
+   * Surfaced for the SSR generator so it can attach it to the router's
    * `route.handle.security` (consumed for client-side route gating).
    */
   readonly security?: ClientSecurityRequirement;

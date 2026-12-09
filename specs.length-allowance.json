@@ -124,7 +124,7 @@
     "tooling/scaffold/specs/project-scaffolding.json": 851,
     "tooling/sdd-extension/specs/specification-driven-development.json": 2459,
     "typescript/extension/specs/typescript-project-toolchain.json": 5850,
-    "typescript/framework/web/specs/web-application-delivery.json": 2411,
+    "typescript/framework/web/specs/web-application-delivery.json": 2410,
     "typescript/framework/web/specs/web-localization.json": 1276,
     "typescript/samples/10-service-to-service/specs/ts-first-party-client-matrix.json": 630
   }

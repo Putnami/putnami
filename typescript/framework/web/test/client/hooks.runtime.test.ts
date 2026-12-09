@@ -1,11 +1,14 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { FakeDocument } from '../utils/fake-document';
 
-// Capture the real modules so the mocks can be restored after this file. bun's
-// `mock.restore()` does not undo `mock.module()`, so without this the react and
-// react-router stubs would leak into other suites that import the real modules.
+// The router's contexts are read before React is mocked: they are created by the real React.
+const { RouteContext, RouterContext, RouterStateContext } = await import('../../src/client/bindings/contexts');
+const { createPath, joinBasename, parsePath } = await import('../../src/shared/router/paths');
+
+// Capture the real module so the mock can be restored after this file. bun's
+// `mock.restore()` does not undo `mock.module()`, so without this the react
+// stub would leak into other suites that import the real module.
 const realReact = { ...(await import('react')) };
-const realReactRouter = { ...(await import('react-router')) };
 const originalFetch = globalThis.fetch;
 
 let stateCursor = 0;
@@ -51,26 +54,38 @@ const flushMicrotasks = async () => {
   await Promise.resolve();
 };
 
-const useActionDataMock = mock(() => ({ ok: true, status: 201, message: 'saved' }));
-const useLoaderDataMock = mock(() => ({ page: 'docs' }));
-const useRouteLoaderDataMock = mock((id: string) => ({ id, title: 'root-data' }));
-const fetcherLoadMock = mock(() => undefined);
-const useFetcherMock = mock(() => ({
-  state: 'idle',
-  data: undefined,
-  load: fetcherLoadMock,
-}));
-const dataRouterContext = { name: 'DataRouterContext' };
 const lazyDocsMock = mock(async () => ({}));
-const dataRouterValue = { router: { routes: [{ path: '/docs', lazy: lazyDocsMock }] } };
-const useResolvedPathMock = mock((to: string | { pathname?: string }) => ({
-  pathname: typeof to === 'string' ? to : (to.pathname ?? '/resolved'),
-}));
-// The basename the mocked router is mounted under, applied by `useHref`.
+// The basename the fake router is mounted under, applied by its `createHref`.
 let routerBasename = '';
-const useHrefMock = mock((to: string) => `${routerBasename}${to}`);
+const fakeRouter = {
+  routes: [{ path: '/docs', lazy: lazyDocsMock }],
+  get basename() {
+    return routerBasename || undefined;
+  },
+  createHref: (to: string | { pathname?: string }) =>
+    joinBasename(routerBasename || undefined, createPath(typeof to === 'string' ? parsePath(to) : to)),
+  retainFetcher: () => undefined,
+  deleteFetcher: () => undefined,
+  state: undefined as unknown,
+};
+const routerState = {
+  location: { pathname: '/', search: '', hash: '', state: null, key: 'default' },
+  matches: [{ route: { id: 'root' } }, { route: { id: 'page' } }],
+  loaderData: { page: { page: 'docs' }, root: { id: 'root', title: 'root-data' } },
+  actionData: { page: { ok: true, status: 201, message: 'saved' } },
+  errors: null,
+  fetchers: new Map(),
+};
+fakeRouter.state = routerState;
+const routeValue = { matches: routerState.matches, outlet: null };
+const contextValues = new Map<unknown, unknown>([
+  [RouterContext, fakeRouter],
+  [RouterStateContext, routerState],
+  [RouteContext, routeValue],
+]);
 
 mock.module('react', () => ({
+  ...realReact,
   useState<T>(initial: T | (() => T)) {
     const index = stateCursor++;
     if (!(index in stateStore)) {
@@ -103,24 +118,13 @@ mock.module('react', () => ({
   useCallback<T extends (...args: never[]) => unknown>(callback: T) {
     return callback;
   },
-  useContext: (context: unknown) => (context === dataRouterContext ? dataRouterValue : undefined),
+  useContext: (context: unknown) => contextValues.get(context),
+  useId: () => 'fetcher-id',
   useRef<T>(initialValue: T) {
     const index = refCursor++;
     refStore[index] ||= { current: initialValue };
     return refStore[index] as { current: T };
   },
-}));
-
-mock.module('react-router', () => ({
-  useActionData: () => useActionDataMock(),
-  useLoaderData: () => useLoaderDataMock(),
-  useRouteLoaderData: (id: string) => useRouteLoaderDataMock(id),
-  useFetcher: () => useFetcherMock(),
-  useResolvedPath: (to: string | { pathname?: string }) => useResolvedPathMock(to),
-  useHref: (to: string) => useHrefMock(to),
-  matchRoutes: realReactRouter.matchRoutes,
-  parsePath: realReactRouter.parsePath,
-  UNSAFE_DataRouterContext: dataRouterContext,
 }));
 
 const hooks = await import('../../src/client/hooks');
@@ -142,7 +146,6 @@ const makeHangingFetchMock = () =>
 
 afterAll(() => {
   mock.module('react', () => realReact);
-  mock.module('react-router', () => realReactRouter);
 });
 
 describe('hook runtime behavior', () => {
@@ -156,14 +159,8 @@ describe('hook runtime behavior', () => {
     effectCleanups.length = 0;
     memoDeps.length = 0;
     memoValues.length = 0;
-    useActionDataMock.mockClear();
-    useLoaderDataMock.mockClear();
-    useRouteLoaderDataMock.mockClear();
-    useFetcherMock.mockClear();
-    useResolvedPathMock.mockClear();
-    useHrefMock.mockClear();
     routerBasename = '';
-    fetcherLoadMock.mockClear();
+    lazyDocsMock.mockClear();
     (globalThis as unknown as { document?: FakeDocument; fetch?: typeof fetch }).document = new FakeDocument();
   });
 
@@ -339,7 +336,7 @@ describe('hook runtime behavior', () => {
 
     // The route module loads, the loader does not run: a redirecting loader would navigate.
     expect(lazyDocsMock).toHaveBeenCalled();
-    expect(fetcherLoadMock).not.toHaveBeenCalled();
+    expect(prefetch.fetcher.state).toBe('idle');
     expect(appendedLinks).toHaveLength(1);
     expect(appendedLinks[0]?.['href']).toBe('/docs.json');
   });

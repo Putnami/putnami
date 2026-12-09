@@ -1,0 +1,48 @@
+{
+  "generatePath /w/:id {\"id\":\"a b\"}": "/w/a%20b",
+  "generatePath /w/:id/files/* {\"id\":\"x\",\"*\":\"a/b c\"}": "/w/x/files/a/b c",
+  "generatePath /:lang?/about {}": "/about",
+  "generatePath /:lang?/about {\"lang\":\"fr\"}": "/fr/about",
+  "generatePath /docs/* {}": "/docs",
+  "generatePath /a/b? {}": "/a/b",
+  "generatePath w/:id {\"id\":\"é\"}": "w/%C3%A9",
+  "generatePath / {}": "/",
+  "generatePath /files/* {\"*\":\"\"}": "/files",
+  "generatePath /a/*/b {\"*\":\"x\"}": "/a/*/b",
+  "generatePath /a/:b?/c {}": "/a/c",
+  "resolvePath b from /a": {
+    "pathname": "/a/b",
+    "search": "",
+    "hash": ""
+  },
+  "resolvePath ../b from /a/c": {
+    "pathname": "/a/b",
+    "search": "",
+    "hash": ""
+  },
+  "resolvePath ../../.. from /a": {
+    "pathname": "/",
+    "search": "",
+    "hash": ""
+  },
+  "resolvePath ./b/ from /a": {
+    "pathname": "/a/b/",
+    "search": "",
+    "hash": ""
+  },
+  "resolvePath /x//y from /a": {
+    "pathname": "/x/y",
+    "search": "",
+    "hash": ""
+  },
+  "resolvePath ?q=1 from /a": {
+    "pathname": "/a",
+    "search": "?q=1",
+    "hash": ""
+  },
+  "resolvePath #h from /a/": {
+    "pathname": "/a/",
+    "search": "",
+    "hash": "#h"
+  }
+}

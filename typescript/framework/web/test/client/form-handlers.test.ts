@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import { createMemoryRouter, isRouteErrorResponse } from 'react-router';
+import { isRouteErrorResponse, RELOAD_DOCUMENT_HEADER } from '../../src/shared/router/responses';
+import { createMemoryRouter } from '../utils/memory-router';
 import { actionHandler as clientActionHandler } from '../../src/client/form/action.handler';
 import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
 import { setRouterRoutes } from '../../src/client/router/router-routes';
@@ -40,7 +41,6 @@ describe('Client Form Handlers', () => {
       const response = await handler({
         request: new Request('http://localhost/tasks'),
         params: {},
-        unstable_pattern: '/tasks',
         context: undefined,
       });
 
@@ -112,6 +112,8 @@ describe('Client Form Handlers', () => {
 
       try {
         const stale = router.navigate('/slow');
+        // The second navigation starts once the first one's fetch is in flight.
+        while (!signals.has('http://localhost/slow.json')) await Bun.sleep(1);
         await router.navigate('/fast');
         await stale;
       } finally {
@@ -250,7 +252,6 @@ describe('Client Form Handlers', () => {
       await pageLoaderHandler()({
         request: new Request('http://localhost/tasks?page=2&sort=name'),
         params: {},
-        unstable_pattern: '/tasks',
         context: undefined,
       });
 
@@ -353,7 +354,7 @@ describe('Client Form Handlers', () => {
             Object.defineProperty(followed, 'url', { value: url });
             return followed;
           });
-        const isDocumentLoad = (result: Response) => result.headers.get('X-Remix-Reload-Document') === 'true';
+        const isDocumentLoad = (result: Response) => result.headers.has(RELOAD_DOCUMENT_HEADER);
 
         beforeEach(() => {
           setRouterRoutes(
@@ -457,13 +458,12 @@ describe('Client Form Handlers', () => {
       expect(typeof handler).toBe('function');
     });
 
-    it('uses the route pattern for layout JSON requests', async () => {
-      const handler = layoutLoaderHandler();
+    it('drops the catch-all of the route pattern for layout JSON requests', async () => {
+      const handler = layoutLoaderHandler('/docs/*');
 
       await handler({
         request: new Request('http://localhost/docs/getting-started'),
         params: {},
-        unstable_pattern: '/docs/*',
         context: undefined,
       });
 
@@ -473,29 +473,7 @@ describe('Client Form Handlers', () => {
       });
     });
 
-    it('derives the layout URL from the framework-supplied pattern, not unstable_pattern', async () => {
-      // The generator threads the framework-owned route pattern into the handler.
-      // It must win over React Router's experimental `unstable_pattern` so the
-      // derivation survives that field being renamed/removed in a 7.x minor.
-      const handler = layoutLoaderHandler('/docs');
-
-      await handler({
-        request: new Request('http://localhost/docs/getting-started'),
-        params: {},
-        // Deliberately wrong/foreign to prove it is NOT the source of truth.
-        unstable_pattern: '/SHOULD-NOT-BE-USED/*',
-        context: undefined,
-      });
-
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/docs-layout.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
-      });
-    });
-
-    it('derives the layout URL from the framework pattern even when unstable_pattern is absent', async () => {
-      // A future react-router could drop `unstable_pattern` entirely; the
-      // framework pattern must still produce the correct endpoint.
+    it('derives the layout URL from the pattern the generator threads', async () => {
       const handler = layoutLoaderHandler('/docs');
 
       await handler({
@@ -519,7 +497,6 @@ describe('Client Form Handlers', () => {
       await handler({
         request: new Request('http://localhost/app/docs/getting-started'),
         params: {},
-        unstable_pattern: '/docs/*',
         context: undefined,
       });
 
@@ -533,7 +510,6 @@ describe('Client Form Handlers', () => {
       await layoutLoaderHandler('/docs')({
         request: new Request('http://localhost/docs/guide?lang=fr'),
         params: {},
-        unstable_pattern: '/docs/*',
         context: undefined,
       });
 
@@ -543,23 +519,6 @@ describe('Client Form Handlers', () => {
       });
     });
 
-    it('falls back to unstable_pattern when the framework pattern is not supplied', async () => {
-      // Older generated bundles call `layoutLoaderHandler()` without a pattern;
-      // the experimental field remains a last-resort fallback.
-      const handler = layoutLoaderHandler();
-
-      await handler({
-        request: new Request('http://localhost/docs/getting-started'),
-        params: {},
-        unstable_pattern: '/docs/*',
-        context: undefined,
-      });
-
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/docs-layout.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
-      });
-    });
     describe('under a dynamic segment', () => {
       const fillsParams = {
         feature: 'typescript/web-application-delivery',
@@ -602,17 +561,6 @@ describe('Client Form Handlers', () => {
         });
 
         expectLayoutFetch('http://localhost/app/w/acme-layout.json?tab=2');
-      });
-
-      it('fills the unstable_pattern fallback and drops its catch-all', async () => {
-        await layoutLoaderHandler()({
-          request: new Request('http://localhost/w/acme/docs/intro'),
-          params: { workspace: 'acme', '*': 'docs/intro' },
-          unstable_pattern: '/w/:workspace/*',
-          context: undefined,
-        });
-
-        expectLayoutFetch('http://localhost/w/acme-layout.json');
       });
 
       it('drops an optional segment that has no value', async () => {

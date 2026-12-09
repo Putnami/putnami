@@ -1,4 +1,6 @@
-import { data, generatePath } from 'react-router';
+import { generatePath } from '../../shared/router/paths';
+import type { Params } from '../../shared/router.types';
+import { data } from '../../shared/router/responses';
 import { LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } from '../../shared/client-redirect';
 import { clientFetchTimeoutMs } from './fetch-timeout';
 import { routerRedirect } from './follow-redirect';
@@ -6,11 +8,8 @@ import { httpStatusText } from './status-text';
 
 type LoaderHandlerArgs = {
   request: Request;
-  params: Record<string, string>;
-  // React Router's experimental matched-pattern field. Kept only as a
-  // last-resort fallback — see `resolveLayoutPath`.
-  unstable_pattern?: string;
-  context: unknown;
+  params: Params;
+  context?: unknown;
 };
 
 /**
@@ -32,11 +31,9 @@ function clientBasename(): string {
 /**
  * Resolve the path of a layout's JSON endpoint, without basename or suffix.
  *
- * The pattern is the framework-owned one threaded by the route generator
- * (`layoutLoaderHandler('/w/:workspace')`), so the derivation does not depend on
- * React Router's experimental `unstable_pattern` field, which can be renamed or
- * removed across react-router 7.x minors. `unstable_pattern` is used only when
- * the framework did not supply a pattern (e.g. an older generated bundle).
+ * The pattern is the one the route generator threads
+ * (`layoutLoaderHandler('/w/:workspace')`); without one, the request's path is
+ * used.
  *
  * A trailing catch-all is dropped so the endpoint matches the layout's mount
  * path (`/docs/*` -> `/docs`). Each dynamic segment is filled from the matched
@@ -46,8 +43,7 @@ function clientBasename(): string {
  * throws, so the route's error boundary renders instead of a request to a
  * literal `/:name` URL.
  */
-function resolveLayoutPath(args: LoaderHandlerArgs, frameworkPattern?: string): string | undefined {
-  const pattern = frameworkPattern ?? args.unstable_pattern;
+function resolveLayoutPath(args: LoaderHandlerArgs, pattern?: string): string | undefined {
   if (pattern === undefined) {
     return undefined;
   }

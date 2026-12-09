@@ -4,7 +4,7 @@ import { dispatchNavigation } from './navigation-event';
 /**
  * Turns a router state into the file-route pattern of its matched leaf.
  *
- * react-router describes params as `:param` and a splat as `*`; every other
+ * The router describes params as `:param` and a splat as `*`; every other
  * Putnami surface (file routes, route manifests, telemetry) uses `[param]` and
  * `[...rest]`. Normalizing here keeps a single vocabulary on the wire.
  */
@@ -31,7 +31,7 @@ export interface NavigationOrigin {
  * Priming with `origin` is what keeps the initial page load silent: the server
  * already recorded that view, so re-announcing it on hydration would double
  * count it. A settled navigation to the same `pathname + search` is also
- * ignored — react-router notifies on every state transition, not only on moves.
+ * ignored — the router notifies on every state transition, not only on moves.
  */
 export function createNavigationTracker(origin?: NavigationOrigin): (state: RouterState) => void {
   let lastKey = origin ? `${origin.pathname}${origin.search}` : undefined;

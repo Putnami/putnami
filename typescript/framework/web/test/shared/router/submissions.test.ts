@@ -3,7 +3,7 @@ import { createMemoryHistory } from '../../../src/shared/router/history';
 import { data, redirect } from '../../../src/shared/router/responses';
 import { createRouter } from '../../../src/shared/router/router';
 import type { LoaderArgs, RouteObject } from '../../../src/shared/router/types';
-import { deferred, flush, ids, paths, recorded, start } from './helpers';
+import { boundary, deferred, flush, ids, paths, recorded, start } from './helpers';
 
 const form = (fields: Record<string, string>) => {
   const body = new FormData();
@@ -97,7 +97,7 @@ describe('router submissions', () => {
             id: 'c-page',
             path: 'c',
             loader: page.loader,
-            ErrorBoundary: 'c error',
+            ErrorBoundary: boundary,
             action: () => {
               throw new Error('rejected');
             },
@@ -361,8 +361,8 @@ describe('router fetchers', () => {
             id: 'w-layout',
             path: 'w',
             loader: () => 'W',
-            ErrorBoundary: 'w error',
-            children: [{ id: 'p-page', path: 'p', loader: () => 'P', ErrorBoundary: 'p error' }],
+            ErrorBoundary: boundary,
+            children: [{ id: 'p-page', path: 'p', loader: () => 'P', ErrorBoundary: boundary }],
           },
           {
             id: 'api',
@@ -421,7 +421,7 @@ describe('router fetchers', () => {
         path: '/',
         errorElement: 'root error',
         children: [
-          { id: 'w', path: 'w', ErrorBoundary: 'w error', children: [{ id: 'page', path: 'p' }] },
+          { id: 'w', path: 'w', ErrorBoundary: boundary, children: [{ id: 'page', path: 'p' }] },
           {
             id: 'lay',
             path: 'lay',
@@ -536,7 +536,7 @@ describe('router fetchers', () => {
           {
             id: 'c-page',
             path: 'c',
-            ErrorBoundary: 'c error',
+            ErrorBoundary: boundary,
             action: () => {
               throw data('conflict', 409);
             },
@@ -713,5 +713,112 @@ describe('router fetchers', () => {
     await flush();
     expect(router.state.location.pathname).toBe('/r');
     expect(router.state.loaderData['root-layout']).toBe(1);
+  });
+});
+
+describe("a route's shouldRevalidate after an action", () => {
+  /** A layout that records what its shouldRevalidate reads, over a page whose action answers `status`. */
+  function app(status: number) {
+    const seen: Record<string, unknown>[] = [];
+    const routes: RouteObject[] = [
+      {
+        id: 'root-layout',
+        path: '/',
+        loader: () => 'layout',
+        shouldRevalidate: ({
+          formMethod,
+          formAction,
+          formEncType,
+          actionStatus,
+          actionResult,
+          defaultShouldRevalidate,
+        }) => {
+          seen.push({ formMethod, formAction, formEncType, actionStatus, actionResult });
+          return defaultShouldRevalidate;
+        },
+        children: [{ id: 'c-page', path: 'c', loader: () => 'page', action: () => data({ saved: status }, status) }],
+      },
+    ];
+    return { routes, seen };
+  }
+
+  for (const status of [201, 422])
+    it(`reads the action's status, its address and its encoding after a ${status}, on a navigation and a fetcher`, async () => {
+      const { routes, seen } = app(status);
+      const { router } = start(routes, '/c', {
+        hydrationData: { loaderData: { 'root-layout': 'layout', 'c-page': 'page' } },
+      });
+      await router.navigate('/c?tab=1', { formMethod: 'POST', formData: form({ a: '1' }) });
+      await router.fetch('f', 'c-page', '/c?tab=2', {
+        formMethod: 'POST',
+        formData: form({ a: '2' }),
+        formEncType: 'multipart/form-data',
+      });
+      await flush();
+      expect(seen).toEqual([
+        {
+          formMethod: 'POST',
+          formAction: '/c?tab=1',
+          formEncType: 'application/x-www-form-urlencoded',
+          actionStatus: status,
+          actionResult: { saved: status },
+        },
+        {
+          formMethod: 'POST',
+          formAction: '/c?tab=2',
+          formEncType: 'multipart/form-data',
+          actionStatus: status,
+          actionResult: { saved: status },
+        },
+      ]);
+    });
+
+  it("gives a loaded fetcher's shouldRevalidate the status and encoding of another fetcher's action", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const routes: RouteObject[] = [
+      {
+        id: 'root-layout',
+        path: '/',
+        loader: () => 'layout',
+        children: [
+          { id: 'c-page', path: 'c', loader: () => 'page', action: () => data({ saved: true }, 201) },
+          {
+            id: 'f-page',
+            path: 'f',
+            loader: () => 'fetched',
+            shouldRevalidate: ({ actionStatus, formEncType, defaultShouldRevalidate }) => {
+              seen.push({ actionStatus, formEncType });
+              return defaultShouldRevalidate;
+            },
+          },
+        ],
+      },
+    ];
+    const { router } = start(routes, '/c', {
+      hydrationData: { loaderData: { 'root-layout': 'layout', 'c-page': 'page' } },
+    });
+    await router.fetch('reader', 'c-page', '/f');
+    await router.fetch('writer', 'c-page', '/c', { formMethod: 'POST', formData: form({ a: '1' }) });
+    await flush();
+    expect(seen).toEqual([{ actionStatus: 201, formEncType: 'application/x-www-form-urlencoded' }]);
+  });
+
+  it('shows the method, address and fields of a submission while its loaders run, and nothing else', async () => {
+    const gate = deferred();
+    const routes: RouteObject[] = [{ id: 'c-page', path: '/c', loader: () => gate.promise, action: () => 'saved' }];
+    const { router } = start(routes, '/c', { hydrationData: { loaderData: { 'c-page': 'page' } } });
+    const body = form({ a: '1' });
+    const done = router.navigate('/c?index', { formMethod: 'POST', formData: body });
+    while (router.state.navigation.state !== 'loading') await flush();
+    expect(Object.keys(router.state.navigation).sort()).toEqual([
+      'formAction',
+      'formData',
+      'formMethod',
+      'location',
+      'state',
+    ]);
+    expect(router.state.navigation.formAction).toBe('/c?index');
+    gate.resolve('page');
+    await done;
   });
 });

@@ -17,9 +17,12 @@ export const ENTRIES = {
 
 export type Entry = keyof typeof ENTRIES;
 
-/** A declaration React Router ships. */
+/**
+ * A declaration React Router ships, or its stand-in the walker's fixture reads
+ * now that the package installs no React Router.
+ */
 const fromReactRouter = (declaration: ts.Declaration): boolean =>
-  /[\\/]node_modules[\\/](?:\.bun[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react-router|@remix-run)[\\/]/.test(
+  /[\\/]node_modules[\\/](?:\.bun[\\/][^\\/]+[\\/]node_modules[\\/])?(?:react-router|@remix-run)[\\/]|[\\/]fixtures[\\/]package-api[\\/]react-router\.d\.ts$/.test(
     declaration.getSourceFile().fileName,
   );
 

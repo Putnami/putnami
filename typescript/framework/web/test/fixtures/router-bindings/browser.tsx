@@ -1,6 +1,6 @@
 import { Window } from 'happy-dom';
 import type React from 'react';
-import { useEffect } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { renderToString } from 'react-dom/server';
 
 // Stands in for a browser tab for the React bindings of the Putnami router:
@@ -151,14 +151,23 @@ function Post(): React.ReactNode {
           like
         </button>
       </fetcher.Form>
-      <Form method='post' encType='text/plain' id='plain-form'>
+      {/* The types refuse a text body; an untyped caller still meets the runtime refusal. */}
+      <Form method='post' encType={'text/plain' as never} id='plain-form'>
         <button type='submit' id='plain-submit'>
           plain
         </button>
       </Form>
-      <Form method='post' id='submitter-form'>
+      {/* The submitter's formEncType wins over its form's encType, as React Router reads it. */}
+      <Form method='post' encType='multipart/form-data' id='submitter-form'>
         <button type='submit' formEncType='text/plain' id='submitter-plain'>
           plain button
+        </button>
+      </Form>
+      {/* A submitter's encoding the browser does not know falls back to its form's, as React Router reads them. */}
+      <Form method='post' encType='multipart/form-data' id='bogus-form'>
+        <input name='name' defaultValue='Bogus' />
+        <button type='submit' formEncType='bogus' id='submitter-bogus'>
+          bogus button
         </button>
       </Form>
       <Form method='get' action='/search' id='search-form'>
@@ -228,10 +237,23 @@ function PostError(): React.ReactNode {
   return <h1>error {error.status}</h1>;
 }
 
+/** The encoding each submission gave the layout's shouldRevalidate. */
+const encodings: string[] = [];
+
 const routes = (side: 'server' | 'client') => [
   {
     id: 'root-layout',
     path: '/',
+    shouldRevalidate: ({
+      formEncType,
+      defaultShouldRevalidate,
+    }: {
+      formEncType?: string;
+      defaultShouldRevalidate: boolean;
+    }) => {
+      if (formEncType) encodings.push(formEncType);
+      return defaultShouldRevalidate;
+    },
     loader: () => {
       loads.push(`${side} root`);
       return { site: 'Acme' };
@@ -511,6 +533,13 @@ process.off('uncaughtException', onUncaught);
 report.form['plain'] = { posted: posts.length - postsBefore, errors: [...errors.slice(errorsBefore), ...uncaught] };
 errors.length = errorsBefore;
 
+const postsBeforeBogus = posts.length;
+encodings.length = 0;
+click('#submitter-bogus');
+await waitFor(() => posts.length > postsBeforeBogus && encodings.length > 0, 'the bogus-encoded post');
+await settle();
+report.form['bogus'] = { encodings: [...encodings] };
+
 loads.length = 0;
 click('#fetcher-submit');
 await waitFor(() => (seen['fetcher'] as { data: string | null }).data === 'Grace', 'the fetcher data');
@@ -651,6 +680,37 @@ await router.navigate('/search');
 await waitFor(() => text('h1') === 'search', 'search for the head');
 await settle();
 report.head['layout'] = browser.document.title;
+
+// ---------------------------------------------------------------------------
+// A page hydrated under <StrictMode>: React runs its effects twice.
+// ---------------------------------------------------------------------------
+
+const strictContainer = browser.document.createElement('div');
+strictContainer.innerHTML = serverHtml;
+browser.document.body.appendChild(strictContainer);
+const strict = createRouter({
+  routes: routes('client'),
+  history: createMemoryHistory(['/posts/1']),
+  hydrationData: payload,
+});
+scrolledTo = [];
+scrolledInto = [];
+hydrateRoot(
+  strictContainer as unknown as HTMLElement,
+  <StrictMode>
+    <RouterProvider router={strict} />
+  </StrictMode>,
+  { onRecoverableError: record, onCaughtError: record, onUncaughtError: record },
+);
+await settle();
+await settle();
+// The hydrated page keeps the reader's scroll through both runs of the effects; a revalidation keeps it too.
+await strict.revalidate();
+await settle();
+report.scroll['strictHydration'] = [...scrolledTo, ...scrolledInto];
+await strict.navigate('/posts/2');
+await settle();
+report.scroll['strictPush'] = [...scrolledTo];
 
 process.stdout.write(`${JSON.stringify(report)}\n`);
 // A router keeps timers and listeners alive, so the process does not end alone.

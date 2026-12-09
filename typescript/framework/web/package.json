@@ -41,8 +41,7 @@
     "@putnami/runtime": "workspace:*",
     "@putnami/utils": "workspace:*",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "react-router": "catalog:"
+    "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "@types/react": "^19.2.3",

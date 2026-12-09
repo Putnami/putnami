@@ -37,38 +37,39 @@ interface BoundaryState {
  * its element throws while it renders. A new location, or a revalidation that
  * ends, clears a caught error, as React Router's boundary does.
  */
-class RouteErrorBoundary extends React.Component<BoundaryProps, BoundaryState> {
-  override state: BoundaryState = {
-    error: this.props.error,
-    location: this.props.location,
-    revalidation: this.props.revalidation,
-  };
-
-  static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
-    return { error };
-  }
-
-  static getDerivedStateFromProps(props: BoundaryProps, state: BoundaryState): BoundaryState {
-    if (props.location !== state.location || (state.revalidation !== 'idle' && props.revalidation === 'idle')) {
-      return { error: props.error, location: props.location, revalidation: props.revalidation };
-    }
-    return {
-      error: props.error !== undefined ? props.error : state.error,
-      location: state.location,
-      revalidation: props.revalidation,
+const RouteErrorBoundary = /* @__PURE__ */ (() =>
+  class RouteErrorBoundary extends React.Component<BoundaryProps, BoundaryState> {
+    override state: BoundaryState = {
+      error: this.props.error,
+      location: this.props.location,
+      revalidation: this.props.revalidation,
     };
-  }
 
-  override render(): React.ReactNode {
-    return this.state.error === undefined ? (
-      this.props.children
-    ) : (
-      <RouteContext.Provider value={{ ...this.props.route, error: this.state.error }}>
-        {this.props.fallback}
-      </RouteContext.Provider>
-    );
-  }
-}
+    static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
+      return { error };
+    }
+
+    static getDerivedStateFromProps(props: BoundaryProps, state: BoundaryState): BoundaryState {
+      if (props.location !== state.location || (state.revalidation !== 'idle' && props.revalidation === 'idle')) {
+        return { error: props.error, location: props.location, revalidation: props.revalidation };
+      }
+      return {
+        error: props.error !== undefined ? props.error : state.error,
+        location: state.location,
+        revalidation: props.revalidation,
+      };
+    }
+
+    override render(): React.ReactNode {
+      return this.state.error === undefined ? (
+        this.props.children
+      ) : (
+        <RouteContext.Provider value={{ ...this.props.route, error: this.state.error }}>
+          {this.props.fallback}
+        </RouteContext.Provider>
+      );
+    }
+  })();
 
 /** The error element of the root when the application declares none, as React Router's production build writes it. */
 function DefaultError(): React.ReactNode {
@@ -147,20 +148,6 @@ export function renderMatches(state: RouterState): React.ReactNode {
 
 const initialized = new WeakSet<BindingRouter>();
 
-/** The location each router first rendered with its data already loaded, as after hydration; null once taken. */
-const hydratedLocations = new WeakMap<BindingRouter, Location | null>();
-
-/**
- * Whether `location` is the one `router` first rendered with its data already
- * loaded, the first time it is asked: the page the server rendered, whose
- * scroll stays the reader's, as React Router leaves it.
- */
-export function takeHydratedLocation(router: BindingRouter, location: Location): boolean {
-  if (hydratedLocations.get(router) !== location) return false;
-  hydratedLocations.set(router, null);
-  return true;
-}
-
 /**
  * Renders the browser router: its state through `useSyncExternalStore`, so
  * every navigation, load and fetcher re-renders the routes. Once mounted, it
@@ -179,7 +166,6 @@ export function RouterProvider({ router }: { router: BindingRouter }): React.Rea
     () => router.state,
     () => router.state,
   );
-  if (!hydratedLocations.has(router)) hydratedLocations.set(router, state.initialized ? state.location : null);
   useEffect(() => {
     if (initialized.has(router)) return;
     initialized.add(router);

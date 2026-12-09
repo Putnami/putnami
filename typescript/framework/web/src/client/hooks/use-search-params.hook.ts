@@ -1,4 +1,4 @@
-import { useSearchParams as useRouterSearchParams } from 'react-router';
+import { useSearchParams as useRouterSearchParams } from '../bindings/hooks';
 import type { SetURLSearchParams, URLSearchParamsInit } from '../../shared/router.types';
 
 /**

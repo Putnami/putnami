@@ -29,7 +29,7 @@ const packageRoot = join(import.meta.dir, '..');
 
 /**
  * Key of the route error handed to the built boundary. It travels through a
- * global because the built module links a stubbed `react-router`, not the
+ * global because the built module links a stubbed route-data module, not the
  * test's own module instance.
  */
 const ROUTE_ERROR_KEY = '__putnamiBoundaryRouteError';
@@ -49,8 +49,8 @@ interface BuiltBoundaries {
  * Builds one boundary entry the way `putnami build` publishes it, and loads the
  * emitted module.
  *
- * `react-router` is replaced by a stub: `useRouteError` refuses to run outside
- * a data router, and the stub keeps the probe to the guard under test.
+ * The router's route-data hooks are replaced by a stub: `useRouteError` refuses
+ * to run outside a router, and the stub keeps the probe to the guard under test.
  * `react`, `react-dom` and `@putnami/runtime` stay external exactly as they do
  * in publication, so `@putnami/runtime` is resolved from `node_modules` at
  * import time — which is why the output directory lives under the package's
@@ -73,7 +73,7 @@ const buildBoundary = async (
   };
 
   try {
-    const stub = join(stubRoot, 'react-router.stub.ts');
+    const stub = join(stubRoot, 'route-data.stub.ts');
     writeFileSync(
       stub,
       `const bag = globalThis as unknown as Record<string, unknown>;
@@ -94,9 +94,9 @@ export function isRouteErrorResponse(error: unknown): boolean {
       external: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', '@putnami/runtime'],
       plugins: [
         {
-          name: 'stub-react-router',
+          name: 'stub-route-data',
           setup(build) {
-            build.onResolve({ filter: /^react-router$/ }, () => ({ path: stub }));
+            build.onResolve({ filter: /\/bindings\/route-data$/ }, () => ({ path: stub }));
           },
         },
       ],

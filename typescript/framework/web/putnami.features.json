@@ -396,6 +396,7 @@
             "kind": "acceptance",
             "checks": [
               "a-fetcher-submission-without-revalidation-runs-no-loader",
+              "a-json-or-text-submission-is-refused",
               "no-public-export-names-a-react-router-type",
               "the-dropped-router-hooks-are-not-exported",
               "the-generated-client-imports-only-package-exports"

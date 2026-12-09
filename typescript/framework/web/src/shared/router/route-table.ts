@@ -146,7 +146,7 @@ function matchFrom(
   s: number,
   parts: string[],
   at: number,
-  params: Params,
+  params: Record<string, string | undefined>,
   taken: number[],
 ): boolean {
   if (s === segments.length) return at === parts.length;

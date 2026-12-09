@@ -30,9 +30,10 @@ ROUNDS=5 NODE_ENV=production taskset -c 0 ~/.putnami/toolchains/bun/bun-1.4.5/bu
 ~/.putnami/toolchains/bun/bun-1.4.5/bun-linux-x64/bun run bench/router-prototype/smoke.tsx
 ```
 
-`REACT_ROUTER_ROOT=<folder of a react-router package>` measures another React
-Router version than the one the workspace installs; every row still bundles
-the workspace's React and React DOM. `ROUTER_CLIENT_ENTRY=<module>` weighs
+`REACT_ROUTER_ROOT=<folder of a react-router package>` names the React Router
+the bench measures: `@putnami/web` no longer depends on it, so the workspace
+installs none, and the run stops without one. Every row still bundles the
+workspace's React and React DOM. `ROUTER_CLIENT_ENTRY=<module>` weighs
 another router client in the `prototype` rows: a module that exports the kept
 API by the names of `client.ts`, as the router core does to quote itself
 against the bound; the run fails when the module misses a name of the kept
@@ -43,7 +44,7 @@ and `client.ts` import it, and the run fails when it misses a name they read.
 another router's `createStaticHandler`, `data` and `redirect`. `ROUNDS=<n>` sets the alternated server rounds (9 by
 default; the results below use 5).
 
-The 7.14.2 column was measured from the registry's tarball, extracted under
+A React Router version is measured from the registry's tarball, extracted under
 `node_modules/react-router` of a scratch folder, with `cookie` and
 `set-cookie-parser` linked to the workspace's copies:
 
@@ -112,6 +113,14 @@ faster on this host. The prototype's numbers come from the two runs,
 one per React Router version; its six-route row ranged from 1.4 to 2.4 µs
 over the pinned runs made while the prototype was reviewed, and its
 two-loader row from 2.1 to 3.0 µs. The smoke run passes its eighteen checks.
+
+The router that ships, measured the same way on 2026-12-09 with
+`ROUTER_CLIENT_ENTRY=src/client/bindings/index.ts` and
+`ROUTER_SERVER_ENTRY=src/shared/router/index.ts`, `ROUNDS=5`, one pinned CPU:
+the router core with its React bindings adds +13.0 KiB gzip (bound 14 KiB),
+its match-and-load takes 2.70 µs on the six-route page (bound 7 µs) against
+React Router 7.18.1's 9.70 µs in the same run, 3.68 µs with two loaders
+against 21.71 µs, and it answers the 25 URLs as React Router does.
 
 The 8.3 KiB is a lower bound of the replacement: the prototype weighs the
 kept API, not the framework's own code around it (i18n route aliases,

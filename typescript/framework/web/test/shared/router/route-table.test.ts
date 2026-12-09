@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import {
-  matchPath as reactRouterMatchPath,
-  matchRoutes as reactRouterMatch,
-  type RouteObject as ReactRouterRoute,
-} from 'react-router';
-import {
   createRouteTable,
   matchPath,
   matchRoutes,
@@ -17,6 +12,9 @@ import {
 import type { RouteMatch, RouteObject } from '../../../src/shared/router/types';
 import { localeRoutes } from '../../../src/shared/i18n/route-aliases';
 import type { RouteObject as PageRouteObject } from '../../../src/shared/router.types';
+import { reactRouterAnswers } from '../../utils/react-router-answers';
+
+const asReactRouter = reactRouterAnswers('route-table');
 
 /** A tree with the shapes the generated route graph produces, ids included. */
 function tree(): RouteObject[] {
@@ -89,22 +87,14 @@ const shape = (
 describe('route table', () => {
   it('matches every URL as React Router does: route ids, params, pathnames and bases', () => {
     const ours = tree();
-    const theirs = tree() as ReactRouterRoute[];
-    for (const url of urls) {
-      expect({ url, matches: shape(matchRoutes(ours, url)) }).toEqual({
-        url,
-        matches: shape(reactRouterMatch(theirs, url)),
-      });
-    }
+    for (const url of urls) asReactRouter(`tree ${url}`, shape(matchRoutes(ours, url)));
   });
 
   it('matches under a basename as React Router does, and nothing outside it', () => {
     const ours = tree();
-    const theirs = tree() as ReactRouterRoute[];
     for (const basename of ['/app', '/app/'])
-      for (const url of ['/app', '/app/', '/APP/users/1', '/app/w/a/settings', '/application', '/', '/users/1']) {
-        expect(shape(matchRoutes(ours, url, basename))).toEqual(shape(reactRouterMatch(theirs, url, basename)));
-      }
+      for (const url of ['/app', '/app/', '/APP/users/1', '/app/w/a/settings', '/application', '/', '/users/1'])
+        asReactRouter(`basename ${basename} ${url}`, shape(matchRoutes(ours, url, basename)));
     expect(stripBasename('/app', '/app')).toBe('/');
     expect(stripBasename('/x', '/')).toBe('/x');
     expect(stripBasename('/apps', '/app')).toBeUndefined();
@@ -188,10 +178,7 @@ describe('route table', () => {
         '/fr/x',
         '/x/y/z',
       ])
-        expect({ url, matches: shape(matchRoutes(routes, url)) }).toEqual({
-          url,
-          matches: shape(reactRouterMatch(routes as ReactRouterRoute[], url)),
-        });
+        asReactRouter(`ranking ${trees.indexOf(routes)} ${url}`, shape(matchRoutes(routes, url)));
   });
 
   it('numbers routes without ids by their position, as React Router does', () => {
@@ -287,13 +274,8 @@ describe('route table', () => {
       ['/w/:id', '/w/1/'],
       ['/docs/*', '/docs/a/b'],
     ];
-    for (const [pattern, pathname] of cases) {
-      const theirs = reactRouterMatchPath(pattern, pathname);
-      expect({ pattern, params: matchPath(pattern, pathname)?.params ?? null }).toEqual({
-        pattern,
-        params: theirs ? { ...theirs.params } : null,
-      });
-    }
+    for (const [pattern, pathname] of cases)
+      asReactRouter(`matchPath ${JSON.stringify(pattern)} ${pathname}`, matchPath(pattern, pathname)?.params ?? null);
     expect(parseSegments('/a/:b?/c?/*')).toEqual([
       [0, 'a', false],
       [2, 'b'],
@@ -310,5 +292,17 @@ describe('route table', () => {
     expect(rendersPage(undefined)).toBe(false);
     const catchAll: RouteObject[] = [{ id: 'root-layout', path: '/', children: [{ id: 'all-page', path: '*' }] }];
     expect(rendersPage(matchRoutes(catchAll, '/x'))).toBe(true);
+  });
+});
+
+/** Whether two types are the same type, each assignable to the other. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+describe('the route type', () => {
+  it('is one type for the generated route table, the core and the API', () => {
+    // The core reads the public route type: an application's routes reach the core unconverted.
+    const one: Same<RouteObject, PageRouteObject> = true;
+    const compiled: Same<RouteMatch['route'], PageRouteObject & { id: string }> = true;
+    expect([one, compiled]).toEqual([true, true]);
   });
 });

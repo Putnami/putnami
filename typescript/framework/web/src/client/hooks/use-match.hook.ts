@@ -1,4 +1,4 @@
-import { useMatch as useRouterMatch } from 'react-router';
+import { useMatch as useRouterMatch } from '../bindings/hooks';
 import type { PathMatch, PathParamKey } from '../../shared/router.types';
 
 /**

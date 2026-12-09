@@ -5,6 +5,7 @@ import {
   exportTarget,
   packageRootFrom,
   productionBuildOf,
+  DEVELOPMENT_ONLY_EXPORTS as DEVELOPMENT_ONLY_PACKAGES,
   productionBuildsPlugin,
   splitSpecifier,
 } from '../../src/ssr/generator/production-builds';
@@ -157,5 +158,26 @@ describe('productionBuildsPlugin', () => {
     });
     expect(result.success).toBe(true);
     expect(await result.outputs[0]?.text()).toContain('development build');
+  });
+
+  it('resolves nothing itself with no package to resolve, the client build default', async () => {
+    const root = project('dev-only', {
+      'dist/development/index.mjs': 'export const mode = "development build";',
+      'dist/production/index.mjs': 'export const mode = "production build";',
+    });
+    writeFiles(root, {
+      'main.ts': `import { mode } from "dev-only"; import { other } from "${join(root, 'other.ts')}"; console.log(mode, other);`,
+      'other.ts': 'export const other = "absolute import";',
+    });
+    expect(DEVELOPMENT_ONLY_PACKAGES).toEqual([]);
+    const result = await Bun.build({
+      entrypoints: [join(root, 'main.ts')],
+      target: 'browser',
+      plugins: [productionBuildsPlugin()],
+    });
+    expect(result.success).toBe(true);
+    const output = (await result.outputs[0]?.text()) ?? '';
+    expect(output).toContain('development build');
+    expect(output).toContain('absolute import');
   });
 });

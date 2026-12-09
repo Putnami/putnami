@@ -2,10 +2,10 @@ import { HttpResponse } from '@putnami/application';
 import { runInContext } from '@putnami/runtime';
 import React from 'react';
 import { renderToReadableStream } from 'react-dom/server';
-import type { StaticHandlerContext } from 'react-router';
-import { toReactRouterRoutes } from '../shared/react-router.types';
+import { StaticRouterProvider } from '../client/bindings/provider';
+import { createStaticRouter } from '../client/bindings/static-router';
+import { createStaticHandler, type StaticContext } from '../shared/router/static-handler';
 import type { RouteObject } from '../shared/router.types';
-import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
 import { DocumentMetaContext } from '../client/document/document-context';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
 import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
@@ -187,18 +187,16 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   const basename = i18nState ? localeBasename(i18nState, options.basename) : options.basename;
 
   const localeTree = i18nState ? localeRoutes(routes, i18nState.settings, i18nState.locale) : routes;
-  const staticHandler = createStaticHandler(toReactRouterRoutes(localeTree), basename ? { basename } : undefined);
+  const staticHandler = createStaticHandler(localeTree, basename ? { basename } : undefined);
   const prefix = i18nState?.served === 'domain' ? localePrefix(i18nState.settings, i18nState.locale) : '';
   const url = new URL(pathname.slice(prefix.length) || '/', 'http://localhost');
   const request = new Request(url.toString(), { method: 'GET' });
 
   const ctx = createStaticRenderContext(route, params) as unknown as Record<string, unknown>;
 
-  let queryResult: StaticHandlerContext | Response;
+  let queryResult: StaticContext | Response;
   try {
-    queryResult = (await runInContext(ctx as never, () => staticHandler.query(request))) as
-      | StaticHandlerContext
-      | Response;
+    queryResult = (await runInContext(ctx as never, () => staticHandler.query(request))) as StaticContext | Response;
   } catch (error) {
     // Re-throw determinism violations untouched so the build fails loudly.
     if (isStaticRenderViolation(error)) {
@@ -214,7 +212,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     return { html: '', status: queryResult.status, redirectLocation: location };
   }
 
-  const context = queryResult as StaticHandlerContext;
+  const context = queryResult as StaticContext;
   if (context.errors) {
     for (const err of Object.values(context.errors)) {
       if (isStaticRenderViolation(err)) {
@@ -227,7 +225,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   // renders the generic 500 whatever the build's mode: no message is prebuilt.
   await answerLoaderExceptions(context, { exposeErrors: false });
 
-  const router = createStaticRouter(staticHandler.dataRoutes, context);
+  const router = createStaticRouter(localeTree, context);
   const documentMeta = ensureDocumentMeta(ctx);
   if (i18nState) seedDocumentLocale(documentMeta, i18nState);
 
@@ -240,7 +238,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
       React.createElement(
         DocumentMetaContext.Provider,
         { value: documentMeta },
-        React.createElement(StaticRouterProvider, { context, router, hydrate: false }),
+        React.createElement(StaticRouterProvider, { router }),
       ),
     ),
   );

@@ -281,7 +281,7 @@ beforeAll(() => {
   for (const name of ['application', 'runtime', 'utils']) {
     symlinkSync(join(frameworkRoot, name), join(modules, '@putnami', name), 'junction');
   }
-  for (const name of ['react', 'react-dom', 'react-router']) {
+  for (const name of ['react', 'react-dom']) {
     symlinkSync(realpathSync(join(packageRoot, 'node_modules', name)), join(modules, name), 'junction');
   }
   // The type packages an install of the project leaves.

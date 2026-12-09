@@ -1,9 +1,4 @@
-import { useContext } from 'react';
-import {
-  useActionData as _useActionData,
-  UNSAFE_DataRouterStateContext as DataRouterStateContext,
-  UNSAFE_RouteContext as RouteContext,
-} from 'react-router';
+import { useActionData as useRouterActionData } from '../bindings/route-data';
 
 /** The data of a failed action when its type names none: an error message, or messages by field. */
 export interface ActionFailure {
@@ -63,17 +58,5 @@ export type ActionResult<TSuccess = unknown, TFailure = ActionFailure> =
  * on the layout route when the form's address carries no `?index`, and stores
  * the result there.
  */
-export const useActionData = <R = unknown, F = ActionFailure>(): ActionResult<R, F> | undefined => {
-  const own = _useActionData();
-  const state = useContext(DataRouterStateContext);
-  const matches = useContext(RouteContext)?.matches ?? [];
-  if (own !== undefined) {
-    return own as ActionResult<R, F>;
-  }
-  const route = matches.at(-1)?.route;
-  const parent = matches.at(-2)?.route;
-  if (!route?.index || !parent?.id) {
-    return undefined;
-  }
-  return state?.actionData?.[parent.id] as ActionResult<R, F> | undefined;
-};
+export const useActionData = <R = unknown, F = ActionFailure>(): ActionResult<R, F> | undefined =>
+  useRouterActionData<R, F>();

@@ -1,4 +1,5 @@
-import { matchRoutes, type RouteObject } from 'react-router';
+import { matchRoutes, rendersPage } from '../../shared/router/route-table';
+import type { RouteObject } from '../../shared/router.types';
 
 let hydrated: { routes: RouteObject[]; basename?: string } | undefined;
 
@@ -27,10 +28,5 @@ export function isRouterPage(pathname: string): boolean | undefined {
   if (!hydrated) {
     return undefined;
   }
-  const matches = matchRoutes(hydrated.routes, pathname, hydrated.basename);
-  const leaf = matches?.[matches.length - 1]?.route;
-  if (!leaf) {
-    return false;
-  }
-  return leaf.path !== '*' || leaf.id?.endsWith('-page') === true;
+  return rendersPage(matchRoutes(hydrated.routes, pathname, hydrated.basename));
 }

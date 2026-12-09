@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { generatePath as reactRouterGeneratePath, resolvePath as reactRouterResolvePath } from 'react-router';
 import { createBrowserHistory, createKey, createMemoryHistory } from '../../../src/shared/router/history';
 import {
   createPath,
@@ -13,6 +12,9 @@ import {
 } from '../../../src/shared/router/paths';
 import { matchRoutes } from '../../../src/shared/router/route-table';
 import type { RouteObject } from '../../../src/shared/router/types';
+import { reactRouterAnswers } from '../../utils/react-router-answers';
+
+const asReactRouter = reactRouterAnswers('paths');
 
 describe('paths', () => {
   it('parses and writes paths as React Router does', () => {
@@ -41,7 +43,7 @@ describe('paths', () => {
       ['/a/:b?/c', {}],
     ];
     for (const [pattern, params] of cases)
-      expect(generatePath(pattern, params)).toBe(reactRouterGeneratePath(pattern, params));
+      asReactRouter(`generatePath ${pattern} ${JSON.stringify(params)}`, generatePath(pattern, params));
     expect(() => generatePath('/w/:id')).toThrow('Missing ":id" param');
   });
 
@@ -55,7 +57,7 @@ describe('paths', () => {
       ['?q=1', '/a'],
       ['#h', '/a/'],
     ];
-    for (const [to, from] of cases) expect(resolveTo(to, [from], from)).toEqual(reactRouterResolvePath(to, from));
+    for (const [to, from] of cases) asReactRouter(`resolvePath ${to} from ${from}`, resolveTo(to, [from], from));
   });
 
   it('resolves from the deepest route that adds to the path, `..` leaving one segment', () => {

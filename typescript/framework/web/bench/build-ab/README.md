@@ -56,6 +56,8 @@ Verdicts:
 
 ## Last run
 
-2026-12-01, at `81797b09`, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container, Bun 1.4.5, 7 builds per arm, `03-web` hydrate entry:
-baseline 111,785 B gzip, `react-compiler` 113,398 B (+1.4 %), `optimize-imports`
-111,785 B (identical); build times 48.2, 26.8 and 22.4 ms. The verdicts above hold.
+2026-12-09, once `@putnami/web` runs on its own router, on a 4-vCPU Intel Xeon @ 2.10 GHz Linux container, Bun 1.4.5, 7 builds per arm, `03-web` hydrate entry:
+baseline 86,460 B gzip (260,815 B raw), against 111,898 B gzip (337,269 B raw)
+with React Router at `c45f88f9`, -22.7 %; `react-compiler` 88,849 B (+2.8 %),
+`optimize-imports` 86,451 B (9 B less); build times 26.1, 26.9 and 25.6 ms.
+The verdicts above hold.

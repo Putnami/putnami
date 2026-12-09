@@ -46,7 +46,7 @@
     },
     {
       "id": "router-api",
-      "text": "Its router API names no React Router type in any entry or the generated client routes, exports no dropped hook, and a fetcher submission skips revalidation with `defaultShouldRevalidate: false`."
+      "text": "Its router API names no React Router type in any entry or the generated client routes, exports no dropped hook, a fetcher submission skips revalidation with `defaultShouldRevalidate: false`, and a submission sends a form encoding: its types accept no JSON or text body, and the router refuses one."
     },
     {
       "id": "link-navigation",
@@ -203,7 +203,7 @@
     },
     {
       "id": "dev-aids-stay-out-of-production",
-      "text": "A production client bundle includes no development-only module: no `.dev.*` module, no package development build and no development JSX runtime. React Router, whose exports select its development build under every condition, resolves to the production build it ships beside it."
+      "text": "A production client bundle includes no development-only module: no `.dev.*` module, no package development build and no development JSX runtime."
     },
     {
       "id": "dev-hot-update",

@@ -60,7 +60,7 @@ export function withMiddleware<
      * Require authentication and enforce access rules.
      *
      * Pushes a server-side `SecurityMiddleware` AND captures the declarative
-     * requirement so the SSR generator can forward it to React Router's
+     * requirement so the SSR generator can forward it to the router's
      * `handle.security` for client-side gating (e.g. hiding admin links).
      * JWT-specific fields are stripped from the client metadata; the
      * server retains the full options object for enforcement.

@@ -1,58 +1,27 @@
-import { useCallback, useContext, useEffect, useRef } from 'react';
-import { matchRoutes, UNSAFE_DataRouterContext, useHref, useResolvedPath } from 'react-router';
-import type { FetcherWithComponents, To } from '../../shared/router.types';
-import { prefetchLoaderData } from './prefetch-loader-data';
+import type { FetcherWithComponents, RelativeRoutingType, To } from '../../shared/router.types';
+import { type PrefetchBehavior, usePrefetch as useRouterPrefetch } from '../bindings/link';
 import { useFetcher } from './use-fetcher.hook';
 
-export type PrefetchBehavior = 'intent' | 'render' | 'none';
+export type { PrefetchBehavior } from '../bindings/link';
 
 /**
  * Prefetches a route's code and data when triggered.
  *
  * It loads the route modules and warms the JSON loader endpoint
  * (`{basename}{path}.json{query}`) so that client-side navigation has both
- * ready. It does not run the route's loader: a loader that redirects would make
- * React Router navigate on a hover.
+ * ready. It does not run the route's loader: a loader that redirects would
+ * navigate on a hover.
  */
 export function usePrefetch(
   to: To,
   prefetch: PrefetchBehavior = 'none',
+  relative?: RelativeRoutingType,
 ): {
   load: () => void;
   /** @deprecated The prefetch no longer loads this fetcher; it stays idle. */
   fetcher: FetcherWithComponents;
 } {
   const fetcher = useFetcher();
-  const path = useResolvedPath(to);
-  const href = useHref(to);
-  const router = useContext(UNSAFE_DataRouterContext)?.router;
-  const jsonPrefetched = useRef(false);
-
-  const load = useCallback(() => {
-    // The route modules are lazy: importing them now leaves the navigation
-    // nothing to download. React Router later imports the same cached chunks.
-    for (const match of (router && matchRoutes(router.routes, path.pathname)) ?? []) {
-      const lazy = match.route.lazy;
-      if (typeof lazy === 'function') {
-        Promise.resolve(lazy()).catch(() => undefined);
-      }
-    }
-
-    // Also prefetch the JSON loader endpoint so data is cached
-    if (!jsonPrefetched.current) {
-      jsonPrefetched.current = true;
-      prefetchLoaderData(href);
-    }
-  }, [router, path, href]);
-
-  useEffect(() => {
-    if (prefetch === 'render') {
-      load();
-    }
-  }, [prefetch, load]);
-
-  return {
-    load,
-    fetcher,
-  };
+  const { load } = useRouterPrefetch(to, prefetch, relative);
+  return { load, fetcher };
 }

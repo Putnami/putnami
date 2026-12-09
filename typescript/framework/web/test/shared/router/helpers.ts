@@ -54,3 +54,6 @@ export function start(
 
 export const ids = (router: Router) => router.state.matches.map((m) => m.route.id);
 export const paths = (history: MemoryHistory) => history.entries.map((e) => e.pathname + e.search + e.hash);
+
+/** An error boundary the core only needs to find on a route: it never renders here. */
+export const boundary = (): null => null;

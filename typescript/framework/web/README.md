@@ -1,6 +1,6 @@
 # @putnami/web
 
-React integration with SSR support, client-side hydration, and routing utilities built on [React Router](https://reactrouter.com/).
+React integration with SSR support, client-side hydration, and a router of its own, in the browser and on the server.
 
 ## Getting started
 
@@ -24,7 +24,7 @@ putnami deps add @putnami/web
 - **Server-Side Rendering (SSR)** - React 19 HTML rendering with a streamed response body
 - **File-based Routing** - Automatic route generation from file structure (convention over configuration)
 - **Type-safe Data Loading** - Loaders and actions with full TypeScript support
-- **Client-side Hydration** - Seamless hydration with React Router v7
+- **Client-side Hydration** - Hydration and client navigation on the framework's own router, which adds 13.0 KiB gzip to React
 - **Conditional Exports** - Automatic server/browser code splitting
 - **Document Management** - Built-in helpers for SEO, meta tags, and document head
 - **Error Boundaries** - Route-level error handling with error boundaries
@@ -119,7 +119,7 @@ app.start();
 
 ```mermaid
 flowchart TD
-    A[HTTP Request] --> B[React Router Static Handler]
+    A[HTTP Request] --> B[Router Static Handler]
     B --> C[Execute Loaders]
     C --> D[Render React Components]
     D --> E[Stream HTML Response]
@@ -183,7 +183,7 @@ Main class for configuring React SSR routes.
 
 ### Hooks
 
-Type-safe wrappers around React Router hooks with improved generics.
+The router's hooks, typed with generics.
 
 #### `useLoaderData<T>()`
 
@@ -244,14 +244,13 @@ The router hooks come in the framework's own types:
 - `useFetcher` - Data fetching and submission without navigation
 - And more...
 
-The router types (`Location`, `To`, `RouteObject`, `FetcherWithComponents`, `SubmitOptions`, ...) are exported by `@putnami/web`; import them from there, never from `react-router`.
+The router types (`Location`, `To`, `RouteObject`, `FetcherWithComponents`, `SubmitOptions`, ...) are exported by `@putnami/web`; import them from there. The router is the framework's own: the package does not depend on `react-router` ([why](doc/adr/web-owns-its-router.md)).
 
 ## Dependencies
 
 This package relies on the following key dependencies:
 
 - **React** (`^19.2.3`) - React rendering and component model
-- **React Router** (`^7.18.1`) - Client-side routing and SSR support
 - **React DOM** (`^19.2.3`) - DOM rendering and hydration
 
 ## Conditional Exports

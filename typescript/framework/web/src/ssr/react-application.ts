@@ -66,7 +66,7 @@ import {
   registerRouteLoader,
 } from './route-registration.utils';
 import type { StaticPathParams } from './static';
-import { createStaticHandlerCache } from './static-handler.cache';
+import { createStaticHandlerCache } from './static-handlers';
 
 /**
  * The HTTP plugin of a React application. Pages, their loaders and actions
@@ -98,7 +98,7 @@ export class ReactApplication {
   private readonly errors: ReactErrorRegistry;
   private _i18n?: I18nRuntimeOptions;
   /**
-   * The React Router static handlers of the page renderers, built once per
+   * The router's static handlers of the page renderers, built once per
    * route tree: every method that changes the tree invalidates them.
    */
   private readonly staticHandlers = createStaticHandlerCache();
@@ -179,7 +179,7 @@ export class ReactApplication {
   /**
    * Set the basename for this ReactApplication.
    * Used by ReactPlugin to apply module-level path at warmup time.
-   * Updates the React Router root path for correct SSR URL matching.
+   * Updates the router's root path for correct SSR URL matching.
    */
   setBasename(basename: string): void {
     if (this._i18n && basename !== '' && basename !== '/') {
@@ -188,7 +188,7 @@ export class ReactApplication {
       );
     }
     this._basename = basename;
-    // Update the root route path so React Router SSR matches prefixed URLs
+    // Update the root route path so the server render matches prefixed URLs
     if (this.reactRouter[0]) {
       this.reactRouter[0].path = basename;
     }
@@ -574,7 +574,7 @@ export class ReactApplication {
     }
 
     // The route that holds an index page answers its submissions too, as in
-    // the generated client: React Router picks the parent of an index child
+    // the generated client: the router picks the parent of an index child
     // unless the URL carries `?index`, and a layout declares no action.
     const { layout, remainingPath } = this.findNearestLayout(route);
     if (remainingPath === '' && pageNode.action) {
@@ -664,7 +664,7 @@ export class ReactApplication {
 }
 
 /**
- * Convert React Router param format (`:param`) to bracket format (`[param]`)
+ * Convert the router's param format (`:param`) to bracket format (`[param]`)
  * used by the HTTP router.
  *
  * @example toHttpRoute('/tasks/:id') => '/tasks/[id]'

@@ -3,7 +3,7 @@ import { HttpResponse } from '@putnami/application';
 import { HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
-import { useRouteError } from 'react-router';
+import { useRouteError } from '../../src/client/bindings/route-data';
 import type { RouteObject } from '../../src/shared/router.types';
 import { Style } from '../../src/client/document/style';
 import { CsrfInput } from '../../src/client/form/csrf-input';

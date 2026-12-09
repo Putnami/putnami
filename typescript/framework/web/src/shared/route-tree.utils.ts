@@ -17,7 +17,7 @@ interface RouteTreeCallbacks<T extends BaseRouteNode> {
 }
 
 /**
- * Converts Next.js-style bracket params to React Router params.
+ * Converts Next.js-style bracket params to the router's params.
  * @example convertBracketToParam('[id]') => ':id'
  * @example convertBracketToParam('[...path]') => '*'
  * @example convertBracketToParam('[[...path]]') => '*'
@@ -153,7 +153,7 @@ export class RouteTreeHelper<T extends BaseRouteNode> {
 
   /**
    * Find the nearest parent layout for a given route.
-   * Returns the layout node and the remaining path segments (converted to React Router format).
+   * Returns the layout node and the remaining path segments (converted to the router's format).
    */
   findNearestLayout(route: string): { layout: T; remainingPath: string } {
     const cached = this.layoutCache.get(route);

@@ -1,16 +1,26 @@
 /**
- * The shapes the router core reads and writes: route objects, matches,
- * locations and paths. They keep the shape `@putnami/web` reads from React
- * Router today, so routes and hooks move to the core unchanged.
+ * The shapes the router core reads and writes. A route, a location, a path and
+ * the params are the public router types of `@putnami/web`: one route type
+ * serves the generated route table, the core and the API. The core adds what
+ * only it reads: a compiled route, whose id is set, its match, and the
+ * submission a step carries.
  */
+import type {
+  LoaderFunctionArgs,
+  Location,
+  Params,
+  Path,
+  RouteObject,
+  ShouldRevalidateFunctionArgs,
+} from '../router.types';
 
-export type Params = Record<string, string | undefined>;
+export type { Location, Params, Path, RouteObject };
 
-export interface LoaderArgs {
-  request: Request;
-  params: Params;
-  context?: unknown;
-}
+/** What a route's loader or action receives. */
+export type LoaderArgs = LoaderFunctionArgs;
+
+/** What a route's `shouldRevalidate` receives. */
+export type ShouldRevalidateArgs = ShouldRevalidateFunctionArgs;
 
 export interface Submission {
   formMethod?: string;
@@ -18,52 +28,13 @@ export interface Submission {
   formData?: FormData;
 }
 
-export interface ShouldRevalidateArgs extends Submission {
-  currentUrl: URL;
-  currentParams: Params;
-  nextUrl: URL;
-  nextParams: Params;
-  actionResult?: unknown;
-  defaultShouldRevalidate: boolean;
-}
-
-export interface RouteObject {
-  id?: string;
-  path?: string;
-  index?: boolean;
-  caseSensitive?: boolean;
-  children?: RouteObject[];
-  loader?: (args: LoaderArgs) => unknown;
-  action?: (args: LoaderArgs) => unknown;
-  shouldRevalidate?: (args: ShouldRevalidateArgs) => boolean;
-  lazy?: () => Promise<Partial<RouteObject>>;
-  element?: unknown;
-  errorElement?: unknown;
-  Component?: unknown;
-  ErrorBoundary?: unknown;
-  handle?: unknown;
-}
-
 /** A route of a compiled table: its id is set. */
 export type Route = RouteObject & { id: string };
 
+/** A route a location matched, in a compiled table. */
 export interface RouteMatch {
   route: Route;
   params: Params;
   pathname: string;
   pathnameBase: string;
-}
-
-export interface Path {
-  pathname?: string;
-  search?: string;
-  hash?: string;
-}
-
-export interface Location {
-  pathname: string;
-  search: string;
-  hash: string;
-  state: unknown;
-  key: string;
 }

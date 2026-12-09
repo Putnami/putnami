@@ -292,7 +292,7 @@ describe('bin/generate.ts route evaluation', () => {
         'src/pages/w/[workspace]/error.tsx': 'export default function Failed() {\n  return <h1>Failed</h1>;\n}\n',
         'src/pages/w/[workspace]/not-found.tsx': 'export default function Missing() {\n  return <h1>Missing</h1>;\n}\n',
         'src/layouts/w/[workspace]/layout.tsx':
-          "import { Outlet } from 'react-router';\nexport default function Layout() {\n  return <Outlet />;\n}\n",
+          "import { Outlet } from '@putnami/web';\nexport default function Layout() {\n  return <Outlet />;\n}\n",
       };
       for (const [path, source] of Object.entries(files)) {
         mkdirSync(join(projectRoot, path, '..'), { recursive: true });

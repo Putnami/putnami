@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { matchRoutes, type RouteObject } from 'react-router';
+import { matchRoutes } from '../../src/shared/router/route-table';
+import type { RouteObject } from '../../src/shared/router.types';
 import type { ClientRouteNode } from '../../src/shared/route.types';
 import { ReactClientGenerator } from '../../src/ssr/generator/react-client.generator';
 import { ReactApplication } from '../../src/ssr/react-application';

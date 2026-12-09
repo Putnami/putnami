@@ -72,7 +72,7 @@ describe('React Hooks Exports', () => {
       expect(typeof typed).toBe('function');
     });
 
-    it('exports isRouteErrorResponse so a boundary never imports react-router', () => {
+    it('exports isRouteErrorResponse so a boundary never imports a router package', () => {
       expect(typeof isRouteErrorResponse).toBe('function');
 
       const thrown: unknown = { status: 404, statusText: 'Not Found', data: null, internal: false };

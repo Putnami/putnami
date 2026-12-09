@@ -3,7 +3,8 @@ import { specTest } from '@putnami/runtime/spectest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createMemoryRouter, type RouteObject } from 'react-router';
+import type { RouteObject } from '../../src/shared/router.types';
+import { createMemoryRouter } from '../utils/memory-router';
 
 const realUtils = { ...(await import('@putnami/utils')) };
 // The development entry writes files under the project root: a directory of its own.
@@ -78,7 +79,7 @@ function generatedRoutes(generator: Generator): RouteObject[] {
   generator.write();
   const source = mockAppend.mock.calls
     .map(([line]) => String(line))
-    .filter((line) => !/^\s*(lazy|hydrateFallbackElement|errorElement):/.test(line))
+    .filter((line) => !/^\s*(lazy|errorElement):/.test(line))
     .filter((line) => !line.startsWith('hydratePage('))
     .join('\n');
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${source}\nreturn routes;`);
@@ -100,7 +101,6 @@ function generatedRoutes(generator: Generator): RouteObject[] {
 async function submit(routes: RouteObject[], href: string): Promise<{ posted?: string; status?: number }> {
   posted.length = 0;
   const router = createMemoryRouter(routes, { initialEntries: [href.split('?')[0] ?? '/'] });
-  await router.initialize();
   const settled = new Promise<void>((resolve) => {
     const unsubscribe = router.subscribe((state) => {
       if (state.fetchers.get('submit')?.state === 'idle' || Object.keys(state.errors ?? {}).length > 0) {
@@ -402,7 +402,6 @@ describe('ReactClientGenerator', () => {
 
           const routes = generatedRoutes(generator);
           const router = createMemoryRouter(routes, { initialEntries: ['/w/42/settings'] });
-          await router.initialize();
           expect(router.state.matches.map((m) => m.route.id)).toEqual([
             'root',
             'root-w',

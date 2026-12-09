@@ -1,0 +1,1314 @@
+{
+  "tree /": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "index-page",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /users/new": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-new-page",
+      "params": {},
+      "pathname": "/users/new",
+      "pathnameBase": "/users/new"
+    }
+  ],
+  "tree /users/42": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "42"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "42"
+      },
+      "pathname": "/users/42",
+      "pathnameBase": "/users/42"
+    }
+  ],
+  "tree /USERS/new": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-new-page",
+      "params": {},
+      "pathname": "/USERS/new",
+      "pathnameBase": "/USERS/new"
+    }
+  ],
+  "tree /users/42/": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "42"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "42"
+      },
+      "pathname": "/users/42/",
+      "pathnameBase": "/users/42"
+    }
+  ],
+  "tree /users/a%2Fb": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "a/b"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "a/b"
+      },
+      "pathname": "/users/a%2Fb",
+      "pathnameBase": "/users/a%2Fb"
+    }
+  ],
+  "tree /users/%E2%82%AC": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "€"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "€"
+      },
+      "pathname": "/users/€",
+      "pathnameBase": "/users/€"
+    }
+  ],
+  "tree /users/%E0%A4%A": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "%E0%A4%A"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "%E0%A4%A"
+      },
+      "pathname": "/users/%E0%A4%A",
+      "pathnameBase": "/users/%E0%A4%A"
+    }
+  ],
+  "tree /about": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "lang-about-page",
+      "params": {},
+      "pathname": "/about",
+      "pathnameBase": "/about"
+    }
+  ],
+  "tree /fr/about": [
+    {
+      "id": "root-layout",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "lang-about-page",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr/about",
+      "pathnameBase": "/fr/about"
+    }
+  ],
+  "tree /docs": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": ""
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "docs-page",
+      "params": {
+        "*": ""
+      },
+      "pathname": "/docs",
+      "pathnameBase": "/docs"
+    }
+  ],
+  "tree /docs/a/b/c": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "a/b/c"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "docs-page",
+      "params": {
+        "*": "a/b/c"
+      },
+      "pathname": "/docs/a/b/c",
+      "pathnameBase": "/docs"
+    }
+  ],
+  "tree /docs/a%2Fb": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "a/b"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "docs-page",
+      "params": {
+        "*": "a/b"
+      },
+      "pathname": "/docs/a%2Fb",
+      "pathnameBase": "/docs"
+    }
+  ],
+  "tree /Case": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "Case-page",
+      "params": {},
+      "pathname": "/Case",
+      "pathnameBase": "/Case"
+    }
+  ],
+  "tree /case": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "case"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "not-found",
+      "params": {
+        "*": "case"
+      },
+      "pathname": "/case",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /w/acme": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme",
+      "pathnameBase": "/w/acme"
+    },
+    {
+      "id": "w-workspace-index-page",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme/",
+      "pathnameBase": "/w/acme"
+    }
+  ],
+  "tree /w/acme/": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme",
+      "pathnameBase": "/w/acme"
+    },
+    {
+      "id": "w-workspace-index-page",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme/",
+      "pathnameBase": "/w/acme"
+    }
+  ],
+  "tree /w/acme/settings": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme",
+      "pathnameBase": "/w/acme"
+    },
+    {
+      "id": "w-workspace-settings-page",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme/settings",
+      "pathnameBase": "/w/acme/settings"
+    }
+  ],
+  "tree /w/acme/files/x/y": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "acme",
+        "*": "x/y"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "acme",
+        "*": "x/y"
+      },
+      "pathname": "/w/acme",
+      "pathnameBase": "/w/acme"
+    },
+    {
+      "id": "w-workspace-files-page",
+      "params": {
+        "workspace": "acme",
+        "*": "x/y"
+      },
+      "pathname": "/w/acme/files/x/y",
+      "pathnameBase": "/w/acme/files"
+    }
+  ],
+  "tree /abs/1": [
+    {
+      "id": "root-layout",
+      "params": {
+        "x": "1"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "abs-page",
+      "params": {
+        "x": "1"
+      },
+      "pathname": "/abs/1",
+      "pathnameBase": "/abs/1"
+    }
+  ],
+  "tree /nothing/here": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "nothing/here"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "not-found",
+      "params": {
+        "*": "nothing/here"
+      },
+      "pathname": "/nothing/here",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /w": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "w"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "not-found",
+      "params": {
+        "*": "w"
+      },
+      "pathname": "/w",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /users//new": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "users//new"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "not-found",
+      "params": {
+        "*": "users//new"
+      },
+      "pathname": "/users/new",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /docs//a": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "/a"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "docs-page",
+      "params": {
+        "*": "/a"
+      },
+      "pathname": "/docs/a",
+      "pathnameBase": "/docs"
+    }
+  ],
+  "tree //users/new": [
+    {
+      "id": "root-layout",
+      "params": {
+        "*": "/users/new"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "not-found",
+      "params": {
+        "*": "/users/new"
+      },
+      "pathname": "/users/new",
+      "pathnameBase": "/"
+    }
+  ],
+  "tree /w/acme//": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme",
+      "pathnameBase": "/w/acme"
+    },
+    {
+      "id": "w-workspace-index-page",
+      "params": {
+        "workspace": "acme"
+      },
+      "pathname": "/w/acme/",
+      "pathnameBase": "/w/acme"
+    }
+  ],
+  "basename /app /app": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "index-page",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "basename /app /app/": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "index-page",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "basename /app /APP/users/1": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "1"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "1"
+      },
+      "pathname": "/users/1",
+      "pathnameBase": "/users/1"
+    }
+  ],
+  "basename /app /app/w/a/settings": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/w/a",
+      "pathnameBase": "/w/a"
+    },
+    {
+      "id": "w-workspace-settings-page",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/w/a/settings",
+      "pathnameBase": "/w/a/settings"
+    }
+  ],
+  "basename /app /application": null,
+  "basename /app /": null,
+  "basename /app /users/1": null,
+  "basename /app/ /app": null,
+  "basename /app/ /app/": [
+    {
+      "id": "root-layout",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "index-page",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "basename /app/ /APP/users/1": [
+    {
+      "id": "root-layout",
+      "params": {
+        "id": "1"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "users-id-page",
+      "params": {
+        "id": "1"
+      },
+      "pathname": "/users/1",
+      "pathnameBase": "/users/1"
+    }
+  ],
+  "basename /app/ /app/w/a/settings": [
+    {
+      "id": "root-layout",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "w-workspace-layout",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/w/a",
+      "pathnameBase": "/w/a"
+    },
+    {
+      "id": "w-workspace-settings-page",
+      "params": {
+        "workspace": "a"
+      },
+      "pathname": "/w/a/settings",
+      "pathnameBase": "/w/a/settings"
+    }
+  ],
+  "basename /app/ /application": null,
+  "basename /app/ /": null,
+  "basename /app/ /users/1": null,
+  "ranking 0 /": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 0 /about": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "about",
+      "params": {},
+      "pathname": "/about",
+      "pathnameBase": "/about"
+    }
+  ],
+  "ranking 0 /fr/about": [
+    {
+      "id": "0",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "lang-about",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr/about",
+      "pathnameBase": "/fr/about"
+    }
+  ],
+  "ranking 0 /w": null,
+  "ranking 0 /w/5": null,
+  "ranking 0 /a/b/c": null,
+  "ranking 0 /b/c": null,
+  "ranking 0 /c": null,
+  "ranking 0 /x/c": null,
+  "ranking 0 /fr": null,
+  "ranking 0 /fr/p": null,
+  "ranking 0 /p": null,
+  "ranking 0 /fr/x": null,
+  "ranking 0 /x/y/z": null,
+  "ranking 1 /": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 1 /about": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "lang-about",
+      "params": {},
+      "pathname": "/about",
+      "pathnameBase": "/about"
+    }
+  ],
+  "ranking 1 /fr/about": [
+    {
+      "id": "0",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "lang-about",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr/about",
+      "pathnameBase": "/fr/about"
+    }
+  ],
+  "ranking 1 /w": null,
+  "ranking 1 /w/5": null,
+  "ranking 1 /a/b/c": null,
+  "ranking 1 /b/c": null,
+  "ranking 1 /c": null,
+  "ranking 1 /x/c": null,
+  "ranking 1 /fr": null,
+  "ranking 1 /fr/p": null,
+  "ranking 1 /p": null,
+  "ranking 1 /fr/x": null,
+  "ranking 1 /x/y/z": null,
+  "ranking 2 /": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 2 /about": null,
+  "ranking 2 /fr/about": null,
+  "ranking 2 /w": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "opt",
+      "params": {},
+      "pathname": "/w",
+      "pathnameBase": "/w"
+    }
+  ],
+  "ranking 2 /w/5": [
+    {
+      "id": "0",
+      "params": {
+        "id": "5"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "opt",
+      "params": {
+        "id": "5"
+      },
+      "pathname": "/w/5",
+      "pathnameBase": "/w/5"
+    }
+  ],
+  "ranking 2 /a/b/c": null,
+  "ranking 2 /b/c": null,
+  "ranking 2 /c": null,
+  "ranking 2 /x/c": null,
+  "ranking 2 /fr": null,
+  "ranking 2 /fr/p": null,
+  "ranking 2 /p": null,
+  "ranking 2 /fr/x": null,
+  "ranking 2 /x/y/z": null,
+  "ranking 3 /": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 3 /about": null,
+  "ranking 3 /fr/about": null,
+  "ranking 3 /w": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "opt",
+      "params": {},
+      "pathname": "/w",
+      "pathnameBase": "/w"
+    }
+  ],
+  "ranking 3 /w/5": [
+    {
+      "id": "0",
+      "params": {
+        "slug": "5"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "slug",
+      "params": {
+        "slug": "5"
+      },
+      "pathname": "/w/5",
+      "pathnameBase": "/w/5"
+    }
+  ],
+  "ranking 3 /a/b/c": null,
+  "ranking 3 /b/c": null,
+  "ranking 3 /c": null,
+  "ranking 3 /x/c": null,
+  "ranking 3 /fr": null,
+  "ranking 3 /fr/p": null,
+  "ranking 3 /p": null,
+  "ranking 3 /fr/x": null,
+  "ranking 3 /x/y/z": null,
+  "ranking 4 /": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /about": [
+    {
+      "id": "0",
+      "params": {
+        "*": "about"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "about"
+      },
+      "pathname": "/about",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /fr/about": [
+    {
+      "id": "0",
+      "params": {
+        "*": "fr/about"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "fr/about"
+      },
+      "pathname": "/fr/about",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /w": [
+    {
+      "id": "0",
+      "params": {
+        "*": "w"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "w"
+      },
+      "pathname": "/w",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /w/5": [
+    {
+      "id": "0",
+      "params": {
+        "*": "w/5"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "w/5"
+      },
+      "pathname": "/w/5",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /a/b/c": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "a",
+      "params": {},
+      "pathname": "/a/b/c",
+      "pathnameBase": "/a/b/c"
+    }
+  ],
+  "ranking 4 /b/c": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "a",
+      "params": {},
+      "pathname": "/b/c",
+      "pathnameBase": "/b/c"
+    }
+  ],
+  "ranking 4 /c": [
+    {
+      "id": "0",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "a",
+      "params": {},
+      "pathname": "/c",
+      "pathnameBase": "/c"
+    }
+  ],
+  "ranking 4 /x/c": [
+    {
+      "id": "0",
+      "params": {
+        "x": "x"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "n",
+      "params": {
+        "x": "x"
+      },
+      "pathname": "/x/c",
+      "pathnameBase": "/x/c"
+    }
+  ],
+  "ranking 4 /fr": [
+    {
+      "id": "0",
+      "params": {
+        "*": "fr"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "fr"
+      },
+      "pathname": "/fr",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /fr/p": [
+    {
+      "id": "0",
+      "params": {
+        "*": "fr/p"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "fr/p"
+      },
+      "pathname": "/fr/p",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /p": [
+    {
+      "id": "0",
+      "params": {
+        "*": "p"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "p"
+      },
+      "pathname": "/p",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /fr/x": [
+    {
+      "id": "0",
+      "params": {
+        "*": "fr/x"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "fr/x"
+      },
+      "pathname": "/fr/x",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 4 /x/y/z": [
+    {
+      "id": "0",
+      "params": {
+        "*": "x/y/z"
+      },
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "s",
+      "params": {
+        "*": "x/y/z"
+      },
+      "pathname": "/x/y/z",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 5 /": [
+    {
+      "id": "l",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "i",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 5 /about": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "about"
+      },
+      "pathname": "/about",
+      "pathnameBase": "/about"
+    },
+    {
+      "id": "i",
+      "params": {
+        "lang": "about"
+      },
+      "pathname": "/about/",
+      "pathnameBase": "/about"
+    }
+  ],
+  "ranking 5 /fr/about": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "fr",
+        "q": "about"
+      },
+      "pathname": "/fr",
+      "pathnameBase": "/fr"
+    },
+    {
+      "id": "q",
+      "params": {
+        "lang": "fr",
+        "q": "about"
+      },
+      "pathname": "/fr/about",
+      "pathnameBase": "/fr/about"
+    }
+  ],
+  "ranking 5 /w": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "w"
+      },
+      "pathname": "/w",
+      "pathnameBase": "/w"
+    },
+    {
+      "id": "i",
+      "params": {
+        "lang": "w"
+      },
+      "pathname": "/w/",
+      "pathnameBase": "/w"
+    }
+  ],
+  "ranking 5 /w/5": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "w",
+        "q": "5"
+      },
+      "pathname": "/w",
+      "pathnameBase": "/w"
+    },
+    {
+      "id": "q",
+      "params": {
+        "lang": "w",
+        "q": "5"
+      },
+      "pathname": "/w/5",
+      "pathnameBase": "/w/5"
+    }
+  ],
+  "ranking 5 /a/b/c": [
+    {
+      "id": "all",
+      "params": {
+        "*": "a/b/c"
+      },
+      "pathname": "/a/b/c",
+      "pathnameBase": "/"
+    }
+  ],
+  "ranking 5 /b/c": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "b",
+        "q": "c"
+      },
+      "pathname": "/b",
+      "pathnameBase": "/b"
+    },
+    {
+      "id": "q",
+      "params": {
+        "lang": "b",
+        "q": "c"
+      },
+      "pathname": "/b/c",
+      "pathnameBase": "/b/c"
+    }
+  ],
+  "ranking 5 /c": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "c"
+      },
+      "pathname": "/c",
+      "pathnameBase": "/c"
+    },
+    {
+      "id": "i",
+      "params": {
+        "lang": "c"
+      },
+      "pathname": "/c/",
+      "pathnameBase": "/c"
+    }
+  ],
+  "ranking 5 /x/c": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "x",
+        "q": "c"
+      },
+      "pathname": "/x",
+      "pathnameBase": "/x"
+    },
+    {
+      "id": "q",
+      "params": {
+        "lang": "x",
+        "q": "c"
+      },
+      "pathname": "/x/c",
+      "pathnameBase": "/x/c"
+    }
+  ],
+  "ranking 5 /fr": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr",
+      "pathnameBase": "/fr"
+    },
+    {
+      "id": "i",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr/",
+      "pathnameBase": "/fr"
+    }
+  ],
+  "ranking 5 /fr/p": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr",
+      "pathnameBase": "/fr"
+    },
+    {
+      "id": "p",
+      "params": {
+        "lang": "fr"
+      },
+      "pathname": "/fr/p",
+      "pathnameBase": "/fr/p"
+    }
+  ],
+  "ranking 5 /p": [
+    {
+      "id": "l",
+      "params": {},
+      "pathname": "/",
+      "pathnameBase": "/"
+    },
+    {
+      "id": "p",
+      "params": {},
+      "pathname": "/p",
+      "pathnameBase": "/p"
+    }
+  ],
+  "ranking 5 /fr/x": [
+    {
+      "id": "l",
+      "params": {
+        "lang": "fr",
+        "q": "x"
+      },
+      "pathname": "/fr",
+      "pathnameBase": "/fr"
+    },
+    {
+      "id": "q",
+      "params": {
+        "lang": "fr",
+        "q": "x"
+      },
+      "pathname": "/fr/x",
+      "pathnameBase": "/fr/x"
+    }
+  ],
+  "ranking 5 /x/y/z": [
+    {
+      "id": "all",
+      "params": {
+        "*": "x/y/z"
+      },
+      "pathname": "/x/y/z",
+      "pathnameBase": "/"
+    }
+  ],
+  "matchPath \"/w/:id\" /w/a%20b": {
+    "id": "a%20b"
+  },
+  "matchPath \"/w/:id\" /w": null,
+  "matchPath {\"path\":\"/W\",\"caseSensitive\":true} /w": null,
+  "matchPath \"/w/:id?\" /w": {},
+  "matchPath \"/w/:id\" /w/1/": {
+    "id": "1"
+  },
+  "matchPath \"/docs/*\" /docs/a/b": {
+    "*": "a/b"
+  }
+}

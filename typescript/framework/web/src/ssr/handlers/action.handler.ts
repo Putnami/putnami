@@ -1,6 +1,6 @@
 import { type HttpRequestContext, HttpResponse } from '@putnami/application';
 import { useContext, HttpException } from '@putnami/runtime';
-import { data } from 'react-router';
+import { data } from '../../shared/router/responses';
 import {
   ACTION_OUTCOME_CONTEXT_KEY,
   type ActionOutcome,
@@ -34,7 +34,7 @@ const outcomeOf = (status: number): ActionOutcome => {
  * Publishes the outcome of an action that returned.
  *
  * Exported because the seam has two call sites: {@link actionHandler} wraps the
- * React Router route node, while a plain HTML form POST reaches the HTTP route
+ * router's route node, while a plain HTML form POST reaches the HTTP route
  * the router never sees. A reader of the slot — the analytics page-view
  * middleware, for one — would otherwise observe every enhanced submission and
  * no no-JavaScript one.

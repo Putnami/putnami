@@ -31,7 +31,7 @@ operations per second, the average and the p99 of one render.
 | minimal page | one route, a few elements |
 | minimal page, six routes | the same page in a six-route tree |
 | six routes, route stylesheets | the six-route page with the stylesheets an application that imports CSS registers |
-| six routes, handler per request | the six-route page building React Router's static handler per request, the behavior before the static handler cache, for comparison |
+| six routes, handler per request | the six-route page building the router's static handler per request, the behavior before the static handler cache, for comparison |
 | 100-row table, 1000-row table | a table page, to show how cost grows with the document |
 
 ## Last reference result
@@ -55,6 +55,28 @@ page: React Router 31 % of the process, most of it matching the request
 (`matchRoutesImpl`, 16 %) and rendering its providers; React DOM 17 %; native
 response and stream work 31 %.
 
+## The router swap
+
+`@putnami/web` on its own router against React Router 7.18.1 (`c45f88f9`),
+`NODE_ENV=production`, one pinned CPU, five rounds alternated, medians, Bun
+1.4.5, 4-vCPU Intel Xeon @ 2.10 GHz Linux container, 2026-12-09:
+
+| Row | React Router | own router | delta |
+| --- | --- | --- | --- |
+| minimal page | 122.6 µs | 128.7 µs | +5 %, within the spread |
+| minimal page, six routes | 131.0 µs | 105.0 µs | -20 % |
+| six routes, route stylesheets | 110.1 µs | 94.1 µs | -15 % |
+| six routes, handler per request | 282.3 µs | 154.3 µs | -45 % |
+| 100-row table | 429.7 µs | 244.2 µs | -43 % |
+| 1000-row table | 2.86 ms | 1.75 ms | -39 % |
+
+Rounds on this host spread by about 15 to 30 %. The server keeps no React
+Router build: its `node` condition loaded the development build, whose
+warnings ran on every render, so the table rows gain the most. The router's
+match-and-load on the six-route page takes 2.70 µs by
+`bench/router-prototype` (bound 7 µs), against 9.70 µs for React Router's
+`query` in the same run.
+
 ## Findings
 
 - **Static handler per route tree.** React Router's static handler is built
@@ -64,11 +86,10 @@ response and stream work 31 %.
 - **Route stylesheets** cost nothing measurable: with and without them, the
   six-route page is within the noise of its rounds (Bun 1.4.4), and an
   application without CSS takes the path it took before.
-- **React Router's production build** on the server: loading it in the bench
-  process moved every row within the spread of its rounds (about 15 %, Bun
-  1.4.4), so the server keeps the resolution Bun's `node` condition gives. The
-  client build takes it (`src/ssr/generator/production-builds.ts`), which
-  moves the `03-web` client bundles by a few bytes.
+- **React Router's production build** on the server, before the router swap:
+  loading it in the bench process moved every row within the spread of its
+  rounds (about 15 %, Bun 1.4.4), so the server kept the resolution Bun's
+  `node` condition gave.
 - **Fixed cost of a page.** Timed per step at concurrency 1 in a production
   server (Bun 1.4.5, 2026-12-07), a minimal page spends about 64 µs in its
   handler: React's shell 29, React Router's `query` 17 (its route matching

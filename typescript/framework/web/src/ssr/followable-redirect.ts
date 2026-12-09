@@ -45,7 +45,7 @@ export function followableRedirects(handler: RouteHandler, requestHeader: string
  * @returns The followable response, or `undefined` when `value` is no redirect.
  */
 function toFollowable(value: unknown): HttpResponse | undefined {
-  // A response a loader threw that React Router follows as no redirect, such as
+  // A response a loader threw that the router follows as no redirect, such as
   // a 300, is the route error response the client throws (see `thrownResponse`).
   if (!(value instanceof HttpResponse) || !value.redirected || value.getHeader(LOADER_THROWN_HEADER)) {
     return undefined;

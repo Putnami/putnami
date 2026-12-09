@@ -1,5 +1,6 @@
 import { type ReactNode, useContext } from 'react';
-import { useInRouterContext, useLocation } from 'react-router';
+import { useInRouterContext } from '../bindings/contexts';
+import { useLocation } from '../bindings/hooks';
 import {
   isLocalizedPath,
   LOCALE_PARAM,

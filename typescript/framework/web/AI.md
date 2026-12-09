@@ -51,8 +51,9 @@ route matches, with status 404;
 | `<Link to>` / `<Outlet />` / `Slot` | Client navigation / layout children / static children inside an island |
 | `<Title>` / `<Lang>` / `<Meta>` | The document's `<title>`, `<html lang>` and meta tags, from a layout or a page |
 
-The router types (`Location`, `To`, `RouteObject`, `FetcherWithComponents`,
-`SubmitOptions`, ...) come from `@putnami/web`, never `react-router`.
+The router is the framework's own: its types (`Location`, `To`, `RouteObject`,
+`SubmitOptions`, ...) come from `@putnami/web`, never `react-router`. A
+submission sends form fields; a JSON or text `encType` throws.
 `fetcher.submit(data, { defaultShouldRevalidate: false })` skips revalidation.
 
 ## Setup

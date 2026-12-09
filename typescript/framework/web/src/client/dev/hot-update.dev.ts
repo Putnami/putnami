@@ -13,7 +13,8 @@
  *   line until it is fixed, reloads one stylesheet, or reloads the page.
  */
 import { createElement, type ComponentType, useEffect } from 'react';
-import { Outlet, useRevalidator } from 'react-router';
+import { useRevalidator } from '../bindings/hooks';
+import { Outlet } from '../bindings/provider';
 import type { RouteObject } from '../../shared/router.types';
 
 /** The events channel the dev server serves. */

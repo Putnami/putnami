@@ -1,4 +1,4 @@
-import type { Location, NavigateFunction, Path as RouterPath, RouteObject } from 'react-router';
+import type { Location, NavigateFunction, Path as RouterPath, RouteObject } from './react-router';
 
 // Exports that each name a React Router type where the API walk must find it.
 // Only test/utils/package-api.ts compiles this module; nothing runs it.

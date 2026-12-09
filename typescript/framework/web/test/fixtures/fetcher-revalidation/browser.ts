@@ -31,9 +31,9 @@ Object.assign(globalThis, {
 });
 
 const { createRoot } = await import('react-dom/client');
-const { createMemoryRouter, RouterProvider } = await import('react-router');
+const { RouterProvider } = await import('../../../src/client/bindings/provider');
+const { createMemoryRouter } = await import('../../utils/memory-router');
 const { useFetcher } = await import('../../../src/client/hooks/use-fetcher.hook');
-const { toReactRouterRoutes } = await import('../../../src/shared/react-router.types');
 
 const errors: string[] = [];
 const record = (error: unknown) => errors.push(error instanceof Error ? error.message : String(error));
@@ -71,7 +71,7 @@ const routes: RouteObject[] = [
   },
 ];
 
-const router = createMemoryRouter(toReactRouterRoutes(routes));
+const router = createMemoryRouter(routes);
 const container = browser.document.createElement('div');
 browser.document.body.appendChild(container);
 const root = createRoot(container as unknown as Element, { onUncaughtError: record, onCaughtError: record });

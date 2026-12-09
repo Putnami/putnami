@@ -90,7 +90,7 @@ describe('a misnamed React route file', () => {
         'src/app/hooks/layout.ts':
           "import { useLayoutEffect } from 'react';\nexport function useLayout() { useLayoutEffect(() => {}); }\n",
         'src/app/users/[id].ts':
-          "import { useParams } from 'react-router';\nexport const useId = () => useParams().id;\n",
+          "import { useParams } from '@putnami/web';\nexport const useId = () => useParams().id;\n",
         'src/app/users/error.ts': 'export default function format() { return ""; }\n',
         'src/app/users/card.island.tsx': '',
         'src/app/home/page.tsx': '',

@@ -126,6 +126,10 @@ describe('the 03-web client-JS budget', () => {
   });
 });
 
+/** A module of the framework's router: its core or its React bindings. */
+const ROUTER_MODULE =
+  /(typescript\/framework|@putnami)\/web\/src\/(shared\/router\/router|client\/bindings\/provider)\./;
+
 describe('the 03-web production client bundles', () => {
   const BUNDLES = ['react', 'react-islands'];
   const readBundle = (name: string) =>
@@ -140,10 +144,9 @@ describe('the 03-web production client bundles', () => {
     },
     () => {
       const bundles = BUNDLES.map(readBundle);
-      // React Router's exports name only its development build; the hydrate bundle carries its production build.
-      expect(readBundle('react').modules.some((module) => /\/react-router\/dist\/production\//.test(module))).toBe(
-        true,
-      );
+      // The hydrate bundle carries the framework's own router, and no React Router.
+      expect(readBundle('react').modules.some((module) => ROUTER_MODULE.test(module))).toBe(true);
+      expect(readBundle('react').modules.filter((module) => module.includes('/react-router/'))).toEqual([]);
       for (const bundle of bundles) {
         // React's production client is in the bundle: the record reflects what was built.
         expect(bundle.modules.some((module) => module.endsWith('react-dom/cjs/react-dom-client.production.js'))).toBe(
@@ -177,13 +180,13 @@ describe('the 03-web production client bundles', () => {
     }
   });
 
-  it('leave React Router out of the islands bundle when no island renders a link', () => {
+  it('leave the router out of the islands bundle when no island renders a link', () => {
     // The sample's one island, a counter, renders no link, so no router component reaches the
     // islands bundle: components are created in pure expressions, with no top-level statement on them.
-    const routerModules = readBundle('react-islands').modules.filter((module) => module.includes('/react-router/'));
+    const routerModules = readBundle('react-islands').modules.filter((module) => ROUTER_MODULE.test(module));
     if (routerModules.length > 0) {
       throw new Error(
-        `The react-islands production bundle includes React Router:\n  ${routerModules.join('\n  ')}\n` +
+        `The react-islands production bundle includes the router:\n  ${routerModules.join('\n  ')}\n` +
           'A module the islands entry reaches keeps a router component alive: create components in pure expressions ' +
           '(/* @__PURE__ */), with no top-level statement on them.',
       );

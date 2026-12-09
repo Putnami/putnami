@@ -123,7 +123,7 @@ describe('package entrypoints', () => {
       const server = await import('../src/index');
 
       // Both entries publish the hooks the error-boundary docs tell an
-      // application to import, so no boundary has to depend on react-router.
+      // application to import, so no boundary depends on a router package.
       expect(typeof browser.useRouteError).toBe('function');
       expect(typeof browser.isRouteErrorResponse).toBe('function');
       expect(typeof server.useRouteError).toBe('function');

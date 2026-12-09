@@ -35,8 +35,8 @@ revalidates, submits and steps back in a DOM.
 The 8.3 KiB is a lower bound: it weighs the kept API, not the framework's code
 around it (i18n route aliases, navigation events, hot updates, prefetch), and
 the prototype's README lists the React Router behaviors it leaves out. The
-router core with its React bindings, which carry them, weighs 12.8 KiB, which
-leaves about 1.2 KiB under the bound.
+router core with its React bindings, which carry them, weighs 13.0 KiB, which
+leaves about 1.0 KiB under the bound.
 
 The replacement lands in steps, which this record names by role: the API cut
 makes the public router API Putnami's own while it still runs on React

@@ -1,8 +1,8 @@
-import { redirect, redirectDocument } from 'react-router';
+import { redirect, redirectDocument } from '../../shared/router/responses';
 import { CLIENT_REDIRECT_HEADER, CLIENT_REDIRECT_STATUS_HEADER } from '../../shared/client-redirect';
 import { isRouterPage } from '../router/router-routes';
 
-/** The statuses React Router treats as a redirect. */
+/** The statuses the router treats as a redirect. */
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 /**
@@ -20,7 +20,7 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * @param res - What the action or loader endpoint answered.
  * @param requestUrl - The URL the router is submitting or navigating to.
  * @param isData - Whether a followed answer is data.
- * @returns The redirect for React Router, or `undefined` when `res` is data.
+ * @returns The redirect for the router, or `undefined` when `res` is data.
  */
 export function routerRedirect(
   res: Response,

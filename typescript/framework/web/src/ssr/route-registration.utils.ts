@@ -26,7 +26,7 @@ import type {
 import type { PageCacheOptions } from './page';
 import type { I18nRuntimeOptions } from './i18n/runtime';
 import { pageRenderer } from './page.renderer';
-import type { StaticHandlerCache } from './static-handler.cache';
+import type { StaticHandlerCache } from './static-handlers';
 import { crawlerPattern, isCrawler } from './crawlers';
 import type { LazyPageData, MiddlewareResolver, ReactModuleCache } from './react-module-cache';
 import type { ReactPluginConfig } from './react-plugin';
@@ -117,7 +117,7 @@ export interface PageRenderContext {
   stylesheets?: () => RouteStylesheets | undefined;
   /** The application's locales and catalogs, when it is localized. */
   i18n?: () => I18nRuntimeOptions | undefined;
-  /** The application's React Router static handlers, invalidated when its route tree changes. */
+  /** The application's static handlers, invalidated when its route tree changes. */
   staticHandlers?: StaticHandlerCache;
 }
 
@@ -354,7 +354,7 @@ function noContentIfEmpty(result: unknown): unknown {
  * Publishes the action outcome on the request context, and changes nothing
  * else about the response.
  *
- * The React Router route node is wrapped in `actionHandler`, which already
+ * The client route node is wrapped in `actionHandler`, which already
  * writes the slot — but that node only runs in the browser. A form POST, with
  * or without JavaScript, reaches this HTTP route instead, so without this
  * wrapper the slot is never written server-side and a reader of it observes no

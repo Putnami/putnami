@@ -58,7 +58,10 @@ Object.assign(globalThis, {
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
 });
 
-const { createPath, Link, Outlet, useLocation, useRevalidator } = await import('react-router');
+const { createPath } = await import('../../../src/shared/router/paths');
+const { Link } = await import('../../../src/client/bindings/link');
+const { Outlet } = await import('../../../src/client/bindings/provider');
+const { useLocation, useRevalidator } = await import('../../../src/client/bindings/hooks');
 // A spread attribute escapes the excess-property check that rejects
 // data-testid in a Link props literal.
 const testId = (id: string) => ({ 'data-testid': id });
@@ -105,8 +108,8 @@ document.write(
   '<!doctype html><html><body><div id="root"><div id="layout"><main>' +
     '<output data-testid="rendered">/page</output>' +
     '<a data-testid="fragment" href="#section">Section</a>' +
-    '<a data-testid="page" href="/page" data-discover="true">Page</a>' +
-    '<a data-testid="query" href="/page?tab=2" data-discover="true">Tab</a>' +
+    '<a data-testid="page" href="/page">Page</a>' +
+    '<a data-testid="query" href="/page?tab=2">Tab</a>' +
     '<button data-testid="revalidate" type="button">Reload</button>' +
     '<p id="section">Section</p>' +
     '</main></div></div></body></html>',

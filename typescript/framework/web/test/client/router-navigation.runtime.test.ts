@@ -56,6 +56,18 @@ describe('client navigation in a router', () => {
     expect(report.scrolls['preventScrollReset']).toEqual([]);
   });
 
+  it('keeps the position after a post that does not redirect, and resets it after one that does or a get form', () => {
+    expect(report.scrolls['formPage']).toEqual(['top 0']);
+    expect(report.scrolls['postKeeps']).toEqual([]);
+    expect(report.scrolls['postRedirects']).toEqual(['top 0']);
+    expect(report.scrolls['getForm']).toEqual(['top 0']);
+  });
+
+  it("keeps the position after a fetcher's redirect that says preventScrollReset, and resets it without", () => {
+    expect(report.scrolls['fetcherRedirectKeeps']).toEqual([]);
+    expect(report.scrolls['fetcherRedirectResets']).toEqual(['top 0']);
+  });
+
   specTest(
     'loads a server-only redirect target as a document',
     {

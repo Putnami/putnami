@@ -9,8 +9,8 @@
  *
  * Run:  bun run bench/router-prototype/bench.ts   (from typescript/framework/web)
  *
- * `REACT_ROUTER_ROOT=<folder of a react-router package>` measures another React
- * Router version than the one the workspace installs. No test, build or CI run
+ * `REACT_ROUTER_ROOT=<folder of a react-router package>` names the React Router
+ * it measures: the workspace no longer installs one. No test, build or CI run
  * executes it (see README.md).
  */
 
@@ -25,7 +25,17 @@ import type { createStaticHandler, data, RouteObject, redirect } from './router'
 const here = import.meta.dir;
 const log = (msg: string) => process.stdout.write(`${msg}\n`);
 
-const reactRouterRoot = process.env['REACT_ROUTER_ROOT'] ?? (packageRootFrom('react-router', here) as string);
+/** The React Router the bench measures: `REACT_ROUTER_ROOT`, or one installed above the bench. */
+function findReactRouter(): string {
+  const root = process.env['REACT_ROUTER_ROOT'] ?? packageRootFrom('react-router', here);
+  if (!root) {
+    throw new Error(
+      '@putnami/web no longer installs react-router: set REACT_ROUTER_ROOT to a react-router package (see README.md).',
+    );
+  }
+  return root;
+}
+const reactRouterRoot = findReactRouter();
 const reactRouterVersion = (
   JSON.parse(readFileSync(join(reactRouterRoot, 'package.json'), 'utf8')) as { version: string }
 ).version;

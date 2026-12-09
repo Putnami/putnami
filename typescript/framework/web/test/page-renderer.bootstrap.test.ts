@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'bun:test';
 import type { HttpRequestContext, HttpResponse } from '@putnami/application';
-import type { StaticHandlerContext } from 'react-router';
+import type { StaticContext } from '../src/shared/router/static-handler';
 import { buildHttpContext } from '../../application/src/http/http-context.builder';
 import { runInContext } from '../../runtime/src/context/context.utils';
 import RootHtml from '../src/ssr/default.html';
@@ -16,7 +16,7 @@ import {
 
 const NONCE = 'test-nonce-123';
 
-const routerContext = (): StaticHandlerContext => ({
+const routerContext = (): StaticContext => ({
   basename: '/',
   location: { pathname: '/', search: '', hash: '', state: null, key: 'default' },
   matches: [],
@@ -26,7 +26,6 @@ const routerContext = (): StaticHandlerContext => ({
   statusCode: 200,
   loaderHeaders: {},
   actionHeaders: {},
-  _deepestRenderedBoundaryId: null,
 });
 
 /** Minimal stand-in for the React server stream: nothing to read, already ready. */

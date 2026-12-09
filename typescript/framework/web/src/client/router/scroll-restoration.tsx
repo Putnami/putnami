@@ -1,8 +1,12 @@
 import type React from 'react';
-import { Outlet, type RouteObject, UNSAFE_useScrollRestoration } from 'react-router';
+import { Outlet } from '../bindings/provider';
+import { useScrollRestoration } from '../bindings/scroll';
+import type { RouteObject } from '../../shared/router.types';
+
+type RouteRendering = Pick<RouteObject, 'element' | 'Component'>;
 
 /**
- * Applies React Router's scroll restoration to the page it wraps: a new
+ * Applies the router's scroll restoration to the page it wraps: a new
  * location scrolls to the top or to its hash target, back and forward restore
  * the saved position, and `preventScrollReset` keeps the position.
  *
@@ -10,14 +14,12 @@ import { Outlet, type RouteObject, UNSAFE_useScrollRestoration } from 'react-rou
  * and the hydrated tree keep the same shape.
  */
 function ScrollRestoring({ children }: { children: React.ReactNode }): React.ReactNode {
-  UNSAFE_useScrollRestoration();
+  useScrollRestoration();
   return children;
 }
 
-type RouteRendering = Pick<RouteObject, 'element' | 'Component'>;
-
 function wrapRendering({ element, Component }: RouteRendering): RouteRendering {
-  const content = element !== undefined ? element : Component ? <Component /> : <Outlet />;
+  const content: React.ReactNode = element !== undefined ? element : Component ? <Component /> : <Outlet />;
   return { element: <ScrollRestoring>{content}</ScrollRestoring>, Component: undefined };
 }
 

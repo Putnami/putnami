@@ -1,6 +1,6 @@
 import { shouldExposeErrorStack } from '@putnami/runtime';
 import React, { type ReactNode } from 'react';
-import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { isRouteErrorResponse, useRouteError } from '../client/bindings/route-data';
 import { describeRouteError } from '../shared/route-error';
 
 /**

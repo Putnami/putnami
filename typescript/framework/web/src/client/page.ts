@@ -10,7 +10,7 @@ import type { ClientSecurityRequirement } from '../shared/security.types';
 // Middleware calls (cors, rateLimit, etc.) are no-ops on the client.
 //
 // secure() is special: it captures declarative security requirements so the
-// client can expose route metadata via React Router's `handle` property.
+// client can expose route metadata via the route's `handle` property.
 // This enables conditional rendering (e.g. hiding admin links) without
 // pulling in server-only dependencies.
 //

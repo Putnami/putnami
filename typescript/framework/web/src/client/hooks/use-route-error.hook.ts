@@ -1,4 +1,4 @@
-import { isRouteErrorResponse as isRouterErrorResponse, useRouteError as _useRouteError } from 'react-router';
+import { isRouteErrorResponse as isRouterErrorResponse, useRouteError as _useRouteError } from '../bindings/route-data';
 import type { ErrorResponse } from '../../shared/router.types';
 
 export type { ErrorResponse } from '../../shared/router.types';
@@ -48,4 +48,4 @@ export function isRouteErrorResponse(error: unknown): error is ErrorResponse {
  * });
  * ```
  */
-export const useRouteError = <E = unknown>(): E => _useRouteError() as E;
+export const useRouteError = <E = unknown>(): E => _useRouteError<E>();

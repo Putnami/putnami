@@ -12,7 +12,8 @@ import {
 import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@putnami/runtime';
 import { specTest } from '@putnami/runtime/spectest';
 import { restoreEnv } from '@putnami/utils';
-import { data, UNSAFE_ErrorResponseImpl, useRouteError } from 'react-router';
+import { useRouteError } from '../../src/client/bindings/route-data';
+import { data, ErrorResponse } from '../../src/shared/router/responses';
 import type { RouteObject } from '../../src/shared/router.types';
 import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
@@ -450,7 +451,7 @@ const throwShapes: [string, () => unknown][] = [
   ['data() with a text', () => data('no such task', { status: 404 })],
   ['data() with no status', () => data({ reason: 'broken' })],
   ['data() of an Error', () => data(new Error('db secret'), { status: 400 })],
-  ['a router error response', () => new UNSAFE_ErrorResponseImpl(418, 'brewing', { pot: 'tea' })],
+  ['a router error response', () => new ErrorResponse(418, 'brewing', { pot: 'tea' })],
   ['a thrown web Response below 400', () => new Response('still here', { status: 200 })],
   ['a thrown HttpResponse below 400', () => HttpResponse.json({ ok: false }, { status: 202 })],
   ['a thrown 300 with a location', () => new Response(null, { status: 300, headers: { Location: '/elsewhere' } })],

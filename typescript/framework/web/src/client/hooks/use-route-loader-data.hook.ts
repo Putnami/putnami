@@ -1,4 +1,4 @@
-import { useRouteLoaderData as _useRouteLoaderData } from 'react-router';
+import { useRouteLoaderData as _useRouteLoaderData } from '../bindings/route-data';
 
 /**
  * Returns the loader data for a specific route by its ID.
@@ -19,4 +19,4 @@ import { useRouteLoaderData as _useRouteLoaderData } from 'react-router';
  * }
  * ```
  */
-export const useRouteLoaderData = <R = unknown>(id: string): R => _useRouteLoaderData(id) as R;
+export const useRouteLoaderData = <R = unknown>(id: string): R => _useRouteLoaderData<R>(id);

@@ -9,7 +9,6 @@ export type {
   FetcherFormProps,
   FetcherWithComponents,
   FormMethod,
-  JsonValue,
   LoaderFunction,
   LoaderFunctionArgs,
   Location,

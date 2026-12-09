@@ -1,0 +1,16 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "web-owns-its-router",
+  "statement": "@putnami/web runs on a router of its own, in the browser and on the server, and its package.json lists no react-router under dependencies; doc/adr/web-owns-its-router.md names what would reopen it",
+  "settled": "2026-12-09",
+  "settledBy": "a build session, for the owner to review on its proposal",
+  "check": {
+    "kind": "json-value",
+    "files": ["package.json"],
+    "pointer": "/dependencies/react-router",
+    "rule": "equals",
+    "value": "absent",
+    "whenMissing": "satisfied"
+  }
+}

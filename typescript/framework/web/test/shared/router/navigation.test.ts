@@ -4,7 +4,7 @@ import { createMemoryHistory } from '../../../src/shared/router/history';
 import { data, ErrorResponse, redirect, redirectDocument } from '../../../src/shared/router/responses';
 import { createRouter } from '../../../src/shared/router/router';
 import type { RouteObject } from '../../../src/shared/router/types';
-import { deferred, flush, ids, paths, recorded, start } from './helpers';
+import { boundary, deferred, flush, ids, paths, recorded, start } from './helpers';
 
 /** A root layout with a page per child; the root renders errors. */
 function app(extra: RouteObject[] = [], root = recorded(() => 'root')) {
@@ -50,6 +50,33 @@ describe('router navigation', () => {
     expect(router.state.loaderData).toEqual({ 'root-layout': 'root', 'a-page': 'a' });
     expect(root.calls.length + a.calls.length).toBe(2);
     expect(paths(history)).toEqual(['/a']);
+  });
+
+  it('commits the preventScrollReset a navigation to an unmatched URL passed, and no other, as React Router does', async () => {
+    // No catch-all: the URLs below match no route.
+    const routes: RouteObject[] = [
+      { id: 'root-layout', path: '/', errorElement: 'root error', children: [{ id: 'a-page', path: 'a' }] },
+    ];
+    const { router } = start(routes, '/a');
+    await router.navigate('/nowhere', { formMethod: 'POST', formData: new FormData() });
+    expect([router.state.errors !== null, router.state.preventScrollReset]).toEqual([true, false]);
+    await router.navigate('/elsewhere', { preventScrollReset: true });
+    expect([router.state.errors !== null, router.state.preventScrollReset]).toEqual([true, true]);
+  });
+
+  it('loads the first page once when it is initialized twice', async () => {
+    const gate = deferred();
+    let runs = 0;
+    const routes: RouteObject[] = [{ id: 'a-page', path: '/a', loader: () => (++runs, gate.promise) }];
+    const { router } = start(routes, '/a');
+    while (runs === 0) await flush();
+    router.initialize();
+    await flush();
+    gate.resolve('a');
+    await flush();
+    expect(router.state.initialized).toBe(true);
+    expect(runs).toBe(1);
+    expect(router.state.loaderData).toEqual({ 'a-page': 'a' });
   });
 
   it('renders the 404 at the root for a URL no route matches, with no loader', () => {
@@ -220,7 +247,7 @@ describe('router navigation', () => {
             id: 'w-layout',
             path: 'w',
             loader: () => 'W',
-            ErrorBoundary: 'w error',
+            ErrorBoundary: boundary,
             children: [
               {
                 id: 'w-page',
@@ -716,7 +743,7 @@ describe('router navigation', () => {
             id: 'b',
             path: 'b',
             loader: () => 'B',
-            ErrorBoundary: 'b error',
+            ErrorBoundary: boundary,
             children: [{ id: 'post', path: 'post', lazy: () => Promise.reject(new Error('chunk3')) }],
           },
         ],

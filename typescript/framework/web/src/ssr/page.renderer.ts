@@ -18,12 +18,13 @@ import { HttpException, type Logger, shouldExposeErrorStack, useConfig, useConte
 import type { ClientSecurityContext } from '../shared/security.types';
 import React, { type ReactElement, type ReactNode } from 'react';
 import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react-dom/server';
-import type { StaticHandlerContext } from 'react-router';
-import { createStaticHandler, isRouteErrorResponse, StaticRouterProvider } from 'react-router';
-import { toReactRouterRoutes } from '../shared/react-router.types';
+import { StaticRouterProvider } from '../client/bindings/provider';
+import { createStaticRouter } from '../client/bindings/static-router';
+import { isRouteErrorResponse } from '../shared/router/responses';
+import { createStaticHandler, type StaticContext } from '../shared/router/static-handler';
 import type { RouteObject } from '../shared/router.types';
 import { answerLoaderExceptions, followedRedirect, fromWebResponse, isClientErrorException } from './loader-exceptions';
-import { requestStaticRouter, type StaticHandlerCache } from './static-handler.cache';
+import type { StaticHandlerCache } from './static-handlers';
 import { DocumentMetaContext } from '../client/document/document-context';
 import type { DocumentMeta } from '../client/document/document.types';
 import { escapeHtml } from '../client/document/tag.utils';
@@ -109,17 +110,10 @@ export const pageRenderer = (
       : undefined;
     const resolvedBasename = i18nState ? localeBasename(i18nState, moduleBase) : moduleBase;
     const own = routes();
-    const source = toReactRouterRoutes(own);
-    const tree = () =>
-      i18nState ? toReactRouterRoutes(localeRoutes(own, i18nState.settings, i18nState.locale)) : source;
+    const tree = () => (i18nState ? localeRoutes(own, i18nState.settings, i18nState.locale) : own);
     // Localized applications keep one handler per locale tree and basename.
     const reactStaticHandler = staticHandlers
-      ? staticHandlers.handler(
-          source,
-          `${i18nState?.locale ?? ''}\u0000${resolvedBasename ?? ''}`,
-          tree,
-          resolvedBasename,
-        )
+      ? staticHandlers.handler(own, `${i18nState?.locale ?? ''}\u0000${resolvedBasename ?? ''}`, tree, resolvedBasename)
       : createStaticHandler(tree(), resolvedBasename ? { basename: resolvedBasename } : undefined);
     // The loaders, or the action of a form post, run under their own span.
     const loaders = startTelemetrySpan({ name: 'ssr loaders', kind: 'internal' });
@@ -145,9 +139,8 @@ export const pageRenderer = (
       return validationResult;
     }
 
-    const router = requestStaticRouter(reactStaticHandler, reactStaticContext as StaticHandlerContext);
-
-    const context = reactStaticContext as StaticHandlerContext;
+    const context = reactStaticContext as StaticContext;
+    const router = createStaticRouter(own, context);
 
     // Create a shared document meta object that all components can access.
     // Stored on the request context (AsyncLocalStorage — concurrent-safe)
@@ -174,15 +167,9 @@ export const pageRenderer = (
         React.createElement(
           DocumentMetaContext.Provider,
           { value: documentMeta },
-          // hydrate: false — wrapInHtmlDocument emits the hydration data in one
-          // nonced script before #root. React Router's own copy would render
-          // inside #root without the nonce: a strict CSP blocks it, and the
-          // client router does not render it, so hydration mismatches.
-          React.createElement(StaticRouterProvider, {
-            context,
-            router,
-            hydrate: false,
-          }),
+          // wrapInHtmlDocument emits the hydration data in one nonced script
+          // before #root: the provider renders the routes alone.
+          React.createElement(StaticRouterProvider, { router }),
         ),
       ),
     );
@@ -274,7 +261,7 @@ export const pageRenderer = (
         exposeErrors,
       });
 
-      // Use React Router's computed status code (e.g. 404 from a loader-thrown Response),
+      // Use the router's computed status code (e.g. 404 from a loader-thrown Response),
       // falling back to the HTTP route's status code or 200.
       const status = context.statusCode !== 200 ? context.statusCode : reqContext.statusCode || 200;
       const headers: Record<string, string> = { 'content-type': 'text/html;charset=utf-8' };
@@ -382,7 +369,7 @@ export async function wrapInHtmlDocument(
   options: {
     /** Releases the render's lifetime (its timer and request listener) once the document is written. */
     release: () => void;
-    context: StaticHandlerContext;
+    context: StaticContext;
     hydrateScript: string;
     basename?: string;
     securityContext?: ClientSecurityContext;
@@ -582,7 +569,7 @@ function failedStepCode(error: unknown, request: RequestEnd): 'canceled' | 'erro
 }
 
 /**
- * Handles the errors React Router kept from loaders and actions, one per error
+ * Handles the errors the router kept from loaders and actions, one per error
  * boundary, the way the dispatcher handles a route handler's error: records the
  * first one as the request error, and logs each one at ERROR with its stack
  * unless it is an `HttpException`. A thrown `Response` or `HttpResponse` is a
@@ -594,7 +581,7 @@ function failedStepCode(error: unknown, request: RequestEnd): 'canceled' | 'erro
  * the loader chose, not a failure of the span.
  */
 function reportLoaderErrors(
-  context: StaticHandlerContext | Response,
+  context: StaticContext | Response,
   reqContext: HttpRequestContext,
   logger: Logger,
 ): 'canceled' | 'error' | undefined {
@@ -618,7 +605,7 @@ function reportLoaderErrors(
   return failed ? 'error' : stopped ? 'canceled' : undefined;
 }
 
-function handleStaticContext(reactStaticContext: StaticHandlerContext | Response): HttpResponse | undefined {
+function handleStaticContext(reactStaticContext: StaticContext | Response): HttpResponse | undefined {
   if (reactStaticContext instanceof HttpResponse) {
     return reactStaticContext as HttpResponse;
   }

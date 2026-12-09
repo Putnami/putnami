@@ -1,4 +1,4 @@
-import { useParams as useRouterParams } from 'react-router';
+import { useParams as useRouterParams } from '../bindings/hooks';
 import type { Params } from '../../shared/router.types';
 
 /**

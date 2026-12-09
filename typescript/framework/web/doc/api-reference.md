@@ -142,7 +142,7 @@ reactApp.reactScript('/hydrate.main.js', 'hydrate.main.js');
 
 #### `setBasename(basename: string): void`
 
-Set the basename (URL prefix) for this ReactApplication. Used by `ReactPlugin` to apply module-level path at warmup time. Updates the React Router root path for correct SSR URL matching and injects `window.__basename` for client-side hydration.
+Set the basename (URL prefix) for this ReactApplication. Used by `ReactPlugin` to apply module-level path at warmup time. Updates the router's basename for correct SSR URL matching and injects `window.__basename` for client-side hydration.
 
 **Parameters:**
 - `basename` - The URL prefix (e.g., `/tasks`)
@@ -150,7 +150,7 @@ Set the basename (URL prefix) for this ReactApplication. Used by `ReactPlugin` t
 **Example:**
 ```typescript
 reactApp.setBasename('/tasks');
-// React Router will match routes under /tasks/*
+// The router matches routes under /tasks/*
 ```
 
 #### `getBasename(): string | undefined`
@@ -338,7 +338,7 @@ export default error().render(function PostsError() {
 
 Narrows an error-boundary value to a thrown `Response` — a 4xx/5xx raised by a
 loader, an action, or the router itself — or a page loader's `HttpException`, exposing `status`, `statusText`, and
-`data`. Re-exported so a boundary never imports `react-router` directly.
+`data`.
 
 ```typescript
 isRouteErrorResponse(value: unknown): value is ErrorResponse
@@ -524,7 +524,7 @@ interface LinkProps extends RouterLinkProps {
 ```
 
 **Props:**
-- All standard anchor/React Router Link props
+- All standard anchor props, and `replace`, `state`, `preventScrollReset`, `reloadDocument`, `relative` and `defaultShouldRevalidate`
 - `prefetch` - Prefetch behavior ('intent' | 'render' | 'none', default: 'none')
 
 **Behavior:**
@@ -545,7 +545,8 @@ Form component that submits to route actions.
 interface FormProps extends React.FormHTMLAttributes<HTMLFormElement> {
   method?: 'get' | 'post' | 'put' | 'patch' | 'delete';
   action?: string;
-  encType?: string;
+  /** A form encoding; `text/plain` or `application/json` throws, on the form or its submit button. */
+  encType?: 'application/x-www-form-urlencoded' | 'multipart/form-data';
 }
 ```
 
@@ -1074,12 +1075,12 @@ isMiddlewareDefinition(value: unknown): value is MiddlewareDefinition
 
 ## Migration from React Router
 
-If you're migrating from React Router, most APIs are compatible:
+`@putnami/web` runs on a router of its own that keeps React Router's API an application uses:
 
-1. **Hooks** - The router hooks an application uses are exported with the framework's own types; the ones it does not keep are listed in the [migration guide](migration-guide.md)
-2. **Components** - `Link`, `Form`, `Outlet` work the same way
+1. **Hooks** - The router hooks an application uses keep React Router's names and behavior; the ones it does not keep are listed in the [migration guide](migration-guide.md)
+2. **Components** - `Link`, `Form`, `Outlet` work the same way; a submission sends form fields, never JSON or text
 3. **Loaders/Actions** - Use `HttpRequestContext` instead of React Router's context
-4. **Error Boundaries** - Use `useRouteError()` hook (same as React Router)
+4. **Error Boundaries** - Use `useRouteError()` and `isRouteErrorResponse()` from `@putnami/web`
 
 ## Next Steps
 

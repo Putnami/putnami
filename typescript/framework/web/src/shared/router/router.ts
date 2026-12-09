@@ -53,6 +53,8 @@ export interface NavigateOptions {
   preventScrollReset?: boolean;
   formMethod?: string;
   formData?: FormData;
+  /** How the submission encoded its fields, URL-encoded by default; a route's `shouldRevalidate` reads it. */
+  formEncType?: string;
   /**
    * Whether the loaders of routes that stay run again, after a submission or a
    * navigation; new routes always load, and a route's `shouldRevalidate` still
@@ -94,7 +96,10 @@ export type LoadMatches = (args: {
 
 const loadEach: LoadMatches = ({ matches, load }) => Promise.allSettled(matches.map(load));
 
-type SubmissionResult = Submission & { actionResult?: unknown };
+/** What a route's `shouldRevalidate` reads of a submission, as React Router passes it. */
+type SubmissionResult = Submission & { formEncType?: string; actionResult?: unknown; actionStatus?: number };
+
+const URL_ENCODED = 'application/x-www-form-urlencoded';
 /** What a submission's action answered, kept so that a revalidation restarting its loaders does not send it again. */
 type ActionResult = {
   actionData: Record<string, unknown> | null;
@@ -169,6 +174,8 @@ export function createRouter(init: RouterInit) {
   const scrollPositions: Record<string, number> = {};
   let getScrollKey = (location: Location) => location.key;
   let unlisten: (() => void) | undefined;
+  /** Whether the first page's load started: a second `initialize()` starts none. */
+  let loadingFirstPage = false;
 
   /** A history location below the basename; one outside it keeps its path, which matches nothing. */
   const fromHistory = (location: Location): Location => ({
@@ -216,7 +223,8 @@ export function createRouter(init: RouterInit) {
     revalidation: 'idle',
     fetchers: new Map(),
     initialized: hydrated || !matched,
-    restoreScrollPosition: null,
+    // A hydrated page keeps the reader's scroll, as React Router starts it: every render of it reads false.
+    restoreScrollPosition: hydration !== undefined ? false : null,
     preventScrollReset: false,
   };
 
@@ -474,7 +482,7 @@ export function createRouter(init: RouterInit) {
           location,
           actionData: null,
           navigation: IDLE,
-          restoreScrollPosition: historyAction === 'POP' ? (restoreScrollPosition ?? false) : null,
+          restoreScrollPosition,
           preventScrollReset: Boolean(options.preventScrollReset),
         });
         return;
@@ -502,7 +510,7 @@ export function createRouter(init: RouterInit) {
         revalidation: 'idle',
         initialized: true,
         restoreScrollPosition,
-        preventScrollReset: false,
+        preventScrollReset: Boolean(options.preventScrollReset),
       });
       return;
     }
@@ -513,7 +521,7 @@ export function createRouter(init: RouterInit) {
           state: 'submitting',
           location,
           formMethod: method,
-          formAction: url.pathname,
+          formAction: url.pathname + url.search,
           formData: options.formData,
         },
       });
@@ -566,9 +574,11 @@ export function createRouter(init: RouterInit) {
       }
       submission = {
         formMethod: method,
-        formAction: url.pathname,
+        formAction: url.pathname + url.search,
+        formEncType: options.formEncType ?? URL_ENCODED,
         formData: options.formData,
         actionResult: outcome.kind === 'data' ? outcome.value : undefined,
+        actionStatus,
       };
       if (pending?.controller === controller) pending.resume = { actionData, actionError, submission, actionStatus };
     }
@@ -595,7 +605,16 @@ export function createRouter(init: RouterInit) {
     // A revalidation keeps the navigation idle: `useRevalidator().state` tells it.
     if (toRun.length && !options.revalidating)
       update({
-        navigation: { state: 'loading', location, ...(submission && { ...submission, actionResult: undefined }) },
+        navigation: {
+          state: 'loading',
+          location,
+          // The navigation shows the submission's method, address and fields, as while it submitted.
+          ...(submission && {
+            formMethod: submission.formMethod,
+            formAction: submission.formAction,
+            formData: submission.formData,
+          }),
+        },
       });
     const result = await runLoaders(matches, toRun, url, controller.signal, failures);
     if (id !== navigationId) return;
@@ -632,7 +651,8 @@ export function createRouter(init: RouterInit) {
       revalidation: 'idle',
       initialized: true,
       restoreScrollPosition,
-      preventScrollReset: Boolean(options.preventScrollReset),
+      // A submission that did not redirect keeps the position, as React Router keeps it after a mutation.
+      preventScrollReset: Boolean(options.preventScrollReset) || method !== undefined,
     });
     // The loaded fetchers read again behind a submission, a revalidation or an unread mutation, unless their
     // route's `shouldRevalidate` decides otherwise; a fragment step leaves them, as React Router does.
@@ -735,7 +755,7 @@ export function createRouter(init: RouterInit) {
       const follows = navigationId === startedAt;
       // A redirect dropped leaves the fetcher without data, as React Router leaves it.
       setFetcher(key, { state: 'idle', data: follows ? previous?.data : undefined });
-      if (follows) return followRedirect(response, false);
+      if (follows) return followRedirect(response, false, options);
       if (mutated && !pending) void reloadPage();
     };
     deleting.delete(key);
@@ -771,7 +791,7 @@ export function createRouter(init: RouterInit) {
       setFetcher(key, { state: 'idle', data: outcome.value });
       return;
     }
-    const submission = { formMethod: method, formAction: url.pathname, formData: options.formData };
+    const submission = { formMethod: method, formAction: url.pathname + url.search, formData: options.formData };
     setFetcher(key, { state: 'submitting', data: previous?.data, ...submission });
     const outcome: Outcome = target.route.action
       ? normalizeRedirect(
@@ -802,7 +822,14 @@ export function createRouter(init: RouterInit) {
     const matchesAt = state.matches;
     const current = urlOf(state.location);
     const revalidates = options.defaultShouldRevalidate ?? !(outcome.status !== undefined && outcome.status >= 400);
-    const toRun = loadersToRun(matchesAt, current, { ...submission, actionResult: answer }, revalidates, false);
+    // What a route's `shouldRevalidate` reads of this submission, for the page's loaders and the loaded fetchers.
+    const asked: SubmissionResult = {
+      ...submission,
+      formEncType: options.formEncType ?? URL_ENCODED,
+      actionResult: answer,
+      actionStatus: outcome.status,
+    };
+    const toRun = loadersToRun(matchesAt, current, asked, revalidates, false);
     // A navigation in flight commits data it read before this action: the mutation makes it reload when it
     // commits, even when the page the action came from has nothing to reload.
     if (!toRun.length && pending && revalidates) ++mutations;
@@ -821,7 +848,7 @@ export function createRouter(init: RouterInit) {
           freshAt = Math.max(freshAt, mutation);
           // The page's errors are those of this read: an error a loader recovered from leaves.
           update({ loaderData: result.loaderData, errors: result.errors });
-          revalidateFetchers(stepArgs(matchesAt, current, { ...submission, actionResult: answer }), revalidates, key);
+          revalidateFetchers(stepArgs(matchesAt, current, asked), revalidates, key);
         }
       } else if (!pending && freshAt < mutation) {
         // A navigation moved to other matches and committed with data that may predate the action: read it again.
@@ -848,13 +875,15 @@ export function createRouter(init: RouterInit) {
       unlisten ??= history.listen((location) =>
         startNavigation({ historyAction: 'POP', location: fromHistory(location), options: {} }),
       );
-      if (!state.initialized)
+      if (!state.initialized && !loadingFirstPage) {
+        loadingFirstPage = true;
         // Only the routes without data load: a lazy route's module may have brought a loader the payload lacks.
         void startNavigation({
           historyAction: 'REPLACE',
           location: state.location,
           options: { initial: true },
         });
+      }
       return this;
     },
     dispose() {

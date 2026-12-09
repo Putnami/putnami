@@ -37,7 +37,10 @@ Object.assign(globalThis, {
 });
 
 const { createRoot } = await import('react-dom/client');
-const { createMemoryRouter, createPath, RouterProvider, useLocation } = await import('react-router');
+const { createMemoryRouter } = await import('../../utils/memory-router');
+const { createPath } = await import('../../../src/shared/router/paths');
+const { RouterProvider } = await import('../../../src/client/bindings/provider');
+const { useLocation } = await import('../../../src/client/bindings/hooks');
 const { Link } = await import('../../../src/client/components');
 // A spread attribute escapes the excess-property check that rejects
 // data-testid in a Link props literal.

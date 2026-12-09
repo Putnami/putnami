@@ -17,7 +17,7 @@ import { specTest } from '@putnami/runtime/spectest';
 import { MemoryLogger } from '@putnami/runtime/testing';
 import { restoreEnv } from '@putnami/utils';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
-import type { StaticHandlerContext } from 'react-router';
+import type { StaticContext } from '../../src/shared/router/static-handler';
 import { runInContext, useContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { DefaultErrorBoundary, NotFoundErrorBoundary } from '../../src/ssr/error-boundaries';
@@ -47,7 +47,7 @@ async function respond(handler: RouteHandler, ctx: HttpRequestContext): Promise<
   return (await handler(ctx)) as HttpResponse;
 }
 
-const createRouterContext = (overrides: Partial<StaticHandlerContext> = {}): StaticHandlerContext => ({
+const createRouterContext = (overrides: Partial<StaticContext> = {}): StaticContext => ({
   basename: '/',
   location: { pathname: '/', search: '', hash: '', state: null, key: 'default' },
   matches: [],
@@ -57,7 +57,6 @@ const createRouterContext = (overrides: Partial<StaticHandlerContext> = {}): Sta
   statusCode: 200,
   loaderHeaders: {},
   actionHeaders: {},
-  _deepestRenderedBoundaryId: null,
   ...overrides,
 });
 

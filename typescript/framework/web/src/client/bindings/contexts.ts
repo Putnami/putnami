@@ -37,9 +37,9 @@ export interface RouteContextValue {
   error?: unknown;
 }
 
-export const RouterContext = createContext<BindingRouter | null>(null);
-export const RouterStateContext = createContext<RouterState | null>(null);
-export const RouteContext = createContext<RouteContextValue>({ matches: [], outlet: null });
+export const RouterContext = /* @__PURE__ */ createContext<BindingRouter | null>(null);
+export const RouterStateContext = /* @__PURE__ */ createContext<RouterState | null>(null);
+export const RouteContext = /* @__PURE__ */ createContext<RouteContextValue>({ matches: [], outlet: null });
 
 const OUTSIDE = 'This hook must be used inside a <RouterProvider>.';
 

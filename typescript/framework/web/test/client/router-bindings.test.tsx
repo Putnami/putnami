@@ -215,14 +215,41 @@ describe('the hooks of the React bindings outside a router', () => {
 
 describe('submissions of the React bindings', () => {
   it('refuses a JSON or plain text encoding, and reads a record as form data', () => {
-    expect(() => submissionOf({ a: '1' }, { encType: 'application/json' }, undefined)).toThrow(
+    expect(() => submissionOf({ a: '1' }, { encType: 'application/json' as never }, undefined)).toThrow(
       'Unsupported encType application/json',
     );
-    expect(() => submissionOf({ a: '1' }, { encType: 'text/plain' }, undefined)).toThrow(
+    expect(() => submissionOf({ a: '1' }, { encType: 'text/plain' as never }, undefined)).toThrow(
       'Unsupported encType text/plain',
     );
-    const { method, formData } = submissionOf({ a: '1' }, { method: 'post' }, undefined);
-    expect([method, formData.get('a')]).toEqual(['post', '1']);
+    const { method, formData, encType } = submissionOf({ a: '1' }, { method: 'post' }, undefined);
+    expect([method, formData.get('a'), encType]).toEqual(['post', '1', 'application/x-www-form-urlencoded']);
+    // A multipart encoding is kept; one the router does not know is URL-encoded, as React Router reads it.
+    expect(submissionOf({}, { encType: 'multipart/form-data' }, undefined).encType).toBe('multipart/form-data');
+    expect(submissionOf({}, { encType: 'bogus' as never }, undefined).encType).toBe(
+      'application/x-www-form-urlencoded',
+    );
+  });
+
+  it("falls back to the form's encoding when its submitter names one the browser does not know", () => {
+    const attributes = (values: Record<string, string>) => ({ getAttribute: (name: string) => values[name] ?? null });
+    const form = { tagName: 'FORM', ...attributes({ method: 'post', enctype: 'multipart/form-data' }) };
+    const submitter = (formenctype: string) => ({ tagName: 'BUTTON', form, ...attributes({ formenctype }) });
+    // The DOM's own FormData reads no stand-in form: an empty one stands in for its fields.
+    const RealFormData = globalThis.FormData;
+    globalThis.FormData = class extends RealFormData {
+      constructor() {
+        super();
+      }
+    } as typeof FormData;
+    try {
+      expect(submissionOf(submitter('bogus') as never, {}, undefined).encType).toBe('multipart/form-data');
+      expect(submissionOf(submitter('') as never, {}, undefined).encType).toBe('multipart/form-data');
+      expect(() => submissionOf(submitter('text/plain') as never, {}, undefined)).toThrow(
+        'Unsupported encType text/plain',
+      );
+    } finally {
+      globalThis.FormData = RealFormData;
+    }
   });
 });
 

@@ -15,7 +15,7 @@ import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
 import { pageRenderer } from '../../src/ssr/page.renderer';
 import { RouteStylesheets } from '../../src/ssr/route-stylesheets';
-import { createStaticHandlerCache } from '../../src/ssr/static-handler.cache';
+import { createStaticHandlerCache } from '../../src/ssr/static-handlers';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -94,7 +94,7 @@ function createMockContext(overrides: Record<string, unknown> = {}) {
 /**
  * A renderer for a route tree, built once as the application builds one per
  * page: `cached` gives it the application's static handler cache, otherwise
- * React Router's static handler is rebuilt on every request.
+ * the router's static handler is rebuilt on every request.
  */
 function createRenderer(routes: Record<string, unknown>[], cached = true, stylesheets?: RouteStylesheets) {
   const tree = routes as never[];

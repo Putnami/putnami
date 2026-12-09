@@ -1,0 +1,764 @@
+{
+  "GET /": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "index-page",
+        "params": {},
+        "pathname": "/"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "index-page": "index"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /users/new": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "users-new-page",
+        "params": {},
+        "pathname": "/users/new"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "users-new-page": "new"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /users/42": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "id": "42"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "users-id-page",
+        "params": {
+          "id": "42"
+        },
+        "pathname": "/users/42"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "users-id-page": "42"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /fr/about": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "lang": "fr"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "lang-about-page",
+        "params": {
+          "lang": "fr"
+        },
+        "pathname": "/fr/about"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "lang-about-page": "fr"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /about": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "lang-about-page",
+        "params": {},
+        "pathname": "/about"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "lang-about-page": "none"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /docs/a/b": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "*": "a/b"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "docs-page",
+        "params": {
+          "*": "a/b"
+        },
+        "pathname": "/docs/a/b"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "docs-page": "a/b"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /status": {
+    "status": 201,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "status-page",
+        "params": {},
+        "pathname": "/status"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "status-page": "created"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /top-error": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "top-error-page",
+        "params": {},
+        "pathname": "/top-error"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root"
+    },
+    "actionData": null,
+    "errors": {
+      "root-layout": {
+        "message": "boom"
+      }
+    }
+  },
+  "GET /w/acme": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme"
+      },
+      {
+        "id": "w-index-page",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme/"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w acme",
+      "w-index-page": "w index"
+    },
+    "actionData": null,
+    "errors": null
+  },
+  "GET /w/acme/settings": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme"
+      },
+      {
+        "id": "settings-page",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme/settings"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w acme"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "message": "boom"
+      }
+    }
+  },
+  "GET /w/acme/old": {
+    "redirect": 302,
+    "location": "/w/x/settings"
+  },
+  "GET /w/acme/thrown": {
+    "redirect": 301,
+    "location": "/elsewhere"
+  },
+  "GET /w/acme/gone": {
+    "status": 404,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme"
+      },
+      {
+        "id": "gone-page",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme/gone"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w acme"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "status": 404,
+        "data": {
+          "missing": true
+        }
+      }
+    }
+  },
+  "GET /w/acme/teapot": {
+    "status": 418,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme"
+      },
+      {
+        "id": "teapot-page",
+        "params": {
+          "workspace": "acme"
+        },
+        "pathname": "/w/acme/teapot"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w acme"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "status": 418,
+        "data": "short"
+      }
+    }
+  },
+  "GET /nothing/here/at/all": {
+    "status": 404,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": ""
+      }
+    ],
+    "loaderData": {},
+    "actionData": null,
+    "errors": {
+      "root-layout": {
+        "status": 404
+      }
+    }
+  },
+  "POST /w/a/form {\"name\":\"x\"}": {
+    "status": 200,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a"
+      },
+      {
+        "id": "form-page",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a/form"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w a",
+      "form-page": "form GET"
+    },
+    "actionData": {
+      "form-page": "saved x"
+    },
+    "errors": null
+  },
+  "POST /w/a/form {\"kind\":\"redirect\"}": {
+    "redirect": 302,
+    "location": "/w/x"
+  },
+  "POST /w/a/form {\"kind\":\"invalid\"}": {
+    "status": 422,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a"
+      },
+      {
+        "id": "form-page",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a/form"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root",
+      "w-layout": "w a",
+      "form-page": "form GET"
+    },
+    "actionData": {
+      "form-page": {
+        "invalid": true
+      }
+    },
+    "errors": null
+  },
+  "POST /w/a/form {\"kind\":\"throw\"}": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a"
+      },
+      {
+        "id": "form-page",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a/form"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "message": "action failed"
+      }
+    }
+  },
+  "POST /w/a/form {\"kind\":\"thrown-data\"}": {
+    "status": 409,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a"
+      },
+      {
+        "id": "form-page",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a/form"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "status": 409,
+        "data": "conflict"
+      }
+    }
+  },
+  "POST /w/a/readonly {}": {
+    "status": 405,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/"
+      },
+      {
+        "id": "w-layout",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a"
+      },
+      {
+        "id": "readonly-page",
+        "params": {
+          "workspace": "a"
+        },
+        "pathname": "/w/a/readonly"
+      }
+    ],
+    "loaderData": {
+      "root-layout": "root"
+    },
+    "actionData": null,
+    "errors": {
+      "w-layout": {
+        "status": 405
+      }
+    }
+  },
+  "failed module GET /m/lazy": {
+    "status": 404,
+    "matches": [
+      {
+        "id": "root",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "mid",
+        "params": {},
+        "pathname": "/m"
+      },
+      {
+        "id": "lazy",
+        "params": {},
+        "pathname": "/m/lazy"
+      }
+    ],
+    "loaderData": {
+      "root": "root GET"
+    },
+    "actionData": null,
+    "errors": {
+      "root": {
+        "status": 404,
+        "data": "gone"
+      }
+    }
+  },
+  "failed module GET /two/inner/deep": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "two",
+        "params": {},
+        "pathname": "/two"
+      },
+      {
+        "id": "inner",
+        "params": {},
+        "pathname": "/two/inner"
+      },
+      {
+        "id": "deep",
+        "params": {},
+        "pathname": "/two/inner/deep"
+      }
+    ],
+    "loaderData": {
+      "root": "root GET"
+    },
+    "actionData": null,
+    "errors": {
+      "root": {
+        "message": "chunk1"
+      },
+      "inner": {
+        "message": "chunk2"
+      }
+    }
+  },
+  "failed module POST /b/post": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "b",
+        "params": {},
+        "pathname": "/b"
+      },
+      {
+        "id": "post",
+        "params": {},
+        "pathname": "/b/post"
+      }
+    ],
+    "loaderData": {
+      "root": "root GET"
+    },
+    "actionData": null,
+    "errors": {
+      "b": {
+        "message": "chunk3"
+      }
+    }
+  },
+  "failed layout module POST /lay": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "lay",
+        "params": {},
+        "pathname": "/lay"
+      },
+      {
+        "id": "idx",
+        "params": {},
+        "pathname": "/lay/"
+      }
+    ],
+    "loaderData": {},
+    "actionData": null,
+    "errors": {
+      "root": {
+        "message": "chunk-lay"
+      }
+    }
+  },
+  "HttpException projected": {
+    "root": {
+      "status": 404,
+      "statusText": "Not Found",
+      "data": {
+        "statusCode": 404,
+        "error": "Not Found",
+        "message": "no task"
+      },
+      "internal": false
+    }
+  },
+  "redirect GET /fr/a/b": {
+    "redirect": 302,
+    "location": "/fr/a/c"
+  },
+  "redirect GET /fr/a/login": {
+    "redirect": 302,
+    "location": "/fr/login?x=1"
+  },
+  "redirect GET /fr/a/away": {
+    "redirect": 302,
+    "location": "https://elsewhere.test/"
+  },
+  "redirect POST /fr/a/act": {
+    "redirect": 302,
+    "location": "/fr/a/act/done"
+  },
+  "OPTIONS /w/a/form": {
+    "status": 405,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": ""
+      }
+    ],
+    "loaderData": {},
+    "actionData": null,
+    "errors": {
+      "root-layout": {
+        "status": 405
+      }
+    }
+  },
+  "TRACE /w/a/form": {
+    "status": 405,
+    "matches": [
+      {
+        "id": "root-layout",
+        "params": {},
+        "pathname": ""
+      }
+    ],
+    "loaderData": {},
+    "actionData": null,
+    "errors": {
+      "root-layout": {
+        "status": 405
+      }
+    }
+  },
+  "location GET /bad": {
+    "redirect": 302,
+    "location": "http://[x"
+  },
+  "location POST /w?index": {
+    "redirect": 302,
+    "location": "/w?index"
+  },
+  "location POST /x": {
+    "redirect": 302,
+    "location": "/x?index"
+  },
+  "lazy failure GET /m/lazy": {
+    "status": 500,
+    "matches": [
+      {
+        "id": "root",
+        "params": {},
+        "pathname": "/"
+      },
+      {
+        "id": "m",
+        "params": {},
+        "pathname": "/m"
+      },
+      {
+        "id": "lazy",
+        "params": {},
+        "pathname": "/m/lazy"
+      }
+    ],
+    "loaderData": {
+      "root": "root",
+      "m": "mid"
+    },
+    "actionData": null,
+    "errors": {
+      "root": {
+        "message": "chunk"
+      }
+    }
+  }
+}

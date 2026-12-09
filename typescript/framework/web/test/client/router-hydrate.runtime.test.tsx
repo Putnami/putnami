@@ -6,7 +6,8 @@ import React from 'react';
 // `mock.restore()` does not undo `mock.module()`, so without this the stubs
 // would leak into other suites that import the real modules.
 const realReactDomClient = { ...(await import('react-dom/client')) };
-const realReactRouter = { ...(await import('react-router')) };
+const realCore = { ...(await import('../../src/shared/router')) };
+const realProvider = { ...(await import('../../src/client/bindings/provider')) };
 
 /**
  * The subscriber `hydratePage` installs to announce client navigations. Kept on
@@ -17,6 +18,7 @@ const routerSubscribers: Array<(state: unknown) => void> = [];
 /** Stands in for a real router: `hydratePage` reads `state` and calls `subscribe`. */
 const makeFakeRouter = () => ({
   id: 'router',
+  basename: undefined,
   state: { location: { pathname: '/docs', search: '', hash: '' } },
   subscribe: (listener: (state: unknown) => void) => {
     routerSubscribers.push(listener);
@@ -36,12 +38,15 @@ mock.module('react-dom/client', () => ({
   hydrateRoot: (...args: [unknown, unknown, unknown]) => hydrateRootMock(...args),
 }));
 
-mock.module('react-router', () => ({
+mock.module('../../src/shared/router', () => ({
+  ...realCore,
   createBrowserRouter: (...args: [unknown, unknown]) => createBrowserRouterMock(...args),
   matchRoutes: (...args: [unknown, unknown, unknown]) => matchRoutesMock(...args),
+}));
+
+mock.module('../../src/client/bindings/provider', () => ({
+  ...realProvider,
   RouterProvider: ({ router }: { router: unknown }) => React.createElement('router-provider', { router }),
-  Outlet: () => null,
-  UNSAFE_useScrollRestoration: () => undefined,
 }));
 
 const { hydratePage } = await import('../../src/client/router');
@@ -51,7 +56,8 @@ const { setRouterRoutes } = await import('../../src/client/router/router-routes'
 
 afterAll(() => {
   mock.module('react-dom/client', () => realReactDomClient);
-  mock.module('react-router', () => realReactRouter);
+  mock.module('../../src/shared/router', () => realCore);
+  mock.module('../../src/client/bindings/provider', () => realProvider);
 });
 
 describe('hydratePage', () => {
@@ -201,9 +207,9 @@ describe('hydratePage', () => {
       ];
       expect(element.props.value).toEqual(securityContext);
       expect(element.props.children.props.router).toBe(lastRouter);
-      // Navigation announcements and fragment steps are each wired once, on the
-      // router that was handed to RouterProvider.
-      expect(routerSubscribers).toHaveLength(2);
+      // Navigation announcements are wired once, on the router that was handed
+      // to RouterProvider; the router keeps fragment steps itself.
+      expect(routerSubscribers).toHaveLength(1);
       (options['onRecoverableError'] as (error: Error, info: { componentStack: string }) => void)(
         new Error('recoverable'),
         {

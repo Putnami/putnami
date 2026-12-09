@@ -48,7 +48,7 @@ export function setSecurityContext(ctx: ClientSecurityContext): void {
 
 /**
  * Get the current security context outside of React components.
- * Useful in React Router loader functions and other non-component code.
+ * Useful in route loaders and other non-component code.
  */
 export function getSecurityContext(): ClientSecurityContext {
   return _moduleContext;

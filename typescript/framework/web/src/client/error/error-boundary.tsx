@@ -1,4 +1,4 @@
-import { useRouteError } from 'react-router';
+import { useRouteError } from '../bindings/route-data';
 import { describeRouteError } from '../../shared/route-error';
 import { shouldExposeClientErrors } from './expose-errors';
 

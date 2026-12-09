@@ -112,9 +112,8 @@ export class ReactClientGenerator {
     node.element = layoutFile;
     node._modulePath = joinPath(scannedDir, layoutFile);
     if (fileExists(joinPath(scannedDir, getDirectoryName(layoutFile), 'layout.loader.ts'))) {
-      // Thread the framework-owned route pattern so the client builds the
-      // `-layout.json` URL from it instead of React Router's experimental
-      // `unstable_pattern` field (see client/form/loader.handler.ts).
+      // Thread the route pattern so the client builds the `-layout.json` URL
+      // from it, filled with the matched params (see client/form/loader.handler.ts).
       node.loader = `layoutLoaderHandler('${route}')`;
     }
   }
@@ -161,7 +160,7 @@ export class ReactClientGenerator {
     }
     if (fileExists(joinPath(scannedDir, getDirectoryName(pageFile), 'action.ts'))) {
       pageRoute.action = joinPath(route, 'action.ts');
-      // React Router submits to an index child only when the URL carries an
+      // The router submits to an index child only when the URL carries an
       // empty `index` query parameter; otherwise it picks the parent, which
       // answers 405 without an action. A layout declares no action of its own,
       // so a post to its address has one target: its index page's action.
@@ -379,7 +378,6 @@ export class ReactClientGenerator {
       generator.append(
         `${subIndent}lazy: () => ${load}.then((m) => { ${hot}const d = m.default; return { ${rendered}, ...(d?.security ? { handle: { security: d.security } } : {}) }; }),`,
       );
-      generator.append(`${subIndent}hydrateFallbackElement: <div style={{ display: 'none' }} />,`);
     }
     if (typeof route.action === 'string') {
       generator.append(`${subIndent}action: actionHandler,`);

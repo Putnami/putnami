@@ -65,12 +65,17 @@ function useFormAction(action: string | undefined, relative?: RelativeRoutingTyp
 const hasIndex = (href: string) =>
   new URLSearchParams(href.replace(/#.*$/, '').split('?')[1] ?? '').getAll('index').includes('');
 
+const ENC_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'application/json', 'text/plain'];
+
+/** An encoding attribute's value, when it names one a form knows. */
+const validEncType = (value: string | null | undefined) => (value && ENC_TYPES.includes(value) ? value : undefined);
+
 /** What a submission sends and where, as React Router reads a target: a form, its submitter, data or a record. */
 export function submissionOf(
   target: SubmitTarget,
   options: SubmitRequest,
   basename: string | undefined,
-): { action: string | undefined; method: string; formData: FormData } {
+): { action: string | undefined; method: string; formData: FormData; encType: string } {
   let { action, method, encType } = options;
   let formData: FormData;
   if (target && typeof target === 'object' && 'tagName' in target) {
@@ -80,7 +85,9 @@ export function submissionOf(
     const written = submitter?.getAttribute('formaction') ?? form.getAttribute('action');
     action ??= written === null ? undefined : (stripBasename(written, basename) ?? written);
     method ??= (submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? undefined) as typeof method;
-    encType ??= (submitter?.getAttribute('formenctype') ?? form.getAttribute('enctype') ?? undefined) as typeof encType;
+    // A submitter's encoding the browser does not know falls back to its form's, as React Router reads them.
+    encType ??= (validEncType(submitter?.getAttribute('formenctype')) ??
+      validEncType(form.getAttribute('enctype'))) as typeof encType;
     if (/json|plain/.test(encType ?? '')) throw new Error(`Unsupported encType ${encType}`);
     try {
       formData = new FormData(form, submitter);
@@ -95,7 +102,9 @@ export function submissionOf(
     for (const [key, value] of new URLSearchParams((target ?? {}) as Record<string, string>))
       formData.append(key, value);
   }
-  return { action, method: method ?? 'get', formData };
+  // An encoding the router does not know is URL-encoded, as React Router reads it.
+  const known = encType === 'multipart/form-data' ? encType : 'application/x-www-form-urlencoded';
+  return { action, method: method ?? 'get', formData, encType: known };
 }
 
 /** Submits a target through the router: a navigation, or the fetcher `fetcherKey` when it does not navigate. */
@@ -114,13 +123,14 @@ function useSubmitter(): (target: SubmitTarget, options?: SubmitRequest) => Prom
       };
       // An action the call names resolves from the route, as a form's does; a form's own is already resolved.
       const named = options.action === undefined ? options : { ...options, action: address(options.action) };
-      const { action, method, formData } = submissionOf(target, named, router.basename);
+      const { action, method, formData, encType } = submissionOf(target, named, router.basename);
       const href = action ?? address(undefined);
       const formMethod = method.toUpperCase();
       const mutation = formMethod !== 'GET';
       const shared: CoreNavigateOptions = {
         formMethod,
         formData,
+        formEncType: encType,
         preventScrollReset: options.preventScrollReset,
         defaultShouldRevalidate: options.defaultShouldRevalidate,
       };
@@ -149,7 +159,7 @@ let fetcherSeed = 0;
  * unless it says `defaultShouldRevalidate={false}`. With `navigate={false}`,
  * or a `fetcherKey`, it submits through a fetcher.
  */
-export const Form = React.forwardRef<HTMLFormElement, FormProps>(function Form(
+export const Form = /* @__PURE__ */ React.forwardRef<HTMLFormElement, FormProps>(function Form(
   {
     method = 'get',
     action,
@@ -167,7 +177,6 @@ export const Form = React.forwardRef<HTMLFormElement, FormProps>(function Form(
   ref,
 ) {
   const submitTarget = useSubmitter();
-  const encType = props.encType as SubmitOptions['encType'];
   const formAction = useFormAction(action, relative);
   const handleSubmit = (event: Parameters<NonNullable<FormProps['onSubmit']>>[0]) => {
     onSubmit?.(event);
@@ -186,7 +195,6 @@ export const Form = React.forwardRef<HTMLFormElement, FormProps>(function Form(
       relative,
       preventScrollReset,
       defaultShouldRevalidate,
-      encType: (submitter?.getAttribute('formenctype') as SubmitOptions['encType'] | null) ?? encType,
     });
   };
   return (

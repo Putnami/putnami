@@ -1,15 +1,14 @@
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createBrowserRouter, matchRoutes, type RouteObject, RouterProvider } from 'react-router';
-import { fromReactRouterState, toReactRouterRoutes } from '../../shared/react-router.types';
-import type { RouteObject as PutnamiRouteObject } from '../../shared/router.types';
+import { createBrowserRouter, matchRoutes } from '../../shared/router';
+import type { RouteObject } from '../../shared/router.types';
 import { I18nProvider } from '../../shared/i18n/messages';
 import { readI18nPayload } from '../../shared/i18n/payload';
 import { localeRoutes } from '../../shared/i18n/route-aliases';
 import { ANONYMOUS_SECURITY_CONTEXT, type ClientSecurityContext } from '../../shared/security.types';
+import { dispatchNavigations } from '../bindings/navigation';
+import { RouterProvider } from '../bindings/provider';
 import { SecurityContextProvider, setSecurityContext } from '../security/security-context';
-import { followFragmentSteps } from './fragment-steps';
-import { createNavigationTracker } from './navigation-tracking';
 import { setRouterRoutes } from './router-routes';
 import { restoreScrollAtRoot } from './scroll-restoration';
 
@@ -64,15 +63,13 @@ function scheduleServerContentGuard(check: () => void): void {
   }
 }
 
-export async function hydratePage(containerId: string, generatedRoutes: PutnamiRouteObject[]) {
+export async function hydratePage(containerId: string, generatedRoutes: RouteObject[]) {
   const basename = window.__basename;
   // A localized page carries its locale and catalog; the tree must read the
   // same text and match the same translated paths the server rendered, or
   // hydration mismatches.
   const i18nState = readI18nPayload(document);
-  const routes = toReactRouterRoutes(
-    i18nState ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale) : generatedRoutes,
-  );
+  const routes = i18nState ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale) : generatedRoutes;
 
   // Read security context injected by SSR (roles, scopes, authenticated status).
   // Falls back to anonymous if no context was serialized.
@@ -112,11 +109,10 @@ export async function hydratePage(containerId: string, generatedRoutes: PutnamiR
   if (matches) {
     await Promise.all(
       matches.map(async (m) => {
-        const route = m.route;
+        const route = m.route as RouteObject;
         if (route.lazy) {
-          const lazyFn = route.lazy as () => Promise<Partial<RouteObject>>;
           try {
-            const result = await lazyFn();
+            const result = await route.lazy();
             Object.assign(route, { ...result, lazy: undefined });
           } catch (error) {
             preloadFailed = true;
@@ -138,23 +134,16 @@ export async function hydratePage(containerId: string, generatedRoutes: PutnamiR
   if (routes[0]) {
     restoreScrollAtRoot(routes[0]);
   }
-  // A link to an in-page `#id`, and back or forward between entries that
-  // differ only by their fragment, keep the browser's scroll and the loaded data.
-  const fragmentSteps = followFragmentSteps(window, routes);
   setRouterRoutes(routes, basename);
-
   const router = createBrowserRouter(routes, {
     basename,
     hydrationData: window.__staticRouterHydrationData,
   });
-  fragmentSteps.attach(router);
 
   // Announce client-side route changes on the DOM so plugins can observe
-  // navigation without patching the router. Priming the tracker with the
-  // current location means hydration itself dispatches nothing: the server
-  // already rendered — and already recorded — this view.
-  const trackNavigation = createNavigationTracker(router.state.location);
-  router.subscribe((state) => trackNavigation(fromReactRouterState(state)));
+  // navigation without patching the router. Hydration itself dispatches
+  // nothing: the server already rendered — and already recorded — this view.
+  dispatchNavigations(router);
 
   const routerElement = React.createElement(RouterProvider, { router });
 

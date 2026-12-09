@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect } from 'react';
 import type { Location } from '../../shared/router/types';
 import { useRouter, useRouterState } from './contexts';
-import { takeHydratedLocation } from './provider';
 
 const STORAGE_KEY = 'putnami-scroll-positions';
 
@@ -41,8 +40,6 @@ export function useScrollRestoration({
     };
   }, [router, getKey, storageKey]);
   useLayoutEffect(() => {
-    // The page the router hydrated keeps the reader's scroll, as React Router leaves it.
-    if (takeHydratedLocation(router, location)) return;
     if (restoreScrollPosition === false) return;
     if (typeof restoreScrollPosition === 'number') {
       window.scrollTo(0, restoreScrollPosition);
@@ -59,7 +56,7 @@ export function useScrollRestoration({
       }
     }
     if (!preventScrollReset) window.scrollTo(0, 0);
-  }, [router, location, restoreScrollPosition, preventScrollReset]);
+  }, [location, restoreScrollPosition, preventScrollReset]);
 }
 
 /**

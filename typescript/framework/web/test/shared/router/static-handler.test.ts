@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
-import {
-  createStaticHandler as reactRouterHandler,
-  data as reactRouterData,
-  redirect as reactRouterRedirect,
-  type RouteObject as ReactRouterRoute,
-} from 'react-router';
 import { NotFoundException } from '@putnami/runtime';
 import { answerLoaderExceptions } from '../../../src/ssr/loader-exceptions';
 import { deserializeErrors } from '../../../src/shared/router/hydration';
@@ -19,6 +13,10 @@ import {
   type StaticContext,
 } from '../../../src/shared/router/static-handler';
 import type { RouteObject } from '../../../src/shared/router/types';
+import { boundary } from './helpers';
+import { reactRouterAnswers } from '../../utils/react-router-answers';
+
+const asReactRouter = reactRouterAnswers('static-handler');
 
 type Helpers = { redirect: typeof redirect; data: typeof data };
 
@@ -45,7 +43,7 @@ function tree({ redirect: redirectTo, data: withStatus }: Helpers): RouteObject[
           id: 'w-layout',
           path: 'w/:workspace',
           loader: ({ params }) => `w ${params['workspace']}`,
-          ErrorBoundary: 'w error',
+          ErrorBoundary: boundary,
           children: [
             { id: 'w-index-page', index: true, loader: () => 'w index' },
             { id: 'settings-page', path: 'settings', loader: boom },
@@ -148,28 +146,19 @@ const posts: [string, Record<string, string>][] = [
 
 describe('static handler', () => {
   const ours = createStaticHandler(tree({ redirect, data }));
-  const theirs = reactRouterHandler(
-    tree({ redirect: reactRouterRedirect, data: reactRouterData as unknown as typeof data }) as ReactRouterRoute[],
-  );
 
   it('answers every GET as React Router does: status, matches, data, errors and redirects', async () => {
     for (const url of urls) {
-      const request = () => new Request(`https://app.test${url}`);
-      expect({ url, ...shapeOf(await ours.query(request())) }).toEqual({
-        url,
-        ...shapeOf((await theirs.query(request())) as StaticContext),
-      });
+      asReactRouter(`GET ${url}`, shapeOf(await ours.query(new Request(`https://app.test${url}`))));
     }
   });
 
   it('answers every submission as React Router does: action data, its status, its error and its redirect', async () => {
     for (const [url, fields] of posts) {
-      const request = () => post(`https://app.test${url}`, fields);
-      expect({ url, fields, ...shapeOf(await ours.query(request())) }).toEqual({
-        url,
-        fields,
-        ...shapeOf((await theirs.query(request())) as StaticContext),
-      });
+      asReactRouter(
+        `POST ${url} ${JSON.stringify(fields)}`,
+        shapeOf(await ours.query(post(`https://app.test${url}`, fields))),
+      );
     }
   });
 
@@ -197,7 +186,7 @@ describe('static handler', () => {
               {
                 id: 'inner',
                 path: 'inner',
-                ErrorBoundary: 'inner error',
+                ErrorBoundary: boundary,
                 children: [{ id: 'deep', path: 'deep', lazy: () => Promise.reject(new Error('chunk2')) }],
               },
             ],
@@ -206,20 +195,19 @@ describe('static handler', () => {
             id: 'b',
             path: 'b',
             loader: ({ request }) => `b ${request.method}`,
-            ErrorBoundary: 'b error',
+            ErrorBoundary: boundary,
             children: [{ id: 'post', path: 'post', lazy: () => Promise.reject(new Error('chunk3')) }],
           },
         ],
       },
     ];
     const ours = createStaticHandler(build());
-    const theirs = reactRouterHandler(build() as ReactRouterRoute[]);
-    for (const request of [
-      () => new Request('https://app.test/m/lazy'),
-      () => new Request('https://app.test/two/inner/deep'),
-      () => post('https://app.test/b/post', {}),
-    ])
-      expect(shapeOf(await ours.query(request()))).toEqual(shapeOf((await theirs.query(request())) as StaticContext));
+    for (const [key, request] of [
+      ['failed module GET /m/lazy', () => new Request('https://app.test/m/lazy')],
+      ['failed module GET /two/inner/deep', () => new Request('https://app.test/two/inner/deep')],
+      ['failed module POST /b/post', () => post('https://app.test/b/post', {})],
+    ] as const)
+      asReactRouter(key, shapeOf(await ours.query(request())));
     const submitted = (await ours.query(post('https://app.test/b/post', {}))) as StaticContext;
     // Only the loaders above the boundary run, as a GET of the same URL.
     expect(submitted.loaderData).toEqual({ root: 'root GET' });
@@ -245,9 +233,7 @@ describe('static handler', () => {
     const request = () => post('https://app.test/lay', {});
     const context = await createStaticHandler(build()).query(request());
     expect(ran).toEqual([]);
-    expect(shapeOf(context)).toEqual(
-      shapeOf((await reactRouterHandler(build() as ReactRouterRoute[]).query(request())) as StaticContext),
-    );
+    asReactRouter('failed layout module POST /lay', shapeOf(context));
   });
 
   specTest(
@@ -276,14 +262,11 @@ describe('static handler', () => {
       ];
       const request = () => new Request('https://app.test/task');
       const ourContext = (await createStaticHandler(build()).query(request())) as StaticContext;
-      const theirContext = (await reactRouterHandler(build() as ReactRouterRoute[]).query(request())) as StaticContext;
-      // Both routers answer 500 for a thrown exception; the renderer projects it to its own status.
-      expect(ourContext.statusCode).toBe(theirContext.statusCode);
-      await answerLoaderExceptions(ourContext as never, { exposeErrors: false });
-      await answerLoaderExceptions(theirContext as never, { exposeErrors: false });
+      // The router answers 500 for a thrown exception, as React Router does; the renderer projects it to its own status.
+      expect(ourContext.statusCode).toBe(500);
+      await answerLoaderExceptions(ourContext, { exposeErrors: false });
       expect(ourContext.statusCode).toBe(404);
-      expect(theirContext.statusCode).toBe(404);
-      expect(JSON.parse(JSON.stringify(ourContext.errors))).toEqual(JSON.parse(JSON.stringify(theirContext.errors)));
+      asReactRouter('HttpException projected', ourContext.errors);
       expect(ourContext.errors?.['root']).toMatchObject({ status: 404 });
     },
   );
@@ -354,25 +337,21 @@ describe('static handler', () => {
       },
     ];
     const ourHandler = createStaticHandler(build({ redirect, data }), { basename: '/fr' });
-    const theirHandler = reactRouterHandler(
-      build({ redirect: reactRouterRedirect, data: reactRouterData as unknown as typeof data }) as ReactRouterRoute[],
-      { basename: '/fr' },
-    );
-    for (const request of [
-      () => new Request('https://app.test/fr/a/b'),
-      () => new Request('https://app.test/fr/a/login'),
-      () => new Request('https://app.test/fr/a/away'),
-      () => post('https://app.test/fr/a/act', {}),
-    ])
-      expect(shapeOf(await ourHandler.query(request()))).toEqual(
-        shapeOf((await theirHandler.query(request())) as StaticContext),
-      );
+    for (const [key, request] of [
+      ['redirect GET /fr/a/b', () => new Request('https://app.test/fr/a/b')],
+      ['redirect GET /fr/a/login', () => new Request('https://app.test/fr/a/login')],
+      ['redirect GET /fr/a/away', () => new Request('https://app.test/fr/a/away')],
+      ['redirect POST /fr/a/act', () => post('https://app.test/fr/a/act', {})],
+    ] as const)
+      asReactRouter(key, shapeOf(await ourHandler.query(request())));
   });
 
   it('answers 405 at the root for a method React Router does not submit with', async () => {
     for (const method of ['OPTIONS', 'TRACE']) {
-      const request = () => new Request('https://app.test/w/a/form', { method });
-      expect(shapeOf(await ours.query(request()))).toEqual(shapeOf((await theirs.query(request())) as StaticContext));
+      asReactRouter(
+        `${method} /w/a/form`,
+        shapeOf(await ours.query(new Request('https://app.test/w/a/form', { method }))),
+      );
     }
   });
 
@@ -393,17 +372,12 @@ describe('static handler', () => {
       },
     ];
     const ourHandler = createStaticHandler(build({ redirect, data }));
-    const theirHandler = reactRouterHandler(
-      build({ redirect: reactRouterRedirect, data: reactRouterData as unknown as typeof data }) as ReactRouterRoute[],
-    );
-    for (const request of [
-      () => new Request('https://app.test/bad'),
-      () => post('https://app.test/w?index', {}),
-      () => post('https://app.test/x', {}),
-    ])
-      expect(shapeOf(await ourHandler.query(request()))).toEqual(
-        shapeOf((await theirHandler.query(request())) as StaticContext),
-      );
+    for (const [key, request] of [
+      ['location GET /bad', () => new Request('https://app.test/bad')],
+      ['location POST /w?index', () => post('https://app.test/w?index', {})],
+      ['location POST /x', () => post('https://app.test/x', {})],
+    ] as const)
+      asReactRouter(key, shapeOf(await ourHandler.query(request())));
   });
 
   it('turns a redirect to a URL that is not http or https into an error', async () => {
@@ -462,10 +436,7 @@ describe('static handler', () => {
       },
     ];
     const context = (await createStaticHandler(build()).query(new Request('https://app.test/m/lazy'))) as StaticContext;
-    const theirs = (await reactRouterHandler(build() as ReactRouterRoute[]).query(
-      new Request('https://app.test/m/lazy'),
-    )) as StaticContext;
-    expect(shapeOf(context)).toEqual(shapeOf(theirs));
+    asReactRouter('lazy failure GET /m/lazy', shapeOf(context));
     expect(context.loaderData).toEqual({ root: 'root', m: 'mid' });
     expect(context.statusCode).toBe(500);
   });

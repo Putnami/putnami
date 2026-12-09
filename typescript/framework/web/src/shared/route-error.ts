@@ -1,4 +1,4 @@
-import { isRouteErrorResponse } from 'react-router';
+import { isRouteErrorResponse } from './router/responses';
 
 /**
  * The message and stack a default error boundary shows in development, for an

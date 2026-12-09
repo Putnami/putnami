@@ -6,8 +6,8 @@ import { describe, expect, it } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import { Window } from 'happy-dom';
 import { renderToString } from 'react-dom/server';
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
-import { toReactRouterRoutes } from '../../src/shared/react-router.types';
+import { Outlet, RouterProvider } from '../../src/client/bindings/provider';
+import { createMemoryRouter } from '../utils/memory-router';
 import {
   applyDevEvent,
   bunOverlayVisible,
@@ -121,7 +121,7 @@ describe('the events channel', () => {
           children: [{ index: true, id: 'page', loader, Component: () => <p>page</p> }],
         },
       ]);
-      const router = createMemoryRouter(toReactRouterRoutes(routes));
+      const router = createMemoryRouter(routes);
       while (!router.state.initialized) await Bun.sleep(5);
       expect(loads).toBe(1);
       // The dev channel sits at the root, and renders the page through an outlet.
@@ -148,7 +148,7 @@ describe('the events channel', () => {
         children: [{ index: true, id: 'page', Component: () => <p>page</p> }],
       },
     ]);
-    const router = createMemoryRouter(toReactRouterRoutes(routes));
+    const router = createMemoryRouter(routes);
     while (!router.state.initialized) await Bun.sleep(5);
     expect(renderToString(<RouterProvider router={router} />)).toContain('<main><p>page</p></main>');
     router.dispose();

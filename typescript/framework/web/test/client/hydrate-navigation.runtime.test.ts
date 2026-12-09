@@ -56,7 +56,7 @@ describe('routeOf', () => {
     expect(routeOf(state({ pathname: '/', paths: ['/'] }))).toBe('/');
   });
 
-  it('converts a react-router param to the file-route form', () => {
+  it('converts a route param to the file-route form', () => {
     expect(routeOf(state({ pathname: '/tasks/7', paths: ['/', 'tasks', ':id'] }))).toBe('/tasks/[id]');
   });
 
