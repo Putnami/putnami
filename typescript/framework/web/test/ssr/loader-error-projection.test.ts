@@ -15,7 +15,7 @@ import { restoreEnv } from '@putnami/utils';
 import { useRouteError } from '../../src/client/bindings/route-data';
 import { data, ErrorResponse } from '../../src/shared/router/responses';
 import type { RouteObject } from '../../src/shared/router.types';
-import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
+import { routeLoaderHandler } from '../../src/client/form/loader.handler';
 import { buildHttpContext } from '../../../application/src/http/http-context.builder';
 import { runInContext } from '../../../runtime/src/context/context.utils';
 import RootHtml from '../../src/ssr/default.html';
@@ -23,6 +23,7 @@ import { CLIENT_REDIRECT_HEADER, LOADER_REQUEST_HEADER, LOADER_THROWN_HEADER } f
 import { loaderErrorData } from '../../src/ssr/loader-exceptions';
 import { pageRenderer } from '../../src/ssr/page.renderer';
 import { registerRouteLoader } from '../../src/ssr/route-registration.utils';
+import { RouteDataRegistry, routeDataEndpoint, type RouteDataAnswer } from '../../src/ssr/route-data';
 
 let app: Application | undefined;
 
@@ -31,9 +32,32 @@ afterEach(async () => {
   app = undefined;
 });
 
+/** The route a suffix of the former endpoints names: the page's for `.json`, its layout's for `-layout.json`. */
+const routeOf = (suffix: string) => (suffix === '-layout.json' ? 'root-layout' : 'tasks-page');
+
 /**
- * Serves one loader's JSON endpoints, page and layout, through a real `http()`
- * server, and returns a fetch of the endpoint as the client loader sends it.
+ * What the route data endpoint answers for one route, as that route's own
+ * request answered it: the route's entry as a response, with the cookies of
+ * the answer. An answer that is no route data stays as it came.
+ */
+async function routeResponse(base: string, suffix = '.json', init: RequestInit = {}): Promise<Response> {
+  const id = routeOf(suffix);
+  const response = await fetch(`${base}/tasks.data`, {
+    ...init,
+    headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: id },
+  });
+  if (!response.headers.get('X-Putnami-Route-Data')) return response;
+  const answer = ((await response.json()) as Record<string, RouteDataAnswer>)[id];
+  if (!answer) return new Response(null, { status: 404 });
+  const headers = new Headers(answer.headers);
+  for (const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
+  return new Response(answer.body ?? null, { status: answer.status, headers });
+}
+
+/**
+ * Serves one loader, as a page's and as its layout's, through the route data
+ * endpoint of a real `http()` server, and returns a fetch of one route's answer
+ * as the client loader sends it.
  */
 async function serveLoader(
   handler: (ctx: HttpRequestContext) => unknown,
@@ -41,27 +65,31 @@ async function serveLoader(
 ) {
   const plugin = http({ port: 0, onError: opts.onError });
   const loaderModule = { default: { handler } };
-  for (const suffix of ['.json', '-layout.json']) {
+  const page: RouteObject = { id: 'tasks-page', path: 'tasks' };
+  const routes: RouteObject[] = [{ id: 'root-layout', path: '/', children: [page] }];
+  const registry = new RouteDataRegistry();
+  for (const node of [routes[0] as RouteObject, page]) {
     registerRouteLoader({
-      httpPlugin: plugin,
+      registry,
+      prefix: '',
       cache: { loadModule: async () => loaderModule } as never,
       route: '/tasks',
       httpRoute: '/tasks',
-      node: {} as RouteObject,
+      node,
       loader: loaderModule as never,
       isLazy: false,
       cacheKeyPrefix: 'loader',
-      suffix,
       middleware: opts.middleware,
     });
   }
+  plugin.get('/tasks.data', routeDataEndpoint('', { routes: () => routes }, registry), {
+    accept: ['application/json', '*/*'],
+  });
   app = application().use(plugin);
   await app.start();
   const base = `http://localhost:${plugin.getServer()?.port}`;
   const fetchEndpoint = async (suffix = '.json') => {
-    const response = await fetch(`${base}/tasks${suffix}`, {
-      headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
-    });
+    const response = await routeResponse(base, suffix);
     const text = await response.text();
     let body: unknown = text;
     try {
@@ -436,7 +464,7 @@ async function inEnv<T>(vars: Record<string, string | undefined>, run: () => Pro
  */
 async function clientNavigation(base: string, layout: boolean): Promise<unknown> {
   const args = { request: new Request(`${base}/tasks`), params: {}, context: {} };
-  const loader = layout ? layoutLoaderHandler('/tasks') : pageLoaderHandler();
+  const loader = routeLoaderHandler(layout ? 'root-layout' : 'tasks-page');
   try {
     return { returned: await loader(args) };
   } catch (thrown) {
@@ -525,9 +553,7 @@ describe('every loader throw answers the same on both paths', () => {
     const fetchEndpoint = await serveLoader(() => {
       throw data({ reason: 'taken' }, { status: 409 });
     });
-    const response = await fetch(`${fetchEndpoint.base}/tasks.json`, {
-      headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
-    });
+    const response = await routeResponse(fetchEndpoint.base);
     expect(response.status).toBe(409);
     expect(response.headers.get(LOADER_THROWN_HEADER)).toBe('1');
     expect(await response.json()).toEqual({ reason: 'taken' });
@@ -583,10 +609,7 @@ describe('a loader redirect keeps its headers', () => {
     const fetchEndpoint = await serveLoader(() => {
       throw lowercase();
     });
-    const response = await fetch(`${fetchEndpoint.base}/tasks.json`, {
-      headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
-      redirect: 'manual',
-    });
+    const response = await routeResponse(fetchEndpoint.base, '.json', { redirect: 'manual' });
     expect(response.status).toBe(204);
     expect(response.headers.get(CLIENT_REDIRECT_HEADER)).toBe('/login');
     expect(response.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0']);
@@ -624,9 +647,7 @@ describe('a loader redirect keeps its headers', () => {
         throw redirect();
       });
       for (const suffix of ['.json', '-layout.json']) {
-        const response = await fetch(`${fetchEndpoint.base}/tasks${suffix}`, {
-          headers: { Accept: 'application/json', [LOADER_REQUEST_HEADER]: '1' },
-        });
+        const response = await routeResponse(fetchEndpoint.base, suffix);
         expect(response.status).toBe(204);
         expect(response.headers.get(CLIENT_REDIRECT_HEADER)).toBe('/login');
         expect(response.headers.getSetCookie()).toEqual(['session=; Path=/; Max-Age=0', 'flash=signed-out; Path=/']);

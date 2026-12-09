@@ -87,11 +87,7 @@ function generatedRoutes(generator: Generator): RouteObject[] {
     posted.push(new URL(request.url).pathname);
     return { ok: true };
   };
-  return new Function('actionHandler', 'pageLoaderHandler', 'layoutLoaderHandler', code)(
-    actionHandler,
-    () => () => null,
-    () => () => null,
-  ) as RouteObject[];
+  return new Function('actionHandler', 'routeLoaderHandler', code)(actionHandler, () => () => null) as RouteObject[];
 }
 
 /**
@@ -174,9 +170,8 @@ describe('ReactClientGenerator', () => {
     const dashboardNode = generator.root.children?.find((child) => child.path === 'dashboard');
     const indexChild = dashboardNode?.children?.find((child) => child.path === '');
 
-    // The layout loader is threaded with the framework-owned route pattern so the
-    // client does not rely on React Router's experimental `unstable_pattern`.
-    expect(dashboardNode?.loader).toBe("layoutLoaderHandler('/dashboard')");
+    // The layout loads through the route data endpoint, by the id written with it.
+    expect(dashboardNode?.loader).toBe('routeLoaderHandler');
     // A page without loader.ts has no loader, as when the layout registers first.
     expect(indexChild?.id).toBe('root-dashboard-page');
     expect(indexChild?.loader).toBeUndefined();
@@ -191,7 +186,7 @@ describe('ReactClientGenerator', () => {
     generator.addPage('tasks/page.tsx');
 
     const pageNode = generator.root.children?.find((child) => child.path === 'tasks');
-    expect(pageNode?.loader).toBe('pageLoaderHandler()');
+    expect(pageNode?.loader).toBe('routeLoaderHandler');
     expect(pageNode?.action).toBe('/tasks/action.ts');
   });
 
@@ -230,9 +225,15 @@ describe('ReactClientGenerator', () => {
       mockAppend.mock.calls.some(([line]) => String(line).includes("lazy: () => import('src/app/dashboard/layout')")),
     ).toBe(true);
     expect(
-      mockAppend.mock.calls.some(([line]) => String(line).includes("loader: layoutLoaderHandler('/dashboard')")),
+      mockAppend.mock.calls.some(([line]) =>
+        String(line).includes('loader: routeLoaderHandler("root-dashboard-layout")'),
+      ),
     ).toBe(true);
-    expect(mockAppend.mock.calls.some(([line]) => String(line).includes('loader: pageLoaderHandler()'))).toBe(true);
+    expect(
+      mockAppend.mock.calls.some(([line]) =>
+        String(line).includes('loader: routeLoaderHandler("root-dashboard-page")'),
+      ),
+    ).toBe(true);
     expect(mockAppend.mock.calls.some(([line]) => String(line).includes('action: actionHandler'))).toBe(true);
     expect(mockAppend.mock.calls.some(([line]) => String(line).includes('NotFoundErrorBoundary'))).toBe(true);
     expect(mockWrite).toHaveBeenCalledWith('/client.tsx');

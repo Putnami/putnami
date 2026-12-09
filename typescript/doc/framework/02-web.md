@@ -710,7 +710,7 @@ export default function Page() {
 
 ## Caching
 
-Putnami supports server-side caching and HTTP cache headers for loaders and pages.
+Putnami caches loader results server-side, and a page's document with server-side caching and HTTP cache headers. A loader's data request during a client navigation is always `private, no-store`, so the HTTP options apply to pages, not to loaders.
 
 ### Server-side cache
 
@@ -727,28 +727,25 @@ export default loader()
 
 ### HTTP cache headers
 
-```ts
-// Browser cache for 5 minutes with ETag
-export default loader()
-  .cache({ maxAge: 300, etag: true })
-  .handle(async (ctx) => {
-    return { posts: await fetchPosts() };
-  });
+```tsx
+// A page's document: browser cache for 5 minutes
+import { page } from '@putnami/web';
+
+export default page()
+  .cache({ maxAge: 300 })
+  .render(() => <PostsPage />);
 ```
 
 ### Combined caching
 
-```ts
-// Server cache + HTTP cache for maximum performance
-export default loader()
+```tsx
+// Server cache of the render + HTTP cache of the document
+export default page()
   .cache({
     ttl: 60 * 60 * 1000, // Server: 1 hour
     maxAge: 300,         // Browser: 5 minutes
-    etag: true           // Conditional requests
   })
-  .handle(async (ctx) => {
-    return { data: await fetchData() };
-  });
+  .render(() => <PostsPage />);
 ```
 
 ### Cache eviction in actions

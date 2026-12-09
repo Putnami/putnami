@@ -93,4 +93,25 @@ describe('client navigation in a router', () => {
       expect(report.documentLoads).not.toContain('/b');
     },
   );
+
+  specTest(
+    'loads the data of a navigation under two layouts in one request, and of a revalidation too',
+    {
+      feature: 'typescript/web-application-delivery',
+      requirement: 'layout-loader-endpoint',
+      check: 'a-navigation-under-two-layouts-sends-one-data-request',
+    },
+    () => {
+      const intro = ['root-docs-layout', 'root-docs-guide-layout', 'root-docs-guide-intro-page'];
+      const setup = ['root-docs-layout', 'root-docs-guide-layout', 'root-docs-guide-setup-page'];
+      expect(report.dataRequests).toEqual({
+        twoLayouts: [{ url: '/docs/guide/intro.data?tab=1', routes: intro }],
+        sibling: [{ url: '/docs/guide/setup.data?tab=1', routes: ['root-docs-guide-setup-page'] }],
+        revalidation: [{ url: '/docs/guide/setup.data?tab=1', routes: setup }],
+      });
+      expect(JSON.parse(report.locations['docsData'] ?? '{}')).toMatchObject(
+        Object.fromEntries(setup.map((id) => [id, id])),
+      );
+    },
+  );
 });

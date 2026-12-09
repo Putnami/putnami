@@ -114,6 +114,9 @@ export type HttpRequestContextInternal = HttpRequestContext & {
   /** Whether the matched route is a first-party `api({ client })` endpoint — see `RouteOptions.firstPartyErrors`. */
   __firstPartyErrors?: boolean;
 
+  /** The dispatcher serving the request: {@link answerRouteError} answers an error through it. */
+  __dispatcher?: { answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> };
+
   /**
    * The request's body limit in bytes, `0` for none: the server's, or the
    * matched route's own `maxBodySizeBytes`. `ctx.body()` and the CSRF

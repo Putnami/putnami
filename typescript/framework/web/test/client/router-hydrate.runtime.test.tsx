@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { specTest } from '@putnami/runtime/spectest';
 import React from 'react';
+import { loadRouteData } from '../../src/client/form/loader.handler';
 
 // Capture the real modules so the mocks can be restored after this file. bun's
 // `mock.restore()` does not undo `mock.module()`, so without this the stubs
@@ -197,6 +198,7 @@ describe('hydratePage', () => {
         basename: '/docs',
         hydrationData: (globalThis as typeof globalThis & { window?: Record<string, unknown> }).window
           ?.__staticRouterHydrationData,
+        loadMatches: loadRouteData,
       });
       expect(getSecurityContext()).toEqual(securityContext);
 

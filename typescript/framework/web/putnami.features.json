@@ -425,9 +425,9 @@
           "verification": {
             "kind": "acceptance",
             "checks": [
-              "a-layout-endpoint-fills-its-dynamic-segments-from-the-matched-params",
-              "a-layout-endpoint-without-a-required-param-is-never-requested",
-              "the-server-answers-a-dynamic-layout-endpoint-with-the-render-params"
+              "a-navigation-under-two-layouts-sends-one-data-request",
+              "a-layout-secure-refuses-the-data-request-of-an-unauthorized-user",
+              "a-refused-route-gets-no-data-and-the-others-get-theirs"
             ]
           }
         },

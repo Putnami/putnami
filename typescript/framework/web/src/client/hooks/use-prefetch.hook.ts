@@ -5,12 +5,11 @@ import { useFetcher } from './use-fetcher.hook';
 export type { PrefetchBehavior } from '../bindings/link';
 
 /**
- * Prefetches a route's code and data when triggered.
+ * Prefetches a route's code when triggered.
  *
- * It loads the route modules and warms the JSON loader endpoint
- * (`{basename}{path}.json{query}`) so that client-side navigation has both
- * ready. It does not run the route's loader: a loader that redirects would
- * navigate on a hover.
+ * It loads the route modules so that client-side navigation has them ready.
+ * It sends no data request and runs no loader: a route data answer is never
+ * cached, and a loader that redirects would navigate on a hover.
  */
 export function usePrefetch(
   to: To,

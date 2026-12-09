@@ -24,7 +24,7 @@ putnami deps add @putnami/web
 - **Server-Side Rendering (SSR)** - React 19 HTML rendering with a streamed response body
 - **File-based Routing** - Automatic route generation from file structure (convention over configuration)
 - **Type-safe Data Loading** - Loaders and actions with full TypeScript support
-- **Client-side Hydration** - Hydration and client navigation on the framework's own router, which adds 13.0 KiB gzip to React
+- **Client-side Hydration** - Hydration and client navigation on the framework's own router, which adds 12.8 KiB gzip to React
 - **Conditional Exports** - Automatic server/browser code splitting
 - **Document Management** - Built-in helpers for SEO, meta tags, and document head
 - **Error Boundaries** - Route-level error handling with error boundaries
@@ -137,7 +137,7 @@ flowchart TD
 
 1. **Server-Side Rendering**: When a request arrives, the server executes loaders, renders React components, and streams HTML
 2. **Hydration**: The client receives the HTML and hydrates it with React, making it interactive
-3. **Client Navigation**: Subsequent navigations happen client-side with data prefetching
+3. **Client Navigation**: Subsequent navigations happen client-side, each loading its routes' data in one request
 
 ### Key Concepts
 

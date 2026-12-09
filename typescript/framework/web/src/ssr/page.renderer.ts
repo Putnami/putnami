@@ -21,7 +21,7 @@ import { type ReactDOMServerReadableStream, renderToReadableStream } from 'react
 import { StaticRouterProvider } from '../client/bindings/provider';
 import { createStaticRouter } from '../client/bindings/static-router';
 import { isRouteErrorResponse } from '../shared/router/responses';
-import { createStaticHandler, type StaticContext } from '../shared/router/static-handler';
+import { createStaticHandler, type StaticContext, type StaticHandler } from '../shared/router/static-handler';
 import type { RouteObject } from '../shared/router.types';
 import { answerLoaderExceptions, followedRedirect, fromWebResponse, isClientErrorException } from './loader-exceptions';
 import type { StaticHandlerCache } from './static-handlers';
@@ -60,6 +60,47 @@ import {
 
 export { safeJsonForScript };
 
+/** What resolves the static handler of a request: the route tree, basename, locales and handler cache. */
+export interface RequestRouting {
+  routes: () => RouteObject[];
+  basename?: () => string | undefined;
+  i18n?: () => I18nRuntimeOptions | undefined;
+  staticHandlers?: StaticHandlerCache;
+}
+
+/**
+ * The static handler a request at `pathname()` reads, with its locale and its
+ * router basename: with i18n, the locale prefix extends the router basename
+ * for this request only, since one route tree serves every locale. The routed
+ * URL names the locale; on the locale's domain, the client's URL has no prefix
+ * and the router matches it as it is. The page renderer and the route data
+ * endpoint resolve it alike, so both match a URL to the same routes.
+ */
+export function requestStaticHandler(
+  reqContext: HttpRequestContext,
+  pathname: () => string,
+  { routes, basename, i18n, staticHandlers }: RequestRouting,
+): { i18nState: I18nState | undefined; basename: string | undefined; handler: StaticHandler } {
+  const i18nOptions = i18n?.();
+  const moduleBase = basename?.();
+  const i18nState: I18nState | undefined = i18nOptions
+    ? createI18nState(
+        i18nOptions,
+        pathBelowBase(pathname(), moduleBase),
+        false,
+        serving(reqContext, i18nOptions.settings),
+      )
+    : undefined;
+  const resolvedBasename = i18nState ? localeBasename(i18nState, moduleBase) : moduleBase;
+  const own = routes();
+  const tree = () => (i18nState ? localeRoutes(own, i18nState.settings, i18nState.locale) : own);
+  // Localized applications keep one handler per locale tree and basename.
+  const handler = staticHandlers
+    ? staticHandlers.handler(own, `${i18nState?.locale ?? ''}\u0000${resolvedBasename ?? ''}`, tree, resolvedBasename)
+    : createStaticHandler(tree(), resolvedBasename ? { basename: resolvedBasename } : undefined);
+  return { i18nState, basename: resolvedBasename, handler };
+}
+
 export const pageRenderer = (
   routes: () => RouteObject[],
   _page: () => ({ children }: { children?: ReactNode }) => ReactElement,
@@ -94,27 +135,17 @@ export const pageRenderer = (
     const nonce = generateCspNonce();
     setContextSlot(reqContext, CSP_NONCE_CONTEXT_KEY, nonce);
 
-    // With i18n, the locale prefix extends the router basename for this request
-    // only: one route tree serves every locale. The routed URL names the locale;
-    // on the locale's domain, the client's URL has no prefix and the router
-    // matches it as it is.
-    const i18nOptions = i18n?.();
-    const moduleBase = basename?.();
-    const i18nState: I18nState | undefined = i18nOptions
-      ? createI18nState(
-          i18nOptions,
-          pathBelowBase(new URL(reqContext.url).pathname, moduleBase),
-          false,
-          serving(reqContext, i18nOptions.settings),
-        )
-      : undefined;
-    const resolvedBasename = i18nState ? localeBasename(i18nState, moduleBase) : moduleBase;
-    const own = routes();
-    const tree = () => (i18nState ? localeRoutes(own, i18nState.settings, i18nState.locale) : own);
-    // Localized applications keep one handler per locale tree and basename.
-    const reactStaticHandler = staticHandlers
-      ? staticHandlers.handler(own, `${i18nState?.locale ?? ''}\u0000${resolvedBasename ?? ''}`, tree, resolvedBasename)
-      : createStaticHandler(tree(), resolvedBasename ? { basename: resolvedBasename } : undefined);
+    // The locale and router basename of this request (see requestStaticHandler).
+    const {
+      i18nState,
+      basename: resolvedBasename,
+      handler: reactStaticHandler,
+    } = requestStaticHandler(reqContext, () => new URL(reqContext.url).pathname, {
+      routes,
+      basename,
+      i18n,
+      staticHandlers,
+    });
     // The loaders, or the action of a form post, run under their own span.
     const loaders = startTelemetrySpan({ name: 'ssr loaders', kind: 'internal' });
     let reactStaticContext: Awaited<ReturnType<typeof reactStaticHandler.query>>;
@@ -140,7 +171,7 @@ export const pageRenderer = (
     }
 
     const context = reactStaticContext as StaticContext;
-    const router = createStaticRouter(own, context);
+    const router = createStaticRouter(routes(), context);
 
     // Create a shared document meta object that all components can access.
     // Stored on the request context (AsyncLocalStorage — concurrent-safe)
@@ -254,7 +285,7 @@ export const pageRenderer = (
         bootstrap: readClientBootstrap(reqContext),
         clientScripts: readClientScripts(reqContext),
         stylesheets: stylesheets?.(),
-        i18n: i18nOptions && i18nState ? { options: i18nOptions, state: i18nState, documentMeta } : undefined,
+        i18n: i18nState ? { options: i18n?.() as I18nRuntimeOptions, state: i18nState, documentMeta } : undefined,
         // A response a shared cache stores (CacheMiddleware, on the page or a
         // layout) is served to crawlers too.
         waitForAll: (waitForAll?.(req) ?? false) || shared,

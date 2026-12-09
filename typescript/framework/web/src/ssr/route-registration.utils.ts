@@ -32,8 +32,14 @@ import type { LazyPageData, MiddlewareResolver, ReactModuleCache } from './react
 import type { ReactPluginConfig } from './react-plugin';
 import type { PutnamiReactConfigExtras } from './react-ssr.config';
 import { inModuleOrDefault } from './react-ssr.utils';
-import { runAndEvict, wrapPageWithCache } from './route-cache.utils';
-import { registerJsonEndpoint, registerLazyJsonEndpoint } from './route-endpoint.utils';
+import {
+  buildJsonResponseWithCache,
+  executeLoaderWithCache,
+  runAndEvict,
+  wrapPageWithCache,
+} from './route-cache.utils';
+import { projectedLoaderErrors } from './loader-exceptions';
+import type { RouteDataRegistry } from './route-data';
 import { applyMiddlewareSource, type MiddlewareSource, wrapWithMiddleware } from './route-middleware.utils';
 import type { RouteStylesheets } from './route-stylesheets';
 import type { StaticRouteMeta } from './static';
@@ -217,59 +223,60 @@ export function createLazyPageRenderer(
 
 /** Parameters for {@link registerRouteLoader}. */
 interface RouteLoaderRegistration {
-  httpPlugin: HttpPlugin;
+  registry: RouteDataRegistry;
+  /** The locale prefix the loader answers under (`''` without one). */
+  prefix: string;
   cache: ReactModuleCache;
   /** Original route, used to key the lazy module cache. */
   route: string;
-  /** HTTP route (bracket form) the JSON endpoint is registered under. */
+  /** HTTP route (bracket form) of the route under its prefix: it keys the loader's server cache. */
   httpRoute: string;
-  /** Route node the React-Router loader is attached to. */
+  /** Route node the router loader is attached to. */
   node: RouteObject;
   loader: LoaderModule | LazyLoaderModule;
   isLazy: boolean;
   /** Module-cache key prefix (`loader` for pages, `layout-loader` for layouts). */
   cacheKeyPrefix: string;
-  /** JSON endpoint suffix (`.json` for pages, `-layout.json` for layouts). */
-  suffix: string;
   /**
-   * Layout + page middleware for the endpoint, resolved at its first request
-   * (see {@link RouteMiddlewareResolver}).
+   * The route's own middleware: its layouts' for a layout, its layouts' and
+   * its own for a page, resolved at its first request (see
+   * {@link RouteMiddlewareResolver}).
    */
   middleware: MiddlewareSource;
-  routeOptions?: RouteOptions;
 }
 
 /**
- * Register the loader JSON endpoint for a route (lazy or eager) and attach the
- * React-Router loader to its route node. Shared by pages and layouts.
+ * Attach the router loader of a route (lazy or eager) to its route node, which
+ * the server render runs, and record in the route data registry the handler
+ * the route data endpoint runs for it: the loader under the route's own
+ * middleware, its throws answered as a full page load renders them (see
+ * {@link projectedLoaderErrors}). Shared by pages and layouts.
  */
 export function registerRouteLoader(reg: RouteLoaderRegistration): void {
-  const {
-    httpPlugin,
-    cache,
-    route,
-    httpRoute,
-    node,
-    loader,
-    isLazy,
-    cacheKeyPrefix,
-    suffix,
-    middleware,
-    routeOptions,
-  } = reg;
+  const { registry, prefix, cache, route, httpRoute, node, loader, isLazy, cacheKeyPrefix, middleware } = reg;
+  const served = (handler: RouteHandler): RouteHandler =>
+    applyMiddlewareSource(projectedLoaderErrors(handler), middleware);
 
   if (isLazy) {
     const lazyLoader = loader as LazyLoaderModule;
-    const lazyLoaderHandler: RouteHandler = async (ctx) => {
-      const loaderModule = await cache.loadModule(`${cacheKeyPrefix}:${route}`, lazyLoader);
-      const loaderDef = inModuleOrDefault<LoaderDefinition, LoaderModule>(loaderModule, 'loader');
-      if (loaderDef) {
-        return loaderDef.handler(ctx);
-      }
-      return undefined;
-    };
-    node.loader = loaderHandler(lazyLoaderHandler) as LoaderFunction;
-    registerLazyJsonEndpoint(httpPlugin, cache, httpRoute, lazyLoader, suffix, middleware, routeOptions);
+    const loadDefinition = async () =>
+      inModuleOrDefault<LoaderDefinition, LoaderModule>(
+        await cache.loadModule(`${cacheKeyPrefix}:${route}`, lazyLoader),
+        'loader',
+      );
+    node.loader = loaderHandler(async (ctx) => (await loadDefinition())?.handler(ctx)) as LoaderFunction;
+    registry.set(
+      prefix,
+      node.id as string,
+      served(async (ctx) => {
+        const loaderDef = await loadDefinition();
+        if (!loaderDef) return HttpResponse.json(null, { status: 200 });
+        return buildJsonResponseWithCache(
+          await executeLoaderWithCache(loaderDef.handler, ctx, httpRoute, loaderDef.cache),
+          ctx,
+        );
+      }),
+    );
     return;
   }
 
@@ -277,7 +284,13 @@ export function registerRouteLoader(reg: RouteLoaderRegistration): void {
   if (loaderDef) {
     const loaderFn = loaderDef.handler;
     node.loader = loaderHandler(loaderFn) as LoaderFunction;
-    registerJsonEndpoint(httpPlugin, httpRoute, loaderFn, suffix, middleware, loaderDef.cache, routeOptions);
+    registry.set(
+      prefix,
+      node.id as string,
+      served(async (ctx) =>
+        buildJsonResponseWithCache(await executeLoaderWithCache(loaderFn, ctx, httpRoute, loaderDef.cache), ctx),
+      ),
+    );
   }
 }
 

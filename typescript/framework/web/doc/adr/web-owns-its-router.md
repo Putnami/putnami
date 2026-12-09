@@ -35,8 +35,8 @@ revalidates, submits and steps back in a DOM.
 The 8.3 KiB is a lower bound: it weighs the kept API, not the framework's code
 around it (i18n route aliases, navigation events, hot updates, prefetch), and
 the prototype's README lists the React Router behaviors it leaves out. The
-router core with its React bindings, which carry them, weighs 13.0 KiB, which
-leaves about 1.0 KiB under the bound.
+router core with its React bindings, which carry them, weighs 12.8 KiB, which
+leaves about 1.2 KiB under the bound.
 
 The replacement lands in steps, which this record names by role: the API cut
 makes the public router API Putnami's own while it still runs on React
@@ -145,16 +145,27 @@ data; an unmatched URL hydrates the 404 the server rendered at the root.
 
 ### Data endpoints
 
-Through the swap the endpoints stay as they are: a page's loader answers at
-`<path>.json`, a layout's at `<pattern>-layout.json` filled with the matched
-params, both with the request's query string and the `X-Putnami-Loader`
-header; an action is a POST to the page's path with `X-Putnami-Action` and the
-CSRF token. The client reads their redirects through `X-Putnami-Redirect`,
-and a document redirect reloads the page. After the swap, the one data
-request per navigation replaces the loader endpoints with one request per
-navigation and per revalidation, aborted with its navigation, through the router's loading function; it still runs each
-matched route's loader under that route's own middleware
+Through the swap the loader endpoints stayed as they were: a page's loader
+answered at `<path>.json`, a layout's at `<pattern>-layout.json`. They are
+gone: a client navigation and a revalidation send one GET to the page's path
+with the `.data` suffix and the request's query string, the root page's to
+`<basename>/_root.data`, aborted with its navigation. A `.data` path always
+reaches this endpoint, under a catch-all route too, so `<page>.data` paths
+are reserved. `X-Putnami-Loader` names the route ids it loads, URL-encoded
+and separated by commas; without the header, every matched route with a
+loader answers. The answer is a JSON object keyed by route id, each entry the
+status, headers and body that route's own request answered. It always carries
+`Cache-Control: private, no-store` and `Vary: X-Putnami-Loader`, whatever an
+entry holds, so a loader's HTTP cache options no longer cache a client
+navigation; each route's cookies go on the answer itself, and a route's
+server error becomes its status. Each route runs under its own middleware, in
+a context of its own with its own match's params, so a route its middleware
+refuses answers that refusal and its loader never runs
 ([Data and request security remain server-authoritative](data-and-request-security-remain-server-authoritative.md)).
+A link's prefetch loads the route's modules and requests no data. An action
+is a POST to the page's path with `X-Putnami-Action` and the CSRF token. The
+client reads redirects through `X-Putnami-Redirect`, and a document redirect
+reloads the page.
 
 ## Why
 

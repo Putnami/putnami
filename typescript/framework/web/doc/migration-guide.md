@@ -62,6 +62,20 @@ fetcher.submit(body, { method: 'post' });
 
 A history entry's state is `{ usr, key }`: an application that read `history.state.idx`, which React Router wrote, no longer finds it. The hydration payload and the generated client change: rebuild the application, as for any release of `@putnami/web`. A generated route no longer carries `hydrateFallbackElement`, and `RouteObject` drops it: the router loads a page's lazy routes before it hydrates.
 
+### One data request per navigation
+
+A client navigation and a revalidation load every matched route's data in one request to the page's path with the `.data` suffix (`/_root.data` for the root page), which names the routes in the `X-Putnami-Loader` header and answers them keyed by route id. The loader endpoints, a page's `<path>.json` and a layout's `<layout path>-layout.json`, are gone: a route of the application may answer `<path>.json` again. A client that fetched those endpoints itself reads its route's entry:
+
+```ts
+// Before
+const data = await (await fetch('/w/acme-layout.json', { headers: { 'X-Putnami-Loader': '1' } })).json();
+// After
+const answers = await (await fetch('/w/acme/settings.data', { headers: { 'X-Putnami-Loader': 'root-w-workspace-layout' } })).json();
+const data = JSON.parse(answers['root-w-workspace-layout'].body);
+```
+
+Each loader still runs under its own route's middleware, and a route its middleware refuses answers that refusal alone. The answer is `Cache-Control: private, no-store`: a loader's HTTP cache options (`maxAge`, `etag`, `cacheControl` and the rest) no longer cache a client navigation, while its `ttl` still caches its result on the server. A `Link` with `prefetch` loads the route modules only and no longer warms the page's data. A path ending in `.data` is the data route of the page it names: an application route such as `/export.data` beside a page `/export` shadows that page's data route, or is shadowed by it, depending on which registers first, so move such a route. The generated client attaches `routeLoaderHandler(routeId)` in place of `pageLoaderHandler()` and `layoutLoaderHandler(pattern)`, which are removed: rebuild the application.
+
 ## Overview of Changes
 
 ### Breaking Changes

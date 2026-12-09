@@ -185,13 +185,13 @@ export default error().render(function PostsError() {
 });
 ```
 
-An `HttpException` a page loader throws answers with its own status: a `NotFoundException` renders the not-found page with a `404`, a `ForbiddenException` the error page with a `403`, on a full page load and on a client navigation alike. The boundary receives it as an `ErrorResponse` whose `data` is `{ statusCode, error, message }`. The server builds that `data` on both paths: the hydration payload of a full page load and the body of the loader's JSON endpoint on a client navigation carry the same three fields, and so does a pre-rendered page of a static route; the exception's other details stay on the server. `error` is the status text, or the exception's name for a status outside the status table, and `message` is the exception's message, except for an exception built on an `Error`, whose message may carry a driver's detail: its `message` is the status text. This applies to page and layout loaders; an `endpoint()` keeps its own error body.
+An `HttpException` a page loader throws answers with its own status: a `NotFoundException` renders the not-found page with a `404`, a `ForbiddenException` the error page with a `403`, on a full page load and on a client navigation alike. The boundary receives it as an `ErrorResponse` whose `data` is `{ statusCode, error, message }`. The server builds that `data` on both paths: the hydration payload of a full page load and the loader's answer in the data request of a client navigation carry the same three fields, and so does a pre-rendered page of a static route; the exception's other details stay on the server. `error` is the status text, or the exception's name for a status outside the status table, and `message` is the exception's message, except for an exception built on an `Error`, whose message may carry a driver's detail: its `message` is the status text. This applies to page and layout loaders; an `endpoint()` keeps its own error body.
 
-The `onError` handler of `http()` sees a loader's `HttpException` only on a client navigation, where the loader's JSON endpoint is a route like any other: what `onError` returns answers it, and the projection answers only when it returns nothing. On a full page load, the page renders the error boundary and `onError` does not see it. An `HttpException` a route middleware throws answers as any route's does, on the page and on its JSON endpoint: `onError` sees it, and the endpoint answers its `getResponse()`. On a client navigation, the boundary keeps a failed answer's body only when it is exactly `{ statusCode, error, message }` with the response's status, as a named exception built from a string answers (`new UnauthorizedException('Session expired')`); otherwise it gets the status and its status text, so `new HttpException('Session expired', 401)` shows `Unauthorized`. Keep a message the browser must show in the loader, or answer it from `onError`. An action's `HttpException` answers its action route, see [Actions](#actions).
+The `onError` handler of `http()` sees a loader's `HttpException` only on a client navigation, where the data request answers each route's error as the dispatcher answers a route's: what `onError` returns answers that route, and the projection answers only when it returns nothing. On a full page load, the page renders the error boundary and `onError` does not see it. An `HttpException` a route middleware throws answers as any route's does, on the page and in the data request: `onError` sees it, and the route answers its `getResponse()`. On a client navigation, the boundary keeps a failed answer's body only when it is exactly `{ statusCode, error, message }` with the response's status, as a named exception built from a string answers (`new UnauthorizedException('Session expired')`); otherwise it gets the status and its status text, so `new HttpException('Session expired', 401)` shows `Unauthorized`. Keep a message the browser must show in the loader, or answer it from `onError`. An action's `HttpException` answers its action route, see [Actions](#actions).
 
 When a loader throws, the server records the error as the request error, so the request log line of the `logger()` plugin carries it when the response status is 500 or more. The server also logs the error at ERROR with its stack, unless the error is an `HttpException`. A thrown `Response`, `HttpResponse` or `data()`, a redirect included, is a status the loader chose: the server does not log it as an error, and on a client navigation `onError` does not see it.
 
-A full page load gives the browser no more than the loader's JSON endpoint answers for the same throw, with the same status, and the boundary receives the same `ErrorResponse` on both paths. A thrown response that is no redirect, a `Response`, an `HttpResponse` or `data()`, whatever its status, renders the boundary with that status, the status table's text (`Error` for a status outside it), and its body as its `data`: JSON for a JSON content type, text otherwise, and the value given to `data()`. An `HttpException` below 400 is no error answer: it answers as any other error. Any other error answers a 500. In production the endpoint answers `{ error: 'Internal Server Error' }`, and the page, its hydration payload included, gives the boundary an `ErrorResponse` whose `data` is `{ statusCode: 500, error: 'Internal Server Error', message: 'Internal Server Error' }`: nothing the error carries reaches the browser. In development the endpoint answers the error's message and stack, and the page keeps the error itself, so the default boundary shows its message. Both paths read one development rule, once, when the server starts: `NODE_ENV` neither `production` nor `prod`, no `K_SERVICE`, and `PUTNAMI_DEV_ERRORS` not `false`. A pre-rendered page of a static route always takes the production answer, whatever the build's mode.
+A full page load gives the browser no more than the data request answers the loader's route for the same throw, with the same status, and the boundary receives the same `ErrorResponse` on both paths. A thrown response that is no redirect, a `Response`, an `HttpResponse` or `data()`, whatever its status, renders the boundary with that status, the status table's text (`Error` for a status outside it), and its body as its `data`: JSON for a JSON content type, text otherwise, and the value given to `data()`. An `HttpException` below 400 is no error answer: it answers as any other error. Any other error answers a 500. In production the route answers `{ error: 'Internal Server Error' }`, and the page, its hydration payload included, gives the boundary an `ErrorResponse` whose `data` is `{ statusCode: 500, error: 'Internal Server Error', message: 'Internal Server Error' }`: nothing the error carries reaches the browser. In development the route answers the error's message and stack, and the page keeps the error itself, so the default boundary shows its message. Both paths read one development rule, once, when the server starts: `NODE_ENV` neither `production` nor `prod`, no `K_SERVICE`, and `PUTNAMI_DEV_ERRORS` not `false`. A pre-rendered page of a static route always takes the production answer, whatever the build's mode.
 
 ### Loading States
 
@@ -235,6 +235,14 @@ export default loader(async (ctx) => {
 ```
 
 Both loaders execute in parallel when navigating to `/dashboard`.
+
+### One Data Request per Navigation
+
+A client navigation, and a revalidation, load the data of every route they run in one request, however many layouts the page sits under. The router sends a `GET` to the page's path with the `.data` suffix and its query string (`/docs/guide/intro.data?tab=1`, under the mounted basename; a trailing slash is dropped, and the root page answers at `/_root.data`) and names the routes it loads in the `X-Putnami-Loader` header, each id URL-encoded and separated by commas. A navigation to a sibling page under the same layouts names the page alone; a navigation that changes a layout's params or the query, a revalidation, or a submission names every route it reloads. The request stops when the router aborts its navigation, and the client fetch timeout still fails it when it takes too long. A fetcher's `load()` sends the same request and names its own route alone.
+
+The server matches the path to the routes the page render matches and runs each named loader under its route's own middleware, in parallel: a layout's loader under its layouts' middleware, a page's under its layouts' and its own. A route its middleware refuses, a layout's `.secure()` among them, answers that refusal and its loader never runs; the other routes answer their data. The answer is a JSON object keyed by route id, each entry the response that route's own request answered (`{ status, headers, body }`); the router reads each one as it read a loader's own endpoint before, so a failed route renders its error boundary and the others render. A redirect any route answers is followed, and each route's `Set-Cookie` goes on the answer itself. A route the path does not match, or that has no loader, has no entry. A layout has no endpoint of its own.
+
+The answer is `Cache-Control: private, no-store`, whatever a route's middleware makes of its own entry, with `Vary: X-Putnami-Loader`: it holds the data of the user it serves, and no browser, proxy or CDN keeps it. A route that fails with a server error gives the answer its status, for the request's log line and metrics, and the client still reads every route's entry. Each route runs in a context of its own, with the params of its own match, so `useContext()` in its loader reads what its middleware set. A `.data` path answers route data whether or not it names routes: without the header, every matched route answers. `<basename>/_root.data` is the root page; under any other path, `_root` is a segment of its own. A link with `prefetch` loads the target's route modules and sends no data request.
 
 ## Actions
 
@@ -393,7 +401,7 @@ no page for, such as a server-only `/login`. A redirect that a route middleware
 answers is followed the same way. A redirect the loader throws, as `redirect()`
 does, an `HttpResponse` or a web `Response`, keeps every header it carries, a
 `Set-Cookie` included: the full page load answers them with the redirect, and
-the loader's JSON endpoint with the answer the client follows. Return loader
+the data request with the answer the client follows. Return loader
 data, and throw a redirect.
 
 ### Data Revalidation
@@ -484,14 +492,14 @@ export default loader(async (ctx) => {
 
 Putnami provides two caching mechanisms:
 
-1. **HTTP Cache Headers** - Browser/CDN caching via `Cache-Control` and `ETag`
-2. **Server-Side Cache** - In-memory and disk-based caching with TTL
+1. **HTTP Cache Headers** - Browser/CDN caching via `Cache-Control` and `ETag`, for pages and layouts
+2. **Server-Side Cache** - In-memory and disk-based caching with TTL, for loaders and pages
 
-Both can be combined for optimal performance.
+A loader's own HTTP cache options no longer cache anything: see below.
 
 #### Server-Side Cache (TTL)
 
-Add server-side caching to loaders and pages using the `ttl` option. The cache is automatically isolated by build version, ensuring fresh data after deployments.
+Add server-side caching to loaders and pages using the `ttl` option. The cache is automatically isolated by build version, ensuring fresh data after deployments. A loader's `ttl` caches its result where the route data request of a client navigation runs it; a full page load runs the loader itself.
 
 ```typescript
 import { loader } from '@putnami/web';
@@ -520,38 +528,7 @@ export default loader()
 
 #### HTTP Cache Headers
 
-Control browser and CDN caching with `Cache-Control` and `ETag` headers.
-
-```typescript
-import { loader } from '@putnami/web';
-
-// HTTP cache for 5 minutes + ETag for conditional requests
-export default loader()
-  .cache({ maxAge: 300, etag: true })
-  .handle(async (ctx) => {
-    return { posts: await fetchPosts() };
-  });
-```
-
-When `etag: true` is set, the `.json` endpoint computes an ETag from the response body. If a client sends `If-None-Match` with a matching ETag, the server returns `304 Not Modified`.
-
-#### Combined Caching
-
-For maximum performance, combine server-side caching with HTTP headers:
-
-```typescript
-// Server caches for 30 days, browser caches for 1 hour, CDN for 24 hours
-export default loader()
-  .cache({
-    ttl: 60 * 60 * 24 * 30 * 1000, // Server: 30 days
-    maxAge: 3600,                   // Browser: 1 hour
-    sMaxAge: 86400,                 // CDN: 24 hours
-    etag: true                      // Enable conditional requests
-  })
-  .handle(async (ctx) => {
-    return { data: await fetchData() };
-  });
-```
+A loader's HTTP cache options, `maxAge`, `privateMaxAge`, `sMaxAge`, `staleWhileRevalidate`, `etag` and `cacheControl`, no longer cache a client navigation, and nothing else reads them: the route data request answers several routes at once, for one user, and is always `private, no-store` (see [One Data Request per Navigation](#one-data-request-per-navigation)). Cache a loader's result on the server with `ttl`, and a page's HTML with the page's or layout's own `.cache()` below.
 
 #### Page and Layout Cache
 
@@ -575,7 +552,7 @@ export default layout()
   });
 ```
 
-Keep `etag` for loaders, whose JSON carries no CSP nonce. An SSR page carries
+An SSR page carries
 a fresh nonce in every response: `etag: true` hashes a body that differs each
 time, so it never answers with a 304, and an `etag` function that ignores the
 body answers with a 304 whose CSP header names a nonce the stored page does
@@ -591,7 +568,7 @@ token to every other visitor. Keep forms out of pages a CDN should store.
 | ---------------------- | -------------------------------------------------- |
 | `ttl`                  | Server-side cache TTL in milliseconds              |
 | `key`                  | Custom cache key generator `(ctx) => string`       |
-| `maxAge`               | Sets `public, max-age=<value>` (seconds)           |
+| `maxAge`               | Sets `public, max-age=<value>` (seconds); pages and layouts only, as every HTTP option below |
 | `privateMaxAge`        | Sets `private, max-age=<value>` (seconds)          |
 | `sMaxAge`              | Appends `s-maxage=<value>` for CDN (seconds)       |
 | `staleWhileRevalidate` | Appends `stale-while-revalidate=<value>`           |

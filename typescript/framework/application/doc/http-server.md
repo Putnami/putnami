@@ -659,7 +659,7 @@ The HTTP plugin also supports WebSocket connections. See [WebSockets](websockets
 
 ### Global Error Handler (`onError`)
 
-Register a global error handler via the `http()` options. The handler is called whenever a route handler throws an error, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). A response a page or layout loader of `@putnami/web` throws is the answer the loader chose: it answers its JSON endpoint without reaching the handler, and so does a redirect on a request of the client loader. Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
+Register a global error handler via the `http()` options. The handler is called whenever a route handler throws an error, except when it throws the stop of a request that already ended (see [Request timeout](#request-timeout)). A response a page or layout loader of `@putnami/web` throws is the answer the loader chose: it answers its route's entry in the route data request without reaching the handler, and so does a redirect. Return a value to use as the response body (it will be content-negotiated), or `undefined` to fall through to the default error handling.
 
 The handler may be synchronous or asynchronous — async handlers are properly awaited.
 
@@ -686,6 +686,21 @@ http({
 | `undefined` | Falls through to default error handling |
 | Throws | Logged, then falls through to default error handling |
 
+A handler that answers several parts of one request apart, such as the route data request of `@putnami/web`, which runs each route's loader on its own, answers each part's error as the dispatcher answers a route's: `answerRouteError(ctx, error)` records the error on the request, calls `onError` first and falls back to the default answer. It returns `undefined` for a context no server dispatches, such as one a test builds.
+
+```typescript
+import { answerRouteError, http, HttpResponse } from '@putnami/application';
+
+const loadPart = async (): Promise<string> => {
+  throw new Error('part unavailable');
+};
+
+http({ port: 3000 }).get('/parts', async (ctx) => {
+  const part = await loadPart().catch(async (error: unknown) => answerRouteError(ctx, error));
+  return HttpResponse.json({ part: part instanceof HttpResponse ? part.status : part });
+});
+```
+
 ### HttpException
 
 Throw `HttpException` for HTTP errors:
@@ -698,7 +713,7 @@ httpPlugin.get('/error', () => {
 });
 ```
 
-When `onError` answers nothing, the exception answers with its status and, by default, its `getResponse()` as the body. A route under `api({ client })` answers the first-party envelope `{ code, error, message, details? }` instead, and in development a browser request gets the HTML error page (see [Dev Error Pages](#dev-error-pages)). A page or layout loader endpoint of `@putnami/web` answers its loader's own exception with `{ statusCode, error, message }` instead, the data its error boundary shows; see the `@putnami/web` data loading guide.
+When `onError` answers nothing, the exception answers with its status and, by default, its `getResponse()` as the body. A route under `api({ client })` answers the first-party envelope `{ code, error, message, details? }` instead, and in development a browser request gets the HTML error page (see [Dev Error Pages](#dev-error-pages)). The route data request of `@putnami/web` answers a page or layout loader's own exception with `{ statusCode, error, message }` instead, the data its error boundary shows; see the `@putnami/web` data loading guide.
 
 ### Problem Details (RFC 9457)
 
@@ -722,7 +737,7 @@ In development, when a handler throws and the request accepts `text/html`, the f
 
 API clients (e.g. `curl` with `Accept: application/json`) also receive error details in development — the JSON response includes the error message and stack trace. To suppress error details in non-production environments, set `PUTNAMI_DEV_ERRORS=false`.
 
-Development is one rule, `shouldExposeErrorStack()` of `@putnami/runtime`: `NODE_ENV` is neither `production` nor `prod`, `K_SERVICE` is unset (Cloud Run sets it), and `PUTNAMI_DEV_ERRORS` is not `false`. The server reads it once, when it starts, and a server render of `@putnami/web` follows the same rule, so a page and its loader endpoint expose the same.
+Development is one rule, `shouldExposeErrorStack()` of `@putnami/runtime`: `NODE_ENV` is neither `production` nor `prod`, `K_SERVICE` is unset (Cloud Run sets it), and `PUTNAMI_DEV_ERRORS` is not `false`. The server reads it once, when it starts, and a server render of `@putnami/web` follows the same rule, so a page and its route data request expose the same.
 
 In production the dev error page is never rendered — behaviour is unchanged.
 

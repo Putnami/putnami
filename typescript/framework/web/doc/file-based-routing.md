@@ -333,7 +333,7 @@ Available directives:
 - `.use(middleware)` — Add custom middleware
 - `.render(Component)` — Set the page component and finalize the `PageDefinition`
 
-Middleware applies to the page renderer, its loader JSON endpoint, and its action POST endpoint.
+Middleware applies to the page renderer, its loader in the data request of a client navigation, and its action POST endpoint.
 
 ## Route Patterns
 
@@ -383,9 +383,15 @@ export default function PostPage() {
 ```
 
 A layout under a dynamic segment, such as `src/app/w/[workspace]/layout.loader.ts`,
-receives the same `ctx.params.workspace` on a full page load and on client
-navigation. During client navigation the router fetches the layout's data from
-`/w/<workspace>-layout.json`, with the value URL-encoded.
+receives the same `ctx.params` on a full page load and on client navigation:
+the params of the page, `workspace` included. During client navigation the
+router loads the layout's data with its page's, in one request to the page's
+path with the `.data` suffix (see
+[Data Loading](./data-loading.md#one-data-request-per-navigation)).
+One case differs: with `src/app/admin/not-found.tsx` beside a root
+`src/app/not-found.tsx`, a full page load of `/admin/nowhere` gives the layouts
+`{ '*': 'admin/nowhere' }`, the root not-found's params, while client
+navigation gives them the admin not-found's match, `{ '*': 'nowhere' }`.
 
 ### Catch-all Routes
 

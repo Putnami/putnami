@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
   type HttpMiddleware,
-  type HttpPlugin,
   type HttpRequestContext,
   HttpResponse,
   type RouteHandler,
@@ -13,6 +12,7 @@ import {
   CLIENT_REDIRECT_STATUS_HEADER,
   LOADER_REQUEST_HEADER,
 } from '../../src/shared/client-redirect';
+import { RouteDataRegistry, routeAnswer } from '../../src/ssr/route-data';
 import { registerRouteLoader } from '../../src/ssr/route-registration.utils';
 
 const createContext = (fromClientLoader: boolean) =>
@@ -26,37 +26,33 @@ const createContext = (fromClientLoader: boolean) =>
     statusCode: 0,
   }) as unknown as HttpRequestContext;
 
-/** Registers one loader and returns the handler its JSON endpoint got. */
+/** Registers one loader and returns what the route data endpoint answers for its route. */
 function registerLoader(
   handler: (ctx: HttpRequestContext) => unknown,
   opts: { middleware?: HttpMiddleware[]; isLazy?: boolean; ttl?: number } = {},
 ): RouteHandler {
-  let registered: RouteHandler | undefined;
-  const httpPlugin = {
-    get: (_route: string, routeHandler: RouteHandler) => {
-      registered = routeHandler;
-    },
-  } as unknown as HttpPlugin;
+  const registry = new RouteDataRegistry();
   const loaderModule = { default: { handler, cache: opts.ttl ? { ttl: opts.ttl } : undefined } };
 
   registerRouteLoader({
-    httpPlugin,
+    registry,
+    prefix: '',
     cache: { loadModule: async () => loaderModule } as never,
     route: '/tasks/[id]',
     httpRoute: '/tasks/:id',
-    node: {} as RouteObject,
+    node: { id: 'tasks-id-page' } as RouteObject,
     loader: (opts.isLazy ? async () => loaderModule : loaderModule) as never,
     isLazy: opts.isLazy ?? false,
     cacheKeyPrefix: 'loader',
-    suffix: '.json',
     middleware: opts.middleware,
   });
 
-  if (!registered) throw new Error('registerRouteLoader registered no GET route');
-  return registered;
+  const registered = registry.get('', 'tasks-id-page');
+  if (!registered) throw new Error('registerRouteLoader registered no loader');
+  return (ctx) => routeAnswer(ctx, registered, false);
 }
 
-describe('loader JSON endpoint — redirects for the client loader', () => {
+describe('route data endpoint — redirects for the client loader', () => {
   it('answers a thrown redirect with a 204 that carries its location and status', async () => {
     const route = registerLoader(() => redirect('/login', 307));
 
@@ -119,21 +115,23 @@ describe('loader JSON endpoint — redirects for the client loader', () => {
     expect(result.rawData()).toEqual({ id: 7 });
   });
 
-  it('rethrows a failure that is no redirect', async () => {
+  it('answers a failure that is no redirect as the 500 of its route alone', async () => {
     const route = registerLoader(() => {
       throw new Error('boom');
     });
 
-    await expect(route(createContext(true))).rejects.toThrow('boom');
+    const result = (await route(createContext(true))) as HttpResponse;
+
+    expect(result.status).toBe(500);
+    expect(result.rawData()).toEqual({ error: 'Internal Server Error' });
   });
 
-  it('keeps the real redirect for a request that is not the client loader', async () => {
+  it('answers a redirect in the form the client follows without the loader header too, as a prefetch sends it', async () => {
     const route = registerLoader(() => redirect('/login'));
 
-    const thrown = await Promise.resolve(route(createContext(false))).catch((error: unknown) => error);
+    const result = (await route(createContext(false))) as HttpResponse;
 
-    expect(thrown).toBeInstanceOf(HttpResponse);
-    expect((thrown as HttpResponse).status).toBe(302);
-    expect((thrown as HttpResponse).getHeader('Location')).toBe('/login');
+    expect(result.status).toBe(204);
+    expect(result.getHeader(CLIENT_REDIRECT_HEADER)).toBe('/login');
   });
 });

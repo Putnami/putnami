@@ -10,14 +10,20 @@
 export const ACTION_REQUEST_HEADER = 'X-Putnami-Action';
 
 /**
- * Request header the client loader sends when it fetches a route's JSON
- * endpoint during client navigation.
- *
- * Same reason as {@link ACTION_REQUEST_HEADER}: `fetch` would follow a loader's
- * redirect and hand the router the target page's HTML as loader data. A request
- * without it still receives the real redirect.
+ * Request header of the route data request a client navigation, a revalidation
+ * or a fetcher's load sends: it names the routes to load, each id URL-encoded
+ * and separated by commas. Without it, as a prefetch link sends the request,
+ * every route the path matches answers. Each route's redirect answers in the
+ * form the client follows, for the same reason as
+ * {@link ACTION_REQUEST_HEADER}.
  */
 export const LOADER_REQUEST_HEADER = 'X-Putnami-Loader';
+
+/**
+ * Marks the answer of a route data request: the client reads its routes'
+ * entries whatever its status, which is a route's server error when one failed.
+ */
+export const ROUTE_DATA_HEADER = 'X-Putnami-Route-Data';
 
 /** Response header carrying the location a client action or loader redirects to. */
 export const CLIENT_REDIRECT_HEADER = 'X-Putnami-Redirect';

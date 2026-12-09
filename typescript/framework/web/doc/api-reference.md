@@ -834,7 +834,7 @@ Fluent builder returned by `loader()`.
 | `.params(schema)` | Declare and validate path parameters |
 | `.query(schema)` | Declare and validate query string parameters |
 | `.inject(tokens)` | Declare DI dependencies to resolve from the current scope |
-| `.cache(options)` | Set server-side and/or HTTP caching options |
+| `.cache(options)` | Cache the loader's result on the server (`ttl`, `key`) |
 | `.secure(options?)` | Require authentication and enforce access rules |
 | `.handle(handler)` | Provide the handler function and finalize the definition |
 

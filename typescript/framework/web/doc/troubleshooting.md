@@ -271,7 +271,9 @@ browser, so what it imports must not reach the database or any other server code
    });
    ```
 
-2. **Use prefetching:**
+2. **Prefetch the route's code:** a prefetch downloads the route's modules
+   ahead of the click, but requests no data, so a slow loader still runs on
+   the click; cache its result with `loader().cache({ ttl })` instead.
    ```tsx
    <Link to="/dashboard" prefetch="intent">Dashboard</Link>
    ```

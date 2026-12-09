@@ -73,8 +73,8 @@ response and stream work 31 %.
 Rounds on this host spread by about 15 to 30 %. The server keeps no React
 Router build: its `node` condition loaded the development build, whose
 warnings ran on every render, so the table rows gain the most. The router's
-match-and-load on the six-route page takes 2.70 µs by
-`bench/router-prototype` (bound 7 µs), against 9.70 µs for React Router's
+match-and-load on the six-route page takes 2.16 µs by
+`bench/router-prototype` (bound 7 µs), against 7.96 µs for React Router's
 `query` in the same run.
 
 ## Findings

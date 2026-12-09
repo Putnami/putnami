@@ -55,13 +55,13 @@
     {
       "id": "layout-loader-endpoint",
       "text": [
-        "On client navigation, a layout loader fetches the JSON endpoint the server registers at the layout's path: each dynamic segment is filled from the matched params and URL-encoded, a trailing catch-all is dropped, and the mounted basename and the request query string are kept;",
-        "a missing required param fails the loader without a request, and the server answers that endpoint with the same loader and params as the server render."
+        "A client navigation or revalidation loads every matched route it runs in one request to the page's data route, which names those routes; a fetcher names its route alone, and layouts have no endpoint;",
+        "the server runs each route's loader under that route's own middleware, so a route it refuses, under a layout's `.secure()` too, gets that refusal and no data, and every other route its former answer."
       ]
     },
     {
       "id": "loader-fetch-follows-its-navigation",
-      "text": "On client navigation, the JSON request of a page or layout loader stops when the router aborts the navigation that started it, so an interrupted navigation downloads no data it drops; the client fetch timeout still fails a request that takes too long."
+      "text": "On client navigation and revalidation, the one data request stops when the router aborts the navigation that started it, so an interrupted navigation downloads no data it drops; the client fetch timeout still fails a request that takes too long."
     },
     {
       "id": "generation-configuration",
@@ -93,12 +93,12 @@
     },
     {
       "id": "ssr-response",
-      "text": "SSR runs the static handler and loaders before rendering, keeps redirects and router status, gives a failed loader its loader endpoint's status and server-built error data, no more, logs an unexpected loader error, records it as the request error, then emits one HTML document whose React body streams and whose timer is released either way. Loaders and render stop when their request ends, logging and recording no error. Loaders run under an `ssr loaders` span and the shell under an `ssr render` span."
+      "text": "SSR runs the static handler and loaders before rendering, keeps redirects and router status, gives a failed loader its client navigation's status and server-built error data, no more, logs an unexpected loader error, records it as the request error, then emits one HTML document whose React body streams and whose timer is released either way. Loaders and render stop when their request ends, logging and recording no error. Loaders run under an `ssr loaders` span and the shell under an `ssr render` span."
     },
     {
       "id": "loader-throw-agreement",
       "text": [
-        "A loader's thrown response, `data()` of a value, or `HttpException` of 400 or more answers the same status and route error data on a full page load and on its loader endpoint; any other throw the same status, and the same data in production. A thrown redirect keeps every header it carries, Set-Cookie included, on both.",
+        "A loader's thrown response, `data()` of a value, or `HttpException` of 400 or more answers the same status and route error data on a full page load and on a client navigation; any other throw the same status, and the same data in production. A thrown redirect keeps every header it carries, Set-Cookie included, on both.",
         "Both follow one development rule, decided when the server and its renderer are built: NODE_ENV neither production nor prod, no K_SERVICE, and PUTNAMI_DEV_ERRORS not false."
       ]
     },
@@ -174,7 +174,7 @@
     {
       "id": "security-propagation",
       "text": [
-        "Security middleware declared on a layout or page wraps its SSR page, loader JSON endpoint, action endpoint, and not-found boundary, including lazy descendants;",
+        "Security middleware declared on a layout or page wraps its SSR page, loader data answer, action endpoint, and not-found boundary, including lazy descendants;",
         "routes outside that layout remain unaffected."
       ]
     },

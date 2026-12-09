@@ -50,6 +50,7 @@ describe('ReactApplication', () => {
 
   const createHttpContext = (url: string, overrides: Record<string, unknown> = {}) =>
     ({
+      url,
       req: new Request(url),
       method: 'GET',
       headers: new Headers(),
@@ -60,6 +61,29 @@ describe('ReactApplication', () => {
       statusCode: 0,
       ...overrides,
     }) as never;
+
+  /**
+   * What the route data endpoint registered at `path` answers route `id`, as
+   * that route's own request answered it: its status and its JSON body.
+   */
+  const routeDataAnswer = async (
+    calls: unknown[][],
+    path: string,
+    id: string,
+    overrides: Record<string, unknown> = {},
+  ): Promise<{ status: number; body: unknown }> => {
+    const call = calls.find((c) => c[0] === path);
+    expect(call).toBeDefined();
+    const ctx = createHttpContext(`http://localhost${path}`, {
+      headers: new Headers({ 'X-Putnami-Loader': id }),
+      ...overrides,
+    });
+    const endpoint = call?.[1] as (c: unknown) => Promise<HttpResponse>;
+    const response = await runInContext(ctx, async () => endpoint(ctx));
+    expect(response.status).toBe(200);
+    const answer = ((await response.get().json()) as Record<string, { status: number; body?: string }>)[id];
+    return { status: answer?.status ?? 404, body: answer?.body === undefined ? undefined : JSON.parse(answer.body) };
+  };
 
   describe('constructor', () => {
     it('creates a new instance', () => {
@@ -322,7 +346,7 @@ describe('ReactApplication', () => {
         expect(httpPluginMock.get).toHaveBeenCalled();
         // Verify JSON endpoint registration
         const calls = httpPluginMock.get.mock.calls;
-        const jsonCall = calls.find((c) => c[0] === '/users.json');
+        const jsonCall = calls.find((c) => c[0] === '/users.data');
         expect(jsonCall).toBeDefined();
       },
     );
@@ -554,7 +578,7 @@ describe('ReactApplication', () => {
       },
     );
 
-    it('registers layout loader JSON endpoint', () => {
+    it('answers a layout loader through the route data endpoint of the pages below it', async () => {
       const httpPluginMock = {
         get: mock(),
         post: mock(),
@@ -568,10 +592,14 @@ describe('ReactApplication', () => {
       const loaderMock = { loader: loaderBuilder(() => ({ user: 'admin' })) };
 
       appWithMock.reactLayout('/admin', { layout: layoutMock, loader: loaderMock });
+      appWithMock.reactPage('/admin/users', { page: { default: () => null } });
 
       const calls = httpPluginMock.get.mock.calls;
-      const jsonCall = calls.find((c) => c[0] === '/admin-layout.json');
-      expect(jsonCall).toBeDefined();
+      expect(calls.find((c) => String(c[0]).endsWith('-layout.json'))).toBeUndefined();
+      expect(await routeDataAnswer(calls, '/admin/users.data', 'root-admin-layout')).toEqual({
+        status: 200,
+        body: { user: 'admin' },
+      });
     });
   });
 
@@ -665,14 +693,11 @@ describe('ReactApplication', () => {
 
       appWithMock.reactPage('/secure', { page: pageMod, loader: loaderMock });
 
-      const calls = httpPluginMock.get.mock.calls;
-      const jsonCall = calls.find((c: unknown[]) => c[0] === '/secure.json');
-      expect(jsonCall).toBeDefined();
-      // ENFORCEMENT: the loader JSON endpoint inherits the page's .secure() and
-      // must reject an unauthenticated request with 401, not leak loader data.
-      const ctx = createHttpContext('http://localhost/secure.json');
-      const response = await runInContext(ctx, async () => jsonCall?.[1](ctx));
-      expect(response.status).toBe(401);
+      // ENFORCEMENT: the page's loader inherits the page's .secure() and must
+      // answer an unauthenticated request 401, not leak loader data.
+      const answer = await routeDataAnswer(httpPluginMock.get.mock.calls, '/secure.data', 'root-secure-page');
+      expect(answer.status).toBe(401);
+      expect(answer.body).not.toEqual({ data: 'test' });
     });
 
     it('wraps action endpoint with middleware from page definition', () => {
@@ -782,19 +807,14 @@ describe('ReactApplication', () => {
         },
       });
 
-      const jsonCall = httpPluginMock.get.mock.calls.find((call: unknown[]) => call[0] === '/admin/reports.json');
-      expect(jsonCall).toBeDefined();
-
-      const first = await jsonCall?.[1](
-        createHttpContext('http://localhost/admin/reports', { user: { roles: ['admin'] } }),
-      );
-      const second = await jsonCall?.[1](
-        createHttpContext('http://localhost/admin/reports', { user: { roles: ['admin'] } }),
-      );
+      const calls = httpPluginMock.get.mock.calls;
+      const admin = { user: { roles: ['admin'] } };
+      const first = await routeDataAnswer(calls, '/admin/reports.data', 'root-admin-reports-page', admin);
+      const second = await routeDataAnswer(calls, '/admin/reports.data', 'root-admin-reports-page', admin);
 
       expect(lazyLoaderLoads).toBe(1);
-      expect(await first.get().json()).toEqual({ section: 'reports' });
-      expect(await second.get().json()).toEqual({ section: 'reports' });
+      expect(first).toEqual({ status: 200, body: { section: 'reports' } });
+      expect(second).toEqual({ status: 200, body: { section: 'reports' } });
     });
 
     it('returns null JSON payloads when lazy loader modules do not export a loader', async () => {
@@ -812,11 +832,10 @@ describe('ReactApplication', () => {
         loader: async () => ({}) as never,
       });
 
-      const jsonCall = httpPluginMock.get.mock.calls.find((call: unknown[]) => call[0] === '/empty.json');
-      const response = await jsonCall?.[1](createHttpContext('http://localhost/empty'));
-
-      expect(response.status).toBe(200);
-      expect(await response.get().json()).toBeNull();
+      expect(await routeDataAnswer(httpPluginMock.get.mock.calls, '/empty.data', 'root-empty-page')).toEqual({
+        status: 200,
+        body: null,
+      });
     });
 
     it('evicts cache patterns after lazy actions succeed', async () => {
@@ -927,7 +946,7 @@ describe('ReactApplication', () => {
   });
 
   describe('reactLayout with inline middleware', () => {
-    it('wraps layout loader with middleware from layout definition', () => {
+    it('wraps layout loader with middleware from layout definition', async () => {
       const httpPluginMock = {
         get: mock(),
         post: mock(),
@@ -945,12 +964,15 @@ describe('ReactApplication', () => {
       const loaderMock = { loader: loaderBuilder(() => ({ user: 'admin' })) };
 
       appWithMock.reactLayout('/admin', { layout: layoutMod, loader: loaderMock });
+      appWithMock.reactPage('/admin/users', { page: { default: () => null } });
 
       const calls = httpPluginMock.get.mock.calls;
-      const jsonCall = calls.find((c: unknown[]) => c[0] === '/admin-layout.json');
-      expect(jsonCall).toBeDefined();
-      // Handler should be wrapped with middleware
-      expect(typeof jsonCall?.[1]).toBe('function');
+      expect((await routeDataAnswer(calls, '/admin/users.data', 'root-admin-layout')).status).toBe(401);
+      const admin = { user: { roles: ['admin'] } };
+      expect(await routeDataAnswer(calls, '/admin/users.data', 'root-admin-layout', admin)).toEqual({
+        status: 200,
+        body: { user: 'admin' },
+      });
     });
 
     it('propagates layout middleware to child pages (enforces 401 when unauthenticated)', async () => {
@@ -1123,12 +1145,12 @@ describe('ReactApplication', () => {
 
       // ENFORCEMENT: the loader JSON endpoint must reject unauthenticated requests
       // with 401 (layout SecurityMiddleware), never leak loader data.
-      const getCalls = httpPluginMock.get.mock.calls;
-      const jsonCall = getCalls.find((c: unknown[]) => c[0] === '/admin/settings.json');
-      expect(jsonCall).toBeDefined();
-      const loaderCtx = createHttpContext('http://localhost/admin/settings.json');
-      const loaderResponse = await runInContext(loaderCtx, async () => jsonCall?.[1](loaderCtx));
-      expect(loaderResponse.status).toBe(401);
+      const loaderAnswer = await routeDataAnswer(
+        httpPluginMock.get.mock.calls,
+        '/admin/settings.data',
+        'root-admin-settings-page',
+      );
+      expect(loaderAnswer.status).toBe(401);
 
       // ENFORCEMENT: the action POST endpoint must reject unauthenticated requests
       // with 401, never run the mutation.
@@ -1157,17 +1179,22 @@ describe('ReactApplication', () => {
       method: 'get' | 'post';
       route: string;
       url: string;
+      /** The route a route data endpoint answers: its status is that route's. */
+      id?: string;
     }[] = [
       {
-        name: 'a child layout loader endpoint',
-        register: (subject) =>
+        name: 'a child layout loader',
+        register: (subject) => {
           subject.reactLayout('/admin/reports', {
             layout: { default: () => null },
             loader: async () => ({ default: loaderBuilder(() => ({ section: 'reports' })) }),
-          }),
+          });
+          subject.reactPage('/admin/reports/weekly', { page: { default: () => null } });
+        },
         method: 'get',
-        route: '/admin/reports-layout.json',
-        url: 'http://localhost/admin/reports-layout.json',
+        route: '/admin/reports/weekly.data',
+        url: 'http://localhost/admin/reports/weekly.data',
+        id: 'root-admin-reports-layout',
       },
       {
         name: 'an eager page',
@@ -1178,15 +1205,16 @@ describe('ReactApplication', () => {
         url: 'http://localhost/admin/settings',
       },
       {
-        name: 'an eager page loader endpoint',
+        name: 'an eager page loader',
         register: (subject) =>
           subject.reactPage('/admin/data', {
             page: { default: page().render(() => null) },
             loader: { loader: loaderBuilder(() => ({ secret: true })) },
           }),
         method: 'get',
-        route: '/admin/data.json',
-        url: 'http://localhost/admin/data.json',
+        route: '/admin/data.data',
+        url: 'http://localhost/admin/data.data',
+        id: 'root-admin-data-page',
       },
       {
         name: 'an eager page action endpoint',
@@ -1209,7 +1237,7 @@ describe('ReactApplication', () => {
       },
     ];
 
-    for (const { name, register, method, route, url } of descendants) {
+    for (const { name, register, method, route, url, id } of descendants) {
       specTest(
         `answers 401 to ${name} without credentials, in both registration orders`,
         {
@@ -1229,6 +1257,11 @@ describe('ReactApplication', () => {
               subject.reactLayout('/admin', securedLayout());
             }
 
+            if (id) {
+              const answer = await routeDataAnswer(httpPlugin.get.mock.calls, route, id);
+              expect({ layoutFirst, status: answer.status }).toEqual({ layoutFirst, status: 401 });
+              continue;
+            }
             const call = httpPlugin[method].mock.calls.find((c: unknown[]) => c[0] === route);
             expect(call).toBeDefined();
             const ctx = createHttpContext(url, method === 'post' ? { method: 'POST' } : {});
@@ -1297,11 +1330,12 @@ describe('ReactApplication', () => {
         loader: { loader: loaderBuilder(() => ({ section: 'reports' })) },
       });
 
-      const jsonCall = httpPluginMock.get.mock.calls.find((c: unknown[]) => c[0] === '/admin/reports.json');
-      expect(jsonCall).toBeDefined();
-      const ctx = createHttpContext('http://localhost/admin/reports.json');
-      const response = await runInContext(ctx, async () => jsonCall?.[1](ctx));
-      expect(response.status).toBe(401);
+      const answer = await routeDataAnswer(
+        httpPluginMock.get.mock.calls,
+        '/admin/reports.data',
+        'root-admin-reports-page',
+      );
+      expect(answer.status).toBe(401);
     });
 
     it('enforces 401 on a lazy child loader under a lazy secured layout', async () => {
@@ -1317,11 +1351,12 @@ describe('ReactApplication', () => {
         loader: async () => ({ default: loaderBuilder(() => ({ section: 'reports' })) }),
       });
 
-      const jsonCall = httpPluginMock.get.mock.calls.find((c: unknown[]) => c[0] === '/admin/reports.json');
-      expect(jsonCall).toBeDefined();
-      const ctx = createHttpContext('http://localhost/admin/reports.json');
-      const response = await runInContext(ctx, async () => jsonCall?.[1](ctx));
-      expect(response.status).toBe(401);
+      const answer = await routeDataAnswer(
+        httpPluginMock.get.mock.calls,
+        '/admin/reports.data',
+        'root-admin-reports-page',
+      );
+      expect(answer.status).toBe(401);
     });
 
     it('enforces 401 on an eager child action under a lazy secured layout', async () => {

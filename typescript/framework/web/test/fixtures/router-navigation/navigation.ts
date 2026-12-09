@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Outlet, RouterProvider } from '../../../src/client/bindings/provider';
 import { routerRedirect } from '../../../src/client/form/follow-redirect';
+import { loadRouteData, routeLoaderHandler } from '../../../src/client/form/loader.handler';
 import { setRouterRoutes } from '../../../src/client/router/router-routes';
 import { restoreScrollAtRoot } from '../../../src/client/router/scroll-restoration';
 import { createBrowserRouter } from '../../../src/shared/router/router';
@@ -22,6 +23,14 @@ export interface RouterNavigationReport {
   locations: Record<string, string>;
   /** Every render error React reported. */
   errors: string[];
+  /** The route data requests of each data step, keyed by step name. */
+  dataRequests: Record<string, DataRequest[]>;
+}
+
+/** One route data request the router sent: its path and query, and the routes it named. */
+export interface DataRequest {
+  url: string;
+  routes: string[];
 }
 
 /** What a page gives the navigation: its window, where it renders, and how it reads and sets its scroll. */
@@ -55,6 +64,38 @@ const serverRedirect = (location: string) =>
 const page = (name: string) => () =>
   React.createElement('main', null, React.createElement('h1', null, name), React.createElement('p', { id: 'target' }));
 
+/** A layout that renders its outlet, and loads its data through the route data endpoint. */
+const dataLayout = (path: string, id: string, children: unknown[]) => ({
+  path,
+  id,
+  loader: routeLoaderHandler(id),
+  Component: () => React.createElement('section', null, React.createElement(Outlet)),
+  children,
+});
+
+/** A page that loads its data through the route data endpoint. */
+const dataPage = (path: string, id: string) => ({ path, id, loader: routeLoaderHandler(id), Component: page(path) });
+
+/**
+ * Answers the route data requests the router sends in place of the server,
+ * each named route with its id as its data, and records each request.
+ */
+function serveRouteData(base: () => string, requests: DataRequest[]): () => void {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), base());
+    if (!url.pathname.endsWith('.data')) return realFetch(input, init);
+    const named = new Headers(init?.headers).get('X-Putnami-Loader') ?? '';
+    const routes = named.split(',').map(decodeURIComponent);
+    requests.push({ url: `${url.pathname}${url.search}`, routes });
+    const answer = (id: string) => ({ status: 200, headers: { 'content-type': 'application/json' }, body: `"${id}"` });
+    return Response.json(Object.fromEntries(routes.map((id) => [id, answer(id)])));
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = realFetch;
+  };
+}
+
 export async function runRouterNavigation(nav: NavigationPage): Promise<RouterNavigationReport> {
   const errors: string[] = [];
   const record = (error: unknown) => errors.push(error instanceof Error ? error.message : String(error));
@@ -86,6 +127,12 @@ export async function runRouterNavigation(nav: NavigationPage): Promise<RouterNa
           action: () => new Response(null, { status: 302, headers: { Location: '/b' } }),
           Component: page('form-redirect'),
         },
+        dataLayout('docs', 'root-docs-layout', [
+          dataLayout('guide', 'root-docs-guide-layout', [
+            dataPage('intro', 'root-docs-guide-intro-page'),
+            dataPage('setup', 'root-docs-guide-setup-page'),
+          ]),
+        ]),
         { path: '*', Component: page('not found') },
       ],
     },
@@ -93,7 +140,9 @@ export async function runRouterNavigation(nav: NavigationPage): Promise<RouterNa
 
   restoreScrollAtRoot(routes[0] as never);
   setRouterRoutes(routes as never);
-  const router = createBrowserRouter(routes as never, { window: nav.window });
+  const router = createBrowserRouter(routes as never, { window: nav.window, loadMatches: loadRouteData });
+  const requests: DataRequest[] = [];
+  const stopServing = serveRouteData(() => nav.window.location.href, requests);
   const { container } = nav;
   const root = createRoot(container, {
     onUncaughtError: record,
@@ -105,7 +154,13 @@ export async function runRouterNavigation(nav: NavigationPage): Promise<RouterNa
   await settle();
   nav.takeScrolls();
 
-  const report: RouterNavigationReport = { scrolls: {}, documentLoads: nav.documentLoads, locations: {}, errors };
+  const report: RouterNavigationReport = {
+    scrolls: {},
+    documentLoads: nav.documentLoads,
+    locations: {},
+    errors,
+    dataRequests: {},
+  };
 
   /**
    * Run one navigation step from scroll position `y` and keep the scrolls it
@@ -156,6 +211,24 @@ export async function runRouterNavigation(nav: NavigationPage): Promise<RouterNa
   await router.navigate('/to-b');
   await waitFor(() => router.state.navigation.state === 'idle');
   report.locations['toB'] = href();
+
+  /** Run one step that loads route data, and keep the route data requests it sent. */
+  async function dataStep(name: string, heading: string, go: () => Promise<void>): Promise<void> {
+    requests.length = 0;
+    await go();
+    await waitFor(
+      () => container.querySelector('h1')?.textContent === heading && router.state.navigation.state === 'idle',
+    );
+    await settle();
+    report.dataRequests[name] = [...requests];
+  }
+  // Two layouts and their page load in one request; a sibling page loads alone; a revalidation reloads all three.
+  await dataStep('twoLayouts', 'intro', () => router.navigate('/docs/guide/intro?tab=1'));
+  await dataStep('sibling', 'setup', () => router.navigate('/docs/guide/setup?tab=1'));
+  await dataStep('revalidation', 'setup', () => router.revalidate());
+  report.locations['docsData'] = JSON.stringify(router.state.loaderData);
+
+  stopServing();
   root.unmount();
   router.dispose();
   return report;

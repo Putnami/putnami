@@ -85,8 +85,9 @@ describe('locale domains', () => {
       expect(page.headers.get('content-language')).toBe('fr');
       expect(await page.text()).toContain('<h1>Tarifs</h1>');
       expect(await (await get('/', 'example.fr')).text()).toContain('lang="fr"');
-      const data = await get('/tarifs.json', 'example.fr', { accept: 'application/json' });
-      expect(await data.json()).toMatchObject({ plans: 3 });
+      const data = await get('/tarifs.data', 'example.fr', { accept: 'application/json' });
+      const answers = (await data.json()) as Record<string, { body: string }>;
+      expect(JSON.parse(answers['root-pricing-page@fr']?.body ?? 'null')).toEqual({ plans: 3 });
       const moved = await get('/pricing?plan=team', 'example.fr');
       expect(moved.status).toBe(308);
       expect(moved.headers.get('location')).toBe('/tarifs?plan=team');

@@ -1,10 +1,9 @@
-import React, { useCallback, useContext, useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect } from 'react';
 import { I18nContext } from '../../shared/i18n/context';
 import { createPath } from '../../shared/router/paths';
 import { matchRoutes, stripBasename } from '../../shared/router/route-table';
 import type { RelativeRoutingType, RouterLinkProps, To } from '../../shared/router.types';
 import { leavesLocale, localizedHref, translatedTo } from '../components/locale-link';
-import { prefetchLoaderData } from '../hooks/prefetch-loader-data';
 import { useInRouterContext, useRouter, useRouterState } from './contexts';
 import { useNavigate } from './hooks';
 import { useResolved } from './resolve';
@@ -28,9 +27,10 @@ function named<T extends { displayName?: string }>(displayName: string, componen
 }
 
 /**
- * Loads the route modules of `to` and warms its JSON loader endpoint, so a
- * navigation to it has both ready. It does not run the route's loader: a
- * loader that redirects would navigate on a hover.
+ * Loads the route modules of `to`, so a navigation to it has them ready. It
+ * sends no data request: a route data answer is never cached, so no later
+ * navigation could read one, and a loader that redirects would navigate on a
+ * hover.
  */
 export function usePrefetch(
   to: To,
@@ -39,17 +39,12 @@ export function usePrefetch(
 ): { load: () => void } {
   const router = useRouter();
   const path = useResolved(to, relative);
-  const href = router.createHref(path);
-  const warmed = useRef(false);
   const load = useCallback(() => {
     for (const match of matchRoutes(router.routes, path.pathname) ?? []) {
       // A lazy route module imported now leaves the navigation nothing to download.
       if (typeof match.route.lazy === 'function') Promise.resolve(match.route.lazy()).catch(() => undefined);
     }
-    if (warmed.current) return;
-    warmed.current = true;
-    prefetchLoaderData(href);
-  }, [router, path, href]);
+  }, [router, path]);
   useEffect(() => {
     if (prefetch === 'render') load();
   }, [prefetch, load]);

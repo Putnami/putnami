@@ -481,10 +481,13 @@ click('#to-absolute');
 await waitFor(() => text('h1') === 'Post 3', 'the absolute link');
 report.link['absoluteLocation'] = seen['location'];
 
+const fetchesBeforeIntent = posts.length;
 $('#to-lazy').dispatchEvent(new browser.MouseEvent('mouseover', { bubbles: true }) as unknown as Event);
 await settle();
 report.link['intent'] = {
   lazy: [...lazyLoads],
+  // A prefetch sends no request: a route data answer is never cached for the navigation to read.
+  requests: posts.length - fetchesBeforeIntent,
   prefetched: Array.from(browser.document.head.querySelectorAll('link[rel="prefetch"]')).map((l) =>
     l.getAttribute('href'),
   ),

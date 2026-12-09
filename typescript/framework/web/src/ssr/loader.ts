@@ -19,8 +19,11 @@ import { isFilterOptions, isTagSelector, resolveInjection, useContainer } from '
 // ---------------------------------------------------------------------------
 
 /**
- * Cache options for loaders.
- * Extends HTTP cache headers with server-side caching support.
+ * Cache options for loaders. `ttl` and `key` cache a loader's result
+ * server-side. The HTTP options it inherits (`maxAge`, `etag` and the others)
+ * set no header: a client navigation loads data through the route data
+ * request, which is always `private, no-store`, and a full page load runs the
+ * loader inside the page render, whose headers the page's own `cache()` sets.
  */
 export interface LoaderCacheOptions extends HttpCacheOptions {
   /**
@@ -146,16 +149,14 @@ export class LoaderBuilder<
   /**
    * Set cache options for this loader.
    *
-   * - HTTP cache headers (Cache-Control, ETag) when `maxAge`, `etag`, etc. are set
    * - Server-side caching when `ttl` is set
+   * - No HTTP header: `maxAge`, `etag` and the other HTTP options do not apply
+   *   to a loader, whose data request is always `private, no-store`; set them
+   *   on the page's `cache()` for its document
    *
    * @example
-   * // Server-side cache only
+   * // Server-side cache
    * loader().cache({ ttl: 60000 }).handle(...)
-   *
-   * @example
-   * // Combined with HTTP cache
-   * loader().cache({ ttl: 60000, maxAge: 30, etag: true }).handle(...)
    *
    * @example
    * // Custom cache key

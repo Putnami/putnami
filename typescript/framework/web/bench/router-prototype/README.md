@@ -117,10 +117,10 @@ two-loader row from 2.1 to 3.0 µs. The smoke run passes its eighteen checks.
 The router that ships, measured the same way on 2026-12-09 with
 `ROUTER_CLIENT_ENTRY=src/client/bindings/index.ts` and
 `ROUTER_SERVER_ENTRY=src/shared/router/index.ts`, `ROUNDS=5`, one pinned CPU:
-the router core with its React bindings adds +13.0 KiB gzip (bound 14 KiB),
-its match-and-load takes 2.70 µs on the six-route page (bound 7 µs) against
-React Router 7.18.1's 9.70 µs in the same run, 3.68 µs with two loaders
-against 21.71 µs, and it answers the 25 URLs as React Router does.
+the router core with its React bindings adds +12.8 KiB gzip (bound 14 KiB),
+its match-and-load takes 2.16 µs on the six-route page (bound 7 µs) against
+React Router 7.18.1's 7.96 µs in the same run, 3.21 µs with two loaders
+against 18.33 µs, and it answers the 25 URLs as React Router does.
 
 The 8.3 KiB is a lower bound of the replacement: the prototype weighs the
 kept API, not the framework's own code around it (i18n route aliases,

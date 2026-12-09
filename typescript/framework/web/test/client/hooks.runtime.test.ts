@@ -337,11 +337,12 @@ describe('hook runtime behavior', () => {
     // The route module loads, the loader does not run: a redirecting loader would navigate.
     expect(lazyDocsMock).toHaveBeenCalled();
     expect(prefetch.fetcher.state).toBe('idle');
-    expect(appendedLinks).toHaveLength(1);
-    expect(appendedLinks[0]?.['href']).toBe('/docs.json');
+    // No data request either: a route data answer is never cached for the navigation to read.
+    expect(appendedLinks).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/docs'), expect.anything());
   });
 
-  it('prefetches the loader endpoint the navigation fetches: basename, path, then query', () => {
+  it('warms no route data under a basename either', () => {
     routerBasename = '/app';
     const fakeDocument = (globalThis as unknown as { document?: FakeDocument }).document!;
     const appendedLinks: Record<string, string>[] = [];
@@ -352,7 +353,6 @@ describe('hook runtime behavior', () => {
 
     usePrefetch('/tasks?page=2#top', 'render');
 
-    expect(appendedLinks).toHaveLength(1);
-    expect(appendedLinks[0]?.['href']).toBe('/app/tasks.json?page=2');
+    expect(appendedLinks).toHaveLength(0);
   });
 });

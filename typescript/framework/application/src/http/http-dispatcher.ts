@@ -78,6 +78,7 @@ export class HttpDispatcher {
    */
   useMatch(httpContext: HttpRequestContextInternal, handlers: HandlerResult<RouteHandler<HttpRequestContext>>[]): void {
     httpContext.__matchedHandlers = handlers;
+    httpContext.__dispatcher = this;
     if (handlers.length > 0) {
       const first = handlers[0];
       httpContext.route = first.route;
@@ -89,6 +90,7 @@ export class HttpDispatcher {
 
   /** Iterates through matched handlers until one produces a response, populating route context on each attempt. */
   handle(httpContext: HttpRequestContextInternal): Promise<undefined | HttpResponse> {
+    httpContext.__dispatcher = this;
     let handlers: HandlerResult<RouteHandler<HttpRequestContext>>[];
     let alreadyInContext: boolean;
     try {
@@ -128,6 +130,7 @@ export class HttpDispatcher {
     handler: RouteHandler<HttpRequestContext>,
     continuation: RouteContinuation<A>,
   ): A | Promise<Awaited<A>> {
+    httpContext.__dispatcher = this;
     // A body over the request's limit is refused in place of the handler.
     const refusal = httpContext.__bodyRefusal;
     if (refusal !== undefined) return this.routeError(refusal, httpContext, continuation);
@@ -274,6 +277,17 @@ export class HttpDispatcher {
     }
   }
 
+  /**
+   * The answer to a route's error, as this dispatcher answers a handler that
+   * throws it: the request records it, the error handler answers it first, and
+   * the default answer follows. A handler that answers several parts of one
+   * request apart, such as the route data endpoint of `@putnami/web`, answers
+   * each part's error this way through {@link answerRouteError}.
+   */
+  answerError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> {
+    return this.handleError(e, context);
+  }
+
   private async handleError(e: unknown, context: HttpRequestContext): Promise<HttpResponse> {
     // The request ended (it passed its timeout or its client left): the HTTP
     // plugin answers 408. Work that stopped with it did not fail; any other
@@ -392,6 +406,15 @@ export function isRequestStop(error: unknown, request: RequestEnd | undefined): 
     current = (current as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/**
+ * The answer the dispatcher serving `context` gives to a route that throws
+ * `error`, `onError` first, or `undefined` for a context no dispatcher serves,
+ * such as one a test builds.
+ */
+export function answerRouteError(context: HttpRequestContext, error: unknown): Promise<HttpResponse> | undefined {
+  return (context as HttpRequestContextInternal).__dispatcher?.answerError(error, context);
 }
 
 /**

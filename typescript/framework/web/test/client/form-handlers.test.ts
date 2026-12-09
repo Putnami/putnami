@@ -3,15 +3,43 @@ import { specTest } from '@putnami/runtime/spectest';
 import { isRouteErrorResponse, RELOAD_DOCUMENT_HEADER } from '../../src/shared/router/responses';
 import { createMemoryRouter } from '../utils/memory-router';
 import { actionHandler as clientActionHandler } from '../../src/client/form/action.handler';
-import { layoutLoaderHandler, pageLoaderHandler } from '../../src/client/form/loader.handler';
+import { loadRouteData, routeLoaderHandler } from '../../src/client/form/loader.handler';
+import { routeDataPath } from '../../src/client/form/route-data-path';
 import { setRouterRoutes } from '../../src/client/router/router-routes';
 
 // The handlers call fetch(input, init); Bun's fetch type also carries preconnect.
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+/** The route data endpoint's answer when route `id`'s own request answered `response`. */
+async function routeData(id: string, response: Response): Promise<Response> {
+  const headers: Record<string, string> = {};
+  response.headers.forEach((value, name) => {
+    headers[name] = value;
+  });
+  const body = await response.text();
+  return Response.json({ [id]: { status: response.status, headers, ...(body ? { body } : {}) } });
+}
+
+/** The routes a route data request names. */
+const namedRoutes = (init?: RequestInit) =>
+  String((init?.headers as Record<string, string> | undefined)?.['X-Putnami-Loader'] ?? '')
+    .split(',')
+    .map(decodeURIComponent);
+
+/** Answers `{ ok: true }` for every route the request names. */
+const answerEach: Fetch = async (_input, init) =>
+  Response.json(
+    Object.fromEntries(
+      namedRoutes(init).map((id) => [
+        id,
+        { status: 200, headers: { 'content-type': 'application/json' }, body: '{"ok":true}' },
+      ]),
+    ),
+  );
+
 describe('Client Form Handlers', () => {
   const originalFetch = globalThis.fetch;
-  const fetchMock = mock<Fetch>(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const fetchMock = mock<Fetch>(answerEach);
 
   beforeEach(() => {
     fetchMock.mockClear();
@@ -26,26 +54,22 @@ describe('Client Form Handlers', () => {
     Reflect.deleteProperty(globalThis, 'window');
   });
 
-  describe('pageLoaderHandler', () => {
-    it('is a function', () => {
-      expect(typeof pageLoaderHandler).toBe('function');
-    });
-
+  describe('routeLoaderHandler', () => {
     it('returns a function when called', () => {
-      const handler = pageLoaderHandler();
+      const handler = routeLoaderHandler('page');
       expect(typeof handler).toBe('function');
     });
 
-    it('fetches the page JSON endpoint', async () => {
-      const handler = pageLoaderHandler();
+    it('fetches the route data endpoint of the page, naming its own route alone', async () => {
+      const handler = routeLoaderHandler('page');
       const response = await handler({
         request: new Request('http://localhost/tasks'),
         params: {},
         context: undefined,
       });
 
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/tasks.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
+      expect(fetchMock).toHaveBeenCalledWith('http://localhost/tasks.data', {
+        headers: { Accept: 'application/json', 'X-Putnami-Loader': 'page' },
         signal: expect.any(AbortSignal),
       });
       expect(response).toBeInstanceOf(Response);
@@ -59,7 +83,7 @@ describe('Client Form Handlers', () => {
 
     specTest('aborts its fetch when the request of its navigation aborts', followsNavigation, async () => {
       const navigation = new AbortController();
-      await pageLoaderHandler()({
+      await routeLoaderHandler('page')({
         request: new Request('http://localhost/tasks', { signal: navigation.signal }),
         params: {},
         context: undefined,
@@ -76,7 +100,7 @@ describe('Client Form Handlers', () => {
       { ...followsNavigation, check: 'the-client-fetch-timeout-still-fails-a-slow-loader-request' },
       async () => {
         Reflect.set(globalThis, 'window', { __reactClientFetchTimeoutMs: 20 });
-        await pageLoaderHandler()({
+        await routeLoaderHandler('page')({
           request: new Request('http://localhost/tasks', { signal: new AbortController().signal }),
           params: {},
           context: undefined,
@@ -95,7 +119,7 @@ describe('Client Form Handlers', () => {
       fetchMock.mockImplementation((input, init) => {
         const url = String(input);
         if (init?.signal) signals.set(url, init.signal);
-        if (!url.endsWith('/slow.json')) return Promise.resolve(Response.json({ page: 'fast' }));
+        if (!url.endsWith('/slow.data')) return routeData('fast', Response.json({ page: 'fast' }));
         // The slow endpoint answers only when its fetch aborts, as a network request does.
         return new Promise<Response>((_, reject) => {
           init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
@@ -104,8 +128,8 @@ describe('Client Form Handlers', () => {
       const router = createMemoryRouter(
         [
           { path: '/', element: null },
-          { id: 'slow', path: '/slow', loader: pageLoaderHandler() as never, element: null },
-          { id: 'fast', path: '/fast', loader: pageLoaderHandler() as never, element: null },
+          { id: 'slow', path: '/slow', loader: routeLoaderHandler('slow') as never, element: null },
+          { id: 'fast', path: '/fast', loader: routeLoaderHandler('fast') as never, element: null },
         ],
         { initialEntries: ['/'] },
       );
@@ -113,17 +137,17 @@ describe('Client Form Handlers', () => {
       try {
         const stale = router.navigate('/slow');
         // The second navigation starts once the first one's fetch is in flight.
-        while (!signals.has('http://localhost/slow.json')) await Bun.sleep(1);
+        while (!signals.has('http://localhost/slow.data')) await Bun.sleep(1);
         await router.navigate('/fast');
         await stale;
       } finally {
         router.dispose();
-        fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+        fetchMock.mockImplementation(answerEach);
       }
       const { loaderData, location } = router.state;
 
-      expect(signals.get('http://localhost/slow.json')?.aborted).toBe(true);
-      expect(signals.get('http://localhost/fast.json')?.aborted).toBe(false);
+      expect(signals.get('http://localhost/slow.data')?.aborted).toBe(true);
+      expect(signals.get('http://localhost/fast.data')?.aborted).toBe(false);
       expect(location.pathname).toBe('/fast');
       expect(loaderData['slow']).toBeUndefined();
     });
@@ -136,18 +160,20 @@ describe('Client Form Handlers', () => {
         check: 'an-http-exception-a-loader-throws-answers-its-own-status',
       },
       async () => {
-        // The loader endpoint answers the projection a full page load gives the boundary.
-        fetchMock.mockImplementationOnce(
-          async () =>
+        // The route's answer is the projection a full page load gives the boundary.
+        fetchMock.mockImplementationOnce(async () =>
+          routeData(
+            'table',
             new Response(JSON.stringify({ statusCode: 404, error: 'Not Found', message: 'rows out of range' }), {
               status: 404,
               headers: { 'Content-Type': 'application/json' },
             }),
+          ),
         );
         const router = createMemoryRouter(
           [
             { path: '/', element: null },
-            { id: 'table', path: '/table/:rows', loader: pageLoaderHandler() as never, element: null },
+            { id: 'table', path: '/table/:rows', loader: routeLoaderHandler('table') as never, element: null },
           ],
           { initialEntries: ['/'] },
         );
@@ -168,15 +194,17 @@ describe('Client Form Handlers', () => {
 
     // An HTTP/2 answer carries no status text: the Fetch spec gives it as ''.
     const loaderFailure = async (body: unknown, status: number) => {
-      fetchMock.mockImplementationOnce(
-        async () =>
+      fetchMock.mockImplementationOnce(async () =>
+        routeData(
+          'page',
           new Response(JSON.stringify(body), {
             status,
             statusText: '',
             headers: { 'Content-Type': 'application/json' },
           }),
+        ),
       );
-      return await pageLoaderHandler()({
+      return await routeLoaderHandler('page')({
         request: new Request('http://localhost/posts/1'),
         params: {},
         context: undefined,
@@ -207,12 +235,14 @@ describe('Client Form Handlers', () => {
     });
 
     it('returns a non-error answer below 400 as it came', async () => {
-      const notModified = new Response(null, { status: 304 });
-      fetchMock.mockImplementationOnce(async () => notModified);
+      fetchMock.mockImplementationOnce(async () => routeData('page', new Response(null, { status: 304 })));
 
-      expect(
-        await pageLoaderHandler()({ request: new Request('http://localhost/posts/1'), params: {}, context: undefined }),
-      ).toBe(notModified);
+      const answer = (await routeLoaderHandler('page')({
+        request: new Request('http://localhost/posts/1'),
+        params: {},
+        context: undefined,
+      })) as Response;
+      expect(answer.status).toBe(304);
     });
 
     it('reaches the error boundary with the status of a loader endpoint that answered no JSON', async () => {
@@ -220,7 +250,7 @@ describe('Client Form Handlers', () => {
         async () => new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }),
       );
 
-      const thrown = await pageLoaderHandler()({
+      const thrown = await routeLoaderHandler('page')({
         request: new Request('http://localhost/tasks'),
         params: {},
         context: undefined,
@@ -236,7 +266,7 @@ describe('Client Form Handlers', () => {
       // HTTP/2 answers carry no status text: the client's table names it.
       fetchMock.mockImplementationOnce(async () => new Response('unavailable', { status: 503 }));
 
-      const thrown = await pageLoaderHandler()({
+      const thrown = await routeLoaderHandler('page')({
         request: new Request('http://localhost/tasks'),
         params: {},
         context: undefined,
@@ -249,33 +279,35 @@ describe('Client Form Handlers', () => {
     });
 
     it('keeps the query string after the JSON suffix', async () => {
-      await pageLoaderHandler()({
+      await routeLoaderHandler('page')({
         request: new Request('http://localhost/tasks?page=2&sort=name'),
         params: {},
         context: undefined,
       });
 
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/tasks.json?page=2&sort=name', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
+      expect(fetchMock).toHaveBeenCalledWith('http://localhost/tasks.data?page=2&sort=name', {
+        headers: { Accept: 'application/json', 'X-Putnami-Loader': 'page' },
         signal: expect.any(AbortSignal),
       });
     });
 
     describe('redirects', () => {
       const navigate = () =>
-        pageLoaderHandler()({
+        routeLoaderHandler('page')({
           request: new Request('http://localhost/app/tasks/7'),
           params: {},
           context: undefined,
         }) as Promise<Response>;
 
       it('returns a router redirect, resolved against the page URL, when the loader redirects', async () => {
-        fetchMock.mockImplementationOnce(
-          async () =>
+        fetchMock.mockImplementationOnce(async () =>
+          routeData(
+            'page',
             new Response(null, {
               status: 204,
               headers: { 'X-Putnami-Redirect': '../login?from=7', 'X-Putnami-Redirect-Status': '307' },
             }),
+          ),
         );
 
         const result = await navigate();
@@ -285,12 +317,11 @@ describe('Client Form Handlers', () => {
       });
 
       it('keeps a redirect to another origin absolute', async () => {
-        fetchMock.mockImplementationOnce(
-          async () =>
-            new Response(null, {
-              status: 204,
-              headers: { 'X-Putnami-Redirect': 'https://idp.example.com/authorize' },
-            }),
+        fetchMock.mockImplementationOnce(async () =>
+          routeData(
+            'page',
+            new Response(null, { status: 204, headers: { 'X-Putnami-Redirect': 'https://idp.example.com/authorize' } }),
+          ),
         );
 
         const result = await navigate();
@@ -317,16 +348,13 @@ describe('Client Form Handlers', () => {
         expect(result.headers.get('Location')).toBe('http://localhost/login');
       });
 
-      it('keeps the data of a JSON endpoint that fetch reached through a redirect', async () => {
-        const followed = new Response(JSON.stringify({ id: 7 }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+      it('keeps the data of a route data endpoint that fetch reached through a redirect', async () => {
+        const followed = await routeData('page', Response.json({ id: 7 }));
         Object.defineProperty(followed, 'redirected', { value: true });
-        Object.defineProperty(followed, 'url', { value: 'http://localhost/app/tasks/7/.json' });
+        Object.defineProperty(followed, 'url', { value: 'http://localhost/app/tasks/7.data' });
         fetchMock.mockImplementationOnce(async () => followed);
 
-        expect(await navigate()).toBe(followed);
+        expect(await (await navigate()).json()).toEqual({ id: 7 });
       });
 
       describe('to a page the router does not render', () => {
@@ -341,8 +369,8 @@ describe('Client Form Handlers', () => {
           check: 'a-redirect-to-a-router-page-stays-in-the-router',
         };
         const answerRedirect = (location: string) =>
-          fetchMock.mockImplementationOnce(
-            async () => new Response(null, { status: 204, headers: { 'X-Putnami-Redirect': location } }),
+          fetchMock.mockImplementationOnce(async () =>
+            routeData('page', new Response(null, { status: 204, headers: { 'X-Putnami-Redirect': location } })),
           );
         const answerFollowedPage = (url: string) =>
           fetchMock.mockImplementationOnce(async () => {
@@ -431,166 +459,150 @@ describe('Client Form Handlers', () => {
           expect(result.headers.get('Location')).toBe('https://idp.example.com/authorize');
         });
       });
-
-      it('resolves a layout loader redirect against the page URL, not the layout endpoint', async () => {
-        fetchMock.mockImplementationOnce(
-          async () => new Response(null, { status: 204, headers: { 'X-Putnami-Redirect': 'login' } }),
-        );
-
-        const result = (await layoutLoaderHandler('/docs')({
-          request: new Request('http://localhost/docs/guides/start'),
-          params: {},
-          context: undefined,
-        })) as Response;
-
-        expect(result.headers.get('Location')).toBe('http://localhost/docs/guides/login');
-      });
     });
   });
 
-  describe('layoutLoaderHandler', () => {
-    it('is a function', () => {
-      expect(typeof layoutLoaderHandler).toBe('function');
+  describe('routeDataPath', () => {
+    it('adds the suffix, drops a trailing slash, and answers a basename root at _root.data', () => {
+      expect(routeDataPath('/docs/intro', '')).toBe('/docs/intro.data');
+      expect(routeDataPath('/docs/', '')).toBe('/docs.data');
+      expect(routeDataPath('/', '')).toBe('/_root.data');
+      expect(routeDataPath('/docs', '/docs')).toBe('/docs/_root.data');
+      expect(routeDataPath('/docs/', '/docs')).toBe('/docs/_root.data');
+      expect(routeDataPath('/docs/a', '/docs')).toBe('/docs/a.data');
     });
 
-    it('returns a function when called', () => {
-      const handler = layoutLoaderHandler();
-      expect(typeof handler).toBe('function');
+    it('reads the mounted basename SSR writes', () => {
+      Reflect.set(globalThis, 'window', { __basename: 'docs/' });
+      expect(routeDataPath('/docs')).toBe('/docs/_root.data');
+    });
+  });
+
+  describe('loadRouteData', () => {
+    const own = (id: string) => ({ route: { id, loader: routeLoaderHandler(id) }, params: {} }) as never;
+    const load = mock(async () => ({ from: 'its own loader' }));
+
+    it('loads every route with a route loader in one request that names them, in match order', async () => {
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/w/acme/runs?page=2'),
+        matches: [own('root-layout'), own('w-layout'), own('w-runs-page')],
+        load,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost/w/acme/runs.data?page=2');
+      expect(namedRoutes(fetchMock.mock.calls[0]?.[1])).toEqual(['root-layout', 'w-layout', 'w-runs-page']);
+      expect(settled.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+      expect(load).not.toHaveBeenCalled();
     });
 
-    it('drops the catch-all of the route pattern for layout JSON requests', async () => {
-      const handler = layoutLoaderHandler('/docs/*');
+    it('runs a route with a loader of its own through it, and sends no request without a route loader', async () => {
+      const custom = { route: { id: 'custom', loader: () => null }, params: {} } as never;
+      const settled = await loadRouteData({ request: new Request('http://localhost/a'), matches: [custom], load });
 
-      await handler({
-        request: new Request('http://localhost/docs/getting-started'),
-        params: {},
-        context: undefined,
-      });
-
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/docs-layout.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
-      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(settled).toEqual([{ status: 'fulfilled', value: { from: 'its own loader' } }]);
     });
 
-    it('derives the layout URL from the pattern the generator threads', async () => {
-      const handler = layoutLoaderHandler('/docs');
+    it('fails a route the answer does not hold with a 404, and keeps the others', async () => {
+      fetchMock.mockImplementationOnce(async () => routeData('root-layout', Response.json({ ok: true })));
 
-      await handler({
-        request: new Request('http://localhost/docs/getting-started'),
-        params: {},
-        context: undefined,
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('root-layout'), own('a-page')],
+        load,
       });
 
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/docs-layout.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
-      });
+      expect(settled[0]?.status).toBe('fulfilled');
+      expect(settled[1]).toMatchObject({ status: 'rejected', reason: { init: { status: 404 } } });
     });
 
-    it('prepends the mounted basename so a prefixed app hits the right endpoint', async () => {
-      // App mounted under `/app`: the JSON endpoints are served under that
-      // prefix too, so the reconstructed pattern-based URL must include it.
-      Reflect.set(globalThis, 'window', { __basename: '/app' });
-      const handler = layoutLoaderHandler('/docs');
-
-      await handler({
-        request: new Request('http://localhost/app/docs/getting-started'),
-        params: {},
-        context: undefined,
+    it("reads a route data answer whose status is a route's server error", async () => {
+      fetchMock.mockImplementationOnce(async () => {
+        const answer = await routeData('a-page', new Response('{"error":"Internal Server Error"}', { status: 500 }));
+        const body = (await answer.json()) as Record<string, unknown>;
+        body['root-layout'] = { status: 200, headers: { 'content-type': 'application/json' }, body: '{"ok":true}' };
+        return Response.json(body, { status: 500, headers: { 'X-Putnami-Route-Data': '1' } });
       });
 
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/app/docs-layout.json', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('root-layout'), own('a-page')],
+        load,
       });
+
+      expect(settled[0]?.status).toBe('fulfilled');
+      expect(settled[1]).toMatchObject({ status: 'rejected', reason: { init: { status: 500 } } });
     });
 
-    it('keeps the query string after the layout JSON suffix', async () => {
-      await layoutLoaderHandler('/docs')({
-        request: new Request('http://localhost/docs/guide?lang=fr'),
-        params: {},
-        context: undefined,
-      });
-
-      expect(fetchMock).toHaveBeenCalledWith('http://localhost/docs-layout.json?lang=fr', {
-        headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-        signal: expect.any(AbortSignal),
-      });
-    });
-
-    describe('under a dynamic segment', () => {
-      const fillsParams = {
-        feature: 'typescript/web-application-delivery',
-        requirement: 'layout-loader-endpoint',
-        check: 'a-layout-endpoint-fills-its-dynamic-segments-from-the-matched-params',
-      };
-      const expectLayoutFetch = (url: string) =>
-        expect(fetchMock).toHaveBeenCalledWith(url, {
-          headers: { Accept: 'application/json', 'X-Putnami-Loader': '1' },
-          signal: expect.any(AbortSignal),
-        });
-
-      specTest('fills and encodes a dynamic segment from the matched params', fillsParams, async () => {
-        await layoutLoaderHandler('/w/:workspace')({
-          request: new Request('http://localhost/w/a%20b/settings'),
-          params: { workspace: 'a b' },
-          context: undefined,
-        });
-
-        expectLayoutFetch('http://localhost/w/a%20b-layout.json');
-      });
-
-      specTest('fills nested dynamic segments and encodes a slash in a value', fillsParams, async () => {
-        await layoutLoaderHandler('/w/:workspace/p/:project')({
-          request: new Request('http://localhost/w/acme/p/x%2Fy/runs'),
-          params: { workspace: 'acme', project: 'x/y' },
-          context: undefined,
-        });
-
-        expectLayoutFetch('http://localhost/w/acme/p/x%2Fy-layout.json');
-      });
-
-      specTest('keeps the basename and the query string around the filled path', fillsParams, async () => {
-        Reflect.set(globalThis, 'window', { __basename: '/app' });
-
-        await layoutLoaderHandler('/w/:workspace')({
-          request: new Request('http://localhost/app/w/acme/settings?tab=2'),
-          params: { workspace: 'acme' },
-          context: undefined,
-        });
-
-        expectLayoutFetch('http://localhost/app/w/acme-layout.json?tab=2');
-      });
-
-      it('drops an optional segment that has no value', async () => {
-        await layoutLoaderHandler('/w/:workspace?')({
-          request: new Request('http://localhost/w'),
-          params: {},
-          context: undefined,
-        });
-
-        expectLayoutFetch('http://localhost/w-layout.json');
-      });
-
-      specTest(
-        'rejects without a request when a required param is missing',
-        {
-          feature: 'typescript/web-application-delivery',
-          requirement: 'layout-loader-endpoint',
-          check: 'a-layout-endpoint-without-a-required-param-is-never-requested',
-        },
-        async () => {
-          const load = layoutLoaderHandler('/w/:workspace')({
-            request: new Request('http://localhost/w/acme'),
-            params: {},
-            context: undefined,
-          });
-
-          await expect(load).rejects.toThrow('Missing ":workspace" param');
-          expect(fetchMock).not.toHaveBeenCalled();
-        },
+    it('fails every route with its status when a marked server error holds no route data', async () => {
+      fetchMock.mockImplementationOnce(
+        async () => new Response('<html>Bad gateway</html>', { status: 502, headers: { 'X-Putnami-Route-Data': '1' } }),
       );
+
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('root-layout'), own('a-page')],
+        load,
+      });
+
+      for (const result of settled)
+        expect(result).toMatchObject({ status: 'rejected', reason: { init: { status: 502 } } });
+    });
+
+    it.each([
+      ['an error of its own', '{"message":"upstream timeout"}'],
+      ['null', 'null'],
+    ])('fails every route with its status when a marked server error holds %s', async (_, body) => {
+      fetchMock.mockImplementationOnce(
+        async () =>
+          new Response(body, {
+            status: 502,
+            headers: { 'Content-Type': 'application/json', 'X-Putnami-Route-Data': '1' },
+          }),
+      );
+
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('root-layout'), own('a-page')],
+        load,
+      });
+
+      for (const result of settled)
+        expect(result).toMatchObject({ status: 'rejected', reason: { init: { status: 502 } } });
+    });
+
+    it('fails every route with an answer that came before any route', async () => {
+      fetchMock.mockImplementationOnce(async () => new Response('unavailable', { status: 503 }));
+
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('root-layout'), own('a-page')],
+        load,
+      });
+
+      for (const result of settled)
+        expect(result).toMatchObject({ status: 'rejected', reason: { init: { status: 503 } } });
+    });
+
+    it('fails every route with an answer that is no route data', async () => {
+      fetchMock.mockImplementationOnce(async () => new Response('<html></html>', { status: 200 }));
+
+      const settled = await loadRouteData({
+        request: new Request('http://localhost/a'),
+        matches: [own('a-page')],
+        load,
+      });
+
+      expect(settled[0]?.status).toBe('rejected');
+    });
+
+    it('names a route id that is no URL-safe text encoded', async () => {
+      await routeLoaderHandler('root-docs-*-page')({ request: new Request('http://localhost/docs/x'), params: {} });
+
+      expect(namedRoutes(fetchMock.mock.calls[0]?.[1])).toEqual(['root-docs-*-page']);
+      await routeLoaderHandler('é page')({ request: new Request('http://localhost/x'), params: {} });
+      expect(namedRoutes(fetchMock.mock.calls[1]?.[1])).toEqual(['é page']);
     });
   });
 

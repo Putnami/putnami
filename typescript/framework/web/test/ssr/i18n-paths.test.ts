@@ -51,6 +51,11 @@ describe('translated paths', () => {
     app
       .i18n({ settings: raw, messages: { fr: { home: { title: 'Tarifs' } } } })
       .reactPage('/', { page: { default: () => React.createElement('p', null, 'home') } })
+      .reactLayout('/help', {
+        layout: { default: () => null },
+        loader: { loader: loaderBuilder(() => ({ help: true })) },
+      })
+      .reactNotFound('/help', { notFound: { default: () => 'missing' } as never })
       .reactPage('/pricing', {
         page: { default: Pricing },
         loader: { loader: loaderBuilder(() => ({ plans: 3 })) },
@@ -85,11 +90,31 @@ describe('translated paths', () => {
       expect(moved.headers.get('location')).toBe('/fr/tarifs?plan=team');
       expect((await get('/pricing')).status).toBe(200);
       expect((await get('/tarifs')).status).toBe(404);
-      const data = await get('/fr/tarifs.json', 'application/json');
+      // The route data endpoint answers the translated route by the id the French tree gives it.
+      const data = await fetch(`${origin}/fr/tarifs.data`, { headers: { 'X-Putnami-Loader': 'root-pricing-page@fr' } });
       expect(data.status).toBe(200);
-      expect(await data.json()).toMatchObject({ plans: 3 });
+      const answers = (await data.json()) as Record<string, { status: number; body: string }>;
+      expect(answers['root-pricing-page@fr']?.status).toBe(200);
+      expect(JSON.parse(answers['root-pricing-page@fr']?.body ?? 'null')).toEqual({ plans: 3 });
     },
   );
+
+  it('answers the data request of a root page, and of a not-found URL under a layout, in every locale', async () => {
+    for (const locale of ['', '/fr']) {
+      const root = await fetch(`${origin}${locale}/_root.data`, { headers: { 'X-Putnami-Loader': '1' } });
+      expect({ locale, status: root.status, type: root.headers.get('content-type') }).toMatchObject({
+        locale,
+        status: 200,
+        type: expect.stringContaining('application/json'),
+      });
+      const missing = await fetch(`${origin}${locale}/help/nowhere.data`, {
+        headers: { 'X-Putnami-Loader': 'root-help-layout' },
+      });
+      expect({ locale, status: missing.status }).toEqual({ locale, status: 200 });
+      const answers = (await missing.json()) as Record<string, { status: number; body: string }>;
+      expect(JSON.parse(answers['root-help-layout']?.body ?? 'null')).toEqual({ help: true });
+    }
+  });
 
   specTest(
     'links, alternates, the switcher and the sitemap use the translated path',

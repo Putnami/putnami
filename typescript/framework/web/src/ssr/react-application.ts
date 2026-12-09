@@ -67,6 +67,13 @@ import {
 } from './route-registration.utils';
 import type { StaticPathParams } from './static';
 import { createStaticHandlerCache } from './static-handlers';
+import {
+  ROOT_DATA_PATH,
+  ROUTE_DATA_SUFFIX,
+  RouteDataRegistry,
+  routeDataEndpoint,
+  servingRouteData,
+} from './route-data';
 
 /**
  * The HTTP plugin of a React application. Pages, their loaders and actions
@@ -102,6 +109,10 @@ export class ReactApplication {
    * route tree: every method that changes the tree invalidates them.
    */
   private readonly staticHandlers = createStaticHandlerCache();
+  /** The loaders the route data endpoint runs, by locale prefix and route id. */
+  private readonly routeData = new RouteDataRegistry();
+  /** The route data endpoint of each locale prefix, built once. */
+  private readonly routeDataEndpoints = new Map<string, RouteHandler>();
 
   constructor(
     private config: ReactPluginConfig & PutnamiReactConfigExtras = {
@@ -316,13 +327,15 @@ export class ReactApplication {
    * resolved `statusCode`. Centralizing it here keeps that route-assembly
    * invariant in one place; behavior is identical to inlining the options.
    */
-  private registerPageGet(httpRoute: string, handler: RouteHandler, statusCode: number): void {
+  private registerPageGet(httpRoute: string, handler: RouteHandler, statusCode: number, prefix: string): void {
     // Every page records a locale link's choice; the unprefixed root is the one
     // URL that negotiates the reader's locale.
     const settings = this._i18n?.settings;
-    let served = handler;
+    // A route data request that no page's own data route takes, such as one
+    // under a not-found catch-all, reaches the page route: it answers the data.
+    let served = servingRouteData(handler, this.routeDataEndpoint(prefix));
     if (settings && settings.locales.length > 1) {
-      served = recordingChoice(httpRoute === '/' ? negotiatingEntry(handler, settings) : handler, settings);
+      served = recordingChoice(httpRoute === '/' ? negotiatingEntry(served, settings) : served, settings);
     }
     // A locale with a domain is served there: its prefix on the site moves to it.
     if (settings && Object.keys(settings.domains).length > 0) served = servingOnDomain(served, settings);
@@ -331,6 +344,16 @@ export class ReactApplication {
       accept: ['text/html', '*/*'],
       statusCode,
     });
+  }
+
+  /** The route data endpoint of locale `prefix` (`''` without one): see {@link routeDataEndpoint}. */
+  private routeDataEndpoint(prefix: string): RouteHandler {
+    let endpoint = this.routeDataEndpoints.get(prefix);
+    if (!endpoint) {
+      endpoint = routeDataEndpoint(prefix, this.renderContext(), this.routeData);
+      this.routeDataEndpoints.set(prefix, endpoint);
+    }
+    return endpoint;
   }
 
   /**
@@ -388,19 +411,16 @@ export class ReactApplication {
       const middleware: MiddlewareSource = () => this.middlewareResolver.resolveLayoutMiddleware(route);
       for (const prefix of this.localePrefixes(route)) {
         registerRouteLoader({
-          httpPlugin: this.httpPlugin,
+          registry: this.routeData,
+          prefix,
           cache: this.cache,
           route,
-          // The client builds a layout endpoint as basename + pattern, so the
-          // root layout of `/fr` answers at `/fr/-layout.json`.
           httpRoute: `${prefix}${toHttpRoute(route)}`,
           node,
           loader: options.loader,
           isLazy: isLazyLoader,
           cacheKeyPrefix: 'layout-loader',
-          suffix: '-layout.json',
           middleware,
-          routeOptions: this.routeOptions(),
         });
       }
     }
@@ -480,7 +500,7 @@ export class ReactApplication {
             notFoundMiddleware,
             `${prefix}${localeRoute}`,
           );
-          this.registerPageGet(localizedHttpRoute(prefix, localeRoute), lazyRenderer, statusCode);
+          this.registerPageGet(localizedHttpRoute(prefix, localeRoute), lazyRenderer, statusCode, prefix);
         }
       }
     } else {
@@ -501,6 +521,7 @@ export class ReactApplication {
               localizedHttpRoute(prefix, localeRoute),
               applyMiddlewareSource(renderer, pageMiddleware),
               statusCode,
+              prefix,
             );
           }
         }
@@ -537,12 +558,27 @@ export class ReactApplication {
             pageMiddleware,
           ),
           statusCode,
+          prefix,
         );
+      }
+
+      // The page's data route answers the data of every route the page
+      // matches, its layouts' too, whether or not the page has a loader. A
+      // catch-all has none: its page route answers it (see registerPageGet).
+      if (!route.includes('*')) {
+        // A basename's root page, `/` or a locale's `/fr`, answers at `<root>/_root.data`.
+        const dataRoute =
+          route === '/' ? `${httpRoute === '/' ? '' : httpRoute}${ROOT_DATA_PATH}` : `${httpRoute}${ROUTE_DATA_SUFFIX}`;
+        this.httpPlugin.get(dataRoute, this.routeDataEndpoint(prefix), {
+          ...this.routeOptions(),
+          accept: ['application/json', '*/*'],
+        });
       }
 
       if (options.loader) {
         registerRouteLoader({
-          httpPlugin: this.httpPlugin,
+          registry: this.routeData,
+          prefix,
           cache: this.cache,
           route,
           httpRoute,
@@ -550,9 +586,7 @@ export class ReactApplication {
           loader: options.loader,
           isLazy: isLazyLoader,
           cacheKeyPrefix: 'loader',
-          suffix: '.json',
           middleware: pageMiddleware,
-          routeOptions: this.routeOptions(),
         });
       }
 

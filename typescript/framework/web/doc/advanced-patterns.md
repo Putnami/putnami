@@ -153,9 +153,12 @@ export default loader(async (ctx) => {
 });
 ```
 
-## Data Prefetching Strategies
+## Prefetching
 
 ### Prefetch on Hover
+
+A prefetch downloads the route's code ahead of the click. It requests no
+data: the loaders run on the click, in the navigation's one data request.
 
 ```tsx
 import { Link } from '@putnami/web';
@@ -171,60 +174,18 @@ export default function Navigation() {
 }
 ```
 
-### Prefetch Critical Routes
+### Slow Loaders
+
+A fetcher's data belongs to the fetcher: `fetcher.load('/dashboard')` does not
+warm a later navigation to `/dashboard`, which requests its data again. To make
+a slow loader answer fast on the click, cache its result on the server:
 
 ```tsx
-import { useEffect } from 'react';
-import { useFetcher } from '@putnami/web';
+import { loader } from '@putnami/web';
 
-export default function HomePage() {
-  const fetcher = useFetcher();
-
-  // Prefetch dashboard data when home page loads
-  useEffect(() => {
-    fetcher.load('/dashboard');
-  }, [fetcher]);
-
-  return (
-    <div>
-      <h1>Home</h1>
-      <Link to="/dashboard">Go to Dashboard</Link>
-    </div>
-  );
-}
-```
-
-### Prefetch Based on User Behavior
-
-```tsx
-import { useEffect, useState } from 'react';
-import { useFetcher } from '@putnami/web';
-
-export default function ProductList() {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const fetcher = useFetcher();
-
-  useEffect(() => {
-    if (hoveredId) {
-      fetcher.load(`/products/${hoveredId}`);
-    }
-  }, [hoveredId, fetcher]);
-
-  return (
-    <ul>
-      {products.map(product => (
-        <li
-          key={product.id}
-          onMouseEnter={() => setHoveredId(product.id)}
-        >
-          <Link to={`/products/${product.id}`}>
-            {product.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
+export default loader()
+  .cache({ ttl: 60_000 }) // one minute, in milliseconds
+  .handle(async () => ({ stats: await loadDashboardStats() }));
 ```
 
 ## Code Splitting

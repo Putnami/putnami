@@ -86,14 +86,14 @@ describe('React bindings of the Putnami router in a browser', () => {
   });
 
   specTest(
-    'prefetches the route module and the loader endpoint on intent',
+    'prefetches the route module on intent, and sends no data request',
     {
       feature: 'typescript/web-application-delivery',
       requirement: 'link-navigation',
       check: 'a-link-prefetches-its-route-on-intent',
     },
     () => {
-      expect(report.link['intent']).toEqual({ lazy: ['lazy'], prefetched: ['/lazy.json'] });
+      expect(report.link['intent']).toEqual({ lazy: ['lazy'], requests: 0, prefetched: [] });
     },
   );
 

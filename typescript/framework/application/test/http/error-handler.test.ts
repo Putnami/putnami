@@ -6,6 +6,7 @@ import type { Application } from '../../src/application';
 import { application } from '../../src/application';
 import { type HttpPlugin, http } from '../../src/http/http.plugin';
 import { HttpResponse } from '../../src/http/http-response';
+import { answerRouteError } from '../../src/http/http-dispatcher';
 
 // Realistic browser Accept header — includes text/html AND */* so routes without
 // explicit accept types still match (the router requires */* for untyped routes).
@@ -415,5 +416,38 @@ describe('dev error page', () => {
     expect(res.headers.get('content-type')).toContain('text/html');
     const body = await res.text();
     expect(body).toContain('fallthrough-test');
+  });
+
+  it('answers a part of a request that fails as the dispatcher answers its route, onError first', async () => {
+    const seen: unknown[] = [];
+    const p = http({
+      port: 0,
+      onError: (error) => {
+        seen.push(error);
+        return error instanceof HttpException ? undefined : HttpResponse.json({ handled: true }, { status: 418 });
+      },
+    });
+    // A route that answers two parts apart, each failing on its own.
+    p.get('/parts', async (ctx) => {
+      const handled = await answerRouteError(ctx, new Error('part one'));
+      const fallback = await answerRouteError(ctx, new HttpException('gone', 410));
+      return HttpResponse.json({
+        handled: { status: handled?.status, body: await handled?.get().json() },
+        fallback: { status: fallback?.status, body: await fallback?.get().json() },
+      });
+    });
+    await start(p);
+
+    const res = await fetch(`${baseUrl}/parts`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      handled: { status: 418, body: { handled: true } },
+      fallback: { status: 410, body: 'gone' },
+    });
+    expect(seen.length).toBe(2);
+  });
+
+  it('answers nothing for a context no dispatcher serves', () => {
+    expect(answerRouteError({} as never, new Error('boom'))).toBeUndefined();
   });
 });

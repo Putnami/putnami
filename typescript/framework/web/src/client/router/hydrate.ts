@@ -7,6 +7,7 @@ import { readI18nPayload } from '../../shared/i18n/payload';
 import { localeRoutes } from '../../shared/i18n/route-aliases';
 import { ANONYMOUS_SECURITY_CONTEXT, type ClientSecurityContext } from '../../shared/security.types';
 import { dispatchNavigations } from '../bindings/navigation';
+import { loadRouteData } from '../form/loader.handler';
 import { RouterProvider } from '../bindings/provider';
 import { SecurityContextProvider, setSecurityContext } from '../security/security-context';
 import { setRouterRoutes } from './router-routes';
@@ -138,6 +139,8 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   const router = createBrowserRouter(routes, {
     basename,
     hydrationData: window.__staticRouterHydrationData,
+    // One request loads the data of every route a navigation or a revalidation runs.
+    loadMatches: loadRouteData,
   });
 
   // Announce client-side route changes on the DOM so plugins can observe

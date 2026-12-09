@@ -80,37 +80,32 @@ const user = await cache('users')
 
 ## HTTP cache headers
 
-Control browser and CDN caching with `Cache-Control` and `ETag`.
+Control browser and CDN caching of a page's document, or of an API endpoint, with `Cache-Control` and `ETag`. A loader sets no HTTP header: a client navigation loads its data through the route data request, which is always `private, no-store`, so a loader caches with `ttl` only.
 
 ### Basic HTTP cache
 
-```ts
-import { loader } from '@putnami/web';
+```tsx
+import { page } from '@putnami/web';
 
-export default loader()
-  .cache({ maxAge: 300, etag: true }) // 5 minutes browser cache
-  .handle(async (ctx) => {
-    return { posts: await fetchPosts() };
-  });
+export default page()
+  .cache({ maxAge: 300 }) // 5 minutes browser cache
+  .render(() => <PostsPage />);
 ```
 
-When `etag: true` is set, the server computes an ETag and returns `304 Not Modified` for matching `If-None-Match` requests.
+Leave `etag` off an SSR page: each response carries a fresh CSP nonce, so its body never matches and the server never answers `304 Not Modified`.
 
 ### Combined caching
 
 For maximum performance, combine server-side and HTTP caching:
 
-```ts
-export default loader()
+```tsx
+export default page()
   .cache({
     ttl: 60 * 60 * 24 * 1000, // Server: 24 hours
     maxAge: 300,              // Browser: 5 minutes
     sMaxAge: 3600,            // CDN: 1 hour
-    etag: true                // Enable conditional requests
   })
-  .handle(async (ctx) => {
-    return { data: await fetchData() };
-  });
+  .render(() => <DataPage />);
 ```
 
 ### Cache options
@@ -249,12 +244,10 @@ setCacheStorage(new LayeredCacheStorage([
 ### Blog with long cache
 
 ```ts
-// loader.ts - Cache posts for 30 days server-side, 1 hour browser
+// loader.ts - Cache posts for 30 days server-side
 export default loader()
   .cache({
-    ttl: 60 * 60 * 24 * 30 * 1000,
-    maxAge: 3600,
-    etag: true
+    ttl: 60 * 60 * 24 * 30 * 1000
   })
   .handle(async (ctx) => {
     return { posts: await fetchPosts() };
@@ -276,7 +269,6 @@ export default loader()
   .params({ id: Uuid })
   .cache({
     ttl: 60000, // 1 minute server cache
-    maxAge: 0,  // No browser cache (user data)
     key: (ctx) => `user:${ctx.params['id']}`
   })
   .handle(async (ctx) => {
