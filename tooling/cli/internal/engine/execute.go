@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -589,7 +590,16 @@ func (e *Engine) executeSession(
 		iox.Fprint(os.Stderr, req.selectionEvidence.closingNotes)
 	}
 
-	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !hostDependentRun(result.Results) {
+	// A result whose verdict rests on the state of the host that ran it, such
+	// as a test run that skipped its database suites because the database did
+	// not answer, records no successful-run marker: the marker claims that
+	// everything the command covers passed at HEAD, so a later bare run, once
+	// the database answers, would select only what changed since and never
+	// run those suites.
+	hostDependent := slices.ContainsFunc(slices.Collect(maps.Values(result.Results)), func(r *scheduler.JobResult) bool {
+		return r != nil && r.HostDependence != ""
+	})
+	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !hostDependent {
 		recordSuccessfulBuild(sessStore, ws, wsRoot, req.Commands, req.runMarkerParams(), req.Global.Debug, remote, observedRunMarkerSHA(req))
 	}
 

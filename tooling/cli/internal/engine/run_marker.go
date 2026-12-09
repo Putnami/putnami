@@ -10,7 +10,6 @@ import (
 	"go.putnami.dev/tooling/cli/internal/git"
 	"go.putnami.dev/tooling/cli/internal/iox"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
-	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/workspace_state"
 )
 
@@ -78,21 +77,6 @@ func recordSuccessfulBuild(
 			iox.Fprintf(os.Stderr, "[debug] settled run marker skipped: %v\n", err)
 		}
 	}
-}
-
-// hostDependentRun reports whether a result of the run rests on the state of
-// the host that ran it (JobResult.HostDependence), such as a test run that
-// skipped its database suites because the database did not answer. Such a run
-// records no successful-run marker: the marker claims that everything the
-// command covers passed at HEAD, so a later bare run, once the database
-// answers, would select only what changed since and never run those suites.
-func hostDependentRun(results map[string]*scheduler.JobResult) bool {
-	for _, result := range results {
-		if result != nil && result.HostDependence != "" {
-			return true
-		}
-	}
-	return false
 }
 
 func observedRunMarkerSHA(req *Request) string {
