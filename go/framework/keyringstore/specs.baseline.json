@@ -1,0 +1,10 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-specs-baseline.json",
+  "protocolVersion": 2,
+  "executableRequirements": [
+    "go/signing-key-rotation#atomic-rotation",
+    "go/signing-key-rotation#durable-owner-document",
+    "go/signing-key-rotation#non-disclosure",
+    "go/signing-key-rotation#scheduled-policy"
+  ]
+}

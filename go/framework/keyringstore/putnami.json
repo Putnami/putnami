@@ -1,7 +1,7 @@
 {
   "$schema": "https://putnami.dev/schemas/putnami-project.json",
   "name": "go.putnami.dev/keyringstore",
-  "description": "Database-backed security.KeyringStore: persists a signing keyring's owner document (private JWK material) in Postgres and performs atomic key rotation on the unit-of-work primitives. DB integration tests are gated behind DATABASE_TEST_BINDINGS; the serialization and scheduler tests run without a database.",
+  "description": "Database-backed security.KeyringStore: persists a signing keyring's owner document (private JWK material) in Postgres and performs atomic key rotation on the unit-of-work primitives. DB integration tests run against the Postgres that conf/.env.test.yaml binds, the one contributor CI provides; the serialization and scheduler tests run without a database.",
   "tags": [
     "go"
   ],
@@ -32,7 +32,7 @@
     },
     "sdd": {
       "verification": {
-        "specs": "report"
+        "specs": "enforce"
       }
     }
   }

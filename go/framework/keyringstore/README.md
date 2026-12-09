@@ -120,15 +120,22 @@ Cancellation contract:
 
 ## Tests
 
-- **DB integration** (`store_db_test.go`) is gated behind `DATABASE_TEST_BINDINGS`
-  exactly like `go/samples/unit-of-work-proof/uow_test.go`: with no binding it
-  **skips**. It covers Save→Load round-trip, atomic rotation, rollback on a
-  successor-insert conflict, non-applied outcomes, and the empty-keyring
-  `ErrNoSigningKey`.
-- **DB-free** (`serialize_test.go`, `scheduler_test.go`) run in the normal gate
-  with no binding: keyring↔row (de)serialization round-trip, the `state`-column
-  authority rule, the `transaction.Outcome` mapping, and the scheduler
-  firing/stopping/cancellation contract against a fake `Rotator`.
+- **DB integration** (`store_db_test.go`) provisions Postgres through
+  `go.putnami.dev/database/testprovider`, from the binding in
+  `conf/.env.test.yaml`: the Postgres service contributor CI runs on
+  127.0.0.1:6432. Without a database that answers there, the suite fails on CI
+  or under `--require-test-db`, and is skipped otherwise, with a
+  `TEST_DATABASE_DID_NOT_ANSWER` warning that names each skipped suite
+  (`--verbose` prints it). It covers Save→Load round-trip, pruning of dropped
+  keys within one keyring only, atomic rotation, the `retired_at` instant
+  surviving a reload, rollback on a successor-insert conflict, non-applied
+  outcomes, and the empty-keyring `ErrNoSigningKey`.
+- **DB-free** (`serialize_test.go`, `scheduler_test.go`, `nondisclosure_test.go`)
+  run in the normal gate with no binding: keyring↔row (de)serialization
+  round-trip, the `state`-column authority rule, the `transaction.Outcome`
+  mapping, the scheduler firing/stopping/cancellation contract against a fake
+  `Rotator`, and store errors that name a key by its kid, never by its private
+  material.
 
 ## Support and contract
 
@@ -143,3 +150,9 @@ The durable owner and rotation contract is
 decision is recorded in [ADR atomic-overlap-key-rotation](doc/adr/atomic-overlap-key-rotation.md)
 and protected by [`store_db_test.go`](store_db_test.go),
 [`serialize_test.go`](serialize_test.go), and [`scheduler_test.go`](scheduler_test.go).
+The spec gate runs in `enforce` mode: every requirement is listed in
+[`specs.baseline.json`](specs.baseline.json), so a skipped database suite
+leaves its checks unproved and fails the gate. To run it locally, start a
+Postgres that answers on 127.0.0.1:6432 with role, password and database
+`test`, and pass `--require-test-db`: the test step caches a run whose
+database suites were skipped, and the flag makes it run them.

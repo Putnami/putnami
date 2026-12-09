@@ -69,12 +69,7 @@
         "debt": []
       },
       "requirementEvidence": {
-        "debt": [
-          "go/signing-key-rotation#atomic-rotation",
-          "go/signing-key-rotation#durable-owner-document",
-          "go/signing-key-rotation#non-disclosure",
-          "go/signing-key-rotation#scheduled-policy"
-        ]
+        "debt": []
       }
     },
     "test": {

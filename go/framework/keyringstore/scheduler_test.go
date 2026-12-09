@@ -30,6 +30,7 @@ func (f *fakeRotator) Rotate(_ context.Context, _ string, _ keyring.PrivateJWK) 
 // time). It asserts the policy — which drives a fake Rotator — fires exactly
 // once per tick for N ticks, then stops firing after stop() returns.
 func TestSchedulerFiresPerTickAndStops(t *testing.T) {
+	spectest.Proves(t, "go/signing-key-rotation", "scheduled-policy", "only-a-caller-supplied-policy-is-ever-invoked")
 	store := &fakeRotator{outcome: transaction.OutcomeApplied}
 	fired := make(chan struct{}, 1)
 	policy := func(ctx context.Context) error {
@@ -102,18 +103,72 @@ func TestSchedulerStopsOnContextCancel(t *testing.T) {
 	}
 }
 
-// TestSchedulerStopIdempotent confirms the returned stop is safe to call
-// repeatedly (idempotent cancel + join).
+// TestSchedulerStopIdempotent pins the stop contract: stop does not return
+// while a policy invocation is in flight, nothing fires once it has returned,
+// and calling it again is safe and returns at once.
 func TestSchedulerStopIdempotent(t *testing.T) {
 	spectest.Proves(t, "go/signing-key-rotation", "scheduled-policy", "nothing-fires-after-the-idempotent-stop-returns")
-	sched, err := NewRotationScheduler(time.Hour, func(context.Context) error { return nil }, withTicks(make(chan time.Time)))
+
+	var calls atomic.Int32
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	policy := func(context.Context) error {
+		calls.Add(1)
+		entered <- struct{}{}
+		<-release
+		return nil
+	}
+	ticks := make(chan time.Time)
+	sched, err := NewRotationScheduler(time.Hour, policy, withTicks(ticks))
 	if err != nil {
 		t.Fatalf("NewRotationScheduler: %v", err)
 	}
 	stop := sched.Start(context.Background())
-	stop()
-	stop()
-	stop()
+
+	ticks <- time.Now() // an invocation begins…
+	<-entered           // …and is now blocked inside the policy
+
+	returned := make(chan struct{})
+	go func() {
+		stop()
+		close(returned)
+	}()
+	select {
+	case <-returned:
+		t.Fatal("stop returned while a policy invocation was still in flight")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	release <- struct{}{} // let the in-flight invocation finish
+	select {
+	case <-returned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not return after the in-flight invocation finished")
+	}
+
+	// After stop returned, the loop is gone: no tick is consumed and the policy
+	// never runs again.
+	select {
+	case ticks <- time.Now():
+		t.Fatal("scheduler consumed a tick after stop returned")
+	default:
+	}
+
+	// Idempotent: further calls return at once and change nothing.
+	again := make(chan struct{})
+	go func() {
+		stop()
+		stop()
+		close(again)
+	}()
+	select {
+	case <-again:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a repeated stop did not return")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("policy fired %d times, want 1", got)
+	}
 }
 
 // TestSchedulerReportsPolicyErrors confirms a policy error reaches the error
