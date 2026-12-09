@@ -264,6 +264,7 @@ tests.
 - `internal/jobs/planner.TestTheCLIProjectTunesItsRaceStepDeadline`
 - `internal/jobs/planner.TestTheGeneratedSiteContentSelectionFingerprintFollowsTheGeneratorInputs`
 - `internal/jobs/planner.TestTheGeneratedSiteContentValidationKeyFoldsTheGenerateKey`
+- `internal/jobs/planner.TestThePlanHoldsOnlyLedgeredTasks`
 - `internal/jobs/planner.TestTheStepsThatReadAGeneratedSiteContentSectionWaitForItsGenerateStep`
 - `internal/jobs/publication.TestARoutedImageKeepsTheDeploymentMemberKeyable`
 - `internal/jobs/publication.TestReleaseSetScopePlanningResolvesTheShippedGoOwner`
