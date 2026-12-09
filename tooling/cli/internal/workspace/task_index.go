@@ -138,6 +138,9 @@ type taskIndex struct {
 	// runtimeEntries maps an extension's name to the runtime entry each of its
 	// task scopes runs: "" for the main executable (PinnedTasksIn).
 	runtimeEntries map[string]map[string]string
+	// toolchainRefs maps an extension's name to the runtime toolchain aliases
+	// each of its task scopes declares, sorted (ToolchainTasksIn).
+	toolchainRefs map[string]map[string][]string
 	// ownManifests holds the in-workspace extension projects whose loaded
 	// manifest is their own putnami.extension.json, with no pinned build
 	// replacing it (TasksOfManifestChange).
@@ -252,6 +255,7 @@ func NewTaskIndex(ws *Workspace, extensions []*extension.ExtensionDescription, i
 		runtimeInputs:     make(map[string][]string),
 		ownManifests:      make(map[string]bool),
 		runtimeEntries:    make(map[string]map[string]string),
+		toolchainRefs:     make(map[string]map[string][]string),
 		planned:           &plannedMemo{answers: make(map[plannedKey]bool), hasFiles: make(map[string]bool)},
 	}
 	// successors is the intra-project task graph: a task scope mapped to the

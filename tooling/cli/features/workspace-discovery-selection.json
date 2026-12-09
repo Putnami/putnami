@@ -110,7 +110,10 @@
           "checks": [
             "a-pin-move-selects-the-tasks-whose-key-moved",
             "a-pin-move-with-unchanged-handlers-selects-nothing-more",
-            "a-pin-move-without-a-base-archive-selects-every-task-of-the-extension"
+            "a-pin-move-without-a-base-archive-selects-every-task-of-the-extension",
+            "a-toolchain-pin-move-selects-the-tasks-that-declare-it",
+            "a-toolchain-pin-move-that-changes-nothing-a-task-declares-selects-nothing",
+            "a-toolchain-pin-move-selects-the-same-tasks-through-the-machine-process"
           ]
         }
       },

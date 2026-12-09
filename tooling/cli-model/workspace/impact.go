@@ -45,8 +45,10 @@ type ChangeImpactOptions struct {
 
 	// PinSeeds are the tasks a moved extension pin re-keys, by project: the
 	// tasks of an installed extension whose implementation digest differs
-	// between the diff's base pin and the tree's. Each seeds its
-	// project with those tasks, under ImpactSeedExtensionPin, and propagates as
+	// between the diff's base pin and the tree's, or, for a moved toolchain
+	// pin, the tasks whose key holds that toolchain's identity. Each seeds its
+	// project with those tasks, under ImpactSeedExtensionPin or
+	// ImpactSeedToolchainPin, and propagates as
 	// a changed file's claim on them does. A whole seed, or one with no tasks,
 	// makes its project full: a caller without a task index cannot name them.
 	// A pin moves no file a runtime is prepared from, so an in-workspace
@@ -55,7 +57,7 @@ type ChangeImpactOptions struct {
 	PinSeeds []PinSeed
 }
 
-// PinSeed is one project's share of a moved extension pin.
+// PinSeed is one project's share of a moved extension or toolchain pin.
 type PinSeed struct {
 	// Project is the seeded project's ID.
 	Project string
@@ -69,6 +71,9 @@ type PinSeed struct {
 	// Whole makes the project full: every task of it re-keys, as when the
 	// moved extension's probe may answer differently for it.
 	Whole bool
+	// Toolchain marks the seed of a moved toolchain pin
+	// (ImpactSeedToolchainPin) rather than of a moved extension pin.
+	Toolchain bool
 }
 
 // TaskImpactIndex answers the task-level questions the change→project pass asks
@@ -208,6 +213,11 @@ const (
 	// implementation digest moved for tasks the project may run
 	// (ChangeImpactOptions.PinSeeds); File is the lock, Via the extension.
 	ImpactSeedExtensionPin ImpactEdgeKind = "extension-pin"
+	// ImpactSeedToolchainPin is a moved toolchain pin whose identity the
+	// keys of tasks the project may run hold, read from the toolchains each
+	// task declares (ChangeImpactOptions.PinSeeds); File is the lock, Via
+	// the extension that declares them.
+	ImpactSeedToolchainPin ImpactEdgeKind = "toolchain-pin"
 
 	// Edge kinds: how propagateImpact reached a project from one already in the set.
 
@@ -458,17 +468,25 @@ func addPinSeeds(
 		} else {
 			scope.addReaders(pin.Tasks)
 		}
-		seeds[pin.Project] = append(seeds[pin.Project], ImpactSeed{File: pin.File, Kind: ImpactSeedExtensionPin, Via: pin.Extension})
+		kind := ImpactSeedExtensionPin
+		if pin.Toolchain {
+			kind = ImpactSeedToolchainPin
+		}
+		seeds[pin.Project] = append(seeds[pin.Project], ImpactSeed{File: pin.File, Kind: kind, Via: pin.Extension})
 	}
 }
 
 // PinOnlySeeds returns the projects of seeds whose every claim is a moved
-// extension pin (ImpactSeedExtensionPin). Such a project is a seed whose
-// runtime comparison counts: a pin moves no file a runtime is prepared from.
+// extension or toolchain pin (ImpactSeedExtensionPin, ImpactSeedToolchainPin).
+// Such a project is a seed whose runtime comparison counts: a pin moves no
+// file a runtime is prepared from, and that comparison holds the toolchains
+// the runtime is prepared with.
 func PinOnlySeeds(seeds map[string][]ImpactSeed) map[string]bool {
 	var only map[string]bool
 	for id, claims := range seeds {
-		if len(claims) == 0 || slices.ContainsFunc(claims, func(claim ImpactSeed) bool { return claim.Kind != ImpactSeedExtensionPin }) {
+		if len(claims) == 0 || slices.ContainsFunc(claims, func(claim ImpactSeed) bool {
+			return claim.Kind != ImpactSeedExtensionPin && claim.Kind != ImpactSeedToolchainPin
+		}) {
 			continue
 		}
 		if only == nil {

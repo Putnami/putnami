@@ -22,6 +22,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/publication"
 	"go.putnami.dev/tooling/cli/internal/jobs/remotecache"
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
+	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
 	"go.putnami.dev/tooling/cli/internal/store"
 	"go.putnami.dev/tooling/cli/internal/workspace"
@@ -118,6 +119,13 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 				return workspace.CompareExtensionPins(ctx, ws, extensions, diffBase, req.runnerProvider != nil,
 					workspace.AdmitPinnedArchive(ws), movement)
 			},
+			// A moved toolchain pin re-keys the tasks that declare the
+			// toolchain. A request a runner provider executes keys on the
+			// runner's platform: there an alias moves when its entry differs.
+			CompareToolchains: func(diffBase string) []workspace.ToolchainComparison {
+				return workspace.CompareToolchainPins(ws, extensions, diffBase, req.runnerProvider != nil,
+					toolchain.MovedRuntimeToolchains)
+			},
 		})
 		switch {
 		case err != nil && impactedFailureEndsRun(req, ws.Root, err):
@@ -157,7 +165,7 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 			req.selectionEvidence.taskScopes = selection.TaskScopes()
 			// The base line itself is a statement, not a diagnostic: only a
 			// fallback tier's warning joins the diagnostics.
-			notes := []string{selection.UnownedRootFilesExplanation(), selection.RunWrittenFilesExplanation(), selection.RuntimeComparisonsExplanation(), selection.PinComparisonsExplanation()}
+			notes := []string{selection.UnownedRootFilesExplanation(), selection.RunWrittenFilesExplanation(), selection.RuntimeComparisonsExplanation(), selection.PinComparisonsExplanation(), selection.ToolchainComparisonsExplanation()}
 			if selection.BaselineIsFallback() {
 				notes = append([]string{selection.BaselineExplanation()}, notes...)
 			}
@@ -187,6 +195,9 @@ func selectProjects(req *Request, ws *workspace.Workspace, extensions ...*extens
 					iox.Fprintln(req.stdout(), note)
 				}
 				if note := selection.PinComparisonsExplanation(); note != "" {
+					iox.Fprintln(req.stdout(), note)
+				}
+				if note := selection.ToolchainComparisonsExplanation(); note != "" {
 					iox.Fprintln(req.stdout(), note)
 				}
 				// The other direction — a selection that is too LARGE — is

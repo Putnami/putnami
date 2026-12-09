@@ -78,6 +78,10 @@ type ImpactedSelection struct {
 	// compared with the base pin (ImpactedSelectionOptions.ComparePins), sorted
 	// by extension. Nil when the lock did not change.
 	PinComparisons []PinComparison
+	// ToolchainComparisons are the loaded extensions whose runtime
+	// toolchains the lock moved (ImpactedSelectionOptions.CompareToolchains),
+	// sorted by extension.
+	ToolchainComparisons []ToolchainComparison
 	// Trace explains every entry of Projects: which changed file claimed each
 	// directly affected project and how, which edge reached each propagated
 	// one, and which of them run a subset of their tasks (Trace.Scopes). It is
@@ -571,6 +575,13 @@ type ImpactedSelectionOptions struct {
 	// runtime entries, or all of its tasks when the answer is Every, seed the
 	// projects that may run them. Unset, a pin move seeds nothing.
 	ComparePins func(diffBase string) []PinComparison
+	// CompareToolchains, when set and the diff changes the workspace lock,
+	// names for each loaded extension the runtime toolchain aliases whose
+	// identity moved between the diff's base lock and the tree's. The tasks
+	// that declare one, or every task of an answer whose Runtime is set, seed
+	// the projects that may run them. Unset, a toolchain pin move seeds
+	// nothing.
+	CompareToolchains func(diffBase string) []ToolchainComparison
 }
 
 // PinComparison is the answer ComparePins gives for one installed extension
@@ -719,6 +730,13 @@ func ImpactedSelectionWithOptions(
 		sort.Slice(pins, func(i, j int) bool { return pins[i].Extension < pins[j].Extension })
 		seeds = pinSeeds(ws, tasks, pins)
 	}
+	// A moved toolchain pin re-keys the tasks whose key holds the toolchain's
+	// identity, by the toolchains each task declares.
+	var toolchains []ToolchainComparison
+	if opts.CompareToolchains != nil && slices.Contains(diff.Files, lockfile.LockFilename) {
+		toolchains = opts.CompareToolchains(diff.Base)
+		seeds = append(seeds, toolchainSeeds(ws, tasks, toolchains)...)
+	}
 	// A change to an extension's manifest is measured against the manifest the
 	// diff's base records (TaskImpactIndex.TasksOfManifestChange).
 	tasks = WithManifestBaseline(tasks, func(path string) ([]byte, bool) {
@@ -754,17 +772,18 @@ func ImpactedSelectionWithOptions(
 		}
 	}
 	return ImpactedSelection{
-		RuntimeComparisons: comparisons,
-		PinComparisons:     pins,
-		Projects:           impact.Projects,
-		Baseline:           resolved.Ref,
-		BaselineSource:     resolved.Source,
-		DiffBase:           diff.Base,
-		ChangedFiles:       diff.Files,
-		UncommittedFiles:   diff.Uncommitted,
-		UnownedRootFiles:   impact.UnownedRootFiles,
-		RunWrittenFiles:    runWritten,
-		Trace:              impact.Trace,
+		RuntimeComparisons:   comparisons,
+		PinComparisons:       pins,
+		ToolchainComparisons: toolchains,
+		Projects:             impact.Projects,
+		Baseline:             resolved.Ref,
+		BaselineSource:       resolved.Source,
+		DiffBase:             diff.Base,
+		ChangedFiles:         diff.Files,
+		UncommittedFiles:     diff.Uncommitted,
+		UnownedRootFiles:     impact.UnownedRootFiles,
+		RunWrittenFiles:      runWritten,
+		Trace:                impact.Trace,
 	}, nil
 }
 

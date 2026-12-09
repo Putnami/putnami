@@ -52,9 +52,10 @@
     {
       "id": "impacted-pin-move",
       "text": [
-        "When the lock moves an installed extension's pin, impacted selection adds its tasks whose implementation digest moved, where they may run, or every task of each project it describes when its probe executable may have moved, with their closure.",
-        "The base tree is the store entry of the base lock's archive digest, or that archive downloaded and verified; if unreadable, every task of the extension is selected.",
-        "A pin move whose handlers are unchanged selects nothing more."
+        "A moved pin of an installed extension adds its tasks whose implementation digest moved, or every task of each project it describes when its probe executable may move.",
+        "The base tree is the base lock's archive, stored or downloaded and verified; if unreadable, every task of the extension is selected.",
+        "A toolchain whose identity for the run's platform moved adds its declaring tasks and every task of a local extension prepared with it.",
+        "Each adds its closure; a move no key holds selects nothing."
       ]
     },
     {
@@ -63,7 +64,7 @@
     },
     {
       "id": "safe-baseline",
-      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates and never compares a branch with its own published counterpart. Every impacted run, a dry run included, states the base it diffs against and the tier that chose it."
+      "text": "An implicit impacted baseline resolves from reviewed workspace and trunk candidates and never compares a branch with its own published counterpart. Every impacted run, dry runs included, states its base and the tier that chose it."
     },
     {
       "id": "explicit-baseline",
@@ -89,7 +90,7 @@
     },
     {
       "id": "starters-declare-their-registries",
-      "text": "putnami init declares, in the new workspace's registries, the entry its starter's framework dependencies install from: the TypeScript starter maps the @putnami npm scope to https://npm.putnami.dev, and the workspace install writes the .npmrc scope line from it. putnami init --force keeps every entry the workspace config at that path already declares, whole."
+      "text": "putnami init declares, in the new workspace's registries, the entry its starter's framework dependencies install from: the TypeScript starter maps the @putnami npm scope to https://npm.putnami.dev, and the workspace install writes the .npmrc scope line from it. putnami init --force keeps every entry the existing workspace config declares, whole."
     },
     {
       "id": "import-visibility-check",

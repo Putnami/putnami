@@ -1334,8 +1334,7 @@ func LockedRuntimeToolchainIdentityForRefs(workspaceRoot string, ext *model.Exte
 			return "", fmt.Errorf("extension %q runtime toolchain %q: declaration is missing", ext.Name, ref)
 		}
 		entry, pinned := locked.GetToolchain(requirement.Lock)
-		integrity := entry.IntegrityFor(runtime.GOOS, runtime.GOARCH)
-		available := pinned && strings.TrimSpace(entry.Version) != "" && strings.TrimSpace(integrity) != ""
+		available := lockedAvailable(entry, pinned)
 		if !available && !requirement.Optional {
 			return "", fmt.Errorf("extension %q runtime toolchain %q: workspace lock has no exact %q pin with an integrity for %s",
 				ext.Name, ref, requirement.Lock, machineprobe.HostPlatform())

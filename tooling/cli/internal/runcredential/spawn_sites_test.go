@@ -331,6 +331,8 @@ var spawnSites = map[string]spawnSite{
 		why: "git rev-parse, through gitread.Unmanaged"},
 	"workspace/auto_selection.go:ResolveAutoSelection": {spawns: 1, verdict: noRepositoryCode,
 		why: "git rev-parse, through gitread.Unmanaged"},
+	"workspace/toolchain_pins.go:recordsNoLock": {spawns: 1, verdict: noRepositoryCode,
+		why: "git ls-tree, through gitread.Run"},
 	// Test support.
 	"cli/clitest/clitest.go:GitOutput":                                {spawns: 1, verdict: testSupport},
 	"cli/clitest/clitest.go:Main":                                     {spawns: 1, verdict: testSupport},

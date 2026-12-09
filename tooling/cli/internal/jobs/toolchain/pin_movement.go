@@ -1,0 +1,61 @@
+package toolchain
+
+import (
+	"reflect"
+	"runtime"
+	"sort"
+	"strings"
+
+	model "go.putnami.dev/cli/model/extension"
+	"go.putnami.dev/tooling/cli/internal/lockfile"
+)
+
+// MovedRuntimeToolchains returns, sorted, the aliases of ext's runtime
+// toolchains whose identity a task key holds differs between the lock base
+// and the lock head: the identity LockedRuntimeToolchainIdentityForRefs
+// derives from the head's declaration and each lock's entry for the alias's
+// lock identity, on this host. A nil lock pins nothing. With foreign, the run
+// executes on another platform, whose integrity and archive this host does
+// not read: an alias moves when its entry differs at all.
+//
+// It reads the two locks and the declaration only, never a probe, so a run
+// with and without the machine process answers the same. An alias whose
+// identity is the same on both sides is left out: every key that holds it
+// stays where it was.
+func MovedRuntimeToolchains(ext *model.ExtensionDescription, base, head *lockfile.LockFile, foreign bool) []string {
+	if ext == nil || ext.Runtime == nil || len(ext.Runtime.Toolchains) == 0 {
+		return nil
+	}
+	var moved []string
+	for alias, requirement := range ext.Runtime.Toolchains {
+		baseEntry, basePinned := lockedToolchain(base, requirement.Lock)
+		headEntry, headPinned := lockedToolchain(head, requirement.Lock)
+		var differs bool
+		if foreign {
+			differs = basePinned != headPinned || !reflect.DeepEqual(baseEntry, headEntry)
+		} else {
+			differs = runtimeToolchainIdentity(requirement, baseEntry, lockedAvailable(baseEntry, basePinned)) !=
+				runtimeToolchainIdentity(requirement, headEntry, lockedAvailable(headEntry, headPinned))
+		}
+		if differs {
+			moved = append(moved, alias)
+		}
+	}
+	sort.Strings(moved)
+	return moved
+}
+
+// lockedToolchain is the entry lf pins for the lock identity, if any.
+func lockedToolchain(lf *lockfile.LockFile, identity string) (lockfile.LockEntry, bool) {
+	if lf == nil {
+		return lockfile.LockEntry{}, false
+	}
+	return lf.GetToolchain(identity)
+}
+
+// lockedAvailable is the availability LockedRuntimeToolchainIdentityForRefs
+// takes for a pin: an exact version with an integrity for this host.
+func lockedAvailable(entry lockfile.LockEntry, pinned bool) bool {
+	return pinned && strings.TrimSpace(entry.Version) != "" &&
+		strings.TrimSpace(entry.IntegrityFor(runtime.GOOS, runtime.GOARCH)) != ""
+}
