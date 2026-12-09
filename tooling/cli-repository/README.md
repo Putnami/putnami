@@ -146,6 +146,7 @@ tests.
 - `internal/cli/e2e/orchestration.TestATscOutputGitDoesNotIgnoreIsRefusedOnceItKeysTheBuild`
 - `internal/cli/e2e/orchestration.TestAgentAttributionIsServedFromTheCacheUnderItsMessageAndOption`
 - `internal/cli/e2e/orchestration.TestEveryExtensionBuiltHereIsCounted`
+- `internal/cli/e2e/orchestration.TestTheColdRunGoCallsHoldTheirLedger`
 - `internal/cli/e2e/orchestration.TestTheExtensionCounts`
 - `internal/cli/e2e/orchestration.TestThisRepositoryStartsAtItsPrecomputedKeys`
 - `internal/cli/e2e/pantsdelegation.TestAChangeToOnePantsPackageRunsItAndItsDependentsThroughPants`

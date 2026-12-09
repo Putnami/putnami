@@ -346,3 +346,48 @@ func mapValues(m map[string]string) []string {
 	}
 	return values
 }
+
+// identityBinaryFlags returns the binary flags of the identity manifest at
+// path, and whether that manifest answers for options. It answers when it is
+// of this version and resolved, coverage is on, and its flags are exactly the
+// ones projectBinaryFlags derives from options with the packages its -coverpkg
+// names: the identity then listed the project's packages with
+// listModulePackages, in the compile environment test-exec runs with
+// (testCompileEnv), so test-exec need not list them again. The engine runs
+// test-identity-exec before test-exec, which binds its manifest, and restores
+// the manifest on a cache hit, so it is the one test-exec keys on. With
+// coverage off the identity lists no package, and test-exec lists them itself
+// when it needs them.
+func identityBinaryFlags(path string, options batchOptions) (binaryFlags, bool) {
+	if !coverageEnabled(options) {
+		return binaryFlags{}, false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return binaryFlags{}, false
+	}
+	var manifest IdentityManifest
+	if err := json.Unmarshal(data, &manifest); err != nil ||
+		manifest.Version != identityManifestVersion || manifest.Unresolved != "" {
+		return binaryFlags{}, false
+	}
+	var packages []string
+	if i := slices.Index(manifest.Flags, "-coverpkg"); i >= 0 && i+1 < len(manifest.Flags) {
+		packages = strings.Split(manifest.Flags[i+1], ",")
+	}
+	flags := binaryFlags{cover: true, coverPackages: packages, covermode: options.covermode, race: options.race}
+	if !slices.Equal(flags.args(""), manifest.Flags) {
+		return binaryFlags{}, false
+	}
+	return flags, true
+}
+
+// identityManifestPath is where test-identity-exec wrote the manifest of a
+// batch member: the member's own command output.
+func identityManifestPath(ctx *pctx.Context, project pctx.ProjectRef) string {
+	dir := project.OutputPath
+	if dir == "" {
+		dir = projectOutputDir(ctx, project, "")
+	}
+	return filepath.Join(dir, IdentityManifestFile)
+}

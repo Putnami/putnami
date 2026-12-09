@@ -1,0 +1,96 @@
+{
+  "description": "The go calls of a cold run. TestTheColdRunGoCallsHoldTheirLedger (@putnami/cli-repository) runs `lint,test,build,validate --all --max-parallel 1 --no-cache` on the Go witness of TestTheExtensionCounts (one library, one test) under the local parameters (fix and tidy on), with an empty Go build and module cache and empty caches of golangci-lint and staticcheck, through a fake go command that records each call and runs the real one. calls names, for each task by step (engine: the calls no task started), for each go subcommand, the calls with the reason that requires each; count stands for several calls that share a reason. The run before it builds the extension runtimes, so their go build calls are not counted here. The test clears the host's Go settings (GOENV, GOFLAGS, GOPACKAGESDRIVER) so the counts do not follow the machine. An extra call fails the test, and a call that is gone asks for its entry to shrink. Each go call starts a program, and a build or a listing starts more: the compiler, the linker, vet, the test binary.",
+  "calls": {
+    "engine": {
+      "env": [
+        {
+          "reason": "The Go toolchain's settings command, go env of the variables that change what Go builds, once per run: its answer follows the environment and Go's env file, which no record holds."
+        }
+      ]
+    },
+    "lint~golangci-lint": {
+      "env": [
+        {
+          "count": 6,
+          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo and localGoVersion), asked again each time the job selects Go or checks the tool it runs against it."
+        },
+        {
+          "count": 8,
+          "reason": "golangci-lint's own go env calls while it loads the packages (go/packages) and resolves its build context."
+        }
+      ],
+      "list": [
+        {
+          "count": 6,
+          "reason": "golangci-lint's own go list calls: the release tags and the compiler of the build context, the packages it lints with their dependencies, and their export data."
+        }
+      ]
+    },
+    "lint~staticcheck": {
+      "env": [
+        {
+          "count": 6,
+          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo and localGoVersion), asked again each time the job selects Go or checks the tool it runs against it."
+        }
+      ],
+      "list": [
+        {
+          "count": 3,
+          "reason": "staticcheck's own go list calls: the release tags and the compiler of the build context, then the packages it checks with their dependencies."
+        }
+      ]
+    },
+    "build~tidy": {
+      "env": [
+        {
+          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
+        }
+      ],
+      "mod": [
+        {
+          "reason": "go mod tidy: the step brings go.mod and go.sum in step with the sources; planned when tidy and fix are on, as in a local run."
+        }
+      ]
+    },
+    "test~test-identity": {
+      "env": [
+        {
+          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
+        },
+        {
+          "reason": "go env -json GOVERSION GOOS GOARCH in the test environment: the toolchain and platform the identity manifest names."
+        }
+      ],
+      "list": [
+        {
+          "reason": "go list ./...: the packages of the module, which -coverpkg names, so coverage stops at the module boundary; test~test reads them from the identity manifest instead of listing them again."
+        },
+        {
+          "reason": "The identity listing: go list -export -deps -test over ./..., which compiles the test binaries' packages trimmed and names each by its content ID, so test~test keys on what it runs."
+        }
+      ]
+    },
+    "test~test": {
+      "env": [
+        {
+          "reason": "go env GOVERSION, the version probe of the go command the job selects (toolchain.ResolveGo)."
+        }
+      ],
+      "list": [
+        {
+          "reason": "go list of the covered packages, which go tool cover -html starts to find their sources."
+        }
+      ],
+      "test": [
+        {
+          "reason": "go test ./... with coverage and the JSON stream: the run itself."
+        }
+      ],
+      "tool": [
+        {
+          "reason": "go tool cover -html: the coverage report, a declared output of the task (coverageHtml)."
+        }
+      ]
+    }
+  }
+}

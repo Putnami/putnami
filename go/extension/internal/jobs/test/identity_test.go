@@ -81,6 +81,8 @@ type identityGo struct {
 	listingErr error
 	listings   [][]string
 	tests      [][]string
+	// modules counts the module package listings, go list ./...
+	modules int
 }
 
 func (g *identityGo) install(t *testing.T) {
@@ -93,6 +95,7 @@ func (g *identityGo) install(t *testing.T) {
 			g.listings = append(g.listings, slices.Clone(args))
 			return []byte(g.listing), g.listingErr
 		case args[0] == "list":
+			g.modules++
 			return []byte("example.com/" + filepath.Base(dir) + "\nexample.com/" + filepath.Base(dir) + "/x\n"), nil
 		case args[0] == "test":
 			g.tests = append(g.tests, slices.Clone(args))
@@ -446,4 +449,125 @@ func mapsEqual(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// TestTheTestRunTakesItsCoveredPackagesFromTheIdentity pins that a solo test
+// run lists the module's packages once per run: the identity lists them for
+// -coverpkg and the run reads them from its manifest, compiling with the same
+// flags. Without a manifest that answers for its flags, the run lists them
+// itself.
+func TestTheTestRunTakesItsCoveredPackagesFromTheIdentity(t *testing.T) {
+	t.Setenv(envDatabaseTestBindings, "")
+	want := []string{"-cover", "-coverpkg", "example.com/a,example.com/a/x"}
+	cases := []struct {
+		name string
+		// edit changes the manifest the identity wrote before the run.
+		edit        func(t *testing.T, path string)
+		wantModules int
+	}{
+		{name: "the identity answers", wantModules: 1},
+		{name: "no manifest", edit: func(t *testing.T, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}, wantModules: 2},
+		{name: "an unresolved manifest", edit: func(t *testing.T, path string) {
+			editIdentity(t, path, func(m *IdentityManifest) { m.Unresolved = "nonce" })
+		}, wantModules: 2},
+		{name: "a manifest of other flags", edit: func(t *testing.T, path string) {
+			editIdentity(t, path, func(m *IdentityManifest) { m.Flags = append(m.Flags, "-race") })
+		}, wantModules: 2},
+		{name: "a manifest of another version", edit: func(t *testing.T, path string) {
+			editIdentity(t, path, func(m *IdentityManifest) { m.Version++ })
+		}, wantModules: 2},
+		{name: "a manifest that does not decode", edit: func(t *testing.T, path string) {
+			mustWrite(t, path, "{")
+		}, wantModules: 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := &identityGo{listing: encodeListing(t, identityFixture())}
+			g.install(t)
+			ctx := identityProject(t, nil)
+			runIdentity(t, ctx)
+			if tc.edit != nil {
+				tc.edit(t, filepath.Join(ctx.OutputPath, IdentityManifestFile))
+			}
+			if _, _, err := Run(ctx, jsonl.New(), nil); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if g.modules != tc.wantModules {
+				t.Errorf("the module's packages were listed %d times, want %d", g.modules, tc.wantModules)
+			}
+			if len(g.tests) != 1 || !slices.Equal(compileFlagsOf(g.tests[0]), want) {
+				t.Fatalf("go test runs %q, want one with the compile flags %q", g.tests, want)
+			}
+		})
+	}
+}
+
+// TestABatchMemberTakesItsCoveredPackagesFromItsIdentity pins the batch half:
+// a member reads the manifest its own identity wrote in its command output,
+// and lists its packages only without one.
+func TestABatchMemberTakesItsCoveredPackagesFromItsIdentity(t *testing.T) {
+	t.Setenv(envDatabaseTestBindings, "")
+	options := batchOptions{coverage: true, useJSON: true}
+	for _, withManifest := range []bool{true, false} {
+		t.Run(fmt.Sprintf("manifest %t", withManifest), func(t *testing.T) {
+			modules := 0
+			mockGoCommandRaw(t, func(_ string, args []string, _ string, _ []string) ([]byte, error) {
+				if args[0] == "list" {
+					modules++
+					return []byte("example.com/a\nexample.com/a/x\n"), nil
+				}
+				return nil, fmt.Errorf("unexpected go %v", args)
+			})
+			root := t.TempDir()
+			dir := filepath.Join(root, "a")
+			for _, d := range []string{dir, filepath.Join(root, "out", "a")} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mustWrite(t, filepath.Join(dir, "go.mod"), "module example.com/a\n\ngo 1.25.7\n")
+			ref := pctx.ProjectRef{ID: "a", Name: "a", Path: "a", FullPath: dir, OutputPath: filepath.Join(root, "out", "a")}
+			if withManifest {
+				data, err := encodeIdentityManifest(IdentityManifest{
+					Version: identityManifestVersion, Flags: []string{"-cover", "-coverpkg", "example.com/a,example.com/a/x"},
+					Tests: map[string]string{}, Packages: map[string]string{},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, filepath.Join(ref.OutputPath, IdentityManifestFile), string(data))
+			}
+			ctx := &pctx.Context{WorkspaceRoot: root, Params: pctx.Params{}}
+			project, diagnostic := prepareBatchProject(ctx, ref, options, "go")
+			if diagnostic != nil {
+				t.Fatalf("prepareBatchProject: %+v", diagnostic)
+			}
+			if want := []string{"example.com/a", "example.com/a/x"}; !slices.Equal(project.packages, want) {
+				t.Fatalf("member packages = %q, want %q", project.packages, want)
+			}
+			if wantModules := map[bool]int{true: 0, false: 1}[withManifest]; modules != wantModules {
+				t.Fatalf("the member's packages were listed %d times, want %d", modules, wantModules)
+			}
+		})
+	}
+}
+
+// editIdentity rewrites the identity manifest at path through edit.
+func editIdentity(t *testing.T, path string, edit func(*IdentityManifest)) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := decodeIdentity(t, data)
+	edit(&manifest)
+	data, err = encodeIdentityManifest(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, path, string(data))
 }

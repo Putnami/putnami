@@ -29,6 +29,11 @@ import (
 var repoRoot string
 
 func TestMain(m *testing.M) {
+	// Started as go, the binary is the fake go command of the cold-run test
+	// and never runs a test.
+	if runAsFakeGo() {
+		return
+	}
 	clitest.AnswerRegistryTokenSeam()
 	abs, err := filepath.Abs("../../../../../..")
 	if err != nil {

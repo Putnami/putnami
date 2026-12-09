@@ -53,6 +53,9 @@ that depends on it.
    its `describe` declares, the emitted feature evidence left out of the
    `.gen/schema` tree, and keeps its own inputs: the project's Go sources and
    `testdata`, its modules, config, parameters and environment.
+4. The test step reads the packages `-coverpkg` names from that file when it
+   was written under the flags the run derives, so it does not list them
+   again; without such a file it lists them itself.
 
 | Edit in a dependency | Its content ID | The dependent's tests |
 |---|---|---|
@@ -637,8 +640,9 @@ entry into one `test:case` record of the session stream. With
 
 ## Coverage Details
 
-Coverage is measured using Go's native coverage tool. Before `go test`, the job
-lists the packages the module owns with `go list ./...` and passes that list as
+Coverage is measured using Go's native coverage tool. Before `go test`, the
+`test-identity` step lists the packages the module owns with `go list ./...`,
+and the job passes that list, read from its manifest, as
 `-coverpkg` (`-cover -coverpkg=example.com/a,example.com/a/x,...`); `./...`
 still selects the tests to run:
 

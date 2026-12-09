@@ -244,11 +244,17 @@ func prepareBatchProject(
 		return nil, failedPreparation(err.Error())
 	}
 	// The member's own packages, listed in its directory with its env: what
-	// its -coverpkg names and what its output is attributed by. A listing
-	// failure is this member's alone.
-	packages, err := listModulePackages(goBinary, fullPath, env)
-	if err != nil {
-		return nil, failedPreparation(err.Error())
+	// its -coverpkg names and what its output is attributed by. Its test
+	// identity already listed them under the same flags; without an identity
+	// that answers, they are listed here. A listing failure is this member's
+	// alone.
+	flags, listed := identityBinaryFlags(identityManifestPath(ctx, ref), options)
+	packages := flags.coverPackages
+	if !listed {
+		packages, err = listModulePackages(goBinary, fullPath, env)
+		if err != nil {
+			return nil, failedPreparation(err.Error())
+		}
 	}
 
 	groupRoot := fullPath
