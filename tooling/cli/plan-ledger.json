@@ -1,0 +1,96 @@
+{
+  "description": "The waste ledger of the plan: every task `putnami lint,test,build,validate` plans for a Go library, a TypeScript library and a Go library that holds a decision registry, with the first-party extensions of this repository, and the reason that requires it. TestThePlanHoldsOnlyLedgeredTasks plans those three projects in a fresh workspace and fails on a task this file does not list, or on an entry the plan no longer holds: a new task enters the plan only with its reason here. The scale bench's workspace (140 Go and 60 TypeScript libraries) plans 140 times the Go library's tasks, 60 times the TypeScript library's and the workspace's once. A step planned only for a project that holds a decision registry, such as the per-project decisions check of #2083, enters under go-library-with-decisions; the scale bench's libraries hold none, so it adds no task there.",
+  "commands": ["lint", "test", "build", "validate"],
+  "projects": {
+    "go-library": {
+      "build~generate": {
+        "reason": "The single producer of the project's .gen tree, which the compile, test and describe steps read."
+      },
+      "build~tidy": {
+        "reason": "build keeps go.mod and go.sum tidy: a dependency added in source and missing from go.mod fails here, before the tests."
+      },
+      "lint~golangci-lint": {
+        "reason": "The project's golangci-lint check, the only lint task that applies fixes."
+      },
+      "lint~staticcheck": {
+        "reason": "The project's staticcheck check, which golangci-lint does not run."
+      },
+      "test~generate": {
+        "reason": "test reads .gen without build in its selection. With build in the same run, it shares build~generate's execution (planner/plan_shared.go): it keeps its own key and entry and starts no program."
+      },
+      "test~test-identity": {
+        "reason": "test~test keys on the content IDs of the test binaries it runs, not on its dependencies' sources, so a dependency edit that compiles to the same bytes runs no dependent test (#1673: a Go leaf comment runs 1 test task, against 21). A key is computed before its task runs, so the listing that names those binaries is a task of its own.",
+        "addedBy": "#1673",
+        "cost": "A cold run compiles each package twice: once trimmed for the listing, once untrimmed for go test. go/framework/logger, empty Go cache: go test alone starts 1,138 programs; the listing then go test, 934 and 1,054. On a run that serves test~test from the cache, the listing is all that runs.",
+        "rejected": [
+          "go test -trimpath, which reuses the listing's compile: 934 then 225 programs, but a test that finds its files through runtime.Caller fails (go/framework/logger's slog_guard_test.go: lstat go.putnami.dev: no such file or directory); 13 test files of this repository call runtime.Caller (15 calls).",
+          "An untrimmed listing, which go test would reuse: every content ID would then hold the checkout path, and two machines would never share a test result."
+        ]
+      },
+      "test~test": {
+        "reason": "Runs the project's tests."
+      },
+      "validate~api": {
+        "reason": "Checks the project's exported API against its version line's last release."
+      }
+    },
+    "ts-library": {
+      "build~generate": {
+        "reason": "The single producer of the project's .gen tree, which the build and test steps read."
+      },
+      "build~transpile": {
+        "reason": "The library's JavaScript output."
+      },
+      "build~types": {
+        "reason": "The library's type declarations."
+      },
+      "lint~check": {
+        "reason": "The project's lint check."
+      },
+      "lint~format": {
+        "reason": "The project's format check."
+      },
+      "test~emit": {
+        "reason": "test~test keys on the JavaScript Bun emits for its closure, not on its dependencies' sources, so a type-only or comment-only edit of a dependency runs no dependent test (#1673: a TypeScript leaf comment costs 319 task-seconds, against 475). A key is computed before its task runs, so the manifest of that JavaScript is a task of its own.",
+        "addedBy": "#1673",
+        "cost": "One extension runtime process per project, which transpiles the closure in memory and starts no compiler."
+      },
+      "test~generate": {
+        "reason": "test reads .gen without build in its selection. With build in the same run, it shares build~generate's execution (planner/plan_shared.go): it keeps its own key and entry and starts no program."
+      },
+      "test~test": {
+        "reason": "Runs the project's tests."
+      },
+      "test~types": {
+        "reason": "Type-checks the project's tests, which build~types does not compile."
+      },
+      "validate~api": {
+        "reason": "Checks the package's exported API against its version line's last release."
+      }
+    },
+    "go-library-with-decisions": {
+      "build~generate": { "reason": "As for go-library." },
+      "build~tidy": { "reason": "As for go-library." },
+      "lint~golangci-lint": { "reason": "As for go-library." },
+      "lint~staticcheck": { "reason": "As for go-library." },
+      "test~generate": { "reason": "As for go-library." },
+      "test~test-identity": { "reason": "As for go-library.", "addedBy": "#1673" },
+      "test~test": { "reason": "As for go-library." },
+      "validate~api": { "reason": "As for go-library." }
+    },
+    "workspace": {
+      "validate-workspace~agent-attribution": { "reason": "The workspace's agent attribution rule, checked once per run." },
+      "validate-workspace~architecture": { "reason": "The workspace's architecture boundaries, checked once per run." },
+      "validate-workspace~breaking-marker": { "reason": "The breaking-change marker rule, checked once per run." },
+      "validate-workspace~codeowners": { "reason": "The code owners file, checked once per run." },
+      "validate-workspace~decisions": { "reason": "The workspace's decisions, checked once per run." },
+      "validate-workspace~docs-links": { "reason": "The workspace's documentation links, checked once per run." },
+      "validate-workspace~feature-coverage": { "reason": "Feature coverage, checked once per run." },
+      "validate-workspace~feature-coverage-ratchet": { "reason": "The feature coverage ratchet, checked once per run." },
+      "validate-workspace~features": { "reason": "The workspace's features, checked once per run." },
+      "validate-workspace~recipes": { "reason": "The recipes the workspace ships, checked once per run." },
+      "validate-workspace~specs-ratchet": { "reason": "The specs ratchet, checked once per run." },
+      "validate-workspace~verdict-policy": { "reason": "The verdict policy, checked once per run." }
+    }
+  }
+}
