@@ -218,7 +218,10 @@ export class ReactApplication {
    * `settings.exclude` is served once per locale, the default locale
    * unprefixed and every other one under `/<locale>`. A locale with a domain
    * is served at the root of that domain too. Called by the generated module
-   * before any route, with the catalogs of the non-default locales.
+   * before any route, with the catalogs of the non-default locales, when the
+   * project configures `i18n`: that configuration also keeps the locale code
+   * in the client build, which drops it otherwise, so an application localized
+   * by calling this method itself still configures `i18n`.
    */
   i18n(options: { settings: unknown; messages?: Readonly<Record<string, LocaleMessages>> }) {
     if (this.reactRouter[0]?.children?.length || this.reactRouter[0]?.element) {

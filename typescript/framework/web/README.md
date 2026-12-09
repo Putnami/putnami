@@ -24,7 +24,7 @@ putnami deps add @putnami/web
 - **Server-Side Rendering (SSR)** - React 19 HTML rendering with a streamed response body
 - **File-based Routing** - Automatic route generation from file structure (convention over configuration)
 - **Type-safe Data Loading** - Loaders and actions with full TypeScript support
-- **Client-side Hydration** - Hydration and client navigation on the framework's own router, which adds 12.8 KiB gzip to React
+- **Client-side Hydration** - Hydration and client navigation on the framework's own router, which adds 12.8 KiB gzip to React, 12.0 KiB for an application without locales
 - **Conditional Exports** - Automatic server/browser code splitting
 - **Document Management** - Built-in helpers for SEO, meta tags, and document head
 - **Error Boundaries** - Route-level error handling with error boundaries

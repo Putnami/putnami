@@ -64,6 +64,11 @@ export class ReactClientGenerator {
    * bundle has CSS turns it on, so one without ships the client JavaScript it shipped before.
    */
   routeStylesheets = false;
+  /**
+   * Whether the application serves locales. The build of an application without them drops
+   * the locale code of `Link` and of hydration; left unknown, the build keeps it.
+   */
+  localized?: boolean;
 
   /**
    * @param dev write the development entry `putnami-dev` serves: it registers
@@ -304,7 +309,7 @@ export class ReactClientGenerator {
   }
 
   build(): Promise<ClientBundle> {
-    return buildClientBundle(this.reactClientPath, 'hydrate.main.js');
+    return buildClientBundle(this.reactClientPath, 'hydrate.main.js', 'react', this.localized);
   }
 
   /**

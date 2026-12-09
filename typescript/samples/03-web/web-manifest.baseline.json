@@ -5,26 +5,26 @@
       "route": "/",
       "mode": "ssg",
       "hydration": "islands",
-      "clientJsBytes": 69250,
+      "clientJsBytes": 68620,
       "diProvenStatic": true
     },
     {
       "route": "/tasks",
       "mode": "ssr",
       "hydration": "full",
-      "clientJsBytes": 86040
+      "clientJsBytes": 85500
     },
     {
       "route": "/tasks/:id",
       "mode": "ssr",
       "hydration": "full",
-      "clientJsBytes": 86040
+      "clientJsBytes": 85500
     },
     {
       "route": "/tasks/new",
       "mode": "ssr",
       "hydration": "full",
-      "clientJsBytes": 86040
+      "clientJsBytes": 85500
     }
   ],
   "islands": [
@@ -34,8 +34,8 @@
     }
   ],
   "bundles": {
-    "hydrateBytes": 86040,
-    "islandsBytes": 69250
+    "hydrateBytes": 85500,
+    "islandsBytes": 68620
   },
   "totals": {
     "routes": 4,
@@ -43,6 +43,6 @@
     "ssg": 1,
     "isr": 0,
     "islands": 1,
-    "maxClientJsBytes": 86040
+    "maxClientJsBytes": 85500
   }
 }

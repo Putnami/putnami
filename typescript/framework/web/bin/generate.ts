@@ -146,6 +146,9 @@ async function runGenerate(_options: unknown, context: HookContext): Promise<Hoo
   }
   const islandGenerator = new IslandClientGenerator(islandsEntryPath, outputRelatifScanDir);
   if (i18n) appGenerator.setI18n({ settings: i18n.settings, messages: i18n.messages });
+  // A client bundle of an application without locales drops the locale code it never runs.
+  clientGenerator.localized = Boolean(i18n);
+  islandGenerator.localized = Boolean(i18n);
 
   // Scan for React files
   const layouts: string[] = [];

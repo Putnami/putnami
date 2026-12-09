@@ -16,6 +16,14 @@ import { type I18nState, I18nProvider } from '../../shared/i18n/messages';
 import { readI18nPayload } from '../../shared/i18n/payload';
 import { IslandModeContext, SlotHtmlContext } from './island';
 
+/**
+ * Defined by the client build of an application without locales as `false`
+ * (see `ssr/generator/localized-build.ts`); read inline, so that build drops
+ * the locale code below. Every branch on the locale state reads it again: the
+ * bundler does not always carry the folded state to the next statement.
+ */
+declare const __PUTNAMI_LOCALIZED__: boolean | undefined;
+
 /** Lazy loader for an island module (its default export is the island host). */
 export type IslandLoader = () => Promise<{ default: IslandComponent }>;
 
@@ -108,11 +116,19 @@ export function hydrateIslandElement(marker: Element, host: IslandComponent): vo
     { value: 'hydrate' as const },
     React.createElement(SlotHtmlContext.Provider, { value: slotHtml }, React.createElement(component, props)),
   );
-  const i18nState = pageI18nState(marker.ownerDocument);
-  hydrateRoot(root, i18nState ? React.createElement(I18nProvider, { value: i18nState }, island) : island);
+  const i18nState =
+    typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__
+      ? pageI18nState(marker.ownerDocument)
+      : undefined;
+  hydrateRoot(
+    root,
+    (typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__) && i18nState
+      ? React.createElement(I18nProvider, { value: i18nState }, island)
+      : island,
+  );
 }
 
-const I18N_STATES = new WeakMap<Document, I18nState | null>();
+const I18N_STATES = /* @__PURE__ */ new WeakMap<Document, I18nState | null>();
 
 /** The page's locale payload, read once per document for all its islands. */
 function pageI18nState(doc: Document): I18nState | undefined {

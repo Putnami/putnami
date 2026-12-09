@@ -13,6 +13,13 @@ export type PrefetchBehavior = 'intent' | 'render' | 'none';
 
 export type LinkProps = RouterLinkProps & { prefetch?: PrefetchBehavior };
 
+/**
+ * Defined by the client build of an application without locales as `false`
+ * (see `ssr/generator/localized-build.ts`); read inline, so that build drops
+ * the locale code below.
+ */
+declare const __PUTNAMI_LOCALIZED__: boolean | undefined;
+
 const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
 /**
@@ -123,9 +130,16 @@ const RoutedLink = /* @__PURE__ */ React.forwardRef<HTMLAnchorElement, LinkProps
       external = false;
     }
   }
-  const leaves = !placeholder && leavesLocale(i18n, written);
+  const leaves =
+    (typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__) &&
+    !placeholder &&
+    leavesLocale(i18n, written);
   // The router's routes carry the locale's paths: `/privacy` reads `/confidentialite` in French.
-  const target_ = placeholder ? written : i18n && !external && !leaves ? translatedTo(i18n, to) : to;
+  const target_ = placeholder
+    ? written
+    : (typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__) && i18n && !external && !leaves
+      ? translatedTo(i18n, to)
+      : to;
   const routed = external || leaves ? '.' : target_;
   const resolved = useResolved(routed, relative);
   const href = router.createHref(resolved);
@@ -184,5 +198,12 @@ const PlainLink = /* @__PURE__ */ React.forwardRef<HTMLAnchorElement, LinkProps>
   ref,
 ) {
   const i18n = useContext(I18nContext);
-  return <a {...anchor} ref={ref} href={localizedHref(i18n, typeof to === 'string' ? to : createPath(to))} />;
+  const path = typeof to === 'string' ? to : createPath(to);
+  return (
+    <a
+      {...anchor}
+      ref={ref}
+      href={typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__ ? localizedHref(i18n, path) : path}
+    />
+  );
 });

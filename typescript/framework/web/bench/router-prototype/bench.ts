@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { BunPlugin } from 'bun';
 import React from 'react';
+import { localizedBuildDefine } from '../../src/ssr/generator/localized-build';
 import { packageRootFrom, productionBuildOf } from '../../src/ssr/generator/production-builds';
 import type { createStaticHandler, data, RouteObject, redirect } from './router';
 
@@ -178,13 +179,18 @@ const entriesPlugin: BunPlugin = {
   },
 };
 
-async function clientBytes(entry: string): Promise<{ raw: number; gzip: number }> {
+/**
+ * The bytes of one entry, built as the client build of an application is
+ * (`localized-build.ts`): of a localized application, with the locale code,
+ * or of an application without locales, which drops it.
+ */
+async function clientBytes(entry: string, localized = true): Promise<{ raw: number; gzip: number }> {
   const result = await Bun.build({
     entrypoints: [`entry:${entry}`],
     target: 'browser',
     format: 'esm',
     minify: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', ...localizedBuildDefine(localized) },
     sourcemap: 'none',
     conditions: ['browser'],
     plugins: [entriesPlugin],
@@ -212,12 +218,17 @@ async function benchClient() {
   const base = sizes['react'] as { raw: number; gzip: number };
   log(`\nClient bundle, React Router ${reactRouterVersion} (gzip -6, minified, production)`);
   log(`${'Entry'.padEnd(44)}${'raw'.padStart(12)}${'gzip'.padStart(12)}${'added gzip'.padStart(14)}`);
+  // The bound holds for every application: the rows above keep the locale code, this one shows what an application without locales ships.
+  sizes['prototype, application without locales'] = await clientBytes('prototype', false);
   for (const [entry, size] of Object.entries(sizes)) {
     log(
       `${entry.padEnd(44)}${kib(size.raw).padStart(12)}${kib(size.gzip).padStart(12)}${(entry === 'react' ? '' : `+${kib(size.gzip - base.gzip)}`).padStart(14)}`,
     );
   }
-  return { added: (sizes['prototype'] as { gzip: number }).gzip - base.gzip };
+  return {
+    added: (sizes['prototype'] as { gzip: number }).gzip - base.gzip,
+    withoutLocales: (sizes['prototype, application without locales'] as { gzip: number }).gzip - base.gzip,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +439,7 @@ async function main() {
   const server = await benchServer();
   log('\nGo or no-go');
   log(
-    `client router, kept API: +${kib(client.added)} gzip (bound ${kib(CLIENT_BOUND)}): ${client.added <= CLIENT_BOUND ? 'holds' : 'missed'}`,
+    `client router, kept API: +${kib(client.added)} gzip (bound ${kib(CLIENT_BOUND)}): ${client.added <= CLIENT_BOUND ? 'holds' : 'missed'}; +${kib(client.withoutLocales)} without locales`,
   );
   log(
     `server match-and-load, six routes: ${server.sixRoutes.toFixed(2)} µs (bound 7 µs): ${server.sixRoutes <= 7 ? 'holds' : 'missed'}`,

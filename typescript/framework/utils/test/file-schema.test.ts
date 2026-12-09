@@ -67,6 +67,7 @@ describe('File()', () => {
       const cases: [Uint8Array, string | undefined][] = [
         [PNG, 'image/png'],
         [bytes([0xff, 0xd8, 0xff, 0xe0]), 'image/jpeg'],
+        [bytes('GIF87a'), 'image/gif'],
         [bytes('GIF89a'), 'image/gif'],
         [bytes('RIFF', [0, 0, 0, 0], 'WEBP'), 'image/webp'],
         [bytes('RIFF', [0, 0, 0, 0], 'WAVE'), 'audio/wav'],
@@ -95,8 +96,10 @@ describe('File()', () => {
       ];
       for (const [head, type] of cases) {
         expect(detectFileType(head)).toBe(type);
-        if (type) expect(DETECTED_FILE_TYPES).toContain(type);
       }
+      // The list names each type a case detects, once, and no other.
+      const detected = new Set(cases.flatMap(([, type]) => (type ? [type] : [])));
+      expect([...DETECTED_FILE_TYPES].sort()).toEqual([...detected].sort());
       expect(matchesFileType('image/png', ['image/*'])).toBe(true);
       expect(matchesFileType('IMAGE/PNG', ['image/png'])).toBe(true);
       expect(matchesFileType('application/pdf', ['image/*'])).toBe(false);

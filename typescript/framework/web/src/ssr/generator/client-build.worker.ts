@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import type { BunPlugin } from 'bun';
 import { canonicalPath } from './canonical-path';
+import { localizedBuildDefine } from './localized-build';
 import { productionBuildsPlugin } from './production-builds';
 import {
   formatServerImportError,
@@ -42,6 +43,8 @@ export interface ClientBuildRequest {
   reportPath: string;
   /** The project whose `bun-plugin-tailwind`, when it installs one, compiles Tailwind. */
   projectRoot: string;
+  /** Whether the application serves locales; absent, the bundle keeps the locale code. */
+  localized?: boolean;
 }
 
 /** What the worker answers. */
@@ -202,7 +205,7 @@ export async function runClientBuild(request: ClientBuildRequest): Promise<Clien
     format: 'esm',
     // What `bun build --production` did: minified, with NODE_ENV folded to production.
     minify: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', ...localizedBuildDefine(request.localized) },
     banner: '"use client"',
     splitting: true,
     sourcemap: 'none',

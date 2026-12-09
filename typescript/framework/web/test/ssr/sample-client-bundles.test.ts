@@ -27,6 +27,9 @@ const BASELINE_PATH = join(sampleRoot, 'web-manifest.baseline.json');
 // A fixed path keeps the bundle bytes stable; under the ignored node_modules, a folder
 // beside the sources would join the package's source binding while it exists.
 const projectRoot = join(packageRoot, 'node_modules', '.putnami-test', 'sample-03-web');
+// The same sample, configured with locales: the build keeps the locale code it runs.
+const localizedRoot = join(packageRoot, 'node_modules', '.putnami-test', 'sample-03-web-localized');
+const LOCALES = { locales: ['en'], defaultLocale: 'en', siteUrl: 'https://example.com' };
 
 /** Growth a route may take over its baseline before the gate refuses it. */
 const MAX_GROWTH_PERCENT = 5;
@@ -43,13 +46,19 @@ const REFRESH_COMMAND =
  */
 const RUNTIME_ERROR_BARREL = /(typescript\/framework\/runtime|@putnami\/runtime)\/src\/error\//;
 
-function generateSample(): void {
-  rmSync(projectRoot, { recursive: true, force: true });
-  mkdirSync(projectRoot, { recursive: true });
+/** Copy the sample into `root` and run the web build hook on it; `i18n` configures its locales. */
+async function generateSample(root: string, i18n?: unknown): Promise<void> {
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root, { recursive: true });
   for (const entry of ['src', 'package.json', 'putnami.json', 'tsconfig.json']) {
-    cpSync(join(sampleRoot, entry), join(projectRoot, entry), { recursive: true });
+    cpSync(join(sampleRoot, entry), join(root, entry), { recursive: true });
   }
-  const modules = join(projectRoot, 'node_modules');
+  if (i18n !== undefined) {
+    const config = readJson<{ options?: Record<string, unknown> }>(join(root, 'putnami.json'));
+    config.options = { ...config.options, '@putnami/web:generate': { i18n } };
+    writeFileSync(join(root, 'putnami.json'), `${JSON.stringify(config, null, 2)}\n`);
+  }
+  const modules = join(root, 'node_modules');
   mkdirSync(join(modules, '@putnami'), { recursive: true });
   symlinkSync(packageRoot, join(modules, '@putnami', 'web'), 'junction');
   for (const name of ['application', 'runtime', 'analytics']) {
@@ -58,15 +67,15 @@ function generateSample(): void {
   for (const name of ['react', 'react-dom']) {
     symlinkSync(join(packageRoot, 'node_modules', name), join(modules, name), 'junction');
   }
-  const contextPath = join(projectRoot, 'context.json');
+  const contextPath = join(root, 'context.json');
   writeFileSync(
     contextPath,
     `${JSON.stringify({
       workspaceRoot,
-      projectRoot,
+      projectRoot: root,
       extensionRoot: packageRoot,
-      outputRoot: join(projectRoot, '.gen'),
-      cacheRoot: join(projectRoot, '.cache'),
+      outputRoot: join(root, '.gen'),
+      cacheRoot: join(root, '.cache'),
       debug: false,
       hook: 'preBuild',
       extension: '@putnami/web',
@@ -74,19 +83,22 @@ function generateSample(): void {
       mode: 'build',
     })}\n`,
   );
-  const run = Bun.spawnSync(
+  const run = Bun.spawn(
     [process.execPath, 'run', join(packageRoot, 'bin', 'generate.ts'), '--putnami-context', contextPath],
     {
-      cwd: projectRoot,
+      cwd: root,
       stdout: 'pipe',
       stderr: 'pipe',
       timeout: 120_000,
     },
   );
-  if (run.exitCode !== 0) {
-    throw new Error(
-      `the web build hook failed on the 03-web sample:\n${run.stderr.toString()}${run.stdout.toString()}`,
-    );
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ]);
+  if (exitCode !== 0) {
+    throw new Error(`the web build hook failed on the 03-web sample:\n${stderr}${stdout}`);
   }
 }
 
@@ -94,8 +106,8 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T;
 }
 
-beforeAll(() => {
-  generateSample();
+beforeAll(async () => {
+  await Promise.all([generateSample(projectRoot), generateSample(localizedRoot, LOCALES)]);
 }, 150_000);
 
 describe('the 03-web client-JS budget', () => {
@@ -130,11 +142,11 @@ describe('the 03-web client-JS budget', () => {
 const ROUTER_MODULE =
   /(typescript\/framework|@putnami)\/web\/src\/(shared\/router\/router|client\/bindings\/provider)\./;
 
-describe('the 03-web production client bundles', () => {
-  const BUNDLES = ['react', 'react-islands'];
-  const readBundle = (name: string) =>
-    readJson<BundleModules>(join(projectRoot, '.gen', 'putnami-web-bundles', `${name}.json`));
+const BUNDLES = ['react', 'react-islands'];
+const readBundle = (name: string, root = projectRoot) =>
+  readJson<BundleModules>(join(root, '.gen', 'putnami-web-bundles', `${name}.json`));
 
+describe('the 03-web production client bundles', () => {
   specTest(
     'record the modules each bundle includes, with no development-only module',
     {
@@ -143,7 +155,7 @@ describe('the 03-web production client bundles', () => {
       check: 'the-client-build-records-the-modules-each-bundle-includes',
     },
     () => {
-      const bundles = BUNDLES.map(readBundle);
+      const bundles = BUNDLES.map((name) => readBundle(name));
       // The hydrate bundle carries the framework's own router, and no React Router.
       expect(readBundle('react').modules.some((module) => ROUTER_MODULE.test(module))).toBe(true);
       expect(readBundle('react').modules.filter((module) => module.includes('/react-router/'))).toEqual([]);
@@ -167,7 +179,7 @@ describe('the 03-web production client bundles', () => {
   it('include no module of the @putnami/runtime error barrel', () => {
     // The barrel's exception classes and status table stay out of the client bundles: a client
     // module names an error status from its own table (src/client/form/status-text.ts).
-    for (const bundle of BUNDLES.map(readBundle)) {
+    for (const bundle of BUNDLES.map((name) => readBundle(name))) {
       // The record names framework modules in the path form the pattern reads.
       expect(bundle.modules.some((module) => /(typescript\/framework|@putnami)\/web\/src\//.test(module))).toBe(true);
       const errors = bundle.modules.filter((module) => RUNTIME_ERROR_BARREL.test(module));
@@ -191,5 +203,37 @@ describe('the 03-web production client bundles', () => {
           '(/* @__PURE__ */), with no top-level statement on them.',
       );
     }
+  });
+});
+
+/** The locale modules of a bundle: those only a localized application runs in the browser. */
+function localeModules(bundle: BundleModules): string[] {
+  return bundle.modules
+    .map(
+      (module) =>
+        /(?:typescript\/framework|@putnami)\/web\/src\/shared\/i18n\/(locale|messages|payload|route-aliases)\.ts$/.exec(
+          module,
+        )?.[1],
+    )
+    .filter((name): name is string => name !== undefined)
+    .sort();
+}
+
+describe('the locale code of the 03-web client bundles', () => {
+  it('stays out of both bundles of the sample, which serves no locale', () => {
+    // The build hook tells each client build the application has no locale,
+    // and the build drops the locale code of hydration and of links.
+    expect(readBundle('react').modules.some((module) => module.endsWith('/shared/i18n/context.ts'))).toBe(true);
+    for (const name of BUNDLES) expect(localeModules(readBundle(name))).toEqual([]);
+  });
+
+  it('stays in both bundles of the sample once it is configured with locales', () => {
+    expect(localeModules(readBundle('react', localizedRoot))).toEqual([
+      'locale',
+      'messages',
+      'payload',
+      'route-aliases',
+    ]);
+    expect(localeModules(readBundle('react-islands', localizedRoot))).toEqual(['messages', 'payload']);
   });
 });

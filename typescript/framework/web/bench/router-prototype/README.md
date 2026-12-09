@@ -122,6 +122,11 @@ its match-and-load takes 2.16 µs on the six-route page (bound 7 µs) against
 React Router 7.18.1's 7.96 µs in the same run, 3.21 µs with two loaders
 against 18.33 µs, and it answers the 25 URLs as React Router does.
 
+The bench builds each client row as the client of a localized application is
+built, and adds one for an application without locales, whose build drops the
+locale code (`localized-build.ts`). On 2026-12-09, the router weighed +12.8
+KiB gzip with the locale code (bound 14 KiB) and +12.0 KiB without it.
+
 The 8.3 KiB is a lower bound of the replacement: the prototype weighs the
 kept API, not the framework's own code around it (i18n route aliases,
 navigation events, hot updates, prefetch), nor these parts of React Router's

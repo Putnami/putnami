@@ -42,16 +42,21 @@ export const buildEntrypoint = async (
   entrypoint: string,
   targetFile = 'hydrate.main.js',
   subdir = 'react',
-): Promise<CompilationResult[]> => (await buildClientBundle(entrypoint, targetFile, subdir)).scripts;
+  localized?: boolean,
+): Promise<CompilationResult[]> => (await buildClientBundle(entrypoint, targetFile, subdir, localized)).scripts;
 
 /**
  * Build a client bundle: its scripts, gzipped; its stylesheets, gzipped; the files they
  * reference; and the facts that link each route's stylesheets.
+ *
+ * @param localized - Whether the application serves locales: a bundle without them drops the
+ *   locale code (see `localized-build.ts`). Absent, the bundle keeps it.
  */
 export const buildClientBundle = async (
   entrypoint: string,
   targetFile = 'hydrate.main.js',
   subdir = 'react',
+  localized?: boolean,
 ): Promise<ClientBundle> => {
   const conf = useConfig(PutnamiConfig);
   const outdir = joinPath(getProjectRoot(), '.gen', conf.publicFolder, subdir);
@@ -84,7 +89,7 @@ export const buildClientBundle = async (
     new Set([joinPath(workspaceRoot, 'node_modules'), joinPath(projectRoot, 'node_modules'), extensionNodeModules]),
   ).join(pathDelimiter);
 
-  const request: ClientBuildRequest = { entrypoint, outdir, entryNaming, reportPath, projectRoot };
+  const request: ClientBuildRequest = { entrypoint, outdir, entryNaming, reportPath, projectRoot, localized };
   const requestPath = joinPath(modulesDir, `${subdir}.request.json`);
   await write(requestPath, JSON.stringify(request));
   const args = [bunPath, webPackage.clientBuildWorker, requestPath];

@@ -221,6 +221,10 @@ export function isStreamSchema(value: unknown): value is StreamSchema {
 // ---------------------------------------------------------------------------
 // Constrained types
 // ---------------------------------------------------------------------------
+//
+// Each one is an object literal, not a `descriptor(...)` call: a bundle that
+// never reads it drops a literal, and keeps a call unless an annotation marks
+// it pure, which the build of the package as published strips.
 
 /**
  * UUID string of any RFC 4122 version/variant.
@@ -230,7 +234,9 @@ export function isStreamSchema(value: unknown): value is StreamSchema {
  * and the nil UUID all validate. Tightening this to v4-only would reject
  * legitimate UUIDs — notably v7 (time-ordered) — so the broad shape is intentional.
  */
-export const Uuid: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
+export const Uuid: SchemaDescriptor<string> = {
+  __schema: SCHEMA_MARKER,
+  baseType: 'string',
   constraints: [
     {
       name: 'uuid',
@@ -239,10 +245,12 @@ export const Uuid: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>
       message: 'must be a valid UUID',
     },
   ],
-});
+};
 
 /** Email string */
-export const Email: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
+export const Email: SchemaDescriptor<string> = {
+  __schema: SCHEMA_MARKER,
+  baseType: 'string',
   constraints: [
     {
       name: 'email',
@@ -250,10 +258,12 @@ export const Email: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string
       message: 'must be a valid email address',
     },
   ],
-});
+};
 
 /** Integer number */
-export const Int: SchemaDescriptor<number> = /* @__PURE__ */ descriptor<number>('number', {
+export const Int: SchemaDescriptor<number> = {
+  __schema: SCHEMA_MARKER,
+  baseType: 'number',
   constraints: [
     {
       name: 'integer',
@@ -261,10 +271,12 @@ export const Int: SchemaDescriptor<number> = /* @__PURE__ */ descriptor<number>(
       message: 'must be an integer',
     },
   ],
-});
+};
 
 /** URL string */
-export const Url: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
+export const Url: SchemaDescriptor<string> = {
+  __schema: SCHEMA_MARKER,
+  baseType: 'string',
   constraints: [
     {
       name: 'url',
@@ -280,10 +292,12 @@ export const Url: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>(
       message: 'must be a valid URL',
     },
   ],
-});
+};
 
 /** ISO 8601 date string (e.g. "2024-01-15" or "2024-01-15T10:30:00Z") */
-export const DateIso: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<string>('string', {
+export const DateIso: SchemaDescriptor<string> = {
+  __schema: SCHEMA_MARKER,
+  baseType: 'string',
   constraints: [
     {
       name: 'dateIso',
@@ -295,7 +309,7 @@ export const DateIso: SchemaDescriptor<string> = /* @__PURE__ */ descriptor<stri
       message: 'must be a valid ISO 8601 date string',
     },
   ],
-});
+};
 
 /** Minimum numeric value (inclusive) */
 export function Min(n: number): SchemaDescriptor<number> {

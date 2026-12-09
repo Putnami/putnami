@@ -13,6 +13,14 @@ import { SecurityContextProvider, setSecurityContext } from '../security/securit
 import { setRouterRoutes } from './router-routes';
 import { restoreScrollAtRoot } from './scroll-restoration';
 
+/**
+ * Defined by the client build of an application without locales as `false`
+ * (see `ssr/generator/localized-build.ts`); read inline, so that build drops
+ * the locale code below. Every branch on the locale state reads it again: the
+ * bundler does not always carry the folded state to the next statement.
+ */
+declare const __PUTNAMI_LOCALIZED__: boolean | undefined;
+
 /** The data the server writes for hydration, by route id. */
 interface StaticRouterHydrationData {
   loaderData?: Record<string, unknown>;
@@ -69,8 +77,12 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   // A localized page carries its locale and catalog; the tree must read the
   // same text and match the same translated paths the server rendered, or
   // hydration mismatches.
-  const i18nState = readI18nPayload(document);
-  const routes = i18nState ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale) : generatedRoutes;
+  const i18nState =
+    typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__ ? readI18nPayload(document) : undefined;
+  const routes =
+    (typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__) && i18nState
+      ? localeRoutes(generatedRoutes, i18nState.settings, i18nState.locale)
+      : generatedRoutes;
 
   // Read security context injected by SSR (roles, scopes, authenticated status).
   // Falls back to anonymous if no context was serialized.
@@ -151,7 +163,10 @@ export async function hydratePage(containerId: string, generatedRoutes: RouteObj
   const routerElement = React.createElement(RouterProvider, { router });
 
   const securedElement = React.createElement(SecurityContextProvider, { value: securityContext }, routerElement);
-  const elem = i18nState ? React.createElement(I18nProvider, { value: i18nState }, securedElement) : securedElement;
+  const elem =
+    (typeof __PUTNAMI_LOCALIZED__ === 'undefined' || __PUTNAMI_LOCALIZED__) && i18nState
+      ? React.createElement(I18nProvider, { value: i18nState }, securedElement)
+      : securedElement;
 
   // Container-level safety net that does NOT depend on which internal React path
   // fired. React 19's hydration-recovery path can discard the SSR subtree and

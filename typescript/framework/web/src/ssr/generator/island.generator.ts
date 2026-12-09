@@ -32,6 +32,8 @@ interface IslandEntry {
  */
 export class IslandClientGenerator {
   private islands: IslandEntry[] = [];
+  /** Whether the application serves locales; left unknown, the islands bundle keeps the locale code. */
+  localized?: boolean;
 
   constructor(
     private islandsEntryPath: string,
@@ -65,6 +67,6 @@ export class IslandClientGenerator {
   }
 
   build(): Promise<CompilationResult[]> {
-    return buildEntrypoint(this.islandsEntryPath, 'islands.js', 'react-islands');
+    return buildEntrypoint(this.islandsEntryPath, 'islands.js', 'react-islands', this.localized);
   }
 }

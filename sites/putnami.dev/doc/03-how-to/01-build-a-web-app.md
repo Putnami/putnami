@@ -129,8 +129,9 @@ export default island().load('visible').render(Counter);
 Pages hydrate and navigate on the framework's own router, which keeps the
 routing API an application uses (`Link`, `Form`, `Outlet`, `useLoaderData`,
 `useFetcher`, ...) and adds 12.8 KiB gzip to React, where React Router added
-34.9 KiB: the sample app's hydrate bundle went from 111,898 to 86,460 bytes
-gzip. Import that API from `@putnami/web`; a form or a fetcher submits form
+34.9 KiB; an application without locales adds 12.0 KiB, since its build drops
+the locale code. The sample app's hydrate bundle went from 111,898 to 86,460
+bytes gzip. Import that API from `@putnami/web`; a form or a fetcher submits form
 fields, never JSON or text.
 
 Each build writes a diffable `.gen/putnami-web-manifest.json` (route · mode ·

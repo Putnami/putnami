@@ -23,27 +23,28 @@ interface Signature {
   readonly bytes: readonly number[];
 }
 
-function ascii(text: string): number[] {
-  return Array.from(text, (char) => char.charCodeAt(0));
-}
-
-/** The fixed signatures, in the order they are tried: a longer one before a prefix of it. */
+/**
+ * The fixed signatures, in the order they are tried: a longer one before a
+ * prefix of it. Every entry is a literal, with its ASCII text beside it, so a
+ * bundle that never reads the table drops it, the package as published
+ * included: its build strips the annotations that would mark a call pure.
+ */
 const SIGNATURES: readonly Signature[] = [
   { type: 'image/png', bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
   { type: 'image/jpeg', bytes: [0xff, 0xd8, 0xff] },
-  { type: 'image/gif', bytes: ascii('GIF87a') },
-  { type: 'image/gif', bytes: ascii('GIF89a') },
+  { type: 'image/gif', bytes: [0x47, 0x49, 0x46, 0x38, 0x37, 0x61] /* GIF87a */ },
+  { type: 'image/gif', bytes: [0x47, 0x49, 0x46, 0x38, 0x39, 0x61] /* GIF89a */ },
   { type: 'image/tiff', bytes: [0x49, 0x49, 0x2a, 0x00] },
   { type: 'image/tiff', bytes: [0x4d, 0x4d, 0x00, 0x2a] },
   { type: 'image/x-icon', bytes: [0x00, 0x00, 0x01, 0x00] },
-  { type: 'application/pdf', bytes: ascii('%PDF-') },
+  { type: 'application/pdf', bytes: [0x25, 0x50, 0x44, 0x46, 0x2d] /* %PDF- */ },
   { type: 'application/zip', bytes: [0x50, 0x4b, 0x03, 0x04] },
   { type: 'application/zip', bytes: [0x50, 0x4b, 0x05, 0x06] },
   { type: 'application/gzip', bytes: [0x1f, 0x8b] },
   { type: 'application/wasm', bytes: [0x00, 0x61, 0x73, 0x6d] },
-  { type: 'audio/flac', bytes: ascii('fLaC') },
-  { type: 'audio/ogg', bytes: ascii('OggS') },
-  { type: 'audio/mpeg', bytes: ascii('ID3') },
+  { type: 'audio/flac', bytes: [0x66, 0x4c, 0x61, 0x43] /* fLaC */ },
+  { type: 'audio/ogg', bytes: [0x4f, 0x67, 0x67, 0x53] /* OggS */ },
+  { type: 'audio/mpeg', bytes: [0x49, 0x44, 0x33] /* ID3 */ },
   { type: 'video/webm', bytes: [0x1a, 0x45, 0xdf, 0xa3] },
 ];
 
@@ -62,17 +63,34 @@ const BRANDS: Readonly<Record<string, string>> = {
   'M4V ': 'video/mp4',
 };
 
-/** Every media type the built-in detector can name. */
-export const DETECTED_FILE_TYPES: readonly string[] = Object.freeze([
-  ...new Set([
-    ...SIGNATURES.map((signature) => signature.type),
-    'image/webp',
-    'image/bmp',
-    'audio/wav',
-    'audio/mpeg',
-    ...Object.values(BRANDS),
-  ]),
-]);
+/**
+ * Every media type the built-in detector can name: the types of the table
+ * above, then those the detector names from a container (RIFF, ISO base media)
+ * or a frame (BMP, MPEG audio). A literal, like the table, for the same reason;
+ * `readonly` is its only guard, since a call to `Object.freeze` would keep it
+ * in every bundle.
+ */
+export const DETECTED_FILE_TYPES: readonly string[] = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/tiff',
+  'image/x-icon',
+  'application/pdf',
+  'application/zip',
+  'application/gzip',
+  'application/wasm',
+  'audio/flac',
+  'audio/ogg',
+  'audio/mpeg',
+  'video/webm',
+  'image/webp',
+  'image/bmp',
+  'audio/wav',
+  'image/avif',
+  'image/heic',
+  'video/mp4',
+];
 
 function startsWith(head: Uint8Array, bytes: readonly number[], offset = 0): boolean {
   if (head.length < offset + bytes.length) return false;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { specTest } from '@putnami/spectest';
 
@@ -109,6 +110,50 @@ describe('browser entrypoints', () => {
       }
     },
   );
+
+  it('leaves the barrel tables out of a browser bundle that does not use them', async () => {
+    // A bundler keeps a module's top-level calls: the file type table, which
+    // serves upload validation on the server, reached every client bundle that
+    // imported one helper of the barrel. The package as published is what a
+    // consumer outside this repository bundles, and its build strips the
+    // annotations that would mark a call pure, so this test bundles that
+    // build: the arguments the npm package job passes for a browser entry
+    // (typescript/extension/internal/build/transpile.go).
+    const outdir = await mkdtemp(join(tmpdir(), 'utils-browser-'));
+    try {
+      const published = await Bun.build({
+        entrypoints: [join(import.meta.dir, '..', 'src', 'index.browser.ts')],
+        outdir,
+        target: 'browser',
+        env: 'disable',
+        minify: { syntax: true, whitespace: true, identifiers: true },
+        splitting: true,
+        format: 'esm',
+      });
+      expect(published.success).toBe(true);
+      const entry = join(outdir, 'escape-html.entry.ts');
+      await writeFile(
+        entry,
+        "import { escapeHtml } from './index.browser.js';\nexport const escaped = escapeHtml('<a>');\n",
+      );
+
+      for (const entrypoint of [join(import.meta.dir, 'fixtures', 'escape-html.entry.ts'), entry]) {
+        const build = await Bun.build({ entrypoints: [entrypoint], target: 'browser', minify: true });
+        expect(build.success).toBe(true);
+        const bundle = (await build.outputs[0]?.text()) ?? '';
+
+        expect(bundle).toContain('&lt;');
+        const markers = ['application/wasm', 'video/mp4', 'Symbol(', 'freeze('];
+        // One built-in descriptor each: Uuid, Email, Int, Url and DateIso.
+        markers.push('valid UUID', 'valid email', 'an integer', 'valid URL', 'ISO 8601');
+        for (const marker of markers) {
+          expect(bundle).not.toContain(marker);
+        }
+      }
+    } finally {
+      await rm(outdir, { recursive: true, force: true });
+    }
+  });
 
   specTest(
     'imports no Node built-in from any shared module',

@@ -65,8 +65,12 @@ export function validateSchema<S extends SchemaDefinition>(
   return { data, errors };
 }
 
-/** The options of a call that passes none: one object, which no one changes. */
-const NO_OPTIONS: ValidateOptions = Object.freeze({});
+/**
+ * The options of a call that passes none: one object, which no one changes. A
+ * literal, not an `Object.freeze` call, which a bundle that never validates
+ * would keep.
+ */
+const NO_OPTIONS: Readonly<ValidateOptions> = {};
 
 /**
  * The check of one schema, compiled once: for an input {@link validateSchema}
@@ -387,8 +391,13 @@ function cachedAcceptedInput(schema: SchemaDefinition, coerceStrings: boolean): 
   return compiled;
 }
 
-/** What a compiled check returns for a value `validateSchema` reports an error for. */
-const REJECTED: unique symbol = Symbol('rejected');
+/**
+ * What a compiled check returns for a value `validateSchema` reports an error
+ * for: an object of this module's own, which no input can be. An object
+ * literal, not a `Symbol()` call, which a bundle that never validates would
+ * keep.
+ */
+const REJECTED: object = {};
 
 /** The compiled check of one value: the value `validateSchema` returns for it, or {@link REJECTED}. */
 type ValueCheck = (raw: unknown) => unknown;
