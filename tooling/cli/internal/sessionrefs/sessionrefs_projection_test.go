@@ -34,9 +34,12 @@ func TestAReferenceThisCLICannotRebuildIsNamed(t *testing.T) {
 	other := bytes.Replace(end, []byte(`"projection":1,`), []byte(`"projection":2,`), 1)
 	digest := bytes.Replace(end, []byte(reference.Records), []byte("sha256:"+strings.Repeat("0", 64)), 1)
 	fewer := *entry
-	fewerResult := *entry.Result
+	fewerResult, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
 	fewerResult.Events = fewerResult.Events[:1]
-	fewer.Result = &fewerResult
+	fewer.WithResult(fewerResult)
 	for name, tc := range map[string]struct {
 		entries  Entries
 		line     []byte

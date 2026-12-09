@@ -63,8 +63,12 @@ func TestIngestTaskEntry_FirstWriterWins(t *testing.T) {
 	if err != nil || entry == nil {
 		t.Fatalf("LookupTaskEntry: %v (entry=%v)", err, entry)
 	}
-	if entry.Result.Data["who"] != "first" {
-		t.Errorf("first-writer-wins violated: result = %v, want first", entry.Result.Data["who"])
+	result, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
+	if result.Data["who"] != "first" {
+		t.Errorf("first-writer-wins violated: result = %v, want first", result.Data["who"])
 	}
 	if got := readDist(t, entry, "main.js"); got != "first" {
 		t.Errorf("files clobbered: %q, want first", got)

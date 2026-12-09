@@ -88,8 +88,8 @@ func TestVerifyCachedReportRequiresCurrentNativeProducerAndManifest(t *testing.T
 	if _, err := fresh.verifyCachedReport(reference); err == nil {
 		t.Fatal("stale task cache key was accepted after source input changed")
 	}
-	if entry.Result.Status != "success" {
-		t.Fatalf("fixture was not a successful native producer: %+v", entry.Result)
+	if entry.ResultHead.Status != "success" {
+		t.Fatalf("fixture was not a successful native producer: %+v", entry.ResultHead)
 	}
 }
 

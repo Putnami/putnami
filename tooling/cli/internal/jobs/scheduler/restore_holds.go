@@ -113,7 +113,7 @@ func (f *TreeForecast) RestoreHolds(job *ScheduledJob, entry *store.TaskEntry) b
 	if f == nil || f.ws == nil || f.cache == nil || job == nil || job.Project == nil || entry == nil {
 		return false
 	}
-	if cachekey.DeclaredSourceRewriter(job) && cachekey.JobResultFromEntryResult(entry.Result).SourceMutated {
+	if cachekey.DeclaredSourceRewriter(job) && entry.ResultHead.SourceMutated {
 		return false
 	}
 	if restoreReplacesVersionStamp(entry) && !f.stampHolds(job.Project) {

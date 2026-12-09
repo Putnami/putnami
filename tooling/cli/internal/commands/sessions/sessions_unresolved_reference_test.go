@@ -37,7 +37,7 @@ func TestSessionsInspectNamesTheReusedTasksItCannotRebuild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IngestTaskEntry: %v", err)
 	}
-	gone := &store.TaskEntry{Key: goneKey, Result: &result, ResultDigest: "sha256:" + strings.Repeat("d", 64)}
+	gone := (&store.TaskEntry{Key: goneKey, ResultDigest: "sha256:" + strings.Repeat("d", 64)}).WithResult(&result)
 
 	identity := func(project string) string {
 		return `{"key":"/` + project + `:build","scope":"project","project":{"id":"/` + project + `","name":"` + project + `"},"task":{"name":"build","command":"build","kind":"go-build"},"provider":{"extension":"@putnami/go"}}`

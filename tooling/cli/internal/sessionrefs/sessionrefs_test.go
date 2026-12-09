@@ -32,7 +32,11 @@ type testEntries map[string]*store.TaskEntry
 
 func (e testEntries) ReadReferencedResult(key, result string) *store.EntryResult {
 	if entry := e[key]; entry != nil && entry.ResultDigest == result {
-		return entry.Result
+		decoded, err := entry.DecodeResult()
+		if err != nil {
+			return nil
+		}
+		return decoded
 	}
 	return nil
 }
@@ -66,7 +70,7 @@ func testEntry(t *testing.T) *store.TaskEntry {
 		}
 		executed.Events = append(executed.Events, event)
 	}
-	return &store.TaskEntry{Key: testKey, Result: cachekey.EntryResultFromJobResult(&executed), ResultDigest: testDigest}
+	return (&store.TaskEntry{Key: testKey, ResultDigest: testDigest}).WithResult(cachekey.EntryResultFromJobResult(&executed))
 }
 
 // recordHit records, as the scheduler replays it, one task entry served: its
@@ -87,7 +91,11 @@ func recordHit(t *testing.T, entry *store.TaskEntry, byReference bool) []byte {
 		Extension: &extensionmodel.ExtensionDescription{Name: "@putnami/go", Path: "/ext"},
 		JobDef:    &extensionmodel.JobDefinition{Name: "test", ExtensionName: "@putnami/go"},
 	}
-	result := cachekey.JobResultFromEntryResult(entry.Result)
+	decoded, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
+	result := cachekey.JobResultFromEntryResult(decoded)
 	result.EntryRecords = &jobs.EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
 	result.Events = append(result.Events, cachekey.TaskArtifactEvent(jobs.TaskArtifact{
 		ID: cachekey.EvidenceFragmentArtifactID, Name: "Evidence fragments", Kind: "report", Path: cachekey.EvidenceFragmentFilename,

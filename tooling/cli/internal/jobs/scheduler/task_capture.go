@@ -561,16 +561,23 @@ func (s *Scheduler) restoreDeclaredCacheHit(
 		return nil
 	}
 
-	result := cachekey.JobResultFromEntryResult(entry.Result)
-	// Every event the result holds so far is the entry's: a session recorder
-	// may record them by reference to it. The events the restore
-	// appends below are this run's.
-	result.EntryRecords = &EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
-	if cachekey.DeclaredSourceRewriter(job) && result.SourceMutated {
+	if cachekey.DeclaredSourceRewriter(job) && entry.ResultHead.SourceMutated {
 		// The entry is keyed by the source bytes before the fixer ran. Reusing its
 		// successful status would skip the edits in this worktree.
 		return nil
 	}
+	result, err := cachekey.JobResultFromServedEntry(entry)
+	if err != nil {
+		// The head decoded, so the whole result does too (store.decodeResultHead);
+		// were it not to, the hit is a miss.
+		slog.Warn("declared restore skipped: cannot decode the entry's result; executing task",
+			"project", job.Project.Name, "job", job.JobDef.Name, "error", err)
+		return nil
+	}
+	// Every event the result holds so far is the entry's: a session recorder
+	// may record them by reference to it. The events the restore
+	// appends below are this run's.
+	result.EntryRecords = &EntryRecords{Key: entry.Key, Result: entry.ResultDigest, Events: len(result.Events)}
 	_, outputs, err := s.lockTaskOutputs(ctx, []*ScheduledJob{job}, nil, false)
 	defer outputs.release()
 	if err != nil {

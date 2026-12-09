@@ -24,7 +24,7 @@ func TestCacheManagerRemoteFacade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LookupTaskEntry of the materialized entry: %v", err)
 	}
-	if copied == nil || copied.Result.Status != "success" {
+	if copied == nil || copied.ResultHead.Status != "success" {
 		t.Fatalf("materialized entry = %#v", copied)
 	}
 

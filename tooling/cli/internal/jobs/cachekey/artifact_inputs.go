@@ -226,10 +226,10 @@ func publishRecordedArtifacts(job *jobmodel.ScheduledJob, key string, cache *sto
 		return
 	}
 	entry, err := cache.LookupTaskEntry(address)
-	if err != nil || entry == nil || entry.Result == nil {
+	if err != nil || entry == nil {
 		return
 	}
-	if DeclaredSourceRewriter(job) && JobResultFromEntryResult(entry.Result).SourceMutated {
+	if DeclaredSourceRewriter(job) && entry.ResultHead.SourceMutated {
 		return
 	}
 	for _, port := range job.ArtifactOutputs {

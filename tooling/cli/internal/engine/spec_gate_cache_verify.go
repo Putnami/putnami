@@ -63,7 +63,7 @@ func (source *cachedObservationRecovery) verifyCachedReport(report features.Veri
 		source.entriesMu.Lock()
 		entry := source.entries[native.Path]
 		source.entriesMu.Unlock()
-		if entry == nil || entry.Result == nil || entry.Result.Status != "success" || entry.Result.Error != nil || entry.Manifest == nil {
+		if entry == nil || entry.ResultHead.Status != "success" || entry.ResultHead.Error != nil || entry.Manifest == nil {
 			break
 		}
 		data, err := readCachedVerificationReport(source.cache.StoreRoot(), native.Path)

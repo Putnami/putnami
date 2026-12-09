@@ -1,0 +1,210 @@
+{
+  "status": "success",
+  "data": {
+    "coverageSummary": {
+      "covered": 1,
+      "coveredStatements": 1,
+      "fileCount": 1,
+      "files": [
+        {
+          "coveredStatements": 1,
+          "file": "lib9/hello.go",
+          "percentage": 100,
+          "totalStatements": 1
+        }
+      ],
+      "granularity": "statements",
+      "percentage": 100,
+      "total": 1,
+      "totalStatements": 1,
+      "uncoveredFiles": 0
+    },
+    "testCases": [
+      {
+        "durationMs": 0,
+        "name": "TestHello",
+        "status": "passed",
+        "suite": "lib9"
+      }
+    ],
+    "testSummary": {
+      "failed": 0,
+      "passed": 1,
+      "skipped": 0,
+      "total": 1
+    }
+  },
+  "events": [
+    {
+      "v": 2,
+      "type": "meta",
+      "time": "2026-12-09T11:57:18.815Z",
+      "level": "info",
+      "message": "Starting test",
+      "data": {
+        "extension": "@putnami/go",
+        "job": "test",
+        "level": "info",
+        "message": "Starting test",
+        "time": "2026-12-09T11:57:18.815Z",
+        "type": "meta"
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "tests-total",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 1
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "tests-passed",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 1
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "tests-failed",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 0
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "tests-skipped",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 0
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "coverage",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "percent",
+        "value": 100
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "coverage-statements-total",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 1
+      }
+    },
+    {
+      "v": 2,
+      "type": "metric",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "name": "coverage-statements-covered",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "metric",
+        "unit": "count",
+        "value": 1
+      }
+    },
+    {
+      "v": 2,
+      "type": "artifact",
+      "time": "2026-12-09T11:57:19.381Z",
+      "data": {
+        "id": "coverage",
+        "kind": "coverage",
+        "name": "Coverage Profile",
+        "path": ".putnami/out/libs/go/lib9/~test/coverage.out",
+        "time": "2026-12-09T11:57:19.381Z",
+        "type": "artifact"
+      }
+    },
+    {
+      "v": 2,
+      "type": "summary",
+      "time": "2026-12-09T11:57:19.470Z",
+      "message": "1/1 passed, 100.0% coverage",
+      "data": {
+        "message": "1/1 passed, 100.0% coverage",
+        "time": "2026-12-09T11:57:19.470Z",
+        "type": "summary"
+      }
+    },
+    {
+      "v": 2,
+      "type": "result",
+      "time": "2026-12-09T11:57:19.471Z",
+      "level": "info",
+      "message": "Job OK",
+      "data": {
+        "data": {
+          "coverageSummary": {
+            "covered": 1,
+            "coveredStatements": 1,
+            "fileCount": 1,
+            "files": [
+              {
+                "coveredStatements": 1,
+                "file": "lib9/hello.go",
+                "percentage": 100,
+                "totalStatements": 1
+              }
+            ],
+            "granularity": "statements",
+            "percentage": 100,
+            "total": 1,
+            "totalStatements": 1,
+            "uncoveredFiles": 0
+          },
+          "testCases": [
+            {
+              "durationMs": 0,
+              "name": "TestHello",
+              "status": "passed",
+              "suite": "lib9"
+            }
+          ],
+          "testSummary": {
+            "failed": 0,
+            "passed": 1,
+            "skipped": 0,
+            "total": 1
+          }
+        },
+        "level": "info",
+        "message": "Job OK",
+        "status": "OK",
+        "time": "2026-12-09T11:57:19.471Z",
+        "type": "result"
+      }
+    }
+  ]
+}

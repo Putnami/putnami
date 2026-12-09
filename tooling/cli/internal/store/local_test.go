@@ -66,7 +66,7 @@ func TestLocalStore_ConcurrentLookups(t *testing.T) {
 				t.Errorf("concurrent LookupTaskEntry: %v", err)
 				return
 			}
-			if got == nil || got.Result.Status != "success" {
+			if got == nil || got.ResultHead.Status != "success" {
 				t.Errorf("unexpected entry: %+v", got)
 			}
 		})

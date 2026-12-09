@@ -323,10 +323,14 @@ var errNoUploadResult = errors.New("the cache provider answered the upload with 
 // entry should not be uploaded.
 func (r *RemoteCache) PrepareTaskUpload(hash string, job *jobmodel.ScheduledJob, cm *store.CacheManager) (TaskUploadInput, bool) {
 	entry, err := cm.LookupTaskEntry(hash)
-	if err != nil || entry == nil || entry.Result == nil {
+	if err != nil || entry == nil {
 		return TaskUploadInput{}, false
 	}
 	if jobmodel.HasExternalEffects(job) {
+		return TaskUploadInput{}, false
+	}
+	result, err := entry.DecodeResult()
+	if err != nil {
 		return TaskUploadInput{}, false
 	}
 
@@ -346,7 +350,7 @@ func (r *RemoteCache) PrepareTaskUpload(hash string, job *jobmodel.ScheduledJob,
 	return TaskUploadInput{
 		uploadInput: uploadInput{
 			Key:      transfer.Key,
-			Result:   cachekey.ActionResultFromEntryResult(entry.Result, durationMs, sizeBytes, true),
+			Result:   cachekey.ActionResultFromEntryResult(result, durationMs, sizeBytes, true),
 			Manifest: transfer.Manifest,
 		},
 		Payload:          transfer.Payload,

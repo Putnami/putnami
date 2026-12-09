@@ -33,7 +33,11 @@ type referenceEntries map[string]*store.TaskEntry
 
 func (e referenceEntries) ReadReferencedResult(key, result string) *store.EntryResult {
 	if entry := e[key]; entry != nil && entry.ResultDigest == result {
-		return entry.Result
+		decoded, err := entry.DecodeResult()
+		if err != nil {
+			return nil
+		}
+		return decoded
 	}
 	return nil
 }
@@ -74,7 +78,7 @@ func referencedEndOf(key string, projection int) string {
 
 func referenceStore(t *testing.T) referenceEntries {
 	t.Helper()
-	return referenceEntries{referenceKey: {Key: referenceKey, ResultDigest: referenceDigest, Result: referenceResult()}}
+	return referenceEntries{referenceKey: (&store.TaskEntry{Key: referenceKey, ResultDigest: referenceDigest}).WithResult(referenceResult())}
 }
 
 // resolvedBytes is what a reader sends in place of line and its LF.

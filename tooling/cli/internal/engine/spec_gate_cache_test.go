@@ -541,7 +541,7 @@ func (f *recoveryPlanFixture) stageRemote(t *testing.T, remote *remoteEntryFake,
 	}
 	remote.mu.Lock()
 	remote.hits[hash] = remoteEntryHit{
-		hit:      store.RemoteTaskEntryHit{Key: hash, Result: entry.Result, Manifest: transfer.Manifest},
+		hit:      store.RemoteTaskEntryHit{Key: hash, Result: decodedResult(t, entry), Manifest: transfer.Manifest},
 		exchange: exchange,
 	}
 	remote.mu.Unlock()
@@ -759,4 +759,14 @@ func TestRecoverReportsWithoutARunRemoteReadsTheLocalStoreOnly(t *testing.T) {
 	if len(recovery.Unconsulted) != 1 || !strings.HasSuffix(recovery.Unconsulted[0].Reason, "has no cache entry for these inputs") {
 		t.Fatalf("recovery = %+v, want the candidate unconsulted for a missing entry", recovery)
 	}
+}
+
+// decodedResult is entry's whole result.
+func decodedResult(t *testing.T, entry *store.TaskEntry) *store.EntryResult {
+	t.Helper()
+	result, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
+	return result
 }

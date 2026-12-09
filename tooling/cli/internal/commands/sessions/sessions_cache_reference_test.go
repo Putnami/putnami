@@ -24,7 +24,11 @@ import (
 // by projection, whose digest is this CLI's.
 func withCacheReference(t *testing.T, end string, key string, entry *store.TaskEntry, projection int) string {
 	t.Helper()
-	result := cachekey.JobResultFromEntryResult(entry.Result)
+	decoded, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
+	result := cachekey.JobResultFromEntryResult(decoded)
 	cases := jobs.TaskResultOf(nil, result).TestCases
 	records, ok := output.CachedRecords([]byte(end), result.Events, cases)
 	if !ok {

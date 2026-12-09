@@ -54,7 +54,10 @@ func TestPinnedResultsOutliveCollectionWhileTheirSessionIsRetained(t *testing.T)
 		results[n] = putResult(t, s, hashN(n), n)
 		writeLastUsed(taskBlobDir(s, hashN(n)), now.Add(-48*time.Hour), 1)
 	}
-	want := publishedEntry(s, hashN(2)).Result
+	want, err := publishedEntry(s, hashN(2)).DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
 	session := filepath.Join(t.TempDir(), ".putnami", "sessions", "20261127-120000-abc123")
 	if err := os.MkdirAll(session, 0o755); err != nil {
 		t.Fatal(err)

@@ -854,7 +854,7 @@ func dryRunCacheStates(req *Request, ws *workspace.Workspace, planned []*schedul
 			if cachekey.DeclaredSourceRewriter(job) {
 				entryKey, _ := entryKeys(job, key)
 				entry, err := cache.LookupTaskEntry(entryKey)
-				return err == nil && entry != nil && !cachekey.JobResultFromEntryResult(entry.Result).SourceMutated
+				return err == nil && entry != nil && !entry.ResultHead.SourceMutated
 			}
 			return true
 		},

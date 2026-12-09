@@ -302,10 +302,14 @@ func artifactDigest(
 		return "", false, nil
 	}
 	entry, err := local.LookupTaskEntry(key)
-	if err != nil || entry == nil || entry.Result == nil {
+	if err != nil || entry == nil {
 		return "", false, err
 	}
-	result := *entry.Result
+	decoded, err := entry.DecodeResult()
+	if err != nil {
+		return "", false, nil
+	}
+	result := *decoded
 	result.Events = nil
 	outputs, manifest := comparableArtifacts(entry, contract, opts)
 	payload, err := json.Marshal(struct {

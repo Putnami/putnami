@@ -271,8 +271,14 @@ type TaskEntry struct {
 	// Address is the derived store address (see TaskEntryAddress).
 	Address string `json:"-"`
 
-	// Result is the structured job result (result.json).
-	Result *EntryResult `json:"-"`
+	// ResultHead is the head of the job result (result.json), decoded into
+	// its own types at lookup (EntryResultHead). DecodeResult decodes the
+	// whole result.
+	ResultHead EntryResultHead `json:"-"`
+
+	// result is result.json as it is on disk. It is shared by every copy of
+	// the entry a lookup returns, and never written.
+	result []byte
 
 	// ResultDigest is the SHA-256 of result.json as it is on disk,
 	// "sha256:<hex>": a reader that rebuilds records from this entry checks the
@@ -300,6 +306,33 @@ type TaskEntry struct {
 	// Witness identifies the files the lookup read the entry from, when they
 	// answer for it (EntryWitness); its zero value otherwise.
 	Witness EntryWitness `json:"-"`
+}
+
+// DecodeResult decodes the whole job result, data and events included, into
+// a value only the caller holds: a served hit replays it and hands its data
+// to the run without copying it again. An entry whose result does not decode
+// must be served as a miss.
+func (e *TaskEntry) DecodeResult() (*EntryResult, error) {
+	if e == nil || e.result == nil {
+		return nil, errors.New("task entry carries no result")
+	}
+	return UnmarshalResult(e.result)
+}
+
+// WithResult sets the entry's result as result.json would hold it, for an
+// entry built in memory rather than read from a blob.
+func (e *TaskEntry) WithResult(result *EntryResult) *TaskEntry {
+	data, err := json.Marshal(result)
+	if err != nil {
+		panic(fmt.Sprintf("encode task entry result: %v", err))
+	}
+	head, err := decodeResultHead(data)
+	if err != nil {
+		panic(fmt.Sprintf("decode task entry result head: %v", err))
+	}
+	e.result = data
+	e.ResultHead = head
+	return e
 }
 
 // Output returns the recorded output with the given id.
@@ -481,11 +514,12 @@ func loadTaskEntry(blobDir, address string) *TaskEntry {
 	if err != nil {
 		return nil // published entries always have one; a torn blob is a miss
 	}
-	result, err := UnmarshalResult(resultData)
+	head, err := decodeResultHead(resultData)
 	if err != nil {
 		return nil
 	}
-	entry.Result = result
+	entry.ResultHead = head
+	entry.result = resultData
 	resultSum := sha256.Sum256(resultData)
 	entry.ResultDigest = "sha256:" + hex.EncodeToString(resultSum[:])
 

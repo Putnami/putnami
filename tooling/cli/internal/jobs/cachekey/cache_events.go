@@ -14,7 +14,7 @@ import (
 // sourceMutationDataKey is cache-private metadata carried in ActionResult.Data
 // so both local and remote cache entries retain it without widening the cache
 // protocol. It is removed before results reach renderers or callers.
-const sourceMutationDataKey = "__putnami_source_mutation_v1"
+const sourceMutationDataKey = store.SourceMutationDataKey
 
 func JobResultFromEntryResult(result *store.EntryResult) *jobmodel.JobResult {
 	// Reuse provenance is intentionally applied by the caller: an identical
@@ -30,6 +30,39 @@ func JobResultFromEntryResult(result *store.EntryResult) *jobmodel.JobResult {
 		out.Error = &jobmodel.JobError{Message: result.Error.Message, Code: result.Error.Code}
 	}
 	return out
+}
+
+// JobResultFromServedEntry decodes the result of an entry a hit serves into
+// the run's own JobResult. The decoded result belongs to the caller alone, so
+// its data and events move into the JobResult without the copy
+// JobResultFromEntryResult makes of a result another reader may hold.
+func JobResultFromServedEntry(entry *store.TaskEntry) (*jobmodel.JobResult, error) {
+	result, err := entry.DecodeResult()
+	if err != nil {
+		return nil, err
+	}
+	out := &jobmodel.JobResult{Status: result.Status}
+	out.Data, out.SourceMutated = resultDataWithoutSourceMutation(result.Data)
+	if len(result.Events) > 0 {
+		out.Events = make([]jobmodel.RawJobEvent, 0, len(result.Events))
+		for _, ev := range result.Events {
+			if ev.Type == "" {
+				continue
+			}
+			out.Events = append(out.Events, jobmodel.RawJobEvent{
+				Version: ev.Version,
+				Type:    ev.Type,
+				Time:    ev.Time,
+				Level:   ev.Level,
+				Message: ev.Message,
+				Data:    ev.Data,
+			})
+		}
+	}
+	if result.Error != nil {
+		out.Error = &jobmodel.JobError{Message: result.Error.Message, Code: result.Error.Code}
+	}
+	return out, nil
 }
 
 func EntryResultFromJobResult(result *jobmodel.JobResult) *store.EntryResult {

@@ -61,8 +61,8 @@ func TestMaterialize_CreatesAReadableEntry(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("LookupTaskEntry after materialize: %v (entry=%v)", err, got)
 	}
-	if got.Result.Status != "success" {
-		t.Errorf("result status = %q, want success", got.Result.Status)
+	if got.ResultHead.Status != "success" {
+		t.Errorf("result status = %q, want success", got.ResultHead.Status)
 	}
 	if got.Manifest == nil || len(got.Manifest.Files) != 1 {
 		t.Fatalf("manifest not restored: %+v", got.Manifest)

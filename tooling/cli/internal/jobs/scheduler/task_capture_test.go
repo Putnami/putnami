@@ -1214,7 +1214,7 @@ func TestMutatingSourceRewriterEntryIsNeverReused(t *testing.T) {
 	if err != nil || entry == nil {
 		t.Fatalf("lookup mutation marker: entry=%v err=%v", entry, err)
 	}
-	stored := cachekey.JobResultFromEntryResult(entry.Result)
+	stored := cachekey.JobResultFromEntryResult(decodedEntryResult(t, entry))
 	if !stored.SourceMutated {
 		t.Fatal("task-owned entry lost the source-mutation marker")
 	}

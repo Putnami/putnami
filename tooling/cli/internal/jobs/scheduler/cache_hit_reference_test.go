@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"go.putnami.dev/protocol/features/spectest"
+	"go.putnami.dev/tooling/cli/internal/store"
 )
 
 // TestALocalHitNamesTheEntryItsEventsCameFrom serves a task from its local
@@ -28,7 +29,7 @@ func TestALocalHitNamesTheEntryItsEventsCameFrom(t *testing.T) {
 	if hit == nil || hit.Reuse != ReuseLocalCache {
 		t.Fatalf("result = %+v, want a local hit", hit)
 	}
-	want := EntryRecords{Key: hash, Result: entry.ResultDigest, Events: len(entry.Result.Events)}
+	want := EntryRecords{Key: hash, Result: entry.ResultDigest, Events: len(decodedEntryResult(t, entry).Events)}
 	if hit.EntryRecords == nil || *hit.EntryRecords != want || want.Events == 0 {
 		t.Fatalf("EntryRecords = %+v, want %+v", hit.EntryRecords, want)
 	}
@@ -71,4 +72,14 @@ func TestAReplayMarksOnlyTheEventsTheEntrySupplied(t *testing.T) {
 			t.Fatalf("a result that names no entry replayed %+v marked", event)
 		}
 	}
+}
+
+// decodedEntryResult is entry's whole result.
+func decodedEntryResult(t *testing.T, entry *store.TaskEntry) *store.EntryResult {
+	t.Helper()
+	result, err := entry.DecodeResult()
+	if err != nil {
+		t.Fatalf("decode the entry's result: %v", err)
+	}
+	return result
 }

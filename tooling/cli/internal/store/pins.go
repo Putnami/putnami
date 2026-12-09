@@ -156,7 +156,11 @@ func (s *LocalStore) ReadReferencedResult(key, result string) *EntryResult {
 	if entry == nil || entry.ResultDigest != result {
 		return nil
 	}
-	return entry.Result
+	parsed, err := entry.DecodeResult()
+	if err != nil {
+		return nil
+	}
+	return parsed
 }
 
 // pinPath is the pin of the session recorded in the absolute directory dir.

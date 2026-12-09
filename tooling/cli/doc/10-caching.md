@@ -722,7 +722,7 @@ the key it computes when it starts, never on a precomputed key.
 
 1. Compute the cache key hash.
 2. Check if the task-owned entry exists under `blobs/`, at the address the key and the entry format give (see [Task-owned entries](#task-owned-entries-declared-outputs)).
-3. Read `result.json` to restore the job result (status, data, error, and compact summary events).
+3. Read `result.json`. A lookup decodes only its head into typed fields (status, error, the source-mutation bit) and checks the shape of the rest, so asking whether an entry is there, as the remote cache negotiation and a dry run do, builds no JSON tree. A served hit decodes the whole result (data and compact summary events) once, into the run's own copy. An entry whose result does not decode is a miss.
 4. Materialize each declared output from the entry's `files/` to its real location. A destination that already holds the output (the same files, bytes, permission bits and directories, outside the subtrees it cedes) is left untouched: its bytes are compared with the manifest's digests through the file index, so an unchanged run neither reads the entry's files nor rewrites the output, and the output keeps the stat the index recorded.
    Only the outputs the restore wrote, or found holding the output but changed since the run began to read the tree, are then invalidated: the memoized input digests, the run's candidate cut and the source bindings they can move. The stamp is invalidated too when the restore's re-stamp rewrote it. A restore where nothing counts invalidates nothing; one that failed invalidates every recorded output.
 5. Skip subprocess execution.
