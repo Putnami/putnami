@@ -205,6 +205,7 @@
     "cli/job-planning-execution#a-dry-run-reports-what-the-cache-serves",
     "cli/job-planning-execution#a-flag-takes-its-ci-default-when-ci-is-set",
     "cli/job-planning-execution#a-group-default-takes-positionals",
+    "cli/job-planning-execution#a-host-dependent-result-is-never-cached",
     "cli/job-planning-execution#a-key-folds-the-artifact-it-binds",
     "cli/job-planning-execution#a-key-reads-a-dependency-that-publishes-none",
     "cli/job-planning-execution#a-package-run-with-no-channel-on-says-which-option-to-set",
