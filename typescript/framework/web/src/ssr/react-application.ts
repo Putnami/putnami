@@ -53,6 +53,7 @@ import { ReactStaticServer } from './react-static-server';
 import { PutnamiReactConfig, type PutnamiReactConfigExtras } from './react-ssr.config';
 import { RouteMiddlewareResolver } from './route-middleware-resolver';
 import { applyMiddlewareSource, type MiddlewareSource } from './route-middleware.utils';
+import { compressingPage } from './html-compression';
 import { type StaticEtagSource, withStaticEtag } from './static-etag';
 import { resolveLayoutOrDefinition, resolvePageComponent, resolvePageOrDefinition } from './route-module.utils';
 import {
@@ -342,6 +343,9 @@ export class ReactApplication {
     }
     // A locale with a domain is served there: its prefix on the site moves to it.
     if (settings && Object.keys(settings.domains).length > 0) served = servingOnDomain(served, settings);
+    // Outermost: the page's ETag and its cache see the document as rendered.
+    // A pre-rendered page is compressed once per document, any other per request.
+    if (this.config.compression !== false) served = compressingPage(served);
     this.httpPlugin.get(httpRoute, served, {
       ...this.routeOptions(),
       accept: ['text/html', '*/*'],
@@ -605,7 +609,10 @@ export class ReactApplication {
           middleware: pageMiddleware,
           routeOptions: this.routeOptions(),
           // Never cached: the page answers one submission.
-          render: () => createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, undefined),
+          render: () => {
+            const renderer = createPageRenderer(this.renderContext(), `${prefix}${localeRoute}`, undefined);
+            return this.config.compression === false ? renderer : compressingPage(renderer);
+          },
         });
       }
     }

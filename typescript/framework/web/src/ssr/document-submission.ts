@@ -82,5 +82,5 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Headers that describe the JSON body, which the page replaces. */
 function isBodyHeader(name: string): boolean {
   const lower = name.toLowerCase();
-  return lower === 'content-type' || lower === 'content-length';
+  return lower === 'content-type' || lower === 'content-length' || lower === 'content-encoding' || lower === 'etag';
 }

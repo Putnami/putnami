@@ -222,7 +222,11 @@
     },
     {
       "id": "client-file-encoding",
-      "text": "The client build writes each script and stylesheet gzipped. The server answers those bytes, with Content-Encoding: gzip, only to a request whose Accept-Encoding accepts gzip with a quality above 0, and the decompressed bytes to any other request, one without the header included; both answers carry Vary: Accept-Encoding. A file the build does not compress, such as a font, is answered as it is."
+      "text": "The client build writes scripts and stylesheets gzipped; the server sends them gzipped when Accept-Encoding accepts gzip, decompressed otherwise, with Vary: Accept-Encoding; a file it does not compress, such as a font, as it is."
+    },
+    {
+      "id": "html-encoding",
+      "text": "Page HTML is sent Brotli-, else gzip-encoded as Accept-Encoding allows, with Vary: Accept-Encoding; rendered pages compress as they stream, pre-rendered ones once per document, unless react({ compression: false })."
     },
     {
       "id": "stylesheets-compile-at-build-time",

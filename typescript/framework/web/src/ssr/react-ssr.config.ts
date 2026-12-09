@@ -54,6 +54,14 @@ export const PutnamiReactConfig = Config('putnami.react', {
    * proxy or your own CsrfMiddleware handles CSRF. Default: `true`.
    */
   csrf: Default(Boolean, true),
+  /**
+   * Compress page HTML for a request whose Accept-Encoding accepts it: Brotli
+   * first, then gzip. A rendered page compresses as it streams; a pre-rendered
+   * page, once per document. Every page answer varies on Accept-Encoding. Set
+   * to `false` to send pages plain, e.g. when a reverse proxy compresses them.
+   * Default: `true`.
+   */
+  compression: Default(Boolean, true),
 });
 
 const PAGES_FOLDER_SETTING =

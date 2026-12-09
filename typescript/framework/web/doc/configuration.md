@@ -176,6 +176,53 @@ option marks React routes as CSRF-exempt, including from the root HTTP
 middleware; reserve it for applications whose protection is enforced outside
 the Putnami request pipeline.
 
+### `compression`
+
+**Type:** `boolean`
+**Default:** `true`
+
+Compress page HTML for a request whose `Accept-Encoding` accepts it: Brotli
+when the request accepts `br`, gzip when it accepts gzip and not Brotli, the
+plain HTML otherwise. Every HTML page answer, its `304` included, carries
+`Vary: Accept-Encoding`, so a cache in front keeps one answer per coding; a
+redirect or a route data answer on a page route is left as it is.
+
+- A rendered page compresses as it streams, at the levels that cost the least
+  CPU for their bytes (Brotli 2, gzip 3). A document rendered in one go is
+  compressed in one call; a page with a pending Suspense boundary sends its
+  compressed shell first and each boundary as it resolves. The page a form
+  posted without JavaScript answers is compressed the same way.
+- A pre-rendered page (`.static()`, SSG or ISR) is compressed once per document
+  and coding, at higher levels (Brotli 9, gzip 6), and served from memory
+  afterwards. An SSG page keeps its bytes with the build's file it serves. An
+  ISR or live-cached page keeps them in a table of its route, by cache key and
+  locale, that holds the first 1,024 documents the route serves and replaces
+  an entry when its document changes; it releases no entry when the cache
+  drops one. A cached page past that bound, and a path the build did not
+  write, rendered for its request, are compressed for each request at the
+  per-request levels.
+- A string or byte body under 1 KiB is sent as it is; a streamed page is
+  always compressed.
+- A coded answer carries the weak ETag of its coding: `W/"<tag>-br"` or
+  `W/"<tag>-gzip"` for a page whose ETag is `"<tag>"`, as RFC 9110 asks of
+  another representation. An `If-None-Match` that names it, weak or strong, in
+  a list or as `*`, gets a `304`; the tag of another coding gets the page.
+
+`bench/html-compression` measures the cost per page size: on a 4-vCPU Xeon,
+Brotli 2 compresses a 40 KB page to 3.7 KB in about 90 µs.
+
+Set to `false` to send pages plain, for example when a reverse proxy or a CDN
+compresses them, or to leave per-request work out of a profile:
+
+```typescript
+react({
+  compression: false, // Send page HTML uncompressed
+})
+```
+
+Client scripts and stylesheets do not depend on it: the build writes them
+gzipped (see [Styling](./styling.md)).
+
 ### `isDevelopment`
 
 **Type:** `boolean`

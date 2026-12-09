@@ -592,6 +592,20 @@
           }
         },
         {
+          "id": "html-encoding",
+          "stage": "coded",
+          "evidenceKinds": ["attestation"],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-page-answers-brotli-gzip-or-plain-by-accept-encoding",
+              "a-streamed-page-sends-its-compressed-shell-before-a-pending-boundary",
+              "a-pre-rendered-page-is-compressed-once-per-document",
+              "the-profiles-of-the-fixture-send-the-coding-they-name"
+            ]
+          }
+        },
+        {
           "id": "stylesheets-compile-at-build-time",
           "stage": "coded",
           "evidenceKinds": ["attestation"],

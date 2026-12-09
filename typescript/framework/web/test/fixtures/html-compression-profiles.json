@@ -1,0 +1,13 @@
+{
+  "acceptEncoding": "gzip, deflate, br, zstd",
+  "profiles": {
+    "default": {
+      "react": {},
+      "contentEncoding": "br"
+    },
+    "minimal": {
+      "react": { "securityHeaders": false, "csrf": false, "compression": false },
+      "contentEncoding": "identity"
+    }
+  }
+}

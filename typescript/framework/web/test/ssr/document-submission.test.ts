@@ -4,6 +4,7 @@
  * HTML, and keeps answering data to the client action and to JSON clients.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { brotliDecompressSync } from 'node:zlib';
 import { application, HttpPlugin, json, redirect } from '@putnami/application';
 import { createTestApp, type TestApp } from '@putnami/application/testing';
 import { specTest } from '@putnami/runtime/spectest';
@@ -144,6 +145,26 @@ describe('a form posted without JavaScript', () => {
       expect(routeData).toEqual({ status: 422, ok: false, title: '   ', error: 'Title is required.' });
     },
   );
+
+  it('answers the page compressed for a browser that accepts Brotli', async () => {
+    const { cookie, token } = await csrf();
+    const response = await fetch(`${base}/tasks/new`, {
+      method: 'POST',
+      redirect: 'manual',
+      decompress: false,
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: cookie,
+        Accept: BROWSER_ACCEPT,
+        'Accept-Encoding': 'gzip, deflate, br, zstd',
+      },
+      body: new URLSearchParams({ _csrf: token, title: '   ' }),
+    });
+    expect(response.status).toBe(422);
+    expect(response.headers.get('Content-Encoding')).toBe('br');
+    const html = brotliDecompressSync(new Uint8Array(await response.arrayBuffer())).toString();
+    expect(html).toContain('<p id="error">Title is required.</p>');
+  });
 
   it('answers 200 for data the action returns as a plain object', async () => {
     const response = await submit('ok', { Accept: BROWSER_ACCEPT });

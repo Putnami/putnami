@@ -16,6 +16,7 @@ import { readStaticBuildVersion, restampBuildVersion } from './static-build-vers
 import { readStaticScriptHashes, type StaticScriptHashes } from './static-script-hashes';
 import { setContextSlot } from '../shared/context-slots';
 import { type StaticRenderResult, staticHtmlResponse, staticRedirectResponse } from './static-render';
+import { HTML_DOCUMENT_ENCODINGS_CONTEXT_KEY, type DocumentEncodings } from './html-compression';
 
 const CACHE_NAME = 'web-static';
 
@@ -104,7 +105,19 @@ interface ServedPage {
   redirect?: string;
   /** The CSP hash sources of the inline scripts of the page head. */
   scriptHashes?: readonly string[];
+  /**
+   * The compressed bytes of `html`, by coding, for a pre-rendered SSG file
+   * this handler keeps. Absent on a page rendered for one request.
+   */
+  encodings?: DocumentEncodings;
 }
+
+/**
+ * The cached ISR and live documents of one route whose compressed bytes the
+ * route keeps, at most: the first ones it serves. A cached document of
+ * another key is compressed for each request, at the per-request levels.
+ */
+const MAX_KEPT_CACHED_DOCUMENTS = 1024;
 
 /** The page a static render resolved to. */
 function renderedPage(result: StaticRenderResult): ServedPage {
@@ -206,7 +219,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
   // therefore bounded by the pages the build wrote for this route, whatever
   // pathnames clients send; a path missing from the build is looked up again
   // on each request and renders live. Concurrent first requests share one read.
-  const prebuiltPages = new Map<string, Promise<string | undefined>>();
+  const prebuiltPages = new Map<string, Promise<{ html: string; encodings: DocumentEncodings } | undefined>>();
   let canonicalStaticDir: string | undefined;
   const isCanonical = (filePath: string, relative: string): boolean => {
     try {
@@ -235,12 +248,13 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     const written = recordedHashes[relative] ? relative : writtenName(joinPath(staticDir, relative));
     return { html, status: 200, scriptHashes: written === undefined ? undefined : recordedHashes[written] };
   };
-  const prebuiltPage = (pathname: string): Promise<string | undefined> => {
+  const prebuiltPage = (pathname: string): Promise<{ html: string; encodings: DocumentEncodings } | undefined> => {
     const relative = staticHtmlPath(pathname);
     const filePath = joinPath(staticDir, relative);
     let page = prebuiltPages.get(filePath);
     if (!page) {
-      page = readPrebuilt(filePath, restamp);
+      // The page's compressed bytes are kept with it, as long as it is kept.
+      page = readPrebuilt(filePath, restamp).then((html) => (html === undefined ? undefined : { html, encodings: {} }));
       prebuiltPages.set(filePath, page);
       page.then(
         (html) => {
@@ -253,13 +267,30 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
   };
   const readBuildOutput = (pathname: string) => readPrebuilt(joinPath(staticDir, staticHtmlPath(pathname)), restamp);
 
+  // The compressed bytes of the documents the cache serves, by cache key, kept
+  // while the cache serves the same document: an entry another process filled,
+  // or one read back after a restart, is kept at its first serve here.
+  const cachedEncodings = new Map<string, { html: string; encodings: DocumentEncodings }>();
+  const keptEncodings = (key: string, page: ServedPage): DocumentEncodings | undefined => {
+    if (page.status !== 200 || page.redirect !== undefined) return undefined;
+    let entry = cachedEncodings.get(key);
+    if (!entry && cachedEncodings.size >= MAX_KEPT_CACHED_DOCUMENTS) return undefined;
+    if (entry?.html !== page.html) {
+      entry = { html: page.html, encodings: {} };
+      cachedEncodings.set(key, entry);
+    }
+    return entry.encodings;
+  };
+
   // The page carries no nonce: the security headers allow its head scripts
   // by the hashes published on the request context.
-  const toResponse = (ctx: HttpRequestContext, served: ServedPage) => {
+  const toResponse = (ctx: HttpRequestContext, served: ServedPage, cacheKey?: string) => {
     if (served.redirect !== undefined) return staticRedirectResponse(served.redirect, served.status);
     if (served.scriptHashes && served.scriptHashes.length > 0) {
       setContextSlot(ctx, CSP_SCRIPT_HASHES_CONTEXT_KEY, served.scriptHashes);
     }
+    const encodings = served.encodings ?? (cacheKey === undefined ? undefined : keptEncodings(cacheKey, served));
+    if (encodings) setContextSlot(ctx, HTML_DOCUMENT_ENCODINGS_CONTEXT_KEY, { html: served.html, encodings });
     return staticHtmlResponse(served.html, served.status);
   };
 
@@ -283,7 +314,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
           registerTags(tags, liveKey);
           return page;
         });
-        return toResponse(ctx, served);
+        return toResponse(ctx, served, liveKey);
       } catch (error) {
         if (error instanceof UncachedPage) return toResponse(ctx, error.page);
         throw error;
@@ -293,9 +324,13 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     const produce = async (): Promise<ServedPage> => {
       // ISR keeps its served HTML in the `web-static` cache and reads the build
       // output only on its first serve or after a failed refresh.
-      const prebuilt = isIsr ? await readBuildOutput(pathname) : await prebuiltPage(pathname);
-      if (prebuilt !== undefined) {
-        return prebuiltServed(pathname, prebuilt);
+      if (isIsr) {
+        const prebuilt = await readBuildOutput(pathname);
+        if (prebuilt !== undefined) return prebuiltServed(pathname, prebuilt);
+      } else {
+        const prebuilt = await prebuiltPage(pathname);
+        if (prebuilt !== undefined)
+          return { ...prebuiltServed(pathname, prebuilt.html), encodings: prebuilt.encodings };
       }
       // Not pre-rendered (e.g. a legacy URL the loader redirects, or a path
       // missing from `paths()`): render live and honour any loader redirect.
@@ -320,9 +355,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       }
     };
 
-    let builder = cache(CACHE_NAME).for(cacheKey);
-    if (ttlMs) builder = builder.ttl(ttlMs);
-    const served = await builder.fetch<ServedPage>(async () => {
+    const fill = async (): Promise<ServedPage> => {
       // First serve: use the build output, but only while the page's tags are
       // still fresh. Every later cache miss (TTL lapse or tag revalidation), and
       // any first serve after one of the page's tags was already revalidated,
@@ -336,8 +369,11 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
       }
       seeded.add(cacheKey);
       return refresh();
-    });
+    };
 
-    return toResponse(ctx, served);
+    let builder = cache(CACHE_NAME).for(cacheKey);
+    if (ttlMs) builder = builder.ttl(ttlMs);
+    const served = await builder.fetch<ServedPage>(fill);
+    return toResponse(ctx, served, cacheKey);
   };
 }

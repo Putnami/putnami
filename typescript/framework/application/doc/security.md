@@ -357,7 +357,7 @@ const server = http({ port: 3000 })
 ### How it works
 
 1. Checks the response `Content-Type` against compressible types (`application/json`, `text/html`, `text/css`, `application/javascript`, `image/svg+xml`, etc.).
-2. Negotiates encoding from the request's `Accept-Encoding` header, as RFC 9110 reads it: no header accepts no coding, `gzip;q=0` refuses gzip, and the accepted coding of highest quality wins. `negotiateContentEncoding(header, offered)` applies the same rule for your own routes.
+2. Negotiates encoding from the request's `Accept-Encoding` header, as RFC 9110 reads it: no header accepts no coding, `gzip;q=0` refuses gzip, and the accepted coding of highest quality wins. `negotiateContentEncoding(header, offered)` applies the same rule for your own routes, and `appendVary(response, 'Accept-Encoding')` adds the field to a response's `Vary` while keeping the fields it already names.
 3. If the response body exceeds the threshold, compresses and sets `Content-Encoding` and `Vary: Accept-Encoding`.
 4. Existing response headers (CORS, cookies, rate limit, custom) are preserved.
 5. Responses already encoded or below the threshold pass through unchanged.

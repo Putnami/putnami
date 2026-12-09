@@ -3,6 +3,7 @@ export * from './compression.middleware';
 export * from './cors.middleware';
 export * from './csrf.middleware';
 export { negotiateContentEncoding } from './content-coding';
+export { appendVary } from './vary';
 export { parseAccept, negotiateType, negotiateResponse } from './content-negotiation';
 export { isDevHtmlRequest, renderDevErrorPage } from './dev-error-page';
 export { DeclaredErrorException } from './declared-error';
