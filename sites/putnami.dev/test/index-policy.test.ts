@@ -218,8 +218,8 @@ describe('deployed composition', () => {
 /**
  * The configuration the platform publishes for an environment, computed by the
  * Cloud extension's own `config publish --dry-run`: it merges the shared
- * `conf/.env.yaml` and `conf/env.<env>.yaml` in publish order, fills the
- * schema defaults and writes nothing. No value of the files read alone says
+ * `conf/.env.yaml` and `conf/env.<env>.yaml` in publish order and writes
+ * nothing. It stores no schema default: the site resolves those at boot. No value of the files read alone says
  * what the environment gets: a value in the shared file reaches them all.
  */
 function publishedConfig(environment: string): Record<string, Record<string, unknown>> {
@@ -248,15 +248,30 @@ describe('deployed environments', () => {
       requirement: 'staging-stays-off-the-index',
       check: 'staging-config-is-off-index-and-unmeasured',
     },
-    () => {
+    async () => {
       const staging = publishedConfig('staging');
       expect(staging['app']?.['indexable']).toBe(false);
       expect(staging['analytics']?.['enabled']).toBe(false);
 
-      // Prod keeps the default and the measurement it had.
+      // Prod keeps the default and the measurement it had. Publish stores no
+      // schema default, so prod sets no `app.indexable`: boot the site on what
+      // prod publishes and read what it serves.
       const prod = publishedConfig('prod');
-      expect(prod['app']?.['indexable']).toBe(true);
+      expect(prod['app']?.['indexable']).not.toBe(false);
       expect(prod['analytics']?.['enabled']).toBe(true);
+      const { app, baseUrl } = await startSite(prod);
+      try {
+        const page = await fetch(`${baseUrl}/page`);
+        await page.arrayBuffer();
+        expect(page.headers.get('x-robots-tag')).toBeNull();
+        const robots = await fetch(`${baseUrl}/robots.txt`);
+        expect(Buffer.from(await robots.arrayBuffer()).equals(COMMITTED_ROBOTS_TXT)).toBe(true);
+      } finally {
+        await app.stop();
+        if (originalConfigData === undefined) delete process.env['CONFIG_DATA'];
+        else process.env['CONFIG_DATA'] = originalConfigData;
+        resetConfigLoader();
+      }
     },
     // Two runs of the CLI, each a few seconds on a loaded machine: well past bun's 5 s default.
     { timeout: 60_000 },
