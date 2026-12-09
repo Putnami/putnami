@@ -6,6 +6,7 @@ import (
 	"context"
 	stderrors "errors"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -350,6 +351,7 @@ func TestSavePrunesDroppedKeys(t *testing.T) {
 // TestSaveDoesNotPruneOtherKeyrings proves pruning is scoped to the store's own
 // keyring_id: re-seeding one keyring never touches another keyring's rows.
 func TestSaveDoesNotPruneOtherKeyrings(t *testing.T) {
+	spectest.Proves(t, "go/signing-key-rotation", "keyring-isolation", "a-save-prunes-only-its-own-keyring")
 	pool := provisionPool(t)
 	ctx := context.Background()
 	store := newStore(t, pool)
@@ -370,7 +372,146 @@ func TestSaveDoesNotPruneOtherKeyrings(t *testing.T) {
 	assertCount(t, ctx, pool, 1, "keyring_id = 'other' AND kid = 'other-k'")
 }
 
+// seedTwoKeyrings saves an active key in keyring "a" and an active and a
+// retiring key in keyring "b", and returns the stores bound to each.
+func seedTwoKeyrings(t *testing.T, ctx context.Context, pool *database.Pool) (a, b *DBKeyringStore) {
+	t.Helper()
+	a = newKeyringStore(t, pool, "a")
+	b = newKeyringStore(t, pool, "b")
+	if err := a.Save(ctx, &keyring.PrivateKeyring{Keys: []keyring.PrivateJWK{
+		{Kty: "EC", Kid: "a1", Alg: "ES256", State: keyring.KeyStateActive, D: "a1-secret"},
+	}}); err != nil {
+		t.Fatalf("Save keyring a: %v", err)
+	}
+	if err := b.Save(ctx, &keyring.PrivateKeyring{Keys: []keyring.PrivateJWK{
+		{Kty: "EC", Kid: "b0", Alg: "ES256", State: keyring.KeyStateRetiring, D: "b0-secret"},
+		{Kty: "EC", Kid: "b1", Alg: "ES256", State: keyring.KeyStateActive, D: "b1-secret"},
+	}}); err != nil {
+		t.Fatalf("Save keyring b: %v", err)
+	}
+	return a, b
+}
+
+// TestLoadReturnsOnlyItsKeyring proves Load reads its own keyring's rows and
+// none of another keyring's.
+func TestLoadReturnsOnlyItsKeyring(t *testing.T) {
+	spectest.Proves(t, "go/signing-key-rotation", "keyring-isolation", "a-load-returns-only-its-own-keyring")
+	pool := provisionPool(t)
+	ctx := context.Background()
+	a, b := seedTwoKeyrings(t, ctx, pool)
+
+	if got := loadedKids(t, ctx, a); got != "a1" {
+		t.Errorf("keyring a loaded %q, want a1", got)
+	}
+	if got := loadedKids(t, ctx, b); got != "b0,b1" {
+		t.Errorf("keyring b loaded %q, want b0,b1", got)
+	}
+}
+
+// TestRotateIsScopedToItsKeyring proves a store cannot rotate another
+// keyring's key: asked for the kid of keyring b's active key, the store of
+// keyring a answers not-found, installs no successor, and leaves every row of
+// both keyrings as it was. Keyring b's own store then rotates the same key.
+func TestRotateIsScopedToItsKeyring(t *testing.T) {
+	spectest.Proves(t, "go/signing-key-rotation", "keyring-isolation", "a-rotation-reports-another-keyrings-kid-as-not-found")
+	pool := provisionPool(t)
+	ctx := context.Background()
+	a, b := seedTwoKeyrings(t, ctx, pool)
+	before := snapshotRows(t, ctx, pool)
+
+	outcome, err := a.Rotate(ctx, "b1", keyring.PrivateJWK{Kty: "EC", Kid: "a2", Alg: "ES256", State: keyring.KeyStateActive, D: "a2-secret"})
+	if err != nil {
+		t.Fatalf("Rotate across keyrings returned an error, want a non-applied outcome: %v", err)
+	}
+	if outcome != transaction.OutcomeNotFound {
+		t.Fatalf("Rotate across keyrings = %q, want not-found", outcome)
+	}
+	if after := snapshotRows(t, ctx, pool); after != before {
+		t.Fatalf("rows changed by a rotation across keyrings:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if got := loadedKids(t, ctx, b); got != "b0,b1" {
+		t.Errorf("keyring b loaded %q after the refused rotation, want b0,b1", got)
+	}
+
+	// The scope does not get in the way of the owning keyring.
+	outcome, err = b.Rotate(ctx, "b1", keyring.PrivateJWK{Kty: "EC", Kid: "b2", Alg: "ES256", State: keyring.KeyStateActive, D: "b2-secret"})
+	if err != nil || outcome != transaction.OutcomeApplied {
+		t.Fatalf("Rotate in its own keyring = (%q, %v), want applied", outcome, err)
+	}
+	assertCount(t, ctx, pool, 1, "kid = 'b1' AND keyring_id = 'b' AND state = 'retiring' AND retired_at IS NOT NULL")
+	assertCount(t, ctx, pool, 1, "kid = 'b2' AND keyring_id = 'b' AND state = 'active'")
+	assertCount(t, ctx, pool, 1, "keyring_id = 'a'")
+}
+
+// TestSaveRefusesAnotherKeyringsKid proves Save cannot take over another
+// keyring's row: a document naming the kid of keyring b's key fails with
+// ErrKeyInOtherKeyring, naming the kid and none of the private material, and
+// rolls back whole, leaving both keyrings as they were.
+func TestSaveRefusesAnotherKeyringsKid(t *testing.T) {
+	spectest.Proves(t, "go/signing-key-rotation", "keyring-isolation", "a-save-refuses-another-keyrings-kid")
+	pool := provisionPool(t)
+	ctx := context.Background()
+	a, b := seedTwoKeyrings(t, ctx, pool)
+	before := snapshotRows(t, ctx, pool)
+
+	err := a.Save(ctx, &keyring.PrivateKeyring{Keys: []keyring.PrivateJWK{
+		{Kty: "EC", Kid: "a1", Alg: "ES256", State: keyring.KeyStateActive, D: "a1-secret"},
+		{Kty: "EC", Kid: "a3", Alg: "ES256", State: keyring.KeyStateRetiring, D: "a3-secret"},
+		{Kty: "EC", Kid: "b1", Alg: "ES256", State: keyring.KeyStateRetiring, D: "stolen-secret"},
+	}})
+	if !stderrors.Is(err, ErrKeyInOtherKeyring) {
+		t.Fatalf("Save of another keyring's kid = %v, want ErrKeyInOtherKeyring", err)
+	}
+	if msg := err.Error(); !strings.Contains(msg, `"b1"`) || strings.Contains(msg, "secret") {
+		t.Errorf("Save error %q must name the kid and no private material", msg)
+	}
+	if after := snapshotRows(t, ctx, pool); after != before {
+		t.Fatalf("rows changed by a refused save:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if got := loadedKids(t, ctx, b); got != "b0,b1" {
+		t.Errorf("keyring b loaded %q after the refused save, want b0,b1", got)
+	}
+}
+
 // --- helpers ---
+
+func newKeyringStore(t *testing.T, pool *database.Pool, keyringID string) *DBKeyringStore {
+	t.Helper()
+	store, err := New(pool, Config{KeyringID: keyringID})
+	if err != nil {
+		t.Fatalf("New store %q: %v", keyringID, err)
+	}
+	return store
+}
+
+// loadedKids returns the kids Load returns, comma-separated in Load's order.
+func loadedKids(t *testing.T, ctx context.Context, store *DBKeyringStore) string {
+	t.Helper()
+	kr, err := store.Load(ctx)
+	if err != nil {
+		t.Fatalf("Load keyring %q: %v", store.keyringID, err)
+	}
+	kids := make([]string, len(kr.Keys))
+	for i := range kr.Keys {
+		kids[i] = kr.Keys[i].Kid
+	}
+	return strings.Join(kids, ",")
+}
+
+// snapshotRows renders every column of every signing_keys row, ordered by kid,
+// so two snapshots are equal only when no row was added, removed or written.
+func snapshotRows(t *testing.T, ctx context.Context, pool *database.Pool) string {
+	t.Helper()
+	var snapshot string
+	err := pool.QueryRow(ctx, `SELECT COALESCE(string_agg(
+		concat_ws('|', kid, keyring_id, state, alg, kty, material,
+			COALESCE(retired_at::text, '-'), created_at::text, updated_at::text),
+		E'\n' ORDER BY kid), '') FROM signing_keys`).Scan(&snapshot)
+	if err != nil {
+		t.Fatalf("snapshot rows: %v", err)
+	}
+	return snapshot
+}
 
 func mustExec(t *testing.T, ctx context.Context, pool *database.Pool, query string, args ...any) {
 	t.Helper()

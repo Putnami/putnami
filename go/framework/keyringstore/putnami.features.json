@@ -43,6 +43,22 @@
           }
         },
         {
+          "id": "keyring-isolation",
+          "stage": "coded",
+          "evidenceKinds": [
+            "attestation"
+          ],
+          "verification": {
+            "kind": "acceptance",
+            "checks": [
+              "a-load-returns-only-its-own-keyring",
+              "a-save-prunes-only-its-own-keyring",
+              "a-save-refuses-another-keyrings-kid",
+              "a-rotation-reports-another-keyrings-kid-as-not-found"
+            ]
+          }
+        },
+        {
           "id": "scheduled-policy",
           "stage": "coded",
           "evidenceKinds": [

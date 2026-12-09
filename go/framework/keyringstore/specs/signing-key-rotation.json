@@ -23,6 +23,10 @@
       "text": "Retiring the active predecessor, inserting the active successor, and stamping retirement time commit in one transaction; every non-applied outcome rolls back all writes."
     },
     {
+      "id": "keyring-isolation",
+      "text": "A store reads and writes only its own keyring's rows: Load returns no key of another keyring, Save prunes only its own rows and refuses a kid another keyring holds, and Rotate answers not-found for another keyring's kid; the other keyring's rows stay unchanged."
+    },
+    {
       "id": "scheduled-policy",
       "text": "The scheduler invokes only a caller-supplied policy, never overlaps invocations, reports policy errors without stopping future ticks, and cannot fire after its idempotent stop returns."
     },

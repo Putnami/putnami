@@ -10,6 +10,9 @@ the security module remains independent of database drivers.
   only active and retiring keys and treats the row state as authoritative.
 - Rotation retires the predecessor and inserts the successor in one transaction;
   conflict, not-found, and retryable outcomes leave the owner unchanged.
+- A store reads and writes only its own `keyring_id`: another keyring's kid is
+  `not-found` to `Rotate`, refused by `Save` with `ErrKeyInOtherKeyring`, and
+  never loaded or pruned.
 - The retiring overlap preserves verification during rollout, and schedulers
   stop synchronously without overlapping policy calls.
 - Private JWK material is never included in errors or logs. Encryption at rest

@@ -76,11 +76,30 @@ func (r *Repository[T]) CompareAndSet(ctx context.Context, keyColumn string, key
 	if !validIdentifier(column) {
 		panic(fmt.Sprintf("database.CompareAndSet: invalid column name: %q", column))
 	}
+	return r.compareAndSet(ctx, keyColumn, key, column, expected, next, "", nil)
+}
+
+// compareAndSet is CompareAndSet with an optional equality scope. When
+// scopeColumn is non-empty, both the transition and the existence check that
+// tells a conflict from not-found also require scopeColumn = scope, so a row
+// outside the scope is neither transitioned nor reported as existing. The
+// identifiers are validated by the exported callers.
+func (r *Repository[T]) compareAndSet(ctx context.Context, keyColumn string, key any, column string, expected, next any, scopeColumn string, scope any) (transaction.Outcome, error) {
 	qKey := quoteIdentifier(keyColumn)
 	qCol := quoteIdentifier(column)
-	// UPDATE <table> SET <col> = $1 WHERE <key> = $2 AND <col> = $3
+	// UPDATE <table> SET <col> = $1 WHERE <key> = $2 AND <col> = $3 [AND <scope> = $4]
 	query := "UPDATE " + r.table + " SET " + qCol + " = $1 WHERE " + qKey + " = $2 AND " + qCol + " = $3"
-	return r.resolveTransition(ctx, query, []any{next, key, expected}, qKey, key)
+	args := []any{next, key, expected}
+	existsWhere := qKey + " = $1"
+	existsArgs := []any{key}
+	if scopeColumn != "" {
+		qScope := quoteIdentifier(scopeColumn)
+		query += " AND " + qScope + " = $4"
+		args = append(args, scope)
+		existsWhere += " AND " + qScope + " = $2"
+		existsArgs = append(existsArgs, scope)
+	}
+	return r.resolveTransition(ctx, query, args, existsWhere, existsArgs...)
 }
 
 // ConsumeOnce atomically claims a once-only row identified by keyColumn = key. It
@@ -114,7 +133,7 @@ func (r *Repository[T]) ConsumeOnce(ctx context.Context, keyColumn string, key a
 	query := "UPDATE " + r.table + " SET " + set +
 		" WHERE (" + claimGuard + ") AND " + qKey + " = $" + strconv.Itoa(keyParam)
 	allArgs := append(append([]any(nil), args...), key)
-	return r.resolveTransition(ctx, query, allArgs, qKey, key)
+	return r.resolveTransition(ctx, query, allArgs, qKey+" = $1", key)
 }
 
 // RotateSpec describes an atomic predecessor→successor rotation for Rotate: the
@@ -131,6 +150,15 @@ type RotateSpec struct {
 	StateColumn string
 	Expected    any
 	Revoked     any
+	// ScopeColumn and ScopeValue, when ScopeColumn is set, confine the
+	// predecessor match to rows whose ScopeColumn equals ScopeValue, such as a
+	// tenant column. A predecessor outside the scope is reported as
+	// OutcomeNotFound: it is not revoked, no successor is inserted, and the
+	// outcome does not reveal that the key exists in another scope. The successor
+	// row is not filtered: list the scope column among SuccessorColumns to place
+	// it in the scope.
+	ScopeColumn string
+	ScopeValue  any
 	// SuccessorColumns / SuccessorValues are the row inserted into the same table
 	// once the predecessor is revoked. They must be equal length.
 	SuccessorColumns []string
@@ -144,7 +172,8 @@ type RotateSpec struct {
 //
 //   - OutcomeApplied when the predecessor was revoked and the successor inserted.
 //   - OutcomeAlreadyConsumedConflict / OutcomeNotFound when the predecessor could
-//     not be revoked (already rotated, or absent) — the successor is NOT inserted.
+//     not be revoked (already rotated, or absent — or outside the spec's scope)
+//     — the successor is NOT inserted.
 //   - OutcomeAlreadyConsumedConflict when the successor insert hits a unique
 //     violation (the successor already exists).
 //   - OutcomeRetryableSerializationFailure on a serialization/deadlock abort.
@@ -161,10 +190,20 @@ func (r *Repository[T]) Rotate(ctx context.Context, spec RotateSpec) (transactio
 	if len(spec.SuccessorColumns) == 0 {
 		panic("database.Rotate: successor row has no columns")
 	}
+	if !validIdentifier(spec.KeyColumn) {
+		panic(fmt.Sprintf("database.Rotate: invalid key column name: %q", spec.KeyColumn))
+	}
+	if !validIdentifier(spec.StateColumn) {
+		panic(fmt.Sprintf("database.Rotate: invalid state column name: %q", spec.StateColumn))
+	}
+	if spec.ScopeColumn != "" && !validIdentifier(spec.ScopeColumn) {
+		panic(fmt.Sprintf("database.Rotate: invalid scope column name: %q", spec.ScopeColumn))
+	}
 
-	// Revoke the predecessor. Any non-applied outcome (conflict, not-found,
-	// retryable) short-circuits without touching the successor.
-	outcome, err := r.CompareAndSet(ctx, spec.KeyColumn, spec.PredecessorKey, spec.StateColumn, spec.Expected, spec.Revoked)
+	// Revoke the predecessor, within the scope when one is set. Any non-applied
+	// outcome (conflict, not-found, retryable) short-circuits without touching
+	// the successor.
+	outcome, err := r.compareAndSet(ctx, spec.KeyColumn, spec.PredecessorKey, spec.StateColumn, spec.Expected, spec.Revoked, spec.ScopeColumn, spec.ScopeValue)
 	if err != nil {
 		return "", err
 	}
@@ -191,14 +230,15 @@ func (r *Repository[T]) Rotate(ctx context.Context, spec RotateSpec) (transactio
 // resolveTransition runs a conditional-transition UPDATE (query, args) and maps
 // the result to a typed transaction.Outcome. When the UPDATE transitions a row it
 // is OutcomeApplied. When it transitions nothing it disambiguates
-// already-consumed from not-found with an existence check on keyPredicate =
-// "<qKey> = $1" bound to keyArg: an existing row is OutcomeAlreadyConsumedConflict,
-// an absent row is OutcomeNotFound. Both statements route through r.pool, so
+// already-consumed from not-found with an existence check on existsWhere (the
+// key predicate, plus the scope predicate of a scoped rotation) bound to
+// existsArgs: an existing row is OutcomeAlreadyConsumedConflict, an absent row is
+// OutcomeNotFound. Both statements route through r.pool, so
 // inside a WithTx/UnitOfWork the disambiguation is atomic with the transition. A
 // serialization_failure/deadlock (or a unique_violation) surfaced by either
 // statement is classified into its typed outcome; any other error is returned raw
 // (wrapped) so genuine I/O failures are never masked as a business outcome.
-func (r *Repository[T]) resolveTransition(ctx context.Context, query string, args []any, qKey string, keyArg any) (transaction.Outcome, error) {
+func (r *Repository[T]) resolveTransition(ctx context.Context, query string, args []any, existsWhere string, existsArgs ...any) (transaction.Outcome, error) {
 	tag, err := r.pool.Exec(ctx, query, args...)
 	if err != nil {
 		if outcome, ok := ClassifyOutcome(err); ok {
@@ -210,7 +250,7 @@ func (r *Repository[T]) resolveTransition(ctx context.Context, query string, arg
 		return transaction.OutcomeApplied, nil
 	}
 
-	exists, err := r.Exists(ctx, qKey+" = $1", keyArg)
+	exists, err := r.Exists(ctx, existsWhere, existsArgs...)
 	if err != nil {
 		if outcome, ok := ClassifyOutcome(err); ok {
 			return outcome, nil

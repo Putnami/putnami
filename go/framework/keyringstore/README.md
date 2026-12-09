@@ -61,7 +61,10 @@ earlier.
   applies uniformly across every backend. Revoked/expired keys are excluded.
 - `Save(ctx, kr)` — upsert every key of the owner document as a row, within one
   transaction (multi-key save is all-or-nothing). It does **not** overwrite
-  `retired_at` on conflict (that column is derived state owned by `Rotate`).
+  `retired_at` on conflict (that column is derived state owned by `Rotate`). A
+  kid that another keyring already holds is refused with `ErrKeyInOtherKeyring`
+  and the save rolls back: `kid` is the table's primary key, so a store never
+  takes over another keyring's row.
 - `Rotate(ctx, predecessorKid, successor)` — atomic rotation (see below).
 - `RotationScheduler` — DB-agnostic scheduled trigger (see below).
 
@@ -70,14 +73,16 @@ earlier.
 `Rotate` wraps `database.WithTx` around `database.Repository.Rotate`: a
 `CompareAndSet` transitions the predecessor `active → retiring` and, **only when
 that applies**, the successor row is inserted — both writes commit or roll back
-together.
+together. The predecessor match and the `retired_at` stamp are scoped to the
+store's `keyring_id` (`RotateSpec.ScopeColumn`), so the kid of another keyring's
+key is `not-found` and that keyring is left unchanged.
 
 `Rotate` reports a typed `transaction.Outcome`:
 
 | Outcome | Meaning | Keyring after |
 | --- | --- | --- |
 | `applied` | predecessor retired, successor installed, `retired_at` stamped | changed (committed) |
-| `not-found` | no key with `predecessorKid` | **unchanged** |
+| `not-found` | no key with `predecessorKid` in this keyring | **unchanged** |
 | `already-consumed-conflict` | predecessor was not active, **or** successor kid already exists | **unchanged** |
 | `retryable-serialization-failure` | serialization/deadlock abort | **unchanged** |
 

@@ -62,6 +62,12 @@ const DefaultTable = "signing_keys"
 // empty — the single-keyring deployment's default.
 const DefaultKeyringID = "default"
 
+// ErrKeyInOtherKeyring is returned by Save when the document names a kid that
+// already belongs to another keyring. kid is the table's primary key, so the
+// key cannot join this keyring; the save rolls back and the other keyring's row
+// is left unchanged.
+var ErrKeyInOtherKeyring = errors.New("keyringstore: kid belongs to another keyring")
+
 // Column names of the signing_keys table. They are developer-supplied
 // constants (never user input) and are validated as SQL identifiers before use.
 const (
@@ -260,21 +266,28 @@ func (s *DBKeyringStore) Load(ctx context.Context) (*keyring.PrivateKeyring, err
 // retired_at on conflict: that column is derived state owned by Rotate, so
 // re-persisting the owner document (which the store treats as authoritative for
 // state but not for the retirement instant) never clobbers a key's retirement
-// instant. Key material is written but never logged.
+// instant. A key whose kid already belongs to another keyring is refused with
+// ErrKeyInOtherKeyring and the whole save rolls back, so a store never takes
+// over or rewrites another keyring's row. Key material is written but never
+// logged.
 func (s *DBKeyringStore) Save(ctx context.Context, kr *keyring.PrivateKeyring) error {
 	if kr == nil {
 		return fmt.Errorf("keyringstore: cannot save a nil keyring")
 	}
+	// The conflict update applies only to a row of this keyring: kid is the
+	// table's primary key, so without the WHERE a document naming another
+	// keyring's kid would take that row over. Such a row is left untouched, the
+	// statement affects no row, and Save fails with ErrKeyInOtherKeyring.
 	upsert := "INSERT INTO " + s.table +
 		" (" + colKid + ", " + colKeyringID + ", " + colState + ", " + colAlg + ", " + colKty + ", " + colMaterial + ", updated_at)" +
 		" VALUES ($1, $2, $3, $4, $5, $6, now())" +
 		" ON CONFLICT (" + colKid + ") DO UPDATE SET " +
-		colKeyringID + " = EXCLUDED." + colKeyringID + ", " +
 		colState + " = EXCLUDED." + colState + ", " +
 		colAlg + " = EXCLUDED." + colAlg + ", " +
 		colKty + " = EXCLUDED." + colKty + ", " +
 		colMaterial + " = EXCLUDED." + colMaterial + ", " +
-		"updated_at = now()"
+		"updated_at = now()" +
+		" WHERE " + s.table + "." + colKeyringID + " = EXCLUDED." + colKeyringID
 	// Prune rows for this keyring whose kid is absent from the new document. An
 	// empty kid array makes `kid <> ALL('{}')` true for every row, so saving an
 	// empty document clears the keyring — a full replace, matching the contract.
@@ -290,9 +303,13 @@ func (s *DBKeyringStore) Save(ctx context.Context, kr *keyring.PrivateKeyring) e
 			if err != nil {
 				return err
 			}
-			if _, err := s.pool.Exec(ctx, upsert,
-				row.kid, row.keyringID, string(row.state), row.alg, row.kty, row.material); err != nil {
+			tag, err := s.pool.Exec(ctx, upsert,
+				row.kid, row.keyringID, string(row.state), row.alg, row.kty, row.material)
+			if err != nil {
 				return fmt.Errorf("keyringstore: upsert key %q: %w", row.kid, err)
+			}
+			if tag.RowsAffected() == 0 {
+				return fmt.Errorf("%w: key %q", ErrKeyInOtherKeyring, row.kid)
 			}
 		}
 		if _, err := s.pool.Exec(ctx, prune, s.keyringID, kids); err != nil {
@@ -318,11 +335,16 @@ var errRollbackNonApplied = errors.New("keyringstore: rotation not applied (inte
 // only when that applies is the successor row inserted — both writes commit or
 // roll back together (database.WithTx around database.Repository.Rotate).
 //
+// The predecessor match and the retired_at stamp are scoped to the store's
+// keyring: a kid that belongs to another keyring is reported as
+// OutcomeNotFound, and that keyring's rows are left unchanged.
+//
 // It reports the typed transaction.Outcome:
 //
 //   - OutcomeApplied: predecessor retired, successor installed, its retired_at
 //     stamped — all committed.
-//   - OutcomeNotFound: no key with predecessorKid — nothing installed.
+//   - OutcomeNotFound: no key with predecessorKid in this keyring — nothing
+//     installed.
 //   - OutcomeAlreadyConsumedConflict: the predecessor was not active (already
 //     rotated/retired), OR the successor kid already exists — nothing installed.
 //   - OutcomeRetryableSerializationFailure: a serialization/deadlock abort.
@@ -359,6 +381,8 @@ func (s *DBKeyringStore) Rotate(ctx context.Context, predecessorKid string, succ
 			StateColumn:      colState,
 			Expected:         string(keyring.KeyStateActive),
 			Revoked:          string(keyring.KeyStateRetiring),
+			ScopeColumn:      colKeyringID,
+			ScopeValue:       s.keyringID,
 			SuccessorColumns: []string{colKid, colKeyringID, colState, colAlg, colKty, colMaterial},
 			SuccessorValues:  []any{succ.kid, succ.keyringID, string(keyring.KeyStateActive), succ.alg, succ.kty, succ.material},
 		})
@@ -373,10 +397,10 @@ func (s *DBKeyringStore) Rotate(ctx context.Context, predecessorKid string, succ
 		}
 		// Applied: stamp the predecessor's retirement instant in the SAME tx, so a
 		// committed rotation always records when the retiring key entered its
-		// overlap window.
+		// overlap window. The stamp is scoped to this keyring like the revoke.
 		if _, err := s.pool.Exec(ctx,
-			"UPDATE "+s.table+" SET "+colRetiredAt+" = now(), updated_at = now() WHERE "+colKid+" = $1",
-			predecessorKid); err != nil {
+			"UPDATE "+s.table+" SET "+colRetiredAt+" = now(), updated_at = now() WHERE "+colKid+" = $1 AND "+colKeyringID+" = $2",
+			predecessorKid, s.keyringID); err != nil {
 			return fmt.Errorf("keyringstore: stamp retired_at on %q: %w", predecessorKid, err)
 		}
 		return nil

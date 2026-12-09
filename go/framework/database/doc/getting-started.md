@@ -534,7 +534,9 @@ outcome, err := codes.ConsumeOnce(ctx, "code", code,
 inserts the successor. It performs two writes and is atomic **only inside a
 transaction**, so wrap it in `WithTx` / a `UnitOfWork` — plus any second-table
 write (e.g. the successor's binding) — for the whole revoke → install → bind
-sequence to be all-or-nothing:
+sequence to be all-or-nothing. `ScopeColumn` / `ScopeValue` confine the
+predecessor match to one scope, such as a tenant: a predecessor key that exists
+only in another scope is `OutcomeNotFound` and is never revoked:
 
 ```go
 err := database.WithTx(ctx, pool, func(ctx context.Context) error {
@@ -544,6 +546,8 @@ err := database.WithTx(ctx, pool, func(ctx context.Context) error {
         StateColumn:      "state",
         Expected:         "active",
         Revoked:          "revoked",
+        ScopeColumn:      "tenant",
+        ScopeValue:       tenant,
         SuccessorColumns: []string{"id", "tenant", "state"},
         SuccessorValues:  []any{successorID, tenant, "active"},
     })
