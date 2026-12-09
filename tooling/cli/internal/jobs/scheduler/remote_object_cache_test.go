@@ -442,3 +442,43 @@ func TestNegotiateAsksForTheObjectCacheCapability(t *testing.T) {
 		t.Fatalf("advertised capabilities = %q, want %q", data, cache.CapabilityObjectCache)
 	}
 }
+
+// An unchanged run, from its negotiation to its marker publish, starts one
+// provider session, and that session asks for no object cache: no job reaches
+// it. A provider whose object-cache negotiation needs a credential (the
+// signed-in user's token command of @putnami/cloud) therefore resolves none
+// for an unchanged run.
+func TestAnUnchangedRunStartsOneSessionThatAsksForNoObjectCache(t *testing.T) {
+	dir := t.TempDir()
+	capabilitiesOut := filepath.Join(dir, "capabilities.txt")
+	opsOut := filepath.Join(dir, "ops.txt")
+	f := newObjectCacheFixture(t, nil, true, false)
+	if cold := f.run(t, SchedulerConfig{MaxParallel: 1}); !cold.Success {
+		t.Fatalf("cold run failed: %+v", cold.Results)
+	}
+
+	f.remote = f.loadRemote(t, map[string]string{"FAKE_CAPABILITIES_OUT": capabilitiesOut, "FAKE_OPS_OUT": opsOut})
+	f.remote.Negotiate(context.Background(), f.ws, f.planned, nil, nil, f.cache, cachekey.CacheBypass{})
+	if warm := f.run(t, SchedulerConfig{MaxParallel: 1}); !warm.Success {
+		t.Fatalf("unchanged run failed: %+v", warm.Results)
+	}
+	if _, err := os.Stat(opsOut); !os.IsNotExist(err) {
+		t.Fatalf("the unchanged run started the provider before its marker publish (ops file: %v)", err)
+	}
+	f.remote.PublishRunMarker(context.Background(), "ws-id", "main", []string{"build"}, "", "cafef00d", "")
+
+	ops, err := os.ReadFile(opsOut)
+	if err != nil {
+		t.Fatalf("the marker publish started no provider: %v", err)
+	}
+	if n := strings.Count(string(ops), string(cache.OpInitialize)+"\n"); n != 1 {
+		t.Fatalf("the unchanged run initialized %d provider sessions, want 1: %q", n, ops)
+	}
+	capabilities, err := os.ReadFile(capabilitiesOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(capabilities), cache.CapabilityObjectCache) {
+		t.Fatalf("the unchanged run's only session asked for the object cache: %q", capabilities)
+	}
+}

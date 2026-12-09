@@ -137,7 +137,12 @@ path in `InitializeResult.ObjectCacheSocket`; core exports that path to every jo
 (`PUTNAMI_CACHE_OBJECT_SOCKET`) together with the run's resolved trust policy
 (`PUTNAMI_CACHE_TRUST`).
 
-**Negotiation.** Core lists `object-cache` in `InitializeParams.Capabilities`. A
+**Negotiation.** Core lists `object-cache` in `InitializeParams.Capabilities`
+of every session a job of the run may reach. The session it starts after the
+jobs, to publish the run marker, does not list it: `@putnami/cloud` negotiates
+the object cache with a probe of its cache server, which needs the session's
+bearer, so the signed-in user's token command would run for a session that
+serves no job. A
 provider that serves it echoes the capability in `InitializeResult.Capabilities`
 **and** sets the socket path. Core uses the path only when both hold, the path is
 absolute, and it is a live socket on disk; anything else leaves the object cache
@@ -211,8 +216,10 @@ in `full`.
 **Readiness.** `ready: false` is the unconfigured default: core closes the
 session at once, so the idle provider process stops, and the run builds
 locally with no notice. A provider that already knows at `initialize` that it
-cannot reach its cache, such as `@putnami/cloud` signed out, whose token
-command fails, answers `ready: false` too, after printing its own line: core
+cannot reach its cache answers `ready: false` too, after printing its own
+line. `@putnami/cloud` does so when its token command fails, and, for the
+signed-in user's recipe, when no session is stored in `~/.putnami/auth.json`,
+without running the command: core
 then decides no key movement for it, and keys nothing when the plan shows a job
 that executes locally whatever its key, since it starts the provider before
 any key then. A provider that awaits a

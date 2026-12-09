@@ -191,6 +191,17 @@ func (r *RemoteCache) IsProviderBacked() bool {
 }
 
 func (r *RemoteCache) ensureProvider(ctx context.Context, ws *workspace.Workspace, cm *store.CacheManager) (*cacheprovider.Session, bool) {
+	return r.startSession(ctx, ws, cm, true)
+}
+
+// startSession starts the session ensureProvider returns. servesJobs says
+// whether a job of the run may still reach the session it starts: without
+// one, the session asks for no object cache (cacheprovider.WithoutObjectCache),
+// whose negotiation can cost the provider a credential. A session already
+// running is returned as it is, so a session started with servesJobs false
+// must be the run's last start: only PublishRunMarker starts one, after the
+// run's jobs.
+func (r *RemoteCache) startSession(ctx context.Context, ws *workspace.Workspace, cm *store.CacheManager, servesJobs bool) (*cacheprovider.Session, bool) {
 	if !r.IsProviderBacked() {
 		return nil, false
 	}
@@ -247,7 +258,11 @@ func (r *RemoteCache) ensureProvider(ctx context.Context, ws *workspace.Workspac
 			return err
 		}
 		var spawnErr error
-		sess, spawnErr = SpawnProviderSession(ctx, p.launch, cacheprovider.WithStderr(os.Stderr), cacheprovider.WithRunCredential(p.runCredential))
+		opts := []cacheprovider.Option{cacheprovider.WithStderr(os.Stderr), cacheprovider.WithRunCredential(p.runCredential)}
+		if !servesJobs {
+			opts = append(opts, cacheprovider.WithoutObjectCache())
+		}
+		sess, spawnErr = SpawnProviderSession(ctx, p.launch, opts...)
 		return spawnErr
 	})
 	if err != nil {

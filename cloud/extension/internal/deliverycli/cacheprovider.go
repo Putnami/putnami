@@ -649,7 +649,10 @@ func (s *providerSession) initialize(req *cache.ProviderRequest, p *cache.Initia
 	}
 	s.providerProtocolVersion = cache.ProviderProtocolVersion
 
-	if cfg.Active() {
+	if cfg.Active() && s.signedOut(cfg) {
+		// The recipe would fail: say so without running it, and serve nothing.
+		s.log("WARNING: remote cache disabled for this session: no signed-in user; run `putnami cloud login`")
+	} else if cfg.Active() {
 		s.client = remotecache.NewClient(cfg.URL, "",
 			remotecache.WithMode(mode),
 			// ResolveBearer, not ResolveToken: the client needs the token SOURCE
@@ -716,6 +719,21 @@ func (s *providerSession) initialize(req *cache.ProviderRequest, p *cache.Initia
 		result.Ready = false
 	}
 	return providerOK(req, result)
+}
+
+// signedOut reports whether the session's bearer is the signed-in user's
+// recipe and no session is stored for it to read. It reads the stored
+// credential and runs nothing, so a session that has no reason to resolve a
+// bearer still answers ready: false when the recipe could not mint one. A
+// stored session that expired is not signed out: the recipe refreshes it. A
+// process that holds PUTNAMI_CLOUD_TOKEN keeps running the recipe, as before:
+// the variable decides which credential it sends (applyMachineToken).
+func (s *providerSession) signedOut(cfg *remotecache.Config) bool {
+	if s.hosted || !cfg.SendsSessionRecipe() || cfg.SendsMachineToken() {
+		return false
+	}
+	cred := clicore.ResolveCredential(nil, time.Now())
+	return !cred.Stored && !cred.TokenSet
 }
 
 // tokenCommandFailed reports whether an operation of this session already

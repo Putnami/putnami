@@ -101,6 +101,14 @@ func WithRunCredential(bearer string) Option {
 	return func(s *Session) { s.runCredential = bearer }
 }
 
+// WithoutObjectCache keeps cache.CapabilityObjectCache out of Initialize, for
+// a session no job of the run will reach. A provider negotiates the object
+// cache with its cache server, which can need a credential, so a session that
+// serves no job does not ask for it.
+func WithoutObjectCache() Option {
+	return func(s *Session) { s.withoutObjectCache = true }
+}
+
 // Session is a live connection to a provider subprocess. Its methods are safe
 // for concurrent use: writes are serialized and responses are demultiplexed by
 // correlation ID.
@@ -116,6 +124,9 @@ type Session struct {
 	// runCredential is the hosted run's bearer, sent only in OpAuthenticate;
 	// empty without one. A Session is never formatted.
 	runCredential string
+	// withoutObjectCache keeps the object cache out of the bootstrap
+	// (WithoutObjectCache).
+	withoutObjectCache bool
 
 	writeMu sync.Mutex
 
@@ -400,8 +411,10 @@ func (s *Session) Initialize(ctx context.Context, p *cache.InitializeParams) (*c
 	bootstrap.Capabilities = appendCapability(bootstrap.Capabilities, cache.CapabilityProviderProtocolV2)
 	// The object cache is the same kind of opt-in: an unknown capability string
 	// is safe for a strict provider to ignore, and a provider that does ignore it
-	// must not answer with a socket.
-	bootstrap.Capabilities = appendCapability(bootstrap.Capabilities, cache.CapabilityObjectCache)
+	// must not answer with a socket. A session no job reaches does not ask.
+	if !s.withoutObjectCache {
+		bootstrap.Capabilities = appendCapability(bootstrap.Capabilities, cache.CapabilityObjectCache)
+	}
 	// Only a core that holds a run credential asks for it, so a local run's
 	// initialize never lists it.
 	if s.runCredential != "" {

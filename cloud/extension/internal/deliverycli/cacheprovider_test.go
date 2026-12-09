@@ -251,6 +251,10 @@ func writeLinkedManifest(t *testing.T, root string) {
 func TestInitialize_LinkedWorkspaceSynthesizesCacheDefault(t *testing.T) {
 	t.Setenv(remotecache.URLEnv, "")  // no CI env override
 	t.Setenv(remotecache.ModeEnv, "") // deterministic mode
+	t.Setenv(cloudTokenEnv, "")
+	home := t.TempDir()
+	t.Setenv("PUTNAMI_HOME", home)
+	signIn(t, home) // the synthesized recipe needs a signed-in user
 	root := t.TempDir()
 	writeLinkedManifest(t, root)
 	if _, err := os.Stat(CachePath(root)); !os.IsNotExist(err) {

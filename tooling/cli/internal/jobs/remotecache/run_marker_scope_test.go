@@ -2,8 +2,13 @@ package remotecache
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	cache "go.putnami.dev/protocol/cache"
 	"go.putnami.dev/protocol/features/spectest"
 )
 
@@ -44,5 +49,43 @@ func TestAPublishedMarkerCarriesTheScopeTheProviderNamed(t *testing.T) {
 	var none *RemoteCache
 	if none.PublishRunMarker(context.Background(), "ws-id", "main", []string{"build"}, "", "cafef00d", "") != nil || none.ProviderIdentity() != "" {
 		t.Fatal("a run with no remote cache named a scope or a provider")
+	}
+}
+
+// The run-end marker publish is the one start no job follows, so the session
+// it starts asks for no object cache: negotiating one can cost the provider a
+// credential. A session a job may reach still asks for it.
+func TestAMarkerOnlySessionAsksForNoObjectCache(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		start func(*RemoteCache)
+		want  bool
+	}{
+		{"run-end marker publish", func(r *RemoteCache) {
+			r.PublishRunMarker(context.Background(), "ws-id", "main", []string{"build"}, "", "cafef00d", "")
+		}, false},
+		{"a start jobs may follow", func(r *RemoteCache) {
+			if err := r.StartProvider(context.Background(), nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"a marker lookup", func(r *RemoteCache) {
+			r.LookupRunMarker(context.Background(), "ws-id", "main", []string{"build"}, "")
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useInProcessFakeProvider(t)
+			wsRoot := t.TempDir()
+			capabilitiesOut := filepath.Join(wsRoot, "capabilities.txt")
+			remote, _ := loadFakeProvider(t, wsRoot, map[string]string{"FAKE_CAPABILITIES_OUT": capabilitiesOut, "FAKE_MARKER_SCOPE": "sha256:k"})
+			tc.start(remote)
+			got, err := os.ReadFile(capabilitiesOut)
+			if err != nil {
+				t.Fatalf("the provider was not initialized: %v", err)
+			}
+			if listed := slices.Contains(strings.Split(string(got), ","), cache.CapabilityObjectCache); listed != tc.want {
+				t.Fatalf("initialize capabilities = %s; object cache listed %v, want %v", got, listed, tc.want)
+			}
+		})
 	}
 }

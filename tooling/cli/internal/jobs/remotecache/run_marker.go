@@ -71,7 +71,9 @@ func (r *RemoteCache) PublishRunMarker(ctx context.Context, workspaceID, branch 
 	if r == nil || strings.TrimSpace(workspaceID) == "" {
 		return nil
 	}
-	sess, ok := r.ensureProvider(ctx, nil, nil)
+	// The run's jobs are done: a session started now serves the marker alone,
+	// so it asks for no object cache. Nothing may start a job after this call.
+	sess, ok := r.startSession(ctx, nil, nil, false)
 	if !ok {
 		return nil
 	}
