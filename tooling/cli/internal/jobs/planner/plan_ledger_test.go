@@ -24,14 +24,14 @@ const planLedgerWorkspaceGroup = "workspace"
 
 // planLedger is the ledger the check reads. Steps holds, for each extension
 // by name, each step of StepCommands by task name with the reason that
-// requires it. Plans holds, for each fixture project and the workspace, the
-// tasks Commands plans under any parameter set of Params.
+// requires it. Plans holds, for each parameter set of Params, the tasks
+// Commands plans for each fixture project and for the workspace.
 type planLedger struct {
 	Commands     []string                             `json:"commands"`
 	StepCommands []string                             `json:"stepCommands"`
 	Params       map[string]extension.ParamMap        `json:"params"`
 	Steps        map[string]map[string]planLedgerStep `json:"steps"`
-	Plans        map[string][]string                  `json:"plans"`
+	Plans        map[string]map[string][]string       `json:"plans"`
 }
 
 type planLedgerStep struct {
@@ -54,8 +54,9 @@ var planLedgerExtensions = []string{"go/extension", "typescript/extension", "too
 //   - a Go library, a TypeScript library and a Go library that holds a
 //     decision registry, planned against the real manifests under each
 //     parameter set of the ledger (the local and the CI defaults), plan
-//     exactly the tasks the ledger's plans list;
-//   - a task whose ledger step claims a shared execution gets one.
+//     exactly the tasks the ledger's plans list for that set;
+//   - a task whose ledger step claims a shared execution gets one, with a
+//     task planned beside it.
 func TestThePlanHoldsOnlyLedgeredTasks(t *testing.T) {
 	repotest.Require(t)
 	t.Parallel()
@@ -69,68 +70,83 @@ func TestThePlanHoldsOnlyLedgeredTasks(t *testing.T) {
 	root := t.TempDir()
 	projects, groups := writePlanLedgerFixtures(t, root)
 	ws := testWorkspace(root, projects...)
-	planned := map[string]map[string]bool{}
 	paramSets := make([]string, 0, len(ledger.Params))
 	for name := range ledger.Params {
 		paramSets = append(paramSets, name)
 	}
 	sort.Strings(paramSets)
+	for name := range ledger.Plans {
+		if _, ok := ledger.Params[name]; !ok {
+			problems = append(problems, "plans names the parameter set "+name+", which params does not define")
+		}
+	}
 	for _, set := range paramSets {
 		jobs, err := Plan(ws, ledger.Commands, projects, extensions, ledger.Params[set], nil, nil, nil)
 		if err != nil {
 			t.Fatalf("plan %s with the %s parameters: %v", strings.Join(ledger.Commands, ","), set, err)
 		}
-		byKey := map[string]*jobmodel.ScheduledJob{}
-		for _, job := range jobs {
-			byKey[job.Project.ID+"\x00"+job.JobDef.Name] = job
-		}
-		for _, job := range jobs {
-			group, ok := groups[job.Project.ID]
-			if !ok {
-				group = planLedgerWorkspaceGroup
-			}
-			if planned[group] == nil {
-				planned[group] = map[string]bool{}
-			}
-			planned[group][job.JobDef.Name] = true
-			step, ok := ledger.Steps[job.Extension.Name][job.JobDef.Name]
-			if !ok {
-				problems = append(problems, set+": "+group+": "+job.JobDef.Name+" of "+job.Extension.Name+" is planned and its step is not in the ledger")
-				continue
-			}
-			if step.SharesExecutionWith == "" {
-				continue
-			}
-			leader, ok := byKey[job.Project.ID+"\x00"+step.SharesExecutionWith]
-			if ok && (job.SharedExecutionID == "" || job.SharedExecutionID != leader.SharedExecutionID) {
-				problems = append(problems, set+": "+group+": "+job.JobDef.Name+" claims to share "+step.SharesExecutionWith+"'s execution and does not")
-			}
-		}
-	}
-
-	for group, tasks := range planned {
-		listed := map[string]bool{}
-		for _, name := range ledger.Plans[group] {
-			listed[name] = true
-		}
-		for name := range tasks {
-			if !listed[name] {
-				problems = append(problems, group+": "+name+" is planned and not in the ledger's plans; add it with the reason its step requires, or remove it from the plan")
-			}
-		}
-	}
-	for group, names := range ledger.Plans {
-		for _, name := range names {
-			if !planned[group][name] {
-				problems = append(problems, group+": "+name+" is in the ledger's plans and no longer planned; remove it from the ledger")
-			}
-		}
+		problems = append(problems, planLedgerDifferences(set, jobs, groups, ledger)...)
 	}
 
 	sort.Strings(problems)
 	if len(problems) > 0 {
 		t.Fatalf("the plan and %s differ:\n%s", planLedgerFile, strings.Join(problems, "\n"))
 	}
+}
+
+// planLedgerDifferences compares one parameter set's plan with the ledger's
+// plans for that set, both ways, and checks the shared executions its steps
+// claim.
+func planLedgerDifferences(set string, jobs []*jobmodel.ScheduledJob, groups map[string]string, ledger planLedger) []string {
+	var problems []string
+	byKey := map[string]*jobmodel.ScheduledJob{}
+	for _, job := range jobs {
+		byKey[job.Project.ID+"\x00"+job.JobDef.Name] = job
+	}
+	planned := map[string]map[string]bool{}
+	for _, job := range jobs {
+		group, ok := groups[job.Project.ID]
+		if !ok {
+			group = planLedgerWorkspaceGroup
+		}
+		if planned[group] == nil {
+			planned[group] = map[string]bool{}
+		}
+		planned[group][job.JobDef.Name] = true
+		step, ok := ledger.Steps[job.Extension.Name][job.JobDef.Name]
+		if !ok {
+			problems = append(problems, set+": "+group+": "+job.JobDef.Name+" of "+job.Extension.Name+" is planned and its step is not in the ledger")
+			continue
+		}
+		if step.SharesExecutionWith == "" {
+			continue
+		}
+		leader, ok := byKey[job.Project.ID+"\x00"+step.SharesExecutionWith]
+		switch {
+		case !ok:
+			problems = append(problems, set+": "+group+": "+job.JobDef.Name+" claims to share the execution of "+step.SharesExecutionWith+", which is not planned beside it")
+		case job.SharedExecutionID == "" || job.SharedExecutionID != leader.SharedExecutionID:
+			problems = append(problems, set+": "+group+": "+job.JobDef.Name+" claims to share "+step.SharesExecutionWith+"'s execution and does not")
+		}
+	}
+	listed := map[string]map[string]bool{}
+	for group, names := range ledger.Plans[set] {
+		listed[group] = map[string]bool{}
+		for _, name := range names {
+			listed[group][name] = true
+			if !planned[group][name] {
+				problems = append(problems, set+": "+group+": "+name+" is in the ledger's plans and no longer planned; remove it from the ledger")
+			}
+		}
+	}
+	for group, tasks := range planned {
+		for name := range tasks {
+			if !listed[group][name] {
+				problems = append(problems, set+": "+group+": "+name+" is planned and not in the ledger's plans; add it with the reason its step requires, or remove it from the plan")
+			}
+		}
+	}
+	return problems
 }
 
 // unledgeredManifestSteps compares the steps the covered manifests run in the
