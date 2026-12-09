@@ -384,7 +384,7 @@ if the site tracks a name it never declared.
 
 ## Environments
 
-`prod` and `staging` run one artifact: the build is the same, and the
+`prod`, `staging` and `dev` run one artifact: the build is the same, and the
 environment's `conf/env.<name>.yaml` is the only difference between them.
 
 - **prod** follows the `latest` channel, claims `putnami.dev`, and is unchanged:
@@ -396,6 +396,15 @@ environment's `conf/env.<name>.yaml` is the only difference between them.
   `analytics.enabled: false`: every response the site answers carries
   `X-Robots-Tag: noindex, nofollow`, `/robots.txt` disallows every path
   (`src/plugins/index-policy.plugin.ts`), and no page view is counted.
+- **dev** follows the `canary` channel too, and serves each pull request's
+  build as a preview beside it: the `pr-*` variant of `putnami.ci.json` deploys
+  the pull request's channel, `pr-<n>`, as a revision tagged `pr-<n>` at 0 %
+  of the traffic, on its own platform host. Dev admits workspace members only
+  and claims no custom domain. `conf/env.dev.yaml` keeps it off the index and
+  unmeasured, as staging. Set no secret on dev: Putnami Cloud boots a tagged
+  TypeScript revision only from an inline configuration, which it prepares only
+  for an environment whose secret store holds none, so a secret set on dev
+  makes every preview deploy fail.
 
 ## Structure
 

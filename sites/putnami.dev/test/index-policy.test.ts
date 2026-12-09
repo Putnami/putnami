@@ -261,4 +261,19 @@ describe('deployed environments', () => {
     // Two runs of the CLI, each a few seconds on a loaded machine: well past bun's 5 s default.
     { timeout: 60_000 },
   );
+
+  specTest(
+    'publishes dev, and so each pull request preview, off the index and without audience measurement',
+    {
+      feature: 'putnami-dev/public-documentation',
+      requirement: 'staging-stays-off-the-index',
+      check: 'dev-config-is-off-index-and-unmeasured',
+    },
+    () => {
+      const dev = publishedConfig('dev');
+      expect(dev['app']?.['indexable']).toBe(false);
+      expect(dev['analytics']?.['enabled']).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
 });

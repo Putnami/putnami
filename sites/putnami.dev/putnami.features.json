@@ -275,7 +275,8 @@
               "off-index-responses-carry-noindex",
               "off-index-robots-disallow-every-path",
               "indexable-environment-is-unchanged",
-              "staging-config-is-off-index-and-unmeasured"
+              "staging-config-is-off-index-and-unmeasured",
+              "dev-config-is-off-index-and-unmeasured"
             ]
           }
         },

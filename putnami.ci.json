@@ -103,6 +103,26 @@
           "domains": []
         }
       ]
+    },
+    "dev": {
+      "channel": "canary",
+      "access": "members",
+      "variants": {
+        "pull-requests": {
+          "channel": "pr-*",
+          "routing": {
+            "by": "host"
+          }
+        }
+      },
+      "workloads": [
+        {
+          "select": [
+            "sites/putnami.dev"
+          ],
+          "domains": []
+        }
+      ]
     }
   }
 }

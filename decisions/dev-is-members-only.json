@@ -1,0 +1,18 @@
+{
+  "$schema": "https://putnami.dev/schemas/putnami-decision.json",
+  "protocolVersion": 1,
+  "id": "dev-is-members-only",
+  "statement": "the dev environment admits workspace members only, its pull-request previews included: putnami.ci.json declares envs.dev.access as members",
+  "settled": "2026-12-03",
+  "settledBy": "fdumay",
+  "check": {
+    "kind": "json-value",
+    "files": [
+      "putnami.ci.json"
+    ],
+    "pointer": "/envs/dev/access",
+    "rule": "equals",
+    "value": "members",
+    "whenMissing": "violated"
+  }
+}
