@@ -65,6 +65,19 @@
         }
       },
       {
+        "id": "a-run-summarizes-its-checks",
+        "stage": "coded",
+        "evidenceKinds": [
+          "attestation"
+        ],
+        "verification": {
+          "kind": "acceptance",
+          "checks": [
+            "the-text-output-summarizes-the-checks-of-a-run"
+          ]
+        }
+      },
+      {
         "id": "doctor-gate",
         "stage": "coded",
         "evidenceKinds": [

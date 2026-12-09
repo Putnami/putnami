@@ -49,6 +49,7 @@ import (
 	"time"
 
 	protocolcli "go.putnami.dev/protocol/cli"
+	features "go.putnami.dev/protocol/features"
 	protocoljob "go.putnami.dev/protocol/job"
 	wsproto "go.putnami.dev/protocol/workspace"
 	"go.putnami.dev/tooling/cli/internal/extension"
@@ -1210,15 +1211,30 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 	// The evidence verdict reads the finding fragments every result carries,
 	// run or restored, and fails the run on the selected projects' errors.
 	var evidenceVerdict func(map[string]*scheduler.JobResult)
+	var summary *specgate.SummaryPrinter
 	if run.ws != nil {
 		recorder := &lateSessionRecorder{}
 		req.sessionRecorder = recorder
-		evidenceVerdict = specgate.EvidenceVerdictFinalizer(run.ws, run.planned, req.selection, os.Stderr,
+		// A text run states what its checks found in a short summary after
+		// the evidence verdict; the detail lines go to stderr only with
+		// --verbose, or for a machine output, as they always did.
+		g := req.Global
+		summary = &specgate.SummaryPrinter{Planned: run.planned, Out: os.Stderr,
+			Checks: scheduler.CommandsOfKind(run.discovered.Extensions, extension.CommandKindCriteria),
+			Output: g.Output, Verbose: g.Verbose || g.Debug, Quiet: g.Quiet,
+			Spec: func() *features.SpecVerificationRecord {
+				if gate := req.specGate; gate != nil && gate.applied {
+					return gate.record
+				}
+				return nil
+			}}
+		evidenceVerdict = summary.After(specgate.EvidenceVerdictFinalizer(run.ws, run.planned, req.selection,
+			specgate.ChecksDetail(g.Output, g.Verbose || g.Debug),
 			func(record scheduler.SessionRecord) {
 				if recorder.handler != nil {
 					recorder.handler(record)
 				}
-			})
+			}, summary.Observe))
 		finalizers = append(finalizers, evidenceVerdict)
 	}
 	ctx, finalizers, closeOutboxes, err := releaseSetExecution(ctx, req, run.releaseSet, run.options.Publishes, finalizers)
@@ -1250,6 +1266,9 @@ func (e *Engine) executePlanned(ctx context.Context, req *Request, run *plannedR
 		req.answeredFinalizers = held.replay(req, evidenceVerdict)
 	}
 	result := e.execute(ctx, req, run.ws, run.projects, run.discovered, run.planned, cacheManager, sink, finalizers...)
+	// The checks summary comes after the renderer's recap: a live terminal
+	// clears its last frame when it finishes, which would erase it.
+	summary.Print()
 	if h := req.hold; h != nil && h.complete {
 		h.finalizers = holdFinalizers(onlyGate, gate != nil, req.specGate, recovery)
 	}

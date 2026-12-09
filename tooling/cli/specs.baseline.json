@@ -98,6 +98,7 @@
     "cli/diagnostics-results#a-run-reports-its-orchestration-cost",
     "cli/diagnostics-results#a-run-reports-its-orchestration-cpu",
     "cli/diagnostics-results#a-run-reports-the-cpu-it-grants-and-the-machine-load",
+    "cli/diagnostics-results#a-run-summarizes-its-checks",
     "cli/diagnostics-results#bounded-machine-detail",
     "cli/diagnostics-results#bounded-test-output",
     "cli/diagnostics-results#doctor-gate",

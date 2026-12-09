@@ -843,7 +843,8 @@ func TestAnUnchangedGateRunReplaysTheHeldSpecGate(t *testing.T) {
 	clitest.UnsetHostRunEnvironment(t)
 	aHomeOfItsOwn(t)
 	root := gateFixture(t)
-	args := []string{"validate,test", "--all"}
+	// --verbose prints the gate's warning lines, which the runs compare.
+	args := []string{"validate,test", "--all", "--verbose"}
 	type run struct {
 		code     int
 		out      string

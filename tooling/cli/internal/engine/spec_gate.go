@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"sort"
@@ -43,6 +44,10 @@ type specGateOutcome struct {
 	// verdicts read the instant of the evaluation (specgate.Reads): a machine
 	// worker holds a gate only when collected and not clock.
 	collected, clock bool
+	// applied says the gate's warnings and sanctions were applied to the
+	// session's results: a session whose work already failed keeps its own
+	// verdict, and its record says nothing the checks summary may repeat.
+	applied bool
 }
 
 // resultsSucceeded reports whether every result the session produced reached a
@@ -111,15 +116,16 @@ func specGateFinalizer(req *Request, ws *workspace.Workspace, planned []*schedul
 			return
 		}
 		outcome.record, outcome.collected, outcome.clock = record, true, reads.Clock
-		sanctionSpecGate(record, results)
+		outcome.applied = sanctionSpecGate(record, results, specgate.ChecksDetail(req.Global.Output, req.Global.Verbose || req.Global.Debug))
 	}
 }
 
 // sanctionSpecGate applies what the gate collected to the session's results:
-// it prints the gate's warnings and adds one failed synthetic result per
-// project whose enforce-mode requirements did not all resolve verified. An
-// answered run replays a held gate through it (heldFinalizers.replay).
-func sanctionSpecGate(record *features.SpecVerificationRecord, results map[string]*scheduler.JobResult) {
+// it prints the gate's warnings on detail and adds one failed synthetic result
+// per project whose enforce-mode requirements did not all resolve verified,
+// and reports whether it applied them. An answered run replays a held gate
+// through it (heldFinalizers.replay).
+func sanctionSpecGate(record *features.SpecVerificationRecord, results map[string]*scheduler.JobResult, detail io.Writer) bool {
 	// A session whose work already failed or was cut short keeps its own
 	// verdict: available observations are still collected and persisted,
 	// but no secondary "missing report" failure is added on top — the
@@ -136,9 +142,9 @@ func sanctionSpecGate(record *features.SpecVerificationRecord, results map[strin
 	// a duplicate attestation. The failing job is already on screen and is
 	// the fact that explains the absence.
 	if !resultsSucceeded(results) {
-		return
+		return false
 	}
-	reportSpecGateWarnings(record)
+	reportSpecGateWarnings(record, detail)
 	for projectID, sanction := range specgate.Sanctions(record) {
 		// The coded diagnostic reaches the machine records (session.json
 		// run.failures, report.json); the terminal keeps printing the
@@ -151,16 +157,18 @@ func sanctionSpecGate(record *features.SpecVerificationRecord, results map[strin
 			}}},
 		}
 	}
+	return true
 }
 
-// reportSpecGateWarnings prints the gate's non-blocking findings on stderr, in
-// deterministic project order.
+// reportSpecGateWarnings prints the gate's non-blocking findings on detail, in
+// deterministic project order: stderr, or nothing when a human run states
+// them in its checks summary instead.
 //
 // It goes to stderr rather than into a synthetic result because a warning must
 // not be able to change an exit code by accident: the reducer turns every
 // result it is handed into a verdict, so a "warning" shaped like a result is
 // one refactor away from being a failure.
-func reportSpecGateWarnings(record *features.SpecVerificationRecord) {
+func reportSpecGateWarnings(record *features.SpecVerificationRecord, detail io.Writer) {
 	warnings := specgate.WarningMessages(record)
 	projects := make([]string, 0, len(warnings))
 	for project := range warnings {
@@ -169,7 +177,7 @@ func reportSpecGateWarnings(record *features.SpecVerificationRecord) {
 	sort.Strings(projects)
 	for _, project := range projects {
 		for _, message := range warnings[project] {
-			iox.Fprintf(os.Stderr, "putnami: spec verification: %s: %s\n", project, message)
+			iox.Fprintf(detail, "putnami: spec verification: %s: %s\n", project, message)
 		}
 	}
 }
@@ -250,4 +258,4 @@ func (plan *projectionProducerPlan) ApplicableProjects() (map[string]bool, error
 // The full key is "<projectID>:specs~verify", so the reduction attributes the
 // failure to the spec-owning project and the identity derives command "specs",
 // matching the audit surface a reader is pointed at.
-const specGateResultTask = "specs~verify"
+const specGateResultTask = specgate.SpecVerdictTask

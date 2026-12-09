@@ -25,6 +25,7 @@ import (
 	"go.putnami.dev/tooling/cli/internal/jobs/scheduler"
 	"go.putnami.dev/tooling/cli/internal/jobs/toolchain"
 	"go.putnami.dev/tooling/cli/internal/runcredential"
+	"go.putnami.dev/tooling/cli/internal/specgate"
 )
 
 // An unchanged run that a machine worker serves is answered from memory. The worker decides whether a request is answerable, from its
@@ -319,7 +320,7 @@ func (h *heldFinalizers) replay(req *Request, evidenceVerdict func(map[string]*s
 				record = &copied
 			}
 			req.specGate.record, req.specGate.collected = record, true
-			sanctionSpecGate(record, results)
+			req.specGate.applied = sanctionSpecGate(record, results, specgate.ChecksDetail(req.Global.Output, req.Global.Verbose || req.Global.Debug))
 		}
 		if evidenceVerdict != nil {
 			evidenceVerdict(results)

@@ -259,7 +259,9 @@ func TestSpecGateFinalizer_TruncatedSessionsWarnAboutNothing(t *testing.T) {
 	run := func(t *testing.T, fixture *specGateFixture) string {
 		t.Helper()
 		return captureStderr(t, func() {
-			finalize := specGateFinalizer(&Request{Commands: []string{"test"}},
+			// --verbose prints the gate's detail lines; a text run states them
+			// in its checks summary instead.
+			finalize := specGateFinalizer(&Request{Commands: []string{"test"}, Global: GlobalFlags{Verbose: true}},
 				fixture.ws, fixture.planned, []string{"test"}, exhaustedRecovery{}, nil, &specGateOutcome{})
 			finalize(fixture.results)
 		})

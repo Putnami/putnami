@@ -350,6 +350,26 @@ Shows job names and results with a final recap:
   2 succeeded  0 cached  1.2s
 ```
 
+### Checks Summary
+
+A run that ran checks — the tasks of `validate` and `validate-workspace`, or a
+`test` run the spec gate judged — ends with a summary of at most ten lines in
+plain words, after the final recap: what passed, what failed, what did not run,
+what proof is missing, what needs a person, and what to do next.
+
+```
+  Checks of this change
+    Passed: 15 checks.
+    Missing: 413 feature requirements without evidence, in /tooling/cli. Next: prove each with a test or a source, or remove it.
+    Detail: run the same command again with --verbose.
+```
+
+The detail — one line per project and finding, with its diagnostic code — is
+printed with `--verbose` or `--debug`, above the recap. A run that failed or
+was cut short is never called clean. `--quiet` prints the
+summary only when something failed, is missing or needs a person. JSON, JSONL
+and Cloud Logging output keep their detail lines on stderr and print no summary.
+
 ### Verbose Mode (`--verbose`)
 
 Uses the same row grammar as the live renderer: icon, project, command, duration/placeholder, then the step or event detail. Unlike the live renderer, verbose output is permanent scrollback and prints every phase start, info/warn/error log message, diagnostic, and summary. This is useful for seeing what a job actually produced (e.g., raw test runner output):

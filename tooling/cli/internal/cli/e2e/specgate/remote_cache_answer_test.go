@@ -171,7 +171,7 @@ func narrowedRunWithRemote(t *testing.T, status cache.RestoreStatus) (features.S
 	withRemoteCacheProvider(t, wsRoot)
 	restores := serveRemoteCache(t, status)
 
-	code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha")
+	code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha", "--verbose")
 	if code != cli.ExitSuccess {
 		t.Fatalf("a run whose library could not be consulted exited %d:\n%s", code, output)
 	}

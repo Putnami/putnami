@@ -3,21 +3,21 @@
   "protocolVersion": 1,
   "feature": "cli/diagnostics-results",
   "outcomes": [
-    "A failed run tells a user what failed, where it failed, and which command can reveal the full structured record",
+    "A failed run tells a user what failed, where, and which command shows the full structured record",
     "A production-profile run fails closed before execution when readiness diagnostics block it",
-    "An agent can retrieve the latest run diagnostics without spending time rerunning the jobs",
-    "A measurement consumer can collect a worktree's recorded sessions, in the order they ran, before the worktree is deleted or the store prunes them",
-    "A reader of a recorded session can tell which worktree it ran against by comparing one digest, instead of recomputing it against a tree that may have moved",
-    "A ledger or benchmark reads what each recorded run cost, over which selection, without writing its own reduction and without counting a nested run as a gate",
-    "A reader of a recorded session can tell why a task executed or reused a result from the input digest it was keyed on, without re-running the engine",
-    "A runner can identify the actual invocation's recorded plan before its tasks start, without repeating preparation in a separate planning invocation",
-    "A reader comparing two recorded sessions of one branch can tell which declared check failed and whether the declarations changed between them"
+    "An agent retrieves the latest run diagnostics without rerunning the jobs",
+    "A measurement consumer collects a worktree's recorded sessions, in run order, before the worktree is deleted or the store prunes them",
+    "A reader of a recorded session tells from one digest which worktree it ran against, without recomputing it on a moved tree",
+    "A ledger or benchmark reads each recorded run's cost and selection, without its own reduction or counting a nested run as a gate",
+    "A reader of a recorded session tells from a task's input digest why it executed or reused a result, without rerunning the engine",
+    "A runner identifies its invocation's recorded plan before its tasks start, without preparing it again in a separate invocation",
+    "A reader comparing two recorded sessions of one branch tells which declared check failed and whether the declarations changed"
   ],
   "nonGoals": [
     "Treating advisory repository hygiene findings as production blockers",
     "Publishing secrets, configuration values, or absolute private paths in diagnostics",
     "Making human terminal text a machine parsing contract",
-    "Making a recorded session outlive the worktree it was written in; retention bounds the store, not the worktree"
+    "Keeping a recorded session past its worktree; retention bounds the store, not the worktree"
   ],
   "requirements": [
     {
@@ -38,6 +38,10 @@
     {
       "id": "a-passing-test-prints-its-counts",
       "text": "The text output of a test step that passed, ran or was served from the cache, prints its passed, failed and skipped counts, with the summary its task gave, such as the database it used, so an agent need not run again to read them."
+    },
+    {
+      "id": "a-run-summarizes-its-checks",
+      "text": "A run of checks ends with at most ten summary lines in plain words: passed, failed, missing proof, needs a person, next step. --verbose adds the detail; machine output does not change."
     },
     {
       "id": "doctor-gate",

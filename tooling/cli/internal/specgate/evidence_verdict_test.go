@@ -209,7 +209,7 @@ func TestEvidenceVerdictFinalizerFailsTheRun(t *testing.T) {
 		finding("ledger/c.md", "error", "docs-links"),
 	)
 	var warn strings.Builder
-	EvidenceVerdictFinalizer(fixture.ws, fixture.planned, selected("/billing"), &warn, nil)(fixture.results)
+	EvidenceVerdictFinalizer(fixture.ws, fixture.planned, selected("/billing"), &warn, nil, nil)(fixture.results)
 	row := fixture.results["/billing:"+EvidenceVerdictTask]
 	if row == nil || row.Status != "failed" || row.Error == nil || !strings.Contains(row.Error.Message, "billing/a.md:3") {
 		t.Fatalf("row = %+v, want a failed /billing verdict naming the finding", row)
@@ -228,7 +228,7 @@ func TestEvidenceVerdictFinalizerFailsTheRun(t *testing.T) {
 		t.Fatal("the run succeeds with a failed evidence verdict")
 	}
 	clean := newEvidenceFixture(t, finding("ledger/c.md", "error", "docs-links"))
-	EvidenceVerdictFinalizer(clean.ws, clean.planned, selected("/billing"), io.Discard, nil)(clean.results)
+	EvidenceVerdictFinalizer(clean.ws, clean.planned, selected("/billing"), io.Discard, nil, nil)(clean.results)
 	if session := jobs.ReduceSchedulerSession(clean.planned, clean.results, jobs.SessionOutcome{}, 0, nil); !session.Success() {
 		t.Fatal("a run whose selected projects have no error finding fails")
 	}
@@ -251,7 +251,7 @@ func TestEvidenceWarningsPrintOneLinePerProjectAndRule(t *testing.T) {
 	var records []jobs.SessionRecord
 	tasks := len(fixture.results)
 	EvidenceVerdictFinalizer(fixture.ws, fixture.planned, selected("/billing"), &warn,
-		func(record jobs.SessionRecord) { records = append(records, record) })(fixture.results)
+		func(record jobs.SessionRecord) { records = append(records, record) }, nil)(fixture.results)
 	// /ledger is not selected; a finding no project owns counts everywhere.
 	want := "putnami: evidence: /billing: 2 warning finding(s) features.missing_evidence\n" +
 		"putnami: evidence: /billing: 1 warning finding(s) features.stale_evidence\n" +
@@ -293,7 +293,7 @@ func TestEvidenceVerdictMergesTheWorkspaceRow(t *testing.T) {
 		for key, value := range fixture.results {
 			results[key] = value
 		}
-		EvidenceVerdictFinalizer(fixture.ws, fixture.planned, nil, io.Discard, nil)(results)
+		EvidenceVerdictFinalizer(fixture.ws, fixture.planned, nil, io.Discard, nil, nil)(results)
 		row := results["workspace:"+EvidenceVerdictTask]
 		if row == nil || len(row.Canonical.Diagnostics) != 2 || !strings.Contains(row.Error.Message, "README.md") || !strings.Contains(row.Error.Message, "was refused") {
 			t.Fatalf("row = %+v, want both failures", row)

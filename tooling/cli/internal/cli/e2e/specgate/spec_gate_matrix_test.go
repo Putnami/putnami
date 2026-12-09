@@ -851,12 +851,24 @@ func TestSpecGateEvidenceScope_EndToEnd(t *testing.T) {
 			"unresolvable-evidence-warns-with-the-attesting-projects-named")
 		// --no-cache serves no stored byte, so the library cannot be consulted
 		// at all. That is not a regression and must not sanction the run.
-		code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha", "--no-cache")
+		code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha", "--no-cache", "--verbose")
 		if code != cli.ExitSuccess {
 			t.Fatalf("unresolvable evidence sanctioned the run (exit %d):\n%s", code, output)
 		}
 		if !strings.Contains(output, "/library") || !strings.Contains(output, "--no-cache") {
 			t.Fatalf("the warning does not name the attesting project and the reason:\n%s", output)
+		}
+		// Without --verbose the run says the same in its checks summary, in
+		// plain words and after the recap, and prints no detail line.
+		spectest.Proves(t, "cli/diagnostics-results", "a-run-summarizes-its-checks", "the-text-output-summarizes-the-checks-of-a-run")
+		code, output = clitest.RunGateArgs(t, wsRoot, "validate,test", "--projects", "alpha", "--no-cache")
+		if code != cli.ExitSuccess {
+			t.Fatalf("the default run exited %d:\n%s", code, output)
+		}
+		summary := output[strings.LastIndex(output, "Checks of this change"):]
+		if strings.Contains(output, "spec verification:") || !strings.Contains(summary, "Missing: 1 spec requirement without a passing test in this run, in /alpha.") ||
+			!strings.Contains(summary, "--verbose") || strings.Count(summary, "\n") > 12 {
+			t.Fatalf("the default run did not end with the checks summary:\n%s", output)
 		}
 		record, _ := latestGateRecord(t, wsRoot)
 		group := gateState(t, record, "gate/alpha")

@@ -138,7 +138,7 @@ func TestSpecGateEvidenceScope_ATaskScopeKeepsTheSpecGateAndNotTheTest(t *testin
 	})
 
 	t.Run("a run that serves no cached report warns and does not block", func(t *testing.T) {
-		code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--impacted", "--baseline", "main", "--no-cache")
+		code, output := clitest.RunGateArgs(t, wsRoot, "validate,test", "--impacted", "--baseline", "main", "--no-cache", "--verbose")
 		if code != cli.ExitSuccess {
 			t.Fatalf("an unresolvable report sanctioned the run (exit %d):\n%s", code, output)
 		}

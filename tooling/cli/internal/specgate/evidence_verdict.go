@@ -382,14 +382,18 @@ func slashProjectPath(projectPath string) string {
 // line per project and rule with its count, and each one reaches the session
 // record through record, when it is set, as an EvidenceWarningRecord. A task
 // that declares it reads no selection keys on none, so one cache entry serves
-// every selection.
-func EvidenceVerdictFinalizer(ws *workspace.Workspace, planned []*jobs.ScheduledJob, selection *protocoljob.Selection, warn io.Writer, record func(jobs.SessionRecord)) func(map[string]*jobs.JobResult) {
+// every selection. observe, when it is set, receives the counted warnings, so
+// the run's checks summary can state them.
+func EvidenceVerdictFinalizer(ws *workspace.Workspace, planned []*jobs.ScheduledJob, selection *protocoljob.Selection, warn io.Writer, record func(jobs.SessionRecord), observe func([]Finding)) func(map[string]*jobs.JobResult) {
 	return func(results map[string]*jobs.JobResult) {
 		findings, refusals := CollectFindings(ws, planned, results)
 		if len(findings) == 0 && len(refusals) == 0 {
 			return
 		}
 		sanctions, warnings := EvidenceVerdict(findings, refusals, selection)
+		if observe != nil {
+			observe(warnings)
+		}
 		for _, line := range warningSummary(warnings) {
 			_, _ = fmt.Fprintf(warn, "putnami: evidence: %s\n", line)
 		}

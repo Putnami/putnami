@@ -479,8 +479,10 @@ cold remote, or `--no-cache`).
 
 That is not a regression, and it does not sanction the run. The requirement
 resolves to **`unobserved`** — a state the shared `GroupBlocks` rule does not
-block on — and the run prints a warning naming the projects whose tests would
-have attested the check and why they were not consulted.
+block on — and the run warns, naming the projects whose tests would
+have attested the check and why they were not consulted. A text run counts the
+requirement in its checks summary; `--verbose` and a machine output print the
+warning itself.
 
 Silence is an answer. A dependency whose cache entry exists and records the
 report output **empty** ran for these inputs and observed nothing, so it counts
@@ -863,8 +865,10 @@ selected project, so it writes the same file under every selection and one
 cache entry serves `--all`, `--impacted` and `--projects`. After the session,
 the CLI fails the run once per selected project with an error finding in its
 files, as `<project>:evidence~verdict`, counts a finding in a file no project
-owns under every selection, prints on stderr one line per counted project and
-rule with the count of its warnings, and records each warning in the session.
+owns under every selection, states the counted warnings in plain words in the
+checks summary of a text run, prints on stderr one line per counted project and
+rule with the count of its warnings with `--verbose` or a machine output, and
+records each warning in the session.
 
 A finding counts for the project that owns the file it names. Some checks of
 one project's evaluation name another project's file: a manifest of any

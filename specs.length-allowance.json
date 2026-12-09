@@ -72,7 +72,7 @@
     "tooling/cli/specs/context-discovery.json": 877,
     "tooling/cli/specs/contributor-workflows.json": 1273,
     "tooling/cli/specs/credential-custody.json": 631,
-    "tooling/cli/specs/diagnostics-results.json": 1346,
+    "tooling/cli/specs/diagnostics-results.json": 1345,
     "tooling/cli/specs/engine-provenance.json": 693,
     "tooling/cli/specs/extension-dependencies.json": 888,
     "tooling/cli/specs/first-use-path.json": 989,
