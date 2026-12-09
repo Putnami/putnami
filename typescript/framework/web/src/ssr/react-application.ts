@@ -147,6 +147,7 @@ export class ReactApplication {
       () => this.scripts.islandsScript,
       () => this._i18n,
       () => this.scripts.stylesheets,
+      this.staticHandlers,
     );
     this.errors = new ReactErrorRegistry(
       this.cache,

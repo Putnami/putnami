@@ -11,7 +11,14 @@ import {
   prerenderStaticRoutes,
 } from '../../src/ssr/generator/static-prerender';
 import type { ReactApplication } from '../../src/ssr/react-application';
-import type { StaticRenderResult } from '../../src/ssr/static-render';
+import React from 'react';
+import { renderToReadableStream } from 'react-dom/server';
+import {
+  DeferredBoundaryError,
+  inlineStaticBody,
+  STATIC_STREAM_OPTIONS,
+  type StaticRenderResult,
+} from '../../src/ssr/static-render';
 import { StaticPathStatusError, StaticRenderViolation, staticHtmlPath } from '../../src/ssr/static';
 import { readStaticBuildVersion, writeStaticBuildVersion } from '../../src/ssr/static-build-version';
 
@@ -113,6 +120,40 @@ describe('prerenderStaticRoutes', () => {
     await expect(
       prerenderStaticRoutes(app, [{ route: '/', staticConfig: { mode: 'ssg' } }], dir),
     ).rejects.toBeInstanceOf(StaticRenderViolation);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('fails the build on a Suspense boundary left out of the page, naming the route and the pathname', async () => {
+    // React outlines a boundary holding an eager image inside a view transition. Its hidden
+    // segment is cut, as a truncated stream would leave it: the splice cannot inline it.
+    const { ViewTransition } = React as unknown as { ViewTransition: React.ComponentType<React.PropsWithChildren> };
+    const Lazy = React.lazy(async () => ({ default: () => React.createElement('img', { src: '/a.png', alt: '' }) }));
+    const stream = await renderToReadableStream(
+      React.createElement(
+        'main',
+        null,
+        React.createElement(
+          ViewTransition,
+          null,
+          React.createElement(React.Suspense, { fallback: 'wait' }, React.createElement(Lazy)),
+        ),
+      ),
+      STATIC_STREAM_OPTIONS,
+    );
+    await stream.allReady;
+    const outlined = await new Response(stream).text();
+    expect(outlined).toContain('<div hidden id="S:0">');
+    const truncated = outlined.slice(0, outlined.indexOf('<div hidden id="S:0">'));
+
+    const dir = tempDir();
+    const app = fakeApp(async (pathname) => ({
+      html: inlineStaticBody(truncated, { route: '/gallery', pathname }),
+      status: 200,
+    }));
+    const build = prerenderStaticRoutes(app, [{ route: '/gallery', staticConfig: { mode: 'ssg' } }], dir);
+
+    await expect(build).rejects.toBeInstanceOf(DeferredBoundaryError);
+    await expect(build).rejects.toThrow('static render of /gallery at /gallery: the Suspense boundary B:0');
     rmSync(dir, { recursive: true, force: true });
   });
 

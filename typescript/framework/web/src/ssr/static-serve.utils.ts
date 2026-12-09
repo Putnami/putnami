@@ -113,6 +113,16 @@ interface ServedPage {
 }
 
 /**
+ * A served page, frozen with its hashes: the in-memory cache keeps a frozen
+ * value as it is, where it would copy the whole document on each write and
+ * each hit.
+ */
+function servedPage(page: ServedPage): ServedPage {
+  const scriptHashes = page.scriptHashes ? Object.freeze([...page.scriptHashes]) : undefined;
+  return Object.freeze({ ...page, scriptHashes });
+}
+
+/**
  * The cached ISR and live documents of one route whose compressed bytes the
  * route keeps, at most: the first ones it serves. A cached document of
  * another key is compressed for each request, at the per-request levels.
@@ -121,12 +131,12 @@ const MAX_KEPT_CACHED_DOCUMENTS = 1024;
 
 /** The page a static render resolved to. */
 function renderedPage(result: StaticRenderResult): ServedPage {
-  return {
+  return servedPage({
     html: result.html,
     status: result.status,
     redirect: result.redirectLocation,
     scriptHashes: result.scriptHashes,
-  };
+  });
 }
 
 interface StaticServeOptions {
@@ -246,7 +256,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
     recordedHashes ??= readStaticScriptHashes(staticDir);
     const relative = staticHtmlPath(pathname);
     const written = recordedHashes[relative] ? relative : writtenName(joinPath(staticDir, relative));
-    return { html, status: 200, scriptHashes: written === undefined ? undefined : recordedHashes[written] };
+    return servedPage({ html, status: 200, scriptHashes: written === undefined ? undefined : recordedHashes[written] });
   };
   const prebuiltPage = (pathname: string): Promise<{ html: string; encodings: DocumentEncodings } | undefined> => {
     const relative = staticHtmlPath(pathname);

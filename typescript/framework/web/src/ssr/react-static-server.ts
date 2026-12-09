@@ -1,4 +1,5 @@
 import type { RouteHandler } from '@putnami/application';
+import type { StaticHandlerCache } from './static-handlers';
 import { getBuildInfo, getProjectRoot, joinPath } from '@putnami/utils';
 import { useLogger } from '@putnami/runtime';
 import type { RouteObject } from '../shared/router.types';
@@ -30,6 +31,7 @@ export class ReactStaticServer {
     private readonly islandsScript: () => string | undefined,
     private readonly i18n: () => I18nRuntimeOptions | undefined = () => undefined,
     private readonly stylesheets: () => RouteStylesheets | undefined = () => undefined,
+    private readonly staticHandlers?: StaticHandlerCache,
   ) {}
 
   /** The hosts already reported as serving every locale under its prefix. */
@@ -106,6 +108,7 @@ export class ReactStaticServer {
       stylesheets: this.stylesheets(),
       i18n: this.i18n(),
       served,
+      staticHandlers: this.staticHandlers,
     });
   }
 }

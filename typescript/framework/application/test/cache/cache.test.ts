@@ -100,6 +100,85 @@ describe('Fluent Cache API', () => {
   );
 
   specTest(
+    'in-memory storage keeps a deeply frozen value as it is and still copies a mutable one',
+    {
+      feature: 'typescript/cache-lifecycle',
+      requirement: 'value-isolation',
+      check: 'in-memory-values-are-isolated-from-caller-mutation',
+    },
+    async () => {
+      const storage = new InMemoryCacheStorage();
+
+      // No reader can change a deeply frozen value: the storage hands it back without a copy.
+      const page = Object.freeze({ html: '<p>x</p>', hashes: Object.freeze(['a']) });
+      await storage.set('frozen', page);
+      expect((await storage.get('frozen'))?.value).toBe(page);
+
+      // A frozen object that reaches a mutable one is still copied.
+      const shallow = Object.freeze({ list: [1, 2] });
+      await storage.set('shallow', shallow);
+      const read = await storage.get<{ list: number[] }>('shallow');
+      expect(read?.value).not.toBe(shallow);
+      read?.value.list.push(99);
+      expect((await storage.get<{ list: number[] }>('shallow'))?.value.list).toEqual([1, 2]);
+
+      // A frozen cycle ends the check, and the value is kept as it is.
+      const cycle: { self?: unknown } = {};
+      cycle.self = cycle;
+      Object.freeze(cycle);
+      await storage.set('cycle', cycle);
+      expect((await storage.get('cycle'))?.value).toBe(cycle);
+
+      // A getter can hand out a mutable object: the value is copied.
+      const shared = [1];
+      const withGetter = Object.freeze({
+        get list() {
+          return shared;
+        },
+      });
+      await storage.set('getter', withGetter);
+      expect((await storage.get('getter'))?.value).not.toBe(withGetter);
+
+      // A frozen array whose prototype carries a mutable member is copied.
+      const prototype = Object.create(Array.prototype) as { extra: string[] };
+      prototype.extra = [];
+      const array = Object.freeze(Object.setPrototypeOf(['x'], prototype) as string[]);
+      await storage.set('array', array);
+      expect((await storage.get('array'))?.value).not.toBe(array);
+
+      // A frozen null-prototype object is plain: kept as it is, and a write to it throws.
+      const bare = Object.freeze(Object.assign(Object.create(null) as { n: number }, { n: 1 }));
+      await storage.set('bare', bare);
+      const readBare = (await storage.get<{ n: number }>('bare'))?.value;
+      expect(readBare).toBe(bare);
+      expect(() => {
+        (readBare as { n: number }).n = 2;
+      }).toThrow(TypeError);
+
+      // Objects with internal state are copied, even frozen and re-prototyped as plain objects.
+      for (const branded of [new Date(0), new Set([1]), Object.setPrototypeOf(new Map([['k', 1]]), null)]) {
+        Object.freeze(branded);
+        await storage.set('branded', branded);
+        expect((await storage.get('branded'))?.value).not.toBe(branded);
+      }
+
+      // A deep frozen chain is walked without overflowing the stack.
+      let deep: object = Object.freeze({});
+      for (let i = 0; i < 100_000; i++) deep = Object.freeze({ next: deep });
+      await storage.set('deep', deep);
+      expect((await storage.get('deep'))?.value).toBe(deep);
+
+      // A frozen Map still changes through its methods: it is copied too.
+      const map = Object.freeze(new Map([['k', 1]]));
+      await storage.set('map', map);
+      const readMap = await storage.get<Map<string, number>>('map');
+      expect(readMap?.value).not.toBe(map);
+      readMap?.value.set('k', 2);
+      expect((await storage.get<Map<string, number>>('map'))?.value.get('k')).toBe(1);
+    },
+  );
+
+  specTest(
     'should cache function results with dynamic key',
     {
       feature: 'typescript/cache-lifecycle',
@@ -430,6 +509,20 @@ describe('InMemoryCacheStorage', () => {
 
     expect(await storage.get('Service:method1:[]')).toBeUndefined();
     expect(await storage.get('Other:method:[]')).toBeDefined();
+  });
+
+  test('deletes the one key a pattern without a wildcard names, regex characters included', async () => {
+    const storage = new InMemoryCacheStorage();
+    await storage.set('web-static:/tagged:/tagged', 'page');
+    await storage.set('web-static:/tagged:/tagged/more', 'other');
+    await storage.set('a.b', 'dot');
+    await storage.set('axb', 'x');
+
+    expect(await storage.deletePattern('web-static:/tagged:/tagged')).toBe(1);
+    expect(await storage.deletePattern('web-static:/tagged:/tagged')).toBe(0);
+    expect(await storage.get('web-static:/tagged:/tagged/more')).toBeDefined();
+    expect(await storage.deletePattern('a.b')).toBe(1);
+    expect(await storage.get('axb')).toBeDefined();
   });
 });
 

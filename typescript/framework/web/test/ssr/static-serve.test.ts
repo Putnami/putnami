@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HttpRequestContext } from '@putnami/application';
-import { clearCache } from '@putnami/application';
+import { clearCache, getCacheStorage } from '@putnami/application';
 import { specTest } from '@putnami/runtime/spectest';
 import { clearTagRegistry, revalidateTag, staticServeHandler, tagsFor } from '../../src/ssr/static-serve.utils';
 import type { StaticRenderResult } from '../../src/ssr/static-render';
@@ -253,6 +253,25 @@ describe('staticServeHandler — ISR', () => {
 
     const third = await (handler(ctxFor('/')) as Promise<{ get: () => Response }>);
     expect(await third.get().text()).toContain('FRESH 1');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('caches a rendered page frozen with its script hashes, so the cache keeps it without a copy', async () => {
+    const dir = tempStaticDir({});
+    const handler = staticServeHandler({
+      route: '/',
+      staticConfig: { mode: 'isr', revalidate: { tags: ['posts'] } },
+      staticDir: dir,
+      render: async () => ({ html: 'FRESH', status: 200, scriptHashes: ["'sha256-x'"] }) as StaticRenderResult,
+    });
+
+    await (handler(ctxFor('/')) as Promise<unknown>);
+
+    const first = await getCacheStorage().get<{ scriptHashes: string[] }>('web-static:/:/');
+    expect(Object.isFrozen(first?.value)).toBe(true);
+    expect(Object.isFrozen(first?.value.scriptHashes)).toBe(true);
+    // Two hits read the same object: no copy of the document.
+    expect((await getCacheStorage().get('web-static:/:/'))?.value).toBe(first?.value);
     rmSync(dir, { recursive: true, force: true });
   });
 

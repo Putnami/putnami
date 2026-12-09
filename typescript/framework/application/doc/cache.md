@@ -146,6 +146,15 @@ The image gives its user, `65532`, the folder `/app/.putnami` (mode `0755`). The
 
 Fast, volatile storage. Best for frequently accessed data that can be recomputed.
 
+It stores and returns a copy of each value, so a caller that mutates a value
+changes no other reader's. A value no caller can mutate is kept as it is: a
+primitive, or a plain object or array frozen with everything it reaches
+(`Object.freeze`). Every reader then gets that same frozen object; a write to
+it throws a `TypeError` in strict-mode code, such as an ES module, and is
+ignored elsewhere. Freeze a large value, such as a rendered page, to spare the
+copy on each write and each hit. A value `structuredClone` cannot copy, such as
+a function, is kept by reference.
+
 ```typescript
 import { InMemoryCacheStorage, setCacheStorage } from '@putnami/application';
 

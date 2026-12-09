@@ -6,6 +6,7 @@ import { StaticRouterProvider } from '../client/bindings/provider';
 import { createStaticRouter } from '../client/bindings/static-router';
 import { createStaticHandler, type StaticContext } from '../shared/router/static-handler';
 import type { RouteObject } from '../shared/router.types';
+import type { StaticHandlerCache } from './static-handlers';
 import { DocumentMetaContext } from '../client/document/document-context';
 import { SsrDocumentHelper } from '../client/document/document-ssr.helper';
 import { type RouteStylesheets, withStylesheetLinks } from './route-stylesheets';
@@ -76,95 +77,283 @@ interface StaticRenderOptions {
    * domain at its domain, every other one on the site.
    */
   served?: LocaleServing;
+  /**
+   * The application's static handlers, built once per route tree, locale and
+   * basename. Without it, each render builds its handler.
+   */
+  staticHandlers?: StaticHandlerCache;
 }
 
-/** Reads the inner HTML of a `<div>` whose open tag ended at `from`, honouring nested `<div>`s. */
-function readBalancedDiv(html: string, from: number): string | undefined {
-  const tagRe = /<(\/?)div\b[^>]*>/g;
-  tagRe.lastIndex = from;
+/**
+ * A static render left a Suspense boundary out of the page: its content could
+ * not be inlined, so the page would show the boundary's fallback. The build
+ * fails on it, as on a {@link StaticRenderViolation}.
+ */
+export class DeferredBoundaryError extends Error {
+  constructor(
+    readonly boundaryId: string,
+    readonly page?: { route: string; pathname: string },
+  ) {
+    super(
+      `static render${page ? ` of ${page.route} at ${page.pathname}` : ''}: the Suspense boundary B:${boundaryId} ` +
+        'could not be inlined into the page. React writes a boundary apart from the page, to reveal it with a script, ' +
+        'when it holds content that must load before it shows, such as an image inside a <ViewTransition>; the ' +
+        "boundary's content was not found in the render, or the boundary contains itself.",
+    );
+    this.name = 'DeferredBoundaryError';
+  }
+}
+
+/** Whether `err` is a {@link DeferredBoundaryError}. */
+export function isDeferredBoundaryError(err: unknown): err is DeferredBoundaryError {
+  return err instanceof DeferredBoundaryError;
+}
+
+/**
+ * Text the splice never reads as markup, skipped whole: an element a browser
+ * parses as raw text (script, style, and noscript, iframe, noembed, noframes
+ * and xmp with scripting on), a CDATA section, a comment. A tag name ends at a
+ * space, a `/` or a `>`, so `<script-runner>` is an element like any other,
+ * and the match ignores case, as HTML does.
+ */
+const RAW_TEXT_ELEMENTS = 'script|style|noscript|iframe|noembed|noframes|xmp';
+const RAW_TEXT = String.raw`<(${RAW_TEXT_ELEMENTS})(?=[\s/>])[^>]*>[\s\S]*?<\/\1(?=[\s/>])[^>]*>|<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->`;
+const RAW_TEXT_START = new RegExp(`^<(?:${RAW_TEXT_ELEMENTS}|!)`, 'i');
+
+/**
+ * What reads the end of a hidden segment, by its container's tag: raw text, to
+ * skip it, and the open and close tags of that name, so the segment's other
+ * tags are passed over.
+ */
+const TAG_TOKEN_RES = new Map<string, RegExp>();
+function tagTokens(tag: string): RegExp {
+  let re = TAG_TOKEN_RES.get(tag);
+  if (!re) {
+    re = new RegExp(`${RAW_TEXT}|<(\\/?)${tag}(?=[\\s/>])[^>]*>`, 'gi');
+    TAG_TOKEN_RES.set(tag, re);
+  }
+  return re;
+}
+
+/** The raw text alone: React's boundary markers are among its comments. */
+const MARKER_TOKEN_RE = new RegExp(RAW_TEXT, 'gi');
+
+/**
+ * What a scan of the page stops at: raw text, to skip it, and the start of a
+ * hidden segment. A pending boundary starts with one of the comments.
+ */
+const SCAN_RE = new RegExp(
+  `${RAW_TEXT}|<(?:div hidden id="S:|(?:svg|math) aria-hidden="true" style="display:none" id="S:|table hidden[ >])`,
+  'gi',
+);
+
+/** React's boundary markers: an opener (`<!--$-->`, `<!--$?-->`, `<!--$!-->`, `<!--$~-->`) or `<!--/$-->`. */
+const BOUNDARY_MARKER = /^<!--(\/)?\$[?!~]?-->$/;
+
+/** A pending boundary's placeholder, from its opening marker to the end of its template. */
+const PLACEHOLDER_RE = /<!--\$\?--><template id="B:(\w+)"[^>]*><\/template>/y;
+
+/**
+ * The containers React's server renderer writes an outlined segment in, by
+ * the element it sits in: `<div hidden>`, `<svg>` and `<math>` hidden by
+ * style, `<table hidden>`, and a `<tbody>`, `<tr>` or `<colgroup>` in a
+ * `<table hidden>`. The groups give the inner element and the segment id.
+ */
+const SEGMENT_OPEN_RE =
+  /<(div) hidden id="S:(\w+)">|<(svg|math) aria-hidden="true" style="display:none" id="S:(\w+)">|<(table) hidden id="S:(\w+)">|<table hidden><(tbody|tr|colgroup) id="S:(\w+)">/y;
+
+const PENDING_BOUNDARY = '<!--$?--><template id="B:';
+
+/** The end of the element `tag` whose open tag ended at `from`, honouring nested elements of that name. */
+function closingTagEnd(html: string, tag: string, from: number): { contentEnd: number; end: number } | undefined {
+  const tokens = tagTokens(tag);
+  tokens.lastIndex = from;
   let depth = 1;
-  for (let m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
-    depth += m[1] ? -1 : 1;
-    if (depth === 0) {
-      return html.slice(from, m.index);
-    }
+  for (let m = tokens.exec(html); m !== null; m = tokens.exec(html)) {
+    if (m[2] === undefined) continue;
+    depth += m[2] ? -1 : 1;
+    if (depth === 0) return { contentEnd: m.index, end: tokens.lastIndex };
   }
   return undefined;
 }
 
-/** Removes every `<div hidden id="S:n">…</div>` block, honouring nested `<div>`s. */
-function removeHiddenBlocks(html: string): string {
-  let result = html;
-  for (;;) {
-    const open = result.match(/<div hidden id="S:\w+"[^>]*>/);
-    if (!open || open.index === undefined) {
-      return result;
-    }
-    const contentStart = open.index + open[0].length;
-    const tagRe = /<(\/?)div\b[^>]*>/g;
-    tagRe.lastIndex = contentStart;
-    let depth = 1;
-    let end = -1;
-    for (let m = tagRe.exec(result); m !== null; m = tagRe.exec(result)) {
-      depth += m[1] ? -1 : 1;
-      if (depth === 0) {
-        end = tagRe.lastIndex;
-        break;
-      }
-    }
-    if (end === -1) {
-      return result; // malformed — bail rather than loop forever
-    }
-    result = result.slice(0, open.index) + result.slice(end);
+/** The hidden segment that opens at `at`: its id, its content and where it ends. */
+function segmentAt(html: string, at: number): { id: string; content: string; end: number } | undefined {
+  SEGMENT_OPEN_RE.lastIndex = at;
+  const open = SEGMENT_OPEN_RE.exec(html);
+  if (!open) return undefined;
+  const contentStart = SEGMENT_OPEN_RE.lastIndex;
+  const tag = (open[1] ?? open[3] ?? open[5] ?? open[7]) as string;
+  const inner = closingTagEnd(html, tag, contentStart);
+  if (!inner) return undefined;
+  let end = inner.end;
+  // A table row group, row or column group is wrapped in its own hidden table.
+  if (open[7] !== undefined) {
+    if (!html.startsWith('</table>', end)) return undefined;
+    end += '</table>'.length;
   }
+  return {
+    id: (open[2] ?? open[4] ?? open[6] ?? open[8]) as string,
+    content: html.slice(contentStart, inner.contentEnd),
+    end,
+  };
+}
+
+/** Where the pending boundary that opens at `start` ends: after the `<!--/$-->` that closes it, past its fallback. */
+function boundaryEnd(html: string, start: number): number | undefined {
+  MARKER_TOKEN_RE.lastIndex = start;
+  let depth = 0;
+  for (let m = MARKER_TOKEN_RE.exec(html); m !== null; m = MARKER_TOKEN_RE.exec(html)) {
+    const marker = BOUNDARY_MARKER.exec(m[0]);
+    if (!marker) continue;
+    depth += marker[1] ? -1 : 1;
+    if (depth === 0) return MARKER_TOKEN_RE.lastIndex;
+  }
+  return undefined;
+}
+
+/** A piece of markup read token by token: its pending boundaries and hidden segments located, the rest kept. */
+interface Scanned {
+  /** The markup with every hidden segment and reveal script taken out, as pieces to join. */
+  pieces: (string | { boundary: string })[];
+}
+
+/**
+ * Reads `html` once, forward: copies its markup, takes out each hidden segment
+ * into `segments` and each of React's reveal scripts, and replaces each pending
+ * boundary, fallback included, with a reference to the segment that holds its
+ * content. It stops only at raw text and at the starts of segments; a tag is
+ * read in full only inside a segment or a fallback.
+ *
+ * @throws DeferredBoundaryError when a pending boundary's markers do not
+ *   balance: its fallback cannot be told from the page.
+ */
+function scan(html: string, segments: Map<string, string>): Scanned {
+  const pieces: Scanned['pieces'] = [];
+  let copied = 0;
+  SCAN_RE.lastIndex = 0;
+  for (let m = SCAN_RE.exec(html); m !== null; m = SCAN_RE.exec(html)) {
+    const at = m.index;
+    const token = m[0];
+    if (token.startsWith('<!--$?-->')) {
+      PLACEHOLDER_RE.lastIndex = at;
+      const placeholder = PLACEHOLDER_RE.exec(html);
+      if (!placeholder) continue;
+      const id = placeholder[1] as string;
+      const end = boundaryEnd(html, at);
+      if (end === undefined) throw new DeferredBoundaryError(id);
+      pieces.push(html.slice(copied, at), { boundary: id });
+      copied = end;
+      SCAN_RE.lastIndex = end;
+    } else if (token.startsWith('<script>') && /\$R[A-Z]/.test(token)) {
+      // React's inline reveal script: a static page runs none.
+      pieces.push(html.slice(copied, at));
+      copied = SCAN_RE.lastIndex;
+    } else if (!RAW_TEXT_START.test(token)) {
+      const segment = segmentAt(html, at);
+      if (!segment) continue;
+      segments.set(segment.id, segment.content);
+      pieces.push(html.slice(copied, at));
+      copied = segment.end;
+      SCAN_RE.lastIndex = segment.end;
+    }
+  }
+  pieces.push(html.slice(copied));
+  return { pieces };
+}
+
+/** The id of a pending boundary `html` still holds outside its raw text, if any. */
+function pendingBoundary(html: string): string | undefined {
+  MARKER_TOKEN_RE.lastIndex = 0;
+  for (let m = MARKER_TOKEN_RE.exec(html); m !== null; m = MARKER_TOKEN_RE.exec(html)) {
+    if (!m[0].startsWith('<!--$?-->')) continue;
+    PLACEHOLDER_RE.lastIndex = m.index;
+    const placeholder = PLACEHOLDER_RE.exec(html);
+    if (placeholder) return placeholder[1];
+  }
+  return undefined;
 }
 
 /**
  * Inline React's out-of-order Suspense boundaries into a complete, in-order
  * fragment.
  *
- * The streaming renderer emits a boundary that resolves after the shell as a
- * `<!--$?--><template id="B:n"></template><!--/$-->` placeholder, with the real
- * content appended later as `<div hidden id="S:n">…</div>` and an inline reveal
+ * The streaming renderer emits an outlined boundary as a
+ * `<!--$?--><template id="B:n"></template>fallback<!--/$-->` placeholder, with
+ * the real content appended later in a hidden segment, such as
+ * `<div hidden id="S:n">…</div>` or, inside a table body,
+ * `<table hidden><tbody id="S:n">…</tbody></table>`, and an inline reveal
  * script that splices them together on the client. Static pages have no client
  * runtime (and the site CSP forbids inline scripts), so this performs the same
- * splice at build time: every placeholder is replaced by its content, then the
- * orphaned hidden blocks and reveal scripts are dropped.
+ * splice at build time: every placeholder and its fallback are replaced by the
+ * content, then the hidden segments and reveal scripts are dropped. The
+ * document is read once, forward; each inlined content is read once too, and
+ * the pieces are joined once.
+ *
+ * @throws DeferredBoundaryError when a boundary's content is missing or
+ *   contains the boundary itself, when a boundary's markers do not balance,
+ *   or when a placeholder is left after the splice: the page would show its
+ *   fallback.
  */
 export function inlineDeferredBoundaries(html: string): string {
-  if (!html.includes('<template id="B:')) {
+  if (!html.includes(PENDING_BOUNDARY)) {
     return html;
   }
-
-  // Index every hidden content block by id (balanced so nested <div>s in the
-  // content don't terminate it early).
-  const contentById = new Map<string, string>();
-  const openRe = /<div hidden id="S:(\w+)"[^>]*>/g;
-  for (let open = openRe.exec(html); open !== null; open = openRe.exec(html)) {
-    const inner = readBalancedDiv(html, openRe.lastIndex);
-    if (inner !== undefined) {
-      contentById.set(open[1] as string, inner);
+  const segments = new Map<string, string>();
+  const page = scan(html, segments);
+  if (!page.pieces.some((piece) => typeof piece !== 'string')) {
+    return html;
+  }
+  // Segments are read before they are inlined: a segment may hold the content of a boundary written before it.
+  const scanned = new Map<string, Scanned>();
+  const out: string[] = [];
+  const write = (pieces: Scanned['pieces'], open: Set<string>) => {
+    for (const piece of pieces) {
+      if (typeof piece === 'string') {
+        out.push(piece);
+        continue;
+      }
+      const id = piece.boundary;
+      const content = segments.get(id);
+      if (content === undefined || open.has(id)) throw new DeferredBoundaryError(id);
+      let inner = scanned.get(id);
+      if (!inner) {
+        inner = scan(content, segments);
+        scanned.set(id, inner);
+      }
+      open.add(id);
+      out.push('<!--$-->');
+      write(inner.pieces, open);
+      out.push('<!--/$-->');
+      open.delete(id);
     }
-  }
-
-  // Replace each pending boundary placeholder with its content. Content may
-  // itself contain nested placeholders, so repeat until the document is stable.
-  const placeholderRe = /<!--\$\?--><template id="B:(\w+)"[^>]*><\/template><!--\/\$-->/g;
-  let next = html;
-  for (let prev = ''; next !== prev; ) {
-    prev = next;
-    next = prev.replace(placeholderRe, (match, id: string) => {
-      const content = contentById.get(id);
-      return content === undefined ? match : `<!--$-->${content}<!--/$-->`;
-    });
-  }
-
-  // Drop the now-duplicated hidden blocks and React's inline reveal scripts.
-  next = removeHiddenBlocks(next);
-  return next.replace(/<script>(?:(?!<\/script>)[\s\S])*?<\/script>/g, (script) =>
-    /\$R[A-Z]/.test(script) ? '' : script,
-  );
+  };
+  write(page.pieces, new Set());
+  const inlined = out.join('');
+  const left = inlined.includes(PENDING_BOUNDARY) ? pendingBoundary(inlined) : undefined;
+  if (left !== undefined) throw new DeferredBoundaryError(left);
+  return inlined;
 }
+
+/**
+ * {@link inlineDeferredBoundaries} for the body of `page`: a boundary left out
+ * names the route and the pathname that rendered it.
+ */
+export function inlineStaticBody(html: string, page: { route: string; pathname: string }): string {
+  try {
+    return inlineDeferredBoundaries(html);
+  } catch (error) {
+    if (isDeferredBoundaryError(error)) throw new DeferredBoundaryError(error.boundaryId, page);
+    throw error;
+  }
+}
+
+/**
+ * The stream options of a static render. The document is read whole once every
+ * boundary resolved: an infinite chunk size keeps React from outlining a
+ * completed boundary for its size, so the body comes out in order.
+ */
+export const STATIC_STREAM_OPTIONS = Object.freeze({ progressiveChunkSize: Number.POSITIVE_INFINITY });
 
 /**
  * Render a route to a complete, **zero-JavaScript** HTML document at build time.
@@ -187,7 +376,14 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
   const basename = i18nState ? localeBasename(i18nState, options.basename) : options.basename;
 
   const localeTree = i18nState ? localeRoutes(routes, i18nState.settings, i18nState.locale) : routes;
-  const staticHandler = createStaticHandler(localeTree, basename ? { basename } : undefined);
+  const staticHandler = options.staticHandlers
+    ? options.staticHandlers.handler(
+        routes,
+        `${i18nState?.locale ?? ''}\u0000${basename ?? ''}`,
+        () => localeTree,
+        basename,
+      )
+    : createStaticHandler(localeTree, basename ? { basename } : undefined);
   const prefix = i18nState?.served === 'domain' ? localePrefix(i18nState.settings, i18nState.locale) : '';
   const url = new URL(pathname.slice(prefix.length) || '/', 'http://localhost');
   const request = new Request(url.toString(), { method: 'GET' });
@@ -256,6 +452,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     // render still throws StaticRenderViolation.
     bodyHtml = await runInContext(ctx as never, async () => {
       const stream = await renderToReadableStream(tree, {
+        ...STATIC_STREAM_OPTIONS,
         signal: controller.signal,
         onError: (err) => {
           if (isStaticRenderViolation(err)) throw err;
@@ -268,15 +465,15 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
     clearTimeout(timeoutId);
   }
 
-  // React's streaming renderer emits any Suspense boundary that resolves after
-  // the shell (here the route's lazy `<Outlet/>`) out-of-order: a
-  // `<template id="B:n">` placeholder in the shell plus a trailing
-  // `<div hidden id="S:n">…</div>`, spliced together on the client by inline
-  // reveal scripts. A static page ships no React runtime and the site CSP
-  // forbids inline scripts, so without this the main content would stay hidden,
-  // leaving only the always-ready shell (nav + footer). Inline the boundaries
-  // at build time so the document is complete, in-order and zero-JavaScript.
-  bodyHtml = inlineDeferredBoundaries(bodyHtml);
+  // With STATIC_STREAM_OPTIONS the body comes out in order, and the splice
+  // returns after one `includes`. React still outlines a boundary that holds
+  // suspensey content, such as an image inside a view transition: a
+  // `<template id="B:n">` placeholder plus a trailing `<div hidden id="S:n">`,
+  // spliced on the client by inline reveal scripts. A static page ships no
+  // React runtime and the site CSP forbids inline scripts, so the splice is
+  // kept as a guard: it inlines such a boundary at build time, so the document
+  // stays complete, in order and zero-JavaScript.
+  bodyHtml = inlineStaticBody(bodyHtml, { route, pathname });
 
   if (i18nState) applyLocaleHead(documentMeta, i18nState);
   const docHelper = new SsrDocumentHelper(documentMeta);

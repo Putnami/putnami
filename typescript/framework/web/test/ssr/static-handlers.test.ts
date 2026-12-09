@@ -10,6 +10,7 @@ import RootHtml from '../../src/ssr/default.html';
 import { pageRenderer } from '../../src/ssr/page.renderer';
 import { ReactApplication } from '../../src/ssr/react-application';
 import { createStaticHandlerCache, type StaticHandlerCache } from '../../src/ssr/static-handlers';
+import { renderStaticDocument } from '../../src/ssr/static-render';
 import { createMockReactConfig } from '../fixtures/route.fixtures';
 
 /** A cache that counts the trees it builds a handler from. */
@@ -81,6 +82,16 @@ describe('static handler cache', () => {
       // biome-ignore lint/performance/noAwaitInLoops: requests run one after the other
       const response = (await runInContext(ctx, () => handler(ctx))) as HttpResponse;
       expect(await response.get().text()).toContain('<div>home</div>');
+    }
+    expect(builds()).toBe(1);
+  });
+
+  it('builds the handler of a static render once across renders', async () => {
+    const { cache, builds } = countingCache();
+    for (let i = 0; i < 3; i++) {
+      // biome-ignore lint/performance/noAwaitInLoops: renders run one after the other
+      const result = await renderStaticDocument({ routes: tree, route: '/', pathname: '/', staticHandlers: cache });
+      expect(result.html).toContain('<div>home</div>');
     }
     expect(builds()).toBe(1);
   });

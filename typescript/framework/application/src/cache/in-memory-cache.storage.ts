@@ -1,12 +1,74 @@
+import { types } from 'node:util';
 import type { CacheEntry, CacheStorage } from './cache-storage.interface';
 
 /**
+ * Objects verified deeply frozen. A frozen object cannot change, nor can the
+ * frozen objects it reaches, so a verification holds for the object's life:
+ * a value written once and read on every hit is walked once.
+ */
+const verifiedImmutable = new WeakSet<object>();
+
+/**
+ * Whether `object` is a plain object or array: an object with internal state,
+ * such as a Map, a Date, an ArrayBuffer or a typed array, still changes through
+ * its methods when frozen, whatever its prototype.
+ */
+function isPlain(object: object): boolean {
+  const prototype = Object.getPrototypeOf(object);
+  if (Array.isArray(object)) return prototype === Array.prototype && !types.isProxy(object);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+  return !(
+    types.isProxy(object) ||
+    types.isMap(object) ||
+    types.isSet(object) ||
+    types.isWeakMap(object) ||
+    types.isWeakSet(object) ||
+    types.isDate(object) ||
+    types.isRegExp(object) ||
+    types.isAnyArrayBuffer(object) ||
+    types.isArrayBufferView(object) ||
+    types.isPromise(object) ||
+    types.isBoxedPrimitive(object)
+  );
+}
+
+/**
+ * Whether no reader can mutate `value`: a primitive, or a frozen plain object
+ * or array whose own properties are data properties with immutable values. A
+ * getter can return a mutable object on each read, so an accessor property
+ * fails the check. The walk is iterative: a deep value cannot overflow the
+ * stack.
+ */
+function isImmutable(value: unknown): boolean {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return true;
+  const seen = new Set<object>();
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (next === null || (typeof next !== 'object' && typeof next !== 'function')) continue;
+    if (verifiedImmutable.has(next) || seen.has(next)) continue;
+    if (!Object.isFrozen(next) || !isPlain(next)) return false;
+    seen.add(next);
+    for (const key of Reflect.ownKeys(next)) {
+      const descriptor = Object.getOwnPropertyDescriptor(next, key);
+      if (!descriptor || !('value' in descriptor)) return false;
+      pending.push(descriptor.value);
+    }
+  }
+  for (const object of seen) verifiedImmutable.add(object);
+  return true;
+}
+
+/**
  * Deep-clone a cached value so callers cannot mutate the stored copy (and so
- * behavior matches the JSON-isolated disk layer). Falls back to the original
- * reference for values `structuredClone` cannot handle (e.g. functions).
+ * behavior matches the JSON-isolated disk layer). A value no reader can
+ * mutate, a primitive or a deeply frozen plain object, is kept as it is: a copy
+ * would protect nothing. Falls back to the original reference for values
+ * `structuredClone` cannot handle (e.g. functions).
  */
 function isolate<T>(value: T): T {
   try {
+    if (isImmutable(value)) return value;
     return structuredClone(value);
   } catch {
     return value;
@@ -87,6 +149,10 @@ export class InMemoryCacheStorage implements CacheStorage {
    * @returns Number of deleted entries
    */
   deletePattern(pattern: string): Promise<number> {
+    // A pattern without a wildcard names one key: no need to test every key.
+    if (!pattern.includes('*') && !pattern.includes('?')) {
+      return Promise.resolve(this.storage.delete(pattern) ? 1 : 0);
+    }
     const regex = this.globToRegex(pattern);
     let count = 0;
 

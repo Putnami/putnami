@@ -16,6 +16,7 @@ import {
   staticHtmlPath,
 } from '../static';
 import { restampableVersion, writeStaticBuildVersion } from '../static-build-version';
+import { isDeferredBoundaryError } from '../static-render';
 import { writeStaticScriptHashes } from '../static-script-hashes';
 
 /** A route discovered to be `.static()` at build time. */
@@ -202,7 +203,8 @@ export async function prerenderStaticRoutes(
           });
           log?.(`Pre-rendered ${pathname} → ${rel} (${result.status})`);
         } catch (err) {
-          if (isStaticRenderViolation(err)) throw err;
+          // A request-scoped access, or a boundary left out of the page, fails the build.
+          if (isStaticRenderViolation(err) || isDeferredBoundaryError(err)) throw err;
           log?.(`Failed to pre-render ${pathname}: ${err}; will render live at runtime`);
         }
       }

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { unlinkSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { useLogger } from '@putnami/runtime';
 import { robustRemove } from '@putnami/runtime/robustio';
 import { fileExistsAsync, getBuildInfo, getCurrentProject, getWorkspaceRoot, joinPath } from '@putnami/utils';
@@ -252,7 +253,9 @@ export class DiskCacheStorage implements CacheStorage {
 
     try {
       await this.ensureCacheDir();
-      await writeFile(this.getFilePath(key), JSON.stringify(entry), 'utf-8');
+      // Bun.write writes a small file without a hop to the I/O thread pool, whose wake-up
+      // costs more CPU than the write itself.
+      await Bun.write(this.getFilePath(key), JSON.stringify(entry));
     } catch (error) {
       this._writeFailed = true;
       useLogger('putnami').warn(`disk cache disabled: cannot write ${this.cacheDir}`, {
@@ -291,13 +294,20 @@ export class DiskCacheStorage implements CacheStorage {
       return count;
     }
 
-    // Exact key deletion
+    // Exact key deletion: one unlink, a missing file deletes nothing. Another
+    // failure, such as a file a Windows reader holds, goes to the retried removal.
+    // The unlink is synchronous: on a local disk, waking the I/O thread pool for
+    // it costs more CPU than the call. A cache directory on a network file
+    // system would block the event loop for the round trip instead.
     const filePath = this.getFilePath(pattern);
-    if (await fileExistsAsync(filePath)) {
+    try {
+      unlinkSync(filePath);
+      return 1;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
       await this.deleteFile(filePath);
       return 1;
     }
-    return 0;
   }
 
   private async deleteFile(filePath: string): Promise<void> {

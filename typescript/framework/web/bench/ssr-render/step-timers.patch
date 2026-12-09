@@ -1,0 +1,175 @@
+diff --git a/typescript/framework/application/src/cache/cache.builder.ts b/typescript/framework/application/src/cache/cache.builder.ts
+index e175f81d6..124845e88 100644
+--- a/typescript/framework/application/src/cache/cache.builder.ts
++++ b/typescript/framework/application/src/cache/cache.builder.ts
+@@ -104,7 +104,7 @@ class CacheBuilderImpl implements CacheBuilder {
+     const cacheKey = this.generateKey(args);
+ 
+     // Try to get from cache
+-    const cachedEntry = await globalCacheStorage.get<R>(cacheKey);
++    const cachedEntry = await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('cache get', () => globalCacheStorage.get<R>(cacheKey));
+     if (cachedEntry !== undefined) {
+       return cachedEntry.value;
+     }
+@@ -119,7 +119,7 @@ class CacheBuilderImpl implements CacheBuilder {
+ 
+     const computation = (async () => {
+       const result = await fn(...args);
+-      await globalCacheStorage.set(cacheKey, result, this._ttl);
++      await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('cache set', () => globalCacheStorage.set(cacheKey, result, this._ttl));
+       return result;
+     })().finally(() => {
+       inFlight.delete(cacheKey);
+diff --git a/typescript/framework/application/src/cache/layered-cache.storage.ts b/typescript/framework/application/src/cache/layered-cache.storage.ts
+index b975fc4ae..c2b3a4eb9 100644
+--- a/typescript/framework/application/src/cache/layered-cache.storage.ts
++++ b/typescript/framework/application/src/cache/layered-cache.storage.ts
+@@ -23,7 +23,7 @@ export class LayeredCacheStorage implements CacheStorage {
+   async get<T>(key: string): Promise<CacheEntry<T> | undefined> {
+     // Try each layer in order (fastest first)
+     for (let i = 0; i < this.layers.length; i++) {
+-      const entry = await this.layers[i].get<T>(key);
++      const entry = await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)(`cache get ${this.layers[i].constructor.name}`, () => this.layers[i].get<T>(key));
+ 
+       if (entry !== undefined) {
+         // Cache hit - populate faster layers that missed
+@@ -40,7 +40,7 @@ export class LayeredCacheStorage implements CacheStorage {
+ 
+   async set<T>(key: string, value: T, ttl?: number): Promise<void> {
+     // Write-through: write to all layers in parallel
+-    await Promise.all(this.layers.map((layer) => layer.set(key, value, ttl)));
++    await Promise.all(this.layers.map((layer) => ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)(`cache set ${layer.constructor.name}`, () => layer.set(key, value, ttl))));
+   }
+ 
+   async delete(key: string): Promise<void> {
+@@ -50,7 +50,7 @@ export class LayeredCacheStorage implements CacheStorage {
+ 
+   async deletePattern(pattern: string): Promise<number> {
+     // Delete from all layers, return max count
+-    const results = await Promise.all(this.layers.map((layer) => layer.deletePattern(pattern)));
++    const results = await Promise.all(this.layers.map((layer) => ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)(`cache evict ${layer.constructor.name}`, () => layer.deletePattern(pattern))));
+     return Math.max(...results);
+   }
+ 
+diff --git a/typescript/framework/web/src/ssr/static-etag.ts b/typescript/framework/web/src/ssr/static-etag.ts
+index eff6650cc..706cec24b 100644
+--- a/typescript/framework/web/src/ssr/static-etag.ts
++++ b/typescript/framework/web/src/ssr/static-etag.ts
+@@ -28,7 +28,7 @@ export function withStaticEtag(handler: RouteHandler, etagOption: StaticEtagSour
+   let option: { value: HttpCacheOptions['etag'] } | undefined;
+ 
+   return async (ctx) => {
+-    const result = await handler(ctx);
++    const result = await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('static handler', () => handler(ctx));
+     option ??= { value: await etagOption() };
+     const etagOf = option.value;
+     if (!etagOf || !(result instanceof HttpResponse) || result.status !== 200) return result;
+@@ -44,7 +44,7 @@ export function withStaticEtag(handler: RouteHandler, etagOption: StaticEtagSour
+     }
+     let entry = remembered.get(path);
+     if (entry?.html !== html) {
+-      entry = { html, etag: typeof etagOf === 'function' ? etagOf(html) : computeETag(html) };
++      entry = ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('etag md5', () => ({ html, etag: typeof etagOf === 'function' ? etagOf(html) : computeETag(html) }));
+     }
+     // Least recently used first: a served path moves to the end.
+     remembered.delete(path);
+diff --git a/typescript/framework/web/src/ssr/static-render.ts b/typescript/framework/web/src/ssr/static-render.ts
+index ece8b8a0a..9ee014920 100644
+--- a/typescript/framework/web/src/ssr/static-render.ts
++++ b/typescript/framework/web/src/ssr/static-render.ts
+@@ -358,14 +358,14 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
+   const basename = i18nState ? localeBasename(i18nState, options.basename) : options.basename;
+ 
+   const localeTree = i18nState ? localeRoutes(routes, i18nState.settings, i18nState.locale) : routes;
+-  const staticHandler = options.staticHandlers
++  const staticHandler = ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('render route handler', () => options.staticHandlers
+     ? options.staticHandlers.handler(
+         routes,
+         `${i18nState?.locale ?? ''}\u0000${basename ?? ''}`,
+         () => localeTree,
+         basename,
+       )
+-    : createStaticHandler(localeTree, basename ? { basename } : undefined);
++    : createStaticHandler(localeTree, basename ? { basename } : undefined));
+   const prefix = i18nState?.served === 'domain' ? localePrefix(i18nState.settings, i18nState.locale) : '';
+   const url = new URL(pathname.slice(prefix.length) || '/', 'http://localhost');
+   const request = new Request(url.toString(), { method: 'GET' });
+@@ -374,7 +374,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
+ 
+   let queryResult: StaticContext | Response;
+   try {
+-    queryResult = (await runInContext(ctx as never, () => staticHandler.query(request))) as StaticContext | Response;
++    queryResult = (await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('render query and loader', () => runInContext(ctx as never, () => staticHandler.query(request)))) as StaticContext | Response;
+   } catch (error) {
+     // Re-throw determinism violations untouched so the build fails loudly.
+     if (isStaticRenderViolation(error)) {
+@@ -432,7 +432,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
+     // favicon, inline CSS) are silently dropped from the static output. The
+     // context is the determinism proxy, so any request-scoped access during
+     // render still throws StaticRenderViolation.
+-    bodyHtml = await runInContext(ctx as never, async () => {
++    bodyHtml = await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('render react', () => runInContext(ctx as never, async () => {
+       const stream = await renderToReadableStream(tree, {
+         ...STATIC_STREAM_OPTIONS,
+         signal: controller.signal,
+@@ -442,7 +442,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
+       });
+       await stream.allReady;
+       return new Response(stream).text();
+-    });
++    }));
+   } finally {
+     clearTimeout(timeoutId);
+   }
+@@ -455,7 +455,7 @@ export async function renderStaticDocument(options: StaticRenderOptions): Promis
+   // React runtime and the site CSP forbids inline scripts, so the splice is
+   // kept as a guard: it inlines such a boundary at build time, so the document
+   // stays complete, in order and zero-JavaScript.
+-  bodyHtml = inlineStaticBody(bodyHtml, { route, pathname });
++  bodyHtml = ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('render splice check', () => inlineStaticBody(bodyHtml, { route, pathname }));
+ 
+   if (i18nState) applyLocaleHead(documentMeta, i18nState);
+   const docHelper = new SsrDocumentHelper(documentMeta);
+diff --git a/typescript/framework/web/src/ssr/static-serve.utils.ts b/typescript/framework/web/src/ssr/static-serve.utils.ts
+index 4e0a3fd2e..84c77ef8e 100644
+--- a/typescript/framework/web/src/ssr/static-serve.utils.ts
++++ b/typescript/framework/web/src/ssr/static-serve.utils.ts
+@@ -58,6 +58,9 @@ function registerTags(tags: readonly string[] | undefined, cacheKey: string): vo
+  * @returns the number of cached pages evicted.
+  */
+ export async function revalidateTag(tag: string): Promise<number> {
++  return ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('publish revalidateTag', () => revalidateTagTimed(tag));
++}
++async function revalidateTagTimed(tag: string): Promise<number> {
+   // Mark the tag stale first — before the early return — so a revalidation
+   // with no cached pages yet still suppresses build output on later cold serves.
+   revalidatedTags.add(tag);
+@@ -323,7 +326,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
+ 
+     const refresh = async (): Promise<ServedPage> => {
+       try {
+-        return renderedPage(await render(pathname, params));
++        return ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('isr render page', async () => renderedPage(await render(pathname, params)));
+       } catch (error) {
+         useLogger('@putnami/web').warn(`ISR re-render failed for ${pathname}; serving build output`, error);
+         return produce();
+@@ -332,7 +335,7 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
+ 
+     let builder = cache(CACHE_NAME).for(cacheKey);
+     if (ttlMs) builder = builder.ttl(ttlMs);
+-    const served = await builder.fetch<ServedPage>(async () => {
++    const served = await ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('isr cache fetch', () => builder.fetch<ServedPage>(async () => {
+       // First serve: use the build output, but only while the page's tags are
+       // still fresh. Every later cache miss (TTL lapse or tag revalidation), and
+       // any first serve after one of the page's tags was already revalidated,
+@@ -346,8 +349,8 @@ export function staticServeHandler(options: StaticServeOptions): RouteHandler {
+       }
+       seeded.add(cacheKey);
+       return refresh();
+-    });
++    }));
+ 
+-    return toResponse(ctx, served);
++    return ((globalThis as unknown as { __step: <T>(l: string, f: () => T) => T }).__step)('isr response', () => toResponse(ctx, served));
+   };
+ }
