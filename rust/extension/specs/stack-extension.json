@@ -3,215 +3,134 @@
   "protocolVersion": 1,
   "feature": "rust/stack-extension",
   "outcomes": [
-    "Each crate of a Cargo workspace is a Putnami project named by its package, with an edge to each crate it depends on by path, and the stack root of the Cargo workspace that holds it",
-    "putnami lint, test and build run the Rust profile's cargo steps in each crate's directory, and a second run over an unchanged tree is a cache hit",
-    "The test task reads the nextest JUnit report and the cargo-llvm-cov LCOV report into the test and coverage summary, with each case and each coverage line attributed to its crate",
-    "Each task reads only the inputs it needs: lint does not rerun on a lockfile or nextest configuration change, and build does not rerun on a test change",
-    "A crate overrides any value of the Rust profile in its putnami.json, and the override reaches the cache key",
-    "On the Cargo detector's fixture repository, with the real cargo, cargo-nextest and cargo-llvm-cov, lint, test and build pass with no putnami.json override and every case and coverage line attributed; a CI leg that installs those tools proves it, since the workspace gate has none",
-    "On a machine with no Rust, cargo-nextest or cargo-llvm-cov, putnami lint, test and build install what is missing and pass on a Cargo repository; a machine that holds a Rust satisfying the repository's statement keeps it",
-    "putnami run and serve start a binary crate, and putnami package and publish ship it as archives, an OCI image built from any host with no docker daemon, or a crate on a registry at the Putnami release version",
-    "putnami install fetches the crates each stack root's Cargo.lock names, a hosted run downloads them with workspace-fetch and runs every cargo step offline, deps-upgrade refreshes each Cargo.lock, lint checks the documentation links, and putnami test -t runs the tests whose name holds the filter"
+    "Each crate is a project; lint, test and build run its cargo steps, cached on the inputs each task reads, with tests and coverage attributed to it",
+    "Missing Rust and test tools are installed; run, serve, package and publish start and ship a binary crate",
+    "Crates are fetched from Cargo.lock, a hosted run builds offline, and deps-upgrade refreshes each Cargo.lock"
   ],
   "nonGoals": [
-    "A C linker, which rustc needs and the machine must hold, and the targets and components a rust-toolchain file lists beyond rustfmt, clippy and llvm-tools",
-    "A member of a nested Cargo workspace whose root package depends on that member: the edge to its root would close a cycle",
-    "A release-set member: publish --channel does not carry a crate, an image or an archive of a Rust project",
-    "Major version bumps: cargo update --breaking is unstable in the cargo of Rust 1.99.1, the release the extension installs by default, and cargo-edit's cargo upgrade is not installed, so deps-upgrade stays within each semver requirement",
-    "An offline task that runs a Rust, cargo-nextest or cargo-llvm-cov installed under the Putnami home: the stack core installs and selects them only with the network, so a hosted run runs the ones on its runner's PATH",
-    "Handing the read credential of a hosted run to cargo: its hosts serve no Cargo registry, and cargo authenticates to an alternative registry with its own credential providers"
+    "A C linker, or toolchain components beyond rustfmt, clippy and llvm-tools",
+    "A nested workspace member its root package depends on",
+    "Rust artifacts in a release set",
+    "Major version upgrades",
+    "Offline use of tools installed under the Putnami home",
+    "Passing a hosted run's credential to cargo"
   ],
   "requirements": [
     {
       "id": "crates-become-projects",
-      "text": [
-        "The probe answers, for each directory the observe Cargo detector knows as a crate: its package name, the directories of the crates it depends on by path, the extension @putnami/rust, the tag rust, and metadata naming the crate, its stack root and the expected toolchain version.",
-        "The stack root is the workspace root for a member of the root Cargo workspace, the nearest enclosing directory whose [workspace] names it as a member, else its own directory."
-      ]
+      "text": "Each crate is a project named by its package and tagged rust, with an edge to each crate it depends on by path; its metadata names its stack root and toolchain."
     },
     {
       "id": "nested-roots-reach-the-key",
-      "text": [
-        "A virtual Cargo workspace below the workspace root is an input-only project: metadata naming its root and no crate, tasks that run no step, and a rust:<task> selector that answers the stack-root files of that task in its directory.",
-        "Each crate of a nested workspace depends on the project at its stack root, so a change to the root's Cargo.lock reruns its crates' test and build and not their lint.",
-        "A crate the root package depends on gets no such edge and is left out with stacks.stack_root_unsupported."
-      ]
+      "text": "A nested Cargo workspace root is an input-only project: its Cargo.lock reruns its crates' test and build, not lint. A crate its root package depends on is left out with stacks.stack_root_unsupported."
     },
     {
       "id": "tasks-run-the-profile",
-      "text": [
-        "Each task first compares rustc --version with the version rust-toolchain.toml or rust-toolchain states, in the crate then at its stack root: a mismatch fails with stacks.toolchain_mismatch unless toolchain.check is warn, a missing rustc with stacks.toolchain_missing.",
-        "It then runs each profile step in the crate's directory with no shell, one task at a time per stack root; a step that exits non-zero fails with stacks.step_failed."
-      ]
+      "text": "Each task checks rustc against the stated version, failing with stacks.toolchain_mismatch, then runs the profile steps."
     },
     {
       "id": "reports-become-the-summary",
-      "text": [
-        "After its steps, the test task copies the JUnit reports the profile names into its output directory and reads them, with the LCOV report, through the evidence readers into the test and coverage summary.",
-        "A failed case fails the task with stacks.test_failed; a JUnit or coverage pattern that matches no report fails it with stacks.report_missing."
-      ]
+      "text": "test copies the nextest JUnit report into its output and reads it, with LCOV, into the summary; a failed case fails the task."
     },
     {
       "id": "cases-are-attributed",
-      "text": [
-        "Each JUnit case of the test task is attributed by its nextest binary id, its class name else its suite name (pricing::integration, api::bin/api), to the crate of that package, with - and _ read as one.",
-        "A case of another crate is left out of the summary; a case whose id names no crate is counted and reported with the warning stacks.test_unattributed."
-      ]
+      "text": "A case goes to the crate its nextest binary names, - and _ alike; another crate's case is dropped, an unnamed one warned as stacks.test_unattributed."
     },
     {
       "id": "coverage-is-attributed",
-      "text": [
-        "Each file of a coverage report, an absolute path as cargo-llvm-cov writes it or a path relative to the crate, is attributed to the crate whose directory holds it, the deepest one.",
-        "The lines of another crate's file are left out of the summary; the lines of a file in no crate are left out and reported with the warning stacks.coverage_unmapped."
-      ]
+      "text": "A coverage file goes to the deepest crate holding it; another crate's is dropped, one in no crate warned as stacks.coverage_unmapped."
     },
     {
       "id": "inputs-are-per-task",
-      "text": [
-        "lint reads the crate's sources, its test, bench and example targets, the Cargo manifests and configuration, and the rustfmt and clippy configurations;",
-        "test reads the sources, targets, manifests, nextest configuration and lockfiles;",
-        "build reads the sources, manifests and lockfiles.",
-        "After its steps, build copies the stack root's target/debug/<crate> binary into its output when cargo wrote one."
-      ]
+      "text": "lint ignores lockfile and nextest configuration changes; build reads no tests and copies the crate's binary into its output."
     },
     {
       "id": "overrides-are-honored",
-      "text": [
-        "options[\"@putnami/rust\"] in a crate's own putnami.json overrides the profile: an object merges, any other value replaces the profile's whole.",
-        "The steps run and the files the rust:<task> selectors answer follow the resolved profile, and putnami.json is an input of every task.",
-        "An unknown member, a change to id or markers, or a stack-root input the manifest does not declare fails the task with stacks.project_config_invalid."
-      ]
+      "text": "A crate's putnami.json override changes the steps and inputs; an invalid one fails the task."
     },
     {
       "id": "manifest-follows-the-profile",
-      "text": "The manifest passes the stack core's conformance kit: its markers are the profile's, it lists the rust:lint, rust:test and rust:build selectors, and each command runs one task that depends on the same task upstream, reads its selector and the profile's stack-root files for that task, and declares its command-output reports directory."
+      "text": "The manifest passes the stack core's conformance kit."
     },
     {
       "id": "provides-its-toolchain",
-      "text": [
-        "A task whose rustc is missing, or outside the version a rust-toolchain file states, installs that version, or the extension's default, with the rustup the extension pins by SHA-256, in a rustup home under the Putnami home, once per version.",
-        "A rustc on PATH that satisfies the statement runs and nothing is installed.",
-        "An offline run installs nothing and reports stacks.toolchain_missing."
-      ]
+      "text": "A missing or unsatisfying rustc gets the stated, else default, release once, through a SHA-256-pinned rustup; a bad channel or digest is refused. A satisfying rustc is kept; offline, nothing is installed and the task fails with stacks.toolchain_missing."
     },
     {
       "id": "provides-its-test-tools",
-      "text": "The test task, and no other task of the profile, makes cargo-nextest and cargo-llvm-cov available when the PATH holds neither: each is installed from an archive the extension pins by SHA-256 and its directory is appended to the PATH of the task, so a tool the machine holds comes first. workspace-install installs the same archives ahead of the first test."
+      "text": "Only test installs the missing cargo-nextest and cargo-llvm-cov."
     },
     {
       "id": "coverage-is-optional",
-      "text": "A test task on a Rust with no llvm-tools runs cargo nextest with its JUnit report only, reads no LCOV report, and reports the warning stacks.coverage_unavailable."
+      "text": "Without llvm-tools, test runs without coverage, warning stacks.coverage_unavailable."
     },
     {
       "id": "crate-kind-is-detected",
-      "text": "A crate with src/main.rs, a src/bin target or a [[bin]] table is a project of type application; any other crate is a library, and run and serve skip a library."
+      "text": "A crate with a binary target is an application, otherwise a library."
     },
     {
       "id": "run-forwards-the-exit-code",
-      "text": [
-        "putnami run runs cargo run --package <crate> --locked, with --bin <name> when --entrypoint names one of its binaries, once after the toolchain check, with no cache and no stack-root lock.",
-        "The words of --args reach the program, --port sets PORT, and the task returns the program's exit code as its exit-code result; a non-zero exit fails the task."
-      ]
+      "text": "run passes --args and returns the program's exit code; non-zero fails."
     },
     {
       "id": "serve-sets-the-port",
-      "text": [
-        "putnami serve runs the same command until the user stops it, with no stack-root lock, PORT set from --port, 3000 by default and a free port for 0, and announces the server ready once the port accepts connections.",
-        "A program that exits on its own fails the task with its exit code."
-      ]
+      "text": "serve runs the crate with its --args and PORT from --port, 3000 by default."
     },
     {
       "id": "package-builds-each-platform",
-      "text": [
-        "package compiles the crate's binary in release mode with cargo zigbuild for the platforms its channels need: --platform for docker, linux/amd64 by default, and --platforms for archives, the four archive platforms by default.",
-        "A Linux binary links against glibc 2.36, the libc of the image base, and a library crate compiles nothing."
-      ]
+      "text": "package compiles each platform its channels need, picking default-run among binaries; a library compiles nothing; an impossible request is refused."
     },
     {
       "id": "package-provides-its-cross-tools",
-      "text": [
-        "The compile step uses the Rust the extension installs, adds each rustup target it needs, and installs cargo-zigbuild and zig under the Putnami home, whatever the PATH holds, each pinned by version and SHA-256 per platform.",
-        "An offline run installs nothing and fails naming what is missing."
-      ]
+      "text": "package installs pinned cargo-zigbuild, zig and targets, refusing a differing digest or bad channel; offline, it names what is missing."
     },
     {
       "id": "package-writes-archives",
-      "text": "package --archives writes <artifact>-<platform>.tar.gz per platform with the binary at the archive root, and the publication manifest @putnami/cloud uploads from."
+      "text": "--archives writes one archive per platform, binary at the root; it fails without a binary or version."
     },
     {
       "id": "package-assembles-an-image",
-      "text": "package --docker assembles a reproducible OCI layout for one Linux platform with no docker daemon: the binary --entrypoint names, else the crate's default-run or only binary, on a digest-pinned cc-debian12 base, PORT set from --port, 8080 by default, and the manifest the shared Docker publisher reads."
+      "text": "--docker assembles an OCI image without a daemon; it fails on an unknown platform or no binary."
     },
     {
       "id": "package-dry-run-builds-nothing",
-      "text": [
-        "package --dry-run checks the platforms its flags name, compiles nothing, writes no archive and no image layout, and writes the channel record;",
-        "package --crates still stages the crate, which cargo publish --dry-run checks."
-      ]
+      "text": "package --dry-run checks the platforms its flags name, builds nothing and writes the channel record."
     },
     {
       "id": "publish-sends-the-staged-crate",
-      "text": [
-        "package --crates copies the stack root without its build output and writes the release version into each manifest and each normal path dependency, leaving the checkout untouched. publish --crates runs cargo publish from that copy, dependencies first;",
-        "a version the registry already holds is reused, and --dry-run uploads nothing."
-      ]
+      "text": "publish --crates sends each staged crate at the release version, path dependencies pinned, checkout untouched, ignored files excluded, submodules included. A held version is reused; a corrupt Git index or unstaged crate stops it; --dry-run uploads nothing."
     },
     {
       "id": "publish-pushes-the-image",
-      "text": "publish --docker pushes the assembled image through the shared Docker publisher, and the crates and docker publish tasks each declare their channel with the registry effect."
+      "text": "publish --docker pushes through the shared Docker publisher."
     },
     {
       "id": "fetches-the-locked-crates",
-      "text": [
-        "workspace-fetch reads and closes the credential descriptor of a hosted run before it starts any process, and uses nothing it held.",
-        "At each stack root that holds a Cargo.lock it runs cargo fetch --locked with RUSTC_WRAPPER and RUSTC_WORKSPACE_WRAPPER empty and RUSTC set to the selected rustc: no build script, procedural macro, wrapper or compiler the repository names runs, and the repository is not written.",
-        "A root with no Cargo.lock is left out with the warning rust.lockfile_missing, which names it."
-      ]
+      "text": "workspace-fetch reads the credential before any process, then runs cargo fetch --locked per stack root, running no repository code; a missing Cargo.lock is warned, a failure names its root."
     },
     {
       "id": "offline-tasks-stay-offline",
-      "text": [
-        "When PUTNAMI_OFFLINE_DEPENDENCIES is 1, every job of the runtime but publish-crates sets CARGO_NET_OFFLINE=true before it starts a process, so each cargo of lint, test, build, run, serve, package and workspace-install reads only the crates workspace-fetch downloaded.",
-        "No job sets CARGO_HOME: workspace-fetch and the tasks read the cargo home of the environment."
-      ]
+      "text": "Offline, every job but publish runs cargo offline on the fetched home; online jobs are unchanged."
     },
     {
       "id": "workspace-install-runs-cargo-fetch",
-      "text": [
-        "workspace-install runs cargo fetch, which writes a missing Cargo.lock, at each stack root of the workspace's projects, except a project disable.tags excludes and a root where cargo fetch --locked --offline passes, unless the force flag is set;",
-        "then it installs cargo-nextest and cargo-llvm-cov when the PATH holds neither.",
-        "Offline, it runs cargo fetch --locked --offline at each root that holds a Cargo.lock, writes and installs nothing, and leaves a root with no Cargo.lock out with rust.lockfile_missing."
-      ]
+      "text": "workspace-install fetches each included stack root, a current one only when forced, and installs the test tools once; offline, it only checks, warning on a missing Cargo.lock."
     },
     {
       "id": "upgrades-the-lockfile",
-      "text": [
-        "deps-upgrade runs cargo update at each stack root of the workspace's projects, with the cargo the toolchain check selects: each locked version moves to the newest one its semver requirement accepts, as bundle update, composer update, pub upgrade and swift package update do.",
-        "With offline dependencies it fails with rust.cargo_update_failed, which says that cargo update needs the network, and runs no cargo."
-      ]
+      "text": "deps-upgrade runs cargo update per stack root; offline, it runs no cargo and fails with rust.cargo_update_failed, saying cargo update needs the network."
     },
     {
       "id": "checks-documentation-links",
-      "text": [
-        "lint checks every relative link and anchor of the project's README.md files and doc/ trees with the SDK's documentation link check, and a broken one fails lint.",
-        "The docs-links flag, on by default, turns the check off.",
-        "A crate below the project, marked by its Cargo.toml, answers for its own documents."
-      ]
+      "text": "A broken documentation link fails lint unless docs-links is off."
     },
     {
       "id": "filters-the-tests",
-      "text": [
-        "test with the test flag, short -t, passes its value to nextest as -E 'test(~<value>)', with the characters a name matcher reads only escaped, with or without coverage, so it selects the tests whose name contains the value.",
-        "It adds --no-tests=pass when cargo nextest run --help lists --no-tests, so a crate in which the filter selects no test passes.",
-        "A last step that runs no nextest gets no argument.",
-        "The value is part of the task's key, so a filtered result never answers an unfiltered run."
-      ]
+      "text": "test -t passes one escaped name matcher to nextest, adding --no-tests=pass when supported, and keys the task."
     },
     {
       "id": "tools-take-the-cpu-budget",
-      "text": [
-        "The steps of a crate's tasks take the job's CPU budget: CARGO_BUILD_JOBS, NEXTEST_TEST_THREADS and RUST_TEST_THREADS are set to it unless the environment sets them, and none is set when the stack root's .config/nextest.toml sets test-threads or its .cargo/config.toml sets jobs."
-      ]
+      "text": "A CPU budget of 2 sets CARGO_BUILD_JOBS, NEXTEST_TEST_THREADS and RUST_TEST_THREADS to 2."
     }
   ],
   "decisions": [

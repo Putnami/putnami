@@ -15,62 +15,31 @@
   "requirements": [
     {
       "id": "deps-edit-reads-no-replaced-version",
-      "text": [
-        "deps-edit adds a module by resolving each spec with go list -m and requiring the result with go mod edit, and removes one with go mod edit -droprequire.",
-        "It never runs go get, so a go.mod that requires a version no proxy serves is edited.",
-        "A spec names a module path.",
-        "A spec without a version that names no go.work member takes the latest, or keeps the version go.mod requires when it is newer.",
-        "An add refuses the version none and names the deps remove command."
-      ]
+      "text": "An add or remove edits a go.mod that requires a version no proxy serves. A spec without a version that names no go.work member takes the latest, or keeps a newer version go.mod already requires. An add refuses the version none and names deps remove; a failed version lookup fails the add and says a spec names a module path."
     },
     {
       "id": "deps-tidy-resolves-as-the-workspace-does",
-      "text": [
-        "deps-edit tidies a copy of go.mod that adds the go.work replace directives the module lacks, then writes go.mod and go.sum without them.",
-        "A pin of every version of a module to a release is added only for each version a workspace go.mod requires that a proxy answers does not exist, and the output names it;",
-        "any other lookup error fails the edit.",
-        "A failed go step restores every go.mod and go.sum the run edited, each through a rename."
-      ]
+      "text": "The tidy resolves through the go.work replace directives, stating a directory replace from the module, and go.mod keeps none of them. A go.work pin is added only for a version a proxy answers does not exist, and the output names it; any other lookup error fails the edit. A failed go step puts every file back, each through a rename."
     },
     {
       "id": "deps-run-the-pinned-go",
-      "text": [
-        "deps-edit runs its go commands with the go the extension's tasks resolve: the release the workspace lock pins, else a go on PATH.",
-        "It installs none.",
-        "With no go, it edits nothing and emits one error naming putnami install.",
-        "A hosted run, whose dependencies are offline, is refused."
-      ]
+      "text": "Every go command runs with the go the extension's tasks resolve. With no go, nothing is edited and one error names putnami install. A hosted run with offline dependencies, a missing or unknown action, no edits, no module, a path outside the workspace or a project without go.mod fails before any go command, with go.mod unchanged."
     },
     {
       "id": "deps-add-keeps-a-module-nothing-imports-yet",
-      "text": [
-        "When the tidy of an add drops a module the add required because nothing imports it yet, deps-edit states it again as indirect in the tidied go.mod and writes its go mod download checksums to go.sum.",
-        "No other requirement and no go directive changes.",
-        "The summary the CLI always prints names each module kept that way and says that a tidy drops it until code imports it.",
-        "A dry run reports the same requirement and the same line."
-      ]
+      "text": "When the tidy drops a module the add required because nothing imports it yet, the add keeps it as indirect with its go.sum checksums, changes no other requirement or go directive, and the always-printed summary names it and says a tidy drops it until code imports it. A dry run reports the same."
     },
     {
       "id": "prune-names-the-module-the-target-declares",
-      "text": "A prune names each requirement to drop by the module path the go.mod in the target project's directory declares, not by the project's putnami.json name, and fails naming the target and the project when it cannot read one."
+      "text": "A prune drops each requirement by the module path the target's go.mod declares, not by its project name, and fails naming the target and the project when it cannot read one."
     },
     {
       "id": "deps-dry-run-writes-no-file",
-      "text": [
-        "Under the param dry-run, true when the command runs with --dry-run, deps-edit makes each edit and its tidy on a copy of go.mod and go.sum, then logs each requirement and replace directive the edit adds, drops or changes in go.mod and the number of go.sum lines it adds and drops, and emits those lines as one summary the CLI always prints.",
-        "It writes no file of the workspace."
-      ]
+      "text": "With --dry-run an add or remove writes no workspace file, and emits one always-printed summary of the requirements and replace directives it would add, drop or change and the go.sum lines it would add and drop."
     },
     {
       "id": "deps-add-resolves-a-workspace-member-from-the-tree",
-      "text": [
-        "Bare add specs resolve uniquely declared governing go.work modules without registry access.",
-        "Preserve a valid required version and existing replacements; otherwise use a major placeholder and relative member replacement.",
-        "Explicit versions and nonmembers retain registry lookup.",
-        "Reject malformed, missing, ambiguous and self members before Go runs.",
-        "Read member go.mod identities only.",
-        "Apply within the existing rollback transaction."
-      ]
+      "text": "A spec without a version that names one go.work member is required from the tree with no registry query: at the version go.mod requires and its replace when present, otherwise at a major placeholder with a relative replace. A spec with a version, or naming no member, asks the registry. Two members declaring the module, a member without go.mod, an unparsable go.work or the edited module itself are refused before any go command. A later failure puts a member add back."
     }
   ]
 }
