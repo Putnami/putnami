@@ -1005,6 +1005,43 @@ func TestExecute_FailedRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
 	}
 }
 
+// TestExecute_HostDependentRunDoesNotAdvanceLastBuildSHA is the selection half
+// of a result whose verdict rests on the host's state: a run that passed only
+// because its database suites were skipped leaves the successful-run marker
+// where it was, so the next bare run still selects the project and runs them.
+func TestExecute_HostDependentRunDoesNotAdvanceLastBuildSHA(t *testing.T) {
+	t.Parallel()
+	spectest.Proves(t, "cli/job-planning-execution", "a-host-dependent-result-is-never-cached",
+		"a-host-dependent-run-records-no-successful-run-marker")
+	f := newExecuteFixture(t)
+	f.req.Global.All = true
+	initCLISelectionGitRepo(t, f.wsRoot)
+	store := workspace_state.NewSessionStore(f.wsRoot)
+	if err := store.RecordSuccessfulBuild("main", []string{"build"}, nil, "previous"); err != nil {
+		t.Fatalf("RecordSuccessfulBuild: %v", err)
+	}
+	f.planned[0].JobDef.Command = fixtureproc.Write(t, filepath.Join(t.TempDir(), "skips"), fixtureproc.Program{
+		Stdout: `{"v":2,"type":"meta","data":{"protocol":2}}` + "\n" +
+			`{"v":2,"type":"result","data":{"status":"OK","hostDependence":"1 suite(s) skipped without a test database: TestStore"}}` + "\n",
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	code := f.engine.execute(ctx, f.req, f.ws, []*workspace.Project{f.project}, &extension.DiscoveryResult{Extensions: []*extension.ExtensionDescription{f.ext}}, f.planned, nil, nil).ExitCode
+	if code != ExitSuccess {
+		t.Fatalf("exit code = %d, want %d", code, ExitSuccess)
+	}
+
+	gotSHA, err := store.LastBuildSHA("main", []string{"build"}, nil)
+	if err != nil {
+		t.Fatalf("LastBuildSHA: %v", err)
+	}
+	if gotSHA != "previous" {
+		t.Errorf("LastBuildSHA = %q, want previous: a host-dependent run advanced the marker", gotSHA)
+	}
+}
+
 func TestShouldRecordSuccessfulBuildPolicy(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

@@ -53,7 +53,7 @@ putnami test --require-test-db  # fail a suite whose database does not answer
 
 Without Docker, `putnami test` and `putnami serve` look for `initdb`, `pg_ctl` and `postgres` on `PATH`, then in the usual install directories (`/usr/lib/postgresql/<version>/bin`, `/usr/pgsql-<version>/bin`, Homebrew's `postgresql@<version>`). They start the newest one in a throwaway data directory under the temporary directory, on a loopback port, with the same role and database a Docker container would have. PostgreSQL does not run as root, so a root run starts it as the `postgres` OS user the package created.
 
-A suite whose database does not answer is skipped on a developer run and fails on CI or under `--require-test-db`, naming the binding it tried. `putnami test` names the skipped suites in one line, so code whose SQL never ran does not pass unseen. In Go, provision through `testprovider.ForTest(t, opts)` to get this behavior.
+A suite whose database does not answer is skipped on a developer run and fails on CI or under `--require-test-db`, naming the binding it tried. `putnami test` names the skipped suites at the end of the project's summary line, so code whose SQL never ran does not pass unseen, and does not cache that result: the next run, once the database answers, runs them. In Go, provision through `testprovider.ForTest(t, opts)` to get this behavior.
 
 An externally set `DATABASE_TEST_BINDINGS` always wins: when the variable is present, `putnami test` provisions nothing and your binding flows through untouched.
 

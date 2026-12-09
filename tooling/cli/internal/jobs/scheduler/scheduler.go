@@ -204,8 +204,11 @@ type Scheduler struct {
 	byKey       map[string]*ScheduledJob
 	keylessMu   sync.Mutex
 	keylessMemo map[string]string
-	renderer    Renderer
-	cache       *store.CacheManager
+	// hostDependent records the tasks of this run whose verdict rests on the
+	// host's state, so their dependents inherit it (host_dependence.go).
+	hostDependent hostDependence
+	renderer      Renderer
+	cache         *store.CacheManager
 	// tree is the run's one read of the tree facts:
 	// every key and every job context of the run answer from it, and the
 	// emptied outputs (refuseTrackedEmptiedOutputs) start from its read. It

@@ -75,6 +75,11 @@ type taskWork struct {
 	// policy, taken before the hook and the subprocess (task_drift.go). Nil when
 	// the task polices nothing or adopts a leader's result.
 	drift *driftReference
+	// hostDependence is the dependence the task inherits from a cache-key
+	// dependency whose verdict rested on the host's state in this run: the
+	// task neither reads nor writes the cache, and its result carries it on
+	// (host_dependence.go). Empty when none did.
+	hostDependence string
 }
 
 // executeJobGroup runs one dispatch group — a singleton or a batch — through
@@ -264,6 +269,13 @@ func (s *Scheduler) openTask(
 	started := time.Now()
 
 	cacheEnabled := cachekey.IsCacheEnabled(job, s.bypass)
+	// A dependency whose verdict rested on the host's state published no key,
+	// so this task's key would leave it out: it is neither looked up nor
+	// stored, as under a bypass (host_dependence.go).
+	inherited := s.hostDependent.inherited(job)
+	if inherited != "" {
+		cacheEnabled = false
+	}
 	lazy := s.invocations.lazyOpen(job)
 	cacheHash, cachedResult, release := s.lookupRestoreOrClaim(ctx, job, cacheEnabled, mu, hashes, admission, lazy)
 	if cachedResult != nil {
@@ -304,13 +316,14 @@ func (s *Scheduler) openTask(
 		shared.adopted = sharedResult != nil
 	}
 	return &taskWork{
-		job:          job,
-		cacheEnabled: cacheEnabled,
-		cacheHash:    cacheHash,
-		release:      release,
-		started:      started,
-		shared:       shared,
-		sharedResult: sharedResult,
+		job:            job,
+		cacheEnabled:   cacheEnabled,
+		cacheHash:      cacheHash,
+		release:        release,
+		started:        started,
+		shared:         shared,
+		sharedResult:   sharedResult,
+		hostDependence: inherited,
 	}, jobDone{}
 }
 
@@ -761,6 +774,11 @@ func (s *Scheduler) closeTask(
 		// embed, so a later run finds it only at that binding.
 		result.SourceBinding, result.SourceBindingStamped = item.sourceBinding, item.sourceBindingStamped
 	}
+	// A task that inherited a host dependence carries it on, so it is
+	// neither stored nor recorded and its own dependents inherit it too.
+	if result.HostDependence == "" && item.hostDependence != "" {
+		result.HostDependence = item.hostDependence
+	}
 	result = s.finalizeExecutedJob(
 		ctx, item.job, result, item.cacheEnabled, item.cacheHash, item.sourceInputHash, item.shared, mu, hashes)
 	// Drift is judged AFTER publication on purpose: the entry holds the
@@ -926,6 +944,10 @@ func (s *Scheduler) finalizeExecutedJob(
 				afterSourceHash == "" || afterSourceHash != sourceInputHash
 		}
 	}
+
+	// A verdict that rests on the host's state publishes no key below, and its
+	// dependents inherit the dependence instead (host_dependence.go).
+	s.hostDependent.record(job, result)
 
 	// Publish this task's IDENTITY for its dependents, whether or not this run
 	// may read or write an entry at it. A bypassed job's dependents are bypassed

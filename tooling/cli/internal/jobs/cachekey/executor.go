@@ -1261,7 +1261,8 @@ func TaskIsDeterministic(job *jobmodel.ScheduledJob) bool {
 // describe. Storing it would serve the same verdict once that state changed,
 // such as the suites a database-less run skipped, after the database answers.
 // It publishes no key for its dependents either, as a skip that is not
-// cacheable does not.
+// cacheable does not; the scheduler has each dependent inherit the dependence
+// instead, so none is looked up or stored with a key that leaves it out.
 //
 // A "skipped" result is cached only when BOTH hold:
 //   - the task is declared deterministic, so the skip is a function of the

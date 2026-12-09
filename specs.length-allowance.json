@@ -67,7 +67,7 @@
     "swift/extension/specs/stack-extension.json": 1173,
     "tooling/cli-model/specs/workspace-model.json": 634,
     "tooling/cli/specs/diagnostics-results.json": 541,
-    "tooling/cli/specs/job-planning-execution.json": 8405,
+    "tooling/cli/specs/job-planning-execution.json": 8429,
     "tooling/cli/specs/runtime-toolchain-pinning.json": 891,
     "tooling/cli/specs/workspace-discovery-selection.json": 1002,
     "tooling/clientgen-extension/specs/cross-language-rest-clients.json": 1621,

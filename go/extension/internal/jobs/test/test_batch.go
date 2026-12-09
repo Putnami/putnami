@@ -440,7 +440,7 @@ func executeBatchGroup(
 			attribution.ObservingTests(fragments, project.fullPath),
 		)
 		attachBatchVerification(attribution, &result, fragments, project)
-		attachSkippedWithoutTestDatabase(&result, project, outputs[project.ref.ID], unowned)
+		attachSkippedWithoutTestDatabase(&result, project, outputs[project.ref.ID], unowned, options.useJSON)
 		results = append(results, result)
 	}
 	return results
@@ -466,8 +466,14 @@ func unownedSkippedSuites(all []skippedSuite, outputs map[string]string) []skipp
 
 // attachSkippedWithoutTestDatabase reports on one member the suites its own
 // output skipped without a test database, and those no member owns: a
-// warning diagnostic, and the member's host dependence.
-func attachSkippedWithoutTestDatabase(result *batchProjectResult, project *batchProject, output string, unowned []skippedSuite) {
+// warning diagnostic, and the member's host dependence. A plain-text
+// transcript names none, and the member is marked when it may have skipped
+// one (unreadSkipsHostDependence).
+func attachSkippedWithoutTestDatabase(result *batchProjectResult, project *batchProject, output string, unowned []skippedSuite, useJSON bool) {
+	if !useJSON {
+		result.HostDependence = unreadSkipsHostDependence(project.env, project.fullPath)
+		return
+	}
 	suites := append(skippedWithoutTestDatabase(output), unowned...)
 	diagnostic := skippedSuitesDiagnostic(suites)
 	if diagnostic == nil {

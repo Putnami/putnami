@@ -227,7 +227,7 @@
     },
     {
       "id": "a-host-dependent-result-is-never-cached",
-      "text": "A result marked host-dependent, on its result event or a batch member, is never stored, recorded for replay or published as a key: the next run executes it again."
+      "text": "A result marked host-dependent, on its result event or a batch member, is never stored, recorded for replay or published as a key: the next run executes it again. Its dependents inherit the mark, so none is looked up or stored without its key, and a run with one records no successful-run marker."
     },
     {
       "id": "failure-replay-cache",

@@ -3,11 +3,15 @@ package test
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"go.putnami.dev/go/extension/internal/parse"
+	pdb "go.putnami.dev/protocol/database"
 	"go.putnami.dev/sdk/extension/jsonl"
+	"golang.org/x/mod/modfile"
 )
 
 // noTestDatabaseMarker starts the skip message of a suite whose test database
@@ -141,6 +145,83 @@ func reportSkippedWithoutTestDatabase(emit *jsonl.Emitter, output, modulePath st
 	reason := skippedSuitesHostDependence(suites, modulePath)
 	emit.MarkHostDependent(reason)
 	return reason
+}
+
+// testDatabaseModule is the module whose test provider skips a suite with
+// noTestDatabaseMarker.
+const testDatabaseModule = "go.putnami.dev/database"
+
+// unreadSkipsHostDependence is the host dependence of a run whose transcript
+// is plain text (`--test-json=false`), whose skips cannot be read: a module
+// that requires testDatabaseModule, tested under an env in which a suite
+// whose database does not answer is skipped rather than failed, is marked as
+// if one was. "" otherwise.
+func unreadSkipsHostDependence(env []string, projectPath string) string {
+	if !requiresModule(projectPath, testDatabaseModule) || !skipsWithoutTestDatabase(env) {
+		return ""
+	}
+	return "suites may have skipped without a test database, which --test-json=false does not name"
+}
+
+// reportUnreadSkips marks the result of a plain-text run with
+// unreadSkipsHostDependence, which it returns for the summary line.
+func reportUnreadSkips(emit *jsonl.Emitter, env []string, projectPath string) string {
+	reason := unreadSkipsHostDependence(env, projectPath)
+	emit.MarkHostDependent(reason)
+	return reason
+}
+
+// requiresModule reports whether the go.mod at moduleRoot requires module,
+// directly or indirectly.
+func requiresModule(moduleRoot, module string) bool {
+	data, err := os.ReadFile(filepath.Join(moduleRoot, "go.mod"))
+	if err != nil {
+		return false
+	}
+	file, err := modfile.ParseLax("go.mod", data, nil)
+	if err != nil {
+		return false
+	}
+	for _, require := range file.Require {
+		if require.Mod.Path == module {
+			return true
+		}
+	}
+	return false
+}
+
+// skipsWithoutTestDatabase reports whether the test provider, under env,
+// skips a suite whose database does not answer rather than failing it, as
+// testprovider.ForTest decides: not on CI, and with no binding or one in the
+// auto mode. A binding that states no mode requires its database, and one the
+// provider cannot read fails the suite.
+func skipsWithoutTestDatabase(env []string) bool {
+	if strings.TrimSpace(envValue(env, "CI")) != "" {
+		return false
+	}
+	raw := strings.TrimSpace(envValue(env, envDatabaseTestBindings))
+	if raw == "" {
+		return true
+	}
+	var binding struct {
+		Mode pdb.TestMode `json:"mode"`
+	}
+	if json.Unmarshal([]byte(raw), &binding) != nil {
+		return false
+	}
+	return binding.Mode == pdb.TestModeAuto
+}
+
+// envValue is the value env holds for key, the last one when it holds more.
+func envValue(env []string, key string) string {
+	prefix := key + "="
+	value := ""
+	for _, entry := range env {
+		if strings.HasPrefix(entry, prefix) {
+			value = strings.TrimPrefix(entry, prefix)
+		}
+	}
+	return value
 }
 
 // withHostDependence closes a summary line with the result's host

@@ -316,3 +316,94 @@ func TestRun_AFailureThatAlsoSkippedADatabaseSuiteIsMarked(t *testing.T) {
 		t.Errorf("result = %v, want FAILED with its host dependence", data)
 	}
 }
+
+// A plain-text transcript names no skipped suite, so a module that requires
+// the test provider, tested where a suite whose database does not answer is
+// skipped rather than failed, is marked as if one was: not on CI, and with no
+// binding or one in the auto mode.
+func TestUnreadSkipsHostDependence(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "a-result-that-skipped-a-database-suite-is-not-cached")
+	usesDatabase := t.TempDir()
+	mustWrite(t, filepath.Join(usesDatabase, "go.mod"),
+		"module example.com/store\n\ngo 1.21\n\nrequire (\n\tgo.putnami.dev/database v0.0.0\n)\n")
+	noDatabase := t.TempDir()
+	mustWrite(t, filepath.Join(noDatabase, "go.mod"), "module example.com/pure\n\ngo 1.21\n")
+	binding := func(mode string) string {
+		return envDatabaseTestBindings + `={"protocolVersion":1` + mode + `,"databases":{}}`
+	}
+	cases := []struct {
+		name    string
+		project string
+		env     []string
+		marked  bool
+	}{
+		{name: "no binding", project: usesDatabase, env: []string{"HOME=/home/dev"}, marked: true},
+		{name: "a binding in the auto mode", project: usesDatabase, env: []string{binding(`,"mode":"auto"`)}, marked: true},
+		{name: "a binding in the require mode", project: usesDatabase, env: []string{binding(`,"mode":"require"`)}},
+		{name: "a binding that states no mode", project: usesDatabase, env: []string{binding("")}},
+		{name: "a binding in the skip mode", project: usesDatabase, env: []string{binding(`,"mode":"skip"`)}},
+		{name: "a binding the provider cannot read", project: usesDatabase, env: []string{envDatabaseTestBindings + "=not json"}},
+		{name: "on CI", project: usesDatabase, env: []string{"CI=true"}},
+		{name: "a module without the test provider", project: noDatabase, env: nil},
+		{name: "no go.mod", project: t.TempDir(), env: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := unreadSkipsHostDependence(tc.env, tc.project)
+			if marked := got != ""; marked != tc.marked {
+				t.Fatalf("unreadSkipsHostDependence = %q, want marked = %v", got, tc.marked)
+			}
+		})
+	}
+}
+
+// A solo run with `--test-json=false` on a module that requires the test
+// provider carries the mark and closes its summary with it; a module that
+// does not carries none.
+func TestRun_APlainTranscriptThatMaySkipADatabaseSuiteIsMarked(t *testing.T) {
+	spectest.Proves(t, "go/go-project-toolchain", "test-database-binding", "a-result-that-skipped-a-database-suite-is-not-cached")
+	t.Setenv("CI", "")
+	t.Setenv(envDatabaseTestBindings, "")
+	run := func(goMod string) map[string]any {
+		t.Helper()
+		dir := t.TempDir()
+		mustWrite(t, filepath.Join(dir, "go.mod"), goMod)
+		mockGoCommand(t, func(_ string, _ []string, _ string, _ []string) ([]byte, error) {
+			return []byte("ok  \texample.com/store\t0.010s\n"), nil
+		})
+		ctx := &pctx.Context{
+			WorkspaceRoot: dir,
+			OutputPath:    t.TempDir(),
+			Project:       pctx.Project{Name: "store", FullPath: dir},
+			Params:        pctx.Params{"coverage": json.RawMessage(`false`), "test-json": json.RawMessage(`false`)},
+		}
+		events := captureJobEvents(t, func(emit *jsonl.Emitter) {
+			status, data, err := Run(ctx, emit, nil)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			emit.Result(status, data)
+		})
+		data, _ := eventsOfType(events, "result")[0]["data"].(map[string]any)
+		var summary string
+		for _, event := range eventsOfType(events, "summary") {
+			summary, _ = event["message"].(string)
+		}
+		data["summary"] = summary
+		return data
+	}
+
+	data := run("module example.com/store\n\ngo 1.21\n\nrequire go.putnami.dev/database v0.0.0\n")
+	reason, _ := data["hostDependence"].(string)
+	if data["status"] != "OK" || !strings.Contains(reason, "--test-json=false") {
+		t.Fatalf("result = %v, want OK marked host-dependent", data)
+	}
+	if summary, _ := data["summary"].(string); !strings.HasSuffix(summary, reason) {
+		t.Errorf("summary = %q, want it closed by %q", summary, reason)
+	}
+
+	data = run("module example.com/pure\n\ngo 1.21\n")
+	if _, marked := data["hostDependence"]; marked {
+		t.Errorf("a module without the test provider is marked: %v", data)
+	}
+}

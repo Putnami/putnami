@@ -955,17 +955,7 @@ func TestMixedRuntimeBatchSummaryUsesOneOutcomeVocabulary(t *testing.T) {
 			want:   "test run failed",
 		},
 		{
-			name: "suites skipped without a test database",
-			data: map[string]any{
-				"testSummary":     map[string]any{"passed": 11, "failed": 0, "skipped": 8, "total": 19},
-				"coverageSummary": map[string]any{"percentage": 36.1},
-			},
-			hostDependence: "8 suite(s) skipped without a test database: TestA, TestB",
-			want:           "11/19 passed, 8 skipped, 36.1% coverage; 8 suite(s) skipped without a test database: TestA, TestB",
-		},
-		{
 			name:           "a host dependence alone",
-			data:           map[string]any{},
 			hostDependence: "no database",
 			want:           "no database",
 		},

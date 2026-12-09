@@ -589,7 +589,7 @@ func (e *Engine) executeSession(
 		iox.Fprint(os.Stderr, req.selectionEvidence.closingNotes)
 	}
 
-	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) {
+	if result.Success && !req.settling && shouldRecordSuccessfulBuild(req) && !hostDependentRun(result.Results) {
 		recordSuccessfulBuild(sessStore, ws, wsRoot, req.Commands, req.runMarkerParams(), req.Global.Debug, remote, observedRunMarkerSHA(req))
 	}
 

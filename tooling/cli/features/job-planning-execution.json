@@ -859,7 +859,9 @@
           "kind": "acceptance",
           "checks": [
             "a-host-dependent-result-is-neither-stored-nor-recorded",
-            "the-next-run-executes-a-host-dependent-task-again"
+            "the-next-run-executes-a-host-dependent-task-again",
+            "a-dependent-of-a-host-dependent-result-is-not-served",
+            "a-host-dependent-run-records-no-successful-run-marker"
           ]
         }
       },

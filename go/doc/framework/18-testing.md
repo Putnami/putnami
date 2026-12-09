@@ -257,10 +257,11 @@ The plugin reads the binding only when it names a datasource; see
 [Connect at run time](/docs/frameworks/go/persistence#connect-at-run-time).
 
 `testprovider.ForTest(t, opts)` provisions for one test and registers the
-cleanup. When no database answers, it skips the test on a developer run, and
-`putnami test` names the skipped suites. It fails the test under
-`putnami test --require-test-db` and on CI. `Provision` returns the error and
-leaves the decision to you.
+cleanup. When no database answers, it skips the test on a developer run:
+`putnami test` names the skipped suites at the end of the project's summary
+line and does not cache that result, so the next run, once the database
+answers, runs them. It fails the test under `putnami test --require-test-db`
+and on CI. `Provision` returns the error and leaves the decision to you.
 
 `Options.Bundle` applies a migration bundle, such as the
 `.gen/migration-bundle/` the build writes, when the test binding sets

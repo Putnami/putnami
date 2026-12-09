@@ -219,8 +219,15 @@ func Run(ctx *pctx.Context, emit *jsonl.Emitter, args []string) (string, map[str
 	emitTestTranscript(emit, outputStr, useJSON, verbose, "")
 	// Suites skipped because their test database did not answer make the
 	// verdict one of this host's state: the result says so, and is not cached.
+	// A plain-text transcript cannot name them, and a run that may have
+	// skipped one is marked all the same.
 	modulePath := readModulePath(ctx.Project.FullPath)
-	hostDependence := reportSkippedWithoutTestDatabase(emit, outputStr, modulePath)
+	var hostDependence string
+	if useJSON {
+		hostDependence = reportSkippedWithoutTestDatabase(emit, outputStr, modulePath)
+	} else {
+		hostDependence = reportUnreadSkips(emit, testEnv, ctx.Project.FullPath)
+	}
 
 	if testFailed {
 		emit.PhaseEnd("run", "failed")
