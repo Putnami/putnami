@@ -1,0 +1,303 @@
+{
+  "description": "The waste ledger of the plan. steps names every step that lint, test, build, validate and validate-workspace run in the go, typescript and sdd extensions of this repository, with the reason that requires it; plans names, for each parameter set (local: fix and tidy on; ci: both off), the tasks that `lint,test,build,validate` plans for a Go library, a TypeScript library and a Go library that holds a decision registry. TestThePlanHoldsOnlyLedgeredTasks fails on a manifest step this file does not list, on a planned task it does not list, on an entry the manifests or the plan no longer hold, and on a task that claims a shared execution and does not get one, or names a task that is not planned beside it: a task enters the plan only with its reason here. A step planned only for a project that holds a decision registry, such as a per-project decisions check, enters each parameter set's plans under go-library-with-decisions.",
+  "commands": [
+    "lint",
+    "test",
+    "build",
+    "validate"
+  ],
+  "stepCommands": [
+    "lint",
+    "test",
+    "build",
+    "validate",
+    "validate-workspace"
+  ],
+  "params": {
+    "local": {
+      "fix": true,
+      "tidy": true
+    },
+    "ci": {
+      "fix": false,
+      "tidy": false
+    }
+  },
+  "steps": {
+    "@putnami/go": {
+      "lint~golangci-lint": {
+        "reason": "The project's golangci-lint check, with fixes applied; planned when fix is on."
+      },
+      "lint~staticcheck": {
+        "reason": "The project's staticcheck check, which golangci-lint does not run; planned when fix is on."
+      },
+      "lint~golangci-lint-check-only": {
+        "reason": "The read-only golangci-lint check, planned instead of the fixing one when fix is off, as in CI."
+      },
+      "lint~staticcheck-check-only": {
+        "reason": "The staticcheck check of a run with fix off; the same task as lint~staticcheck in the read-only pipeline."
+      },
+      "lint~docs": {
+        "reason": "The links of the project's Markdown files; planned when docs-links is on, every lint tool runs and the project holds a Markdown file."
+      },
+      "test~config-merge": {
+        "reason": "Merges the test config; planned only when the project's closure holds conf/.env files."
+      },
+      "test~generate": {
+        "reason": "test reads .gen without build in its selection.",
+        "sharesExecutionWith": "build~generate",
+        "cost": "With build in the same run, it shares build~generate's execution (planner/plan_shared.go): it keeps its own key and entry and starts no program."
+      },
+      "test~describe": {
+        "reason": "Describes an application's API for its tests; planned only for a module that requires go.putnami.dev/app."
+      },
+      "test~test-env": {
+        "reason": "Provisions the test database; planned only when the closure declares infra/requirements.json."
+      },
+      "test~test-identity": {
+        "reason": "test~test keys on the content IDs of the test binaries it runs, not on its dependencies' sources, so a dependency edit that compiles to the same bytes runs no dependent test (a Go leaf comment runs 1 test task, against 21). A key is computed before its task runs, so the listing that names those binaries is a task of its own.",
+        "addedBy": "#1673",
+        "cost": "A cold run compiles each package twice: once trimmed for the listing, once untrimmed for go test. go/framework/logger, empty Go cache, programs started (successful execve, strace -f): `go test -cover -count=1 ./...` alone 655; the listing then go test, 457 and 638. On a run that serves test~test from the cache, the listing is all that runs.",
+        "rejected": [
+          "go test -trimpath, which reuses the listing's compile: 457 then 212 programs, but a test that finds its files through runtime.Caller fails (go/framework/logger's slog_guard_test.go: lstat go.putnami.dev: no such file or directory); 13 test files of this repository call runtime.Caller, and so does protocols/features/spectest.",
+          "An untrimmed listing, which go test would reuse: every content ID would then hold the checkout path, and two machines would never share a test result."
+        ]
+      },
+      "test~test": {
+        "reason": "Runs the project's tests."
+      },
+      "test~test-race": {
+        "reason": "Runs the race detector on the packages a change touched; planned only with changed Go files."
+      },
+      "test~test-env-teardown": {
+        "reason": "Releases the test database test~test-env provisioned; planned with it."
+      },
+      "build~config-merge": {
+        "reason": "Merges the build config; planned only when the project's closure holds conf/.env files."
+      },
+      "build~tidy": {
+        "reason": "Keeps go.mod and go.sum tidy; planned when fix and tidy are on and skip-deps is off."
+      },
+      "build~tidy-check": {
+        "reason": "Fails when go.mod or go.sum is not tidy; planned instead of build~tidy when fix or tidy is off, as in CI, and skip-deps is off."
+      },
+      "build~generate": {
+        "reason": "The single producer of the project's .gen tree, which the compile, test and describe steps read."
+      },
+      "build~describe": {
+        "reason": "Describes an application's API; planned only for a module that requires go.putnami.dev/app."
+      },
+      "build~compile": {
+        "reason": "Compiles the project. A library whose lint and test already type-check it in the same run skips it, unless a build flag asks for an artifact."
+      },
+      "build~infra": {
+        "reason": "Aggregates an application's deployability requirements; planned only for an application or a project that holds them."
+      },
+      "validate~api": {
+        "reason": "Checks the project's exported API against its version line's last release."
+      }
+    },
+    "@putnami/typescript": {
+      "lint~format": {
+        "reason": "The project's format check, with fixes applied; planned when fix is on."
+      },
+      "lint~check": {
+        "reason": "The project's lint check, with fixes applied; planned when fix is on."
+      },
+      "lint~check-only": {
+        "reason": "The read-only format and lint check, planned instead of the fixing ones when fix is off, as in CI."
+      },
+      "lint~docs": {
+        "reason": "The links of the project's Markdown files; planned only for a project that holds one."
+      },
+      "test~generate": {
+        "reason": "test reads .gen generated in test mode, which build~generate does not write: the step binds mode test, so it never shares build~generate's execution and runs once per project."
+      },
+      "test~tsc-auto": {
+        "reason": "Compiles a dependency its package.json builds with tsc, where its dependents' tests resolve it; planned only for such a project."
+      },
+      "test~tsc": {
+        "reason": "The same compile when the compiler parameter is tsc."
+      },
+      "test~emit": {
+        "reason": "test~test keys on the JavaScript Bun emits for its closure, not on its dependencies' sources, so a type-only or comment-only edit of a dependency runs no dependent test (a TypeScript leaf comment costs 319 task-seconds, against 475). A key is computed before its task runs, so the manifest of that JavaScript is a task of its own.",
+        "addedBy": "#1673",
+        "cost": "Two programs per project: the extension runtime's build-emit command and the bun transpiler it starts."
+      },
+      "test~test-env": {
+        "reason": "Provisions the test database; planned only for a project that needs one."
+      },
+      "test~test": {
+        "reason": "Runs the project's tests."
+      },
+      "test~types": {
+        "reason": "Type-checks the project's tests, which build~types does not compile; planned when the types parameter is on, its default."
+      },
+      "test~test-env-teardown": {
+        "reason": "Releases the test database test~test-env provisioned; planned with it."
+      },
+      "build~generate": {
+        "reason": "The single producer of the project's .gen tree, which the build steps read."
+      },
+      "build~tsc-auto": {
+        "reason": "Compiles a project its package.json builds with tsc; planned only for such a project."
+      },
+      "build~tsc": {
+        "reason": "The same compile when the compiler parameter is tsc."
+      },
+      "build~transpile": {
+        "reason": "The library's JavaScript output; planned when transpile is asked, or no output kind is, and the compiler is not tsc."
+      },
+      "build~types": {
+        "reason": "The library's type declarations; planned when types is asked, or no output kind is, and the compiler is not tsc."
+      },
+      "build~compile": {
+        "reason": "Standalone executables; planned only when the compile parameter asks for them."
+      },
+      "build~infra": {
+        "reason": "Aggregates an application's deployability requirements; planned only for an application or a project that holds them."
+      },
+      "validate~api": {
+        "reason": "Checks the package's exported API against its version line's last release."
+      }
+    },
+    "@putnami/sdd": {
+      "validate~specs": {
+        "reason": "Validates the project's specs; planned only for a project that holds them."
+      },
+      "validate-workspace~architecture": {
+        "reason": "The workspace's architecture boundaries, checked once per run."
+      },
+      "validate-workspace~specs-ratchet": {
+        "reason": "The specs ratchet, checked once per run."
+      },
+      "validate-workspace~decisions": {
+        "reason": "The workspace's decisions, checked once per run."
+      },
+      "validate-workspace~recipes": {
+        "reason": "The recipes the workspace ships, checked once per run."
+      },
+      "validate-workspace~codeowners": {
+        "reason": "The code owners file, checked once per run."
+      },
+      "validate-workspace~docs-links": {
+        "reason": "The workspace's documentation links, checked once per run."
+      },
+      "validate-workspace~breaking-marker": {
+        "reason": "The breaking-change marker rule, checked once per run."
+      },
+      "validate-workspace~agent-attribution": {
+        "reason": "The workspace's agent attribution rule, checked once per run."
+      },
+      "validate-workspace~feature-coverage": {
+        "reason": "Feature coverage, checked once per run."
+      },
+      "validate-workspace~feature-coverage-ratchet": {
+        "reason": "The feature coverage ratchet, checked once per run."
+      },
+      "validate-workspace~verdict-policy": {
+        "reason": "The verdict policy, checked once per run."
+      },
+      "validate-workspace~features": {
+        "reason": "The workspace's features, checked once per run."
+      }
+    }
+  },
+  "plans": {
+    "local": {
+      "go-library": [
+        "build~generate",
+        "build~tidy",
+        "lint~golangci-lint",
+        "lint~staticcheck",
+        "test~generate",
+        "test~test-identity",
+        "test~test",
+        "validate~api"
+      ],
+      "ts-library": [
+        "build~generate",
+        "build~transpile",
+        "build~types",
+        "lint~check",
+        "lint~format",
+        "test~emit",
+        "test~generate",
+        "test~test",
+        "test~types",
+        "validate~api"
+      ],
+      "go-library-with-decisions": [
+        "build~generate",
+        "build~tidy",
+        "lint~golangci-lint",
+        "lint~staticcheck",
+        "test~generate",
+        "test~test-identity",
+        "test~test",
+        "validate~api"
+      ],
+      "workspace": [
+        "validate-workspace~agent-attribution",
+        "validate-workspace~architecture",
+        "validate-workspace~breaking-marker",
+        "validate-workspace~codeowners",
+        "validate-workspace~decisions",
+        "validate-workspace~docs-links",
+        "validate-workspace~feature-coverage",
+        "validate-workspace~feature-coverage-ratchet",
+        "validate-workspace~features",
+        "validate-workspace~recipes",
+        "validate-workspace~specs-ratchet",
+        "validate-workspace~verdict-policy"
+      ]
+    },
+    "ci": {
+      "go-library": [
+        "build~generate",
+        "build~tidy-check",
+        "lint~golangci-lint-check-only",
+        "lint~staticcheck-check-only",
+        "test~generate",
+        "test~test-identity",
+        "test~test",
+        "validate~api"
+      ],
+      "ts-library": [
+        "build~generate",
+        "build~transpile",
+        "build~types",
+        "lint~check-only",
+        "test~emit",
+        "test~generate",
+        "test~test",
+        "test~types",
+        "validate~api"
+      ],
+      "go-library-with-decisions": [
+        "build~generate",
+        "build~tidy-check",
+        "lint~golangci-lint-check-only",
+        "lint~staticcheck-check-only",
+        "test~generate",
+        "test~test-identity",
+        "test~test",
+        "validate~api"
+      ],
+      "workspace": [
+        "validate-workspace~agent-attribution",
+        "validate-workspace~architecture",
+        "validate-workspace~breaking-marker",
+        "validate-workspace~codeowners",
+        "validate-workspace~decisions",
+        "validate-workspace~docs-links",
+        "validate-workspace~feature-coverage",
+        "validate-workspace~feature-coverage-ratchet",
+        "validate-workspace~features",
+        "validate-workspace~recipes",
+        "validate-workspace~specs-ratchet",
+        "validate-workspace~verdict-policy"
+      ]
+    }
+  }
+}
